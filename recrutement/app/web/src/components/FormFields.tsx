@@ -99,6 +99,9 @@ export function Field({ f, value, onChange, onToggle, style, lang: langProp, slo
   if (f.ftype === 'dispo') {
     return <DispoField options={f.options} optLabel={optLabel} value={s} onChange={onChange} lang={lang} L={L} />
   }
+  if (f.ftype === 'photo') {
+    return <PhotoField value={s} onChange={onChange} L={L} />
+  }
   // Un titre de section n'a pas de champ : il est rendu par SectionTitre.
   if (f.ftype === 'section') return null
   if (f.ftype === 'multi') {
@@ -114,6 +117,67 @@ export function Field({ f, value, onChange, onToggle, style, lang: langProp, slo
     )
   }
   return <input value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+}
+
+/* ---- Photo du candidat ----------------------------------------------------
+ * Prise avec le téléphone ou choisie dans les fichiers, RÉDUITE ici (1280 px
+ * au plus, JPEG) avant l'envoi : une photo de téléphone pèse 3 à 8 Mo. La
+ * valeur émise est l'image (« data:image/jpeg;base64,… ») ; le serveur la
+ * range sur la fiche du CRM et garde « Photo jointe » comme réponse — valeur
+ * qui revient ici quand le questionnaire est rouvert. */
+
+/** Réduit une image à `max` px sur son plus grand côté, en JPEG. */
+export function reduirePhoto(file: File, max = 1280): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const k = Math.min(1, max / Math.max(img.naturalWidth || 1, img.naturalHeight || 1))
+        const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k))
+        const cv = document.createElement('canvas')
+        cv.width = w; cv.height = h
+        const ctx = cv.getContext('2d')
+        if (!ctx) throw new Error('canvas')
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(cv.toDataURL('image/jpeg', 0.85))
+      } catch (e) { reject(e) } finally { URL.revokeObjectURL(url) }
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')) }
+    img.src = url
+  })
+}
+
+function PhotoField({ value, onChange, L }: { value: string; onChange: (v: string) => void; L: Strings }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+  const image = value.startsWith('data:image/')
+  const jointe = value !== '' && !image
+  const choisir = async (file: File | undefined) => {
+    if (!file) return
+    setBusy(true); setErr(false)
+    try { onChange(await reduirePhoto(file)) } catch { setErr(true) } finally { setBusy(false) }
+  }
+  const bouton: React.CSSProperties = { border: '1px solid ' + RUBY, background: '#fff', color: RUBY, borderRadius: 10, padding: '10px 14px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: FNT }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+      <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
+        onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = '' }} />
+      {image && <img src={value} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 12, border: '1px solid rgba(35,34,32,.12)' }} />}
+      {jointe && <span style={{ fontSize: 13.5, fontWeight: 700, color: '#1A6629' }}>{L.photoAttached}</span>}
+      <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" disabled={busy} onClick={() => ref.current?.click()} style={bouton}>
+          {busy ? L.photoBusy : value ? L.photoChange : L.photoPick}
+        </button>
+        {value && !busy && (
+          <button type="button" onClick={() => onChange('')} style={{ border: 'none', background: 'none', color: MUT, fontSize: 12.5, cursor: 'pointer', fontFamily: FNT, padding: 0 }}>{L.photoRemove}</button>
+        )}
+      </span>
+      {err && <span style={{ flex: '1 1 100%', fontSize: 12.5, color: '#9B2C2C' }}>{L.photoError}</span>}
+    </div>
+  )
 }
 
 /* ---- Titres de section --------------------------------------------------

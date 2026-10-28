@@ -2317,6 +2317,49 @@
 - Diagnostic des données : reprises, adresse des liens `#q=`, et si l'e-mail
   de l'étape 1 cite {formulaire}.
 
+## Photo du candidat (questionnaire, ou déposée depuis la fiche)
+
+- Client, oct. 2026 : « rajouter dans le formulaire la demande de photo du
+  candidat ; s'il ne la met pas, l'opérateur recruteur doit pouvoir la mettre
+  via la fiche candidat ».
+- **Type de question « Photo du candidat »** (`photo`, `FORM_FIELD_TYPES` des
+  deux côtés) : « 📷 Prendre ou choisir une photo » (au téléphone : appareil
+  photo ou galerie), aperçu, « Changer » / « retirer » ; l'image est RÉDUITE
+  dans le navigateur (`reduirePhoto` : 1280 px au plus, JPEG — une photo de
+  téléphone pèse 3 à 8 Mo) et part en `data:image/…;base64,…`. Les QUATRE
+  chemins d'enregistrement (espace candidat, page `#q=`, page publique du CRM,
+  saisie par le consultant — `FormFill`, `PhotoSaisie`) appellent
+  **`form_photo_reponse`** (`lib/formulaires.php`, trois copies) : image
+  reconnue à sa SIGNATURE (JPEG/PNG/WebP, 6 Mo au plus) → rangée sur la fiche,
+  la réponse vaut **« Photo jointe »** (`FORM_PHOTO_OK`, renvoyé tel quel
+  quand le questionnaire est rouvert = gardé) ; sinon pas de réponse. Jamais
+  obligatoire d'office. Textes FR/NL/EN : `i18n.ts` (`photo*`) et
+  `ApercuQuestionnaire.tsx`.
+- **Questionnaire franchise** : « Votre photo (facultatif) » + aide (« Une photo
+  récente, de face… »), à la fin de « Informations générales »
+  (`QUESTION_PHOTO_2026_10`, dans `QUESTIONNAIRE_FRANCHISE_2026_10` pour une
+  base neuve) ; base existante : reprise UNE fois
+  `crm_questionnaire_photo_2026_10()` (drapeau `questionnaire_photo_2026_10`)
+  qui INSÈRE la question avant la deuxième section — `form_replace_fields`
+  réécrirait toutes les questions et changerait leurs identifiants, donc
+  perdrait les réponses ; NL/EN fournis (« ia », à relire).
+- **Stockage** : `crm_cand_photos` (une par fiche : `cand_id` unique ; à défaut
+  l'adresse, rattachée à la lecture), image EN BASE, `source`
+  (`questionnaire` / `crm`), `par`. `form_photo_enregistrer` remplace la
+  précédente et fait avancer `state_seen` (un onglet ouvert relit).
+  `read_state` rend **`photoAt`** (date, '' = aucune) — lu, jamais écrit.
+  **Donnée personnelle** : l'image ne se lit QUE par une session
+  (`GET /candidates/photo?nom=&v=`, 401 sinon), jamais une adresse publique.
+- **Fiche** (`FicheCandidat.tsx`, `AvatarPhoto`) : l'avatar de l'en-tête EST
+  la photo ; sans photo, les initiales et un petit 📷 — un clic choisit une
+  image (`POST /candidates/photo` {nom, data}, source `crm`, au journal
+  d'audit). Avec : un clic l'agrandit (fenêtre 258, au-dessus de la fiche,
+  Échap la ferme seule) → « 📷 Remplacer » · « Retirer » (confirmation,
+  `DELETE /candidates/photo`). Réponses au questionnaire (fiche et modale) :
+  la vignette au lieu de « Photo jointe ». Les listes gardent leurs avatars
+  NEUTRES (règle « une seule couleur sur la ligne »).
+- Effacement RGPD : la photo part avec la fiche (« Photo du candidat »).
+
 ## Annexes d'étape selon la langue du candidat
 
 - Chaque annexe d'étape (`crm_stage_files.lang`, créée par

@@ -50,6 +50,8 @@ export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 
   | 'dispo'
   /** Titre de section : découpe le questionnaire, n'attend pas de réponse. */
   | 'section'
+  /** Photo du candidat : image réduite par le navigateur, rangée sur sa fiche du CRM. */
+  | 'photo'
 export type FormField = {
   id: number; label: string; ftype: FormFieldType
   /** Valeurs des options, TOUJOURS en français : c'est elles qu'on renvoie (score). */

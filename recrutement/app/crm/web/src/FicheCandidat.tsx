@@ -17,7 +17,7 @@
  * d'étape et la fenêtre « Requalifier » ont été retirés — ils faisaient la
  * même chose par trois chemins différents, et l'arrêt s'y perdait.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
 import ChoixFormule from './ChoixFormule'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
@@ -91,8 +91,11 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false,
+  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo,
 }: {
+  /** La photo du candidat (questionnaire, ou déposée ici par le recruteur) :
+   *  `url` null = pas encore de photo. Dépôt et retrait passent par le parent. */
+  photo?: { url: string | null; deposer: (f: File) => void; retirer: () => void }
   /** Rendue dans le volet de droite de l'écran Candidats (refonte « visuel 3 »)
    *  au lieu d'une modale : mêmes onglets, mêmes gestes, sans voile ni cadre. */
   inline?: boolean
@@ -293,7 +296,9 @@ export function FicheCandidat({
         <div className="crm-fiche-tete" style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
           {/* Une seule sortie, le ✕ à droite : « ‹ Parcours » mentait quand la
               fiche s'ouvrait depuis un emplacement, la recherche ou un lien. */}
-          <span className="crm-fiche-av" style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>
+          {photo
+            ? <AvatarPhoto initiales={initiales} nom={c.name} {...photo} />
+            : <span className="crm-fiche-av" style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto' }}>{initiales}</span>}
           <div className="crm-fiche-qui" style={{ flex: 1, minWidth: 0 }}>
             <div className="crm-fiche-nomligne" style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
               <span className="crm-fiche-nom" style={{ fontSize: '18px', fontWeight: 700, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
@@ -662,7 +667,9 @@ export function FicheCandidat({
                                     ce qu'est un rendez-vous. */}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                                   <div style={{ fontSize: '13px', color: '#232220', lineHeight: 1.5, whiteSpace: 'pre-wrap', flex: 1, minWidth: 140 }}>
-                                    {r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                                    {r.value.trim() === 'Photo jointe' && photo?.url
+                                      ? <img src={photo.url} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid ' + BD }} />
+                                      : r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                                   </div>
                                   {agendaAction?.(r)}
                                 </div>
@@ -765,6 +772,61 @@ export function FicheCandidat({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * L'avatar de la fiche = la photo du candidat (client, oct. 2026 : « la
+ * demande de photo dans le formulaire ; s'il ne la met pas, l'opérateur
+ * recruteur doit pouvoir la mettre via la fiche »). Sans photo : les
+ * initiales et un 📷 — un clic choisit une image (au téléphone : l'appareil
+ * photo ou la galerie). Avec : un clic l'agrandit, « Remplacer » / « Retirer ».
+ * La fenêtre est au-dessus de la fiche (258 > 240) ; Échap la ferme seule.
+ */
+function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
+  initiales: string; nom: string; url: string | null; deposer: (f: File) => void; retirer: () => void
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  const [grand, setGrand] = useState(false)
+  const [rate, setRate] = useState(false)
+  useEffect(() => { setRate(false) }, [url])
+  useEffect(() => {
+    if (!grand) return
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); setGrand(false) } }
+    window.addEventListener('keydown', f, true)
+    return () => window.removeEventListener('keydown', f, true)
+  }, [grand])
+  const choisir = () => ref.current?.click()
+  const vue = url && !rate
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid rgba(35,34,32,.18)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#5C5950', borderRadius: 9, padding: '9px 14px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: FONT })
+  return (
+    <>
+      <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setGrand(false); deposer(f) } }} />
+      <button type="button" className="crm-fiche-av" onClick={() => (vue ? setGrand(true) : choisir())}
+        title={vue ? `Photo de ${nom} — agrandir, remplacer ou retirer` : `Ajouter la photo de ${nom}`}
+        aria-label={vue ? `Photo de ${nom}` : `Ajouter la photo de ${nom}`}
+        style={{ position: 'relative', width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, flex: '0 0 auto', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, overflow: 'visible' }}>
+        {vue
+          ? <img src={url!} alt="" onError={() => setRate(true)} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
+          : initiales}
+        {!vue && <span aria-hidden style={{ position: 'absolute', right: -4, bottom: -4, width: 19, height: 19, borderRadius: '50%', background: '#fff', border: '1px solid rgba(35,34,32,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', lineHeight: 1 }}>📷</span>}
+      </button>
+      {grand && vue && (
+        <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 258, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={() => setGrand(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(28,25,22,.6)' }} />
+          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FCFBF8', borderRadius: 16, padding: 16, boxShadow: '0 24px 60px rgba(28,25,22,.34)', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: '#232220' }}>{nom}</div>
+            <img src={url!} alt={`Photo de ${nom}`} style={{ width: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 12, background: '#F1ECE4' }} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" onClick={choisir} style={btn(true)}>📷 Remplacer</button>
+              <button type="button" onClick={() => { setGrand(false); retirer() }} style={{ ...btn(false), color: '#9B2C2C' }}>Retirer</button>
+              <button type="button" onClick={() => setGrand(false)} style={{ ...btn(false), marginLeft: 'auto' }}>Fermer</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

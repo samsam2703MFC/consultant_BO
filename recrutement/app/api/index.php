@@ -778,6 +778,11 @@ function form_submit(int $cid, int $formId, array $b): array
         }
         // Disponibilités : jours à venir, trois au plus, moments proposés.
         if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
+        // Photo : rangée sur la fiche du CRM, la réponse dit « Photo jointe ».
+        if (($f['ftype'] ?? '') === 'photo') {
+            $c0 = candidate_row($cid);
+            $v = form_photo_reponse(db(), $v, $email, 'questionnaire', trim((string) ($c0['first_name'] ?? '') . ' ' . (string) ($c0['last_name'] ?? '')));
+        }
         // Le rendez-vous voyage à part (« slot »), sa présence se vérifie plus bas.
         if ($f['required'] && $v === '' && ($f['ftype'] ?? '') !== 'rendezvous') {
             json_out(['error' => 'incomplete', 'field' => $f['id'], 'label' => tx($f['label']),
@@ -1339,6 +1344,8 @@ try {
             }
             // Disponibilités : jours à venir, trois au plus, moments proposés.
             if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
+            // Photo : rangée sur la fiche du CRM, la réponse dit « Photo jointe ».
+            if (($f['ftype'] ?? '') === 'photo') $v = form_photo_reponse(db(), $v, $email, 'questionnaire', (string) $tok['candidate']);
             // Champs obligatoires : imposés ici aussi, pas seulement à l'écran —
             // un formulaire se contourne toujours depuis un navigateur.
             // Le rendez-vous n'arrive pas dans « answers » mais dans « slot » :

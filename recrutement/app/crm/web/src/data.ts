@@ -140,6 +140,8 @@ export type Candidate = {
   nlStopAt?: string
   /** Liste de diffusion des newsletters : '' reçoit · 'non' · 'retire' — lu, jamais écrit (POST /nl/liste). */
   nlChoix?: '' | 'non' | 'retire'
+  /** Photo du candidat : date de dépôt ('' = aucune) — lu, jamais écrit (GET/POST/DELETE /candidates/photo). */
+  photoAt?: string
   leadStatus?: string; source?: string; campaignId?: number | null
   manual?: boolean; notesText?: string; createdBy?: string; createdAt?: string
   // Badges de fraîcheur : date de la dernière validation d'étape (absente = jamais).

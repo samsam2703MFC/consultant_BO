@@ -205,7 +205,7 @@ function portal_doc_row(array $r): array
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
  * regroupées en formulaires que l'on rattache à une étape (micro-module
  * « Questionnaire », config.formId). */
-const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'datetime', 'periode', 'trimestre', 'experience', 'rendezvous', 'dispo', 'section'];
+const FORM_FIELD_TYPES = ['text', 'textarea', 'choice', 'multi', 'bool', 'number', 'date', 'datetime', 'periode', 'trimestre', 'experience', 'rendezvous', 'dispo', 'section', 'photo'];
 
 function ensure_forms_schema(): void
 {
@@ -7612,6 +7612,7 @@ function ensure_crm_marketing_schema(): void
     crm_etape1_accuse_2026_10();
     crm_etape1_objet_2026_10();
     crm_questionnaire_franchise_2026_10();
+    crm_questionnaire_photo_2026_10();
     crm_etape1_formulaire_2026_10();
     crm_sms_nl_2026_10();
     crm_dossier_trad_2026_10();
@@ -7873,6 +7874,7 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     $ajoute('Fiche du candidat', 'crm_candidates', "id IN ($idsIn)", $ids);
     $ajoute('Notes du fil', 'crm_notes', "candidate_id IN ($idsIn)", $ids);
     $ajoute("Pièces des étapes", 'crm_candidate_docs', "candidate_id IN ($idsIn)", $ids);
+    $ajoute('Photo du candidat', 'crm_cand_photos', "cand_id IN ($idsIn)", $ids);
     if ($nomsSurs) {
         $nIn = $in($nomsSurs);
         $ajoute('Documents', 'crm_documents', "prospect IN ($nIn)", $nomsSurs);
@@ -7906,6 +7908,7 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     if ($emails) {
         $eIn = $in($emails);
         $ajoute('Réponses aux questionnaires', 'crm_form_answers', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Photo du candidat (reçue à son adresse)', 'crm_cand_photos', "cand_id IS NULL AND LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Liens de questionnaire', 'crm_form_tokens', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Questionnaires en attente de score', 'crm_form_score_queue', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Conversation de l\'espace candidat', 'crm_chat_messages', "LOWER(TRIM(chat_email)) IN ($eIn)", $emails);
@@ -8706,6 +8709,17 @@ function crm_etape1_objet_2026_10(): void
  * Anthropic épuisé), posés en « automatique » à relire dans Paramètres →
  * Formulaires → « 🌐 Traductions » ; jamais par-dessus une traduction déjà là.
  */
+/**
+ * La question « photo » du questionnaire franchise (client, oct. 2026 :
+ * « rajouter dans le formulaire la demande de photo du candidat ; s'il ne la
+ * met pas, l'opérateur recruteur doit pouvoir la mettre via la fiche »).
+ * Facultative ; à la fin de la section « Informations générales ».
+ */
+const QUESTION_PHOTO_2026_10 = ['t' => 'photo', 'l' => ['Votre photo (facultatif)', 'Uw foto (facultatief)', 'Your photo (optional)'],
+    'h' => ['Une photo récente, de face — prise avec votre téléphone ou choisie dans vos fichiers.',
+            'Een recente foto, van voren — genomen met uw telefoon of gekozen uit uw bestanden.',
+            'A recent photo, facing the camera — taken with your phone or chosen from your files.']];
+
 const QUESTIONNAIRE_FRANCHISE_2026_10 = [
     'nom' => ['Questionnaire candidat à la franchise', 'Vragenlijst voor kandidaat-franchisenemers', 'Franchise candidate questionnaire'],
     'intro' => [
@@ -8735,6 +8749,7 @@ const QUESTIONNAIRE_FRANCHISE_2026_10 = [
         ['t' => 'text', 'l' => ['Si vous souhaitez les mentionner, indiquez le nombre d’enfants et leur âge (facultatif).',
                                 'Als u dat wenst, vermeld dan het aantal kinderen en hun leeftijd (facultatief).',
                                 'If you wish to mention them, state the number of children and their ages (optional).']],
+        QUESTION_PHOTO_2026_10,
 
         ['t' => 'section', 'l' => ['Situation professionnelle et parcours', 'Beroepssituatie en loopbaan', 'Professional situation and background']],
         ['t' => 'text', 'l' => ['Quelle est votre activité professionnelle actuelle ?', 'Wat is uw huidige beroepsactiviteit?', 'What is your current professional activity?']],
@@ -8889,6 +8904,53 @@ function crm_questionnaire_franchise_2026_10(): void
         setting_put('questionnaire_franchise_2026_10', '1');
         audit_log('questionnaire_franchise_2026_10', 'form', $nom, ['formId' => $id]);
     } catch (Throwable $e) { error_log('questionnaire_franchise_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois : la question « Votre photo » rejoint le questionnaire
+ * franchise déjà en base, à la fin de sa première section — INSÉRÉE (les
+ * autres questions gardent leur identifiant, donc leurs réponses), jamais en
+ * double ; libellé et aide en NL/EN fournis (à relire).
+ */
+function crm_questionnaire_photo_2026_10(): void
+{
+    try {
+        if (setting('questionnaire_photo_2026_10') === '1') return;
+        if (setting('questionnaire_franchise_2026_10') !== '1') return;   // le questionnaire n'existe pas encore
+        $pdo = db();
+        $Q = QUESTIONNAIRE_FRANCHISE_2026_10;
+        $P = QUESTION_PHOTO_2026_10;
+        $st = $pdo->prepare('SELECT id FROM crm_forms WHERE name = ? AND archived = 0 ORDER BY id LIMIT 1');
+        $st->execute([$Q['nom'][0]]);
+        $id = (int) ($st->fetchColumn() ?: 0);
+        if ($id > 0) {
+            $f = $pdo->prepare('SELECT id, position, ftype FROM crm_form_fields WHERE form_id = ? ORDER BY position, id');
+            $f->execute([$id]);
+            $champs = $f->fetchAll();
+            if (!array_filter($champs, fn ($c) => $c['ftype'] === 'photo')) {
+                // Avant la DEUXIÈME section (fin de « Informations générales »), sinon à la fin.
+                $sections = array_values(array_filter($champs, fn ($c) => $c['ftype'] === 'section'));
+                $pos = count($sections) >= 2 ? (int) $sections[1]['position']
+                     : ($champs ? (int) end($champs)['position'] + 1 : 0);
+                $pdo->beginTransaction();
+                $pdo->prepare('UPDATE crm_form_fields SET position = position + 1 WHERE form_id = ? AND position >= ?')->execute([$id, $pos]);
+                $pdo->prepare('INSERT INTO crm_form_fields (form_id, position, label, ftype, options, required, help) VALUES (?,?,?,?,NULL,0,?)')
+                    ->execute([$id, $pos, $P['l'][0], 'photo', $P['h'][0]]);
+                $pdo->commit();
+                crm_bump_state_rev();
+                audit_log('questionnaire_photo_2026_10', 'form', $Q['nom'][0], ['formId' => $id, 'position' => $pos]);
+            }
+        }
+        foreach ([$P['l'], $P['h']] as $t) {
+            foreach (['nl' => 1, 'en' => 2] as $lang => $k) {
+                if (!tr_lookup($pdo, $t[0], $lang)) tr_store($pdo, $t[0], $lang, $t[$k], 'ia', 'traduction fournie (oct. 2026)');
+            }
+        }
+        setting_put('questionnaire_photo_2026_10', '1');
+    } catch (Throwable $e) {
+        try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) { /* rien */ }
+        error_log('questionnaire_photo_2026_10: ' . $e->getMessage());
+    }
 }
 
 /**
@@ -10864,6 +10926,8 @@ try {
             $list = array_values(array_filter($list, fn ($x) => $x !== ''));
             $v = implode(' · ', $list);
             if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
+            // Photo : rangée sur la fiche, la réponse dit « Photo jointe ».
+            if (($f['ftype'] ?? '') === 'photo') $v = form_photo_reponse(db(), $v, $email, 'questionnaire', (string) $tok['candidate']);
             // Champs obligatoires : imposés côté serveur, pas seulement à
             // l'écran — un navigateur peut toujours contourner le formulaire.
             if (!empty($f['required']) && $v === '') {
@@ -11693,6 +11757,56 @@ try {
         out(['ok' => true]);
     }
 
+    /* --- Photo du candidat (client, oct. 2026 : « rajouter dans le formulaire
+     * la demande de photo ; s'il ne la met pas, le recruteur doit pouvoir la
+     * mettre via la fiche ») — une par fiche (crm_cand_photos), désignée par
+     * son NOM (la clé du navigateur). Donnée personnelle : servie seulement à
+     * une session, jamais par une adresse publique. GET = l'image, POST
+     * {nom, data: "data:image/…;base64,…"} = déposer / remplacer, DELETE = retirer. --- */
+    if ($path === '/candidates/photo' && in_array($method, ['GET', 'POST', 'DELETE'], true)) {
+        $pdo = db();
+        form_photo_schema($pdo);
+        $b = [];
+        if ($method === 'POST') {
+            $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+            if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        }
+        $nom = trim((string) ($method === 'POST' ? ($b['nom'] ?? '') : ($_GET['nom'] ?? '')));
+        $st = $pdo->prepare('SELECT id, email FROM crm_candidates WHERE name = ? LIMIT 1');
+        $st->execute([$nom]);
+        $c = $st->fetch();
+        if (!$c) out(['error' => 'not_found'], 404);
+        $id = (int) $c['id'];
+        $em = strtolower(trim((string) ($c['email'] ?? '')));
+        if ($method === 'GET') {
+            $q = $pdo->prepare('SELECT mime, data FROM crm_cand_photos WHERE cand_id = ? OR (cand_id IS NULL AND email = ? AND ? <> \'\')
+                                ORDER BY (cand_id IS NULL), id DESC LIMIT 1');
+            $q->execute([$id, $em, $em]);
+            $ph = $q->fetch();
+            if (!$ph) out(['error' => 'not_found'], 404);
+            header('Content-Type: ' . (string) $ph['mime']);
+            header('Cache-Control: private, max-age=86400');
+            header('X-Content-Type-Options: nosniff');
+            echo $ph['data'];
+            exit;
+        }
+        $u = crm_current_user();
+        if ($method === 'DELETE') {
+            $pdo->prepare('DELETE FROM crm_cand_photos WHERE cand_id = ? OR (cand_id IS NULL AND email = ? AND ? <> \'\')')->execute([$id, $em, $em]);
+            $pdo->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+            audit_log('cand_photo_retiree', 'candidate', $nom, []);
+            out(['ok' => true]);
+        }
+        $img = form_photo_decoder((string) ($b['data'] ?? ''));
+        if (!$img) out(['error' => 'image', 'message' => 'Image non reconnue : une photo JPEG, PNG ou WebP de 6 Mo au plus.'], 422);
+        if (!form_photo_enregistrer($pdo, $id, $em, $img[0], $img[1], 'crm', (string) ($u['name'] ?? $u['email'] ?? 'Consultant'))) {
+            out(['error' => 'save_failed', 'message' => "La photo n'a pas pu être enregistrée."], 500);
+        }
+        audit_log('cand_photo_deposee', 'candidate', $nom, ['taille' => strlen($img[1])]);
+        $at = (string) ($pdo->query('SELECT NOW()')->fetchColumn() ?: '');
+        out(['ok' => true, 'at' => $at]);
+    }
+
     /* --- Renommer un candidat : le nom est la clé de rattachement des
      * rendez-vous, messages et documents — on re-pointe tout d'un bloc, puis
      * on bump la révision pour que les autres onglets rechargent. Le fiche
@@ -12072,6 +12186,7 @@ try {
                 $v = implode("\n", array_slice(preg_split('/\r?\n/', $v) ?: [], 0, 3));
             }
             if (($f['ftype'] ?? '') === 'dispo') $v = form_dispo_normaliser($v, $f['options'] ?? []);
+            if (($f['ftype'] ?? '') === 'photo') $v = form_photo_reponse(db(), $v, $email, 'crm', (string) (crm_current_user()['name'] ?? 'Consultant'));
             if (!empty($f['required']) && $v === '') {
                 out(['error' => 'incomplete', 'message' => 'La question « ' . $f['label'] . ' » est obligatoire.'], 422);
             }
@@ -15393,6 +15508,16 @@ function read_state(): array
         }
     } catch (Throwable $e) { /* messagerie pas encore installée */ }
 
+    // Photo du candidat (questionnaire ou fiche) : sa date seulement — l'image
+    // se lit par GET /candidates/photo. Sur la fiche, sinon à son adresse.
+    $photoId = []; $photoEm = [];
+    try {
+        foreach ($pdo->query('SELECT cand_id, email, created_at FROM crm_cand_photos') as $ph) {
+            if ($ph['cand_id'] !== null) $photoId[(int) $ph['cand_id']] = (string) $ph['created_at'];
+            elseif ((string) $ph['email'] !== '') $photoEm[strtolower((string) $ph['email'])] = (string) $ph['created_at'];
+        }
+    } catch (Throwable $e) { /* pas encore de photo */ }
+
     $candidates = [];
     foreach ($pdo->query('SELECT * FROM crm_candidates ORDER BY position')->fetchAll() as $c) {
         $em = strtolower(trim((string) ($c['email'] ?? '')));
@@ -15451,6 +15576,8 @@ function read_state(): array
             'nlChoix'        => in_array($c['nl_choix'] ?? '', ['non', 'retire'], true) ? (string) $c['nl_choix'] : '',
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
+            // Photo du candidat : date de dépôt ('' = aucune) — lu, jamais écrit.
+            'photoAt'        => $photoId[(int) $c['id']] ?? ($em !== '' ? ($photoEm[$em] ?? '') : ''),
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,
             // Contact tant que l'appel n'a pas eu lieu, candidat ensuite. Le
             // serveur est seul juge de ce champ (voir write_state) : le

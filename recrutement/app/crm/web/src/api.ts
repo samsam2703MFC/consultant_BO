@@ -269,7 +269,7 @@ export async function issuePortalAccess(email: string, fallback?: { name?: strin
 // ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
 // Un formulaire = une liste de questions, rattachable à une étape via le
 // micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
-export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous' | 'dispo' | 'section'
+export type FormFieldType = 'text' | 'textarea' | 'choice' | 'multi' | 'bool' | 'number' | 'date' | 'datetime' | 'periode' | 'trimestre' | 'experience' | 'rendezvous' | 'dispo' | 'section' | 'photo'
 export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: string }[] = [
   { value: 'text', label: 'Texte court', hint: 'une ligne' },
   { value: 'textarea', label: 'Texte long', hint: 'plusieurs lignes' },
@@ -285,6 +285,7 @@ export const FORM_FIELD_TYPES: { value: FormFieldType; label: string; hint: stri
   { value: 'rendezvous', label: 'Rendez-vous', hint: 'le candidat choisit un de vos créneaux ouverts' },
   { value: 'dispo', label: 'Disponibilités (calendrier + moments)', hint: "jusqu'à 3 jours, et pour chacun les moments proposés — un rappel est posé au premier" },
   { value: 'section', label: 'Titre de section', hint: "découpe le questionnaire — ce n'est pas une question" },
+  { value: 'photo', label: 'Photo du candidat', hint: 'prise avec son téléphone ou choisie dans ses fichiers — elle se range sur sa fiche' },
 ]
 /** Moments proposés d'office à une question « Disponibilités » (modifiables). */
 export const DISPO_MOMENTS = ['Matin (9 h – 12 h)', 'Midi (12 h – 14 h)', 'Après-midi (14 h – 17 h)', 'Soir (17 h – 20 h)']
@@ -564,6 +565,48 @@ export async function renameCandidate(data: { oldName: string; newName: string; 
     if (typeof d?.rev === 'number' && (stateRev == null || d.rev >= stateRev)) stateRev = d.rev
     return true
   } catch { return false }
+}
+
+/* ---- Photo du candidat (questionnaire ou déposée depuis la fiche) ---------
+ * Donnée personnelle : servie par une route qui exige la session. `v` = sa
+ * date de dépôt (`photoAt`), pour que le navigateur ne garde pas l'ancienne. */
+export const urlPhotoCandidat = (nom: string, v: string) => `${BASE}/candidates/photo?nom=${encodeURIComponent(nom)}&v=${encodeURIComponent(v)}`
+
+/** Dépose (ou remplace) la photo d'une fiche ; rend sa date, ou l'erreur à dire. */
+export async function deposerPhotoCandidat(nom: string, data: string): Promise<{ at: string } | { error: string }> {
+  try {
+    const r = await apiFetch('/candidates/photo', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom, data }) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok || !d?.ok) return { error: d?.message || "La photo n'a pas pu être enregistrée." }
+    return { at: String(d.at || new Date().toISOString()) }
+  } catch { return { error: "La photo n'a pas pu être envoyée — vérifiez la connexion." } }
+}
+
+export async function retirerPhotoCandidat(nom: string): Promise<boolean> {
+  try { const r = await apiFetch(`/candidates/photo?nom=${encodeURIComponent(nom)}`, { method: 'DELETE' }); return r.ok } catch { return false }
+}
+
+/** Réduit une image à `max` px sur son plus grand côté, en JPEG (une photo de téléphone pèse 3 à 8 Mo). */
+export function reduirePhoto(file: File, max = 1280): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      try {
+        const k = Math.min(1, max / Math.max(img.naturalWidth || 1, img.naturalHeight || 1))
+        const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k))
+        const cv = document.createElement('canvas')
+        cv.width = w; cv.height = h
+        const ctx = cv.getContext('2d')
+        if (!ctx) throw new Error('canvas')
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        resolve(cv.toDataURL('image/jpeg', 0.85))
+      } catch (e) { reject(e) } finally { URL.revokeObjectURL(url) }
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image')) }
+    img.src = url
+  })
 }
 
 /** Effacement RGPD d'un candidat (administrateur) : `blocages` non vide = rien

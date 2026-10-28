@@ -33,6 +33,7 @@ const L = {
     sectionOf: (n: number, t: number) => `Section ${n} sur ${t}`,
     draftKept: '💾 Vos réponses sont gardées sur cet appareil : vous pouvez fermer la page et revenir plus tard.',
     dispoFirst: 'Cliquez un jour dans le calendrier.', dispoFoot: (m: number) => `Jusqu’à ${m} jours · dimanches et jours passés éteints`,
+    photoPick: '📷 Prendre ou choisir une photo',
   },
   nl: {
     hello: 'Hallo', send: 'Mijn antwoorden versturen',
@@ -45,6 +46,7 @@ const L = {
     sectionOf: (n: number, t: number) => `Deel ${n} van ${t}`,
     draftKept: '💾 Uw antwoorden worden op dit toestel bewaard: u kunt de pagina sluiten en later terugkomen.',
     dispoFirst: 'Klik op een dag in de kalender.', dispoFoot: (m: number) => `Tot ${m} dagen · zondagen en voorbije dagen niet beschikbaar`,
+    photoPick: '📷 Een foto nemen of kiezen',
   },
   en: {
     hello: 'Hello', send: 'Send my answers',
@@ -57,6 +59,7 @@ const L = {
     sectionOf: (n: number, t: number) => `Section ${n} of ${t}`,
     draftKept: '💾 Your answers are kept on this device: you can close the page and come back later.',
     dispoFirst: 'Click a day in the calendar.', dispoFoot: (m: number) => `Up to ${m} days · Sundays and past days unavailable`,
+    photoPick: '📷 Take or choose a photo',
   },
 }
 
@@ -140,6 +143,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
           <div style={{ fontSize: '10.5px', color: MUT, marginTop: 7 }}>{T.dispoFoot(3)}</div>
         </div>
       )
+      case 'photo': return <span style={{ display: 'inline-block', border: '1px solid ' + RUBY, color: RUBY, background: '#fff', borderRadius: 9, padding: '7px 12px', fontSize: '12px', fontWeight: 700 }}>{T.photoPick}</span>
       case 'rendezvous': return boite(34, '📅 …')
       default: return boite(34)
     }

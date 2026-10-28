@@ -38,6 +38,7 @@ const shownAnswer = (f: FormField, v: string, lang: Lang): string => {
     const m = v.match(/^(1er|2e|3e|4e) Trimestre (\d{4})$/)
     return m ? L.quarter(['1er', '2e', '3e', '4e'].indexOf(m[1]) + 1, Number(m[2])) : v
   }
+  if (f.ftype === 'photo') return v === 'Photo jointe' ? L.photoAttached : v
   if (f.ftype === 'experience') {
     return v.split('\n').map((l) => l.replace(" → aujourd'hui", ` → ${L.today}`).replace(' · Responsabilités : ', ' · ' + L.respPrefix)).join('\n')
   }

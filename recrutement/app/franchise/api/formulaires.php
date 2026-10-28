@@ -15,6 +15,11 @@
  *    une ligne par jour : « Mardi 21/10/2026 : Matin (9 h – 12 h) · Soir (17 h – 20 h) ».
  *    Lisible telle quelle dans la fiche et l'e-mail à l'équipe, relue par le
  *    navigateur pour pré-remplir, et par le CRM pour poser le rappel.
+ *  - « photo » (Photo du candidat, client oct. 2026) : le navigateur envoie
+ *    l'image réduite en « data:image/…;base64,… » ; elle est rangée sur la
+ *    FICHE (crm_cand_photos, une par candidat — le recruteur peut aussi la
+ *    déposer ou la remplacer depuis la fiche) et la réponse vaut le texte
+ *    fixe FORM_PHOTO_OK. Pas de photo = pas de réponse (facultatif).
  */
 
 const FORM_DISPO_MAX_JOURS = 3;
@@ -164,4 +169,101 @@ function form_lien_public(PDO $pdo, int $formId, string $email, string $candidat
         error_log('form_lien_public: ' . $e->getMessage());
         return '';
     }
+}
+
+/* ---- Photo du candidat (type de question « photo ») ---------------------- */
+
+/** Valeur enregistrée comme réponse quand la photo est jointe (l'image vit sur la fiche). */
+const FORM_PHOTO_OK = 'Photo jointe';
+/** Taille maximale d'une photo, après décodage (le navigateur la réduit avant). */
+const FORM_PHOTO_MAX = 6 * 1024 * 1024;
+
+function form_photo_schema(PDO $pdo): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $pdo->exec('CREATE TABLE IF NOT EXISTS crm_cand_photos (
+        id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        cand_id    INT UNSIGNED NULL,
+        email      VARCHAR(190) NULL,
+        mime       VARCHAR(40)  NOT NULL,
+        data       MEDIUMBLOB   NOT NULL,
+        source     VARCHAR(20)  NOT NULL DEFAULT \'\',
+        par        VARCHAR(160) NOT NULL DEFAULT \'\',
+        created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_photo_cand (cand_id),
+        KEY idx_photo_email (email)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $fait = true;
+}
+
+/** Type d'image reconnu à la SIGNATURE du contenu (jamais à ce que dit le navigateur). */
+function form_photo_mime(string $bin): ?string
+{
+    if (strncmp($bin, "\xFF\xD8\xFF", 3) === 0) return 'image/jpeg';
+    if (strncmp($bin, "\x89PNG\r\n\x1A\n", 8) === 0) return 'image/png';
+    if (substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP') return 'image/webp';
+    return null;
+}
+
+/** « data:image/…;base64,… » → [mime, octets], null si ce n'est pas une image acceptable. */
+function form_photo_decoder(string $v): ?array
+{
+    if (!preg_match('#^data:image/[a-z+.-]+;base64,([A-Za-z0-9+/=\s]+)$#', trim($v), $m)) return null;
+    $bin = base64_decode(preg_replace('/\s+/', '', $m[1]) ?? '', true);
+    if ($bin === false || strlen($bin) < 64 || strlen($bin) > FORM_PHOTO_MAX) return null;
+    $mime = form_photo_mime($bin);
+    return $mime ? [$mime, $bin] : null;
+}
+
+/** La fiche CRM d'une adresse : dossier ouvert d'abord, puis le plus récemment actif. */
+function form_photo_fiche(PDO $pdo, string $email): ?int
+{
+    $email = strtolower(trim($email));
+    if ($email === '') return null;
+    try {
+        $st = $pdo->prepare('SELECT id FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY closed ASC, last_activity_at DESC, id DESC LIMIT 1');
+        $st->execute([$email]);
+        $id = $st->fetchColumn();
+        return $id !== false ? (int) $id : null;
+    } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Range la photo du candidat (remplace la précédente) : sur sa fiche quand on
+ * la connaît, sinon à son adresse (rattachée à la lecture). Fait avancer
+ * state_seen : un onglet ouvert du CRM relit et la montre.
+ */
+function form_photo_enregistrer(PDO $pdo, ?int $candId, string $email, string $mime, string $bin, string $source, string $par): bool
+{
+    try {
+        form_photo_schema($pdo);
+        $email = strtolower(trim($email));
+        if ($candId === null) $candId = form_photo_fiche($pdo, $email);
+        if ($candId === null && $email === '') return false;
+        if ($candId !== null) $pdo->prepare('DELETE FROM crm_cand_photos WHERE cand_id = ?')->execute([$candId]);
+        if ($email !== '') $pdo->prepare('DELETE FROM crm_cand_photos WHERE cand_id IS NULL AND email = ?')->execute([$email]);
+        $pdo->prepare('INSERT INTO crm_cand_photos (cand_id, email, mime, data, source, par) VALUES (?,?,?,?,?,?)')
+            ->execute([$candId, $email !== '' ? $email : null, $mime, $bin, mb_substr($source, 0, 20), mb_substr($par, 0, 160)]);
+        $pdo->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        return true;
+    } catch (Throwable $e) {
+        error_log('form_photo_enregistrer: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Réponse à une question « photo » : une image reçue est rangée sur la fiche
+ * et la réponse devient FORM_PHOTO_OK ; FORM_PHOTO_OK renvoyé tel quel (le
+ * candidat n'a pas changé sa photo) est gardé ; tout le reste = pas de photo.
+ */
+function form_photo_reponse(PDO $pdo, string $v, string $email, string $source, string $par): string
+{
+    $v = trim($v);
+    if ($v === FORM_PHOTO_OK) return $v;
+    if (strncmp($v, 'data:', 5) !== 0) return '';
+    $img = form_photo_decoder($v);
+    if (!$img) return '';
+    return form_photo_enregistrer($pdo, null, $email, $img[0], $img[1], $source, $par) ? FORM_PHOTO_OK : '';
 }

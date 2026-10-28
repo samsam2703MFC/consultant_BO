@@ -50,6 +50,7 @@ import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, type ImmersionDay, type ImplListItem, type FichierProjet } from './api'
+import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -2611,6 +2612,11 @@ export default function App() {
   /** Tous lieux confondus, comme la pastille de Candidats. */
   const nouveauxTotal = useMemo(() => s.candidates.filter((c) => groupeNouveau(c) != null).length, [s.candidates])
   const allerNouveaux = () => { setPortee('nouveaux'); setEtapeFiltre(null); setCherche(''); aller('parcours') }
+  /** L'adresse de la photo d'un candidat (par son nom), null s'il n'en a pas. */
+  const photoDe = (nom: string): string | null => {
+    const c = s.candidates.find((x) => x.name === nom)
+    return c?.photoAt ? urlPhotoCandidat(nom, c.photoAt) : null
+  }
   const navEntrees: EntreeNav[] = [
     { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours' && portee !== 'nouveaux', onClick: () => { if (portee === 'nouveaux') setPortee('vivants'); aller('parcours') }, badge: motifs.filter((m) => m != null).length,
       titre: 'Les candidats, le plus avancé en haut — la pastille compte ceux qui attendent un geste',
@@ -3027,6 +3033,27 @@ export default function App() {
                 showFlash(true, recu
                   ? `« ${nom} » marqué reçu pour ${w.name}${fichier ? ` · ${fichier}` : ''}.`
                   : `« ${nom} » repasse en attente pour ${w.name}.`)
+              }}
+              /* La photo du candidat : celle du questionnaire, ou déposée ici par le
+                 recruteur (client, oct. 2026). Rangée par le serveur, hors de l'état. */
+              photo={{
+                url: w.photoAt ? urlPhotoCandidat(w.name, w.photoAt) : null,
+                deposer: async (file) => {
+                  const nom = w.name
+                  let data: string
+                  try { data = await reduirePhoto(file) } catch { showFlash(false, 'Image illisible — essayez une photo JPEG ou PNG.'); return }
+                  const r = await deposerPhotoCandidat(nom, data)
+                  if ('error' in r) { showFlash(false, r.error); return }
+                  set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, photoAt: r.at } : x)) }))
+                  showFlash(true, `Photo de ${nom} enregistrée.`)
+                },
+                retirer: async () => {
+                  const nom = w.name
+                  if (!window.confirm(`Retirer la photo de ${nom} ?`)) return
+                  if (!(await retirerPhotoCandidat(nom))) { showFlash(false, `La photo de ${nom} n'a pas pu être retirée — réessayez.`); return }
+                  set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, photoAt: '' } : x)) }))
+                  showFlash(true, `Photo de ${nom} retirée.`)
+                },
               }}
               onClose={fermerParcours}
             />
@@ -4726,7 +4753,9 @@ export default function App() {
                     <div style={{ fontSize: '11.5px', color: '#8A847C', marginBottom: 3 }}>{a.label}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: '13.5px', color: '#232220', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
-                        {a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
+                        {a.ftype === 'photo' && a.value.trim() !== '' && photoDe(answersView.cand)
+                          ? <img src={photoDe(answersView.cand)!} alt={`Photo de ${answersView.cand}`} style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid rgba(35,34,32,.1)' }} />
+                          : a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                       </div>
                       {action}
                     </div>

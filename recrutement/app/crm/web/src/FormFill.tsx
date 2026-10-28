@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fillFormAnswers, type CrmForm, type FillResult, type FormField } from './api'
+import { fillFormAnswers, reduirePhoto, type CrmForm, type FillResult, type FormField } from './api'
 
 /**
  * Saisie d'un questionnaire PAR LE CONSULTANT, à la place du candidat.
@@ -175,6 +175,9 @@ function Field({ f, value, onChange, onToggle, style }: {
   if (f.ftype === 'dispo') {
     return <DispoSaisie options={f.options} value={s} onChange={onChange} style={style} />
   }
+  if (f.ftype === 'photo') {
+    return <PhotoSaisie value={s} onChange={onChange} />
+  }
   if (f.ftype === 'section') return null
   if (f.ftype === 'multi') {
     return (
@@ -189,6 +192,35 @@ function Field({ f, value, onChange, onToggle, style }: {
     )
   }
   return <input value={s} onChange={(e) => onChange(e.target.value)} style={style} />
+}
+
+/**
+ * Photo du candidat, déposée par le consultant (reçue par e-mail, prise lors
+ * d'un rendez-vous) : réduite ici, rangée sur la fiche par le serveur — la
+ * même que celle de « Profil ». Un « Photo jointe » déjà là est gardé.
+ */
+function PhotoSaisie({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+  const image = value.startsWith('data:image/')
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      {image && <img src={value} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: '1px solid rgba(35,34,32,.12)' }} />}
+      {value && !image && <span style={{ fontSize: 13, fontWeight: 700, color: '#1A6629' }}>✓ {value}</span>}
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid ' + ACCENT, color: ACCENT, background: '#fff', borderRadius: 9, padding: '8px 13px', fontSize: 12.5, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>
+        {busy ? 'Préparation…' : value ? '📷 Changer la photo' : '📷 Choisir une photo'}
+        <input type="file" accept="image/*" style={{ display: 'none' }} disabled={busy}
+          onChange={async (e) => {
+            const file = e.target.files?.[0]; e.target.value = ''
+            if (!file) return
+            setBusy(true); setErr(false)
+            try { onChange(await reduirePhoto(file)) } catch { setErr(true) } finally { setBusy(false) }
+          }} />
+      </label>
+      {value && !busy && <button type="button" onClick={() => onChange('')} style={{ border: 'none', background: 'none', color: '#8A847C', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>✕ retirer</button>}
+      {err && <span style={{ flex: '1 1 100%', fontSize: 12, color: '#9B2C2C' }}>Image illisible — essayez une photo JPEG ou PNG.</span>}
+    </div>
+  )
 }
 
 /**
