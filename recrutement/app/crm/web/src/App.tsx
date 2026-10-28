@@ -38,6 +38,7 @@ import GuideCenter from './Guide'
 import Messagerie from './Messagerie'
 import Analytics from './Analytics'
 import Leads, { suggererLieux, type LieuActif } from './Leads'
+import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
 import SettingsHub, { type SettingsHubTab } from './SettingsHub'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
@@ -5856,17 +5857,16 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
               <div style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8, fontSize: '12.5px', lineHeight: 1.5 }}>
                 {meta === null ? <span style={{ color: '#8A847C' }}>Lecture chez Meta…</span>
                   : meta.ok && meta.reponses?.length ? (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 38%) 1fr', columnGap: 10, rowGap: 4 }}>
-                      {meta.reponses.map((r, i) => (
-                        <div key={i} style={{ display: 'contents' }}>
-                          <span style={{ color: '#8A847C', overflowWrap: 'anywhere' }}>{r.label}</span>
-                          <span style={{ color: '#232220', fontWeight: 600, overflowWrap: 'anywhere' }}>{r.valeur}</span>
-                        </div>
-                      ))}
-                    </div>
+                    <GrilleReponses reponses={meta.reponses} />
                   ) : lead.notes.length ? (
                     <>
-                      {lead.notes.map((n, i) => <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#232220', marginBottom: 6 }}>{n.text}</div>)}
+                      {lead.notes.map((n, i) => {
+                        // La note d'arrivée relue : ses réponses en grille, comme sur la fiche.
+                        const nl = lireNoteLead(n.text)
+                        return nl && nl.reponses.length
+                          ? <div key={i} style={{ marginBottom: 6 }}><GrilleReponses reponses={nl.reponses} /></div>
+                          : <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#232220', marginBottom: 6 }}>{n.text}</div>
+                      })}
                       {!meta.ok && meta.error && <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Relues sur la fiche — Meta : {meta.error}</div>}
                     </>
                   ) : <span style={{ color: '#8A847C' }}>Aucune réponse lisible{!meta.ok && meta.error ? ` — Meta : ${meta.error}` : ''}.</span>}
@@ -6111,7 +6111,7 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
 /** Élément du fil d'activité. Un e-mail est rattaché à l'étape dont il porte
  *  le nom en tag (les e-mails d'étape le portent) ; sinon -1 (« Hors étape »).
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean; sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string } }
+type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean; sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string }; lead?: NoteLead }
 
 /** Le fil d'un dossier, à plat et trié du plus récent au plus ancien. */
 function timelineItems(messages: Message[], appointments: Appointment[], notes: Note[], stages: Stage[], currentStage: number): TimelineItem[] {
@@ -6167,12 +6167,16 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
   notes.forEach((n, gi) => {
     const stage = (n.stageIdx != null && stages[n.stageIdx]) ? n.stageIdx : -1
     const isCall = n.type === 'appel'
+    // Note d'arrivée d'un lead Facebook / Instagram : relue pour se lire en
+    // carte (provenance, badges, réponses au clic) ; datée du formulaire rempli.
+    const lead = !isCall && estNoteLead(n) ? lireNoteLead(n.text) : null
     items.push({
       icon: isCall ? '' : '📝',
       // Appel : libellé court sur une ligne (le détail complet reste dans la note).
       title: isCall ? (n.subType === 'repondu' ? 'Appel — réponse obtenue' : 'Appel — pas de réponse') : n.text,
       sub: `${isCall ? 'Appel' : n.type === 'resume' ? 'Résumé' : 'Note'} · ${n.author}${n.private ? ' · privée' : ''} · ${n.date}`,
-      when: '', sort: (n.starred ? 9.5e15 : 9e15) - gi, stage, note: { idx: gi, private: n.private, starred: !!n.starred }, call: isCall ? n.subType === 'repondu' : undefined,
+      when: lead?.rempliAt ? fmt(lead.rempliAt) : '', sort: (n.starred ? 9.5e15 : 9e15) - gi, stage, note: { idx: gi, private: n.private, starred: !!n.starred }, call: isCall ? n.subType === 'repondu' : undefined,
+      ...(lead ? { lead } : {}),
     })
   })
   items.sort((x, y) => y.sort - x.sort)

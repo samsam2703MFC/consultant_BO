@@ -15,6 +15,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listLeadsReponses, type LeadReponses } from './api'
 import { arriveeDossier, celluleCsv, clamp, formuleDe, FORMULES, type Candidate, type Formule } from './data'
+// Mêmes mots et couleurs que les badges de la note d'arrivée sur la fiche.
+import { DEMARCHE as DEM, INVESTIR as INV, MOTIVATION as MOT } from './noteLead'
 
 const ACCENT = '#8D1D2C'
 const MUT = '#8A847C'
@@ -28,18 +30,6 @@ const VIOLET = '#6B5B95'
 type Col = 'd' | 'i' | 'm' | 'fonds' | 'proprio'
 export type Tri = 'appeler' | 'f3' | 'recontacter' | 'newsletter' | 'qualifier'
 
-const DEM: Record<string, [string, string, string]> = {
-  bientot: ['🚀 Démarre bientôt', '#E7F2EA', VERT], echanger: ['💬 Veut échanger', '#E8F0F8', BLEU],
-  reflexion: ['🤔 En réflexion', '#FBF1DE', AMBRE], rien: ['Pas de projet', '#F1ECE4', MUT],
-}
-const INV: Record<string, [string, string, string]> = {
-  pret: ['✓ Prêt', '#E7F2EA', VERT], cond: ['Oui, conditions d’abord', '#E8F0F8', BLEU],
-  tard: ['Pas tout de suite', '#FBF1DE', AMBRE], non: ['Non', '#FBEEEF', '#9B2C2C'],
-}
-const MOT: Record<string, [string, string, string]> = {
-  creer: ['Créer mon entreprise', '#E7F2EA', VERT], local: ['Commerce local', '#E8F0F8', BLEU],
-  concept: ['Concept existant', '#E8F0F8', BLEU], decouvrir: ['Découvrir le concept', '#F1ECE4', MUT],
-}
 export const TRIS: Record<Tri, [string, string, string]> = {
   appeler: ['📞 À appeler', '#E7F2EA', VERT], f3: ['Formule 3 probable', '#FBF1DE', AMBRE],
   recontacter: ['⏰ À recontacter', '#E8F0F8', BLEU], newsletter: ['✉ Newsletter', '#EFEAF7', VIOLET],

@@ -657,3 +657,11 @@ button, input, select, textarea { font-family: inherit; }
   .crm-plein-fond { padding: 0 !important; align-items: stretch !important; }
   .crm-plein-fond > :last-child { width: 100% !important; max-width: 100% !important; height: 100% !important; max-height: 100% !important; border-radius: 0 !important; box-sizing: border-box; overflow-y: auto; padding-top: calc(16px + env(safe-area-inset-top)) !important; padding-bottom: calc(16px + env(safe-area-inset-bottom)) !important; }
 }
+
+/* Réponses d'un lead Meta (fiche, Leads, « Compléter la fiche ») : au
+   téléphone la question passe au-dessus de sa réponse (`GrilleReponses`). */
+@media (max-width: 760px) {
+  .crm-lead-grille { grid-template-columns: 1fr !important; row-gap: 1px !important; }
+  .crm-lead-grille .crm-lead-r { margin-bottom: 8px; }
+  .crm-lead-grille .crm-lead-r:last-child { margin-bottom: 0; }
+}

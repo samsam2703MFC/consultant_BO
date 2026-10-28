@@ -22,6 +22,7 @@ import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
 import ChoixFormule from './ChoixFormule'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
+import { CarteLead, type NoteLead } from './noteLead'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -35,6 +36,8 @@ export type FilItem = {
   icon: string; title: string; sub: string; when: string; note?: { idx: number; private?: boolean; starred?: boolean }
   /** Un SMS (envoyé ou reçu) : il se lit en bulle, comme sur un téléphone ; `nouveau` = reçu pas encore lu. */
   sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string }
+  /** La note d'arrivée d'un lead Facebook / Instagram, relue : elle se lit en carte (`CarteLead`). */
+  lead?: NoteLead
 }
 /** Une pièce attendue à l'étape en cours. */
 export type PieceDoc = { nom: string; requis: boolean; recu: boolean; quand?: string }
@@ -187,6 +190,8 @@ export function FicheCandidat({
 }) {
   const [onglet, setOnglet] = useState<Onglet>('fil')
   const [noteOuverte, setNoteOuverte] = useState(false)
+  // Notes de lead dépliées (clé : candidat + texte de la note — l'index bouge quand une note s'ajoute).
+  const [leadsOuverts, setLeadsOuverts] = useState<Record<string, boolean>>({})
   const [note, setNote] = useState('')
   // Privée par défaut, comme l'ancien panneau d'étape : une remarque interne
   // ne doit pas sortir « publique » par simple oubli.
@@ -565,8 +570,13 @@ export function FicheCandidat({
                       <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(35,34,32,.07)', background: f.note?.starred ? '#FEFBF4' : undefined }}>
                         <span style={{ flex: '0 0 88px', color: '#8A847C', fontSize: '12px' }}>{f.note?.starred ? <b style={{ color: AMBRE }}>★ Épinglée</b> : f.when}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
-                          {f.sub ? <div style={{ color: '#8A847C', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
+                          {f.lead
+                            // Note d'un lead Meta : provenance, badges, réponses au clic (maquette B).
+                            ? <CarteLead lead={f.lead} ouvert={!!leadsOuverts[c.name + '\n' + f.title]} onBascule={() => setLeadsOuverts((o) => ({ ...o, [c.name + '\n' + f.title]: !o[c.name + '\n' + f.title] }))} />
+                            : <>
+                              <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
+                              {f.sub ? <div style={{ color: '#8A847C', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
+                            </>}
                         </div>
                         {/* Colonne fixe : l'étoile reste alignée d'une ligne à
                             l'autre, et n'existe que pour les annotations. */}

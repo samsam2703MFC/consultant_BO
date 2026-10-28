@@ -35,6 +35,7 @@ import { celluleCsv, PENDING_ZONE, type Candidate } from './data'
 import ReponsesTri from './ReponsesTri'
 import { useTableCp, lieuDeVie, lieuDeVieTexte } from './cpBelgique'
 import SondeMeta from './SondeMeta'
+import { estNoteLead, GrilleReponses } from './noteLead'
 
 /** Emplacement qu'on peut donner à un lead : actif (ni archivé ni attribué). */
 export type LieuActif = { id: number; label: string; city: string; spot: string }
@@ -124,7 +125,7 @@ const suggestions = (l: MetaLeadLog, notes: { text: string }[], lieux: LieuActif
   return suggererLieux(dit, entete, lieux)
 }
 /** Notes posées par l'arrivée du lead (réponses, emplacement souhaité). */
-const notesDuLead = (c: Candidate) => c.notes.filter((n) => /^Formulaire (Facebook|Instagram)$/i.test((n.author || '').trim()))
+const notesDuLead = (c: Candidate) => c.notes.filter(estNoteLead)
 
 /** Champs déjà en colonnes fixes dans l'export : pas une seconde fois. */
 const COORD_EXPORT = new Set(['Nom complet', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Code postal'])
@@ -627,14 +628,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       // d'arrivée (campagne, routage : « emplacement à trancher ») en dessous.
       corps = (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 36%) 1fr', columnGap: 12, rowGap: 5, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5 }}>
-            {l.reponses.map((r, i) => (
-              <div key={i} style={{ display: 'contents' }}>
-                <span style={{ color: '#8A847C', overflowWrap: 'anywhere' }}>{r.label}</span>
-                <span style={{ color: '#232220', fontWeight: 600, overflowWrap: 'anywhere' }}>{r.valeur}</span>
-              </div>
-            ))}
-          </div>
+          <GrilleReponses reponses={l.reponses} />
           {notes.length > 0 && (
             <details style={{ marginTop: 6, fontSize: '12px' }}>
               <summary style={{ cursor: 'pointer', color: '#8A847C' }}>Note posée sur sa fiche à l'arrivée</summary>

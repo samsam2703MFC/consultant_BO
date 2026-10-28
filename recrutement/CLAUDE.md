@@ -1263,6 +1263,34 @@
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
 
+## Note d'arrivée d'un lead Meta, lisible sur la fiche
+
+- Client, oct. 2026 (capture du Fil : « importation illisible — faire dans la
+  fiche candidat comme dans les listes de leads ») ; trois maquettes, **B
+  retenue** : la note posée par `fl_meta_traiter` (auteur « Formulaire
+  Facebook / Instagram ») s'affichait d'un bloc en gras, réponses Meta en clés
+  (« oui,_mais_je_souhaite… »).
+- **`noteLead.tsx`** la RELIT telle qu'elle est en base (`lireNoteLead` :
+  ligne « Importé depuis … — formulaire rempli le … », ligne « Lead Facebook —
+  formulaire « … » », en-tête jusqu'à la ligne vide — campagne, routage,
+  publicité —, puis une réponse « Question : réponse » par ligne) : les fiches
+  déjà importées en profitent, rien à réimporter, le serveur ne change pas.
+- Fil de la fiche (`CarteLead`, via `timelineItems` → `FilItem.lead`) : badge
+  FACEBOOK / INSTAGRAM (colonne fixe 88 px) + « Formulaire « … » », ligne
+  « Rempli le … · campagne « … » · importé, aucun e-mail parti » (ambre), puis
+  l'essentiel en badges à colonnes fixes — 📍 code postal · démarche · prêt à
+  investir · motivation, mêmes mots et couleurs que « Réponses & tri »
+  (`DEMARCHE`, `INVESTIR`, `MOTIVATION`, exportés de `noteLead.tsx` et lus
+  par `ReponsesTri.tsx`) — et « ▸ Ses N réponses en entier » qui déplie le
+  routage et **`GrilleReponses`**. Date du Fil = celle du formulaire rempli.
+- Codes : `codesLead` = la MÊME règle que `lead_reponses_norm`
+  (`app/crm/api/index.php`) — corriger l'une, c'est corriger l'autre.
+- **`GrilleReponses`** = LA grille question / réponse : ligne dépliée de Leads,
+  fiche, panneau « Ses réponses au formulaire » de « Compléter la fiche ».
+  `valeurMeta` remet une clé Meta en français (« _ » → espaces, majuscule) ;
+  une réponse libre ou une adresse (jean_dupont@…) reste telle quelle. Au
+  téléphone la question passe au-dessus de la réponse (`.crm-lead-grille`).
+
 ## Suivi des leads entrants par les consultants
 
 - **« Nouveau lead à appeler »** = motif **Nouveau**, en tête de **Parcours →
