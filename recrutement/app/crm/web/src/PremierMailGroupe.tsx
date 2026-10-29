@@ -35,8 +35,8 @@ import { coutSms } from './EcrireGroupe'
  * le SMS du candidat choisi s'affiche sous son e-mail. Règles : lib/sms.php.
  */
 const ACCENT = '#8D1D2C'
-const MUT = '#8A847C'
-const LIGNE = 'rgba(35,34,32,.1)'
+const MUT = '#86868B'
+const LIGNE = 'rgba(60,60,67,.1)'
 const LOT = 5
 const NOM_LANGUE: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'
@@ -64,10 +64,10 @@ const lisible = telLisible
 const RESULTAT: Record<PremierMailEnvoi['statut'], { label: string; bg: string; fg: string }> = {
   envoye: { label: '✓ Envoyé', bg: '#E7F2EA', fg: '#1A6629' },
   echec: { label: '✗ Échec', bg: '#FBEEEF', fg: '#9B2C2C' },
-  deja: { label: 'Déjà parti', bg: '#F1ECE4', fg: '#5C5950' },
+  deja: { label: 'Déjà parti', bg: '#F2F2F7', fg: '#5A5A5F' },
   non_traduit: { label: 'Pas traduit', bg: '#FBF1DE', fg: '#8A5A12' },
-  arrete: { label: 'Arrêté', bg: '#F1ECE4', fg: '#5C5950' },
-  introuvable: { label: 'Introuvable', bg: '#F1ECE4', fg: '#5C5950' },
+  arrete: { label: 'Arrêté', bg: '#F2F2F7', fg: '#5A5A5F' },
+  introuvable: { label: 'Introuvable', bg: '#F2F2F7', fg: '#5A5A5F' },
   sans_smtp: { label: 'Non connecté', bg: '#FBEEEF', fg: '#9B2C2C' },
   adresse_invalide: { label: 'Adresse invalide', bg: '#FBEEEF', fg: '#9B2C2C' },
 }
@@ -202,9 +202,9 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
   )
 
   return createPortal(
-    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham',-apple-system,system-ui,sans-serif", color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
-      <div onClick={() => { if (!enCours.current) onClose() }} style={{ position: 'absolute', inset: 0, background: 'rgba(35,34,32,.5)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: 'min(1500px, 97vw)', maxHeight: '94vh', overflowY: 'auto', background: '#FCFBF8', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(28,59,46,.28)', boxSizing: 'border-box' }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
+      <div onClick={() => { if (!enCours.current) onClose() }} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(3px)' }} />
+      <div style={{ position: 'relative', width: 'min(1500px, 97vw)', maxHeight: '94vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(0,0,0,.28)', boxSizing: 'border-box' }}>
         <button onClick={() => { if (!enCours.current) onClose() }} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
         <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 4 }}>Premier e-mail de contact · aperçu avant l'envoi</div>
         <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 12, paddingRight: 30 }}>Envoyer le 1er e-mail à {liste.length} candidat{liste.length > 1 ? 's' : ''} qui n'ont rien reçu</div>
@@ -238,7 +238,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
               </label>
             )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>{choisis.length} coché{choisis.length > 1 ? 's' : ''} sur {liste.length}</span>
+              <span style={{ fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>{choisis.length} coché{choisis.length > 1 ? 's' : ''} sur {liste.length}</span>
               {!termine && !envoi && (
                 <span style={{ display: 'inline-flex', gap: 10 }}>
                   <button type="button" onClick={() => setCoches(new Set(liste.filter((c) => !sansTraduction(c)).map(cle)))} style={lien}>Tout cocher</button>
@@ -248,7 +248,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
             </div>
             {liste.length > 8 && (
               <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher un nom…" aria-label="Chercher un destinataire"
-                style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '6px 10px', fontSize: '12.5px', fontFamily: 'inherit', marginBottom: 6, background: '#fff' }} />
+                style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 10px', fontSize: '12.5px', fontFamily: 'inherit', marginBottom: 6, background: '#fff' }} />
             )}
             <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, background: '#fff', maxHeight: '52vh', overflowY: 'auto' }}>
               {affichees.map((c) => {
@@ -268,7 +268,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
                         {r?.erreur ? <span style={{ color: '#9B2C2C' }}>{r.erreur}</span> : <>{c.email}{importeEnSilence(c) ? ' · importé en silence' : ''}</>}
                       </span>
                     </span>
-                    <span style={{ flex: '0 0 auto', width: 30, textAlign: 'center', fontSize: '10px', fontWeight: 700, color: '#5C5950', background: '#F1ECE4', borderRadius: 4, padding: '2px 0' }}>{langDe(c).toUpperCase()}</span>
+                    <span style={{ flex: '0 0 auto', width: 30, textAlign: 'center', fontSize: '10px', fontWeight: 600, color: '#5A5A5F', background: '#F2F2F7', borderRadius: 4, padding: '2px 0' }}>{langDe(c).toUpperCase()}</span>
                     {colSms && (() => {
                       // Colonne FIXE : le mobile où part le SMS, son résultat après l'envoi, ou la raison.
                       const rs = r?.sms
@@ -279,7 +279,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
                       return (
                         // Décoché ou e-mail bloqué : pas d'e-mail, donc pas de SMS — la case s'efface.
                         <span style={{ flex: '0 0 auto', width: 124, opacity: !r && (bloque || !coches.has(k)) ? .4 : 1 }} title={v.titre}>
-                          <span style={{ ...badge, background: v.ok ? '#E7F2EA' : v.label.startsWith('—') ? '#F1ECE4' : '#FBF1DE', color: v.ok ? '#1A6629' : v.label.startsWith('—') ? '#8A847C' : '#8A5A12' }}>{v.label}</span>
+                          <span style={{ ...badge, background: v.ok ? '#E7F2EA' : v.label.startsWith('—') ? '#F2F2F7' : '#FBF1DE', color: v.ok ? '#1A6629' : v.label.startsWith('—') ? '#86868B' : '#8A5A12' }}>{v.label}</span>
                         </span>
                       )
                     })()}
@@ -302,19 +302,19 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
             {d?.ok && (
               <>
                 <div title="Lien du questionnaire montré en exemple : le sien, personnel, est créé à l'envoi." style={{ fontSize: '11.5px', color: MUT, marginBottom: 6 }}>
-                  E-mail de <b style={{ color: '#5C5950' }}>{d.exemple?.nom}</b> — en {NOM_LANGUE[d.lang ?? 'fr'] ?? d.lang}
+                  E-mail de <b style={{ color: '#5A5A5F' }}>{d.exemple?.nom}</b> — en {NOM_LANGUE[d.lang ?? 'fr'] ?? d.lang}
                   {d.traduit === false && d.lang !== 'fr' && <span style={{ color: '#9B2C2C', fontWeight: 600 }}> · traduction manquante, il ne partira pas</span>}
                 </div>
                 {d.etape === false && alerte(<>L'étape 1 n'a <b>pas de modèle d'e-mail</b> : c'est l'ancien accusé générique qui part, sans annexe.</>)}
                 {(d.manque ?? []).length > 0 && alerte(<>Ne partirai{(d.manque ?? []).length > 1 ? 'en' : ''}t pas : {(d.manque ?? []).join(', ')}.</>, true)}
-                <div style={{ border: `1px solid rgba(35,34,32,.12)`, borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: `1px solid ${LIGNE}`, background: '#FBF9F5' }}>
+                <div style={{ border: `1px solid rgba(60,60,67,.12)`, borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: `1px solid ${LIGNE}`, background: '#F8F8FA' }}>
                     <span style={{ fontSize: '11px', color: MUT, flex: '0 0 auto' }}>Objet</span>
-                    <span style={{ fontSize: '13px', fontWeight: 700, flex: 1, minWidth: 0 }}>{d.subject}</span>
-                    <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 6, overflow: 'hidden' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 600, flex: 1, minWidth: 0 }}>{d.subject}</span>
+                    <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, overflow: 'hidden' }}>
                       {([[true, 'Rendu'], [false, 'Texte']] as const).map(([v, l]) => (
                         <button key={l} type="button" onClick={() => setRendu(v)} disabled={v && !d.html}
-                          style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5C5950', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+                          style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5A5A5F', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
                       ))}
                     </span>
                   </div>
@@ -327,8 +327,8 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
                     ? (() => {
                         const k = coutSms(d.sms.texte)
                         return (
-                          <div style={{ marginTop: 10, border: `1px solid rgba(35,34,32,.12)`, borderRadius: 12, background: '#fff', padding: '9px 12px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7, fontSize: '12px', fontWeight: 700 }}>
+                          <div style={{ marginTop: 10, border: `1px solid rgba(60,60,67,.12)`, borderRadius: 12, background: '#fff', padding: '9px 12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7, fontSize: '12px', fontWeight: 600 }}>
                               💬 SMS · {lisible(d.sms.to ?? '')}
                               <span style={{ marginLeft: 'auto', ...badge, width: 64, background: k.parts > 1 ? '#FBF1DE' : '#E7F2EA', color: k.parts > 1 ? '#8A5A12' : '#1A6629' }}>{k.parts} SMS</span>
                             </div>
@@ -340,11 +340,11 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
                     : alerte(<>Pas de SMS pour {d.exemple?.nom} : {raisonSmsPremier(d.sms)}.</>)
                 )}
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  {(d.annexes ?? []).length === 0 && <span style={{ fontSize: '12px', color: '#5C5950' }}>Aucune pièce jointe.</span>}
+                  {(d.annexes ?? []).length === 0 && <span style={{ fontSize: '12px', color: '#5A5A5F' }}>Aucune pièce jointe.</span>}
                   {(d.annexes ?? []).map((a, i) => (
                     <div key={a.key || i} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       {a.key
-                        ? <button type="button" onClick={() => setOnglet('pj:' + a.key)} title="L'afficher à droite" style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: ongletVu === 'pj:' + a.key ? '#fff' : ACCENT, background: ongletVu === 'pj:' + a.key ? ACCENT : '#fff', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>👁 Voir</button>
+                        ? <button type="button" onClick={() => setOnglet('pj:' + a.key)} title="L'afficher à droite" style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: ongletVu === 'pj:' + a.key ? '#fff' : ACCENT, background: ongletVu === 'pj:' + a.key ? ACCENT : '#fff', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>👁 Voir</button>
                         : <span style={{ width: 82, flex: '0 0 auto' }} />}
                       <span style={{ fontSize: '12.5px', fontWeight: 600, wordBreak: 'break-word' }}>📄 {a.name}</span>
                       <span style={{ fontSize: '11px', color: MUT }}>{ko(a.size)}</span>
@@ -366,12 +366,12 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
-          {envoi && <span style={{ fontSize: '12.5px', color: '#5C5950', fontWeight: 600 }}>Envoi… {envoi.fait}/{envoi.total}</span>}
+          {envoi && <span style={{ fontSize: '12.5px', color: '#5A5A5F', fontWeight: 600 }}>Envoi… {envoi.fait}/{envoi.total}</span>}
           <button type="button" onClick={onClose} disabled={!!envoi}
-            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
+            style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
           {!termine && (
             <button type="button" onClick={envoyer} disabled={!!envoi || !choisis.length || smtpKo}
-              style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 700, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>
               ✉ Envoyer à {choisis.length}{colSms && nSms > 0 ? ` + ${nSms} SMS` : ''}
             </button>
           )}
@@ -385,5 +385,5 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
 const badge: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 20, boxSizing: 'border-box',
-  borderRadius: 5, fontSize: '10.5px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
+  borderRadius: 5, fontSize: '10.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
 }

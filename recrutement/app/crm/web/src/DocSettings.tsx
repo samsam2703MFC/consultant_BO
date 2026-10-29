@@ -7,14 +7,14 @@ import {
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
-const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(60,60,67,.14)', color: '#5A5A5F', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const mini: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.15)', color: '#5C5950', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, boxShadow: '0 1px 2px rgba(28,59,46,.04)' }
+const mini: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.15)', color: '#5A5A5F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, boxShadow: 'none' }
 const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 6, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
 
 /** Liens d'étape effectifs d'un modèle (retombe sur l'ancien champ 1-étape). */
@@ -115,8 +115,8 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   }
 
   const icoBtn = (title: string, onClick: () => void, dim?: boolean): React.CSSProperties => ({
-    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid rgba(35,34,32,.12)', background: '#fff',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#5C5950',
+    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid rgba(60,60,67,.12)', background: '#fff',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#5A5A5F',
     cursor: 'pointer', fontFamily: FONT, opacity: dim ? 0.55 : 1,
   })
 
@@ -151,14 +151,14 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
         <button onClick={() => setEditing({ name: '', code: '', format: 'pdf', active: true, body: '<h1>Titre du document</h1>\n<p>Bonjour {{prenom}},</p>\n', variables: [], stages: [] })} style={primary}>＋ Nouveau modèle</button>
       </div>
       {pdfMsg && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#F9F8F5', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12.5px', color: '#5C5950' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12.5px', color: '#5A5A5F' }}>
           <span style={{ flex: 1 }}>{pdfMsg}</span>
           <button onClick={() => setPdfMsg('')} style={mini} aria-label="Masquer">✕</button>
         </div>
       )}
 
-      <div style={{ border: '1px solid rgba(35,34,32,.08)', borderRadius: 12, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#F9F8F5', borderBottom: '1px solid rgba(35,34,32,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>
+      <div style={{ border: '1px solid rgba(60,60,67,.08)', borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>
           <span style={{ flex: 1, minWidth: 0 }}>Modèle</span>
           <span style={{ width: 250, flex: '0 0 auto' }}>Étapes reliées</span>
           <span style={{ width: 52, flex: '0 0 auto' }}>Format</span>
@@ -166,24 +166,24 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           <span style={{ width: 78, flex: '0 0 auto' }}>Mis à jour</span>
           <span style={{ width: 140, flex: '0 0 auto' }} />
         </div>
-        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#B8B2A8', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
+        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#AEAEB2', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
         {filtered.map((t, i) => {
           const links = tplStageLinks(t)
           const archived = t.active === false
           const nVars = bodyKeyCounts(t.body).length
           return (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 16px', borderTop: i ? '1px solid rgba(35,34,32,.06)' : 'none', opacity: archived ? 0.55 : 1 }}>
+            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: '13.5px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
-                <div style={{ fontSize: '11px', color: '#B8B2A8', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>{t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}</div>
+                <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>{t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}</div>
               </div>
               <div style={{ width: 250, flex: '0 0 auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                {links.length === 0 && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>aucune</span>}
-                {links.map((l, j) => <span key={j} style={badge('#F1ECE4', '#5C5950')} title={`${l.required ? 'obligatoire' : 'facultatif'} · ${trigLabel(l.trigger)}`}>{l.stageLabel}</span>)}
+                {links.length === 0 && <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>aucune</span>}
+                {links.map((l, j) => <span key={j} style={badge('#F2F2F7', '#5A5A5F')} title={`${l.required ? 'obligatoire' : 'facultatif'} · ${trigLabel(l.trigger)}`}>{l.stageLabel}</span>)}
               </div>
-              <div style={{ width: 52, flex: '0 0 auto' }}><span style={badge((t.format ?? 'pdf') === 'pdf' ? '#EFEDF6' : '#F1ECE4', (t.format ?? 'pdf') === 'pdf' ? '#4B3F7A' : '#5C5950')}>{(t.format ?? 'pdf').toUpperCase()}</span></div>
-              <div style={{ width: 62, flex: '0 0 auto' }}><span style={badge(archived ? '#F1ECE4' : '#E7F2EA', archived ? '#8A847C' : '#1A6629')}>{archived ? 'Archivé' : 'Actif'}</span></div>
-              <div style={{ width: 78, flex: '0 0 auto', fontSize: '11.5px', color: '#8A847C' }}>{fmtDate(t.updatedAt)}</div>
+              <div style={{ width: 52, flex: '0 0 auto' }}><span style={badge((t.format ?? 'pdf') === 'pdf' ? '#EFEDF6' : '#F2F2F7', (t.format ?? 'pdf') === 'pdf' ? '#4B3F7A' : '#5A5A5F')}>{(t.format ?? 'pdf').toUpperCase()}</span></div>
+              <div style={{ width: 62, flex: '0 0 auto' }}><span style={badge(archived ? '#F2F2F7' : '#E7F2EA', archived ? '#86868B' : '#1A6629')}>{archived ? 'Archivé' : 'Actif'}</span></div>
+              <div style={{ width: 78, flex: '0 0 auto', fontSize: '11.5px', color: '#86868B' }}>{fmtDate(t.updatedAt)}</div>
               <div style={{ width: 140, flex: '0 0 auto', display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                 <button title="Éditer" onClick={() => setEditing({ ...t, stages: links })} style={icoBtn('Éditer', () => {})}>✎</button>
                 <button title="Dupliquer" onClick={() => duplicate(t)} style={icoBtn('Dupliquer', () => {}, busyId === t.id)}>⧉</button>
@@ -275,8 +275,8 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
   const st = (s: 'reconnue' | 'custom' | 'inconnue') =>
     s === 'reconnue' ? badge('#E7F2EA', '#1A6629') : s === 'custom' ? badge('#EFEDF6', '#4B3F7A') : badge('#F9EEF0', ACCENT, { border: '1px solid rgba(141,29,44,.3)' })
 
-  const vrow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px dotted rgba(35,34,32,.12)', fontSize: '12px' }
-  const vkey: React.CSSProperties = { fontFamily: 'ui-monospace,monospace', fontSize: '11.5px', color: '#232220', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
+  const vrow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px dotted rgba(60,60,67,.12)', fontSize: '12px' }
+  const vkey: React.CSSProperties = { fontFamily: 'ui-monospace,monospace', fontSize: '11.5px', color: '#1D1D1F', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
   const seclbl: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600, margin: '0 0 10px' }
 
   return (
@@ -308,7 +308,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
           <label style={label} title="Le document apparaît dans le panneau de ces étapes">Étapes reliées</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {links.map((l, i) => (
-              <span key={i} style={{ ...badge('#F1ECE4', '#5C5950', { padding: '5px 11px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 6 }) }}>
+              <span key={i} style={{ ...badge('#F2F2F7', '#5A5A5F', { padding: '5px 11px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 6 }) }}>
                 {l.stageLabel} · <b>{l.required ? 'obligatoire' : 'facultatif'}</b> · {trigLabel(l.trigger)}
                 <button title="Obligatoire / facultatif" onClick={() => set({ stages: links.map((x, j) => j === i ? { ...x, required: !x.required } : x) })} style={{ ...mini, padding: '1px 7px', fontSize: '10px' }}>{l.required ? '→ facultatif' : '→ obligatoire'}</button>
                 <button title="Changer le déclencheur" onClick={() => set({ stages: links.map((x, j) => j === i ? { ...x, trigger: x.trigger === 'manuel' ? 'entree_etape' : 'manuel' } : x) })} style={{ ...mini, padding: '1px 7px', fontSize: '10px' }}>↻</button>
@@ -341,7 +341,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
             toolbar={
               <>
                 <input ref={importRef} type="file" accept=".html,.htm,text/html" onChange={onImport} style={{ display: 'none' }} />
-                <button onClick={() => importRef.current?.click()} style={{ border: 'none', background: 'none', color: '#B8B2A8', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>⬆ Importer un .html</button>
+                <button onClick={() => importRef.current?.click()} style={{ border: 'none', background: 'none', color: '#AEAEB2', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>⬆ Importer un .html</button>
               </>
             } />
         </div>
@@ -355,12 +355,12 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
               {unknown.length > 0 && <span style={st('inconnue')}>{unknown.length} inconnue{unknown.length > 1 ? 's' : ''}</span>}
               {unknown.length > 1 && <button onClick={() => setVars([...declared, ...unknown.map((u) => ({ key: u.key, label: u.key, source: 'manual', required: false }))])} style={mini}>Tout déclarer</button>}
             </div>
-            {rows.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Aucune variable <code>{'{{…}}'}</code> dans le corps pour l'instant.</div>}
+            {rows.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Aucune variable <code>{'{{…}}'}</code> dans le corps pour l'instant.</div>}
             {rows.map((r) => (
               <div key={r.key} style={vrow}>
                 <span style={st(r.status)}>{r.status}</span>
                 <span style={vkey}>{`{{${r.key}}}`}</span>
-                <span style={{ fontSize: '10px', color: '#B8B2A8', flex: '0 0 auto' }}>
+                <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>
                   ×{r.n}{REGISTRY_BY_KEY[r.key] ? ' · ' + REGISTRY_BY_KEY[r.key].label : declaredKeys.has(r.key) ? ' · ' + (declared.find((v) => v.key === r.key)?.label || '') : ''}
                 </span>
                 {r.status === 'inconnue' && <button onClick={() => declare(r.key)} style={mini}>Déclarer</button>}
@@ -368,7 +368,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
             ))}
             {unused.map((v) => (
               <div key={'u' + v.key} style={{ ...vrow, opacity: 0.6 }}>
-                <span style={badge('#F1ECE4', '#8A847C')}>non utilisée</span>
+                <span style={badge('#F2F2F7', '#86868B')}>non utilisée</span>
                 <span style={vkey}>{`{{${v.key}}}`}</span>
                 <button onClick={() => cleanup(v.key)} style={mini}>Nettoyer</button>
               </div>
@@ -380,11 +380,11 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 4 }}>Registre système — insérer au curseur</div>
             {DOC_REGISTRY.map((g) => (
               <div key={g.cat}>
-                <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600, margin: '12px 0 4px' }}>{g.cat}</div>
+                <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '12px 0 4px' }}>{g.cat}</div>
                 {g.items.map((it) => (
                   <div key={it.key} style={vrow}>
                     <span style={vkey}>{`{{${it.key}}}`}</span>
-                    <span style={{ fontSize: '10px', color: '#B8B2A8', flex: '0 0 auto' }}>{it.label}</span>
+                    <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{it.label}</span>
                     <button onClick={() => insertAtCursor(it.key)} style={mini}>Insérer</button>
                   </div>
                 ))}
@@ -394,13 +394,13 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
 
           <div style={{ ...card, padding: '14px 16px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Variables personnalisées du document</div>
-            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 6 }}>Aucune.</div>}
+            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2', marginBottom: 6 }}>Aucune.</div>}
             {declared.map((v, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                 <input value={v.key} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, key: e.target.value.trim() } : x))} placeholder="clé" style={{ ...input, padding: '6px 9px', fontSize: '11.5px', fontFamily: 'ui-monospace,monospace' }} />
                 <input value={v.label} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé (aide à la saisie)" style={{ ...input, padding: '6px 9px', fontSize: '11.5px' }} />
-                <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#F1ECE4' : '#F9F8F5' }} />
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5C5950' }} title="Bloque la génération tant que la valeur n'est pas remplie">
+                <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#F2F2F7' : '#F8F8FA' }} />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5A5A5F' }} title="Bloque la génération tant que la valeur n'est pas remplie">
                   <input type="checkbox" checked={v.required} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} />oblig.
                 </label>
                 <button onClick={() => cleanup(v.key)} title="Retirer" style={{ ...mini, color: ACCENT }}>✕</button>
@@ -444,21 +444,21 @@ function CodeEditor({ value, onChange, taRef, toolbar }: {
   }
   const mono: React.CSSProperties = { fontFamily: "ui-monospace,'Cascadia Code',SFMono-Regular,Menlo,monospace", fontSize: '12px', lineHeight: 1.6, tabSize: 2 as unknown as number }
   return (
-    <div className="crm-code" style={{ background: '#232220', borderRadius: 12, overflow: 'hidden' }}>
+    <div className="crm-code" style={{ background: '#1D1D1F', borderRadius: 12, overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#2E2C29', padding: '8px 12px' }}>
-        <span style={{ fontSize: '11px', color: '#B8B2A8', fontFamily: FONT }}>contenu_html · {lineCount.toLocaleString('fr-BE')} ligne{lineCount > 1 ? 's' : ''}{big ? ' · document volumineux : coloration désactivée' : ''}</span>
+        <span style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: FONT }}>contenu_html · {lineCount.toLocaleString('fr-BE')} ligne{lineCount > 1 ? 's' : ''}{big ? ' · document volumineux : coloration désactivée' : ''}</span>
         <span style={{ flex: 1 }} />
         {toolbar}
       </div>
       <div style={{ display: 'flex', height: 480 }}>
-        <pre ref={gutRef} aria-hidden style={{ ...mono, margin: 0, padding: '10px 10px 10px 0', width: 46, flex: '0 0 auto', textAlign: 'right', color: '#6b675f', background: '#232220', overflow: 'hidden', userSelect: 'none' }}>{gutter}</pre>
+        <pre ref={gutRef} aria-hidden style={{ ...mono, margin: 0, padding: '10px 10px 10px 0', width: 46, flex: '0 0 auto', textAlign: 'right', color: '#6b675f', background: '#1D1D1F', overflow: 'hidden', userSelect: 'none' }}>{gutter}</pre>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
           {!big && (
             <pre ref={preRef} aria-hidden dangerouslySetInnerHTML={{ __html: (highlighted ?? '') + '\n' }}
-              style={{ ...mono, margin: 0, padding: '10px 14px', position: 'absolute', inset: 0, overflow: 'hidden', color: '#E8E4DC', whiteSpace: 'pre', pointerEvents: 'none' }} />
+              style={{ ...mono, margin: 0, padding: '10px 14px', position: 'absolute', inset: 0, overflow: 'hidden', color: '#E5E5EA', whiteSpace: 'pre', pointerEvents: 'none' }} />
           )}
           <textarea ref={taRef as React.RefObject<HTMLTextAreaElement>} value={value} onChange={(e) => onChange(e.target.value)} onScroll={sync} spellCheck={false}
-            style={{ ...mono, position: 'absolute', inset: 0, width: '100%', height: '100%', boxSizing: 'border-box', padding: '10px 14px', border: 'none', outline: 'none', resize: 'none', background: 'transparent', color: big ? '#E8E4DC' : 'transparent', caretColor: '#E8E4DC', whiteSpace: 'pre', overflow: 'auto' }} />
+            style={{ ...mono, position: 'absolute', inset: 0, width: '100%', height: '100%', boxSizing: 'border-box', padding: '10px 14px', border: 'none', outline: 'none', resize: 'none', background: 'transparent', color: big ? '#E5E5EA' : 'transparent', caretColor: '#E5E5EA', whiteSpace: 'pre', overflow: 'auto' }} />
         </div>
       </div>
     </div>
@@ -491,8 +491,8 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(28,25,22,.42)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 92vw)', height: 'min(860px, 90vh)', display: 'flex', flexDirection: 'column', background: '#FCFBF8', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(28,25,22,.4)' }}>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
+      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 92vw)', height: 'min(860px, 90vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <div style={{ fontSize: '16px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Prévisualiser — {template.name}</div>
           <select value={candIdx} onChange={(e) => setCandIdx(parseInt(e.target.value, 10))} style={{ ...input, width: 'auto', padding: '7px 10px', fontSize: '12.5px', appearance: 'auto' }}>

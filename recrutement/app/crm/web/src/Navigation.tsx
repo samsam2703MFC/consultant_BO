@@ -70,7 +70,7 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
     <aside className="crm-nav" aria-label="Menu principal">
       <div className="crm-nav-tete">
         <div className="crm-nav-marque">
-          <span style={{ fontSize: 13, fontWeight: 800, letterSpacing: '.2em', color: '#fff' }}>L'ATELIER</span>
+          <img src="img/logo.png" alt="L'Atelier By" className="crm-nav-logo" />
           <span className="crm-nav-sous">CRM · Recrutement</span>
         </div>
         <div className="crm-nav-cherche">{recherche}</div>
@@ -81,13 +81,13 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
         {bas.map((e) => <Entree key={e.k} e={e} />)}
       </nav>
       <div className="crm-nav-pied">
-        <span style={{ width: 30, height: 30, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
+        <span style={{ width: 30, height: 30, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
         <span style={{ flex: 1, minWidth: 0 }} className="crm-nav-qui">
-          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
-          {utilisateur.email && <span style={{ display: 'block', fontSize: 11, color: '#9C958C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
+          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+          {utilisateur.email && <span style={{ display: 'block', fontSize: 11, color: '#86868B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
         </span>
         <button type="button" onClick={onDeconnexion} title="Déconnexion" aria-label="Déconnexion"
-          style={{ flex: '0 0 auto', border: 'none', background: 'transparent', color: '#9C958C', cursor: 'pointer', padding: 4, display: 'inline-flex' }}>
+          style={{ flex: '0 0 auto', border: 'none', background: 'transparent', color: '#86868B', cursor: 'pointer', padding: 4, display: 'inline-flex' }}>
           <Icone><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></Icone>
         </button>
       </div>
@@ -119,10 +119,10 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
             ))}
           </div>
           <div className="crm-plus-pied">
-            <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
+            <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
-              {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#8A847C', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+              {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#86868B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
             </span>
             <button type="button" onClick={() => { setPlus(false); onDeconnexion() }} className="crm-plus-sortir">Déconnexion</button>
           </div>

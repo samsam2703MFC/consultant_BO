@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { login, requestPasswordCode, resetPassword, type CrmUser } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 const RESET_ERRORS: Record<string, string> = {
   weak_password: 'Le mot de passe doit faire au moins 10 caractères.',
@@ -64,22 +64,22 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
   }
 
   const input: React.CSSProperties = {
-    width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220',
-    background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '12px 14px',
+    width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F',
+    background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '12px 14px',
   }
-  const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 8 }
-  const linkBtn: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: '#8A847C', fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }
-  const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 28, boxShadow: '0 1px 2px rgba(28,59,46,.04),0 10px 30px -18px rgba(28,59,46,.3)' }
+  const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 8 }
+  const linkBtn: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: '#86868B', fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }
+  const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 28, boxShadow: 'none' }
   const cta: React.CSSProperties = { width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '13px', fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }
   const errLine = <div style={{ fontSize: '12.5px', color: ACCENT, marginBottom: 16, lineHeight: 1.4 }}>{err}</div>
   const title = mode === 'login' ? 'Connexion' : mode === 'ask' ? 'Mot de passe oublié' : 'Nouveau mot de passe'
 
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: FONT, background: '#FCFBF8', color: '#232220', WebkitFontSmoothing: 'antialiased' }}>
+    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, fontFamily: FONT, background: '#FFFFFF', color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
       <div style={{ width: '100%', maxWidth: 400 }}>
         <div style={{ textAlign: 'center', marginBottom: 26 }}>
-          <img src="img/logo.png" alt="L'Atelier By" style={{ height: 22, marginBottom: 18 }} />
-          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 600 }}>Espace consultant · CRM</div>
+          <img src="img/logo.png" alt="L'Atelier By" style={{ height: 34, marginBottom: 18 }} />
+          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>Espace consultant · CRM</div>
           <h1 style={{ fontWeight: 400, fontSize: '26px', letterSpacing: '-.02em', margin: '10px 0 0' }}>{title}</h1>
         </div>
 
@@ -88,7 +88,7 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
             <label htmlFor="crm-email" style={label}>E-mail</label>
             <input id="crm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus autoComplete="username" placeholder="vous@latelierby.be" style={{ ...input, marginBottom: 16 }} />
             <label htmlFor="crm-pw" style={label}>Mot de passe</label>
-            <input id="crm-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(35,34,32,.12)'), marginBottom: err ? 10 : 20 }} />
+            <input id="crm-pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(60,60,67,.12)'), marginBottom: err ? 10 : 20 }} />
             {err && errLine}
             <button type="submit" disabled={busy} style={cta}>{busy ? 'Connexion…' : 'Se connecter'}</button>
             <div style={{ textAlign: 'center', marginTop: 16 }}>
@@ -112,12 +112,12 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
         {mode === 'reset' && (
           <form onSubmit={submitReset} style={card}>
             {info && (
-              <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#5C5950', background: '#F7F5F1', border: '1px solid rgba(35,34,32,.1)', borderRadius: 10, padding: '11px 13px', margin: '0 0 18px' }}>{info}</p>
+              <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#5A5A5F', background: '#F7F5F1', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '11px 13px', margin: '0 0 18px' }}>{info}</p>
             )}
             <label htmlFor="crm-code" style={label}>Code reçu par e-mail</label>
             <input id="crm-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} required autoFocus inputMode="text" autoComplete="one-time-code" maxLength={8} placeholder="ABCD2345" style={{ ...input, marginBottom: 16, letterSpacing: '.22em', fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace' }} />
             <label htmlFor="crm-npw" style={label}>Nouveau mot de passe</label>
-            <input id="crm-npw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" placeholder="10 caractères minimum" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(35,34,32,.12)'), marginBottom: err ? 10 : 20 }} />
+            <input id="crm-npw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" placeholder="10 caractères minimum" style={{ ...input, border: '1px solid ' + (err ? 'rgba(141,29,44,.5)' : 'rgba(60,60,67,.12)'), marginBottom: err ? 10 : 20 }} />
             {err && errLine}
             <button type="submit" disabled={busy} style={cta}>{busy ? 'Enregistrement…' : 'Définir et se connecter'}</button>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 16, marginTop: 16 }}>

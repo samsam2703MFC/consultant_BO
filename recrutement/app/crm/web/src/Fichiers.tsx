@@ -25,8 +25,8 @@ import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl
 import { calculerDossier } from './implref'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#8A847C'
-const LIGNE = 'rgba(35,34,32,.1)'
+const MUT = '#86868B'
+const LIGNE = 'rgba(60,60,67,.1)'
 const ROUGE = '#9B2C2C'
 const BLEU = '#2E5E8C'
 
@@ -39,7 +39,7 @@ export const DOSSIERS: { k: DossierProjet; label: string; icone: string; aide: s
   { k: 'autres', label: 'Autres pièces', icone: '📎', aide: 'Bail, compromis, divers' },
 ]
 const VIS: Record<VisibleProjet, { label: string; bg: string; fg: string; aide: string }> = {
-  equipe: { label: 'Équipe seulement', bg: '#F1ECE4', fg: '#5C5950', aide: "Seule l'équipe le voit." },
+  equipe: { label: 'Équipe seulement', bg: '#F2F2F7', fg: '#5A5A5F', aide: "Seule l'équipe le voit." },
   candidats: { label: 'Candidats du lieu', bg: '#EEF3FA', fg: BLEU, aide: 'Les candidats de ce lieu le trouvent dans leur espace candidat.' },
   signature: { label: '🔒 Après signature', bg: '#FBEEEF', fg: ROUGE, aide: "Dans l'espace d'un candidat seulement une fois l'étape « Signature » validée." },
 }
@@ -170,17 +170,17 @@ export default function Fichiers(p: {
   }
 
   const bouton = (plein: boolean): React.CSSProperties => ({
-    border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3833',
-    borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
+    border: plein ? 'none' : '1px solid rgba(60,60,67,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3A3C',
+    borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
-  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 6, width: 30, height: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', cursor: 'pointer', textDecoration: 'none', color: '#3A3833', flex: '0 0 auto' }
+  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 6, width: 30, height: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', cursor: 'pointer', textDecoration: 'none', color: '#3A3A3C', flex: '0 0 auto' }
   const bandeau = (fond: string, bord: string, fg: string): React.CSSProperties => ({ background: fond, border: `1px solid ${bord}`, color: fg, borderRadius: 12, padding: '10px 14px', fontSize: '12.5px', lineHeight: 1.55, marginBottom: 12 })
 
   const entreeProjet = (id: number, label: string, sous?: string) => {
     const on = id === opp
     return (
       <button key={id} type="button" onClick={() => { p.onSelection(id); setDossier('bp') }} title={label}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', borderRadius: 8, padding: '7px 9px', background: on ? '#F6EEEE' : 'none', color: on ? ACCENT : '#232220', fontWeight: on ? 700 : 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+        style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', borderRadius: 8, padding: '7px 9px', background: on ? '#F6EEEE' : 'none', color: on ? ACCENT : '#1D1D1F', fontWeight: on ? 700 : 600, fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
         <span style={{ flex: '0 0 auto' }}>{on ? '📂' : '📁'}</span>
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}{sous && <span style={{ color: MUT, fontWeight: 500 }}> · {sous}</span>}</span>
         <span style={{ flex: '0 0 auto', width: 24, textAlign: 'right', fontSize: '11px', color: MUT, fontWeight: 600 }}>{projets.nb(id) || ''}</span>
@@ -193,7 +193,7 @@ export default function Fichiers(p: {
   return (
     <div style={{ animation: 'crmUp .3s ease' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700 }}>📁 Fichiers</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>📁 Fichiers</h1>
       </div>
       {comptes?.stockage === 'aucun' && (
         <div style={bandeau('#FBEEEF', 'rgba(155,44,44,.3)', ROUGE)}><b>Le serveur ne peut pas ranger de fichiers</b> (dossier non inscriptible) : les dépôts échoueront.</div>
@@ -203,9 +203,9 @@ export default function Fichiers(p: {
         <div className="crm-fich-arbre">
           <input value={chercheProjet} onChange={(e) => setChercheProjet(e.target.value)} placeholder="🔍 Chercher un lieu…"
             style={{ width: '100%', boxSizing: 'border-box', border: `1px solid ${LIGNE}`, borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit', marginBottom: 8 }} />
-          <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700, margin: '4px 9px 6px' }}>Projets</div>
+          <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '4px 9px 6px' }}>Projets</div>
           {projets.actifs.filter(filtre).map((o) => entreeProjet(o.id, p.oppName(o), o.assignedName ? '★ attribué' : undefined))}
-          {projets.archives.filter(filtre).length > 0 && <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700, margin: '12px 9px 6px' }}>Archivés</div>}
+          {projets.archives.filter(filtre).length > 0 && <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '12px 9px 6px' }}>Archivés</div>}
           {projets.archives.filter(filtre).map((o) => entreeProjet(o.id, p.oppName(o)))}
           <div style={{ borderTop: `1px solid ${LIGNE}`, margin: '10px 4px' }} />
           {entreeProjet(0, 'Réseau', 'modèles, dossier type')}
@@ -224,10 +224,10 @@ export default function Fichiers(p: {
           onDragLeave={(e) => { if (e.currentTarget === e.target) setSurvol(false) }}
           onDrop={(e) => { e.preventDefault(); setSurvol(false); deposer(Array.from(e.dataTransfer.files)) }}
           style={{ outline: survol ? `2px dashed ${ACCENT}` : 'none', outlineOffset: 4, borderRadius: 12 }}>
-          <div style={{ fontSize: '12.5px', color: MUT }}>Fichiers › {nomProjet} › <b style={{ color: '#232220' }}>{DOSSIERS.find((d) => d.k === dossier)?.label}</b></div>
+          <div style={{ fontSize: '12.5px', color: MUT }}>Fichiers › {nomProjet} › <b style={{ color: '#1D1D1F' }}>{DOSSIERS.find((d) => d.k === dossier)?.label}</b></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '8px 0 12px' }}>
             <h2 style={{ margin: 0, fontSize: 20 }}>{nomProjet}</h2>
-            {opp > 0 && <span style={{ fontSize: '11.5px', fontWeight: 700, background: '#F1ECE4', color: '#5C5950', borderRadius: 5, padding: '2px 8px' }}>{ouverts.length} candidat{ouverts.length > 1 ? 's' : ''} sur ce lieu{ouverts.length ? ` · ${signes} signé${signes > 1 ? 's' : ''}` : ''}</span>}
+            {opp > 0 && <span style={{ fontSize: '11.5px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F', borderRadius: 5, padding: '2px 8px' }}>{ouverts.length} candidat{ouverts.length > 1 ? 's' : ''} sur ce lieu{ouverts.length ? ` · ${signes} signé${signes > 1 ? 's' : ''}` : ''}</span>}
             <span style={{ marginLeft: 'auto' }} />
             <input ref={inputRef} type="file" multiple hidden onChange={(e) => { deposer(Array.from(e.target.files ?? [])); e.target.value = '' }} />
             <button type="button" onClick={() => inputRef.current?.click()} style={bouton(false)} title="Ou glissez des fichiers sur la page (PDF, Excel, Word, PowerPoint, images, DWG…)">＋ Déposer</button>
@@ -246,7 +246,7 @@ export default function Fichiers(p: {
               const n = parDossier(d.k).length
               return (
                 <button key={d.k} type="button" onClick={() => { setDossier(d.k); setSel(null) }}
-                  style={{ display: 'grid', gridTemplateColumns: '28px 1fr', columnGap: 8, alignItems: 'center', textAlign: 'left', background: d.k === 'plans' && !on ? '#FBF7F7' : '#fff', border: on ? `1.5px solid ${ACCENT}` : `1px solid ${LIGNE}`, borderRadius: 12, padding: '8px 11px', cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>
+                  style={{ display: 'grid', gridTemplateColumns: '28px 1fr', columnGap: 8, alignItems: 'center', textAlign: 'left', background: d.k === 'plans' && !on ? '#FBF7F7' : '#fff', border: on ? `1.5px solid ${ACCENT}` : `1px solid ${LIGNE}`, borderRadius: 12, padding: '8px 11px', cursor: 'pointer', fontFamily: 'inherit', color: '#1D1D1F' }}>
                   <span style={{ gridRow: 'span 2', fontSize: 20 }}>{d.icone}</span>
                   <b style={{ fontSize: '13px' }}>{d.label}{d.k === 'plans' ? ' 🔒' : ''}</b>
                   <span style={{ fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n ? `${n} fichier${n > 1 ? 's' : ''}` : 'vide'}{d.k === 'bp' && n ? ` · dernier ${jour(parDossier('bp')[0].at)}` : ''}</span>
@@ -262,7 +262,7 @@ export default function Fichiers(p: {
             </div>
           )}
           {dossier === 'bp' && opp > 0 && (
-            <div style={{ ...bandeau('#fff', LIGNE, '#3A3833'), display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ ...bandeau('#fff', LIGNE, '#3A3A3C'), display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 18 }}>🖨</span>
               <span style={{ flex: '1 1 320px', minWidth: 0 }} title="« Enregistrer en PDF », puis déposer le PDF ici : il devient « ★ Dernier ».">
                 <b>Business plan à jour du CRM</b>
@@ -278,12 +278,12 @@ export default function Fichiers(p: {
           )}
 
           {depots.length > 0 && (
-            <div style={{ ...bandeau('#fff', LIGNE, '#3A3833'), padding: '8px 12px' }}>
+            <div style={{ ...bandeau('#fff', LIGNE, '#3A3A3C'), padding: '8px 12px' }}>
               {depots.map((d, k) => (
                 <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '3px 0' }}>
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.nom}</span>
-                  {d.err ? <span style={{ color: ROUGE, fontWeight: 700 }}>✗ {d.err}</span> : (
-                    <span style={{ width: 160, height: 6, background: '#ECE7DF', borderRadius: 3, overflow: 'hidden', flex: '0 0 auto' }}><i style={{ display: 'block', height: '100%', width: `${d.pct}%`, background: ACCENT }} /></span>
+                  {d.err ? <span style={{ color: ROUGE, fontWeight: 600 }}>✗ {d.err}</span> : (
+                    <span style={{ width: 160, height: 6, background: '#ECECF0', borderRadius: 3, overflow: 'hidden', flex: '0 0 auto' }}><i style={{ display: 'block', height: '100%', width: `${d.pct}%`, background: ACCENT }} /></span>
                   )}
                   {d.err && <button type="button" onClick={() => setDepots((xs) => xs.filter((_, i) => i !== k))} style={{ ...petit, width: 26 }}>✕</button>}
                 </div>
@@ -293,7 +293,7 @@ export default function Fichiers(p: {
 
           {/* La liste : colonnes FIXES (case · icône · nom · ★ · date · visible · actions). */}
           <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
-            <div className="crm-fich-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30, padding: '0 12px', fontSize: '10.5px', fontWeight: 800, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderBottom: `1px solid ${LIGNE}` }}>
+            <div className="crm-fich-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, height: 30, padding: '0 12px', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#F8F8FA', borderBottom: `1px solid ${LIGNE}` }}>
               <span style={{ width: 16, flex: '0 0 auto' }} /><span style={{ width: 26, flex: '0 0 auto' }} />
               <span style={{ flex: 1 }}>Nom</span><span className="crm-fich-c-et" style={{ width: 84, flex: '0 0 auto' }} />
               <span className="crm-fich-c-date" style={{ width: 86, flex: '0 0 auto' }}>Date</span>
@@ -323,12 +323,12 @@ export default function Fichiers(p: {
                     </span>
                   </span>
                   <span className="crm-fich-c-et" style={{ width: 84, flex: '0 0 auto' }}>
-                    {f.ref === dernierBp && dossier === 'bp' && <span style={{ display: 'inline-flex', width: 84, height: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 5, fontSize: '11px', fontWeight: 700, background: '#F6EBD3', color: '#7A5A1C' }}>★ Dernier</span>}
+                    {f.ref === dernierBp && dossier === 'bp' && <span style={{ display: 'inline-flex', width: 84, height: 20, alignItems: 'center', justifyContent: 'center', borderRadius: 5, fontSize: '11px', fontWeight: 600, background: '#F6EBD3', color: '#7A5A1C' }}>★ Dernier</span>}
                   </span>
                   <span className="crm-fich-c-date" style={{ width: 86, flex: '0 0 auto', fontSize: '12.5px', color: '#4A4640' }}>{jour(f.at)}</span>
                   <span className="crm-fich-vis" style={{ flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
                     <select value={f.visible} disabled={opp === 0} title={v.aide} onChange={(e) => maj(f, { visible: e.target.value as VisibleProjet })}
-                      style={{ width: '100%', height: 22, border: 'none', borderRadius: 5, background: v.bg, color: v.fg, fontSize: '11px', fontWeight: 700, fontFamily: 'inherit', cursor: opp === 0 ? 'default' : 'pointer', padding: '0 6px' }}>
+                      style={{ width: '100%', height: 22, border: 'none', borderRadius: 5, background: v.bg, color: v.fg, fontSize: '11px', fontWeight: 600, fontFamily: 'inherit', cursor: opp === 0 ? 'default' : 'pointer', padding: '0 6px' }}>
                       {(Object.keys(VIS) as VisibleProjet[]).filter((k) => !(k === 'candidats' && f.dossier === 'plans')).map((k) => <option key={k} value={k}>{VIS[k].label}</option>)}
                     </select>
                   </span>
@@ -346,19 +346,19 @@ export default function Fichiers(p: {
         {choisi && (
           <div className="crm-fich-apercu">
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-              <span style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 700, flex: 1 }}>Aperçu</span>
+              <span style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 600, flex: 1 }}>Aperçu</span>
               <button type="button" onClick={() => setSel(null)} style={{ ...petit, width: 26 }} title="Fermer">✕</button>
             </div>
             {choisi.manquant ? (
               <div style={{ fontSize: '12.5px', color: ROUGE, padding: '20px 0' }}>Fichier introuvable sur le serveur.</div>
             ) : choisi.mime === 'application/pdf' ? (
-              <iframe title="aperçu" src={urlFichierProjet(opp, choisi.ref)} style={{ width: '100%', height: 380, border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F7F4EF' }} />
+              <iframe title="aperçu" src={urlFichierProjet(opp, choisi.ref)} style={{ width: '100%', height: 380, border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F5F5F7' }} />
             ) : choisi.mime.startsWith('image/') && !['dwg', 'dxf', 'heic'].includes(ext(choisi.nom)) ? (
-              <img src={urlFichierProjet(opp, choisi.ref)} alt={choisi.nom} style={{ width: '100%', maxHeight: 380, objectFit: 'contain', border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F7F4EF' }} />
+              <img src={urlFichierProjet(opp, choisi.ref)} alt={choisi.nom} style={{ width: '100%', maxHeight: 380, objectFit: 'contain', border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F5F5F7' }} />
             ) : (
-              <div style={{ height: 160, border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F7F4EF', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: '12px', color: MUT }}>
+              <div style={{ height: 160, border: `1px solid ${LIGNE}`, borderRadius: 8, background: '#F5F5F7', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: '12px', color: MUT }}>
                 <span style={{ fontSize: 34 }}>{icone(choisi)}</span>Pas d'aperçu pour ce type de fichier
-                <a href={urlFichierProjet(opp, choisi.ref, true)} style={{ color: ACCENT, fontWeight: 700 }}>⬇ Télécharger</a>
+                <a href={urlFichierProjet(opp, choisi.ref, true)} style={{ color: ACCENT, fontWeight: 600 }}>⬇ Télécharger</a>
               </div>
             )}
             <div style={{ marginTop: 12, fontSize: '12px' }}>

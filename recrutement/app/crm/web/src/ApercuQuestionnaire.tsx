@@ -17,8 +17,8 @@ import { lireTraductions, traduireLot, type Lang } from './langue'
  * candidat (`app/web/src/lib/i18n.ts`), recopiés ici : relus, jamais d'IA.
  */
 const RUBY = '#8D1D2C'
-const MUT = '#8A847C'
-const INK = '#232220'
+const MUT = '#86868B'
+const INK = '#1D1D1F'
 const NOM_LANGUE: Record<Lang, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 
 const L = {
@@ -115,16 +115,16 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
 
   const sections = form.fields.filter((f) => f.ftype === 'section').length
   let sec = 0
-  const pill = (txt: React.ReactNode, k?: string | number) => <span key={k} style={{ display: 'inline-block', border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 6, padding: '6px 12px', fontSize: '12px', color: INK }}>{txt}</span>
-  const boite = (h = 34, txt?: React.ReactNode) => <div style={{ height: h, border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, boxSizing: 'border-box', padding: '8px 11px', fontSize: '12px', color: '#B8B2A8' }}>{txt}</div>
+  const pill = (txt: React.ReactNode, k?: string | number) => <span key={k} style={{ display: 'inline-block', border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 6, padding: '6px 12px', fontSize: '12px', color: INK }}>{txt}</span>
+  const boite = (h = 34, txt?: React.ReactNode) => <div style={{ height: h, border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 9, boxSizing: 'border-box', padding: '8px 11px', fontSize: '12px', color: '#AEAEB2' }}>{txt}</div>
   const champ = (f: FormField) => {
     switch (f.ftype) {
       case 'textarea': return boite(70)
       case 'bool': return <div style={{ display: 'flex', gap: 6 }}>{pill(T.yes)}{pill(T.no)}</div>
       case 'choice': return <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{f.options.map((o, i) => pill(tx(o), i))}</div>
       case 'multi': return <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{f.options.map((o, i) => (
-        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, padding: '7px 11px', fontSize: '12px' }}>
-          <span style={{ width: 13, height: 13, border: '1.5px solid #B8B2A8', borderRadius: 3, flex: '0 0 auto' }} />{tx(o)}
+        <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 9, padding: '7px 11px', fontSize: '12px' }}>
+          <span style={{ width: 13, height: 13, border: '1.5px solid #AEAEB2', borderRadius: 3, flex: '0 0 auto' }} />{tx(o)}
         </span>))}</div>
       case 'date': return <div style={{ display: 'flex', gap: 6 }}>{[T.day, T.month, T.year].map((x) => <span key={x} style={{ flex: '0 0 auto' }}>{boite(32, x + ' ▾')}</span>)}</div>
       case 'datetime': return <div style={{ display: 'flex', gap: 6 }}>{[T.day, T.hour].map((x) => <span key={x} style={{ flex: '0 0 auto' }}>{boite(32, '📅 ' + x)}</span>)}</div>
@@ -133,17 +133,17 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
         const d = new Date(); let q = Math.floor(d.getMonth() / 3) + 1, y = d.getFullYear()
         const l: string[] = [T.asap]
         for (let i = 0; i < 6; i++) { l.push(T.quarter(q, y)); q++; if (q > 4) { q = 1; y++ } }
-        return <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{l.map((x) => <span key={x} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, padding: '6px 11px', fontSize: '12px' }}>{x}</span>)}</div>
+        return <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>{l.map((x) => <span key={x} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 9, padding: '6px 11px', fontSize: '12px' }}>{x}</span>)}</div>
       }
       case 'experience': return <><div style={{ fontSize: '11.5px', color: MUT, marginBottom: 6 }}>{T.expIntro}</div>{boite(32, T.expRole)}</>
       case 'dispo': return (
-        <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, background: '#fff', padding: '9px 11px' }}>
+        <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, background: '#fff', padding: '9px 11px' }}>
           <div style={{ fontSize: '11.5px', color: MUT, marginBottom: 7 }}>📅 {T.dispoFirst}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{f.options.map((o, i) => pill(tx(o), i))}</div>
           <div style={{ fontSize: '10.5px', color: MUT, marginTop: 7 }}>{T.dispoFoot(3)}</div>
         </div>
       )
-      case 'photo': return <span style={{ display: 'inline-block', border: '1px solid ' + RUBY, color: RUBY, background: '#fff', borderRadius: 9, padding: '7px 12px', fontSize: '12px', fontWeight: 700 }}>{T.photoPick}</span>
+      case 'photo': return <span style={{ display: 'inline-block', border: '1px solid ' + RUBY, color: RUBY, background: '#fff', borderRadius: 9, padding: '7px 12px', fontSize: '12px', fontWeight: 600 }}>{T.photoPick}</span>
       case 'rendezvous': return boite(34, '📅 …')
       default: return boite(34)
     }
@@ -152,7 +152,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
   return (
     <div>
       <div style={{ fontSize: '11.5px', color: MUT, marginBottom: 6, lineHeight: 1.5 }}>
-        Questionnaire <b style={{ color: '#5C5950' }}>« {form.name} »</b> — en <b style={{ color: '#5C5950' }}>{NOM_LANGUE[lang]}</b>
+        Questionnaire <b style={{ color: '#5A5A5F' }}>« {form.name} »</b> — en <b style={{ color: '#5A5A5F' }}>{NOM_LANGUE[lang]}</b>
         {lang !== 'fr' && (manquants.length === 0
           ? <span style={{ color: '#1A6629', fontWeight: 600 }}> · ✓ tout est traduit</span>
           : <span style={{ color: '#8A5A12', fontWeight: 600 }}> · {manquants.length} texte{manquants.length > 1 ? 's' : ''} encore en français (surligné{manquants.length > 1 ? 's' : ''})</span>)}
@@ -160,17 +160,17 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
       {lang !== 'fr' && manquants.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
           <button type="button" onClick={() => void traduireManquants()} disabled={busy}
-            style={{ border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 6, padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+            style={{ border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 6, padding: '4px 12px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
             {busy ? 'Traduction…' : manquants.length > 1 ? `✨ Traduire les ${manquants.length}` : '✨ Le traduire'}
           </button>
           {msg && <span style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.4 }}>{msg}</span>}
         </div>
       )}
       {/* La page publique, en réduction : bandeau, salutation, questions, bouton. */}
-      <div style={{ border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, overflow: 'hidden', background: '#FCFBF8' }}>
+      <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, overflow: 'hidden', background: '#FFFFFF' }}>
         <div style={{ background: INK, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ color: '#fff', fontSize: '12px', letterSpacing: '.3em', fontWeight: 600 }}>L'ATELIER</span>
-          <span style={{ marginLeft: 'auto', fontSize: '10px', fontWeight: 700, color: INK, background: '#fff', borderRadius: 4, padding: '1px 6px' }}>{lang.toUpperCase()}</span>
+          <span style={{ marginLeft: 'auto', fontSize: '10px', fontWeight: 600, color: INK, background: '#fff', borderRadius: 4, padding: '1px 6px' }}>{lang.toUpperCase()}</span>
         </div>
         <div style={{ padding: '14px 16px 16px', maxHeight: '50vh', overflowY: 'auto' }}>
           <div style={{ fontSize: '16px', marginBottom: 4 }}>{T.hello}{prenom ? ` ${prenom}` : ''} 👋</div>
@@ -181,8 +181,8 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
               sec++
               return (
                 <div key={i} style={{ margin: i ? '20px 0 10px' : '0 0 10px', paddingTop: i ? 10 : 0, borderTop: i ? '2px solid rgba(141,29,44,.18)' : 'none' }}>
-                  {sections > 1 && <div style={{ fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 700 }}>{T.sectionOf(sec, sections)}</div>}
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: RUBY, lineHeight: 1.3 }}>{tx(f.label)}</div>
+                  {sections > 1 && <div style={{ fontSize: '9.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }}>{T.sectionOf(sec, sections)}</div>}
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: RUBY, lineHeight: 1.3 }}>{tx(f.label)}</div>
                   {f.help.trim() && <div style={{ fontSize: '11px', color: MUT, background: '#F1EEE8', borderRadius: 8, padding: '6px 9px', marginTop: 6, lineHeight: 1.45 }}>{tx(f.help)}</div>}
                 </div>
               )
@@ -196,7 +196,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
             )
           })}
           <div style={{ background: RUBY, color: '#fff', borderRadius: 6, padding: 10, textAlign: 'center', fontSize: '12.5px', fontWeight: 600, marginTop: 6 }}>{T.send}</div>
-          <div style={{ fontSize: '10.5px', color: '#B8B2A8', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>{T.privacy}<br />{T.personal}</div>
+          <div style={{ fontSize: '10.5px', color: '#AEAEB2', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>{T.privacy}<br />{T.personal}</div>
         </div>
       </div>
     </div>

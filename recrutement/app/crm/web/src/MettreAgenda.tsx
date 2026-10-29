@@ -16,10 +16,10 @@ import type { CreneauLu } from './data'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
-const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 6,
+  border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6,
   padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff' }
@@ -39,7 +39,7 @@ export function MettreAgenda({ dejaPose, onOuvrir, onVoir }: {
   if (dejaPose) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, flex: '0 0 auto' }}>
-        <span style={{ borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 700, background: '#E7F2EA', color: VERT, whiteSpace: 'nowrap' }}>✓ À l'agenda</span>
+        <span style={{ borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#E7F2EA', color: VERT, whiteSpace: 'nowrap' }}>✓ À l'agenda</span>
         <button style={btn} onClick={onVoir}>Voir dans Rendez-vous →</button>
       </span>
     )

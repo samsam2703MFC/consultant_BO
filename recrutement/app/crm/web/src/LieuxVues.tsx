@@ -19,9 +19,9 @@ import type { GeocodeBilan } from './api'
 import { phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
-const INK = '#232220'
-const MUT = '#8A847C'
-const LIGNE = 'rgba(35,34,32,.1)'
+const INK = '#1D1D1F'
+const MUT = '#86868B'
+const LIGNE = 'rgba(60,60,67,.1)'
 
 /** Un emplacement et ses parcours EN COURS (même règle que le Parcours). */
 export type Lieu = {
@@ -123,11 +123,11 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
     for (const l of visibles) {
       const n = ouverts(l).length
       const tete = enTete(l)
-      const col = tete ? (phaseDe(tete.c.stageIdx, phases)?.color ?? ACCENT) : '#B8B2A8'
+      const col = tete ? (phaseDe(tete.c.stageIdx, phases)?.color ?? ACCENT) : '#AEAEB2'
       const t = 30 + Math.min(n, 8) * 3
       const icon = L.divIcon({
         className: '', iconSize: [t, t], iconAnchor: [t / 2, t / 2],
-        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:700 13px Gotham,system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer">${n}</div>`,
+        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:700 13px Inter,system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer">${n}</div>`,
       })
       // Lieu filtré : son nom reste affiché ; sinon au survol.
       L.marker([Number(l.lat), Number(l.lng)], { icon })
@@ -154,9 +154,9 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
             <button key={b.id ?? '*'} type="button" aria-pressed={on} disabled={b.horsCarte}
               onClick={() => setSel(on && b.id != null ? null : b.id)}
               title={b.horsCarte ? `${b.nom} — pas encore sur la carte (code postal à compléter dans « Gérer les emplacements »)` : b.id == null ? 'Voir tous les emplacements' : `Voir ${b.nom} sur la carte`}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : 'rgba(35,34,32,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : b.horsCarte ? '#B8B2A8' : '#3A3833', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : 'rgba(60,60,67,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : b.horsCarte ? '#AEAEB2' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.nom}</span>
-              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 700, background: on ? 'rgba(255,255,255,.22)' : '#F1ECE4', color: on ? '#fff' : '#8A847C', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
+              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#F2F2F7', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
             </button>
           )
         })}

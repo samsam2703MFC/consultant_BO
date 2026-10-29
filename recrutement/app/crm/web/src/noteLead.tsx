@@ -19,13 +19,13 @@
 const VERT = '#1A6629'
 const BLEU = '#2E5E8C'
 const AMBRE = '#8A5A12'
-const MUT = '#8A847C'
+const MUT = '#86868B'
 
 /** Les trois questions communes des formulaires franchise (FR comme NL) :
  *  libellé, fond, texte. Mêmes mots et couleurs dans « Réponses & tri ». */
 export const DEMARCHE: Record<string, [string, string, string]> = {
   bientot: ['🚀 Démarre bientôt', '#E7F2EA', VERT], echanger: ['💬 Veut échanger', '#E8F0F8', BLEU],
-  reflexion: ['🤔 En réflexion', '#FBF1DE', AMBRE], rien: ['Pas de projet', '#F1ECE4', MUT],
+  reflexion: ['🤔 En réflexion', '#FBF1DE', AMBRE], rien: ['Pas de projet', '#F2F2F7', MUT],
 }
 export const INVESTIR: Record<string, [string, string, string]> = {
   pret: ['✓ Prêt', '#E7F2EA', VERT], cond: ['Oui, conditions d’abord', '#E8F0F8', BLEU],
@@ -33,7 +33,7 @@ export const INVESTIR: Record<string, [string, string, string]> = {
 }
 export const MOTIVATION: Record<string, [string, string, string]> = {
   creer: ['Créer mon entreprise', '#E7F2EA', VERT], local: ['Commerce local', '#E8F0F8', BLEU],
-  concept: ['Concept existant', '#E8F0F8', BLEU], decouvrir: ['Découvrir le concept', '#F1ECE4', MUT],
+  concept: ['Concept existant', '#E8F0F8', BLEU], decouvrir: ['Découvrir le concept', '#F2F2F7', MUT],
 }
 
 export type ReponseLead = { label: string; valeur: string }
@@ -160,11 +160,11 @@ export function lireNoteLead(texte: string): NoteLead | null {
  */
 export function GrilleReponses({ reponses }: { reponses: ReponseLead[] }) {
   return (
-    <div className="crm-lead-grille" style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 36%) 1fr', columnGap: 12, rowGap: 5, background: '#fff', border: '1px solid rgba(35,34,32,.08)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5 }}>
+    <div className="crm-lead-grille" style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 36%) 1fr', columnGap: 12, rowGap: 5, background: '#fff', border: '1px solid rgba(60,60,67,.08)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5 }}>
       {reponses.map((r, i) => (
         <div key={i} style={{ display: 'contents' }}>
           <span style={{ color: MUT, overflowWrap: 'anywhere' }}>{r.label}</span>
-          <span className="crm-lead-r" style={{ color: '#232220', fontWeight: 600, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{valeurMeta(r.valeur)}</span>
+          <span className="crm-lead-r" style={{ color: '#1D1D1F', fontWeight: 600, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{valeurMeta(r.valeur)}</span>
         </div>
       ))}
     </div>
@@ -175,7 +175,7 @@ const PLATEFORME: Record<string, [string, string]> = { Facebook: ['#E8EEF8', '#2
 /** Largeurs des colonnes de badges : celles de « Réponses & tri » (le code postal en plus). */
 const W = { cp: 76, d: 128, i: 146, m: 136 }
 const badge = (w: number, fond: string, fg: string): React.CSSProperties => ({
-  flex: '0 0 auto', width: w, height: 20, lineHeight: '20px', borderRadius: 5, background: fond, color: fg, fontSize: '10.5px', fontWeight: 700,
+  flex: '0 0 auto', width: w, height: 20, lineHeight: '20px', borderRadius: 5, background: fond, color: fg, fontSize: '10.5px', fontWeight: 600,
   padding: '0 5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center', boxSizing: 'border-box',
 })
 
@@ -214,7 +214,7 @@ export function CarteLead({ lead, ouvert, onBascule }: { lead: NoteLead; ouvert:
       )}
       {aBadges && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
-          {lead.codes.cp ? <span title="Code postal" style={badge(W.cp, '#F1ECE4', '#5C5950')}>📍 {lead.codes.cp}</span> : <span style={{ flex: '0 0 auto', width: W.cp }} />}
+          {lead.codes.cp ? <span title="Code postal" style={badge(W.cp, '#F2F2F7', '#5A5A5F')}>📍 {lead.codes.cp}</span> : <span style={{ flex: '0 0 auto', width: W.cp }} />}
           {col('d', DEMARCHE)}
           {col('i', INVESTIR)}
           {col('m', MOTIVATION)}
@@ -228,7 +228,7 @@ export function CarteLead({ lead, ouvert, onBascule }: { lead: NoteLead; ouvert:
       )}
       {ouvert && (
         <div style={{ marginTop: 7 }}>
-          {lead.lignes.map((l, i) => <div key={i} style={{ color: '#5C5950', fontSize: '12px', lineHeight: 1.5, marginBottom: 4, overflowWrap: 'anywhere' }}>{l}</div>)}
+          {lead.lignes.map((l, i) => <div key={i} style={{ color: '#5A5A5F', fontSize: '12px', lineHeight: 1.5, marginBottom: 4, overflowWrap: 'anywhere' }}>{l}</div>)}
           {lead.reponses.length > 0 && <GrilleReponses reponses={lead.reponses} />}
         </div>
       )}

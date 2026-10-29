@@ -15,6 +15,21 @@
   les petits, 9 px pour les boutons hauts (≥ 30 px) ; JAMAIS `999`. Restent
   ronds : les points d'état (8 px), les croix de fermeture carrées, les
   avatars, les pastilles numérotées du rail et les interrupteurs (46 × 27).
+- **Style A « Apple clair »** (client, oct. 2026 : « unifier le design, un rien
+  plus minimaliste, type Apple » ; quatre styles proposés, **A retenu**, « utilise
+  le logo de la marque ») : police **Inter** variable (OFL, `src/fonts/Inter-*.woff2`,
+  hébergée — plus Gotham à l'écran ; Gotham reste pour le dossier
+  d'implantation imprimé, `DossierImpl.tsx`, et les e-mails, `docmerge.ts`, qui
+  n'ont PAS changé) ; neutres FROIDS : encre `#1D1D1F`, secondaire `#5A5A5F`,
+  discret `#86868B`, filets `#E5E5EA` / `rgba(60,60,67,.x)`, puces et fonds
+  `#F2F2F7`, panneaux `#F8F8FA` / `#FBFBFD`, page blanche — plus de beiges
+  (`#F1ECE4`, `#8A847C`, `#232220`…) ; graisses 400 · 500 · 600 (plus de 700+
+  à l'écran) ; cartes à filet fin SANS ombre (les fenêtres gardent la leur) ;
+  le bordeaux `#8D1D2C` pour les actions, l'étape en cours et les pastilles ;
+  couleurs d'état inchangées. **Menu clair** `#F5F5F7` avec le LOGO
+  (`img/logo.png`, `.crm-nav-logo`), entrée choisie en gris `#E3E3E8` (icône
+  bordeaux), « Nouveaux » doré sur fond clair ; ligne choisie de la liste en
+  gris `#EDEDF2`. Ne pas réintroduire de beige ni de menu sombre.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
   pour la consulter : ses pièces… — retirer tous ces genres de textes pour
   affiner l'UX, dans tout le CRM ») : plus de phrases « mode d'emploi »

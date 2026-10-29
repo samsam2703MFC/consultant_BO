@@ -15,9 +15,9 @@ import { useMemo, useState } from 'react'
 import { arriveeDossier, clamp, type Candidate } from './data'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#8A847C'
-const PALE = '#B8B2A8'
-const LIGNE = 'rgba(35,34,32,.09)'
+const MUT = '#86868B'
+const PALE = '#AEAEB2'
+const LIGNE = 'rgba(60,60,67,.09)'
 const VERT = '#1A6629'
 
 export type NlChoix = '' | 'non' | 'retire'
@@ -35,7 +35,7 @@ const VUES: { k: Vue; label: string }[] = [
 const ETATS: Record<Etat, { label: string; fond: string; fg: string }> = {
   recoit: { label: 'Reçoit', fond: '#E3F1E5', fg: VERT },
   non: { label: 'Ne reçoit pas', fond: '#FFF4E0', fg: '#9A5B00' },
-  retire: { label: 'Retiré', fond: '#F1ECE4', fg: MUT },
+  retire: { label: 'Retiré', fond: '#F2F2F7', fg: MUT },
   desabonne: { label: 'Désabonné', fond: '#F8E5E5', fg: '#9B2C2C' },
   sans_email: { label: 'Sans e-mail', fond: '#FBF6EC', fg: '#8A6215' },
 }
@@ -97,17 +97,17 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
   }
 
   const col = (w: number): React.CSSProperties => ({ width: w, flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
-  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#232220' : 'rgba(35,34,32,.16)'}`, background: on ? '#232220' : '#fff', color: on ? '#fff' : '#5C5950', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
-  const seg = (on: boolean, couleur: string): React.CSSProperties => ({ border: 'none', background: on ? couleur : '#fff', color: on ? '#fff' : '#5C5950', padding: '4px 0', width: 94, fontSize: 11.5, fontWeight: 700, cursor: on || busy ? 'default' : 'pointer', fontFamily: 'inherit' })
-  const action = (couleur: string, plein = true): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${couleur}`, background: plein ? couleur : '#fff', color: plein ? '#fff' : couleur, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' })
-  const champ: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#232220' }
+  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1D1D1F' : 'rgba(60,60,67,.16)'}`, background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
+  const seg = (on: boolean, couleur: string): React.CSSProperties => ({ border: 'none', background: on ? couleur : '#fff', color: on ? '#fff' : '#5A5A5F', padding: '4px 0', width: 94, fontSize: 11.5, fontWeight: 600, cursor: on || busy ? 'default' : 'pointer', fontFamily: 'inherit' })
+  const action = (couleur: string, plein = true): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${couleur}`, background: plein ? couleur : '#fff', color: plein ? '#fff' : couleur, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' })
+  const champ: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#1D1D1F' }
 
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         {VUES.map((v) => (
           <button key={v.k} type="button" onClick={() => { setVue(v.k); setSel(new Set()) }} style={puce(vue === v.k)}>
-            {v.label}<span style={{ fontSize: 11, fontWeight: 800, opacity: vue === v.k ? 0.85 : 0.6 }}>{compte(v.k)}</span>
+            {v.label}<span style={{ fontSize: 11, fontWeight: 600, opacity: vue === v.k ? 0.85 : 0.6 }}>{compte(v.k)}</span>
           </button>
         ))}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
@@ -120,7 +120,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
       </div>
 
       {coches.length > 0 && (
-        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F6F3EE', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F5F5F7', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
           <b>{coches.length} sélectionné{coches.length > 1 ? 's' : ''}</b>
           <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
             {vue === 'retire'
@@ -136,7 +136,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
 
       <div style={{ overflowX: 'auto' }}>
         <div className="crm-nll-table" style={{ minWidth: 1130 }}>
-          <div className="crm-nll-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
+          <div className="crm-nll-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
             <span style={col(22)}>
               <input type="checkbox" checked={tout} disabled={!cochables.length} aria-label="Tout sélectionner"
                 onChange={() => setSel(tout ? new Set() : new Set(cochables.map((l) => l.cle)))} />
@@ -157,30 +157,30 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
             const arrete = !!l.c.closed
             const libre = choisissable(l)
             return (
-              <div key={l.cle} className="crm-nll-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: sel.has(l.cle) ? '#FBF8F3' : 'transparent' }}>
+              <div key={l.cle} className="crm-nll-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: sel.has(l.cle) ? '#F8F8FA' : 'transparent' }}>
                 <span style={col(22)}>
                   {libre && <input type="checkbox" checked={sel.has(l.cle)} aria-label={`Sélectionner ${l.c.name}`}
                     onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.cle)) n.delete(l.cle); else n.add(l.cle); return n })} />}
                 </span>
-                <span className="crm-nll-nom" style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#232220' }}>{l.c.name}</span>
-                <span className="crm-nll-mail" style={{ ...col(230), fontSize: 12.5, color: l.email ? '#3A3833' : PALE }} title={l.email}>{l.email || '—'}</span>
-                <span className="crm-nll-info crm-nll-lieu" style={{ ...col(170), fontSize: 12.5, color: '#5C5950' }} title={lieuLabel(l.c)}>{lieuLabel(l.c)}</span>
-                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11.5, fontWeight: 700, color: arrete ? PALE : '#5C5950' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
+                <span className="crm-nll-nom" style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#1D1D1F' }}>{l.c.name}</span>
+                <span className="crm-nll-mail" style={{ ...col(230), fontSize: 12.5, color: l.email ? '#3A3A3C' : PALE }} title={l.email}>{l.email || '—'}</span>
+                <span className="crm-nll-info crm-nll-lieu" style={{ ...col(170), fontSize: 12.5, color: '#5A5A5F' }} title={lieuLabel(l.c)}>{lieuLabel(l.c)}</span>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11.5, fontWeight: 600, color: arrete ? PALE : '#5A5A5F' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
                   {arrete ? 'arrêté' : `${clamp(l.c.stageIdx, N) + 1}/${N}`}
                 </span>
-                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11, fontWeight: 700, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11, fontWeight: 600, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
                 <span className="crm-nll-info" style={{ ...col(70), fontSize: 12, color: MUT }}>{jjmmaa(l.arrivee)}</span>
                 <span className="crm-nll-etat" style={col(150)}>
-                  <span style={{ display: 'inline-block', width: 140, textAlign: 'center', fontSize: 11, fontWeight: 700, background: e.fond, color: e.fg, borderRadius: 5, padding: '3px 0' }}
+                  <span style={{ display: 'inline-block', width: 140, textAlign: 'center', fontSize: 11, fontWeight: 600, background: e.fond, color: e.fg, borderRadius: 5, padding: '3px 0' }}
                     title={l.etat === 'desabonne' ? 'S’est désabonné lui-même (lien au pied d’une newsletter) : on ne le réinscrit pas.' : undefined}>
                     {l.etat === 'desabonne' && l.c.nlStopAt ? `Désabonné le ${jjmmaa(new Date(l.c.nlStopAt.replace(' ', 'T')).getTime())}` : e.label}
                   </span>
                 </span>
                 <span className="crm-nll-bascule" style={{ ...col(192), textAlign: 'center' }}>
                   {libre && l.etat !== 'retire' && (
-                    <span style={{ display: 'inline-flex', border: '1px solid rgba(35,34,32,.16)', borderRadius: 8, overflow: 'hidden' }}>
+                    <span style={{ display: 'inline-flex', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, overflow: 'hidden' }}>
                       <button type="button" disabled={busy} onClick={() => l.etat !== 'recoit' && void appliquer([l.email], '')} style={seg(l.etat === 'recoit', VERT)}>Envoyer</button>
-                      <button type="button" disabled={busy} onClick={() => l.etat !== 'non' && void appliquer([l.email], 'non')} style={{ ...seg(l.etat === 'non', '#9A5B00'), borderLeft: '1px solid rgba(35,34,32,.12)' }}>Ne pas envoyer</button>
+                      <button type="button" disabled={busy} onClick={() => l.etat !== 'non' && void appliquer([l.email], 'non')} style={{ ...seg(l.etat === 'non', '#9A5B00'), borderLeft: '1px solid rgba(60,60,67,.12)' }}>Ne pas envoyer</button>
                     </span>
                   )}
                   {l.etat === 'retire' && (

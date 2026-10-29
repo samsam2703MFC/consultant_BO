@@ -17,7 +17,7 @@ import { nomLangue, type Lang } from './langue'
  * des listes l'ouvrent ici.
  */
 const ACCENT = '#8D1D2C'
-const MUT = '#8A847C'
+const MUT = '#86868B'
 
 export type PieceVue = {
   /** Clé stable du serveur (`sf:` annexe d'étape, `tf:` annexe de modèle, `doc:` document). */
@@ -52,7 +52,7 @@ export default function Visionneuse({ pieces, formId, lang, prenom, onglet, onOn
   const vu = ongletValide(onglet, pieces, formId)
   const tab = (k: string, label: string, barre = false) => (
     <button key={k} type="button" role="tab" aria-selected={vu === k} onClick={() => onOnglet(k)} title={label}
-      style={{ maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '1px solid ' + (vu === k ? ACCENT : 'rgba(35,34,32,.16)'), background: vu === k ? ACCENT : '#fff', color: vu === k ? '#fff' : '#3A3833', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: barre ? 'line-through' : 'none', opacity: barre && vu !== k ? 0.6 : 1 }}>{label}</button>
+      style={{ maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '1px solid ' + (vu === k ? ACCENT : 'rgba(60,60,67,.16)'), background: vu === k ? ACCENT : '#fff', color: vu === k ? '#fff' : '#3A3A3C', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textDecoration: barre ? 'line-through' : 'none', opacity: barre && vu !== k ? 0.6 : 1 }}>{label}</button>
   )
   const p = vu.startsWith('pj:') ? pieces.find((x) => 'pj:' + x.key === vu) : undefined
   return (
@@ -66,14 +66,14 @@ export default function Visionneuse({ pieces, formId, lang, prenom, onglet, onOn
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: '11.5px', color: MUT, marginBottom: 6 }}>
             {p.size != null && <span>{ko(p.size)}</span>}
-            {p.exclue && <span style={{ fontWeight: 700, color: ACCENT }}>décochée — elle ne partira pas</span>}
+            {p.exclue && <span style={{ fontWeight: 600, color: ACCENT }}>décochée — elle ne partira pas</span>}
             {p.repli ? <span style={{ fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nomLangue(lang)}</span>
               : p.lang ? <span style={{ fontWeight: 600, color: '#1A6629' }}>✓ version {p.lang.toUpperCase()}{p.lang === lang ? ', sa langue' : ''}</span>
               : p.key.startsWith('sf:') ? <span>même fichier pour toutes les langues</span> : null}
-            <a href={urlPiece(p.key)} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', color: ACCENT, fontWeight: 700, textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>
+            <a href={urlPiece(p.key)} target="_blank" rel="noreferrer" style={{ marginLeft: 'auto', color: ACCENT, fontWeight: 600, textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>
           </div>
           <iframe key={p.key} title={'pièce jointe ' + p.name} src={urlPiece(p.key) + '#view=FitH'}
-            style={{ width: '100%', height: '58vh', border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, display: 'block', background: '#fff' }} />
+            style={{ width: '100%', height: '58vh', border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, display: 'block', background: '#fff' }} />
         </>
       )}
       {vu === 'q' && (
