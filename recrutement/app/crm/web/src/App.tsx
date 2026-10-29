@@ -5,7 +5,7 @@ import {
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
-  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
+  motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, estReactive, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
   remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
 import { dueLabel } from './Priority'
@@ -2220,7 +2220,7 @@ export default function App() {
   /** L'ordre de « À traiter » : par motif, puis le plus ancien (arrivée, retard) d'abord. */
   const ordreUrgence = (x: { c: Candidate; motif: MotifATraiter | null }, y: { c: Candidate; motif: MotifATraiter | null }): number => {
     const dans = ({ c, motif }: { c: Candidate; motif: MotifATraiter | null }): number => {
-      if (motif === 'nouveau') return arriveeLead(c) || 0
+      if (motif === 'nouveau') return (estReactive(c, horloge) ? quandMs(c.reactiveAt) : arriveeLead(c)) || 0
       if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
       // Le plus ancien d'abord : il attend son premier e-mail depuis le plus longtemps.
       if (motif === 'revenu') return quandMs(c.premierMail?.revenuAt) || 0
@@ -2379,7 +2379,9 @@ export default function App() {
     const { c } = l
     const r = prochainRappel.get(c.name)
     switch (l.motif) {
-      case 'nouveau': return `nouveau lead (${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}) : l'appeler`
+      case 'nouveau': return estReactive(c, horloge)
+        ? `intéressé(e) via la newsletter (${c.reactiveMotif || 'newsletter'}, ${ilYa(quandMs(c.reactiveAt), horloge)}) : l'appeler`
+        : `nouveau lead (${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}) : l'appeler`
       case 'sms': return `a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »`
       case 'revenu': return "son e-mail est revenu : corriger l'adresse"
       case 'sms_ko': return "son SMS n'est pas arrivé sur son téléphone : vérifier le numéro"
@@ -3504,7 +3506,8 @@ export default function App() {
                   const label = motif === 'rappel' && du && !echu
                     ? `Rappel ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`
                     : b.label
-                  const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
+                  const aide = motif === 'nouveau' && estReactive(c, horloge) ? `🙋 Intéressé(e) — ${c.reactiveMotif || 'newsletter'}, ${ilYa(quandMs(c.reactiveAt), horloge)}. Un appel consigné, une note ou un e-mail le fait sortir d'ici.`
+                    : motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
                     : motif === 'sms' ? `Il a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »${(c.smsNonLu?.n ?? 0) > 1 ? ` (${c.smsNonLu!.n} SMS non lus)` : ''}. Ouvrir sa fiche le marque comme lu ; répondez sous la bulle, onglet Fil.`
                     : motif === 'revenu' ? `Son e-mail est revenu${c.premierMail?.revenuAt ? ` le ${jjmm(c.premierMail.revenuAt)}` : ''} : l'adresse ${c.email} a été refusée${c.premierMail?.motif ? ` (« ${c.premierMail.motif} »)` : ''}. Corrigez-la dans l'onglet Profil, puis renvoyez l'e-mail (Fil → ↻).`
                     : motif === 'sms_ko' ? `Son dernier SMS n'est jamais arrivé sur son téléphone (${libelleSmsStatut(c.smsNonDelivre?.statut ?? '')}${c.smsNonDelivre?.to ? `, ${c.smsNonDelivre.to}` : ''}) : le numéro est sans doute faux. Il sort d'ici par un appel consigné, une note, un numéro corrigé ou un SMS suivant reçu.`
@@ -3531,7 +3534,9 @@ export default function App() {
                 // Un nouveau lead n'a encore rien vécu : on dit d'où il vient
                 // et depuis quand il attend son premier appel. Un dossier
                 // arrêté dit pourquoi. Sinon, le lieu tel qu'il a été saisi.
-                sousTitre={({ c, motif }) => motif === 'nouveau'
+                sousTitre={({ c, motif }) => motif === 'nouveau' && estReactive(c, horloge)
+                  ? `🙋 ${c.reactiveMotif || 'Newsletter'} · ${ilYa(quandMs(c.reactiveAt), horloge)}`
+                  : motif === 'nouveau'
                   ? `${origineLead(c)} · arrivé ${ilYa(arriveeLead(c), horloge)}`
                   : motif === 'sms' && c.smsNonLu ? `« ${c.smsNonLu.texte} » · ${ilYa(quandMs(c.smsNonLu.at) || horloge, horloge)}`
                   : c.closed ? ouLigne(c, s.stages) : (c.zone || 'En attente')} />

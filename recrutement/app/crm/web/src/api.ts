@@ -2520,7 +2520,7 @@ export async function supprimerFichierProjet(opp: number, ref: string): Promise<
 }
 
 /* ---- Newsletters (types, calendrier déduit, éditions en blocs, Cockpit) ---- */
-export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'commande' | 'temoignage' | 'emplacements' | 'bouton' | 'separateur'
+export type NlBlocType = 'titre' | 'texte' | 'photo' | 'video' | 'chiffres' | 'commande' | 'temoignage' | 'emplacements' | 'bouton' | 'document' | 'interet' | 'separateur'
 export type NlIndicateur = 'ca' | 'evol' | 'tickets' | 'panier' | 'marge' | 'b2b'
 export type NlBloc = {
   id: string; type: NlBlocType
@@ -2529,6 +2529,10 @@ export type NlBloc = {
   nom?: string; lieu?: string; probleme?: string; solution?: string; photo?: string
   /** Grosse commande B2B : le chiffre SAISI, son unité, l'accroche. */
   chiffre?: string; unite?: string; accroche?: string
+  /** Document : un PDF par langue (clé du serveur ; vide = la version FR part). */
+  libelle?: string; sous?: string; fichiers?: Partial<Record<'fr' | 'nl' | 'en', string>>; noms?: Partial<Record<'fr' | 'nl' | 'en', string>>
+  /** « Je suis intéressé(e) » : textes (vides = textes fixes traduits) et ce que le clic pose sur la fiche. */
+  question?: string; bouton?: string; oppId?: number; formule?: 0 | 1 | 2 | 3; nouveau?: boolean; rouvrir?: boolean; equipe?: boolean
 }
 export type NlRecurrence =
   | { mode: 'une'; date: string }
@@ -2591,6 +2595,14 @@ export async function choixListeNl(emails: string[], choix: '' | 'non' | 'retire
 export async function envoyerImageNl(file: File): Promise<{ ok: boolean; url?: string; message?: string }> {
   const fd = new FormData(); fd.append('file', file)
   try { const r = await apiFetch('/nl/images', { method: 'POST', body: fd }); const d = await r.json().catch(() => null); return d?.ok ? { ok: true, url: d.url } : { ok: false, message: d?.message || `HTTP ${r.status}` } }
+  catch { return { ok: false, message: 'connexion impossible' } }
+}
+/** Adresse du PDF d'un bloc « Document » (route publique à clé). */
+export const urlDocNl = (cle: string) => `${BASE}/nl/doc/${cle}`
+/** Le PDF d'un bloc « Document » : rangé en base, servi par une adresse publique à clé. */
+export async function envoyerDocNl(file: File): Promise<{ ok: boolean; cle?: string; nom?: string; url?: string; message?: string }> {
+  const fd = new FormData(); fd.append('file', file)
+  try { const r = await apiFetch('/nl/documents', { method: 'POST', body: fd }); const d = await r.json().catch(() => null); return d?.ok ? { ok: true, cle: d.cle, nom: d.nom, url: d.url } : { ok: false, message: d?.message || `HTTP ${r.status}` } }
   catch { return { ok: false, message: 'connexion impossible' } }
 }
 export async function magasinsCockpit(frais = false): Promise<NlMagasins | null> { return (await nlJson<NlMagasins>(`/cockpit/magasins${frais ? '?frais=1' : ''}`)).d }

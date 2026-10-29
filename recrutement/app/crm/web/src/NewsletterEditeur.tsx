@@ -15,10 +15,11 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  apercuNl, majNlEdition, majNlType, testNl, envoyerNl, envoyerImageNl, magasinsCockpit, supprimerNlEdition,
+  apercuNl, majNlEdition, majNlType, testNl, envoyerNl, envoyerImageNl, envoyerDocNl, urlDocNl, magasinsCockpit, supprimerNlEdition, lireOpportunites,
+  type Opportunity,
   type NlBloc, type NlBlocType, type NlEdition, type NlType, type NlApercu, type NlMagasins, type NlPublic, type NlIndicateur, type NlEnvoi,
 } from './api'
-import { aSigne, type Candidate } from './data'
+import { aSigne, FORMULES, type Candidate } from './data'
 import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
@@ -48,6 +49,8 @@ const PALETTE: { t: NlBlocType; icone: string; label: string }[] = [
   { t: 'temoignage', icone: '👤', label: 'Franchisé · le défi, la solution' },
   { t: 'emplacements', icone: '📍', label: 'Emplacements libres' },
   { t: 'bouton', icone: '⬭', label: 'Bouton' },
+  { t: 'document', icone: '📄', label: 'Document (PDF)' },
+  { t: 'interet', icone: '🙋', label: 'Intéressé ? (réactive le lead)' },
   { t: 'separateur', icone: '—', label: 'Séparateur' },
 ]
 /** Réseau : des chiffres GLOBAUX ; une boutique : des POURCENTAGES seulement
@@ -64,7 +67,7 @@ const INDICATEURS: { k: NlIndicateur; reseau: string; boutique: string | null }[
 const LANGUES: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 
 const nouvelId = () => 'b' + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('')
-function nouveauBloc(t: NlBlocType, storeId = ''): NlBloc {
+function nouveauBloc(t: NlBlocType, storeId = '', oppId = 0): NlBloc {
   const id = nouvelId()
   switch (t) {
     case 'titre': return { id, type: t, texte: 'Titre' }
@@ -76,6 +79,9 @@ function nouveauBloc(t: NlBlocType, storeId = ''): NlBloc {
     case 'temoignage': return { id, type: t, nom: '', lieu: '', probleme: '', solution: '', photo: '' }
     case 'emplacements': return { id, type: t, titre: '' }
     case 'bouton': return { id, type: t, texte: 'Devenir franchisé', url: SITE }
+    case 'document': return { id, type: t, libelle: '', sous: '', fichiers: {}, noms: {} }
+    // Textes vides = textes fixes déjà traduits FR · NL · EN (rien à relire).
+    case 'interet': return { id, type: t, question: '', sous: '', bouton: '', oppId, formule: 0, nouveau: true, rouvrir: true, equipe: true }
     default: return { id, type: t }
   }
 }
@@ -159,7 +165,7 @@ export default function NewsletterEditeur(p: {
   const choisi = blocs.find((b) => b.id === sel) ?? null
   const maj = (patch: Partial<NlBloc>) => setBlocs((xs) => xs.map((b) => (b.id === sel ? { ...b, ...patch } : b)))
   const ajouter = (t: NlBlocType, idx?: number) => {
-    const nb = nouveauBloc(t, ctx.storeId ?? '')
+    const nb = nouveauBloc(t, ctx.storeId ?? '', ctx.oppId ?? 0)
     setBlocs((xs) => {
       const at = idx ?? (sel ? xs.findIndex((x) => x.id === sel) + 1 : xs.length)
       return [...xs.slice(0, at), nb, ...xs.slice(at)]
@@ -392,6 +398,17 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
 }) {
   const [envoiImg, setEnvoiImg] = useState('')
   const zoneTexte = useRef<HTMLTextAreaElement>(null)
+  // Emplacements du bloc « Intéressé ? » : lus quand on en règle un.
+  const [opps, setOpps] = useState<Opportunity[] | null>(null)
+  useEffect(() => { if (b.type === 'interet' && opps === null) void lireOpportunites().then((l) => setOpps(l ?? [])) }, [b.type, opps])
+  const pdf = async (f: File | undefined, l: 'fr' | 'nl' | 'en') => {
+    if (!f) return
+    setEnvoiImg('pdf-' + l)
+    const r = await envoyerDocNl(f)
+    setEnvoiImg('')
+    if (r.ok && r.cle) maj({ fichiers: { ...(b.fichiers ?? {}), [l]: r.cle }, noms: { ...(b.noms ?? {}), [l]: r.nom ?? f.name } })
+    else onFlash(false, r.message || 'Document refusé.')
+  }
   const image = async (f: File | undefined, cle: 'url' | 'image' | 'photo') => {
     if (!f) return
     setEnvoiImg(cle)
@@ -551,6 +568,60 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <input value={b.texte ?? ''} onChange={(e) => maj({ texte: e.target.value })} style={champ} />
         <label style={lab}>Adresse</label>
         <input value={b.url ?? ''} onChange={(e) => maj({ url: e.target.value })} placeholder="https://…" style={champ} />
+      </>}
+
+      {b.type === 'document' && <>
+        <label style={lab}>Libellé</label>
+        <input value={b.libelle ?? ''} onChange={(e) => maj({ libelle: e.target.value })} placeholder="Fiche Formule 2" style={{ ...champ, fontWeight: 600 }} />
+        <label style={lab}>Sous-titre</label>
+        <input value={b.sous ?? ''} onChange={(e) => maj({ sous: e.target.value })} placeholder="« Pas d’apport, mais je prends le crédit »" style={champ} />
+        <label style={lab} title="Chaque candidat reçoit le PDF de SA langue ; sans version dans sa langue, la française.">Fichiers PDF</label>
+        {(['fr', 'nl', 'en'] as const).map((l) => {
+          const cle = b.fichiers?.[l] ?? ''
+          return (
+            <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+              <span style={{ flex: '0 0 auto', width: 28, fontSize: 11, fontWeight: 600, color: MUT }}>{l.toUpperCase()}</span>
+              {cle
+                ? <a href={urlDocNl(cle)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📄 {b.noms?.[l] || 'document.pdf'}</a>
+                : <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: l === 'fr' ? ROUGE : PALE }}>{l === 'fr' ? 'à déposer' : '→ version FR'}</span>}
+              <label style={{ flex: '0 0 auto', border: '1px solid transparent', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: '#F2F2F7' }}>
+                {envoiImg === 'pdf-' + l ? 'Envoi…' : cle ? 'Remplacer' : 'Déposer'}
+                <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => { void pdf(e.target.files?.[0], l); e.target.value = '' }} />
+              </label>
+              {cle && <button type="button" onClick={() => maj({ fichiers: { ...(b.fichiers ?? {}), [l]: '' }, noms: { ...(b.noms ?? {}), [l]: '' } })} title="Retirer ce fichier"
+                style={{ flex: '0 0 auto', width: 18, border: 'none', background: 'none', color: ROUGE, cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>}
+            </div>
+          )
+        })}
+      </>}
+
+      {b.type === 'interet' && <>
+        <label style={lab}>Question</label>
+        <input value={b.question ?? ''} onChange={(e) => maj({ question: e.target.value })} placeholder="Cette proposition vous intéresse ?" style={{ ...champ, fontWeight: 600 }}
+          title="Vide : « Cette proposition vous intéresse ? », déjà traduit en néerlandais et en anglais." />
+        <label style={lab}>Sous-titre</label>
+        <input value={b.sous ?? ''} onChange={(e) => maj({ sous: e.target.value })} placeholder="Un clic, et nous vous rappelons pour en parler." style={champ} />
+        <label style={lab}>Bouton</label>
+        <input value={b.bouton ?? ''} onChange={(e) => maj({ bouton: e.target.value })} placeholder="🙋 Oui, je suis intéressé(e)" style={champ} />
+        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '18px 0 2px' }}
+          title="Le candidat confirme sur une page (un antivirus qui ouvre le lien ne réactive personne) ; sa fiche change alors, une note le dit dans son fil.">Au clic, sur sa fiche</div>
+        <label style={lab}>Emplacement</label>
+        <select value={b.oppId ?? 0} onChange={(e) => maj({ oppId: Number(e.target.value) })} style={{ ...champ, appearance: 'auto' }}>
+          <option value={0}>Ne pas changer</option>
+          {(opps ?? []).filter((o) => !o.archived || o.id === b.oppId).map((o) => <option key={o.id} value={o.id}>{[o.city, o.spot].filter(Boolean).join(' — ')}</option>)}
+          {opps === null && !!b.oppId && <option value={b.oppId}>Emplacement n° {b.oppId}</option>}
+        </select>
+        <label style={lab}>Formule</label>
+        <select value={b.formule ?? 0} onChange={(e) => maj({ formule: Number(e.target.value) as 0 | 1 | 2 | 3 })} style={{ ...champ, appearance: 'auto' }}>
+          <option value={0}>Ne pas changer</option>
+          {FORMULES.map((f) => <option key={f.n} value={f.n}>{f.n} — {f.titre}</option>)}
+        </select>
+        {([['nouveau', 'Le remettre en « Nouveau » (À appeler, onglet Nouveaux)'], ['rouvrir', 'Rouvrir un dossier arrêté'], ['equipe', 'Prévenir l’équipe par e-mail']] as const).map(([k, l]) => (
+          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '5px 0', cursor: 'pointer', marginTop: k === 'nouveau' ? 8 : 0 }}>
+            <input type="checkbox" checked={b[k] !== false} onChange={(e) => maj({ [k]: e.target.checked } as Partial<NlBloc>)} style={{ accentColor: ACCENT, margin: 0 }} />
+            {l}
+          </label>
+        ))}
       </>}
     </div>
   )

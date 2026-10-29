@@ -2368,6 +2368,43 @@
   reçus »** (`leads`, `NL_PUBLICS`) : chaque fiche, arrêtée ou non. Les
   pilules des Newsletters sont des rectangles aux coins arrondis (8 px, 5 px
   pour les pastilles).
+- **Blocs « 📄 Document » et « 🙋 Intéressé ? »** (client, oct. 2026 : « un
+  call to action s'ils sont intéressés par la formule 2 pour Tubize — un CTA
+  rapide qui réactive le lead en le remettant en nouveau » ; maquette validée
+  « code-le ») :
+  · **Document** : un PDF par langue (`fichiers` {fr, nl, en} = clés de
+  `crm_nl_docs`, EN BASE comme les images ; `POST /nl/documents`, PDF reconnu
+  à `%PDF-`, 8 Mo) servi par la route PUBLIQUE `GET /nl/doc/<clé>` ; chaque
+  candidat reçoit SA langue, sinon le français. Carte « PDF · libellé ·
+  📄 Ouvrir » (lien, pas de pièce jointe).
+  · **Intéressé ?** : question, sous-titre, bouton (vides = textes FIXES déjà
+  traduits, `nl_fixe` `interet_*` : rien à relire) et ce que le clic pose sur
+  la fiche — emplacement (`oppId`, défaut = celui de l'édition), formule
+  (1·2·3), cases « remettre en Nouveau », « rouvrir un dossier arrêté »,
+  « prévenir l'équipe » (cochées d'office). Lien signé
+  `/api/nl/interet?e=&ed=&b=&t=&l=` (`nl_jeton_interet`, HMAC adresse +
+  édition + bloc ; aperçu = `#`). **GET = page de confirmation** (« Oui,
+  rappelez-moi » en POST · « Non merci ») : un antivirus de messagerie qui ouvre
+  les liens ne réactive personne. **POST** → `nl_interet_appliquer` : une
+  fois par adresse et par bloc (`crm_nl_interets`, clé unique ; double clic =
+  merci sans rien refaire), SOUS LE VERROU de `write_state` (state_rev FOR
+  UPDATE puis +1) : `reactive_at` + `reactive_motif` (« Formule 2 · Tubize »),
+  `last_activity_at`, formule, `opp_id` + `zone` (pas un emplacement archivé
+  ou attribué à un autre : dit), réouverture (`stage_idx` =
+  `closed_stage_idx`) ; note au fil (« 🙋 Intéressé(e) — … », étiquettes
+  « Newsletter, Intéressé », ce qui a changé ET ce qu'il y avait avant) ;
+  e-mail « [CRM] 🙋 X est intéressé(e) — … » aux adresses de « Prévenir à
+  chaque nouveau lead ». Pages FR · NL · EN (`nl_page_interet`, logo, chips
+  formule + lieu). Adresse sans fiche (test, effacée) : merci, rien d'autre.
+  · CRM : **`estReactive`** (`data.ts`) — `reactiveAt` de moins de 30 jours et
+  aucun mouvement depuis (+5 min) → « À appeler » (À traiter, à n'importe
+  quelle étape, ancien rappel ignoré ; sous-titre « 🙋 Formule 2 · Tubize · il
+  y a … »), badge abricot « Nouveau » (7 jours au plus) et groupe
+  **« 🙋 Intéressés — à rappeler »** en tête de l'onglet doré Nouveaux
+  (`groupeNouveau` 'interesse', carte dans `VueNouveaux`). Le premier geste
+  (appel consigné, note, e-mail, étape) l'en sort. `reactive_at` /
+  `reactive_motif` : serveur seul, hors `write_state`, lus en `reactiveAt` /
+  `reactiveMotif`. Effacement RGPD : ses clics partent (`nl_effacer_adresse`).
 - **Désinscription** : pied de chaque newsletter → route PUBLIQUE
   `GET /nl/stop?e=&t=&l=` (HMAC de l'adresse, clé `nl_cle`) →
   `crm_candidates.nl_stop` (serveur seul, hors `write_state`, lu en `nlStop`),

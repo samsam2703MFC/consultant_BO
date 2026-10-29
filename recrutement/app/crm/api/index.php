@@ -7744,6 +7744,13 @@ function ensure_crm_marketing_schema(): void
         // reçoit, 'non' = ne reçoit pas, 'retire' = retiré de la liste. Choix de
         // l'équipe (le désabonnement, lui, est `nl_stop`) — serveur seul.
         'nl_choix'    => 'ADD COLUMN nl_choix VARCHAR(10) NULL',
+        // Réactivé par le bouton « Je suis intéressé(e) » d'une newsletter
+        // (client, oct. 2026 : « un CTA rapide qui réactive le lead en le
+        // remettant en nouveau ») : la date et ce qui l'intéresse (« Formule 2 ·
+        // Tubize »). Serveur seul, jamais dans write_state ; le CRM en déduit
+        // « Nouveau », « À appeler » et le groupe « Intéressés » des Nouveaux.
+        'reactive_at'    => 'ADD COLUMN reactive_at DATETIME NULL',
+        'reactive_motif' => 'ADD COLUMN reactive_motif VARCHAR(190) NULL',
     ];
     foreach ($cols as $name => $ddl) {
         try {
@@ -11108,6 +11115,36 @@ try {
             } catch (Throwable $ex) { error_log('nl stop : ' . $ex->getMessage()); }
         }
         nl_page_stop((string) ($_GET['l'] ?? 'fr'), $ok);
+    }
+    /* « 🙋 Je suis intéressé(e) » d'une newsletter : GET = page de
+     * confirmation (un antivirus de messagerie qui ouvre le lien ne réactive
+     * personne), POST = la réactivation (nl_interet_appliquer). Signé. */
+    if (($method === 'GET' || $method === 'POST') && $path === '/nl/interet') {
+        nl_schema();
+        $src = $method === 'POST' ? $_POST + $_GET : $_GET;
+        $lang = (string) ($src['l'] ?? 'fr');
+        $x = nl_interet_lire(db(), (string) ($src['e'] ?? ''), (int) ($src['ed'] ?? 0), (string) ($src['b'] ?? ''), (string) ($src['t'] ?? ''));
+        if (!$x) nl_page_interet('ko', $lang);
+        if ($method === 'GET' && !empty($src['non'])) nl_page_interet('annule', $lang, $x);
+        if ($method === 'GET') nl_page_interet($x['deja'] !== '' ? 'merci' : 'confirmer', $lang, $x);
+        try { nl_interet_appliquer(db(), $x); }
+        catch (Throwable $e) { error_log('nl interet : ' . $e->getMessage()); nl_page_interet('ko', $lang); }
+        nl_page_interet('merci', $lang, $x);
+    }
+    if ($method === 'GET' && preg_match('#^/nl/doc/([a-f0-9]{24})$#', $path, $m)) {
+        nl_schema();
+        $st = db()->prepare('SELECT nom, mime, data FROM crm_nl_docs WHERE cle = ?');
+        $st->execute([$m[1]]);
+        $doc = $st->fetch();
+        if (!$doc) { http_response_code(404); header('Content-Type: text/plain'); echo 'not found'; exit; }
+        $nomFichier = preg_replace('/[^A-Za-z0-9._ -]/', '_', (string) $doc['nom']) ?: 'document.pdf';
+        header('Content-Type: ' . $doc['mime']);
+        header('Content-Disposition: inline; filename="' . $nomFichier . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: public, max-age=86400');
+        header('Content-Length: ' . strlen((string) $doc['data']));
+        echo $doc['data'];
+        exit;
     }
     if ($method === 'GET' && preg_match('#^/nl/img/([a-f0-9]{24})$#', $path, $m)) {
         nl_schema();
@@ -14603,7 +14640,7 @@ try {
             $to = strtolower(trim((string) ($u['email'] ?? '')));
             if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(['error' => 'email', 'message' => 'Votre compte n’a pas d’adresse e-mail.'], 422);
             $b = body();
-            $x = ['objet' => array_key_exists('objet', $b) ? (string) $b['objet'] : (string) $ed['objet'],
+            $x = ['id' => (int) $ed['id'], 'objet' => array_key_exists('objet', $b) ? (string) $b['objet'] : (string) $ed['objet'],
                   'blocs' => array_key_exists('blocs', $b) ? $b['blocs'] : $ed['blocs'], 'contexte' => $ed['contexte']];
             $manques = [];
             $r = nl_rendre($x, (string) ($b['lang'] ?? 'fr'), ['email' => $to, 'nom' => (string) ($u['name'] ?? ''), 'lieu' => ''], $manques, false, false);
@@ -14687,6 +14724,20 @@ try {
         $cle = bin2hex(random_bytes(12));
         db()->prepare('INSERT INTO crm_nl_images (cle, mime, data) VALUES (?,?,?)')->execute([$cle, $mime, $data]);
         out(['ok' => true, 'url' => nl_base_publique() . '/api/nl/img/' . $cle]);
+    }
+    // Document d'une newsletter (bloc « 📄 Document ») : PDF seulement, reconnu
+    // à sa signature ; 8 Mo au plus (il part en lien, pas en pièce jointe).
+    if ($method === 'POST' && $path === '/nl/documents') {
+        nl_schema();
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) out(['error' => 'upload', 'message' => 'Fichier non reçu.'], 422);
+        if ((int) $f['size'] > 8 * 1024 * 1024) out(['error' => 'trop_lourd', 'message' => 'Document trop lourd (8 Mo au plus).'], 422);
+        $data = (string) file_get_contents((string) $f['tmp_name']);
+        if (!str_starts_with($data, '%PDF-')) out(['error' => 'type', 'message' => 'Document PDF seulement.'], 422);
+        $nom = mb_substr(trim((string) ($f['name'] ?? 'document.pdf')), 0, 190) ?: 'document.pdf';
+        $cle = bin2hex(random_bytes(12));
+        db()->prepare('INSERT INTO crm_nl_docs (cle, nom, mime, data) VALUES (?,?,?,?)')->execute([$cle, $nom, 'application/pdf', $data]);
+        out(['ok' => true, 'cle' => $cle, 'nom' => $nom, 'url' => nl_base_publique() . '/api/nl/doc/' . $cle]);
     }
     if ($method === 'GET' && $path === '/cockpit/magasins') {
         out(nl_magasins(!empty($_GET['frais'])));
@@ -15786,6 +15837,10 @@ function read_state(): array
             'nlStopAt'       => (string) ($c['nl_stop'] ?? ''),
             // Liste de diffusion : '' reçoit · 'non' · 'retire' — lu, jamais écrit (POST /nl/liste).
             'nlChoix'        => in_array($c['nl_choix'] ?? '', ['non', 'retire'], true) ? (string) $c['nl_choix'] : '',
+            // « Je suis intéressé(e) » cliqué dans une newsletter : quand et pour
+            // quoi (vide = jamais) — lu, jamais écrit (POST /nl/interet).
+            'reactiveAt'     => (string) ($c['reactive_at'] ?? ''),
+            'reactiveMotif'  => (string) ($c['reactive_motif'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
             // Dernier SMS jamais remis (null = aucun, ou remis depuis, ou numéro

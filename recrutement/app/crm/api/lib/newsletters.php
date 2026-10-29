@@ -12,7 +12,7 @@
  *    GET /stores et /stores/perf), jamais saisis dans le CRM.
  */
 
-const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'separateur'];
+const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'document', 'interet', 'separateur'];
 const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous', 'leads'];
 const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge', 'b2b'];
 const NL_PERIODES = ['mois', '6mois', '12mois'];
@@ -67,6 +67,28 @@ function nl_schema(): void
         data MEDIUMBLOB NOT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uq_nl_img (cle)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Documents des newsletters (PDF : fiche d'une formule…), EN BASE comme
+    // les images, servis par une route publique à clé aléatoire.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_docs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        cle CHAR(24) NOT NULL,
+        nom VARCHAR(190) NOT NULL DEFAULT '',
+        mime VARCHAR(40) NOT NULL,
+        data MEDIUMBLOB NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_nl_doc (cle)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // « Je suis intéressé(e) » : une ligne par adresse, édition et bloc — un
+    // second clic ne réactive pas deux fois (et ne renvoie pas d'alerte).
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_interets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        email VARCHAR(190) NOT NULL,
+        edition_id INT NOT NULL,
+        bloc_id VARCHAR(24) NOT NULL,
+        cand_name VARCHAR(190) NULL,
+        at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_nl_interet (email, edition_id, bloc_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_cache (
         cle VARCHAR(80) PRIMARY KEY,
@@ -336,6 +358,23 @@ function nl_blocs_propres($v): array
                 break;
             case 'emplacements': $x['titre'] = $s('titre', 200); break;
             case 'bouton': $x['texte'] = $s('texte', 80); $x['url'] = nl_url($b['url'] ?? ''); break;
+            case 'document':
+                // Un PDF par langue (vide = la version française part).
+                $x['libelle'] = $s('libelle', 120); $x['sous'] = $s('sous', 200);
+                $x['fichiers'] = []; $x['noms'] = [];
+                foreach (['fr', 'nl', 'en'] as $l) {
+                    $k = (string) (($b['fichiers'] ?? [])[$l] ?? '');
+                    $x['fichiers'][$l] = preg_match('/^[a-f0-9]{24}$/', $k) ? $k : '';
+                    $x['noms'][$l] = $x['fichiers'][$l] !== '' ? mb_substr(trim((string) (($b['noms'] ?? [])[$l] ?? '')), 0, 120) : '';
+                }
+                break;
+            case 'interet':
+                // « Je suis intéressé(e) » : ce que le clic pose sur la fiche.
+                $x['question'] = $s('question', 200); $x['sous'] = $s('sous', 300); $x['bouton'] = $s('bouton', 80);
+                $x['oppId'] = max(0, (int) ($b['oppId'] ?? 0));
+                $x['formule'] = in_array((int) ($b['formule'] ?? 0), [1, 2, 3], true) ? (int) $b['formule'] : 0;
+                foreach (['nouveau', 'rouvrir', 'equipe'] as $o) $x[$o] = !array_key_exists($o, $b) || !empty($b[$o]);
+                break;
         }
         $out[] = $x;
     }
@@ -827,6 +866,25 @@ function nl_fixe(string $k, string $lang): string
         'stop_titre' => ['fr' => 'C’est noté.', 'nl' => 'Genoteerd.', 'en' => 'Done.'],
         'stop_ok'   => ['fr' => 'Vous ne recevrez plus nos newsletters. Les messages qui concernent votre dossier continuent normalement.', 'nl' => 'U ontvangt onze nieuwsbrieven niet meer. Berichten over uw dossier lopen gewoon verder.', 'en' => 'You will no longer receive our newsletters. Messages about your application continue as usual.'],
         'stop_ko'   => ['fr' => 'Ce lien de désinscription n’est pas valable.', 'nl' => 'Deze uitschrijflink is niet geldig.', 'en' => 'This unsubscribe link is not valid.'],
+        // Blocs « Document » et « Je suis intéressé(e) », et leurs pages.
+        'doc'       => ['fr' => 'Document', 'nl' => 'Document', 'en' => 'Document'],
+        'doc_ouvrir' => ['fr' => '📄 Ouvrir', 'nl' => '📄 Openen', 'en' => '📄 Open'],
+        'interet_q' => ['fr' => 'Cette proposition vous intéresse ?', 'nl' => 'Interesseert dit voorstel u?', 'en' => 'Interested in this offer?'],
+        'interet_sous' => ['fr' => 'Un clic, et nous vous rappelons pour en parler.', 'nl' => 'Eén klik, en we bellen u terug om erover te praten.', 'en' => 'One click, and we will call you back to talk about it.'],
+        'interet_bouton' => ['fr' => '🙋 Oui, je suis intéressé(e)', 'nl' => '🙋 Ja, ik ben geïnteresseerd', 'en' => '🙋 Yes, I am interested'],
+        'int_bonjour' => ['fr' => 'Bonjour {prenom}, on vous rappelle ?', 'nl' => 'Dag {prenom}, zullen we u terugbellen?', 'en' => 'Hello {prenom}, shall we call you back?'],
+        'int_bonjour0' => ['fr' => 'On vous rappelle ?', 'nl' => 'Zullen we u terugbellen?', 'en' => 'Shall we call you back?'],
+        'int_texte' => ['fr' => 'Confirmez votre intérêt : un conseiller vous appelle très vite pour en parler, sans engagement.', 'nl' => 'Bevestig uw interesse: een adviseur belt u snel om erover te praten, vrijblijvend.', 'en' => 'Confirm your interest: an advisor will call you very soon to talk about it, with no commitment.'],
+        'int_oui'   => ['fr' => 'Oui, rappelez-moi', 'nl' => 'Ja, bel me terug', 'en' => 'Yes, call me back'],
+        'int_non'   => ['fr' => 'Non merci, j’ai cliqué par erreur', 'nl' => 'Nee bedankt, ik heb per vergissing geklikt', 'en' => 'No thanks, I clicked by mistake'],
+        'int_merci' => ['fr' => 'Merci {prenom} !', 'nl' => 'Bedankt {prenom}!', 'en' => 'Thank you {prenom}!'],
+        'int_merci0' => ['fr' => 'Merci !', 'nl' => 'Bedankt!', 'en' => 'Thank you!'],
+        'int_note'  => ['fr' => 'C’est noté : nous vous rappelons très vite.', 'nl' => 'Genoteerd: we bellen u heel snel terug.', 'en' => 'Noted: we will call you back very soon.'],
+        'int_annule' => ['fr' => 'Pas de souci : rien n’a été changé.', 'nl' => 'Geen probleem: er is niets gewijzigd.', 'en' => 'No problem: nothing has been changed.'],
+        'int_ko'    => ['fr' => 'Ce lien n’est pas valable.', 'nl' => 'Deze link is niet geldig.', 'en' => 'This link is not valid.'],
+        'f1'        => ['fr' => 'Formule 1 — J’ai l’apport et le crédit', 'nl' => 'Formule 1 — Ik heb de inbreng en het krediet', 'en' => 'Formula 1 — I have the down payment and the loan'],
+        'f2'        => ['fr' => 'Formule 2 — Pas d’apport, mais je prends le crédit', 'nl' => 'Formule 2 — Geen eigen inbreng, maar ik neem het krediet', 'en' => 'Formula 2 — No down payment, but I take the loan'],
+        'f3'        => ['fr' => 'Formule 3 — Je n’ai rien', 'nl' => 'Formule 3 — Ik heb niets', 'en' => 'Formula 3 — I have nothing'],
     ];
     $lang = tr_lang($lang);
     return $d[$k][$lang] ?? $d[$k]['fr'] ?? $k;
@@ -899,6 +957,18 @@ function nl_url_stop(string $email, string $lang): string
     return nl_base_publique() . '/api/nl/stop?e=' . rawurlencode(strtolower(trim($email))) . '&t=' . nl_jeton_stop($email) . '&l=' . tr_lang($lang);
 }
 
+function nl_jeton_interet(string $email, int $ed, string $bloc): string
+{
+    return substr(hash_hmac('sha256', 'nl-interet|' . strtolower(trim($email)) . '|' . $ed . '|' . $bloc, nl_cle()), 0, 32);
+}
+
+/** Lien du bouton « Je suis intéressé(e) » : signé (adresse, édition, bloc). */
+function nl_url_interet(string $email, int $ed, string $bloc, string $lang): string
+{
+    return nl_base_publique() . '/api/nl/interet?e=' . rawurlencode(strtolower(trim($email))) . '&ed=' . $ed . '&b=' . rawurlencode($bloc)
+        . '&t=' . nl_jeton_interet($email, $ed, $bloc) . '&l=' . tr_lang($lang);
+}
+
 function nl_youtube(string $url): ?string
 {
     return preg_match('#(?:youtu\.be/|youtube\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})#', $url, $m) ? $m[1] : null;
@@ -928,6 +998,13 @@ function nl_textes(array $blocs, string $objet): array
                 break;
             case 'emplacements': $add("$n · emplacements", $b['titre'] ?? ''); break;
             case 'bouton': $add("$n · bouton", $b['texte'] ?? ''); break;
+            case 'document': $add("$n · document", $b['libelle'] ?? ''); $add("$n · document (sous-titre)", $b['sous'] ?? ''); break;
+            case 'interet':
+                // Laissés vides, question, sous-titre et bouton partent dans des
+                // textes fixes déjà traduits (nl_fixe) : rien à relire.
+                $add("$n · intéressé (question)", $b['question'] ?? ''); $add("$n · intéressé (sous-titre)", $b['sous'] ?? '');
+                $add("$n · intéressé (bouton)", $b['bouton'] ?? '');
+                break;
         }
     }
     return $t;
@@ -1194,6 +1271,35 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
                 $html .= mail_bouton($h($b['url']), $h($lb));
                 $txt[] = $lb . ' : ' . $b['url'];
                 break;
+            case 'document':
+                $f = $b['fichiers'];
+                $cle = $f[$lang] !== '' ? $f[$lang] : ($f['fr'] !== '' ? $f['fr'] : ($f['nl'] !== '' ? $f['nl'] : $f['en']));
+                if ($cle === '') { $html .= $alerte('📄 Document : PDF à déposer'); break; }
+                $url = nl_base_publique() . '/api/nl/doc/' . $cle;
+                $lib = $V($T($b['libelle'])); $sous = $V($T($b['sous']));
+                if ($lib === '') $lib = nl_fixe('doc', $lang);
+                $html .= '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border:1px solid #ECE6DD;border-radius:12px;border-collapse:separate;"><tr>'
+                    . '<td width="62" valign="middle" style="padding:14px 0 14px 16px;"><div style="width:44px;height:54px;line-height:54px;border-radius:6px;background:#F9EEF0;color:#8D1D2C;font-weight:700;font-size:12px;text-align:center;' . $police . '">PDF</div></td>'
+                    . '<td valign="middle" style="padding:14px 10px;' . $police . '"><div style="font-weight:700;font-size:15px;color:#232220;">' . $h($lib) . '</div>'
+                    . ($sous !== '' ? '<div style="font-size:13px;color:#8A847C;margin-top:2px;">' . $h($sous) . '</div>' : '') . '</td>'
+                    . '<td valign="middle" align="right" style="padding:14px 16px 14px 0;"><a href="' . $h($url) . '" style="display:inline-block;background:#F2F2F7;color:#1D1D1F;text-decoration:none;font-weight:600;font-size:13px;padding:9px 13px;border-radius:8px;white-space:nowrap;' . $police . '">' . $h(nl_fixe('doc_ouvrir', $lang)) . '</a></td>'
+                    . '</tr></table>';
+                $txt[] = $lib . ($sous !== '' ? ' — ' . $sous : '') . ' : ' . $url;
+                break;
+            case 'interet':
+                $q = $b['question'] !== '' ? $V($T($b['question'])) : nl_fixe('interet_q', $lang);
+                $so = $b['sous'] !== '' ? $V($T($b['sous'])) : nl_fixe('interet_sous', $lang);
+                $bt = $b['bouton'] !== '' ? $V($T($b['bouton'])) : nl_fixe('interet_bouton', $lang);
+                $email = trim((string) ($dest['email'] ?? ''));
+                $edId = (int) ($ed['id'] ?? 0);
+                // Aperçu (pas encore d'édition enregistrée) : le lien ne mène nulle part.
+                $url = $edId > 0 && $email !== '' ? nl_url_interet($email, $edId, (string) $b['id'], $lang) : '#';
+                $html .= '<div style="margin:6px 0 18px;padding:20px 22px;background:#FBF4F5;border:1px solid #EBCACA;border-radius:14px;text-align:center;' . $police . '">'
+                    . '<div style="font-weight:700;font-size:17px;color:#232220;margin-bottom:6px;">' . $h($q) . '</div>'
+                    . ($so !== '' ? '<div style="font-size:14px;color:#5C5950;margin-bottom:6px;">' . $h($so) . '</div>' : '')
+                    . mail_bouton($h($url), $h($bt)) . '</div>';
+                $txt[] = $q . ($so !== '' ? "\n" . $so : '') . "\n" . $bt . ' : ' . $url;
+                break;
             case 'separateur':
                 $html .= '<hr style="border:0;border-top:1px solid #ECE6DD;margin:22px 0;">';
                 $txt[] = '—';
@@ -1248,5 +1354,187 @@ function nl_effacer_adresse(PDO $pdo, string $email): int
             $n++;
         }
     } catch (Throwable $e) { /* table absente : rien à effacer */ }
+    // Ses clics « Je suis intéressé(e) » partent aussi.
+    try { $pdo->prepare('DELETE FROM crm_nl_interets WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* table absente */ }
     return $n;
+}
+
+/* ------------------------------------------- « Je suis intéressé(e) » */
+
+/**
+ * L'édition, le bloc « intéressé » et la fiche visés par un lien signé ; null
+ * si le lien n'est pas valable (jeton, édition ou bloc introuvable).
+ */
+function nl_interet_lire(PDO $pdo, string $email, int $edId, string $blocId, string $jeton): ?array
+{
+    $email = strtolower(trim($email));
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $edId <= 0 || $blocId === '') return null;
+    if (!hash_equals(nl_jeton_interet($email, $edId, $blocId), $jeton)) return null;
+    $st = $pdo->prepare('SELECT * FROM crm_nl_editions WHERE id = ?');
+    $st->execute([$edId]);
+    $ed = $st->fetch();
+    if (!$ed) return null;
+    $bloc = null;
+    foreach (nl_blocs_propres($ed['blocs']) as $b) if ($b['type'] === 'interet' && $b['id'] === $blocId) $bloc = $b;
+    if (!$bloc) return null;
+    $f = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY closed ASC, last_activity_at DESC LIMIT 1');
+    $f->execute([$email]);
+    $opp = null;
+    $ctx = nl_contexte_propre($ed['contexte'] ?? null);
+    $oppId = $bloc['oppId'] ?: (int) ($ctx['oppId'] ?? 0);
+    if ($oppId > 0) {
+        try {
+            $o = $pdo->prepare('SELECT id, city, spot, archived, assigned_candidate_id FROM cd_opportunities WHERE id = ?');
+            $o->execute([$oppId]);
+            $opp = $o->fetch() ?: null;
+        } catch (Throwable $e) { /* pas d'emplacements : on n'en pose pas */ }
+    }
+    $d = $pdo->prepare('SELECT at FROM crm_nl_interets WHERE email = ? AND edition_id = ? AND bloc_id = ?');
+    $d->execute([$email, $edId, $blocId]);
+    return ['email' => $email, 'edition' => $ed, 'bloc' => $bloc, 'fiche' => $f->fetch() ?: null, 'opp' => $opp, 'deja' => (string) ($d->fetchColumn() ?: '')];
+}
+
+/** « Formule 2 · Tubize » : ce qui l'intéresse, tel que le CRM l'affiche. */
+function nl_interet_motif(array $x): string
+{
+    $p = [];
+    if ($x['bloc']['formule'] > 0) $p[] = 'Formule ' . $x['bloc']['formule'];
+    if ($x['opp']) $p[] = trim((string) $x['opp']['city']);
+    else {
+        $ctx = nl_contexte_propre($x['edition']['contexte'] ?? null);
+        if (!empty($ctx['ville']) || !empty($ctx['lieu'])) $p[] = (string) ($ctx['ville'] ?? lieu_ville((string) $ctx['lieu']));
+    }
+    return $p ? implode(' · ', $p) : 'Newsletter « ' . mb_substr((string) $x['edition']['titre'], 0, 120) . ' »';
+}
+
+/**
+ * Le candidat a confirmé : sa fiche revient en « Nouveau » (reactive_at), la
+ * formule et l'emplacement du bloc s'y posent, un dossier arrêté est rouvert
+ * (selon les cases du bloc), une note rejoint son fil et l'équipe est
+ * prévenue. Sous le verrou de write_state : un onglet resté ouvert reçoit 409
+ * au lieu d'écraser la réactivation. Une seule fois par adresse et par bloc.
+ *
+ * @return string 'ok' · 'deja' · 'sans_fiche'
+ */
+function nl_interet_appliquer(PDO $pdo, array $x): string
+{
+    if ($x['deja'] !== '') return 'deja';
+    $b = $x['bloc']; $ed = $x['edition']; $c = $x['fiche'];
+    try {
+        $pdo->prepare('INSERT INTO crm_nl_interets (email, edition_id, bloc_id, cand_name) VALUES (?,?,?,?)')
+            ->execute([$x['email'], (int) $ed['id'], $b['id'], $c ? (string) $c['name'] : null]);
+    } catch (Throwable $e) { return 'deja'; }   // double clic simultané : la clé unique tranche
+    if (!$c) { audit_log('nl_interet_sans_fiche', 'newsletter', (string) $ed['titre'], []); return 'sans_fiche'; }
+    $motif = mb_substr(nl_interet_motif($x), 0, 190);
+    $nom = (string) $c['name'];
+    $lignes = ['A cliqué « ' . ($b['bouton'] !== '' ? $b['bouton'] : nl_fixe('interet_bouton', 'fr')) . ' » dans la newsletter « ' . $ed['titre'] . ' », puis confirmé.'];
+    $set = ['last_activity_at = NOW()']; $val = [];
+    if ($b['nouveau']) { $set[] = 'reactive_at = NOW()'; $set[] = 'reactive_motif = ?'; $val[] = $motif; $lignes[] = 'Remis en « Nouveau » : à appeler.'; }
+    if ($b['formule'] > 0 && (int) ($c['formule'] ?? 0) !== $b['formule']) {
+        $set[] = 'formule = ?'; $val[] = $b['formule'];
+        $lignes[] = 'Formule ' . $b['formule'] . ' posée sur la fiche (avant : ' . ((int) ($c['formule'] ?? 0) > 0 ? 'formule ' . (int) $c['formule'] : 'aucune') . ').';
+    }
+    $o = $x['opp'];
+    if ($o && (int) ($c['opp_id'] ?? 0) !== (int) $o['id']) {
+        // Un emplacement attribué à un autre ou archivé ne se pose pas : c'est dit.
+        if ((int) ($o['archived'] ?? 0) === 1 || ((int) ($o['assigned_candidate_id'] ?? 0) > 0 && (int) $o['assigned_candidate_id'] !== (int) $c['id'])) {
+            $lignes[] = 'Emplacement « ' . trim((string) $o['city']) . ' » non posé : il est archivé ou attribué.';
+        } else {
+            $zone = trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
+            $set[] = 'opp_id = ?'; $val[] = (int) $o['id'];
+            $set[] = 'zone = ?'; $val[] = $zone;
+            $lignes[] = 'Emplacement : ' . $zone . ' (avant : ' . (trim((string) ($c['zone'] ?? '')) !== '' ? $c['zone'] : 'aucun') . ').';
+        }
+    }
+    $rouvert = false;
+    if ((int) $c['closed'] === 1) {
+        if ($b['rouvrir']) {
+            $set[] = "closed = 0, auto_archived = 0, closure_reason = NULL, closure_note = '', closed_date = '', closed_by = '', stage_idx = COALESCE(closed_stage_idx, stage_idx)";
+            $lignes[] = 'Dossier rouvert — il était arrêté' . (trim((string) ($c['closed_date'] ?? '')) !== '' ? ' le ' . $c['closed_date'] : '')
+                . (trim((string) ($c['closure_reason'] ?? '')) !== '' ? ' (« ' . $c['closure_reason'] . ' »)' : '') . '.';
+            $rouvert = true;
+        } else {
+            $lignes[] = 'Dossier arrêté, laissé arrêté (case « Rouvrir » décochée).';
+        }
+    }
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([...$val, (int) $c['id']]);
+        $pdo->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_rev', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        $pdo->prepare('DELETE FROM crm_nl_interets WHERE email = ? AND edition_id = ? AND bloc_id = ?')->execute([$x['email'], (int) $ed['id'], $b['id']]);
+        throw $e;
+    }
+    try {
+        $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by) VALUES (?, 'sortant', 'note', ?, ?, 'envoye', 'Newsletter,Intéressé', 'Candidat')")
+            ->execute([$nom, '🙋 Intéressé(e) — ' . $motif, implode("\n", $lignes)]);
+    } catch (Throwable $e) { error_log('nl interet note : ' . $e->getMessage()); }
+    audit_log('nl_interet', 'candidate', $nom, ['edition' => (int) $ed['id'], 'motif' => $motif, 'rouvert' => $rouvert]);
+    if ($b['equipe'] && smtp_configured()) {
+        $url = rtrim((string) setting('crm_public_url'), '/');
+        $etapes = $pdo->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+        $i = max(0, min((int) $c['stage_idx'], max(0, count($etapes) - 1)));
+        $titre = "🙋 $nom est intéressé(e) — $motif";
+        $corps = implode("\n", $lignes) . "\n\nÉtape " . ($i + 1) . '/' . count($etapes) . ' · ' . ($etapes[$i] ?? '')
+            . ($url !== '' ? "\n\n👉 Ouvrir sa fiche : $url/#candidat=" . rawurlencode($x['email']) : '');
+        foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {
+            $err = null;
+            if (!smtp_send($dest, "[CRM] $titre", $corps, $err, [], mail_html_for($corps))) error_log("nl interet e-mail $dest : $err");
+        }
+    }
+    return 'ok';
+}
+
+/**
+ * Pages publiques du bouton : confirmation (formulaire POST : un antivirus de
+ * messagerie qui ouvre le lien ne réactive personne), merci, annulé, invalide.
+ */
+function nl_page_interet(string $etat, string $lang, ?array $x = null): void
+{
+    $lang = tr_lang($lang);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+    $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+    $prenom = '';
+    if ($x && $x['fiche']) $prenom = trim((string) ($x['fiche']['first_name'] ?? '')) ?: (preg_split('/\s+/', trim((string) $x['fiche']['name']))[0] ?? '');
+    $avecPrenom = static fn(string $k) => $prenom !== '' ? str_replace('{prenom}', $prenom, nl_fixe($k, $lang)) : nl_fixe($k . '0', $lang);
+    $logo = nl_base_publique() . '/img/logo.png';
+    $chips = '';
+    if ($x) {
+        if ($x['bloc']['formule'] > 0) $chips .= '<span style="display:inline-block;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:6px;background:#E8F0F8;color:#2E5E8C;margin:0 6px 6px 0;">' . $h(nl_fixe('f' . $x['bloc']['formule'], $lang)) . '</span>';
+        if ($x['opp']) $chips .= '<span style="display:inline-block;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:6px;background:#F9EEF0;color:#8D1D2C;margin:0 6px 6px 0;">📍 ' . $h(trim((string) $x['opp']['city'])) . '</span>';
+    }
+    $corps = '';
+    if ($etat === 'confirmer' && $x) {
+        $q = $x['bloc']['question'] !== '' ? tr_text(db(), $x['bloc']['question'], $lang, false) : '';
+        $corps = '<div style="font-size:21px;font-weight:700;letter-spacing:-.01em;margin:0 0 10px;">' . $h($avecPrenom('int_bonjour')) . '</div>'
+            . ($chips !== '' ? '<div style="margin:0 0 10px;">' . $chips . '</div>' : '')
+            . ($q !== '' ? '<div style="font-size:15px;font-weight:600;margin:0 0 6px;">' . $h($q) . '</div>' : '')
+            . '<p style="margin:0 0 18px;color:#5A5A5F;font-size:15px;line-height:1.55;">' . $h(nl_fixe('int_texte', $lang)) . '</p>'
+            . '<form method="post" action="" style="margin:0;">'
+            . '<input type="hidden" name="e" value="' . $h($x['email']) . '"><input type="hidden" name="ed" value="' . (int) $x['edition']['id'] . '">'
+            . '<input type="hidden" name="b" value="' . $h($x['bloc']['id']) . '"><input type="hidden" name="t" value="' . $h((string) ($_GET['t'] ?? '')) . '"><input type="hidden" name="l" value="' . $lang . '">'
+            . '<button type="submit" style="display:block;width:100%;background:#8D1D2C;color:#fff;border:0;border-radius:10px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;font-family:inherit;">' . $h(nl_fixe('int_oui', $lang)) . '</button></form>'
+            . '<a href="?' . $h(http_build_query(['e' => $x['email'], 'ed' => (int) $x['edition']['id'], 'b' => $x['bloc']['id'], 't' => (string) ($_GET['t'] ?? ''), 'l' => $lang, 'non' => 1]))
+            . '" style="display:block;text-align:center;color:#86868B;font-size:13px;margin-top:14px;">' . $h(nl_fixe('int_non', $lang)) . '</a>';
+    } elseif ($etat === 'merci') {
+        $corps = '<div style="width:48px;height:48px;line-height:48px;border-radius:50%;background:#E7F2EA;color:#1A6629;text-align:center;font-size:24px;margin:0 0 14px;">✓</div>'
+            . '<div style="font-size:21px;font-weight:700;margin:0 0 8px;">' . $h($avecPrenom('int_merci')) . '</div>'
+            . ($chips !== '' ? '<div style="margin:0 0 8px;">' . $chips . '</div>' : '')
+            . '<p style="margin:0;color:#5A5A5F;font-size:15px;line-height:1.55;">' . $h(nl_fixe('int_note', $lang)) . '</p>';
+    } elseif ($etat === 'annule') {
+        $corps = '<p style="margin:0;font-size:15px;line-height:1.55;">' . $h(nl_fixe('int_annule', $lang)) . '</p>';
+    } else {
+        $corps = '<p style="margin:0;font-size:15px;line-height:1.55;">' . $h(nl_fixe('int_ko', $lang)) . '</p>';
+    }
+    echo '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>L\'Atelier By</title></head>'
+        . '<body style="margin:0;background:#F5F5F7;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,Helvetica,Arial,sans-serif;color:#1D1D1F;-webkit-font-smoothing:antialiased;">'
+        . '<div style="max-width:460px;margin:9vh auto;padding:0 16px;"><div style="background:#fff;border:1px solid #E5E5EA;border-radius:16px;padding:28px 28px 26px;">'
+        . '<img src="' . $h($logo) . '" alt="L\'Atelier By" style="display:block;width:140px;height:auto;margin:0 0 20px;">'
+        . $corps . '</div></div></body></html>';
+    exit;
 }

@@ -5,7 +5,9 @@
  * atteints, par geste à faire (`groupeNouveau`, data.ts) : l'envoyer (envoi
  * groupé, aperçu de chacun d'abord — `PremierMailGroupe`), corriger une adresse
  * revenue, demander une adresse manquante. Un dossier sort d'ici dès que
- * l'e-mail part, d'ici ou de sa fiche.
+ * l'e-mail part, d'ici ou de sa fiche. En tête : les leads qui ont confirmé
+ * « 🙋 Je suis intéressé(e) » dans une newsletter (`estReactive`) — à
+ * rappeler, quelle que soit leur étape ; le premier geste les en sort.
  */
 import type { Candidate } from './data'
 import { arriveeDossier, ilYa, importeEnSilence, quandMs, type GroupeNouveau } from './data'
@@ -30,7 +32,7 @@ export function VueNouveaux(p: {
   onEnvoyer: (fiches: Candidate[]) => void
 }) {
   const de = (g: GroupeNouveau) => p.dossiers.filter((d) => d.groupe === g)
-  const envoyer = de('envoyer'), revenus = de('revenu'), sansAdresse = de('adresse')
+  const interesses = de('interesse'), envoyer = de('envoyer'), revenus = de('revenu'), sansAdresse = de('adresse')
   const silence = envoyer.filter((d) => importeEnSilence(d.c)).length
   const carte = (bord: string): React.CSSProperties => ({ background: '#fff', border: `1px solid ${bord}`, borderRadius: 14, padding: '13px 15px' })
   const bouton = (plein: boolean, col = ACCENT): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${col}`, background: plein ? col : '#fff', color: plein ? '#fff' : col, borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
@@ -59,6 +61,14 @@ export function VueNouveaux(p: {
         <div style={{ ...carte('rgba(26,102,41,.35)'), fontSize: '13px', fontWeight: 600, color: '#1A6629' }}>✓ Le premier e-mail est parti à tous les nouveaux.</div>
       )}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 14, alignItems: 'start' }}>
+        {interesses.length > 0 && (
+          <div style={carte('rgba(141,29,44,.35)')}>
+            <div title="Ils ont confirmé « Je suis intéressé(e) » dans une newsletter ; le premier geste sur leur fiche les sort d'ici."
+              style={{ fontSize: '13.5px', fontWeight: 600, color: ACCENT }}>🙋 {interesses.length} intéressé{interesses.length > 1 ? 's' : ''} — à rappeler</div>
+            {lignes(interesses, (c) => [c.reactiveMotif ?? '', quandMs(c.reactiveAt) ? ilYa(quandMs(c.reactiveAt), p.horloge) : '', c.phone ? `📞 ${c.phone}` : ''].filter(Boolean).join(' · '))}
+            <button type="button" onClick={() => p.onOuvrir(interesses[0].idx)} style={bouton(true)}>Ouvrir le premier</button>
+          </div>
+        )}
         {envoyer.length > 0 && (
           <div style={carte('rgba(184,134,43,.45)')}>
             <div title={`1er e-mail : « ${p.etape} »`} style={{ fontSize: '13.5px', fontWeight: 600, color: '#7A5A1C' }}>{envoyer.length} à qui envoyer le 1er e-mail</div>

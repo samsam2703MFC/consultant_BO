@@ -140,6 +140,10 @@ export type Candidate = {
   nlStopAt?: string
   /** Liste de diffusion des newsletters : '' reçoit · 'non' · 'retire' — lu, jamais écrit (POST /nl/liste). */
   nlChoix?: '' | 'non' | 'retire'
+  /** « 🙋 Je suis intéressé(e) » confirmé dans une newsletter : quand ('' =
+   *  jamais) et pour quoi (« Formule 2 · Tubize ») — lu, jamais écrit. */
+  reactiveAt?: string
+  reactiveMotif?: string
   /** Photo du candidat : date de dépôt ('' = aucune) — lu, jamais écrit (GET/POST/DELETE /candidates/photo). */
   photoAt?: string
   leadStatus?: string; source?: string; campaignId?: number | null
@@ -651,8 +655,26 @@ export function arriveeLead(c: Candidate): number {
   return quandMs(c.leadAt)
     || (c.manual || (c.createdBy ?? '').trim() ? NaN : quandMs(c.createdAt))
 }
+/* --- Réactivé par une newsletter -------------------------------------------
+ * Client, oct. 2026 : « un CTA rapide qui réactive le lead en le remettant en
+ * nouveau ». Le candidat a confirmé « 🙋 Je suis intéressé(e) » (bloc
+ * « Intéressé ? » d'une newsletter, POST /nl/interet) : quelle que soit son
+ * étape, il redevient « Nouveau » (badge abricot), « À appeler » (À traiter)
+ * et tête de l'onglet Nouveaux (« Intéressés — à rappeler ») jusqu'au premier
+ * geste du consultant (appel consigné, note, e-mail, étape…) — comme un
+ * nouveau lead. Déduit de `reactiveAt`, jamais saisi. */
+export function estReactive(c: Candidate, now = Date.now()): boolean {
+  if (c.closed || c.autoArchived) return false
+  const r = quandMs(c.reactiveAt)
+  if (!Number.isFinite(r) || now - r > NOUVEAU_JOURS * 86400000) return false
+  const bouge = Math.max(quandMs(c.lastActivityAt) || 0, quandMs(c.stageChangedAt) || 0)
+  return !(bouge > r + MARGE_ARRIVEE_MS)
+}
 export function estNouveauLead(c: Candidate, aUnRappel: boolean, now = Date.now()): boolean {
-  if (c.closed || c.autoArchived || c.stageIdx !== 0) return false
+  if (c.closed || c.autoArchived) return false
+  // Réactivé : à appeler, même avec un ancien rappel (« recontacter dans 3 mois »).
+  if (estReactive(c, now)) return true
+  if (c.stageIdx !== 0) return false
   const arrive = arriveeLead(c)
   if (!Number.isFinite(arrive) || now - arrive > NOUVEAU_JOURS * 86400000) return false
   if (aUnRappel) return false
@@ -673,6 +695,8 @@ export const NOUVEAU_DOSSIER_JOURS = 7
 export const arriveeDossier = (c: Candidate): number => quandMs(c.leadAt) || quandMs(c.createdAt)
 export function estNouveauDossier(c: Candidate, now = Date.now()): boolean {
   if (c.closed || c.autoArchived) return false
+  // Réactivé par une newsletter : « Nouveau » de nouveau, NOUVEAU_DOSSIER_JOURS au plus.
+  if (estReactive(c, now) && now - quandMs(c.reactiveAt) < NOUVEAU_DOSSIER_JOURS * 86400000) return true
   // Client : « une fois que le premier mail a été envoyé (étape 1 — Dossier
   // reçu), il n'est plus nouveau ». L'accusé automatique compte aussi.
   if ((c.premierMailAt ?? '').trim()) return false
@@ -741,14 +765,18 @@ export const mailRevenu = (c: Candidate): boolean => !c.closed && !c.autoArchive
  * 1re étape, que le premier e-mail n'a pas atteints. Trois cas, trois gestes :
  * l'envoyer (`rienRecu`), corriger l'adresse (revenu), la demander (aucune).
  */
-export type GroupeNouveau = 'envoyer' | 'revenu' | 'adresse'
+export type GroupeNouveau = 'interesse' | 'envoyer' | 'revenu' | 'adresse'
 export const GROUPES_NOUVEAU: Record<GroupeNouveau, { rang: number; label: string }> = {
-  envoyer: { rang: 0, label: 'Premier e-mail à envoyer' },
-  revenu: { rang: 1, label: 'E-mail revenu · adresse à corriger' },
-  adresse: { rang: 2, label: 'Sans adresse e-mail · à demander' },
+  interesse: { rang: 0, label: '🙋 Intéressés — à rappeler' },
+  envoyer: { rang: 1, label: 'Premier e-mail à envoyer' },
+  revenu: { rang: 2, label: 'E-mail revenu · adresse à corriger' },
+  adresse: { rang: 3, label: 'Sans adresse e-mail · à demander' },
 }
 export function groupeNouveau(c: Candidate): GroupeNouveau | null {
-  if (c.closed || c.autoArchived || c.stageIdx !== 0) return null
+  if (c.closed || c.autoArchived) return null
+  // « 🙋 Je suis intéressé(e) » d'une newsletter, à n'importe quelle étape.
+  if (estReactive(c)) return 'interesse'
+  if (c.stageIdx !== 0) return null
   if (rienRecu(c)) return 'envoyer'
   if (c.premierMail?.statut === 'revenu') return 'revenu'
   if (!(c.email ?? '').trim()) return 'adresse'
