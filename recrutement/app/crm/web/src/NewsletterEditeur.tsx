@@ -98,6 +98,7 @@ export default function NewsletterEditeur(p: {
   type?: NlType
   candidats: Candidate[]
   lieuCle: (c: Candidate) => string
+  lieuLabel: (c: Candidate) => string
   vivant: (c: Candidate) => boolean
   etapeSig: number | null
   onRetour: () => void
@@ -321,7 +322,7 @@ export default function NewsletterEditeur(p: {
       </div>
 
       {envoi && edition && (
-        <EnvoiNl edition={edition} type={p.type} blocs={blocs} objet={objet} candidats={p.candidats} lieuCle={p.lieuCle} vivant={p.vivant} etapeSig={p.etapeSig}
+        <EnvoiNl edition={edition} type={p.type} blocs={blocs} objet={objet} candidats={p.candidats} lieuCle={p.lieuCle} lieuLabel={p.lieuLabel} vivant={p.vivant} etapeSig={p.etapeSig}
           onFerme={() => setEnvoi(false)} onVoirLangue={(l) => { setEnvoi(false); setVue(l) }}
           onEnvoyee={(e) => { setEdition(e); if (e.statut === 'envoyee') setVue('fr') }} />
       )}
@@ -631,16 +632,19 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
 
 function EnvoiNl(p: {
   edition: NlEdition; type?: NlType; blocs: NlBloc[]; objet: string
-  candidats: Candidate[]; lieuCle: (c: Candidate) => string; vivant: (c: Candidate) => boolean; etapeSig: number | null
+  candidats: Candidate[]; lieuCle: (c: Candidate) => string; lieuLabel: (c: Candidate) => string; vivant: (c: Candidate) => boolean; etapeSig: number | null
   onFerme: () => void; onVoirLangue: (l: 'nl' | 'en') => void; onEnvoyee: (e: NlEdition) => void
 }) {
   const ctx = p.edition.contexte
   const [pour, setPour] = useState<NlPublic[]>(p.type?.pour ?? ['en_cours'])
   const signataire = ctx.candidat ? p.candidats.find((c) => c.name === ctx.candidat) : undefined
   const lieuK = ctx.oppId ? `o:${ctx.oppId}` : signataire ? p.lieuCle(signataire) : null
-  const dans = (k: NlPublic, c: Candidate): boolean => {
+  // Lieu choisi à l'envoi (clé lieuDe) : restreint le public ; '' = tous les lieux.
+  const [lieu, setLieu] = useState('')
+  const lieuPub = lieu || lieuK
+  const dans = (k: NlPublic, c: Candidate, l: string | null = lieuPub): boolean => {
     switch (k) {
-      case 'lieu': return lieuK != null && c.name !== ctx.candidat && p.lieuCle(c) === lieuK
+      case 'lieu': return l != null && c.name !== ctx.candidat && p.lieuCle(c) === l
       case 'en_cours': return !c.closed && p.vivant(c)
       case 'dormants': return !c.closed && !p.vivant(c)
       case 'newsletter': return (c.leadStatus ?? '').trim().toLowerCase() === 'newsletter'
@@ -656,12 +660,25 @@ function EnvoiNl(p: {
     for (const c of p.candidats) {
       // Retiré de la liste de diffusion : n'apparaît plus nulle part.
       if (c.nlChoix === 'retire') continue
+      if (lieu && p.lieuCle(c) !== lieu) continue
       if (!pour.some((k) => dans(k, c))) continue
       const k = adr(c) || 'nom:' + c.name
       if (vus.has(k)) continue
       vus.add(k); out.push(c)
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  }, [p.candidats, pour.join(), lieu])
+  // Les lieux proposés : tous ceux des fiches, chacun avec ce que le public y compte.
+  const lieux = useMemo(() => {
+    const m = new Map<string, { label: string; vus: Set<string> }>()
+    for (const c of p.candidats) {
+      if (c.nlChoix === 'retire') continue
+      const k = p.lieuCle(c)
+      if (!m.has(k)) m.set(k, { label: p.lieuLabel(c), vus: new Set() })
+      if (pour.some((x) => dans(x, c, k))) m.get(k)!.vus.add(adr(c) || 'nom:' + c.name)
+    }
+    return Array.from(m, ([k, v]) => ({ k, label: v.label, n: v.vus.size }))
+      .sort((a, b) => (a.label === 'Sans lieu' ? 1 : 0) - (b.label === 'Sans lieu' ? 1 : 0) || a.label.localeCompare(b.label, 'fr'))
   }, [p.candidats, pour.join()])
   // « Ne pas envoyer » (liste de diffusion) vaut pour toutes les newsletters : visible, pas cochable.
   const envoyable = (c: Candidate) => !!adr(c) && !c.nlStop && c.nlChoix !== 'non'
@@ -697,7 +714,8 @@ function EnvoiNl(p: {
   const envoyer = async () => {
     const adrs = vises.map(adr)
     if (!adrs.length || etat) return
-    if (!window.confirm(`Envoyer « ${p.edition.titre} » à ${adrs.length} destinataire${adrs.length > 1 ? 's' : ''} ?`)) return
+    const ou = lieu ? ` — ${lieux.find((x) => x.k === lieu)?.label ?? ''}` : ''
+    if (!window.confirm(`Envoyer « ${p.edition.titre} » à ${adrs.length} destinataire${adrs.length > 1 ? 's' : ''}${ou} ?`)) return
     const tot: NlEnvoi = { ok: true, sent: 0, failed: 0, errors: [], untranslated: [], unsubscribed: [], exclus: [], deja: 0 }
     setEtat({ fait: 0, total: adrs.length })
     let derniere: NlEdition | undefined
@@ -748,11 +766,24 @@ function EnvoiNl(p: {
             <span style={{ fontSize: 12, color: MUT, width: 40 }}>Pour</span>
             {PUBLICS.map((x) => {
               const on = pour.includes(x.k)
-              const inactif = x.k === 'lieu' && !lieuK
+              const inactif = x.k === 'lieu' && !lieuPub
               return <button type="button" key={x.k} disabled={inactif || !!etat} style={puce(on, inactif)}
-                title={inactif ? 'Cette édition n’est liée à aucun lieu' : x.titre}
+                title={inactif ? 'Choisissez un lieu ci-dessous' : x.k === 'lieu' && lieu ? 'Tous les candidats du lieu choisi, dossiers arrêtés compris' : x.titre}
                 onClick={() => setPour((xs) => (on ? (xs.length > 1 ? xs.filter((k) => k !== x.k) : xs) : [...xs, x.k]))}>{x.label}</button>
             })}
+          </div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10 }}>
+            <span style={{ fontSize: 12, color: MUT, width: 40 }}>Lieu</span>
+            <select value={lieu} disabled={!!etat} onChange={(e) => {
+              const l = e.target.value
+              setLieu(l)
+              // Sans lieu choisi ni lieu d'événement, « Candidats du lieu » ne vise plus personne.
+              if (!l && !lieuK) setPour((xs) => (xs.length > 1 ? xs.filter((k) => k !== 'lieu') : xs.map((k) => (k === 'lieu' ? 'en_cours' : k))))
+            }}
+              style={{ flex: '0 1 320px', minWidth: 0, border: `1px solid ${lieu ? ACCENT : 'rgba(60,60,67,.16)'}`, background: '#fff', color: '#1D1D1F', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
+              <option value="">📍 Tous les lieux</option>
+              {lieux.map((x) => <option key={x.k} value={x.k}>{x.label} ({x.n})</option>)}
+            </select>
           </div>
 
           <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, marginTop: 14, overflow: 'hidden' }}>

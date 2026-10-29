@@ -2340,7 +2340,14 @@
   désinscription) : `nl_fixe`, relus, jamais d'IA.
 - **Envoi** : destinataires calculés dans le navigateur selon le public
   (modifiable à l'envoi), cases cochées d'office, colonnes fixes (case · nom ·
-  e-mail · langue · état). `POST /nl/editions/{id}/envoyer` par lots de 40
+  e-mail · langue · état). **« Lieu »** sous le public (client, oct. 2026 :
+  « ici je dois pouvoir sélectionner une localisation ») : liste « 📍 Tous les
+  lieux » + chaque lieu des fiches (clé `lieuDe`, la même que le Parcours ;
+  « Sans lieu » en dernier) avec ce que le public y compte ; le lieu choisi
+  restreint le public, et « Candidats du lieu » (tout le lieu, arrêtés compris)
+  devient possible même sur une édition ponctuelle sans lieu d'événement — le
+  lieu choisi l'emporte sur celui de l'événement. Rien n'est présélectionné ;
+  la confirmation nomme le lieu. `POST /nl/editions/{id}/envoyer` par lots de 40
   (`NL_LOT_ENVOI`, `fin` au dernier) : chacun dans SA langue (IA tentée UNE
   fois par texte), **non traduit = rien ne part, nommé** ; désinscrit écarté et
   nommé ; une adresse déjà servie ne reçoit pas deux fois (`deja`) ; trace dans

@@ -144,7 +144,7 @@ export default function Newsletters(p: {
     return (
       <NewsletterEditeur
         cible={cible} type={t}
-        candidats={p.candidats} lieuCle={p.lieuCle} vivant={p.vivant} etapeSig={p.etapeSig}
+        candidats={p.candidats} lieuCle={p.lieuCle} lieuLabel={p.lieuLabel} vivant={p.vivant} etapeSig={p.etapeSig}
         onRetour={fermerEditeur} onFlash={p.onFlash} onReglages={p.onReglages}
         onTypeMaj={(nt) => setTypes((xs) => (Array.isArray(xs) ? xs.map((x) => (x.id === nt.id ? nt : x)) : xs))}
       />
