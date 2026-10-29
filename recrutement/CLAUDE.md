@@ -2292,7 +2292,12 @@
   qui n'en avaient pas, après les chiffres du réseau. NL/EN des textes par
   défaut des newsletters FOURNIS une fois (`NL_TRAD_2026_10`, drapeau
   `nl_trad_2026_10`, origine « ia » à relire, jamais par-dessus une
-  traduction) : crédit IA épuisé, sans eux aucun néerlandophone ne recevait rien. Variables
+  traduction) : crédit IA épuisé, sans eux aucun néerlandophone ne recevait rien.
+  Même chose pour les 7 textes de l'édition « Tubize » (formule 2) :
+  `NL_TRAD_TUBIZE_2026_10` (drapeau `nl_trad_tubize_2026_10`, `nl_trad_fournie`),
+  clés = le français exact relevé par le Diagnostic des données →
+  `tools/diag-newsletter-textes.php` (éditions non envoyées, textes et leurs
+  NL / EN, lecture seule). Variables
   `{prenom}` `{nom}` `{lieu}` `{ville}` (lieu/ville = ceux de l'événement s'il
   y en a un). Images EN BASE (`crm_nl_images`, 5 Mo, JPEG/PNG/GIF/WebP lus à
   la signature) servies par la route PUBLIQUE `GET /nl/img/<clé>`.

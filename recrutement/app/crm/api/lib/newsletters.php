@@ -270,18 +270,58 @@ const NL_TRAD_2026_10 = [
     ["Vendez les vôtres l'année prochaine.", 'Verkoop de uwe volgend jaar.', 'Sell yours next year.'],
 ];
 
+
+/**
+ * NL et EN FOURNIS de l'édition « Tubize » (formule 2, oct. 2026) : crédit IA
+ * épuisé, ses 7 textes n'avaient pas de version et ses néerlandophones ne
+ * l'auraient pas reçue. Clé = le français EXACT relevé en production
+ * (Diagnostic des données → newsletters en préparation). Même règle que
+ * NL_TRAD_2026_10 : une fois (drapeau `nl_trad_tubize_2026_10`), origine « ia »
+ * à relire, jamais par-dessus une traduction existante.
+ */
+const NL_TRAD_TUBIZE_2026_10 = [
+    ["Tubize - Pourquoi pas ?",
+     "Tubize - Waarom niet?",
+     "Tubize - Why not?"],
+    ["Tubize",
+     "Tubize",
+     "Tubize"],
+    ["Bonjour {prenom},\n\nVous nous aviez contactés pour découvrir nos projets d'ouverture à Tubize.",
+     "Beste {prenom},\n\nU nam eerder contact met ons op om meer te weten over onze plannen voor een vestiging in Tubize.",
+     "Dear {prenom},\n\nYou contacted us to find out about our plans to open in Tubize."],
+    ["Une proposition !",
+     "Een voorstel!",
+     "A proposal!"],
+    ["Une formule où vous n'avez pas besoin d'apport. Nous avançons 50 000 € à votre place. De votre côté, vous signez un crédit bancaire d'environ 130 000 €. Votre garantie envers la banque ne dépasse pas 50 000 € et elle tombe après 3 ans de remboursements. Tous les chiffres sont dans la fiche ci-dessous.",
+     "Een formule waarvoor u geen eigen inbreng nodig hebt. Wij schieten € 50.000 in uw plaats voor. Zelf sluit u een bankkrediet af van ongeveer € 130.000. Uw borgstelling tegenover de bank bedraagt niet meer dan € 50.000 en vervalt na 3 jaar aflossingen. Alle cijfers staan in de fiche hieronder.",
+     "A formula that requires no personal contribution. We advance €50,000 on your behalf. For your part, you take out a bank loan of around €130,000. Your guarantee to the bank does not exceed €50,000 and it lapses after 3 years of repayments. All the figures are in the sheet below."],
+    ["Découvrez ce plan !",
+     "Ontdek dit plan!",
+     "Discover this plan!"],
+    ["Recevez vos cougnous ! Venez nous rencontrer",
+     "Ontvang uw cougnous! Kom met ons kennismaken",
+     "Get your cougnous! Come and meet us"],
+];
+
 function nl_trad_2026_10(PDO $pdo): void
 {
-    if (setting('nl_trad_2026_10') !== null) return;
+    nl_trad_fournie($pdo, 'nl_trad_2026_10', NL_TRAD_2026_10);
+    nl_trad_fournie($pdo, 'nl_trad_tubize_2026_10', NL_TRAD_TUBIZE_2026_10);
+}
+
+/** Pose UNE fois une liste [fr, nl, en] fournie, sans écraser l'existant. */
+function nl_trad_fournie(PDO $pdo, string $drapeau, array $liste): void
+{
+    if (setting($drapeau) !== null) return;
     try {
-        foreach (NL_TRAD_2026_10 as [$fr, $nl, $en]) {
+        foreach ($liste as [$fr, $nl, $en]) {
             foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
                 if (tr_lookup($pdo, $fr, $l)) continue;
                 tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (oct. 2026)');
             }
         }
-        setting_put('nl_trad_2026_10', date('c'));
-    } catch (Throwable $e) { error_log('nl_trad_2026_10 : ' . $e->getMessage()); }
+        setting_put($drapeau, date('c'));
+    } catch (Throwable $e) { error_log("$drapeau : " . $e->getMessage()); }
 }
 
 function nl_url($u): string
