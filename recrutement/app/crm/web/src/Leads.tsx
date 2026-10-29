@@ -49,7 +49,7 @@ const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(
 const titre: React.CSSProperties = { fontSize: '15.5px', fontWeight: 600, color: '#1D1D1F', margin: 0 }
 const sousTitre: React.CSSProperties = { fontSize: '12.5px', color: '#86868B', margin: '3px 0 0', lineHeight: 1.55 }
 const groupe: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }
-const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.14)', color: '#5A5A5F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }
 const mini: React.CSSProperties = { border: 'none', background: '#F2F2F7', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', color: '#5A5A5F' }
@@ -1007,7 +1007,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
           ] as const).filter(([k, , n]) => k !== 'attente' || n > 0 || filtre === 'attente').map(([k, lbl, n, aide]) => (
             <button key={k} onClick={() => setFiltre(k)} title={aide}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(60,60,67,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'transparent'), background: filtre === k ? ACCENT : '#F2F2F7', color: filtre === k ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
               <span style={{ fontSize: '11px', fontWeight: 600, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F2F2F7', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#86868B', borderRadius: 6, padding: '1px 7px' }}>{n}</span>
             </button>

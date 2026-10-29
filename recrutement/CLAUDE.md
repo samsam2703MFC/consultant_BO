@@ -25,6 +25,11 @@
   `#F2F2F7`, panneaux `#F8F8FA` / `#FBFBFD`, page blanche — plus de beiges
   (`#F1ECE4`, `#8A847C`, `#232220`…) ; graisses 400 · 500 · 600 (plus de 700+
   à l'écran) ; cartes à filet fin SANS ombre (les fenêtres gardent la leur) ;
+  **boutons secondaires et puces de filtre GRIS CLAIR** (client : « oui,
+  boutons gris clair comme la maquette ») : fond `#F2F2F7`, filet
+  `transparent` (la place reste : rien ne bouge), texte `#1D1D1F` ; puce
+  choisie en bordeaux plein ; un compteur DANS une puce grise est blanc ;
+  les champs de saisie et les cartes cliquables restent blancs à filet ;
   le bordeaux `#8D1D2C` pour les actions, l'étape en cours et les pastilles ;
   couleurs d'état inchangées. **Menu clair** `#F5F5F7` avec le LOGO
   (`img/logo.png`, `.crm-nav-logo`), entrée choisie en gris `#E3E3E8` (icône

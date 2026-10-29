@@ -154,9 +154,9 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
             <button key={b.id ?? '*'} type="button" aria-pressed={on} disabled={b.horsCarte}
               onClick={() => setSel(on && b.id != null ? null : b.id)}
               title={b.horsCarte ? `${b.nom} — pas encore sur la carte (code postal à compléter dans « Gérer les emplacements »)` : b.id == null ? 'Voir tous les emplacements' : `Voir ${b.nom} sur la carte`}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : 'rgba(60,60,67,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : b.horsCarte ? '#AEAEB2' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : b.horsCarte ? '#C7C7CC' : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : b.horsCarte ? '#AEAEB2' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.nom}</span>
-              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#F2F2F7', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
+              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
             </button>
           )
         })}

@@ -40,7 +40,7 @@ function Help({ title, children }: { title?: string; children: React.ReactNode }
   const [open, setOpen] = useState(false)
   return (
     <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
-      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'rgba(60,60,67,.28)'), background: open ? ACCENT : '#fff', color: open ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'transparent'), background: open ? ACCENT : '#F2F2F7', color: open ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
       {open && (
         <>
           <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
@@ -251,18 +251,18 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
             <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
             <button onClick={() => setDossier('complet')} disabled={!d || !c} title="Le dossier complet en A4 (toutes les pages + annexes) — aperçu et enregistrement PDF"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier complet
             </button>
             <button onClick={() => setDossier('synthese')} disabled={!d || !c} title="Le dossier en UNE page A4 : identité, chiffres clés, financement, compte de résultat, photos"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier 1 page
             </button>
             {/* Le dossier type : la première présentation au candidat — sans nom de
                 lieu, sans fiche Implantation, catalogue ni annexes, avec le compte
                 d'exploitation sur trois ans (demande client, oct. 2026). */}
             <button onClick={() => setDossier('type')} disabled={!d || !c} title="Le dossier type de première présentation : chiffres clés, investissement, exploitation sur 3 ans, référentiel — sans étude de marché, catalogue ni annexes"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier type
             </button>
             {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 6, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
@@ -583,7 +583,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                           <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#F2F2F7', color: '#86868B', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
                         </span>
                       ))}
-                      <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#5A5A5F', cursor: upKey ? 'wait' : 'pointer', border: '1px dashed rgba(60,60,67,.3)', borderRadius: 6, padding: '4px 12px', background: '#fff', marginLeft: 'auto', opacity: upKey ? 0.6 : 1 }}>
+                      <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#1D1D1F', cursor: upKey ? 'wait' : 'pointer', border: '1px dashed transparent', borderRadius: 6, padding: '4px 12px', background: '#F2F2F7', marginLeft: 'auto', opacity: upKey ? 0.6 : 1 }}>
                         {upKey === '' ? 'Envoi…' : '+ Joindre une autre pièce (PDF)'}
                         <input type="file" accept="application/pdf,.pdf" disabled={!!upKey} style={{ display: 'none' }}
                           onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre('', f) }} />

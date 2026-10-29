@@ -49,7 +49,7 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
           <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Vérifier la répartition contacts / candidats</div>
         </div>
         <button onClick={verifier} disabled={busy} title="Compare les fiches en cours à l'étape de bascule actuelle" style={{
-          flex: '0 0 auto', border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F',
+          flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F',
           borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
           cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
         }}>{busy ? 'Vérification…' : 'Vérifier'}</button>

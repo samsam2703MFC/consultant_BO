@@ -368,7 +368,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
           {envoi && <span style={{ fontSize: '12.5px', color: '#5A5A5F', fontWeight: 600 }}>Envoi… {envoi.fait}/{envoi.total}</span>}
           <button type="button" onClick={onClose} disabled={!!envoi}
-            style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
+            style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
           {!termine && (
             <button type="button" onClick={envoyer} disabled={!!envoi || !choisis.length || smtpKo}
               style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>

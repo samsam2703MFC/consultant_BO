@@ -210,7 +210,7 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(2px)' }} />
       <div ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="geo-modal-title" tabIndex={-1}
         style={{ position: 'relative', width: 'min(480px, 96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, padding: '22px 24px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', outline: 'none' }}>
-        <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: '1px solid rgba(60,60,67,.14)', background: '#fff', color: '#5A5A5F', fontSize: 17, lineHeight: 1, cursor: 'pointer' }}>×</button>
+        <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', fontSize: 17, lineHeight: 1, cursor: 'pointer' }}>×</button>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
           <span style={{ width: 12, height: 12, borderRadius: '50%', background: sel.kind === 'store' ? ACCENT : YELLOW, border: sel.kind === 'store' ? 'none' : '1px solid #a97f10', flex: '0 0 auto' }} />
           <h2 id="geo-modal-title" style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: 0 }}>
@@ -435,7 +435,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
               <h3 style={{ ...h3, margin: 0 }}>Candidats ({sorted.length})</h3>
             </button>
             <button onClick={exportCsv} disabled={sorted.length === 0}
-              style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#3A3A3C', borderRadius: 6, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               ⬇ Exporter CSV
             </button>
           </div>

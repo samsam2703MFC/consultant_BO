@@ -152,7 +152,7 @@ export default function Newsletters(p: {
   }
 
   const btn = (plein: boolean): React.CSSProperties => ({
-    border: plein ? 'none' : '1px solid rgba(60,60,67,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3A3C',
+    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#3A3A3C',
     borderRadius: 8, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
   const ongletBtn = (k: typeof onglet, label: string, n?: number) => (
@@ -480,7 +480,7 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         {type && <button type="button" onClick={supprimer} style={{ border: 'none', background: 'none', color: '#9B2C2C', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>{type.editions ? 'Archiver' : 'Supprimer'}</button>}
         {type && <button type="button" onClick={() => onStructure(type)} title="Les blocs de départ de chaque nouvelle édition de ce type"
-          style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#3A3A3C', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
+          style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
         <span style={{ marginLeft: 'auto' }} />
         <button type="button" onClick={onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>Annuler</button>
         <button type="button" onClick={enregistrer} disabled={busy}

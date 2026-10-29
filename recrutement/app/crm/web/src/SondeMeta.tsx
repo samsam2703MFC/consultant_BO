@@ -35,7 +35,7 @@ export default function SondeMeta() {
   if (rate && !s) return <div style={{ fontSize: '12px', color: '#9B2C2C', marginBottom: 12 }}>Sonde Meta illisible — <button type="button" onClick={() => void sonder()} style={lienBtn}>réessayer</button>.</div>
   if (!s || s.etat === 'non_configure') return null
   const ok = s.etat === 'ok'
-  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid rgba(60,60,67,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
 
   const tableau = detail && (
     <div style={{ marginTop: 12, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 10 }}>

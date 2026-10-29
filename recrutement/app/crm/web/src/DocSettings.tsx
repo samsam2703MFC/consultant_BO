@@ -11,9 +11,9 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(60,60,67,.14)', color: '#5A5A5F', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const btn = (): React.CSSProperties => ({ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const mini: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.15)', color: '#5A5A5F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const mini: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, boxShadow: 'none' }
 const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 6, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
 
@@ -115,8 +115,8 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   }
 
   const icoBtn = (title: string, onClick: () => void, dim?: boolean): React.CSSProperties => ({
-    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid rgba(60,60,67,.12)', background: '#fff',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#5A5A5F',
+    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid transparent', background: '#F2F2F7',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#1D1D1F',
     cursor: 'pointer', fontFamily: FONT, opacity: dim ? 0.55 : 1,
   })
 

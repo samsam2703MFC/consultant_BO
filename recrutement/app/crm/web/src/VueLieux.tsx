@@ -242,6 +242,6 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
 }
 
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const bouton: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
+const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
 const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 600, background: '#9B2C2C', color: '#fff', borderRadius: 6, padding: '1px 5px', boxSizing: 'border-box' }
 export type { MotifATraiter }

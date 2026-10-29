@@ -203,7 +203,7 @@ export default function NewsletterEditeur(p: {
   }
 
   const btn = (plein: boolean): React.CSSProperties => ({
-    border: plein ? 'none' : '1px solid rgba(60,60,67,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3A3C',
+    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#3A3A3C',
     borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
   const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(60,60,67,.12)', background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 })
@@ -377,7 +377,7 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
       </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignItems: 'flex-start' }}>
         {type && <button type="button" onClick={onGarder} title="Les prochaines éditions de ce type partiront de ces blocs et de cet objet"
-          style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#3A3A3C' }}>⤓ En faire la structure du type</button>}
+          style={{ border: '1px solid transparent', background: '#F2F2F7', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1D1D1F' }}>⤓ En faire la structure du type</button>}
         {onSupprimer && <button type="button" onClick={onSupprimer} style={{ border: 'none', background: 'none', color: ROUGE, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 0' }}>Supprimer ce brouillon</button>}
       </div>
     </div>
@@ -410,7 +410,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
   }
   const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 8, width: 30, height: 28, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', color: '#3A3A3C' }
   const choixImage = (cle: 'url' | 'image' | 'photo', label: string) => (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#fff' }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#F2F2F7' }}>
       {envoiImg === cle ? 'Envoi…' : label}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: 'none' }} onChange={(e) => { void image(e.target.files?.[0], cle); e.target.value = '' }} />
     </label>

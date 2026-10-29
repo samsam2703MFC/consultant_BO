@@ -183,7 +183,7 @@ function Field({ f, value, onChange, onToggle, style }: {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {f.options.map((o) => (
-          <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: INK, cursor: 'pointer', background: '#fff', border: '1px solid ' + (arr.includes(o) ? ACCENT : 'rgba(60,60,67,.16)'), borderRadius: 10, padding: '10px 13px' }}>
+          <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: INK, cursor: 'pointer', background: '#F2F2F7', border: '1px solid ' + (arr.includes(o) ? ACCENT : 'transparent'), borderRadius: 10, padding: '10px 13px' }}>
             <input type="checkbox" checked={arr.includes(o)} onChange={() => onToggle(o)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
             {o}
           </label>
@@ -338,7 +338,7 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
   for (let h = 7; h <= 20; h++) for (const m of ['00', '15', '30', '45']) heures.push(String(h).padStart(2, '0') + ':' + m)
 
   const nav: React.CSSProperties = {
-    border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: INK, borderRadius: 999,
+    border: '1px solid transparent', background: '#F2F2F7', color: INK, borderRadius: 999,
     width: 28, height: 28, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1, padding: 0,
   }
   return (
@@ -385,8 +385,8 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
               {heures.map((h) => (
                 <button key={h} type="button" onClick={() => emit(jour, h)}
                   style={{
-                    border: '1px solid ' + (h === heure ? ACCENT : 'rgba(60,60,67,.16)'),
-                    background: h === heure ? ACCENT : '#fff', color: h === heure ? '#fff' : '#5A5A5F',
+                    border: '1px solid ' + (h === heure ? ACCENT : 'transparent'),
+                    background: h === heure ? ACCENT : '#F2F2F7', color: h === heure ? '#fff' : '#5A5A5F',
                     borderRadius: 8, padding: '6px 0', fontSize: '11.5px', fontWeight: h === heure ? 700 : 500,
                     cursor: 'pointer', fontFamily: 'inherit',
                   }}>{h}</button>
@@ -400,8 +400,8 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
 }
 
 const pill = (on: boolean): React.CSSProperties => ({
-  background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5A5A5F',
-  border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.16)'), borderRadius: 9,
+  background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
+  border: '1px solid ' + (on ? ACCENT : 'transparent'), borderRadius: 9,
   padding: '9px 17px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
 })
 
@@ -498,7 +498,7 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
       ))}
       {entries.length < MAX_EXPERIENCES ? (
         <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: '' }])}
-          style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(60,60,67,.16)', color: '#5A5A5F', borderRadius: 9, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ alignSelf: 'flex-start', background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
         </button>
       ) : (

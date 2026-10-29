@@ -91,7 +91,7 @@ const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em',
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(60,60,67,.14)', color: '#5A5A5F', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const btn = (): React.CSSProperties => ({ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
@@ -125,7 +125,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <h1 style={h1}>Documents & contrats</h1>
             <button onClick={() => setModHelp((v) => !v)} title="Comment marche ce module ?" aria-label="Aide"
-              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'rgba(60,60,67,.28)'), background: modHelp ? ACCENT : '#fff', color: modHelp ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'transparent'), background: modHelp ? ACCENT : '#F2F2F7', color: modHelp ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
           {modHelp && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
@@ -327,7 +327,7 @@ export function FitPreview({ html, simple }: { html: string; simple?: boolean })
   const pageCount = Math.max(1, Math.ceil((contentH - 8) / A4H))   // nombre de feuilles A4
 
   const seg = (m: 'width' | 'page', txt: string) => (
-    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'rgba(60,60,67,.2)'), background: mode === m ? ACCENT : '#fff', color: mode === m ? '#fff' : '#86868B', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
+    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'transparent'), background: mode === m ? ACCENT : '#F2F2F7', color: mode === m ? '#fff' : '#86868B', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
   )
 
   return (

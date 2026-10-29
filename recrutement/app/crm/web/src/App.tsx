@@ -2814,7 +2814,7 @@ export default function App() {
                                 (re-cliquer désélectionne), alignés sur leur propre ligne. */}
                             {(() => {
                               const chipStyle = (on: boolean): React.CSSProperties => ({
-                                border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5A5A5F',
+                                border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
                                 borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
                               })
                               return (
@@ -3283,7 +3283,7 @@ export default function App() {
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                 <button type="button" onClick={() => setVueTableau(false)} title="Revenir à la liste classée et à la fiche dans le volet de droite"
-                  style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>◧ Vue en volets</button>
+                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>◧ Vue en volets</button>
               </div>
               {/* Premier e-mail de contact (maquette B, oct. 2026 : « je ne
                   sais pas qui a reçu le premier et qui ne l'a pas reçu ») :
@@ -3350,12 +3350,12 @@ export default function App() {
                           ['arretes', 'Arrêtés', arretes, 'Les parcours arrêtés ou aboutis — ce qu’étaient les Archives. La fiche se rouvre d’un clic.'],
                         ] as const).map(([k, lbl, n, aide]) => (
                           <button key={k} onClick={() => setPortee(k)} title={aide}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'rgba(60,60,67,.16)'), background: portee === k ? ACCENT : '#fff', color: portee === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'transparent'), background: portee === k ? ACCENT : '#F2F2F7', color: portee === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             {lbl}
                             {/* « À traiter » non vide : son compteur passe à la
                                 couleur d'accent, il doit accrocher l'œil sans
                                 être ouvert. */}
-                            <span style={{ fontSize: '11px', fontWeight: 600, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#F2F2F7', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px', minWidth: 22, textAlign: 'center', boxSizing: 'border-box' }}>{n}</span>
+                            <span style={{ fontSize: '11px', fontWeight: 600, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#fff', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px', minWidth: 22, textAlign: 'center', boxSizing: 'border-box' }}>{n}</span>
                           </button>
                         ))}
                       </div>
@@ -3388,7 +3388,7 @@ export default function App() {
                           ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
                         ] as const).map(([k, lbl, aide]) => (
                           <button key={k} onClick={() => setTriCle(k)} title={aide}
-                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'rgba(60,60,67,.16)'), background: triCle === k ? ACCENT : '#fff', color: triCle === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
+                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'transparent'), background: triCle === k ? ACCENT : '#F2F2F7', color: triCle === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
                         ))}
                       </>}
                   </div>
@@ -3399,7 +3399,7 @@ export default function App() {
                   {lignes.length > 0 && (
                     <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (lignes.length ? lieuDe(lignes[0].c).label : 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
                       title="E-mail ou SMS à tous les dossiers de la liste affichée — les sans-adresse sont nommés avant l'envoi."
-                      style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       ✉ Écrire à ces {lignes.length}
                     </button>
                   )}
@@ -3451,13 +3451,13 @@ export default function App() {
                         const on = lieuFiltre === k
                         return (
                           <button key={k || '*'} onClick={() => setLieuFiltre(on && k !== '' ? '' : k)} title={aide} aria-pressed={on}
-                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.14)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                             <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{lbl}</span>
                             {(neufs.get(k) ?? 0) > 0 && (
                               <span title={`${neufs.get(k)} nouveau${neufs.get(k)! > 1 ? 'x' : ''} (encore à la 1re étape, arrivé${neufs.get(k)! > 1 ? 's' : ''} il y a moins de ${NOUVEAU_DOSSIER_JOURS} jours)`}
                                 style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: '#E38A3C', color: '#fff', borderRadius: 6, padding: '1px 6px', boxShadow: on ? '0 0 0 1px rgba(255,255,255,.6)' : undefined }}>+{neufs.get(k)}</span>
                             )}
-                            <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#F2F2F7', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{n}</span>
+                            <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{n}</span>
                           </button>
                         )
                       })}
@@ -3652,7 +3652,7 @@ export default function App() {
                     const sans = s.stages.map((st, i) => ({ st, i })).filter(({ st }) => !(st.ownerIds ?? []).some((id) => equipe.some((m) => m.id === id)))
                     const puce = (i: number, nom: string) => (
                       <button key={i} type="button" onClick={() => set({ openIdx: i })} title="Ouvrir l'étape"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(60,60,67,.12)', background: '#fff', borderRadius: 8, padding: '4px 10px', fontSize: '12px', color: '#1D1D1F', cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: '#F2F2F7', borderRadius: 8, padding: '4px 10px', fontSize: '12px', color: '#1D1D1F', cursor: 'pointer', fontFamily: 'inherit' }}>
                         <span style={{ fontWeight: 600, color: '#86868B', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>{nom}
                       </button>
                     )
@@ -3711,7 +3711,7 @@ export default function App() {
                           <button onClick={() => moveStage(i, -1)} aria-label="Monter" style={arrowBtn(i === 0)}><ChevUp /></button>
                           <button onClick={() => moveStage(i, 1)} aria-label="Descendre" style={arrowBtn(i === N - 1)}><ChevDown /></button>
                         </div>
-                        <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid rgba(60,60,67,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5A5A5F" /></button>
+                        <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid transparent', background: '#F2F2F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5A5A5F" /></button>
                         {N > 1 && (
                           <button className="crm-trash" onClick={() => askDeleteStage(i)} aria-label="Supprimer cette étape"
                             title={deleteArm === i ? 'Cliquez à nouveau pour confirmer' : 'Supprimer cette étape'}
@@ -3776,7 +3776,7 @@ export default function App() {
                       return (
                         <button key={m.id} type="button" aria-pressed={on}
                           onClick={() => patchCur((c) => ({ ownerIds: on ? (c.ownerIds ?? []).filter((x) => x !== m.id) : [...(c.ownerIds ?? []), m.id] }))}
-                          style={{ border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                           {on ? '✓ ' : ''}{m.name}{m.active ? '' : ' (inactif)'}
                         </button>
                       )
@@ -4032,7 +4032,7 @@ export default function App() {
                       <input className="crm-in" value={d.name} onChange={(e) => patchDocs((docs) => { docs[di] = { ...docs[di], name: e.target.value }; return docs })} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'none', borderRadius: 7, fontSize: '14px', fontWeight: 600, color: '#1D1D1F', outline: 'none', padding: '3px 6px', margin: '-3px -6px 3px', transition: 'border-color .2s,background .2s' }} />
                       {d.required
                         ? <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: false }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', cursor: 'pointer', background: '#F9EEF0', color: ACCENT, borderRadius: 6, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT }} />Obligatoire</button>
-                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid rgba(60,60,67,.14)', cursor: 'pointer', background: '#fff', color: '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #AEAEB2' }} />Facultatif</button>}
+                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', cursor: 'pointer', background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #AEAEB2' }} />Facultatif</button>}
                     </div>
                     <button className="crm-trash" onClick={() => patchDocs((docs) => { docs.splice(di, 1); return docs })} aria-label="Supprimer" style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F8F8FA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}><Trash /></button>
                   </div>
@@ -4160,7 +4160,7 @@ export default function App() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {stageTab > 0 && (
                 <button className="crm-gear" onClick={() => setStageTab(stageTab - 1)}
-                  style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
+                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
               )}
               <button className="crm-cta" title="Les modifications sont enregistrées automatiquement."
                 onClick={() => { if (stageTab < STAGE_TABS.length - 1) setStageTab(stageTab + 1); else set({ openIdx: null }) }}
@@ -4265,7 +4265,7 @@ export default function App() {
               <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
               <div style={{ display: 'inline-flex', gap: 4, flex: '0 0 auto' }}>
                 {!pvEdit && settings?.mailHtml !== false && (['render', 'text'] as const).map((m) => (
-                  <button key={m} onClick={() => setStagePreviewMode(m)} style={{ border: '1px solid ' + (stagePreviewMode === m ? ACCENT : 'rgba(60,60,67,.18)'), background: stagePreviewMode === m ? ACCENT : '#fff', color: stagePreviewMode === m ? '#fff' : '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'render' ? 'Rendu' : 'Texte'}</button>
+                  <button key={m} onClick={() => setStagePreviewMode(m)} style={{ border: '1px solid ' + (stagePreviewMode === m ? ACCENT : 'transparent'), background: stagePreviewMode === m ? ACCENT : '#F2F2F7', color: stagePreviewMode === m ? '#fff' : '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'render' ? 'Rendu' : 'Texte'}</button>
                 ))}
                 {/* Retoucher CET e-mail avant l'envoi (client, oct. 2026 :
                     « pouvoir éditer un mail venant d'un template avant de
@@ -4675,7 +4675,7 @@ export default function App() {
                       génériques de la bibliothèque. Dix au plus (limite serveur). */}
                   {a && ajoutables.length > 0 && annexesAjout.length < 10 && (
                     <select value="" onChange={(e) => { const d = ajoutables.find((x) => String(x.id) === e.target.value); if (d) setAnnexesAjout((prev) => [...prev, d]) }}
-                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#5A5A5F', background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
+                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#1D1D1F', background: '#F2F2F7', border: '1px solid transparent', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
                       <option value="">＋ Joindre un document…</option>
                       {ajoutables.some((d) => d.prospect) && <optgroup label={`Documents de ${stagePreview.c.name}`}>{ajoutables.filter((d) => d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}{d.stageLabel ? ` — ${d.stageLabel}` : ''}</option>)}</optgroup>}
                       {ajoutables.some((d) => !d.prospect) && <optgroup label="Bibliothèque (documents génériques)">{ajoutables.filter((d) => !d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
@@ -4686,7 +4686,7 @@ export default function App() {
                   {a && annexesAjout.length < 10 && (
                     <button type="button" onClick={() => setPvImport(true)}
                       title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à cet e-mail."
-                      style={{ marginTop: 8, border: '1px dashed rgba(60,60,67,.24)', background: '#fff', color: '#5A5A5F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Importer un fichier</button>
+                      style={{ marginTop: 8, border: '1px dashed transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Importer un fichier</button>
                   )}
                   {pvImport && (
                     <ImporterPiece langue={langOf(stagePreview.lang ?? stagePreview.c.lang)}
@@ -4763,7 +4763,7 @@ export default function App() {
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview}
                 title={stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}
-                style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
+                style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
               {/* Un trou RÉPARABLE ICI bloque l'envoi : le bloc « Compléter »
                   est juste au-dessus, il n'y a aucune raison d'envoyer troué.
                   Les autres — faute de frappe dans le modèle, option non
@@ -5050,7 +5050,7 @@ export default function App() {
                     else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
                   }}
                   title="Corriger l'orthographe et mettre en forme la note (IA)"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.15)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
                   ✨ {notePolishing ? 'Correction…' : 'Corriger'}
                 </button>
               </div>
@@ -5097,7 +5097,7 @@ export default function App() {
               )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '18px 24px 22px' }}>
-              <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.14)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
+              <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
               {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
                   directement depuis le premier écran. */}
               {closureKind === 'stop' && arretMode === 'garder'
@@ -5108,7 +5108,7 @@ export default function App() {
                 // mail ») : arrêter tout de suite, sans rien envoyer, ou
                 // préparer l'e-mail au candidat.
                 ? <>
-                    <button onClick={() => void confirmClosure({ sansMail: true })} disabled={!s.closureReason.trim()} title="Le dossier est arrêté avec son motif et sa note ; le candidat ne reçoit rien." style={{ flex: '1 1 auto', border: '1px solid ' + (s.closureReason.trim() ? 'rgba(155,44,44,.45)' : 'rgba(60,60,67,.14)'), background: '#fff', color: s.closureReason.trim() ? '#9B2C2C' : '#AEAEB2', borderRadius: 9, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>Arrêter sans e-mail</button>
+                    <button onClick={() => void confirmClosure({ sansMail: true })} disabled={!s.closureReason.trim()} title="Le dossier est arrêté avec son motif et sa note ; le candidat ne reçoit rien." style={{ flex: '1 1 auto', border: '1px solid ' + (s.closureReason.trim() ? 'rgba(155,44,44,.45)' : 'transparent'), background: '#F2F2F7', color: s.closureReason.trim() ? '#9B2C2C' : '#AEAEB2', borderRadius: 9, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>Arrêter sans e-mail</button>
                     <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: '1 1 auto', background: s.closureReason.trim() ? '#1D1D1F' : '#C7C7CC', color: '#fff', border: 'none', borderRadius: 9, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>E-mail au candidat →</button>
                   </>
                 : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={() => void confirmClosure()} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C7CC', color: '#fff', border: 'none', borderRadius: 6, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans e-mail"}</button> })()}
@@ -5202,7 +5202,7 @@ export default function App() {
               Parcours guidé à partir de « {bascule.stage} ».
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
+              <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
               <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'parcours' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
             </div>
           </div>
@@ -5537,8 +5537,8 @@ const drawerPanel: React.CSSProperties = { position: 'absolute', top: 0, right: 
 const drawerHead: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.94)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(60,60,67,.08)', padding: '20px 24px', display: 'flex', justifyContent: 'space-between', gap: 14 }
 const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }
 const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1D1D1F', outline: 'none', transition: 'border-color .2s' }
-const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, border: '1px solid rgba(60,60,67,.12)', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
-const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid rgba(60,60,67,.12)', background: '#fff', cursor: dis ? 'default' : 'pointer', color: dis ? '#D1D1D6' : '#86868B', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, border: '1px solid transparent', background: '#F2F2F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
+const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid transparent', background: '#F2F2F7', cursor: dis ? 'default' : 'pointer', color: dis ? '#D1D1D6' : '#86868B', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
 const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3A3C', fontFamily: 'inherit', transition: 'background .15s' })
 
 const APRICOT = '#E38A3C'
@@ -5665,7 +5665,7 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
         <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(60,60,67,.14)', margin: '0 auto 14px' }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <div style={{ fontSize: '17px', fontWeight: 600, color: '#1D1D1F' }}>✏️ Note rapide</div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Retrouver une note déjà consignée — sans quitter la modale. */}
@@ -5896,7 +5896,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
             <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#1D1D1F' }}>{completer ? 'Compléter la fiche' : 'Nouveau candidat'}</div>
             {lead && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>Lead {lead.plateforme}{lead.form ? ` — formulaire « ${lead.form} »` : ''}</div>}
           </div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 18px' }}>
           {(['Qui', 'Où', 'Et après'] as const).map((t, i) => (
@@ -5955,7 +5955,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
           {/* Profil : mêmes badges que la fiche candidat (re-cliquer désélectionne). */}
           {(() => {
             const chipStyle = (on: boolean): React.CSSProperties => ({
-              border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.15)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5A5A5F',
+              border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
               borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
             })
             return (
@@ -6036,7 +6036,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
           {(() => {
-            const ghost: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
+            const ghost: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
             const cta = (on: boolean): React.CSSProperties => ({ flex: 1, border: 'none', background: on ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 9, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: on ? 'pointer' : 'default', fontFamily: 'inherit' })
             // L'e-mail proposé à l'encodage est celui de la 1re ÉTAPE, jamais
             // celui de la priorité : le modèle de priorité (« le dossier à
@@ -6414,7 +6414,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
               </label>
               {on && m && (
                 <button onClick={() => toggleRequired(m)} disabled={loading} title="Rendre ce module obligatoire pour l'étape"
-                  style={{ flex: '0 0 auto', border: '1px solid ' + (m.required ? ACCENT : 'rgba(60,60,67,.16)'), background: m.required ? ACCENT : '#fff', color: m.required ? '#fff' : '#86868B', borderRadius: 6, padding: '5px 12px', fontSize: '11px', fontWeight: 600, cursor: loading ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                  style={{ flex: '0 0 auto', border: '1px solid ' + (m.required ? ACCENT : 'transparent'), background: m.required ? ACCENT : '#F2F2F7', color: m.required ? '#fff' : '#86868B', borderRadius: 6, padding: '5px 12px', fontSize: '11px', fontWeight: 600, cursor: loading ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                   {m.required ? 'REQUIS' : 'Facultatif'}
                 </button>
               )}

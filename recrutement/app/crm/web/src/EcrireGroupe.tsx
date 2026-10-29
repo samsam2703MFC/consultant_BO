@@ -317,7 +317,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           </select>
           {modeleId !== '' && (
             <button onClick={supprimerModele} title="Supprimer ce modèle"
-              style={{ border: '1px solid rgba(60,60,67,.18)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '9px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Supprimer</button>
+              style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#9B2C2C', borderRadius: 9, padding: '9px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Supprimer</button>
           )}
         </div>
         {modelesDuCanal.length === 0 && (
@@ -448,7 +448,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
             <div style={{ marginTop: 12 }}>
               <button onClick={() => setApercu((a) => !a)}
-                style={{ border: '1px solid ' + (apercu ? ACCENT : 'rgba(60,60,67,.16)'), background: apercu ? ACCENT : '#fff', color: apercu ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ border: '1px solid ' + (apercu ? ACCENT : 'transparent'), background: apercu ? ACCENT : '#F2F2F7', color: apercu ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {apercu ? "Masquer l'aperçu" : "Voir l'aperçu"}
               </button>
             </div>
@@ -466,7 +466,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, flexWrap: 'wrap', borderTop: '1px solid #ECECF0', paddingTop: 14 }}>
           <button onClick={enregistrerModele}
             style={{ border: '1px solid rgba(141,29,44,.3)', background: 'none', color: ACCENT, borderRadius: 9, padding: '9px 15px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>☆ Enregistrer comme modèle</button>
-          <button disabled={envoi} onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+          <button disabled={envoi} onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
           <button disabled={envoi || !pret || cible.length === 0} onClick={envoyer}
             style={{ border: 'none', background: envoi || !pret || cible.length === 0 ? '#D8D2C8' : ACCENT, color: '#fff', borderRadius: 9, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>
             {envoi ? 'Envoi en cours…' : canal === 'email' ? `Envoyer à ${cible.length}` : `Envoyer ${cible.length} SMS`}

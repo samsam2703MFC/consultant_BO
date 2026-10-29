@@ -64,7 +64,7 @@ export function StageResendModal({
             <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>Renvoyer · {stageName}</div>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{candidate}</div>
           </div>
-          <button onClick={onClose} aria-label="Fermer" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: 9, border: '1px solid rgba(60,60,67,.12)', background: '#fff', color: '#5A5A5F', cursor: 'pointer', fontSize: 16, lineHeight: 1, fontFamily: 'inherit' }}>×</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: 9, border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', cursor: 'pointer', fontSize: 16, lineHeight: 1, fontFamily: 'inherit' }}>×</button>
         </div>
 
         <div style={{ padding: '18px 24px 24px' }}>
@@ -113,7 +113,7 @@ export function StageResendModal({
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-            <button onClick={onClose} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={onClose} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
             <button onClick={() => onSend(choisis, avecForm)} disabled={choisis.length === 0}
               style={{ border: 'none', background: choisis.length ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 9, padding: '10px 20px', fontSize: '12.5px', fontWeight: 600, cursor: choisis.length ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               Envoyer{choisis.length > 1 ? ` (${choisis.length} canaux)` : ''}

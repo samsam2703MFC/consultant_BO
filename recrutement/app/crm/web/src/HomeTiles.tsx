@@ -308,7 +308,7 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
   return (
     <div style={{ animation: 'crmUp .25s ease' }}>
       {/* Retour : bouton visible en haut à gauche + le retour navigateur fait pareil. */}
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#3A3A3C', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
+      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         Retour à l'Analyse
       </button>

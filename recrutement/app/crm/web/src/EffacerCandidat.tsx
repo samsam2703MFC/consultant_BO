@@ -86,7 +86,7 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
           <div style={{ fontSize: '13px', color: '#86868B', padding: '12px 0' }}>Inventaire de ce qui sera effacé…</div>
         ) : !sim.ok && !bloque ? (<>
           <div style={{ fontSize: '13px', color: RUBY, margin: '8px 0 14px' }}>{sim.message || 'Simulation impossible.'}</div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button onClick={onClose} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button></div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button onClick={onClose} style={{ border: '1px solid transparent', background: '#F2F2F7', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button></div>
         </>) : (<>
           {bloque && (
             <div style={{ background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '9px 12px', fontSize: '12.5px', color: RUBY, lineHeight: 1.5, marginBottom: 10 }}>
@@ -106,7 +106,7 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
             style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.18)', borderRadius: 10, padding: '9px 11px', fontSize: '14px', fontFamily: 'inherit', background: '#fff' }} />
           {erreur && <div style={{ fontSize: '12.5px', color: RUBY, marginTop: 8 }}>{erreur}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-            <button onClick={onClose} disabled={busy} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#F2F2F7', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
             <button onClick={() => void effacer()} disabled={!confirme || busy || bloque}
               style={{ border: 'none', background: confirme && !bloque ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 9, padding: '8px 16px', fontWeight: 600, cursor: confirme && !bloque ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               {busy ? 'Effacement…' : 'Effacer définitivement'}

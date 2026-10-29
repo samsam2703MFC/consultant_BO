@@ -21,7 +21,7 @@ const inp: React.CSSProperties = { fontFamily: FONT, fontSize: '12px', fontWeigh
 const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, textAlign: 'left', padding: '0 6px 7px 0', borderBottom: '1px solid #ECECF0', whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '5px 6px 5px 0', borderBottom: '1px solid #F4F4F7', verticalAlign: 'middle', fontSize: '12.5px' }
 const ico: React.CSSProperties = { border: 'none', background: 'none', color: '#AEAEB2', cursor: 'pointer', fontSize: '12px', padding: '2px 4px', fontFamily: FONT }
-const pill: React.CSSProperties = { border: '1px solid rgba(60,60,67,.18)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
 
 const cle = (prefix: string) => prefix + Math.random().toString(36).slice(2, 8)
 const clone = (p: ImplPnl): ImplPnl => JSON.parse(JSON.stringify(p))

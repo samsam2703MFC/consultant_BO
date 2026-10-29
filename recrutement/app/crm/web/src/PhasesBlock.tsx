@@ -26,7 +26,7 @@ const input: React.CSSProperties = {
   fontSize: '13.5px', fontFamily: 'inherit', color: '#1D1D1F', background: '#fff', minWidth: 0,
 }
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6,
+  border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6,
   padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px', fontSize: '13px' }

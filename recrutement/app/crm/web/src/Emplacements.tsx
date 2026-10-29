@@ -311,7 +311,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                   setEditing((e) => e && { ...e, lat: p.lat, lng: p.lng })
                   setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — à enregistrer.` })
                 }}
-                style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
+                style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
                 {locBusy ? 'Localisation…' : '📍 Localiser par le code postal'}
               </button>
               {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}

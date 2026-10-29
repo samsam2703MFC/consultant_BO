@@ -180,7 +180,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 24px', borderTop: '1px solid #ECECF0', background: '#FFFFFF', borderRadius: '0 0 18px 18px' }}>
           <span style={{ flex: 1, fontSize: '11.5px', color: '#86868B' }}>1 emplacement fermé · {aCloturer.length} dossier{aCloturer.length > 1 ? 's' : ''} arrêté{aCloturer.length > 1 ? 's' : ''} · {aPrevenir.length} e-mail{aPrevenir.length > 1 ? 's' : ''}</span>
-          <button onClick={onClose} disabled={busy} style={{ border: '1px solid rgba(60,60,67,.18)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
           <button onClick={() => void retenir()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 20px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'En cours…' : `★ Retenir ${candidat.name}`}</button>
         </div>
       </div>

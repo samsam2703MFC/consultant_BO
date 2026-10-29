@@ -27,7 +27,7 @@ const statusStyle = (s: string): React.CSSProperties => {
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(60,60,67,.14)', color: '#5A5A5F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const btn = (): React.CSSProperties => ({ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 
 /** MySQL 'YYYY-MM-DD HH:MM:SS' → Date. */
 const toDate = (s: string): Date => new Date(s.replace(' ', 'T'))
@@ -152,7 +152,7 @@ export default function Appointments({ candidates, onReglages, onFlash }: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, position: 'relative' }}>
             <h1 style={h1}>Rendez-vous</h1>
             <button onClick={() => setHelp((v) => !v)} title="Comment marchent les RDV ?" aria-label="Aide"
-              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'rgba(60,60,67,.28)'), background: help ? ACCENT : '#fff', color: help ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'transparent'), background: help ? ACCENT : '#F2F2F7', color: help ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
           {help && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
@@ -263,7 +263,7 @@ function Repli({ titre, ouvert, onToggle, children }: { titre: string; ouvert: b
   return (
     <div style={{ marginBottom: 18 }}>
       <button onClick={onToggle} aria-expanded={ouvert}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(60,60,67,.14)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
         <span style={{ transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .2s', display: 'inline-block' }}>▸</span>{titre}
       </button>
       {ouvert && <div style={{ marginTop: 12 }}>{children}</div>}

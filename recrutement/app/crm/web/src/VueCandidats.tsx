@@ -38,7 +38,7 @@ export const initialesDe = (nom: string) => nom.split(/\s+/).filter(Boolean).sli
 
 const champ: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1D1D1F', minWidth: 0 }
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const icone: React.CSSProperties = { flex: '0 0 auto', width: 32, height: 31, border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, background: '#fff', color: '#5A5A5F', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }
+const icone: React.CSSProperties = { flex: '0 0 auto', width: 32, height: 31, border: '1px solid transparent', borderRadius: 9, background: '#F2F2F7', color: '#1D1D1F', fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }
 
 /** Pastille d'étape « 3/14 » à la couleur de la phase — largeur fixe (règle client). */
 export function BadgeEtape({ i, N, phases, gris }: { i: number; N: number; phases: Phase[]; gris?: boolean }) {
@@ -112,9 +112,9 @@ export function VueCandidats(p: {
               return (
                 <button key={k} type="button" onClick={() => p.onPortee(k)} aria-pressed={on}
                   title={k === 'atraiter' ? 'Ceux qui attendent un geste de votre part, le plus urgent en haut' : 'Les dossiers vivants, le plus avancé en haut'}
-                  style={{ flex: '1 1 0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.16)'), background: on ? ACCENT : '#fff', color: on ? '#fff' : '#3A3A3C', borderRadius: 9, padding: '6px 8px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  style={{ flex: '1 1 0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#3A3A3C', borderRadius: 9, padding: '6px 8px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                   {k === 'atraiter' ? 'À traiter' : 'En cours'}
-                  <span style={{ fontSize: '11px', fontWeight: 600, borderRadius: 6, padding: '0 6px', background: on ? 'rgba(255,255,255,.22)' : rouge ? '#9B2C2C' : '#F2F2F7', color: on || rouge ? '#fff' : MUT }}>{p.compteurs[k]}</span>
+                  <span style={{ fontSize: '11px', fontWeight: 600, borderRadius: 6, padding: '0 6px', background: on ? 'rgba(255,255,255,.22)' : rouge ? '#9B2C2C' : '#fff', color: on || rouge ? '#fff' : MUT }}>{p.compteurs[k]}</span>
                 </button>
               )
             })}

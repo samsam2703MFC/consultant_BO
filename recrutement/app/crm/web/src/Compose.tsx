@@ -141,7 +141,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
         <div style={{ padding: '20px 22px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>{step === 0 ? 'Écrire à…' : step === 1 ? `Écrire à ${who}` : mode === 'sms' ? `SMS à ${who}` : 'Message libre'}</div>
-            <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>✕</button>
+            <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>✕</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 16px' }}>
             {(['À qui', 'Quel message', 'Relecture & envoi'] as const).map((t, i) => (
@@ -165,7 +165,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               {hits.length === 0 && <div style={{ fontSize: '13px', color: '#AEAEB2', padding: '18px 0', textAlign: 'center' }}>Aucun candidat pour « {q} ».</div>}
               {hits.map((c) => (
                 <button key={c.name} className="crm-card" onClick={() => { setWho(c.name); setStep(1) }}
-                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
+                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#F2F2F7', border: '1px solid transparent', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: c.email ? '#86868B' : '#9B2C2C' }}>{c.email || "pas d'e-mail — à renseigner dans sa fiche"}</span>
@@ -239,7 +239,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 {docIds.length < 10 && (
                   <button type="button" onClick={() => setImporter(true)}
                     title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à ce message."
-                    style={{ marginTop: 8, border: '1px dashed rgba(60,60,67,.24)', background: '#fff', color: '#5A5A5F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
+                    style={{ marginTop: 8, border: '1px dashed transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
                 )}
               </div>
               {importer && (
@@ -261,7 +261,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
             {step === 2 && mode === 'email' && (
               <button className="crm-cta" onClick={sendFree} disabled={busy || !cand?.email || !subject.trim() || !body.trim()}
                 style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#C7C7CC' : ACCENT, color: '#fff', borderRadius: 9, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>

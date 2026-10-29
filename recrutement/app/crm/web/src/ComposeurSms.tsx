@@ -161,8 +161,8 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: compact ? 'flex-end' : undefined }}>
-        {retour && <button type="button" onClick={retour} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
-        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
+        {retour && <button type="button" onClick={retour} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
         <button className="crm-cta" onClick={() => void envoyer()} disabled={!pret}
           style={{ flex: compact ? '0 0 auto' : 1, border: 'none', background: pret ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 6, padding: compact ? '7px 16px' : '12px 18px', fontSize: compact ? '12.5px' : '13.5px', fontWeight: 600, cursor: pret ? 'pointer' : 'default', fontFamily: FONT }}>
           {busy ? 'Envoi…' : `${compact ? 'Envoyer' : 'Envoyer le SMS'}${cout.parts > 1 ? ` (${cout.parts} SMS)` : ''}`}

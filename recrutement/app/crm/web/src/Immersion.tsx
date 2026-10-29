@@ -22,7 +22,7 @@ const BD = 'rgba(60,60,67,.1)'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 6,
+  border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6,
   padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 16px', fontSize: '12.5px' }

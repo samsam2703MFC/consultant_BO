@@ -64,7 +64,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
         <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
           {LANGUES.map(([k, nom]) => (
             <button key={k} onClick={() => setLang(k)} aria-pressed={lang === k}
-              style={{ width: 150, flex: '0 0 auto', border: '1px solid ' + (lang === k ? ACCENT : 'rgba(60,60,67,.16)'), background: lang === k ? ACCENT : '#fff', color: lang === k ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ width: 150, flex: '0 0 auto', border: '1px solid ' + (lang === k ? ACCENT : 'transparent'), background: lang === k ? ACCENT : '#F2F2F7', color: lang === k ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {k.toUpperCase()} · {nom}
             </button>
           ))}
@@ -124,7 +124,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
           </>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} style={{ border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+          <button onClick={onClose} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
         </div>
       </div>
     </div>,

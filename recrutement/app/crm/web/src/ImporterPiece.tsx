@@ -110,7 +110,7 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
     border: 'none', background: actif ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 9, padding: '11px 18px',
     fontSize: '13px', fontWeight: 600, cursor: actif ? 'pointer' : 'default', fontFamily: FONT,
   })
-  const fantome: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#5A5A5F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+  const fantome: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
