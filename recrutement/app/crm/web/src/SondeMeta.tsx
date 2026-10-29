@@ -35,7 +35,7 @@ export default function SondeMeta() {
   if (rate && !s) return <div style={{ fontSize: '12px', color: '#9B2C2C', marginBottom: 12 }}>Sonde Meta illisible — <button type="button" onClick={() => void sonder()} style={lienBtn}>réessayer</button>.</div>
   if (!s || s.etat === 'non_configure') return null
   const ok = s.etat === 'ok'
-  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#5C5950', borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
 
   const tableau = detail && (
     <div style={{ marginTop: 12, borderTop: '1px solid rgba(35,34,32,.08)', paddingTop: 10 }}>
@@ -43,7 +43,7 @@ export default function SondeMeta() {
       {(s.etapes ?? []).map((e, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '5px 0', fontSize: '12px', borderBottom: '1px solid rgba(35,34,32,.05)' }}>
           <span style={{ flex: '0 0 auto', width: 170, fontWeight: 600, color: '#232220' }}>{e.titre}</span>
-          <span style={{ flex: '0 0 auto', width: 64, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, borderRadius: 999, padding: '2px 0', background: e.ok ? '#E7F2EA' : '#FBEEEF', color: e.ok ? '#1A6629' : '#9B2C2C' }}>{e.ok ? 'OK' : 'refusé'}</span>
+          <span style={{ flex: '0 0 auto', width: 64, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, borderRadius: 6, padding: '2px 0', background: e.ok ? '#E7F2EA' : '#FBEEEF', color: e.ok ? '#1A6629' : '#9B2C2C' }}>{e.ok ? 'OK' : 'refusé'}</span>
           <span style={{ flex: '0 0 auto', width: 92, color: '#8A847C', fontVariantNumeric: 'tabular-nums' }}>{e.ok ? `HTTP ${e.http}` : `${e.code ? `code ${e.code}` : `HTTP ${e.http}`}${e.error_subcode ? `/${e.error_subcode}` : ''}`}</span>
           <span style={{ flex: '1 1 0', minWidth: 0, color: e.ok ? '#5C5950' : '#232220', overflowWrap: 'anywhere' }}>
             {e.ok

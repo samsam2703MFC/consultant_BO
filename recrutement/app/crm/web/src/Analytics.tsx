@@ -521,7 +521,7 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
         {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
+        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
       </div>
     </div>
   )

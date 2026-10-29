@@ -103,8 +103,8 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
 
         {form.fields.length > 0 && (
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22, paddingTop: 16, borderTop: '1px solid rgba(35,34,32,.08)' }}>
-            <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '10px 19px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-            <button onClick={submit} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
+            <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 9, padding: '10px 19px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={submit} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
               {busy ? 'Enregistrement…' : 'Enregistrer les réponses'}
             </button>
           </div>
@@ -367,7 +367,7 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
               style={{
                 aspectRatio: '1', border: '1px solid ' + (choisi ? ACCENT : 'transparent'),
                 background: choisi ? ACCENT : 'transparent', color: choisi ? '#fff' : passe ? '#C9C4BB' : INK,
-                borderRadius: 999, fontSize: '12px', fontWeight: choisi ? 700 : 500,
+                borderRadius: 6, fontSize: '12px', fontWeight: choisi ? 700 : 500,
                 cursor: passe ? 'not-allowed' : 'pointer', fontFamily: 'inherit', padding: 0,
               }}>{d}</button>
           )
@@ -401,7 +401,7 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
 
 const pill = (on: boolean): React.CSSProperties => ({
   background: on ? ACCENT : '#fff', color: on ? '#fff' : '#5C5950',
-  border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), borderRadius: 999,
+  border: '1px solid ' + (on ? ACCENT : 'rgba(35,34,32,.16)'), borderRadius: 9,
   padding: '9px 17px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
 })
 
@@ -498,7 +498,7 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
       ))}
       {entries.length < MAX_EXPERIENCES ? (
         <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: '' }])}
-          style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 999, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ alignSelf: 'flex-start', background: '#fff', border: '1px solid rgba(35,34,32,.16)', color: '#5C5950', borderRadius: 9, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
         </button>
       ) : (

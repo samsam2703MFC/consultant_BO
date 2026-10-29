@@ -230,7 +230,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                       <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', color: plein ? '#B8B2A8' : '#232220', cursor: plein ? 'default' : 'pointer' }}>
                         <input type="checkbox" checked={on} disabled={plein} onChange={(e) => setDocIds((prev) => e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id))} style={{ accentColor: ACCENT }} />
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}{d.stageLabel ? <span style={{ color: '#8A847C' }}> — {d.stageLabel}</span> : null}</span>
-                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5C5950', background: d.prospect ? '#E7F2EA' : '#F1ECE4', borderRadius: 999, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
+                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5C5950', background: d.prospect ? '#E7F2EA' : '#F1ECE4', borderRadius: 6, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
                       </label>
                     )
                   })}
@@ -261,10 +261,10 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
             {step === 2 && mode === 'email' && (
               <button className="crm-cta" onClick={sendFree} disabled={busy || !cand?.email || !subject.trim() || !body.trim()}
-                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#C7C1B6' : ACCENT, color: '#fff', borderRadius: 999, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#C7C1B6' : ACCENT, color: '#fff', borderRadius: 9, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                 {busy ? 'Envoi…' : 'Envoyer'}
               </button>
             )}

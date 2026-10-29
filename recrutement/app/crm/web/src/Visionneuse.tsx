@@ -52,7 +52,7 @@ export default function Visionneuse({ pieces, formId, lang, prenom, onglet, onOn
   const vu = ongletValide(onglet, pieces, formId)
   const tab = (k: string, label: string, barre = false) => (
     <button key={k} type="button" role="tab" aria-selected={vu === k} onClick={() => onOnglet(k)} title={label}
-      style={{ maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '1px solid ' + (vu === k ? ACCENT : 'rgba(35,34,32,.16)'), background: vu === k ? ACCENT : '#fff', color: vu === k ? '#fff' : '#3A3833', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: barre ? 'line-through' : 'none', opacity: barre && vu !== k ? 0.6 : 1 }}>{label}</button>
+      style={{ maxWidth: 230, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', border: '1px solid ' + (vu === k ? ACCENT : 'rgba(35,34,32,.16)'), background: vu === k ? ACCENT : '#fff', color: vu === k ? '#fff' : '#3A3833', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', textDecoration: barre ? 'line-through' : 'none', opacity: barre && vu !== k ? 0.6 : 1 }}>{label}</button>
   )
   const p = vu.startsWith('pj:') ? pieces.find((x) => 'pj:' + x.key === vu) : undefined
   return (

@@ -311,7 +311,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: `1px solid ${LIGNE}`, background: '#FBF9F5' }}>
                     <span style={{ fontSize: '11px', color: MUT, flex: '0 0 auto' }}>Objet</span>
                     <span style={{ fontSize: '13px', fontWeight: 700, flex: 1, minWidth: 0 }}>{d.subject}</span>
-                    <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, overflow: 'hidden' }}>
+                    <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 6, overflow: 'hidden' }}>
                       {([[true, 'Rendu'], [false, 'Texte']] as const).map(([v, l]) => (
                         <button key={l} type="button" onClick={() => setRendu(v)} disabled={v && !d.html}
                           style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5C5950', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
@@ -368,10 +368,10 @@ export default function PremierMailGroupe({ fiches, smsPret = false, onClose, on
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, marginTop: 16, flexWrap: 'wrap' }}>
           {envoi && <span style={{ fontSize: '12.5px', color: '#5C5950', fontWeight: 600 }}>Envoi… {envoi.fait}/{envoi.total}</span>}
           <button type="button" onClick={onClose} disabled={!!envoi}
-            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
+            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>{termine ? 'Fermer' : 'Annuler'}</button>
           {!termine && (
             <button type="button" onClick={envoyer} disabled={!!envoi || !choisis.length || smtpKo}
-              style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 700, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 700, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>
               ✉ Envoyer à {choisis.length}{colSms && nSms > 0 ? ` + ${nSms} SMS` : ''}
             </button>
           )}

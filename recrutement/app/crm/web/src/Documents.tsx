@@ -45,7 +45,7 @@ const STATUSES: { value: DocStatus; label: string; bg: string; fg: string }[] = 
 ]
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUSES.find((x) => x.value === s)
-  return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
 const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
 
@@ -92,7 +92,7 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
   /** Ouvre un onglet des Paramètres : l'IA (intégrations) ou les modèles (documents). */
@@ -154,9 +154,9 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
         )}
       </div>
 
-      <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 999, padding: 4, marginBottom: 20 }}>
+      <div style={{ display: 'inline-flex', gap: 4, background: '#F1ECE4', borderRadius: 6, padding: 4, marginBottom: 20 }}>
         {(['lexique', 'modeles'] as const).map((v) => (
-          <button key={v} onClick={() => setSub(v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '13px', fontWeight: 600, borderRadius: 999, padding: '7px 16px', background: sub === v ? '#fff' : 'transparent', color: sub === v ? '#232220' : '#8A847C', boxShadow: sub === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+          <button key={v} onClick={() => setSub(v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '13px', fontWeight: 600, borderRadius: 6, padding: '7px 16px', background: sub === v ? '#fff' : 'transparent', color: sub === v ? '#232220' : '#8A847C', boxShadow: sub === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
             {v === 'lexique' ? 'Lexique' : 'Modèles'}
           </button>
         ))}
@@ -287,7 +287,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
       </div>
       <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
         <button onClick={submit} disabled={!file || busy} style={{ ...primary, flex: 1, padding: 13, opacity: (!file || busy) ? 0.6 : 1 }}>{busy ? 'Téléversement…' : 'Téléverser dans le Lexique'}</button>
-        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 9 }}>Annuler</button>
       </div>
     </Modal>
   )
@@ -327,7 +327,7 @@ export function FitPreview({ html, simple }: { html: string; simple?: boolean })
   const pageCount = Math.max(1, Math.ceil((contentH - 8) / A4H))   // nombre de feuilles A4
 
   const seg = (m: 'width' | 'page', txt: string) => (
-    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'rgba(35,34,32,.2)'), background: mode === m ? ACCENT : '#fff', color: mode === m ? '#fff' : '#8A847C', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
+    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'rgba(35,34,32,.2)'), background: mode === m ? ACCENT : '#fff', color: mode === m ? '#fff' : '#8A847C', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
   )
 
   return (
@@ -446,8 +446,8 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
       )}
       <div style={{ display: 'flex', gap: 10, marginTop: 16, flex: '0 0 auto' }}>
         <button onClick={generate} disabled={busy || missing.length > 0} style={{ ...primary, flex: 1, padding: 13, opacity: (busy || missing.length > 0) ? 0.6 : 1 }}>{busy ? 'Génération…' : 'Générer & classer dans le Lexique'}</button>
-        <button onClick={() => printAsPdf(`${template.name}${prospect ? ' — ' + prospect : ''}`, html)} disabled={missing.length > 0} style={{ ...btn(), padding: '13px 18px', borderRadius: 999, opacity: missing.length > 0 ? 0.6 : 1 }} title="Aperçu A4 → PDF">🖨 PDF</button>
-        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 999 }}>Annuler</button>
+        <button onClick={() => printAsPdf(`${template.name}${prospect ? ' — ' + prospect : ''}`, html)} disabled={missing.length > 0} style={{ ...btn(), padding: '13px 18px', borderRadius: 9, opacity: missing.length > 0 ? 0.6 : 1 }} title="Aperçu A4 → PDF">🖨 PDF</button>
+        <button onClick={onClose} style={{ ...btn(), padding: '13px 22px', borderRadius: 9 }}>Annuler</button>
       </div>
     </Modal>
   )

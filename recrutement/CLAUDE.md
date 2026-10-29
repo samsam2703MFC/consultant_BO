@@ -8,6 +8,13 @@
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
   fraîcheur, pastilles micro-modules, badge d'étape x/y) dans `app/crm/web/src/App.tsx`.
+- **Aucune pilule : tous les badges sont des rectangles aux coins arrondis**
+  (client, oct. 2026 : « tous les badges doivent être rectangulaires avec coin
+  arrondi ») — badges, pastilles, compteurs, puces d'action (« 📞 Appel »,
+  « 💬 SMS »…), boutons, filtres, bandes de phase : `borderRadius` 5–6 px pour
+  les petits, 9 px pour les boutons hauts (≥ 30 px) ; JAMAIS `999`. Restent
+  ronds : les points d'état (8 px), les croix de fermeture carrées, les
+  avatars, les pastilles numérotées du rail et les interrupteurs (46 × 27).
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
   pour la consulter : ses pièces… — retirer tous ces genres de textes pour
   affiner l'UX, dans tout le CRM ») : plus de phrases « mode d'emploi »

@@ -26,7 +26,7 @@ const input: React.CSSProperties = {
   fontSize: '13.5px', fontFamily: 'inherit', color: '#232220', background: '#fff', minWidth: 0,
 }
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999,
+  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 6,
   padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px', fontSize: '13px' }
@@ -113,7 +113,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
             {apercu.map((ph, k) => {
               const fin = (k + 1 < apercu.length ? apercu[k + 1].start : N) - 1
               return (
-                <div key={k} style={{ flex: fin - ph.start + 1, minWidth: 0, height: 20, borderRadius: 999, background: ph.color, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                <div key={k} style={{ flex: fin - ph.start + 1, minWidth: 0, height: 20, borderRadius: 6, background: ph.color, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                   <span style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase', color: phaseInk(ph.color), padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ph.name}</span>
                 </div>
               )

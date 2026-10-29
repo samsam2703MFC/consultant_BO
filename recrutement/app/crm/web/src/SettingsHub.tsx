@@ -18,7 +18,7 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 function Dot({ on }: { on: boolean }) {
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#B8B2A8' }}>
@@ -89,7 +89,7 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
         </div>
       )}
       {href && (
-        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 999, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
+        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 9, padding: '8px 16px', fontSize: '12.5px', fontWeight: 700, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
       )}
     </div>
   )
@@ -697,7 +697,7 @@ function CampaignsBlock() {
               <span style={{ fontSize: '12px', color: '#8A847C' }}>€</span>
               <label style={{ fontSize: '11px', color: '#8A847C', fontWeight: 600, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
               {(c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])).map((eid) => (
-                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 999, padding: '4px 6px 4px 11px' }}>
+                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 6, padding: '4px 6px 4px 11px' }}>
                   {opps.find((o) => o.id === eid)?.label ?? '#' + eid}
                   <button onClick={() => patch(i, { emplacementIds: (c.emplacementIds ?? []).filter((x) => x !== eid) })} aria-label="Retirer"
                     style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}>×</button>
@@ -722,7 +722,7 @@ function CampaignsBlock() {
               <span style={{ flex: '0 0 auto', width: 330, display: 'flex' }}>
                 {(c.metaCampaignId ?? '').trim() !== '' && oppsLus && (() => {
                   const d = destination(c)
-                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 999, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
+                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 6, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
                 })()}
               </span>
             </div>
@@ -1544,7 +1544,7 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
             <span style={{ fontSize: '11px', color: '#8A847C', marginRight: 2 }}>Pré-remplir un nom :</span>
             {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !existingLabels.includes(s)).map((s) => (
               <button key={s} onClick={() => suggest(s)}
-                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 999, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
+                style={{ fontSize: '11.5px', background: '#F4EFE8', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
             ))}
           </div>
         )}
@@ -1598,12 +1598,12 @@ function LienEmplacementsBlock() {
       <div style={{ padding: '4px 20px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button onClick={simuler} disabled={enCours}
-            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+            style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
             {enCours ? '…' : 'Voir ce qui serait fait'}
           </button>
           {aFaire > 0 && (
             <button onClick={appliquer} disabled={enCours}
-              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
               Rattacher les {aFaire} fiche{aFaire > 1 ? 's' : ''} certaine{aFaire > 1 ? 's' : ''}
             </button>
           )}

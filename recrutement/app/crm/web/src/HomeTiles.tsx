@@ -160,7 +160,7 @@ function Bars({ data, color = ACCENT, height = 120, labelWidth = 130 }: { data: 
       {data.map((d, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ flex: `0 0 ${labelWidth}px`, fontSize: '12px', color: '#5C5950', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
-          <div style={{ flex: 1, height: 9, borderRadius: 999, background: '#F1ECE4', overflow: 'hidden' }}>
+          <div style={{ flex: 1, height: 9, borderRadius: 6, background: '#F1ECE4', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: (d.value / max * 100) + '%', background: color, transition: 'width .35s ease' }} />
           </div>
           <span style={{ flex: '0 0 34px', textAlign: 'right', fontSize: '12px', fontWeight: 600, color: '#232220' }}>{d.value}</span>
@@ -193,7 +193,7 @@ function DeltaChip({ d, invert = false }: { d: Delta; invert?: boolean }) {
   const col = diff === 0 ? '#8A847C' : good ? GREEN : RUBY
   const bg = diff === 0 ? '#F1ECE4' : good ? '#E7F2EA' : '#FBEEEF'
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 700, color: col, background: bg, borderRadius: 999, padding: '2px 9px' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 700, color: col, background: bg, borderRadius: 6, padding: '2px 9px' }}>
       {diff === 0 ? '=' : up ? '▲' : '▼'} {diff === 0 ? 'stable' : `${diff > 0 ? '+' : ''}${diff}`}
       <span style={{ fontWeight: 500, color: '#8A847C' }}>vs période préc.</span>
     </span>
@@ -308,7 +308,7 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
   return (
     <div style={{ animation: 'crmUp .25s ease' }}>
       {/* Retour : bouton visible en haut à gauche + le retour navigateur fait pareil. */}
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
+      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         Retour à l'Analyse
       </button>

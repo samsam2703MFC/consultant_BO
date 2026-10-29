@@ -84,7 +84,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid rgba(35,34,32,.1)', background: '#FBF9F5' }}>
                 <span style={{ fontSize: '11px', color: MUT, flex: '0 0 auto' }}>Objet</span>
                 <span style={{ fontSize: '13.5px', fontWeight: 700, flex: 1, minWidth: 0 }}>{d.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</span>
-                <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 999, overflow: 'hidden' }}>
+                <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(35,34,32,.14)', borderRadius: 6, overflow: 'hidden' }}>
                   {([[true, 'Rendu'], [false, 'Texte']] as const).map(([v, l]) => (
                     <button key={l} onClick={() => setRendu(v)} disabled={v && !d.html}
                       style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5C5950', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
@@ -116,7 +116,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
                     <span style={{ fontSize: '11px', color: MUT }}>{ko(a.size)}</span>
                     {a.repli
                       ? <span style={{ fontSize: '11px', fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nomLangue}</span>
-                      : a.lang ? <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '2px 8px' }}>version {a.lang.toUpperCase()}</span> : null}
+                      : a.lang ? <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }}>version {a.lang.toUpperCase()}</span> : null}
                   </div>
                 ))}
               </div>
@@ -124,7 +124,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
           </>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+          <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
         </div>
       </div>
     </div>,

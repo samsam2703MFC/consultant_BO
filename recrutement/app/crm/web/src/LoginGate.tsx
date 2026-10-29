@@ -70,7 +70,7 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
   const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 8 }
   const linkBtn: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: '#8A847C', fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }
   const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 18, padding: 28, boxShadow: '0 1px 2px rgba(28,59,46,.04),0 10px 30px -18px rgba(28,59,46,.3)' }
-  const cta: React.CSSProperties = { width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '13px', fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }
+  const cta: React.CSSProperties = { width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '13px', fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }
   const errLine = <div style={{ fontSize: '12.5px', color: ACCENT, marginBottom: 16, lineHeight: 1.4 }}>{err}</div>
   const title = mode === 'login' ? 'Connexion' : mode === 'ask' ? 'Mot de passe oublié' : 'Nouveau mot de passe'
 

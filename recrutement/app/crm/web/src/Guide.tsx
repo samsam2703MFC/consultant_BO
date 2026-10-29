@@ -163,7 +163,7 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
               <div style={{ fontSize: '13px', color: '#8A847C', marginTop: 3 }}>Cherchez une fonction ou une question — tout le fonctionnement du CRM sur une page.</div>
             </div>
             <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
-              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
+              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
               <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, width: 38, height: 38, cursor: 'pointer', fontSize: '15px', fontFamily: 'inherit' }}>✕</button>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
           {!query && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
               {GUIDE.filter((g) => g.view).map((g) => (
-                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 6, padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span>{g.icon}</span>{g.title}
                 </button>
               ))}

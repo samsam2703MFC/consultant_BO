@@ -151,8 +151,8 @@ export default function ImmersionSection() {
                       <td style={td}>
                         {assez ? (
                           <>
-                            <div style={{ height: 8, borderRadius: 999, background: '#F1ECE4', maxWidth: 220, overflow: 'hidden' }}>
-                              <i style={{ display: 'block', height: '100%', borderRadius: 999, width: `${Math.min(100, (Math.abs(h.ecart) / ecartMax) * 100)}%`, background: col }} />
+                            <div style={{ height: 8, borderRadius: 6, background: '#F1ECE4', maxWidth: 220, overflow: 'hidden' }}>
+                              <i style={{ display: 'block', height: '100%', borderRadius: 6, width: `${Math.min(100, (Math.abs(h.ecart) / ecartMax) * 100)}%`, background: col }} />
                             </div>
                             <span style={{ fontSize: '11px', color: col, fontWeight: 600 }}>
                               {h.ecart >= 0 ? '+ ' : '− '}{Math.abs(h.ecart).toFixed(1)} — {mot}

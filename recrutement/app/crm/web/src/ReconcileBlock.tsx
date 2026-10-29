@@ -50,7 +50,7 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
         </div>
         <button onClick={verifier} disabled={busy} title="Compare les fiches en cours à l'étape de bascule actuelle" style={{
           flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950',
-          borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
+          borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
           cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
         }}>{busy ? 'Vérification…' : 'Vérifier'}</button>
       </div>
@@ -88,7 +88,7 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
             ))}
           </div>
           <button onClick={corriger} disabled={busy} style={{
-            marginTop: 12, border: 'none', background: ACCENT, color: '#fff', borderRadius: 999,
+            marginTop: 12, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9,
             padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
           }}>{busy ? 'Correction…' : `Replacer ${rep.ecarts.length} fiche${rep.ecarts.length > 1 ? 's' : ''}`}</button>
         </div>

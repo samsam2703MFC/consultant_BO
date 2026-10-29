@@ -67,14 +67,14 @@ export function VueEtape(p: {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px', margin: '8px 0 10px' }}>
       {l.slice(0, max).map((d) => (
         <button key={d.idx} type="button" onClick={() => p.onOuvrir(d.idx)} title={`Ouvrir la fiche de ${d.c.name}`}
-          style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 999, padding: '3px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>
+          style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 6, padding: '3px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>
           {d.c.name}{d.delai ? <span style={{ color: '#B4690E', fontWeight: 700 }}> · {d.delai}</span> : null}
         </button>
       ))}
       {l.length > max && <span style={{ fontSize: '12px', color: MUT, alignSelf: 'center' }}>+ {l.length - max} autres</span>}
     </div>
   )
-  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
+  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
 
   return (
     <div style={{ padding: '20px 24px 40px' }}>

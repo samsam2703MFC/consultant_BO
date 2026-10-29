@@ -107,10 +107,10 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
   }
 
   const bouton = (actif: boolean): React.CSSProperties => ({
-    border: 'none', background: actif ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 999, padding: '11px 18px',
+    border: 'none', background: actif ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 9, padding: '11px 18px',
     fontSize: '13px', fontWeight: 600, cursor: actif ? 'pointer' : 'default', fontFamily: FONT,
   })
-  const fantome: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+  const fantome: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>

@@ -22,7 +22,7 @@ const BD = 'rgba(35,34,32,.1)'
 const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999,
+  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 6,
   padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 16px', fontSize: '12.5px' }
@@ -54,7 +54,7 @@ function VerdictJour({ d }: { d: ImmersionDay }) {
   if (d.decision === 'NOGO') return <span style={{ ...pill, background: '#FBEEEF', color: '#9B2C2C' }}>⛔ NO GO</span>
   return <span style={{ ...pill, background: '#EFEDF6', color: VIOLET }}>⚖ Avis divergents</span>
 }
-const pill: React.CSSProperties = { borderRadius: 999, padding: '4px 11px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { borderRadius: 6, padding: '4px 11px', fontSize: '11px', fontWeight: 700, whiteSpace: 'nowrap' }
 
 /** Une évaluation : rendue (on la déplie) ou en attente (on relance). */
 function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t: string) => void }) {

@@ -92,7 +92,7 @@ export function VueCandidats(p: {
             <span style={{ fontSize: '12px', color: MUT }}>{p.lignes.length}</span>
             <button type="button" onClick={() => setAide((v) => !v)} aria-expanded={aide} title="Comment lire cette liste ?"
               style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid rgba(35,34,32,.2)', background: aide ? '#232220' : '#fff', color: aide ? '#fff' : MUT, fontSize: 12, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>?</button>
-            <button type="button" onClick={p.onNouveau} style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '7px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ Candidat</button>
+            <button type="button" onClick={p.onNouveau} style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 6, padding: '7px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ Candidat</button>
           </div>
           {aide && (
             <div style={{ background: '#FBF9F5', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', marginBottom: 10, fontSize: '12px', lineHeight: 1.55, color: '#3A3833' }}>
@@ -154,14 +154,14 @@ export function VueCandidats(p: {
         {p.barreNouveaux && p.barreNouveaux.envoyer > 0 && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: '#FBF4E4', borderBottom: '1px solid rgba(184,134,43,.3)', fontSize: '12px', color: '#7A5A1C' }}>
             <span style={{ flex: 1, lineHeight: 1.4 }}>✉ <b>{p.barreNouveaux.envoyer} sans 1er e-mail</b></span>
-            <button type="button" onClick={p.barreNouveaux.onEnvoyer} style={{ border: 'none', background: OR, color: '#fff', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer — aperçu d'abord</button>
+            <button type="button" onClick={p.barreNouveaux.onEnvoyer} style={{ border: 'none', background: OR, color: '#fff', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer — aperçu d'abord</button>
           </div>
         )}
         {p.bandeau && (p.bandeau.rien > 0 || p.bandeau.revenus > 0) && (
           <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: '#FBEEEF', borderBottom: '1px solid rgba(155,44,44,.2)', fontSize: '12px', color: '#9B2C2C' }}>
             <span style={{ flex: 1, lineHeight: 1.4 }}>✉ {p.bandeau.rien > 0 && <b>{p.bandeau.rien} sans 1er e-mail</b>}{p.bandeau.rien > 0 && p.bandeau.revenus > 0 && ' · '}{p.bandeau.revenus > 0 && <b>{p.bandeau.revenus} revenu{p.bandeau.revenus > 1 ? 's' : ''}</b>}</span>
             <button type="button" onClick={p.bandeau.onVoir} style={{ ...lien, color: '#9B2C2C' }}>Voir</button>
-            {p.bandeau.rien > 0 && <button type="button" onClick={p.bandeau.onEnvoyer} style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 999, padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer</button>}
+            {p.bandeau.rien > 0 && <button type="button" onClick={p.bandeau.onEnvoyer} style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 6, padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer</button>}
           </div>
         )}
         <div className="crm-vliste-corps">

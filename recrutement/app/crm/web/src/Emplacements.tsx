@@ -20,7 +20,7 @@ const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] = [
 ]
 const kindStyle = (k: string): React.CSSProperties => {
   const o = KINDS.find((x) => x.value === k)
-  return { display: 'inline-flex', alignItems: 'center', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', alignItems: 'center', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
 
@@ -146,7 +146,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5950', cursor: 'pointer' }}>
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Voir les archivés
           </label>
-          <button onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>+ Ajouter un emplacement</button>
+          <button onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>+ Ajouter un emplacement</button>
         </div>
       </div>
 
@@ -195,7 +195,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                 existe sur chaque ligne, vide s'il n'y a rien à y mettre. */}
             <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
               {o.assignedCandidateId
-                ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 999, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
+                ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 700, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
                 : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
             </span>
             <span style={{ width: 104, flex: '0 0 auto' }}>
@@ -282,7 +282,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                       <span style={{ fontSize: '12px', fontWeight: 600, color: '#5C5950' }}>🏗️ Chiffres du dossier d'implantation <span style={{ color: '#B8B2A8', fontWeight: 400 }}>· {impl.code}</span></span>
                       {onOpenImplantation && (
                         <button onClick={() => onOpenImplantation(impl.id)}
-                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>
+                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>
                           Ouvrir l'implantation →
                         </button>
                       )}
@@ -311,7 +311,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                   setEditing((e) => e && { ...e, lat: p.lat, lng: p.lng })
                   setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — à enregistrer.` })
                 }}
-                style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
+                style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
                 {locBusy ? 'Localisation…' : '📍 Localiser par le code postal'}
               </button>
               {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
@@ -330,8 +330,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
             </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
-              <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: 13, fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-              <button onClick={close} style={{ background: 'none', border: '1px solid rgba(35,34,32,.15)', color: '#5C5950', borderRadius: 999, padding: '13px 22px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+              <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 6, padding: 13, fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+              <button onClick={close} style={{ background: 'none', border: '1px solid rgba(35,34,32,.15)', color: '#5C5950', borderRadius: 9, padding: '13px 22px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
             </div>
           </div>
         </div>

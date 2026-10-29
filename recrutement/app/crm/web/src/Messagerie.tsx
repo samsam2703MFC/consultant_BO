@@ -19,14 +19,14 @@ const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
 }
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUS[s]
-  return { display: 'inline-flex', borderRadius: 999, padding: '2px 9px', fontSize: '10.5px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 6, padding: '2px 9px', fontSize: '10.5px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
 const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 const fmtWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 /** Date compacte façon boîte mail : heure si aujourd'hui, sinon jour + mois (+ année si autre). */
@@ -324,7 +324,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid rgba(35,34,32,.08)', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 160 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)' }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                  <input style={{ ...input, padding: '9px 12px 9px 32px', fontSize: '13px', borderRadius: 999 }} placeholder={`Rechercher dans « ${folderLabel} »…`} value={search} onChange={(e) => setSearch(e.target.value)} />
+                  <input style={{ ...input, padding: '9px 12px 9px 32px', fontSize: '13px', borderRadius: 9 }} placeholder={`Rechercher dans « ${folderLabel} »…`} value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
                 <span style={{ fontSize: '11.5px', color: '#B8B2A8', fontWeight: 600, whiteSpace: 'nowrap' }}>{rows.length} message{rows.length > 1 ? 's' : ''}</span>
                 {unreadCount > 0 && <button style={{ ...btn(), padding: '5px 11px', fontSize: '11.5px' }} onClick={markAll}>✓ Tout marquer lu</button>}
@@ -422,7 +422,7 @@ function SideItem({ name, active, count, onClick, bold, icon, hot }: { name: str
     }}>
       {icon && <span style={{ fontSize: '13px', flex: '0 0 auto', width: 16, textAlign: 'center', opacity: active ? 1 : 0.85 }}>{icon}</span>}
       <span style={{ flex: 1, fontSize: '13px', fontWeight: bold || (hot ?? 0) > 0 ? 600 : 500, color: active ? ACCENT : '#3A3833', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-      {(hot ?? 0) > 0 && <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#fff', background: ACCENT, borderRadius: 999, padding: '1px 7px', flex: '0 0 auto' }}>{hot}</span>}
+      {(hot ?? 0) > 0 && <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#fff', background: ACCENT, borderRadius: 6, padding: '1px 7px', flex: '0 0 auto' }}>{hot}</span>}
       {count > 0 && <span style={{ fontSize: '11px', fontWeight: 600, color: active ? ACCENT : '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
     </button>
   )
@@ -452,7 +452,7 @@ function MailRow({ m, onOpen, hiddenView, onHide }: { m: Message; onOpen: () => 
         {sub && <span style={{ color: '#8A847C' }}> — {sub}</span>}
       </span>
       {(m.status === 'echec' || m.status === 'brouillon') && <span style={statusStyle(m.status)}>{STATUS[m.status].label}</span>}
-      {m.channel === 'note' && <span style={{ fontSize: '10px', fontWeight: 600, background: '#EFEDF6', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>Note</span>}
+      {m.channel === 'note' && <span style={{ fontSize: '10px', fontWeight: 600, background: '#EFEDF6', color: '#4B3F7A', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>Note</span>}
       {/* Réponse SMS d'un candidat : on y répond depuis sa fiche (onglet Fil). */}
       {m.channel === 'sms' && <span title={m.prospect ? 'Réponse par SMS — répondez depuis sa fiche, onglet Fil' : 'SMS d’un numéro qui ne correspond à aucune fiche'} style={{ fontSize: '10px', fontWeight: 600, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 5, padding: '2px 8px', whiteSpace: 'nowrap' }}>💬 SMS</span>}
       <span className="crm-rowact" onClick={(e) => { e.stopPropagation(); onHide(!hiddenView) }} title={hiddenView ? 'Réafficher' : 'Masquer'}
@@ -483,7 +483,7 @@ function MailOpen({ m, hiddenView, onBack, onReply, onResend, onHide, onTagFolde
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', borderBottom: '1px solid rgba(35,34,32,.08)', flexWrap: 'wrap' }}>
-        <button onClick={onBack} aria-label="Retour à la liste" style={{ ...btn(), padding: '6px 12px', borderRadius: 999 }}>←</button>
+        <button onClick={onBack} aria-label="Retour à la liste" style={{ ...btn(), padding: '6px 12px', borderRadius: 6 }}>←</button>
         <span style={{ flex: 1 }} />
         {m.channel === 'email' && out && (m.status === 'echec' || m.status === 'brouillon') && (
           <button style={{ ...btn(), padding: '6px 12px' }} disabled={busy} onClick={resend}>{busy ? '…' : m.status === 'echec' ? '↻ Réessayer' : '➤ Envoyer'}</button>
@@ -515,12 +515,12 @@ function MailOpen({ m, hiddenView, onBack, onReply, onResend, onHide, onTagFolde
         {m.error && <div style={{ fontSize: '12px', color: '#9B2C2C', marginTop: 12, background: '#FBF1F1', border: '1px solid rgba(155,44,44,.18)', borderRadius: 10, padding: '9px 12px' }}>⚠ {m.error}</div>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 16, alignItems: 'center', borderTop: '1px solid rgba(35,34,32,.07)', paddingTop: 13 }}>
           {tags.map((t) => (
-            <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 999, padding: '2px 8px' }}>
+            <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 6, padding: '2px 8px' }}>
               <span onClick={() => onTagFolder(t)} title="Ouvrir le dossier de cette étiquette" style={{ cursor: 'pointer' }}>{t}</span>
               <button onClick={() => void upd(tags.filter((x) => x !== t))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8478A6', fontSize: '12px', lineHeight: 1, padding: 0 }}>×</button>
             </span>
           ))}
-          <button onClick={addTag} style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#8A847C', borderRadius: 999, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
+          <button onClick={addTag} style={{ border: '1px dashed rgba(35,34,32,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#8A847C', borderRadius: 6, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
         </div>
       </div>
     </div>

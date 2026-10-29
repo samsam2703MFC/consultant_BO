@@ -50,13 +50,13 @@ const titre: React.CSSProperties = { fontSize: '15.5px', fontWeight: 600, color:
 const sousTitre: React.CSSProperties = { fontSize: '12.5px', color: '#8A847C', margin: '3px 0 0', lineHeight: 1.55 }
 const groupe: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#8A847C', fontWeight: 700 }
 const btn: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }
 const mini: React.CSSProperties = { border: 'none', background: '#F1ECE4', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', color: '#5C5950' }
 const sel: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, flex: '0 0 auto', padding: '6px 8px', fontSize: '12.5px' }
 /** Pastille de largeur fixe : toujours rendue, même vide, pour que les
  *  colonnes restent alignées d'une ligne à l'autre (règle d'interface). */
-const pill = (w: number, bg: string, fg: string): React.CSSProperties => ({ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: bg, color: fg, borderRadius: 999, padding: '3px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+const pill = (w: number, bg: string, fg: string): React.CSSProperties => ({ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: bg, color: fg, borderRadius: 6, padding: '3px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 const vide = (w: number): React.CSSProperties => ({ flex: '0 0 auto', width: w, textAlign: 'center', color: '#CFC8BC', fontSize: '12px' })
 
 /** Statut d'un lead au journal (table fl_meta_leads de l'API franchise). */
@@ -1007,9 +1007,9 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
           ] as const).filter(([k, , n]) => k !== 'attente' || n > 0 || filtre === 'attente').map(([k, lbl, n, aide]) => (
             <button key={k} onClick={() => setFiltre(k)} title={aide}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(35,34,32,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5C5950', borderRadius: 999, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'rgba(35,34,32,.16)'), background: filtre === k ? ACCENT : '#fff', color: filtre === k ? '#fff' : '#5C5950', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
-              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 999, padding: '1px 7px' }}>{n}</span>
+              <span style={{ fontSize: '11px', fontWeight: 700, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F1ECE4', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#8A847C', borderRadius: 6, padding: '1px 7px' }}>{n}</span>
             </button>
           ))}
         </div>

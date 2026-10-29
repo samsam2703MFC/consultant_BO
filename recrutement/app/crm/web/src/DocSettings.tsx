@@ -11,11 +11,11 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5950', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#232220', background: '#F9F8F5', border: '1px solid rgba(35,34,32,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 999, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const mini: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.15)', color: '#5C5950', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn = (): React.CSSProperties => ({ background: '#fff', border: '1px solid rgba(35,34,32,.14)', color: '#5C5950', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const mini: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.15)', color: '#5C5950', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(35,34,32,.1)', borderRadius: 16, boxShadow: '0 1px 2px rgba(28,59,46,.04)' }
-const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 999, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
+const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 6, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
 
 /** Liens d'étape effectifs d'un modèle (retombe sur l'ancien champ 1-étape). */
 export const tplStageLinks = (t: Partial<DocTemplate>): TplStageLink[] =>

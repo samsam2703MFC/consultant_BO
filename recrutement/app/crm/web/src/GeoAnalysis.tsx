@@ -253,7 +253,7 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
             {provList.map(([p, n]) => (
               <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '4px 0' }}>
                 <span style={{ flex: '0 0 150px', fontSize: '12px', color: p === province ? ACCENT : '#5C5950', fontWeight: p === province ? 700 : 400 }}>{p}</span>
-                <div style={{ flex: 1, height: 8, borderRadius: 999, background: '#F1ECE4', overflow: 'hidden' }}>
+                <div style={{ flex: 1, height: 8, borderRadius: 6, background: '#F1ECE4', overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: (n / Math.max(1, provList[0][1]) * 100) + '%', background: p === province ? ACCENT : '#C9C3B8' }} />
                 </div>
                 <span style={{ flex: '0 0 26px', textAlign: 'right', fontSize: '12px', fontWeight: 600 }}>{n}</span>
@@ -435,7 +435,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
               <h3 style={{ ...h3, margin: 0 }}>Candidats ({sorted.length})</h3>
             </button>
             <button onClick={exportCsv} disabled={sorted.length === 0}
-              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 999, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#3A3833', borderRadius: 6, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               ⬇ Exporter CSV
             </button>
           </div>
@@ -446,7 +446,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
                 <tbody>
                   {sorted.map((c, i) => (
                     <tr key={i}>
-                      <td style={{ ...td, fontWeight: 600 }}>{c.name}{!c.geocoded && <span title="Adresse non géocodable — absent de la carte" style={{ marginLeft: 6, fontSize: '10px', fontWeight: 700, color: '#a97f10', background: '#FDF3DC', borderRadius: 999, padding: '1px 7px' }}>hors carte</span>}</td>
+                      <td style={{ ...td, fontWeight: 600 }}>{c.name}{!c.geocoded && <span title="Adresse non géocodable — absent de la carte" style={{ marginLeft: 6, fontSize: '10px', fontWeight: 700, color: '#a97f10', background: '#FDF3DC', borderRadius: 6, padding: '1px 7px' }}>hors carte</span>}</td>
                       <td style={td}>{(() => {
                         const st = c.storeId != null ? data.stores.find((x) => x.id === c.storeId) : undefined
                         const pair = (c.storeId != null ? storeColorMap(data.stores).get(c.storeId) : undefined) ?? UNLINKED
@@ -477,7 +477,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
 function StageBadge({ idx, total }: { idx?: number; total: number }) {
   if (idx == null || total <= 0) return <span style={{ color: '#B8B2A8' }}>—</span>
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 700, background: '#F1ECE4', color: '#5C5950', borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 700, background: '#F1ECE4', color: '#5C5950', borderRadius: 6, padding: '2px 9px', whiteSpace: 'nowrap' }}>
       {Math.min(idx + 1, total)}<span style={{ fontWeight: 400, color: '#8A847C' }}>/{total}</span>
     </span>
   )
@@ -488,7 +488,7 @@ function ModulesBadge({ m }: { m?: { done: number; total: number } | null }) {
   const ok = m.done >= m.total
   return (
     <span title={`${m.done}/${m.total} micro-module${m.total > 1 ? 's' : ''} rempli${m.done > 1 ? 's' : ''}`}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11px', fontWeight: 700, borderRadius: 999, padding: '2px 9px', whiteSpace: 'nowrap', background: ok ? '#E7F2EA' : '#FBEEEF', color: ok ? GREEN : RUBY, border: '1px solid ' + (ok ? 'rgba(26,102,41,.25)' : 'rgba(155,44,44,.25)') }}>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11px', fontWeight: 700, borderRadius: 6, padding: '2px 9px', whiteSpace: 'nowrap', background: ok ? '#E7F2EA' : '#FBEEEF', color: ok ? GREEN : RUBY, border: '1px solid ' + (ok ? 'rgba(26,102,41,.25)' : 'rgba(155,44,44,.25)') }}>
       {ok ? '✓ oui' : '✗ non'}<span style={{ fontWeight: 500, opacity: .75 }}>{m.done}/{m.total}</span>
     </span>
   )
@@ -517,7 +517,7 @@ function HBars({ data, color }: { data: { label: string; value: number }[]; colo
       {data.map((d, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ flex: '0 0 130px', fontSize: '12px', color: '#5C5950', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
-          <div style={{ flex: 1, height: 9, borderRadius: 999, background: '#F1ECE4', overflow: 'hidden' }}>
+          <div style={{ flex: 1, height: 9, borderRadius: 6, background: '#F1ECE4', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: (d.value / max * 100) + '%', background: color, transition: 'width .35s ease' }} />
           </div>
           <span style={{ flex: '0 0 30px', textAlign: 'right', fontSize: '12px', fontWeight: 600, color: '#232220' }}>{d.value}</span>

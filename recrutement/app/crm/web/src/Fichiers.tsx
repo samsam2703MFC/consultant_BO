@@ -171,9 +171,9 @@ export default function Fichiers(p: {
 
   const bouton = (plein: boolean): React.CSSProperties => ({
     border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? ACCENT : '#fff', color: plein ? '#fff' : '#3A3833',
-    borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
+    borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
-  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 999, width: 30, height: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', cursor: 'pointer', textDecoration: 'none', color: '#3A3833', flex: '0 0 auto' }
+  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 6, width: 30, height: 26, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', cursor: 'pointer', textDecoration: 'none', color: '#3A3833', flex: '0 0 auto' }
   const bandeau = (fond: string, bord: string, fg: string): React.CSSProperties => ({ background: fond, border: `1px solid ${bord}`, color: fg, borderRadius: 12, padding: '10px 14px', fontSize: '12.5px', lineHeight: 1.55, marginBottom: 12 })
 
   const entreeProjet = (id: number, label: string, sous?: string) => {

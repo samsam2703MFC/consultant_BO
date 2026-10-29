@@ -757,7 +757,7 @@ function EnvoiNl(p: {
 
           {etat && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ height: 6, background: '#F1ECE4', borderRadius: 999, overflow: 'hidden' }}>
+              <div style={{ height: 6, background: '#F1ECE4', borderRadius: 6, overflow: 'hidden' }}>
                 <div style={{ width: `${Math.round((etat.fait / etat.total) * 100)}%`, height: '100%', background: ACCENT, transition: 'width .3s' }} />
               </div>
               <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>Envoi… {etat.fait} / {etat.total}</div>

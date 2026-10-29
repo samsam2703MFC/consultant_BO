@@ -113,9 +113,9 @@ export function StageResendModal({
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-            <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={onClose} style={{ border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
             <button onClick={() => onSend(choisis, avecForm)} disabled={choisis.length === 0}
-              style={{ border: 'none', background: choisis.length ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 999, padding: '10px 20px', fontSize: '12.5px', fontWeight: 600, cursor: choisis.length ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: choisis.length ? ACCENT : '#C7C1B6', color: '#fff', borderRadius: 9, padding: '10px 20px', fontSize: '12.5px', fontWeight: 600, cursor: choisis.length ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               Envoyer{choisis.length > 1 ? ` (${choisis.length} canaux)` : ''}
             </button>
           </div>

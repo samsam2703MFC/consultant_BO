@@ -141,7 +141,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid rgba(35,34,32,.08)' }}>
           <span style={{ color: '#B8B2A8', flex: '0 0 auto' }}>🔍</span>
           {picked && (
-            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 999, padding: '4px 11px', fontSize: '12.5px', fontWeight: 600 }}>
+            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 6, padding: '4px 11px', fontSize: '12.5px', fontWeight: 600 }}>
               {picked}
               <button onClick={() => { setPicked(null); inRef.current?.focus() }} aria-label="Retirer le candidat"
                 style={{ border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>✕</button>

@@ -21,7 +21,7 @@ const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] =
 ]
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUSES.find((x) => x.value === s)
-  return { display: 'inline-flex', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#EFEAE1', color: o?.fg ?? '#5C5950', whiteSpace: 'nowrap' }
 }
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
@@ -36,7 +36,7 @@ const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', mi
 
 /** Pastille du type de rendez-vous — reprise dans l'agenda, la fiche et l'historique. */
 export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
-  display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 999, padding: '3px 9px',
+  display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 6, padding: '3px 9px',
   fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap',
   background: t === 'visio' ? '#EFEDF6' : t === 'telephone' ? '#F7EFE6' : '#E7F2EA',
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
@@ -263,7 +263,7 @@ function Repli({ titre, ouvert, onToggle, children }: { titre: string; ouvert: b
   return (
     <div style={{ marginBottom: 18 }}>
       <button onClick={onToggle} aria-expanded={ouvert}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid rgba(35,34,32,.14)', background: '#fff', color: '#5C5950', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
         <span style={{ transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .2s', display: 'inline-block' }}>▸</span>{titre}
       </button>
       {ouvert && <div style={{ marginTop: 12 }}>{children}</div>}
@@ -360,7 +360,7 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
       <div className="crm-rdv-lieu" style={{ flex: '0 0 auto', width: 152, textAlign: 'right', paddingRight: 4 }}>
         {zone
           ? <span title={`Emplacement visé par le candidat : ${zone}`}
-              style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5950', border: '1px solid rgba(35,34,32,.08)', borderRadius: 999, padding: '3px 10px', fontSize: '11.5px', fontWeight: 600 }}>{zone}</span>
+              style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5950', border: '1px solid rgba(35,34,32,.08)', borderRadius: 6, padding: '3px 10px', fontSize: '11.5px', fontWeight: 600 }}>{zone}</span>
           : <span title="Aucun emplacement choisi sur la fiche du candidat" style={{ fontSize: '11.5px', color: '#D2CCC2' }}>—</span>}
       </div>
       <div className="crm-rdv-act" style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
@@ -424,9 +424,9 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
 
 function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { v: T; label: string }[] }) {
   return (
-    <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, gap: 2 }}>
+    <div style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 6, padding: 3, gap: 2 }}>
       {options.map((o) => (
-        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, borderRadius: 999, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#232220' : '#8A847C', boxShadow: value === o.v ? '0 1px 2px rgba(28,59,46,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
+        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, borderRadius: 6, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#232220' : '#8A847C', boxShadow: value === o.v ? '0 1px 2px rgba(28,59,46,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
       ))}
     </div>
   )

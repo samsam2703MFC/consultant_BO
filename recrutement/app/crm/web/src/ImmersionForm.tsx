@@ -220,8 +220,8 @@ export function ImmersionForm({ token }: { token: string }) {
           </div>
           {lect && (
             <div style={{ flex: 1, minWidth: 200, maxWidth: 360 }}>
-              <div style={{ height: 8, borderRadius: 999, background: '#EFECE6', overflow: 'hidden' }}>
-                <i style={{ display: 'block', height: '100%', borderRadius: 999, width: `${((total ?? 0) / 50) * 100}%`, background: lect.c }} />
+              <div style={{ height: 8, borderRadius: 6, background: '#EFECE6', overflow: 'hidden' }}>
+                <i style={{ display: 'block', height: '100%', borderRadius: 6, width: `${((total ?? 0) / 50) * 100}%`, background: lect.c }} />
               </div>
               <div style={{ fontSize: '11.5px', color: lect.c, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{lect.t}</div>
             </div>
@@ -285,7 +285,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
       <button type="button" onClick={envoyer} disabled={envoi}
         style={{
-          width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 999,
+          width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 9,
           padding: '15px', fontSize: '15px', fontWeight: 700, cursor: envoi ? 'default' : 'pointer',
           fontFamily: FONT, opacity: envoi ? 0.6 : 1,
         }}>{envoi ? 'Enregistrement…' : "Enregistrer l'évaluation"}</button>

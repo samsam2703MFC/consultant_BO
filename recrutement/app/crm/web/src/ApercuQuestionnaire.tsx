@@ -115,7 +115,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
 
   const sections = form.fields.filter((f) => f.ftype === 'section').length
   let sec = 0
-  const pill = (txt: React.ReactNode, k?: string | number) => <span key={k} style={{ display: 'inline-block', border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 999, padding: '6px 12px', fontSize: '12px', color: INK }}>{txt}</span>
+  const pill = (txt: React.ReactNode, k?: string | number) => <span key={k} style={{ display: 'inline-block', border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 6, padding: '6px 12px', fontSize: '12px', color: INK }}>{txt}</span>
   const boite = (h = 34, txt?: React.ReactNode) => <div style={{ height: h, border: '1px solid rgba(35,34,32,.16)', background: '#fff', borderRadius: 9, boxSizing: 'border-box', padding: '8px 11px', fontSize: '12px', color: '#B8B2A8' }}>{txt}</div>
   const champ = (f: FormField) => {
     switch (f.ftype) {
@@ -160,7 +160,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
       {lang !== 'fr' && manquants.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
           <button type="button" onClick={() => void traduireManquants()} disabled={busy}
-            style={{ border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 999, padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+            style={{ border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 6, padding: '4px 12px', fontSize: '11.5px', fontWeight: 700, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' }}>
             {busy ? 'Traduction…' : manquants.length > 1 ? `✨ Traduire les ${manquants.length}` : '✨ Le traduire'}
           </button>
           {msg && <span style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.4 }}>{msg}</span>}
@@ -195,7 +195,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
               </div>
             )
           })}
-          <div style={{ background: RUBY, color: '#fff', borderRadius: 999, padding: 10, textAlign: 'center', fontSize: '12.5px', fontWeight: 600, marginTop: 6 }}>{T.send}</div>
+          <div style={{ background: RUBY, color: '#fff', borderRadius: 6, padding: 10, textAlign: 'center', fontSize: '12.5px', fontWeight: 600, marginTop: 6 }}>{T.send}</div>
           <div style={{ fontSize: '10.5px', color: '#B8B2A8', textAlign: 'center', marginTop: 8, lineHeight: 1.5 }}>{T.privacy}<br />{T.personal}</div>
         </div>
       </div>

@@ -105,7 +105,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
   const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(35,34,32,.16)', borderRadius: 10, padding: '9px 12px', fontSize: '13px', fontFamily: 'inherit', color: '#232220', background: '#fff' }
   const h = (t: string) => <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 700, margin: '16px 0 6px' }}>{t}</div>
   const pill = (on: boolean, txt: string, bg: string, fg: string, onClick: () => void, title: string) => (
-    <button type="button" onClick={onClick} title={title} style={{ border: '1px solid ' + (on ? 'transparent' : 'rgba(35,34,32,.14)'), background: on ? bg : '#fff', color: on ? fg : '#B8B2A8', borderRadius: 999, padding: '3px 10px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{txt}</button>
+    <button type="button" onClick={onClick} title={title} style={{ border: '1px solid ' + (on ? 'transparent' : 'rgba(35,34,32,.14)'), background: on ? bg : '#fff', color: on ? fg : '#B8B2A8', borderRadius: 6, padding: '3px 10px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{txt}</button>
   )
 
   return (
@@ -180,8 +180,8 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 24px', borderTop: '1px solid #EFEAE2', background: '#FCFBF8', borderRadius: '0 0 18px 18px' }}>
           <span style={{ flex: 1, fontSize: '11.5px', color: '#8A847C' }}>1 emplacement fermé · {aCloturer.length} dossier{aCloturer.length > 1 ? 's' : ''} arrêté{aCloturer.length > 1 ? 's' : ''} · {aPrevenir.length} e-mail{aPrevenir.length > 1 ? 's' : ''}</span>
-          <button onClick={onClose} disabled={busy} style={{ border: '1px solid rgba(35,34,32,.18)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-          <button onClick={() => void retenir()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'En cours…' : `★ Retenir ${candidat.name}`}</button>
+          <button onClick={onClose} disabled={busy} style={{ border: '1px solid rgba(35,34,32,.18)', background: '#fff', color: '#5C5950', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={() => void retenir()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'En cours…' : `★ Retenir ${candidat.name}`}</button>
         </div>
       </div>
     </div>

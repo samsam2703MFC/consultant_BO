@@ -133,7 +133,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
           return (
             <div key={k} title={`${b.ph.name} · étapes ${b.debut + 1} à ${Math.min(b.fin, N - 1) + 1}`}
               style={{
-                position: 'relative', flex: n, minWidth: 0, borderRadius: 999, height: nomme ? 17 : 6,
+                position: 'relative', flex: n, minWidth: 0, borderRadius: 6, height: nomme ? 17 : 6,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 overflow: 'hidden', whiteSpace: 'nowrap',
               }}>
@@ -142,7 +142,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
                   nom de la phase avec le fond : « CONTRAT » devenait un
                   fantôme blanc sur abricot pâle. */}
               <span style={{
-                position: 'absolute', inset: 0, borderRadius: 999, background: b.ph.color,
+                position: 'absolute', inset: 0, borderRadius: 6, background: b.ph.color,
                 // La phase où l'on se trouve est pleine, les autres s'effacent :
                 // sur une liste de vingt lignes, c'est ce contraste qui donne
                 // la position d'un coup d'œil, pas la couleur elle-même.

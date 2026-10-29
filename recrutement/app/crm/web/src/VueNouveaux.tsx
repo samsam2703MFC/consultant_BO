@@ -33,7 +33,7 @@ export function VueNouveaux(p: {
   const envoyer = de('envoyer'), revenus = de('revenu'), sansAdresse = de('adresse')
   const silence = envoyer.filter((d) => importeEnSilence(d.c)).length
   const carte = (bord: string): React.CSSProperties => ({ background: '#fff', border: `1px solid ${bord}`, borderRadius: 14, padding: '13px 15px' })
-  const bouton = (plein: boolean, col = ACCENT): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${col}`, background: plein ? col : '#fff', color: plein ? '#fff' : col, borderRadius: 999, padding: '6px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
+  const bouton = (plein: boolean, col = ACCENT): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${col}`, background: plein ? col : '#fff', color: plein ? '#fff' : col, borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
   // Une ligne par dossier : le nom, ce qu'il faut savoir pour le geste, « Ouvrir » (colonnes fixes).
   const lignes = (l: DossierNouveau[], info: (c: Candidate) => string) => (
     <div style={{ margin: '8px 0 10px' }}>
@@ -44,7 +44,7 @@ export function VueNouveaux(p: {
             <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={info(d.c)}>{info(d.c) || ' '}</span>
           </span>
           <span style={{ flex: '0 0 auto', width: 26, textAlign: 'center' }}>{d.c.lang && d.c.lang !== 'fr' && <span style={{ fontSize: '9.5px', fontWeight: 800, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 4, padding: '1px 4px' }}>{d.c.lang.toUpperCase()}</span>}</span>
-          <button type="button" onClick={() => p.onOuvrir(d.idx)} style={{ flex: '0 0 auto', width: 64, border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 999, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>Ouvrir</button>
+          <button type="button" onClick={() => p.onOuvrir(d.idx)} style={{ flex: '0 0 auto', width: 64, border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', color: '#232220' }}>Ouvrir</button>
         </div>
       ))}
       {l.length > MAX && <div style={{ fontSize: '12px', color: MUT, paddingTop: 4 }}>+ {l.length - MAX} autres</div>}

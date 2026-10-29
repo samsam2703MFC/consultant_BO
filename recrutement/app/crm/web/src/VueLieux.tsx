@@ -191,7 +191,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
             <div key={k} style={{ ...ligne, borderTop: k ? ligne.borderTop : 'none' }}>
               <span style={{ width: 18, flex: '0 0 auto', fontWeight: 800, color: g.urgent ? ROUGE : MUT }}>{k + 1}</span>
               <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>{g.texte}</span>
-              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
+              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
             </div>
           ))}
           {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres</div>}
@@ -242,6 +242,6 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
 }
 
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const bouton: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
-const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 800, background: '#9B2C2C', color: '#fff', borderRadius: 999, padding: '1px 5px', boxSizing: 'border-box' }
+const bouton: React.CSSProperties = { border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#5C5950', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
+const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 800, background: '#9B2C2C', color: '#fff', borderRadius: 6, padding: '1px 5px', boxSizing: 'border-box' }
 export type { MotifATraiter }

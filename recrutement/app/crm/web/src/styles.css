@@ -379,7 +379,7 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-it:hover { background: rgba(255,255,255,.07); color: #fff; }
 .crm-nav-on, .crm-nav-on:hover { background: #8D1D2C; color: #fff; }
 .crm-nav-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.crm-nav-badge { flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #C2414F; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.crm-nav-badge { flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 5px; background: #C2414F; color: #fff; font-size: 10.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .crm-nav-on .crm-nav-badge { background: #fff; color: #8D1D2C; }
 .crm-nav-sep { flex: 1 1 auto; min-height: 14px; }
 .crm-nav-pied { display: flex; align-items: center; gap: 9px; border-top: 1px solid rgba(255,255,255,.1); padding: 10px 6px 0; margin-top: 8px; }
@@ -542,7 +542,7 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ong-ic { position: relative; display: inline-flex; }
   .crm-ong-ic svg { width: 22px; height: 22px; }
   .crm-ong-lbl { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .crm-ong-badge { position: absolute; top: -5px; left: 14px; min-width: 17px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #C2414F; color: #fff; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+  .crm-ong-badge { position: absolute; top: -5px; left: 14px; min-width: 17px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 5px; background: #C2414F; color: #fff; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
   .crm-ong-or .crm-ong-badge { background: #D9A441; color: #1F1D1B; }
   .crm-plus { display: block; position: fixed; inset: 0; z-index: 160; background: rgba(28,26,24,.32); }
   .crm-plus-feuille { position: absolute; left: 0; right: 0; bottom: calc(60px + env(safe-area-inset-bottom)); background: #fff; border-radius: 16px 16px 0 0; padding: 14px 12px 10px; box-shadow: 0 -10px 30px rgba(28,26,24,.16); animation: crmUp .18s ease; max-height: calc(100vh - 140px); overflow-y: auto; }

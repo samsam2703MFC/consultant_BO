@@ -21,7 +21,7 @@ const inp: React.CSSProperties = { fontFamily: FONT, fontSize: '12px', fontWeigh
 const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'left', padding: '0 6px 7px 0', borderBottom: '1px solid #EFEAE2', whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '5px 6px 5px 0', borderBottom: '1px solid #F5F1EA', verticalAlign: 'middle', fontSize: '12.5px' }
 const ico: React.CSSProperties = { border: 'none', background: 'none', color: '#B8B2A8', cursor: 'pointer', fontSize: '12px', padding: '2px 4px', fontFamily: FONT }
-const pill: React.CSSProperties = { border: '1px solid rgba(35,34,32,.18)', background: '#fff', color: '#5C5950', borderRadius: 999, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { border: '1px solid rgba(35,34,32,.18)', background: '#fff', color: '#5C5950', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
 
 const cle = (prefix: string) => prefix + Math.random().toString(36).slice(2, 8)
 const clone = (p: ImplPnl): ImplPnl => JSON.parse(JSON.stringify(p))
@@ -173,8 +173,8 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
         <button style={pill} onClick={() => set((xs) => { xs.push({ kind: 'soustotal', key: cle('s_'), libelle: 'Sous-total', a: 'ca', b: 'all' }) })}>+ sous-total (formule)</button>
         <span style={{ flex: 1 }} />
         {msg && <span style={{ fontSize: '12px', color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 999, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
-        <button onClick={() => void save()} disabled={busy || !dirty} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer', opacity: busy || !dirty ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 6, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
+        <button onClick={() => void save()} disabled={busy || !dirty} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 20px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer', opacity: busy || !dirty ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       </div>
     </div>
   )

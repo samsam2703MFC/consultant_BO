@@ -81,7 +81,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   const manquants = lignes ? lignes.filter((l, k) => textes[k].fr.trim() && l.origine === 'aucune').length : 0
   const pastille = (o: LigneTraduction['origine']) => {
     const m = { manuel: ['✓ relue', '#E7F2EA', '#1A6629'], ia: ['automatique', '#EEF3FA', BLEU], aucune: ['pas encore traduite', '#FBF6EC', '#8A6215'] }[o]
-    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: m[1], color: m[2], borderRadius: 999, padding: '3px 8px' }}>{m[0]}</span>
+    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 700, background: m[1], color: m[2], borderRadius: 6, padding: '3px 8px' }}>{m[0]}</span>
   }
 
   return (
@@ -95,17 +95,17 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
       {ouvert && (
         <div style={{ padding: '0 14px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-            <div role="tablist" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3 }}>
+            <div role="tablist" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 6, padding: 3 }}>
               {(['nl', 'en'] as const).map((l) => (
                 <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
-                  style={{ border: 'none', borderRadius: 999, padding: '5px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#232220' : '#8A847C' }}>
+                  style={{ border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#232220' : '#8A847C' }}>
                   {l === 'nl' ? 'NL · Néerlandais' : 'EN · Anglais'}
                 </button>
               ))}
             </div>
             {manquants > 0 && (
               <button type="button" onClick={() => void generer('tout')} disabled={busy !== null}
-                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 700, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 6, padding: '6px 14px', fontSize: '12px', fontWeight: 700, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 ✨ {busy === 'tout' ? 'Traduction…' : `Traduire les ${manquants} texte${manquants > 1 ? 's' : ''} manquant${manquants > 1 ? 's' : ''}`}
               </button>
             )}
@@ -159,5 +159,5 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
 
 const btn = (c: string, plein: boolean): React.CSSProperties => ({
   border: plein ? 'none' : '1px solid rgba(35,34,32,.16)', background: plein ? c : '#fff', color: plein ? '#fff' : c,
-  borderRadius: 999, padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
+  borderRadius: 6, padding: '5px 12px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
 })

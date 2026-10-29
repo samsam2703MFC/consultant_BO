@@ -20,7 +20,7 @@ const input: React.CSSProperties = {
   borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: FONT, color: '#232220',
 }
 const btn: React.CSSProperties = {
-  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 999,
+  border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 9,
   padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px' }

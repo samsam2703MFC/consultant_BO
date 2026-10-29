@@ -231,7 +231,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
                 </div>
                 {c.level !== 'ok' && (
                   <button onClick={() => onGo(c.tab)}
-                    style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 999, padding: '5px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: '1px solid rgba(35,34,32,.16)', background: '#fff', color: '#232220', borderRadius: 6, padding: '5px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                     Régler
                   </button>
                 )}

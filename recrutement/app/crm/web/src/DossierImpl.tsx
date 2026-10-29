@@ -154,10 +154,10 @@ export function ChoixLangueDossier({ lang, onChange }: { lang: Lang; onChange: (
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flex: '0 0 auto' }}>
       <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 500, whiteSpace: 'nowrap' }}>Dossiers en</span>
-      <span role="radiogroup" aria-label="Langue des dossiers" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 999, padding: 3, gap: 2 }}>
+      <span role="radiogroup" aria-label="Langue des dossiers" style={{ display: 'inline-flex', background: '#F1ECE4', borderRadius: 6, padding: 3, gap: 2 }}>
         {LANGS.map((l) => (
           <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={`Ouvrir les dossiers en ${l.nom.toLowerCase()}`} onClick={() => onChange(l.v)}
-            style={{ width: 38, border: 'none', borderRadius: 999, padding: '5px 0', fontSize: '11.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? ACCENT : 'transparent', color: lang === l.v ? '#fff' : '#5C5950' }}>
+            style={{ width: 38, border: 'none', borderRadius: 6, padding: '5px 0', fontSize: '11.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? ACCENT : 'transparent', color: lang === l.v ? '#fff' : '#5C5950' }}>
             {l.court}
           </button>
         ))}
@@ -399,19 +399,19 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
         </span>
         {/* Langue du document : le dossier part chez un banquier ou un bailleur
             flamand, ou chez un investisseur anglophone. */}
-        <span role="radiogroup" aria-label="Langue du dossier" style={{ marginLeft: 'auto', display: 'inline-flex', background: 'rgba(255,255,255,.12)', borderRadius: 999, padding: 3, gap: 2 }}>
+        <span role="radiogroup" aria-label="Langue du dossier" style={{ marginLeft: 'auto', display: 'inline-flex', background: 'rgba(255,255,255,.12)', borderRadius: 6, padding: 3, gap: 2 }}>
           {LANGS.map((l) => (
             <button key={l.v} type="button" role="radio" aria-checked={lang === l.v} title={l.nom} onClick={() => { setRelire(false); setLang(l.v); onLang?.(l.v) }}
-              style={{ border: 'none', borderRadius: 999, padding: '6px 12px', fontSize: '12px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? '#fff' : 'transparent', color: lang === l.v ? ACCENT : '#fff' }}>
+              style={{ border: 'none', borderRadius: 6, padding: '6px 12px', fontSize: '12px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', background: lang === l.v ? '#fff' : 'transparent', color: lang === l.v ? ACCENT : '#fff' }}>
               {l.court}
             </button>
           ))}
         </span>
-        <button onClick={enregistrer} disabled={imprime || !ax.pret || !traductionPrete} title={!ax.pret ? 'Les annexes se préparent — un instant' : !traductionPrete ? 'La traduction se prépare — un instant' : 'Destination : « Enregistrer au format PDF » (ou « Microsoft Print to PDF »)'} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 999, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime || !traductionPrete ? 0.6 : 1 }}>
+        <button onClick={enregistrer} disabled={imprime || !ax.pret || !traductionPrete} title={!ax.pret ? 'Les annexes se préparent — un instant' : !traductionPrete ? 'La traduction se prépare — un instant' : 'Destination : « Enregistrer au format PDF » (ou « Microsoft Print to PDF »)'} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#fff', color: ACCENT, border: 'none', borderRadius: 9, padding: '9px 20px', fontSize: '12.5px', fontWeight: 700, fontFamily: FONT, cursor: 'pointer', opacity: imprime || !traductionPrete ? 0.6 : 1 }}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
           {imprime ? 'Préparation…' : !traductionPrete ? 'Traduction…' : ax.pret ? 'Enregistrer en PDF' : 'Annexes en préparation…'}
         </button>
-        <button onClick={onClose} style={{ background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 999, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Fermer</button>
+        <button onClick={onClose} style={{ background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Fermer</button>
       </div>
       {lang !== 'fr' && (
         <div className="dos-tr">
@@ -425,7 +425,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
           </span>
           {aTraduire.length > 0 && etatTrad?.fini && (
             <button onClick={() => { if (relire) setRelance((x) => x + 1); setRelire((x) => !x) }}
-              style={{ flex: '0 0 auto', background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 999, padding: '6px 14px', fontSize: '12px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>
+              style={{ flex: '0 0 auto', background: 'none', border: '1px solid rgba(255,255,255,.35)', color: '#fff', borderRadius: 6, padding: '6px 14px', fontSize: '12px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>
               {relire ? 'Fermer et appliquer' : '🌐 Relire les traductions'}
             </button>
           )}
@@ -495,7 +495,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
           )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', border: `1px solid ${RULE}`, borderRight: 'none', borderBottom: 'none', margin: '22px 0 18px' }}>
-            {kpi(t('Statut'), statut ? <span style={{ display: 'inline-block', background: '#F1ECE4', color: statut === 'ouvert' ? '#1A6629' : INK, borderRadius: 999, padding: '3px 13px', fontSize: '14px' }}>{opt(statut)}</span> : <Vide />, statut === 'prospect' ? t('Aucun bail signé à ce jour.') : t('Statut du dossier d’implantation.'))}
+            {kpi(t('Statut'), statut ? <span style={{ display: 'inline-block', background: '#F1ECE4', color: statut === 'ouvert' ? '#1A6629' : INK, borderRadius: 6, padding: '3px 13px', fontSize: '14px' }}>{opt(statut)}</span> : <Vide />, statut === 'prospect' ? t('Aucun bail signé à ce jour.') : t('Statut du dossier d’implantation.'))}
             {kpi(t('Surface'), c.surface > 0 ? <>{nf(c.surface)} m²</> : <Vide />, t('Concept : 120 à 200 m² hors modules.'))}
             {kpi(t('CA plan'), c.caM > 0 ? <>{fmtE(c.caM)}<span style={{ fontSize: '11px', fontWeight: 500, color: MUTED }}> {t('/ mois')}</span></> : <Vide />, caA > 0 ? fmtE(caA) + ' ' + t('/ an') : t('Plan de CA non renseigné.'))}
             {kpi(t('Budget reconstitué'), c.budget > 0 ? fmtE(c.budget) : <Vide />, t('Somme des postes du dossier.'))}
