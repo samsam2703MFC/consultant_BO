@@ -2920,6 +2920,32 @@ function crm_meta_connexion_2026_10(): void
     $pt = trim((string) setting('meta_page_token'));
     if ($pt !== '' && setting('meta_connecte_le') !== null) meta_connexion_put('page_token', $pt, true);
 }
+/**
+ * La connexion Meta de Social & Ads (sa table `social_parametre`, même base,
+ * valeurs en JSON) — lue, jamais écrite. Client, oct. 2026 : son application
+ * marchait quand celle du CRM était bloquée par Meta ; « Reprendre la
+ * connexion de Social & Ads » la copie ici. null = module absent ou connexion
+ * incomplète (application, clé secrète et jeton de l'utilisateur système exigés).
+ */
+function meta_social_connexion(): ?array
+{
+    try {
+        $v = [];
+        foreach (db()->query("SELECT cle, valeur FROM social_parametre WHERE cle IN ('meta_app_id', 'meta_app_secret', 'meta_system_token', 'meta_verify_token')") as $r) {
+            $d = json_decode((string) $r['valeur'], true);
+            $v[(string) $r['cle']] = trim(is_scalar($d) ? (string) $d : '');
+        }
+    } catch (Throwable $e) { return null; }
+    $c = ['appId' => preg_replace('/\D/', '', $v['meta_app_id'] ?? ''), 'appSecret' => $v['meta_app_secret'] ?? '', 'systemToken' => $v['meta_system_token'] ?? ''];
+    return in_array('', $c, true) ? null : $c;
+}
+/** La connexion gardée avant la reprise de celle de Social & Ads (« Revenir à l'application précédente »), ou null. */
+function meta_avant_social(): ?array
+{
+    $d = json_decode((string) setting('meta_avant_social'), true);
+    return is_array($d) && !empty($d['at']) ? $d : null;
+}
+
 /** Pour l'écran : ce que Social & Ads peut reprendre, et le dernier relais — jamais un secret. */
 function meta_connexion_etat(): array
 {
@@ -2936,6 +2962,9 @@ function meta_connexion_etat(): array
         'systemTokenExpire' => $exp ? (string) $exp['valeur'] : '',
         'relaisSocial' => $relais ? (string) $relais['valeur'] : '',
         'relaisDernier' => is_array($d) ? $d : null,
+        // Application de Social & Ads (son ID seulement) et celle gardée avant de la reprendre.
+        'socialAppId' => ($soc = meta_social_connexion()) ? $soc['appId'] : '',
+        'avant' => ($av = meta_avant_social()) ? ['appId' => (string) ($av['appId'] ?? ''), 'at' => (string) $av['at'], 'par' => (string) ($av['par'] ?? '')] : null,
     ];
 }
 /**
@@ -13673,6 +13702,45 @@ try {
     // appartient à CETTE application-là. Tout répondait ✓ (la Page se lit,
     // les formulaires aussi, l'abonnement « réussit »)… et c'est l'Explorer
     // qui était abonné : aucun webhook ne nous parvenait jamais.
+    // « ⇄ Reprendre la connexion de Social & Ads » : son application, sa clé
+    // secrète et le jeton de son utilisateur système deviennent ceux du CRM ;
+    // l'écran lance ensuite « Connecter et tester » (qui en tire le jeton de
+    // la Page, abonne la Page et l'adresse de rappel). La connexion d'avant
+    // est GARDÉE (meta_avant_social) : « Revenir à l'application précédente ».
+    // Même ouverture que le bloc Meta (tout compte connecté).
+    if ($method === 'POST' && $path === '/meta/reprendre-social') {
+        $soc = meta_social_connexion();
+        if ($soc === null) out(['ok' => false, 'error' => "Social & Ads n'a pas de connexion Meta complète (application, clé secrète, jeton de l'utilisateur système)."], 409);
+        $u = crm_current_user();
+        // Déjà sur l'application de Social & Ads (double clic) : on ne remplace
+        // pas la sauvegarde de l'ancienne par la nouvelle.
+        if ((string) setting('meta_app_id') !== $soc['appId']) {
+            setting_put('meta_avant_social', (string) json_encode(['appId' => (string) setting('meta_app_id'), 'appSecret' => (string) setting('meta_app_secret'),
+                'pageToken' => (string) setting('meta_page_token'), 'at' => date('Y-m-d H:i:s'), 'par' => (string) ($u['name'] ?? '')], JSON_UNESCAPED_UNICODE));
+        }
+        setting_put('meta_app_id', $soc['appId']);
+        setting_put('meta_app_secret', $soc['appSecret']);
+        setting_put('meta_page_token', $soc['systemToken']);
+        meta_connexion_publier();
+        audit_log('meta_reprise_social', 'settings', 'meta', ['app' => $soc['appId']]);
+        out(['ok' => true, 'settings' => settings_public()]);
+    }
+    if ($method === 'POST' && $path === '/meta/reprendre-social/annuler') {
+        $av = meta_avant_social();
+        if ($av === null) out(['ok' => false, 'error' => "Aucune connexion précédente n'est gardée."], 409);
+        setting_put('meta_app_id', (string) ($av['appId'] ?? ''));
+        if (trim((string) ($av['appSecret'] ?? '')) !== '') setting_put('meta_app_secret', (string) $av['appSecret']);
+        if (trim((string) ($av['pageToken'] ?? '')) !== '') setting_put('meta_page_token', (string) $av['pageToken']);
+        setting_put('meta_avant_social', '');
+        meta_connexion_publier();
+        if (trim((string) ($av['pageToken'] ?? '')) !== '') meta_connexion_put('page_token', (string) $av['pageToken'], true);
+        // Le jeton système partagé était celui de Social & Ads : il ne vaut pas
+        // pour l'application remise (le sien n'a jamais été gardé) — l'écran
+        // redemande de le coller.
+        foreach (['system_token' => true, 'system_token_type' => false, 'system_token_expire' => false] as $k => $sec) meta_connexion_put($k, '', $sec);
+        audit_log('meta_reprise_social_annulee', 'settings', 'meta', ['app' => (string) ($av['appId'] ?? '')]);
+        out(['ok' => true, 'settings' => settings_public()]);
+    }
     if ($method === 'POST' && $path === '/meta/connect') {
         // Ouvert à tout compte connecté (décision client, oct. 2026 : « laisse
         // tout ouvert », l'équipe tient en un compte).

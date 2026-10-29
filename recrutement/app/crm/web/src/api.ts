@@ -1390,7 +1390,9 @@ export type AiSettings = {
   metaConnecteLe?: string
   /** Connexion partagée avec Social & Ads (table meta_connexion) — jamais un secret. */
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
-    relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null }
+    relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
+    /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */
+    socialAppId?: string; avant?: { appId: string; at: string; par: string } | null }
   /** Bilan du dernier rattrapage horaire lancé par le cron (null = jamais passé). */
   metaCronResult?: { at: string; ok: boolean; error?: string | null; crees?: number; erreurs?: number } | null
   /** Dernier passage du cron (/cron/fetch), « AAAA-MM-JJ HH:MM:SS » ; vide = jamais. */
@@ -2152,6 +2154,14 @@ export type MetaEtape = { titre: string; ok: boolean; detail: string }
 /** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel).
  *  `settings` : les réglages après la connexion (adresse de rappel figée, jeton
  *  de Page échangé) — absents quand elle s'arrête avant (réglages manquants, refus). */
+/** « ⇄ Reprendre la connexion de Social & Ads » (ou, `annuler`, revenir à l'application d'avant) : les réglages à jour, ou l'erreur. */
+export async function repriseSocial(annuler = false): Promise<{ ok: boolean; settings?: AiSettings; error?: string }> {
+  try {
+    const r = await apiFetch(annuler ? '/meta/reprendre-social/annuler' : '/meta/reprendre-social', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
+  } catch { return { ok: false, error: 'Serveur injoignable.' } }
+}
 export async function metaConnect(): Promise<{ ok: boolean; etapes: MetaEtape[]; settings?: AiSettings }> {
   try {
     const r = await apiFetch('/meta/connect', { method: 'POST' })

@@ -1308,6 +1308,26 @@
   (dans `socInstall`) inscrit `url_publique` + `api/v1/social/webhook` ; son
   webhook ignore les leads d'un formulaire qui n'est pas le sien. Il ne crée
   pas la table.
+- **En production (29 oct. 2026), deux applications différentes** : Social &
+  Ads a la sienne (2319340498885802, jeton système valide qui n'expire pas,
+  gardée — ses champs priment), le CRM la sienne (2028736351303891, bloquée
+  par Meta en octobre). D'où **« ⇄ Reprendre la connexion de Social & Ads »**
+  (client : « fais le bouton dans le CRM »), dans la même ligne d'état, montré
+  quand son application diffère de celle du CRM : `POST
+  /meta/reprendre-social` copie son application, sa clé secrète et le jeton de
+  son utilisateur système (`meta_social_connexion()` lit `social_parametre`,
+  valeurs JSON, LECTURE seule ; incomplet = 409) dans `meta_app_id`,
+  `meta_app_secret`, `meta_page_token`, garde l'ancienne connexion dans
+  `meta_avant_social` (JSON, secrets compris, jamais renvoyés ; pas écrasée
+  par un double clic), publie, puis l'écran lance « Connecter et tester » (jeton
+  de la Page tiré du jeton système, Page et adresse de rappel abonnées — les
+  leads de Social & Ads arrivent alors par le relais). **« ↩ Revenir à
+  l'application précédente »** (`POST /meta/reprendre-social/annuler`) remet
+  application, clé et jeton de Page gardés, vide le jeton système partagé (le
+  sien n'a jamais été gardé : l'écran redemande de le coller). Côté Meta, il
+  faut que l'utilisateur système de cette application ait la Page de
+  recrutement parmi ses ressources et l'accès aux prospects : « Connecter et
+  tester » le dit sinon.
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 

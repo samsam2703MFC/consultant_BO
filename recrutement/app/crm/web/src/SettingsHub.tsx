@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -1916,6 +1916,9 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
   }
   const connecter = async () => {
     if (enAttente) { setMsg({ ok: false, text: "Enregistrez d'abord : la connexion utilise les réglages du serveur." }); return }
+    await lancerConnexion()
+  }
+  const lancerConnexion = async () => {
     setConnexion(true); setEtapes(null); setMsg(null); setSuite(false)
     const r = await metaConnect()
     setConnexion(false); setEtapes(r.etapes)
@@ -1925,6 +1928,23 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
     // champ la montre). Arrêtée avant (réglages manquants), on les relit.
     const frais = r.settings ?? await getSettings()
     if (frais && frais.metaVerifyToken !== undefined) onSaved(frais)
+  }
+  // Reprendre l'application Meta de Social & Ads (ou revenir à celle d'avant) :
+  // le serveur copie les clés et garde l'ancienne connexion ; on enchaîne
+  // « Connecter et tester », qui dit aussitôt si la Page de recrutement suit.
+  const reprise = async (annuler: boolean) => {
+    const p = settings.metaPartage
+    const q = annuler
+      ? `Revenir à l'application Meta ${p?.avant?.appId || 'précédente'} ? Son jeton d'utilisateur système devra être recollé.`
+      : `Le CRM va utiliser l'application Meta de Social & Ads (${p?.socialAppId}) et son jeton d'utilisateur système, puis « Connecter et tester ». L'application actuelle${settings.metaAppId ? ` (${settings.metaAppId})` : ''} est gardée : « Revenir à l'application précédente » la remet.`
+    if (!window.confirm(q)) return
+    setConnexion(true); setMsg(null); setEtapes(null)
+    const r = await repriseSocial(annuler)
+    setConnexion(false)
+    if (!r.ok || !r.settings) { setMsg({ ok: false, text: r.error || 'Échec.' }); return }
+    onSaved(r.settings); setAppId(r.settings.metaAppId ?? ''); setSecret(''); setJeton('')
+    if (annuler) { setMsg({ ok: true, text: "Application précédente remise — collez son jeton d'utilisateur système, Enregistrer, puis « Connecter et tester »." }); return }
+    await lancerConnexion()
   }
   const copier = (t: string) => { void navigator.clipboard?.writeText(t) }
   const champ = (lib: React.ReactNode, el: React.ReactNode, aide?: React.ReactNode) => (
@@ -1990,6 +2010,28 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
       {/* Connexion partagée avec Social & Ads (table meta_connexion, même
           application Meta) : ce qu'il peut reprendre, et le dernier relais
           de webhook — un état et son remède, pas un mode d'emploi. */}
+      {/* Social & Ads a sa propre application Meta (oct. 2026 : elle marchait
+          quand celle du CRM était bloquée) : la reprendre ici, ou revenir à
+          celle gardée avant. */}
+      {partage && ((partage.socialAppId && partage.socialAppId !== (settings.metaAppId ?? '')) || partage.avant) && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '12.5px', marginBottom: 10 }}>
+          {partage.socialAppId && partage.socialAppId !== (settings.metaAppId ?? '') && (
+            <>
+              <span style={{ color: '#5C5950' }}>Social & Ads utilise une autre application Meta ({partage.socialAppId})</span>
+              <button type="button" style={btn} disabled={connexion} onClick={() => void reprise(false)}
+                title="Son application, sa clé secrète et le jeton de son utilisateur système deviennent ceux du CRM, puis « Connecter et tester » : une seule application pour les deux. L'actuelle est gardée.">
+                ⇄ Reprendre la connexion de Social & Ads
+              </button>
+            </>
+          )}
+          {partage.avant && (
+            <button type="button" style={{ ...btn, color: '#5C5950' }} disabled={connexion} onClick={() => void reprise(true)}
+              title={`Gardée le ${jjmmaa(partage.avant.at)}${partage.avant.par ? ` par ${partage.avant.par}` : ''}.`}>
+              ↩ Revenir à l'application précédente{partage.avant.appId ? ` (${partage.avant.appId})` : ''}
+            </button>
+          )}
+        </div>
+      )}
       {partage && settings.metaConfigured && (
         <div style={{ fontSize: '12.5px', lineHeight: 1.6, marginBottom: 12 }}>
           {partage.systemToken
