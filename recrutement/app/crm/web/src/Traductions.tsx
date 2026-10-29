@@ -132,7 +132,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
                   const k = coutSms(val), kFr = coutSms(t.fr)
                   return (
                     <div style={{ fontSize: '11px', color: k.parts > kFr.parts ? '#8A6215' : '#B8B2A8', marginTop: 4 }}>
-                      {val.length} caractères · {k.parts} SMS{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}
+                      {val.length} caractères · {k.parts} SMS{k.unicode ? ' (caractère hors alphabet SMS — À, ç, ï, ’… : 70 par SMS)' : ''}
                       {k.parts > kFr.parts ? ` — le français tient en ${kFr.parts}` : ''}
                     </div>
                   )

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
+import { coutSms } from './EcrireGroupe'
+import { TraductionsModele } from './Traductions'
 import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHtml } from './docmerge'
 import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
@@ -985,6 +987,9 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   const [region, setRegion] = useState(settings.smsRegion === 'pl' ? 'pl' : 'com')
   const [body, setBody] = useState(settings.smsDossierBody || settings.smsDossierDefault || '')
   const [bcc, setBcc] = useState(settings.smsBcc ?? '')
+  // L'accusé automatique d'un nouveau lead : suivi du SMS de 8 h à 21 h (maquette C).
+  const [auto, setAuto] = useState(settings.smsPremierAuto !== false)
+  const [moi, setMoi] = useState(settings.smsPremierMoi ?? 'Pierre')
   // Réponses des candidats (numéro 2-way SMSAPI) — maquette validée, oct. 2026.
   const [reponses, setReponses] = useState(!!settings.smsReponses)
   const [reponseFrom, setReponseFrom] = useState(settings.smsReponseFrom ?? '')
@@ -997,7 +1002,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
 
   const save = async () => {
     setSaving(true); setMsg(null)
-    const p: Record<string, string | boolean> = { smsFrom: from.trim(), smsDossierBody: body, smsBcc: bcc.trim(), smsRegion: region, smsReponses: reponses, smsReponseFrom: reponseFrom.trim() }
+    const p: Record<string, string | boolean> = { smsFrom: from.trim(), smsDossierBody: body.trim() === (settings.smsDossierDefault ?? '').trim() ? '' : body, smsBcc: bcc.trim(), smsRegion: region, smsReponses: reponses, smsReponseFrom: reponseFrom.trim(), smsPremierAuto: auto, smsPremierMoi: moi.trim() }
     if (token.trim()) p.smsToken = token.trim()
     const r = await saveSettings(p as Parameters<typeof saveSettings>[0])
     setSaving(false)
@@ -1033,7 +1038,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
   return (
     <Section icon="📱" title="SMS (SMSAPI)"
       status={<Dot on={!!settings.smsConfigured} />}
-      help={<>Le <b>jeton</b> se crée dans SMSAPI, sous <b>Paramètres → Autorisation API → jetons OAuth</b>. L'<b>expéditeur</b> est un <b>nom</b> de 11 caractères maximum (ex. <code>AtelierBy</code>), qui doit être <b>validé chez SMSAPI</b> avant de servir — un nom non validé fait refuser l'envoi. Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du modèle : {'{prenom} {nom}'}.</>}>
+      help={<>Le <b>jeton</b> se crée dans SMSAPI, sous <b>Paramètres → Autorisation API → jetons OAuth</b>. L'<b>expéditeur</b> est un <b>nom</b> de 11 caractères maximum (ex. <code>AtelierBy</code>), qui doit être <b>validé chez SMSAPI</b> avant de servir — un nom non validé fait refuser l'envoi. Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du SMS qui suit le premier e-mail : {'{prenom} {nom} {moi}'}.</>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
           <label style={label}>Jeton OAuth {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
@@ -1063,10 +1068,33 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
       <div style={{ ...lcHint, marginTop: -6, marginBottom: 12 }}>
         Celle où le compte a été créé : un jeton <b>smsapi.pl</b> échoue sur <b>smsapi.com</b> (et inversement) — « authorization failed ».
       </div>
+      {/* Le SMS du premier e-mail (maquette C) : suit l'accusé automatique d'un
+          nouveau lead (8 h – 21 h) et, case cochée, l'envoi groupé du 1er e-mail
+          et l'e-mail d'étape 1 de la fiche. Règles : lib/sms.php. */}
       <div style={{ marginBottom: 12 }}>
-        <label style={label}>Message envoyé avec le dossier</label>
+        <label style={label} title="Part après le premier e-mail : accusé automatique d'un nouveau lead (de 8 h à 21 h), envoi groupé « ✦ Nouveaux » et e-mail d'étape 1 depuis la fiche (case « + SMS »). {prenom} = son prénom, {moi} = le prénom de celui qui envoie.">SMS qui suit le premier e-mail</label>
         <textarea style={{ ...input, lineHeight: 1.55, resize: 'vertical' }} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
-        <div style={lcHint}>{body.length} caractère{body.length > 1 ? 's' : ''} · au-delà de 160 : plusieurs SMS</div>
+        {(() => {
+          const k = coutSms(body.trim())
+          return (
+            <div style={{ ...lcHint, color: k.parts > 1 ? '#8A5A12' : undefined }}>
+              {body.trim().length} caractères · {k.parts} SMS{k.unicode ? ' (caractère hors alphabet SMS — À, ç, ï, ’… : 70 par SMS)' : ''} · variables {'{prenom} {nom} {moi}'}
+            </div>
+          )
+        })()}
+        <TraductionsModele genre="sms" intro="Néerlandais et anglais"
+          textes={[{ label: 'SMS du premier e-mail', fr: body.trim(), lignes: 3, sms: true }]} />
+      </div>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#232220', cursor: 'pointer', flex: '1 1 320px' }}
+          title="Un nouveau lead (page franchise, Facebook / Instagram) reçoit l'accusé automatique, puis ce SMS — seulement de 8 h à 21 h, heure de Bruxelles. La nuit, rien ne part : il attend dans « ✦ Nouveaux ».">
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} style={{ accentColor: '#8D1D2C' }} />
+          Accusé automatique d'un nouveau lead : SMS de 8 h à 21 h
+        </label>
+        <div style={{ flex: '0 1 220px', minWidth: 160 }}>
+          <label style={label} title="L'accusé automatique n'est envoyé par personne : {moi} prend ce prénom (celui qui signe l'e-mail de l'étape 1).">{'{moi}'} de l'accusé automatique</label>
+          <input style={input} value={moi} onChange={(e) => setMoi(e.target.value)} maxLength={40} placeholder="Pierre" autoComplete="off" />
+        </div>
       </div>
       <div style={{ marginBottom: 12 }}>
         <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#B8B2A8' }}>— supervision</span></label>

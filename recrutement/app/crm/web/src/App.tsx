@@ -50,7 +50,7 @@ import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee 
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
-import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, type ImmersionDay, type ImplListItem, type FichierProjet } from './api'
+import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
@@ -598,6 +598,10 @@ export default function App() {
     /** Lien nominatif du questionnaire de l'étape (relu sur le texte retouché). */
     formUrl?: string }| null>(null)
   const [stagePreviewMode, setStagePreviewMode] = useState<'render' | 'text'>('render')
+  // « + SMS » de l'aperçu de l'e-mail d'étape 1 (client, oct. 2026 — maquette
+  // C) : le SMS « je viens de vous envoyer un e-mail » composé pour CE candidat
+  // (lib/sms.php), case cochée d'office tant qu'aucun e-mail ne lui est parti.
+  const [pvSms, setPvSms] = useState<{ nom: string; sms: SmsPremier | null; coche: boolean } | null>(null)
   /** Aperçu en mode édition : objet et texte modifiables avant l'envoi. */
   const [pvEdit, setPvEdit] = useState(false)
   /** Assistant « ＋ Importer un fichier » ouvert depuis l'aperçu. */
@@ -745,6 +749,16 @@ export default function App() {
   const stagePreviewRef = useRef<typeof stagePreview>(null); stagePreviewRef.current = stagePreview
   const guideOpenRef = useRef(false); guideOpenRef.current = guideOpen
   /** Fermer l'aperçu sans envoyer : l'étape reste validée, on le dit clairement. */
+  useEffect(() => {
+    const p = stagePreview
+    if (!p || p.stageIdx !== 0 || !settings?.smsConfigured) { setPvSms(null); return }
+    if (pvSms?.nom === p.c.name) return
+    const nom = p.c.name
+    const coche = !(p.c.premierMailAt ?? '').trim()
+    setPvSms({ nom, sms: null, coche })
+    void smsPremierMail(nom).then((sms) => setPvSms((x) => (x && x.nom === nom ? { ...x, sms } : x)))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stagePreview?.c.name, stagePreview?.stageIdx, settings?.smsConfigured])
   const dismissStagePreview = () => {
     const p = stagePreviewRef.current
     if (!p) return
@@ -1721,6 +1735,9 @@ export default function App() {
     const p = stagePreview; if (!p) return
     setStagePreview(null)
     const { c, stage, stageIdx, subject, body, secret } = p
+    // La case « + SMS » de l'étape 1, lue AVANT de fermer l'aperçu.
+    const smsVoulu = stageIdx === 0 && !!pvSms && pvSms.nom === c.name && pvSms.coche && pvSms.sms?.statut === 'pret'
+    setPvSms(null)
     const nextIdx = Math.min(N - 1, stageIdx + 1)
     // `lang` : la mise en page (pied, libellés des boutons) suit la langue du corps.
     // La sélection de l'aperçu : les pièces automatiques laissées cochées
@@ -1736,7 +1753,13 @@ export default function App() {
     // Un e-mail parti solde le rappel qui réclamait ce contact — échu ou
     // pas : c'est la consigne, « le rappel se ferme quand on relance ».
     const suffixe = res.ok ? await soldeRappels(c.name) : ''
-    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.${suffixe}`)
+    // Le SMS suit l'e-mail PARTI, jamais un brouillon ni un échec.
+    let smsMot = ''
+    if (smsVoulu && res.ok && res.status === 'envoye') {
+      const r = await envoyerSmsPremierMail(c.name)
+      smsMot = r.statut === 'envoye' ? ` SMS envoyé au ${telLisible(r.to ?? '')}${r.copie ? ` (copie ${telLisible(r.copie)})` : ''}.` : ` ⚠ SMS non parti : ${raisonSmsPremier(r)}.`
+    }
+    if (res.ok && res.status === 'envoye') showFlash(true, `E-mail « ${subject} » envoyé à ${c.name}.${smsMot}${suffixe}`)
     else if (res.ok) showFlash(false, `E-mail enregistré en ${res.status}. À vérifier dans Messagerie.`)
     else showFlash(false, `Échec de l'envoi : ${res.error || 'erreur'}.`)
     listMessages({ prospect: c.name }).then((r) => setCandMsgs(r.messages))   // rafraîchir l'indicateur ✉
@@ -3854,12 +3877,12 @@ export default function App() {
                     placeholder="Bonjour {prenom}, votre dossier avance — nous revenons vers vous très vite."
                     style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.55, resize: 'vertical' }} />
                   {/* Même calcul que la diffusion groupée et que les traductions :
-                      un seul accent fait passer la limite de 160 à 70 caractères. */}
+                      un caractère hors GSM-7 (À, ç, ï, ’) fait passer la limite de 160 à 70. */}
                   {(() => {
                     const k = coutSms((cur.smsBody ?? '').trim())
                     return (
                       <div style={{ fontSize: '11px', color: k.parts > 1 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
-                        {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère accentué : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : ''}.
+                        {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère hors alphabet SMS — À, ç, ï, ’… : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : ''}.
                       </div>
                     )
                   })()}
@@ -4194,7 +4217,7 @@ export default function App() {
           onClose={() => setGroupe(null)} onFlash={showFlash} />
       )}
       {premierGroupe && (
-        <PremierMailGroupe fiches={premierGroupe} onClose={() => setPremierGroupe(null)}
+        <PremierMailGroupe fiches={premierGroupe} smsPret={!!settings?.smsConfigured} onClose={() => setPremierGroupe(null)}
           onTermine={(res) => {
             // La colonne suit tout de suite ; la relecture (l'API franchise a
             // fait avancer `state_seen`) donne la vérité du serveur.
@@ -4210,7 +4233,8 @@ export default function App() {
               }),
             }))
             const n = res.filter((r) => r.statut === 'envoye').length
-            if (n) showFlash(true, `${n} premier${n > 1 ? 's' : ''} e-mail${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}.`)
+            const nSms = res.filter((r) => r.sms?.statut === 'envoye').length
+            if (n) showFlash(true, `${n} premier${n > 1 ? 's' : ''} e-mail${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}${nSms ? ` · ${nSms} SMS` : ''}.`)
             rafraichirATraiter()
           }} />
       )}
@@ -4693,6 +4717,36 @@ export default function App() {
                 </div>
               )
             })()}
+            {pvSms && pvSms.nom === stagePreview.c.name && (
+              // Le SMS qui suivra l'e-mail : case cochée d'office tant qu'aucun
+              // e-mail n'est parti, le texte tel qu'il partira (sa langue, son
+              // prénom, le vôtre), ou la raison pour laquelle il ne part pas.
+              <div style={{ marginTop: 14, border: '1px solid rgba(35,34,32,.12)', borderRadius: 12, background: '#fff', padding: '10px 13px' }}>
+                {!pvSms.sms
+                  ? <div style={{ fontSize: '12.5px', color: '#8A847C' }}>💬 Composition du SMS…</div>
+                  : pvSms.sms.statut !== 'pret'
+                    ? <div style={{ fontSize: '12.5px', color: '#8A5A12' }}>💬 Pas de SMS « je viens de vous envoyer un e-mail » : {raisonSmsPremier(pvSms.sms)}.</div>
+                    : (() => {
+                        const k = coutSms(pvSms.sms.texte ?? '')
+                        return (
+                          <>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 700, cursor: 'pointer', marginBottom: pvSms.coche ? 8 : 0 }}
+                              title="Après l'e-mail : « je viens de vous envoyer un e-mail », dans sa langue, signé de votre prénom. Copie complète au numéro de supervision.">
+                              <input type="checkbox" checked={pvSms.coche} onChange={(e) => setPvSms((x) => (x ? { ...x, coche: e.target.checked } : x))} style={{ width: 16, height: 16, margin: 0, accentColor: ACCENT, flex: '0 0 auto' }} />
+                              + SMS à {telLisible(pvSms.sms.to ?? '')}
+                              <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 20, borderRadius: 5, fontSize: '11px', fontWeight: 700, background: k.parts > 1 ? '#FBF1DE' : '#E7F2EA', color: k.parts > 1 ? '#8A5A12' : '#1A6629' }}>{k.parts} SMS</span>
+                            </label>
+                            {pvSms.coche && (
+                              <>
+                                <div style={{ background: '#E9E9EE', borderRadius: 14, padding: '8px 12px', fontSize: '13px', lineHeight: 1.45, color: '#232220' }}>{pvSms.sms.texte}</div>
+                                {pvSms.sms.copie && <div style={{ fontSize: '11px', color: '#8A847C', marginTop: 6 }}>Copie à {telLisible(pvSms.sms.copie)}</div>}
+                              </>
+                            )}
+                          </>
+                        )
+                      })()}
+              </div>
+            )}
             </div>
             <div style={{ flex: '1 1 420px', minWidth: 0, maxWidth: '100%', position: 'sticky', top: 0 }}>
               <Visionneuse pieces={piecesPv} formId={stagePreview.formId ?? 0} lang={langOf(stagePreview.lang)} prenom={firstName(stagePreview.c.name)}
@@ -4731,7 +4785,7 @@ export default function App() {
                 }
                 return (
                   <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 999, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                    <Paperclip />{troue ? 'Envoyer quand même' : pvModifie ? "Envoyer l'e-mail modifié" : "Envoyer l'e-mail"}
+                    <Paperclip />{troue ? 'Envoyer quand même' : pvModifie ? "Envoyer l'e-mail modifié" : "Envoyer l'e-mail"}{pvSms?.nom === stagePreview.c.name && pvSms.coche && pvSms.sms?.statut === 'pret' ? ' + SMS' : ''}
                   </button>
                 )
               })()}
@@ -5107,7 +5161,9 @@ export default function App() {
         return (
           <StageResendModal
             candidate={cd.name} stageName={stg.name} hasForm={hasForm} hasShortText={!!tpl}
-            defaults={{ email: stg.notifyEmail !== false, sms: !!stg.notifySms, whatsapp: !!stg.notifyWhatsapp }}
+            // Étape 1 : SMS décoché au renvoi (maquette C) — le premier e-mail a
+            // déjà eu son SMS « je viens de vous envoyer un e-mail ».
+            defaults={{ email: stg.notifyEmail !== false, sms: resendIdx === 0 ? false : !!stg.notifySms, whatsapp: !!stg.notifyWhatsapp }}
             caps={{
               email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
                 : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (Paramètres → Intégrations → E-mail).' }

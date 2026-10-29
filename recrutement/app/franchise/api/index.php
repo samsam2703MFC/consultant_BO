@@ -24,6 +24,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/db.php';
 require __DIR__ . '/mailer.php';
 require_once __DIR__ . '/traduction.php';
+require_once __DIR__ . '/sms.php';
 require_once __DIR__ . '/meta_graph.php';
 require_once __DIR__ . '/formulaires.php';
 $config = require __DIR__ . '/config.php';
@@ -320,7 +321,7 @@ function fl_compte_creer(PDO $pdo, string $first, string $last, string $email, s
  * double clic, autre onglet) · non_traduit (pas de français en silence) ·
  * arrete · introuvable · sans_smtp.
  */
-function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu): array
+function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?string $smsMoi = null): array
 {
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) return ['email' => $email, 'statut' => 'adresse_invalide'];
@@ -366,7 +367,10 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu): ar
         } catch (Throwable $e) { error_log('premier mail compte: ' . $e->getMessage()); }
     }
     $c = fl_accuse_composer($pdo, $v, $nom, $apercu);
-    if ($apercu) return $res + ['statut' => 'apercu', 'c' => $c];
+    // Le SMS « je viens de vous envoyer un e-mail » (lib/sms.php) : composé
+    // pour l'aperçu, envoyé seulement si la case est cochée ($smsMoi non null)
+    // ET que l'e-mail est parti — un SMS qui annonce un e-mail absent serait pire.
+    if ($apercu) return $res + ['statut' => 'apercu', 'c' => $c, 'sms' => sms_premier_composer($pdo, $f, (string) $smsMoi) + ['copie' => sms_copie_numero($pdo)]];
     $err = null;
     $ok = smtp_send($email, $c['subject'], $c['body'], $err, $c['annexes'], mail_html_for($c['body'], $lang));
     lead_log($pdo, [
@@ -379,8 +383,10 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu): ar
     if (!$ok && $cree) {
         try { $pdo->prepare('DELETE FROM cd_candidates WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* compte gardé */ }
     }
+    $sms = $ok && $smsMoi !== null ? sms_premier_envoyer($pdo, $f, $smsMoi, $par !== '' ? $par : 'CRM') : null;
     return $res + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'lang' => $lang,
-                   'sujet' => $c['subject'], 'annexes' => count($c['annexes'])];
+                   'sujet' => $c['subject'], 'annexes' => count($c['annexes'])]
+        + ($sms ? ['sms' => ['statut' => $sms['statut'], 'to' => $sms['to'] ?? '', 'erreur' => $sms['erreur'] ?? '']] : []);
 }
 
 /** E-mail de la 1re étape du parcours CRM (« Dossier reçu ») — source unique de
@@ -485,6 +491,37 @@ function lead_log(PDO $pdo, array $r): void
 }
 
 /**
+ * Le SMS qui suit l'accusé automatique d'un nouveau lead (lib/sms.php),
+ * signé {moi} = le signataire réglé (aucun consultant n'envoie). Pas de mobile
+ * ou SMS non connecté : rien, sans bruit. Non traduit ou refusé par SMSAPI :
+ * une note dans le fil, pour que l'équipe le sache.
+ */
+function fl_sms_accuse(PDO $pdo, string $email, string $tel = ''): string
+{
+    try {
+        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id LIMIT 1');
+        $st->execute([mb_strtolower(trim($email))]);
+        $f = $st->fetch(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { $f = false; }
+    if (!$f) return 'introuvable';
+    // Fiche sans numéro : celui que la demande vient de donner.
+    if (trim((string) ($f['phone'] ?? '')) === '') $f['phone'] = $tel;
+    $r = sms_premier_envoyer($pdo, $f, '', 'Accusé automatique');
+    $raison = ['non_traduit' => 'pas de traduction du SMS en ' . tr_lang_label($r['lang'] ?? 'fr'),
+               'trous' => 'variable inconnue dans le modèle',
+               'echec' => (string) ($r['erreur'] ?? 'refusé par SMSAPI')][$r['statut']] ?? '';
+    if ($raison !== '') {
+        try {
+            $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                           VALUES (?, 'sortant', 'note', ?, ?, 'envoye', '1er e-mail', 'Accusé automatique')")
+                ->execute([mb_substr((string) $f['name'], 0, 200), 'SMS non parti',
+                    "⚠ Le SMS « je viens de vous envoyer un e-mail » n'est pas parti avec l'accusé automatique : $raison."]);
+        } catch (Throwable $e) { error_log('sms accusé, note : ' . $e->getMessage()); }
+    }
+    return (string) $r['statut'];
+}
+
+/**
  * Accusé de réception au candidat + notification à l'équipe, chacun tracé dans
  * la messagerie du CRM (le mot de passe temporaire n'y est jamais écrit).
  * Best-effort : une erreur d'envoi ne doit jamais faire échouer la demande,
@@ -568,6 +605,11 @@ function lead_mails(PDO $pdo, array $v): array
             'status' => $sent['candidate'] ? 'envoye' : 'echec',
             'error' => $sent['candidate'] ? null : ($err ?: 'échec SMTP'),
         ]);
+        // Le SMS « je viens de vous envoyer un e-mail » (client, oct. 2026 —
+        // maquette C) : un NOUVEAU lead, accusé parti, de 8 h à 21 h. La nuit,
+        // rien : le lead attend dans « ✦ Nouveaux ». Un échec est dit dans son
+        // fil (une note), jamais en silence.
+        if ($sent['candidate'] && !$existant && sms_premier_auto_ouvert($pdo)) $sent['sms'] = fl_sms_accuse($pdo, $v['email'], (string) ($v['phone'] ?? ''));
     } elseif (!smtp_configured()) {
         return $sent;
     }
@@ -2418,7 +2460,7 @@ if ($method === 'POST' && $path === '/accuse/apercu') {
     // dans sa langue — rien n'est créé (lien d'exemple, mot de passe masqué).
     $email = is_array($b) ? mb_strtolower(trim((string) ($b['email'] ?? ''))) : '';
     if ($email !== '') {
-        $r = fl_premier_mail(db(), $email, '', true);
+        $r = fl_premier_mail(db(), $email, '', true, mb_substr(trim((string) ($b['moi'] ?? '')), 0, 40));
         if (($r['statut'] ?? '') !== 'apercu') out(['ok' => false, 'error' => ['arrete' => 'Dossier arrêté.', 'adresse_invalide' => 'Adresse e-mail invalide.'][$r['statut'] ?? ''] ?? 'Fiche introuvable.']);
         $c = $r['c'];
         $exemple = ['nom' => (string) $r['nom'], 'email' => $email, 'reel' => true];
@@ -2439,6 +2481,8 @@ if ($method === 'POST' && $path === '/accuse/apercu') {
         'manque' => $c['manque'], 'traduit' => $c['traduit'], 'etape' => $c['etape'], 'smtp' => smtp_configured(),
         'formId' => (int) ($c['formId'] ?? 0),
         'exemple' => $exemple,
+        // Le SMS qui suivrait (envoi groupé, case cochée) : composé pour lui.
+        'sms' => $email !== '' ? ($r['sms'] ?? null) : null,
     ]);
 }
 
@@ -2452,9 +2496,11 @@ if ($method === 'POST' && $path === '/accuse/envoyer') {
     $b = json_decode(file_get_contents('php://input') ?: '[]', true);
     if (!is_array($b)) $b = [];
     $par = mb_substr(trim((string) ($b['par'] ?? '')), 0, 120);
+    // Case « + SMS » de l'envoi groupé : {moi} = le prénom du consultant.
+    $smsMoi = !empty($b['sms']) ? mb_substr(trim((string) ($b['moi'] ?? '')), 0, 40) : null;
     $res = [];
     foreach (array_slice(array_values(array_unique(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) ($b['emails'] ?? [])))), 0, 10) as $e) {
-        $r = fl_premier_mail(db(), $e, $par, false);
+        $r = fl_premier_mail(db(), $e, $par, false, $smsMoi);
         $res[] = $r;
         if ($r['statut'] === 'sans_smtp') break;
     }
@@ -2617,6 +2663,9 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     }
     if ($zone !== PENDING_ZONE) $zoneWish = '';
     $colonnes = !empty($l['crm']) && is_array($l['crm']) ? $l['crm'] : [];
+    // Le téléphone de la demande (page franchise) : sans lui, la fiche nouvelle
+    // n'avait pas de numéro — ni « 📞 Appeler », ni SMS du premier e-mail.
+    if (trim((string) ($colonnes['phone'] ?? '')) === '' && trim((string) ($l['phone'] ?? '')) !== '') $colonnes['phone'] = mb_substr(trim((string) $l['phone']), 0, 40);
     if ($impose || (($colonnes['opp_id'] ?? null) === null && $oppZone !== null)) $colonnes['opp_id'] = $oppZone;
 
     $pdo->beginTransaction();

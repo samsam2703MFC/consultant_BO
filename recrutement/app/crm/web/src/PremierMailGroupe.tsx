@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { apercuAccuse, envoyerPremierMail, type ApercuAccuse as Apercu, type PremierMailEnvoi } from './api'
+import { apercuAccuse, envoyerPremierMail, raisonSmsPremier, telLisible, type ApercuAccuse as Apercu, type PremierMailEnvoi } from './api'
 import { importeEnSilence, type Candidate } from './data'
 import Visionneuse, { ongletValide } from './Visionneuse'
 import type { Lang } from './langue'
 import { apercuEtroit } from './docmerge'
+import { coutSms } from './EcrireGroupe'
 
 /**
  * Envoi groupé du PREMIER e-mail (« Dossier reçu ») aux dossiers qui n'ont
@@ -25,6 +26,13 @@ import { apercuEtroit } from './docmerge'
  * déjà choisi celles de sa langue, `tr_annexes_langue`) et le questionnaire
  * dont l'e-mail porte le lien (`formId` de l'aperçu), dans sa langue
  * (`ApercuQuestionnaire`).
+ *
+ * « + SMS » (client, oct. 2026 — maquette C) : cochée d'office quand le SMS est
+ * connecté, chaque e-mail parti est suivi du SMS « je viens de vous envoyer un
+ * e-mail » (prénom, sa langue, signé du prénom du consultant) et de sa copie
+ * complète au numéro de supervision. Une colonne FIXE dit, par candidat, à quel
+ * mobile il part — ou pourquoi il ne part pas (sans mobile, fixe, pas traduit) ;
+ * le SMS du candidat choisi s'affiche sous son e-mail. Règles : lib/sms.php.
  */
 const ACCENT = '#8D1D2C'
 const MUT = '#8A847C'
@@ -33,6 +41,25 @@ const LOT = 5
 const NOM_LANGUE: Record<string, string> = { fr: 'français', nl: 'néerlandais', en: 'anglais' }
 const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko'
 const cle = (c: Candidate) => (c.email ?? '').trim().toLowerCase()
+
+/** Le numéro d'une fiche en E.164 — même lecture que sms_e164 (lib/sms.php). */
+function e164(raw: string): string {
+  let t = raw.trim().replace(/[^\d+]/g, '')
+  if (!t) return ''
+  if (t.startsWith('+')) return t.length >= 9 ? t : ''
+  if (t.startsWith('00')) { t = t.slice(2); return t.length >= 8 ? '+' + t : '' }
+  if (t.startsWith('0')) t = t.slice(1)
+  return t.length < 8 ? '' : '+32' + t
+}
+/** Un SMS peut-il y arriver ? Même règle que sms_mobile (lib/sms.php) : BE, FR, NL, LU = mobiles seulement. */
+function smsMobile(n: string): boolean {
+  if (n.startsWith('+32')) return /^\+324\d{8}$/.test(n)
+  if (n.startsWith('+33')) return /^\+33[67]\d{8}$/.test(n)
+  if (n.startsWith('+31')) return /^\+316\d{8}$/.test(n)
+  if (n.startsWith('+352')) return /^\+3526\d{8}$/.test(n)
+  return n !== ''
+}
+const lisible = telLisible
 
 const RESULTAT: Record<PremierMailEnvoi['statut'], { label: string; bg: string; fg: string }> = {
   envoye: { label: '✓ Envoyé', bg: '#E7F2EA', fg: '#1A6629' },
@@ -45,8 +72,10 @@ const RESULTAT: Record<PremierMailEnvoi['statut'], { label: string; bg: string; 
   adresse_invalide: { label: 'Adresse invalide', bg: '#FBEEEF', fg: '#9B2C2C' },
 }
 
-export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
+export default function PremierMailGroupe({ fiches, smsPret = false, onClose, onTermine }: {
   fiches: Candidate[]
+  /** SMS connecté (Paramètres → Intégrations → SMS) : la case « + SMS » est proposée, cochée. */
+  smsPret?: boolean
   onClose: () => void
   /** Après l'envoi : les résultats, pour mettre la liste à jour. */
   onTermine: (resultats: PremierMailEnvoi[]) => void
@@ -66,6 +95,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   const [resultats, setResultats] = useState<Record<string, PremierMailEnvoi>>({})
   const [erreur, setErreur] = useState('')
   const [cherche, setCherche] = useState('')
+  const [avecSms, setAvecSms] = useState(smsPret)
   const enCours = useRef(false)
   // Un aperçu n'est demandé qu'une fois par candidat (langue et lecture
   // peuvent le demander en même temps).
@@ -130,6 +160,18 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   const affichees = t ? liste.filter((c) => (c.name + ' ' + (c.email ?? '')).toLowerCase().includes(t)) : liste
   const nonTraduits = liste.filter(sansTraduction)
 
+  // Le SMS de chacun : son mobile, ou pourquoi il ne partira pas. La traduction
+  // se lit sur l'aperçu du premier candidat de sa langue (le texte est commun).
+  const smsDe = (c: Candidate): { ok: boolean; label: string; titre: string } => {
+    const n = e164(c.phone ?? '')
+    if (!n) return { ok: false, label: '— sans mobile', titre: 'Pas de numéro sur la fiche.' }
+    if (!smsMobile(n)) return { ok: false, label: '⚠ fixe ' + lisible(n), titre: 'Un fixe ne reçoit pas de SMS.' }
+    const l = langues[langDe(c)]
+    if (l && l !== 'charge' && l.sms?.statut === 'non_traduit') return { ok: false, label: '⚠ SMS non traduit', titre: raisonSmsPremier(l.sms) }
+    return { ok: true, label: '✓ ' + lisible(n), titre: 'Le SMS part à ce numéro.' }
+  }
+  const nSms = choisis.filter((c) => smsDe(c).ok).length
+
   const envoyer = async () => {
     if (enCours.current || !choisis.length) return
     enCours.current = true
@@ -138,7 +180,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
     setEnvoi({ fait: 0, total: cibles.length })
     const tous: PremierMailEnvoi[] = []
     for (let i = 0; i < cibles.length; i += LOT) {
-      const r = await envoyerPremierMail(cibles.slice(i, i + LOT))
+      const r = await envoyerPremierMail(cibles.slice(i, i + LOT), smsPret && avecSms)
       if (!r.ok || !r.resultats) { setErreur(r.error || "L'envoi a été interrompu."); break }
       tous.push(...r.resultats)
       setResultats((x) => { const n = { ...x }; for (const y of r.resultats!) n[y.email] = y; return n })
@@ -151,6 +193,9 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
   }
 
   const n = (s: PremierMailEnvoi['statut']) => Object.values(resultats).filter((r) => r.statut === s).length
+  const smsPartis = Object.values(resultats).filter((r) => r.sms?.statut === 'envoye').length
+  const smsRates = Object.values(resultats).filter((r) => r.sms && r.sms.statut !== 'envoye')
+  const colSms = smsPret && avecSms
   const alerte = (txt: React.ReactNode, rouge = false) => (
     <div style={{ fontSize: '12.5px', lineHeight: 1.5, borderRadius: 10, padding: '9px 12px', marginBottom: 10,
       color: rouge ? '#9B2C2C' : '#8A5A12', background: rouge ? '#FBEEEF' : '#FBF1DE', border: '1px solid ' + (rouge ? 'rgba(155,44,44,.22)' : 'rgba(158,113,35,.25)') }}>{txt}</div>
@@ -177,12 +222,21 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
             {n('deja') > 0 && <> · {n('deja')} avai{n('deja') > 1 ? 'en' : ''}t déjà reçu un e-mail entre-temps</>}
             {n('non_traduit') > 0 && <> · {n('non_traduit')} sans traduction</>}
             {n('arrete') + n('introuvable') + n('adresse_invalide') > 0 && <> · {n('arrete') + n('introuvable') + n('adresse_invalide')} non envoyé{n('arrete') + n('introuvable') + n('adresse_invalide') > 1 ? 's' : ''} (voir la ligne)</>}
+            {colSms && <> · 💬 {smsPartis} SMS parti{smsPartis > 1 ? 's' : ''}{smsRates.length > 0 && <span style={{ color: '#8A5A12' }}> — {smsRates.length} sans SMS (raison sur la ligne)</span>}</>}
           </div>
         )}
 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'flex-start' }}>
           {/* Destinataires : colonnes FIXES (case · nom · langue · état). */}
-          <div style={{ flex: '0 1 310px', minWidth: 0, maxWidth: '100%' }}>
+          <div style={{ flex: colSms ? '0 1 460px' : '0 1 310px', minWidth: 0, maxWidth: '100%' }}>
+            {smsPret && (
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '8px 10px', marginBottom: 8, fontSize: '12.5px', cursor: envoi || termine ? 'default' : 'pointer' }}
+                title="Après chaque e-mail parti : « Bonjour {prénom}, je viens de vous envoyer un e-mail… », dans sa langue, signé de votre prénom. Copie complète au numéro de supervision.">
+                <input type="checkbox" checked={avecSms} disabled={!!envoi || termine} onChange={(e) => setAvecSms(e.target.checked)} style={{ width: 16, height: 16, margin: 0, accentColor: ACCENT, flex: '0 0 auto' }} />
+                <b style={{ whiteSpace: 'nowrap' }}>+ SMS « je viens de vous envoyer un e-mail »</b>
+                {avecSms && <span style={{ marginLeft: 'auto', color: MUT, whiteSpace: 'nowrap' }}>{nSms} sur {choisis.length}</span>}
+              </label>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
               <span style={{ fontSize: '12px', color: '#5C5950', fontWeight: 600 }}>{choisis.length} coché{choisis.length > 1 ? 's' : ''} sur {liste.length}</span>
               {!termine && !envoi && (
@@ -215,6 +269,20 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
                       </span>
                     </span>
                     <span style={{ flex: '0 0 auto', width: 30, textAlign: 'center', fontSize: '10px', fontWeight: 700, color: '#5C5950', background: '#F1ECE4', borderRadius: 4, padding: '2px 0' }}>{langDe(c).toUpperCase()}</span>
+                    {colSms && (() => {
+                      // Colonne FIXE : le mobile où part le SMS, son résultat après l'envoi, ou la raison.
+                      const rs = r?.sms
+                      const v = rs ? (rs.statut === 'envoye' ? { ok: true, label: '✓ SMS parti', titre: 'SMS parti au ' + (rs.to ?? '') }
+                          : { ok: false, label: ({ sans_mobile: '— sans mobile', fixe: '⚠ fixe', non_traduit: '⚠ SMS non traduit' } as Record<string, string>)[rs.statut] ?? '✗ SMS non parti', titre: raisonSmsPremier(rs) })
+                        : r && r.statut !== 'envoye' ? { ok: false, label: '—', titre: "L'e-mail n'est pas parti : pas de SMS." }
+                        : smsDe(c)
+                      return (
+                        // Décoché ou e-mail bloqué : pas d'e-mail, donc pas de SMS — la case s'efface.
+                        <span style={{ flex: '0 0 auto', width: 124, opacity: !r && (bloque || !coches.has(k)) ? .4 : 1 }} title={v.titre}>
+                          <span style={{ ...badge, background: v.ok ? '#E7F2EA' : v.label.startsWith('—') ? '#F1ECE4' : '#FBF1DE', color: v.ok ? '#1A6629' : v.label.startsWith('—') ? '#8A847C' : '#8A5A12' }}>{v.label}</span>
+                        </span>
+                      )
+                    })()}
                     <span style={{ flex: '0 0 auto', width: 84 }}>
                       {r ? <span title={r.erreur || undefined} style={{ ...badge, background: RESULTAT[r.statut].bg, color: RESULTAT[r.statut].fg }}>{RESULTAT[r.statut].label}</span>
                         : bloque ? <span style={{ ...badge, background: '#FBF1DE', color: '#8A5A12' }}>Pas traduit</span>
@@ -254,6 +322,23 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
                     ? <iframe title="aperçu-premier-mail" srcDoc={apercuEtroit(d.html)} sandbox="" style={{ width: '100%', height: '42vh', border: 'none', display: 'block', background: '#fff' }} />
                     : <pre style={{ margin: 0, padding: '12px 14px', whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: '12.5px', lineHeight: 1.6, maxHeight: '42vh', overflowY: 'auto' }}>{d.text}</pre>}
                 </div>
+                {colSms && d.sms && (
+                  d.sms.statut === 'pret' && d.sms.texte
+                    ? (() => {
+                        const k = coutSms(d.sms.texte)
+                        return (
+                          <div style={{ marginTop: 10, border: `1px solid rgba(35,34,32,.12)`, borderRadius: 12, background: '#fff', padding: '9px 12px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7, fontSize: '12px', fontWeight: 700 }}>
+                              💬 SMS · {lisible(d.sms.to ?? '')}
+                              <span style={{ marginLeft: 'auto', ...badge, width: 64, background: k.parts > 1 ? '#FBF1DE' : '#E7F2EA', color: k.parts > 1 ? '#8A5A12' : '#1A6629' }}>{k.parts} SMS</span>
+                            </div>
+                            <div style={{ background: '#E9E9EE', borderRadius: 14, padding: '8px 12px', fontSize: '13px', lineHeight: 1.45 }}>{d.sms.texte}</div>
+                            {d.sms.copie && <div style={{ fontSize: '11px', color: MUT, marginTop: 6 }}>Copie à {lisible(d.sms.copie)}</div>}
+                          </div>
+                        )
+                      })()
+                    : alerte(<>Pas de SMS pour {d.exemple?.nom} : {raisonSmsPremier(d.sms)}.</>)
+                )}
                 <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 5 }}>
                   {(d.annexes ?? []).length === 0 && <span style={{ fontSize: '12px', color: '#5C5950' }}>Aucune pièce jointe.</span>}
                   {(d.annexes ?? []).map((a, i) => (
@@ -287,7 +372,7 @@ export default function PremierMailGroupe({ fiches, onClose, onTermine }: {
           {!termine && (
             <button type="button" onClick={envoyer} disabled={!!envoi || !choisis.length || smtpKo}
               style={{ border: 'none', background: !!envoi || !choisis.length || smtpKo ? '#C9A9A9' : ACCENT, color: '#fff', borderRadius: 999, padding: '10px 22px', fontSize: '13px', fontWeight: 700, cursor: !!envoi || !choisis.length || smtpKo ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-              ✉ Envoyer à {choisis.length}
+              ✉ Envoyer à {choisis.length}{colSms && nSms > 0 ? ` + ${nSms} SMS` : ''}
             </button>
           )}
         </div>

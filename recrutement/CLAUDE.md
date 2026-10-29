@@ -1722,6 +1722,52 @@
   réponse attend. Le composeur est **`ComposeurSms.tsx`**, le MÊME que
   « Écrire → SMS » (modèles qui apprennent) — ne pas en recréer un.
   Essais locaux : POST sur `/api/sms/recu?k=…` + `SMSAPI_BASE`.
+- **SMS « je viens de vous envoyer un e-mail »** qui suit le PREMIER e-mail
+  (client, oct. 2026 : « quand j'envoie le premier mail, un SMS disant que je
+  viens d'envoyer un mail, avec mon SMS en copie et le prénom » ; test réel
+  envoyé, trois maquettes, **C retenue**, « copie complète, laisse 725 »).
+  Règles dans **`lib/sms.php`**, DEUX copies identiques (`app/crm/api/lib/`,
+  `app/franchise/api/sms.php` — `tools/check-traduction.sh`) : client SMSAPI
+  (`sms_api_envoyer`, que le `sms_api_send` du CRM appelle), `sms_e164`,
+  `sms_mobile` (BE/FR/NL/LU : mobiles seulement, un fixe est refusé),
+  `sms_premier_composer` / `sms_premier_envoyer`, copie `sms_copie_texte`.
+  · **Quand** : accusé automatique d'un NOUVEAU lead (page franchise, Meta
+  direct ; `lead_mails` → `fl_sms_accuse`) tout seul **de 8 h à 21 h, heure de
+  Bruxelles** (`sms_premier_auto_ouvert`, réglage `sms_premier_auto`) — la
+  nuit, rien ; jamais sur un import silencieux ni un dossier déjà suivi ;
+  envoi groupé du 1er e-mail (`PremierMailGroupe` : case « + SMS » cochée
+  d'office si le SMS est connecté, colonne FIXE de 124 px — mobile, « — sans
+  mobile », « ⚠ fixe », « ⚠ SMS non traduit », puis le résultat —, le SMS du
+  candidat choisi sous son e-mail ; `POST /premier-mail/envoyer` `sms` →
+  `fl_premier_mail` `$smsMoi`) ; aperçu de l'e-mail d'étape **1** sur la fiche
+  (`pvSms`, case cochée tant qu'aucun e-mail ne lui est parti, bouton « … +
+  SMS » ; `GET`/`POST /sms/premier-mail`). Le SMS ne suit qu'un e-mail PARTI.
+  « ↻ Renvoyer l'e-mail » de l'étape 1 : SMS d'étape décoché d'office.
+  · **Texte** : Paramètres → Intégrations → SMS → « SMS qui suit le premier
+  e-mail » (`sms_dossier_body`, vide = `SMS_PREMIER_DEFAUT` ; l'ancien texte
+  d'usine « Merci de votre intérêt… » vaut le nouveau), `{prenom}` `{nom}`
+  `{moi}` (= prénom du compte qui envoie ; accusé automatique : réglage
+  `sms_premier_moi`, défaut « Pierre »), compteur, « 🌐 Traductions ». Tout en
+  GSM-7, 143 caractères = 1 SMS (mesuré chez SMSAPI). NL/EN écrits
+  (`SMS_PREMIER_DEFAUT_TRAD`, posés une fois par `crm_sms_premier_2026_10`,
+  « ia » à relire). Pas de français en silence : non traduit = pas de SMS,
+  dit (colonne, aperçu ; accusé automatique : une note « SMS non parti » au
+  fil, comme un refus de SMSAPI).
+  · **Copie COMPLÈTE** au numéro de supervision (`sms_bcc`, +48 725 038 049 —
+  le client garde ce numéro) : « Copie - Nom +32… : <le SMS> » (2 SMS). Ce
+  format vaut pour TOUTES les copies (`POST /sms` compris) : l'ancien « [Nom ·
+  num] » mettait tout le message en UCS-2 (« · » hors GSM-7).
+  · Fil : note `SMS envoyé au …` étiquetée « SMS, 1er e-mail » (bulle), au nom
+  de qui envoie (« Accusé automatique » sinon). Ne touche pas
+  `last_activity_at` : un nouveau lead reste « À appeler ».
+  · `coutSms` (`EcrireGroupe.tsx`) suit le VRAI alphabet GSM-7 (é, è, à en
+  font partie ; À, ç, ï, ’, · non) — il comptait tout accent comme UCS-2.
+  · Fiche venue de la page franchise : le téléphone de la demande est
+  désormais posé sur la fiche NOUVELLE (il ne l'était pas : ni « Appeler », ni
+  SMS).
+  · Test réel : workflow « SMS de test » (`sms-test.yml` → `tools/sms-test.php`,
+  numéro + prénom ; envoie le SMS et sa copie au numéro saisi, affiche ce que
+  SMSAPI facture). Essais locaux : `SMSAPI_BASE`.
 - **Mode flash écarté** (client) : le message ne reste pas dans la boîte de
   réception, or ce CRM envoie surtout des choses à relire. Code dans
   l'historique (`cedda8d`) si un jour une alerte ponctuelle le justifie.

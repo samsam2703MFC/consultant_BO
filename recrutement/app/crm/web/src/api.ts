@@ -1335,6 +1335,10 @@ export type AiSettings = {
   /** Plateforme SMSAPI : 'com' (international) ou 'pl' (Pologne). */
   smsRegion?: string
   smsDossierBody?: string; smsDossierDefault?: string; smsBcc?: string
+  /** L'accusé automatique d'un nouveau lead est suivi du SMS du premier e-mail (8 h – 21 h). */
+  smsPremierAuto?: boolean
+  /** {moi} de ce SMS quand aucun consultant ne l'envoie (accusé automatique). */
+  smsPremierMoi?: string
   /** Réponses SMS (numéro 2-way SMSAPI) : case, numéro d'envoi, adresse à coller chez SMSAPI, dernière réponse reçue. */
   smsReponses?: boolean; smsReponseFrom?: string; smsReponseUrl?: string; smsReponseDernier?: string
   // e-mails automatiques du formulaire de la page franchise
@@ -1426,7 +1430,7 @@ export async function saveSettings(data: {
   googleServiceAccount?: string; googleCalendarId?: string; googleCalendarId2?: string; mapsApiKey?: string; apptLocations?: AppLocation[]; apptColors?: Record<string, number>; docLayout?: string
   docBreakChapters?: boolean; docBreakSubchapters?: boolean
   mailLayout?: string; mailHtml?: boolean; siteUrl?: string; mailBcc?: string
-  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string; smsReponses?: boolean; smsReponseFrom?: string
+  smsToken?: string; smsFrom?: string; smsDossierBody?: string; smsBcc?: string; smsRegion?: string; smsReponses?: boolean; smsReponseFrom?: string; smsPremierAuto?: boolean; smsPremierMoi?: string
   smtpHost?: string; smtpPort?: string; smtpUser?: string; smtpPass?: string
   smtpFrom?: string; smtpFromName?: string; smtpSecure?: string
   recruiterEmail?: string; brandRepEmail?: string; brandRepName?: string
@@ -1768,6 +1772,49 @@ export type ApercuAccuse = {
   formId?: number
   /** `reel` : l'e-mail d'un candidat réel (envoi groupé), pas l'exemple. */
   exemple?: { nom: string; email: string; reel?: boolean }
+  /** Le SMS « je viens de vous envoyer un e-mail » qui suivrait (candidat réel seulement). */
+  sms?: SmsPremier | null
+}
+
+/**
+ * Le SMS du premier e-mail composé pour un candidat (lib/sms.php) : `pret`
+ * (texte dans sa langue, son mobile) ou la raison pour laquelle il ne part pas.
+ */
+export type SmsPremier = {
+  statut: 'pret' | 'sans_sms' | 'sans_mobile' | 'fixe' | 'non_traduit' | 'trous' | 'envoye' | 'echec'
+  to?: string; texte?: string; lang?: string; erreur?: string
+  /** Numéro de supervision qui reçoit la copie complète ('' = aucune copie). */
+  copie?: string; copieOk?: boolean | null
+}
+/** Le SMS du premier e-mail d'une fiche : composé (rien ne part). */
+export async function smsPremierMail(nom: string): Promise<SmsPremier | null> {
+  try {
+    const r = await apiFetch('/sms/premier-mail?nom=' + encodeURIComponent(nom))
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' && d.statut ? d as SmsPremier : null
+  } catch { return null }
+}
+/** Envoie le SMS du premier e-mail d'une fiche (copie complète, fil). */
+export async function envoyerSmsPremierMail(nom: string): Promise<SmsPremier> {
+  try {
+    const r = await apiFetch('/sms/premier-mail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom }) })
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' && d.statut ? d as SmsPremier : { statut: 'echec', erreur: `réponse illisible (HTTP ${r.status})` }
+  } catch { return { statut: 'echec', erreur: 'le serveur ne répond pas' } }
+}
+/** +32470123456 → « +32 470 12 34 56 » (belge) ; les autres tels quels. */
+export const telLisible = (n: string) => /^\+32\d{9}$/.test(n) ? `+32 ${n.slice(3, 6)} ${n.slice(6, 8)} ${n.slice(8, 10)} ${n.slice(10)}` : n
+/** Pourquoi le SMS du premier e-mail ne part pas, en clair ('' = il part). */
+export function raisonSmsPremier(s: SmsPremier | null | undefined): string {
+  if (!s) return ''
+  return ({
+    sans_sms: 'SMS non connecté (Paramètres → Intégrations → SMS)',
+    sans_mobile: 'pas de numéro de mobile sur la fiche',
+    fixe: `${telLisible(s.to ?? '') || 'ce numéro'} est un fixe`,
+    non_traduit: `pas de traduction du SMS en ${({ nl: 'néerlandais', en: 'anglais' } as Record<string, string>)[s.lang ?? ''] ?? s.lang} (Paramètres → Intégrations → SMS)`,
+    trous: 'le modèle cite une variable inconnue',
+    echec: s.erreur || 'refusé par SMSAPI',
+  } as Record<string, string>)[s.statut] ?? ''
 }
 /** `email` : composé pour CE candidat (sa langue, son nom), rien n'est créé. */
 export async function apercuAccuse(lang: string, email?: string): Promise<ApercuAccuse> {
@@ -1798,11 +1845,13 @@ export type PremierMailEnvoi = {
   email: string; nom?: string
   statut: 'envoye' | 'echec' | 'deja' | 'non_traduit' | 'arrete' | 'introuvable' | 'sans_smtp' | 'adresse_invalide'
   erreur?: string | null; lang?: string; sujet?: string
+  /** Le SMS qui a suivi l'e-mail (case « + SMS » cochée, e-mail parti). */
+  sms?: { statut: SmsPremier['statut']; to?: string; erreur?: string }
 }
-/** Envoi groupé du 1er e-mail (« Dossier reçu ») : dix adresses au plus par appel. */
-export async function envoyerPremierMail(emails: string[]): Promise<{ ok: boolean; error?: string; resultats?: PremierMailEnvoi[] }> {
+/** Envoi groupé du 1er e-mail (« Dossier reçu ») : dix adresses au plus par appel. `sms` : la case « + SMS ». */
+export async function envoyerPremierMail(emails: string[], sms = false): Promise<{ ok: boolean; error?: string; resultats?: PremierMailEnvoi[] }> {
   try {
-    const r = await apiFetch('/premier-mail/envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails }) })
+    const r = await apiFetch('/premier-mail/envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails, ...(sms ? { sms: true } : {}) }) })
     const d = await r.json().catch(() => null)
     return d && typeof d === 'object' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
   } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }

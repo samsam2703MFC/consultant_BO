@@ -18,7 +18,7 @@ import { aSigne, type Candidate } from './data'
  *  · Personne n'est écarté en silence. Un candidat sans e-mail, ou sans
  *    mobile, est compté et nommé — une diffusion qui oublie discrètement le
  *    tiers de la liste est pire qu'une diffusion qui échoue franchement.
- *  · Le SMS dit son coût AVANT l'envoi. Un seul accent fait passer la limite
+ *  · Le SMS dit son coût AVANT l'envoi. Un seul caractère hors GSM-7 (À, ç, ï, ’) fait passer la limite
  *    de 160 à 70 caractères chez SMSAPI : le compteur l'annonce en direct
  *    plutôt que de le faire découvrir sur la facture.
  */
@@ -28,14 +28,20 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 /** Clé d'un destinataire dans la liste à cocher : son adresse, à défaut son nom. */
 const cleDest = (c: Candidate) => (c.email ?? '').trim().toLowerCase() || 'n:' + c.name
 
-/** Un SMS sans accent tient sur 160 caractères ; avec, sur 70 (GSM-7 → UCS-2). */
+/** Un SMS en alphabet GSM-7 tient sur 160 caractères ; un seul caractère hors de lui (À, ç, ï, ’…), sur 70 (UCS-2). */
+// Alphabet GSM-7 (3GPP 23.038) : « é è à ù » en font partie — un SMS de 143
+// caractères avec « é » a été facturé UN SMS par SMSAPI (test du 29/10/2026).
+// « À », « ç », « ï », « ’ », « · » n'en font pas partie : le message entier passe en UCS-2.
+const GSM7 = new Set([...'@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà'])
+// Table d'extension : chaque caractère compte double (l'euro en fait partie).
+const GSM7_EXT = new Set([...'^{}\\[~]|€'])
+
 export function coutSms(texte: string): { unicode: boolean; parts: number; limite: number } {
-  // Hors ASCII = hors alphabet GSM-7, donc UCS-2. L'euro fait exception :
-  // il vit dans la table d'extension GSM et ne force pas le basculement.
-  const unicode = /[^\x00-\x7F]/.test(texte.replace(/€/g, ''))
+  const car = [...texte]
+  const unicode = car.some((c) => !GSM7.has(c) && !GSM7_EXT.has(c))
   const limite = unicode ? 70 : 160
   const suite = unicode ? 67 : 153   // en plusieurs morceaux, l'en-tête mange des caractères
-  const n = texte.length
+  const n = unicode ? car.length : car.reduce((t, c) => t + (GSM7_EXT.has(c) ? 2 : 1), 0)
   const parts = n === 0 ? 0 : n <= limite ? 1 : Math.ceil(n / suite)
   return { unicode, parts, limite }
 }
@@ -340,7 +346,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             </div>
             {sms.unicode && (
               <div style={{ borderLeft: '3px solid #E38A3C', background: '#FBF8F3', padding: '9px 13px', fontSize: '11.5px', lineHeight: 1.55, color: '#5C5950', marginTop: 8 }}>
-                <b>Un accent a été détecté.</b> La limite passe de 160 à {sms.limite} caractères par SMS — le coût double souvent.
+                <b>Un caractère hors alphabet SMS a été détecté (À, ç, ï, ’…).</b> La limite passe de 160 à {sms.limite} caractères par SMS — le coût double souvent.
               </div>
             )}
           </>

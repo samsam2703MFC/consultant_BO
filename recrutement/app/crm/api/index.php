@@ -17,6 +17,7 @@ error_reporting(E_ALL);
 require __DIR__ . '/db.php';
 // Langue du candidat : traduction des messages (copie partagée, voir le fichier).
 require_once __DIR__ . '/lib/traduction.php';
+require_once __DIR__ . '/lib/sms.php';
 require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
@@ -2678,13 +2679,16 @@ function settings_public(): array
         'smsHasToken'      => trim((string) setting('smsapi_token')) !== '',
         // Plateforme SMSAPI : « com » (international) ou « pl » (Pologne).
         'smsRegion'        => strtolower(trim((string) (setting('smsapi_region') ?: 'com'))),
-        'smsDossierBody'   => (string) (setting('sms_dossier_body') ?? ''),
+        // Le SMS du premier e-mail (lib/sms.php) : le texte qui part vraiment.
+        'smsDossierBody'   => sms_premier_modele(db()),
+        'smsPremierAuto'   => setting('sms_premier_auto') !== '0',
+        'smsPremierMoi'    => sms_premier_moi(db()),
         'smsBcc'           => sms_bcc(),
         'smsReponses'      => setting('sms_reponses') === '1',
         'smsReponseFrom'   => (string) (setting('sms_reponse_from') ?? ''),
         'smsReponseUrl'    => sms_reponse_url(),
         'smsReponseDernier' => (string) (setting('sms_reponse_dernier') ?? ''),
-        'smsDossierDefault' => SMS_DOSSIER_DEFAULT,
+        'smsDossierDefault' => SMS_PREMIER_DEFAUT,
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
         'smtpUser'       => setting('smtp_user'),
@@ -6241,18 +6245,13 @@ function smtp_configured(): bool
  * navigateur (même règle que le mot de passe SMTP).
  * ========================================================================== */
 
-/** Modèle proposé, surchargeable dans Paramètres → SMS. */
-const SMS_DOSSIER_DEFAULT = "Merci de votre intérêt : nous venons de vous envoyer votre dossier par e-mail. À bientôt !";
-/** Numéro de supervision recevant une copie de chaque SMS (réglable). */
-const SMS_BCC_DEFAULT = '+48725038049';
-
-/** Numéro en copie, ou '' si le réglage a été vidé volontairement. */
+/* Le SMS du premier e-mail (« je viens de vous envoyer un e-mail »), son
+ * texte d'usine SMS_PREMIER_DEFAUT, la copie de supervision et le client
+ * SMSAPI : lib/sms.php, partagé avec l'API de la page franchise. */
+/** Numéro en copie (SMS_BCC_DEFAULT, lib/sms.php), ou '' si le réglage a été vidé volontairement. */
 function sms_bcc(): string
 {
-    $v = setting('sms_bcc');
-    // Réglage jamais renseigné => valeur d'usine. Renseigné à vide => pas de copie.
-    if ($v === null) return SMS_BCC_DEFAULT;
-    return sms_e164(trim((string) $v));
+    return sms_copie_numero(db());
 }
 
 /* ---- SMS par SMSAPI (api.smsapi.com) ---------------------------------------
@@ -6379,13 +6378,7 @@ function lieu_ville(string $lieu): string
 
 function sms_api_hosts(): array
 {
-    // Essais locaux : SMSAPI_BASE vers un faux serveur (comme META_GRAPH_BASE).
-    $base = getenv('SMSAPI_BASE');
-    if (is_string($base) && trim($base) !== '') return [rtrim(trim($base), '/')];
-    $r = strtolower(trim((string) (setting('smsapi_region') ?: 'com')));
-    return $r === 'pl'
-        ? ['https://api.smsapi.pl', 'https://api2.smsapi.pl']
-        : ['https://api.smsapi.com', 'https://api2.smsapi.com'];
+    return sms_api_hotes(db());
 }
 
 function sms_configured(): bool
@@ -6394,31 +6387,13 @@ function sms_configured(): bool
         && trim((string) setting('smsapi_from')) !== '';
 }
 
-/**
- * Numéro belge → E.164 ; SMSAPI le veut ensuite sans le « + ».
- * « 0470 12 34 56 » et « +32 470 12 34 56 » désignent la même personne : on
- * accepte les deux plutôt que de rejeter la moitié des fiches existantes.
- * Renvoie '' si le numéro ne peut pas être interprété — on n'invente pas un
- * destinataire.
- */
-function sms_e164(string $raw, string $defaultCc = '32'): string
-{
-    $t = preg_replace('/[^\d+]/', '', trim($raw)) ?? '';
-    if ($t === '') return '';
-    if (str_starts_with($t, '+')) return strlen($t) >= 9 ? $t : '';
-    if (str_starts_with($t, '00')) { $t = substr($t, 2); return strlen($t) >= 8 ? '+' . $t : ''; }
-    // 0470… : le 0 national tombe au profit de l'indicatif pays.
-    if (str_starts_with($t, '0')) $t = substr($t, 1);
-    if (strlen($t) < 8) return '';
-    return '+' . $defaultCc . $t;
-}
+/* sms_e164 (numéro → E.164) : lib/sms.php. */
 
 /**
  * Envoie un SMS. Renvoie ['ok' => bool, 'error' => string, 'sid' => string].
  * Aucune exception ne remonte : l'échec d'un SMS ne doit jamais faire échouer
  * l'envoi de l'e-mail qu'il accompagne.
- */
-/**
+ *
  * @param bool $whatsapp Conservé pour les appelants existants : SMSAPI ne
  *                       propose pas WhatsApp sur cette API. La demande est
  *                       refusée explicitement plutôt que traitée en SMS —
@@ -6429,88 +6404,26 @@ function sms_api_send(string $to, string $text, bool $whatsapp = false): array
 {
     if ($whatsapp) return ['ok' => false, 'error' => 'whatsapp_indisponible'];
     if (!sms_configured()) return ['ok' => false, 'error' => 'not_configured'];
-    $num = sms_e164($to);
-    if ($num === '') return ['ok' => false, 'error' => 'bad_number'];
-    if (trim($text) === '') return ['ok' => false, 'error' => 'empty_text'];
-
-    // SMSAPI attend le numéro international SANS le « + ».
-    $payload = [
-        'to' => ltrim($num, '+'),
-        // Réponses activées : le numéro 2-way, sans quoi le candidat ne peut pas répondre.
-        'from' => sms_reponses_on() ? trim((string) setting('sms_reponse_from')) : trim((string) setting('smsapi_from')),
-        'message' => $text,
-        'format' => 'json',
-        // Sans ce paramètre, SMSAPI encode en windows-1250 : les accents
-        // français ressortent en caractères de remplacement chez le candidat.
-        'encoding' => 'utf-8',
-    ];
-    // Deux plateformes SMSAPI coexistent, .com (international) et .pl
-    // (Pologne), et un jeton n'est valable que sur la sienne. Un jeton .pl
-    // envoyé à .com répond « authorization failed » : la configuration paraît
-    // bonne et rien ne part jamais. D'où le réglage plutôt qu'une adresse en
-    // dur.
-    $hotes = sms_api_hosts();
-    $res = false; $code = 0; $cerr = '';
-    foreach ($hotes as $i => $hote) {
-        $ch = curl_init($hote . '/sms.do');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => http_build_query($payload),
-            CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . trim((string) setting('smsapi_token'))],
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 15,
-        ]);
-        $res = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $cerr = curl_error($ch);
-        curl_close($ch);
-        // Le repli sur l'adresse de secours est celui que documente SMSAPI :
-        // on ne réessaie QUE sur une panne de transport ou un 5xx. Un refus
-        // métier (crédit épuisé, expéditeur non validé) répond 200 et serait
-        // refusé pareil sur l'autre adresse — le rejouer ferait deux SMS.
-        $panne = $res === false || $code >= 500;
-        if (!$panne || $i === count($hotes) - 1) break;
-    }
-    if ($res === false) return ['ok' => false, 'error' => 'curl: ' . $cerr];
-    $d = json_decode((string) $res, true);
-    // SMSAPI répond 200 même pour un refus : c'est la présence de « error »
-    // qui fait foi, pas le code HTTP. Se fier au 200 ferait passer un crédit
-    // épuisé ou un expéditeur non validé pour un envoi réussi.
-    if (is_array($d) && isset($d['error'])) {
-        $msg = trim((string) ($d['message'] ?? ''));
-        $err = $msg !== '' ? $msg . ' (code ' . $d['error'] . ')' : 'erreur SMSAPI ' . $d['error'];
-        // Nommer l'adresse appelée : « Authorization failed » ne dit pas si
-        // le jeton est mauvais ou s'il a été présenté à la mauvaise
-        // plateforme. Avec l'hôte, la question se tranche d'un coup d'œil.
-        $err .= ' — appel à ' . preg_replace('#^https?://#', '', $hote);
-        // 112 : le compte SMSAPI interdit ce pays. Rien à corriger dans le
-        // CRM — c'est un réglage du panneau SMSAPI, et sans cette précision
-        // on cherche l'erreur ici pendant une heure.
-        if ((int) $d['error'] === 112) {
-            $err .= ". Le pays du destinataire est bloqué sur votre compte SMSAPI :"
-                . " ouvrez le panneau SMSAPI → Paramètres → « Limitation des pays d'envoi »"
-                . " et autorisez la Belgique (+32). Rien à changer dans le CRM.";
-        }
-        if ((int) $d['error'] === 101) {
-            $err .= ". Vérifiez que le jeton est un jeton OAuth (et non le mot de passe API),"
-                . " qu'il porte la permission « sms », et que la plateforme choisie est celle où le compte a été créé.";
-        }
-        return ['ok' => false, 'error' => $err];
-    }
-    if ($code < 200 || $code >= 300) return ['ok' => false, 'error' => 'HTTP ' . $code];
-    $id = (string) ($d['list'][0]['id'] ?? '');
-    return ['ok' => true, 'sid' => $id, 'error' => ''];
+    // Le client SMSAPI est dans lib/sms.php : l'API de la page franchise envoie
+    // le SMS du premier e-mail par le même (accusé automatique, envoi groupé).
+    return sms_api_envoyer(db(), $to, $text);
 }
 
-/** Texte du SMS d'accompagnement du dossier, variables résolues. */
+/** Texte du SMS du premier e-mail (POST /sms sans texte), variables résolues. */
 function sms_dossier_text(string $candidate): string
 {
-    $tpl = trim((string) setting('sms_dossier_body'));
-    if ($tpl === '') $tpl = SMS_DOSSIER_DEFAULT;
     // Dans la langue du candidat (repli : le français, faute de traduction).
-    $tpl = tr_text(db(), $tpl, candidate_lang($candidate));
+    $tpl = tr_text(db(), sms_premier_modele(db()), candidate_lang($candidate), true, 'sms');
     $first = trim(explode(' ', trim($candidate))[0] ?? '');
-    return str_replace(['{prenom}', '{nom}'], [$first, trim($candidate)], $tpl);
+    return str_replace(['{prenom}', '{nom}', '{moi}'], [$first, trim($candidate), sms_moi_consultant()], $tpl);
+}
+
+/** {moi} d'un SMS envoyé depuis le CRM : le prénom du compte connecté (à défaut, le signataire réglé). */
+function sms_moi_consultant(): string
+{
+    $u = crm_current_user();
+    $p = trim((string) (preg_split('/\s+/', trim((string) ($u['name'] ?? ''))) ?: [''])[0]);
+    return $p !== '' ? $p : sms_premier_moi(db());
 }
 
 /**
@@ -7757,6 +7670,7 @@ function ensure_crm_marketing_schema(): void
     crm_etape1_formulaire_2026_10();
     crm_meta_connexion_2026_10();
     crm_sms_nl_2026_10();
+    crm_sms_premier_2026_10();
     crm_dossier_trad_2026_10();
     crm_modeles_trad_2026_10();
     msgs_canal_sms();
@@ -9185,6 +9099,28 @@ const SMS_ETAPE1_2026_10 = [
     'fr' => "Bonjour {prenom}, votre candidature nous intéresse ! Indiquez-nous quand vous appeler : {formulaire} — Pierre & Loïc de l'Atelier by",
     'nl' => "Dag {prenom}, uw kandidatuur spreekt ons aan! Laat ons weten wanneer we u mogen bellen: {formulaire} — Pierre & Loïc van L'Atelier by",
 ];
+
+/**
+ * Le SMS du premier e-mail (« je viens de vous envoyer un e-mail », client,
+ * oct. 2026 — maquette C), UNE fois : ses versions NL / EN écrites
+ * (SMS_PREMIER_DEFAUT_TRAD, lib/sms.php) rejoignent le cache des traductions
+ * — origine « ia », à relire (Paramètres → Intégrations → SMS → « 🌐
+ * Traductions »), jamais par-dessus une existante ; l'ancien texte d'usine
+ * resté tel quel en base (« Merci de votre intérêt… ») est vidé : le nouveau
+ * vaut. Un texte écrit par l'équipe n'est pas touché.
+ */
+function crm_sms_premier_2026_10(): void
+{
+    try {
+        if (setting('sms_premier_2026_10') === '1') return;
+        $pdo = db();
+        foreach (SMS_PREMIER_DEFAUT_TRAD as $l => $t) {
+            if (!tr_lookup($pdo, SMS_PREMIER_DEFAUT, $l)) tr_store($pdo, SMS_PREMIER_DEFAUT, $l, $t, 'ia', 'traduction fournie (oct. 2026)');
+        }
+        if (trim((string) setting('sms_dossier_body')) === SMS_PREMIER_AVANT) setting_put('sms_dossier_body', '');
+        setting_put('sms_premier_2026_10', '1');
+    } catch (Throwable $e) { error_log('sms_premier_2026_10: ' . $e->getMessage()); }
+}
 
 function crm_sms_nl_2026_10(): void
 {
@@ -14909,7 +14845,8 @@ try {
         $lang = tr_lang((string) ($_GET['lang'] ?? 'fr'));
         // `email` : l'e-mail d'un candidat réel (envoi groupé du 1er e-mail).
         $email = mb_strtolower(trim((string) ($_GET['email'] ?? '')));
-        out(meta_appel_franchise('/accuse/apercu', ['lang' => $lang] + ($email !== '' ? ['email' => $email] : [])));
+        // `moi` : signe le SMS « je viens de vous envoyer un e-mail » de l'aperçu.
+        out(meta_appel_franchise('/accuse/apercu', ['lang' => $lang] + ($email !== '' ? ['email' => $email, 'moi' => sms_moi_consultant()] : [])));
     }
     // Envoi groupé du premier e-mail (« Dossier reçu ») aux dossiers qui n'ont
     // jamais rien reçu : composé ET envoyé par l'API de la page franchise, la
@@ -14919,7 +14856,10 @@ try {
         $emails = is_array($b) ? array_values(array_filter(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) ($b['emails'] ?? [])), fn ($e) => $e !== '')) : [];
         if (!$emails) out(['error' => 'emails_required'], 422);
         $u = crm_current_user();
-        $r = meta_appel_franchise('/accuse/envoyer', ['emails' => array_slice($emails, 0, 10), 'par' => (string) ($u['name'] ?? '')]);
+        // `sms` : la case « + SMS » (le SMS « je viens de vous envoyer un e-mail »
+        // suit chaque e-mail parti, signé du prénom du consultant).
+        $r = meta_appel_franchise('/accuse/envoyer', ['emails' => array_slice($emails, 0, 10), 'par' => (string) ($u['name'] ?? '')]
+            + (!empty($b['sms']) ? ['sms' => true, 'moi' => sms_moi_consultant()] : []));
         $n = count(array_filter((array) ($r['resultats'] ?? []), fn ($x) => ($x['statut'] ?? '') === 'envoye'));
         if ($n > 0) audit_log('premier_mail_groupe', 'candidate', '', ['envoyes' => $n]);
         out($r);
@@ -15197,6 +15137,8 @@ try {
         if (array_key_exists('smsDossierBody', $b)) {
             setting_put('sms_dossier_body', mb_substr(trim((string) $b['smsDossierBody']), 0, 600));
         }
+        if (array_key_exists('smsPremierAuto', $b)) setting_put('sms_premier_auto', !empty($b['smsPremierAuto']) ? '1' : '0');
+        if (array_key_exists('smsPremierMoi', $b)) setting_put('sms_premier_moi', mb_substr(trim((string) $b['smsPremierMoi']), 0, 40));
         if (isset($b['smtpFrom']))     setting_put('smtp_from', trim((string) $b['smtpFrom']));
         if (isset($b['smtpFromName'])) setting_put('smtp_from_name', trim((string) $b['smtpFromName']));
         if (isset($b['smtpSecure']) && in_array($b['smtpSecure'], ['tls', 'ssl', 'none'], true)) {
@@ -15410,7 +15352,7 @@ try {
         $bcc = sms_bcc();
         $bccOk = null;
         if ($r['ok'] && $bcc !== '' && $bcc !== $num) {
-            $c = sms_api_send($bcc, '[' . $name . ' · ' . $num . '] ' . $text, $wa);
+            $c = sms_api_send($bcc, sms_copie_texte($name, $num, $text), $wa);
             $bccOk = (bool) $c['ok'];
         }
         if ($r['ok']) {
@@ -15423,6 +15365,31 @@ try {
         }
         audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'channel' => $wa ? 'whatsapp' : 'sms', 'bcc' => $bcc, 'bccOk' => $bccOk]);
         out(['ok' => $r['ok'], 'to' => $num, 'bcc' => $bccOk === null ? '' : $bcc, 'bccOk' => $bccOk, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
+    }
+
+    /* Le SMS « je viens de vous envoyer un e-mail » qui suit l'e-mail de
+     * l'étape 1 envoyé depuis la fiche (client, oct. 2026 — maquette C : une
+     * case cochée d'office dans l'aperçu). GET = composé, rien ne part (le
+     * texte dans sa langue, son mobile, la copie) ; POST = envoyé + copie
+     * complète + fil. Règles : lib/sms.php (les mêmes que l'accusé automatique
+     * et l'envoi groupé de l'API franchise). */
+    if (($method === 'GET' || $method === 'POST') && $path === '/sms/premier-mail') {
+        $b = $method === 'POST' ? json_decode(file_get_contents('php://input') ?: 'null', true) : $_GET;
+        $nom = trim((string) (is_array($b) ? ($b['nom'] ?? '') : ''));
+        if ($nom === '') out(['error' => 'nom_requis'], 422);
+        try {
+            $st = db()->prepare('SELECT * FROM crm_candidates WHERE name = ? ORDER BY closed, id LIMIT 1');
+            $st->execute([$nom]);
+            $f = $st->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { $f = false; }
+        if (!$f) out(['error' => 'introuvable'], 404);
+        if ($method === 'GET') {
+            out(sms_premier_composer(db(), $f, sms_moi_consultant()) + ['copie' => sms_bcc()]);
+        }
+        $u = crm_current_user();
+        $r = sms_premier_envoyer(db(), $f, sms_moi_consultant(), (string) ($u['name'] ?? ''));
+        audit_log('sms_premier_mail', 'candidate', $nom, ['statut' => $r['statut'], 'to' => $r['to'] ?? '', 'copie' => $r['copie'] ?? '']);
+        out($r, in_array($r['statut'], ['envoye'], true) ? 200 : 422);
     }
 
     if ($method === 'POST' && $path === '/settings/test-email') {
