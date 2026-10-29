@@ -2763,6 +2763,8 @@ function settings_public(): array
         // (null) ; première connexion réussie, d'où il partira de lui-même.
         'metaCronOuvert'   => meta_cron_ouvert(),
         'metaConnecteLe'   => (string) setting('meta_connecte_le'),
+        // Connexion partagée avec Social & Ads (table meta_connexion).
+        'metaPartage'      => meta_connexion_etat(),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
             $v = setting('meta_cron_result');
@@ -2825,6 +2827,116 @@ function meta_callback_refus(string $cb): ?string
     $dom = fn (string $x): string => implode('.', array_slice(explode('.', $x), -2));
     if ($dom($h) !== $dom($crm)) return "son domaine ($h) n'est pas celui du CRM ($crm)";
     return null;
+}
+
+/* ---- Connexion Meta partagée (table meta_connexion) ----
+ * Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
+ * (ou les mettre dans une table spécifique de la base) » — choix : une table
+ * commune, la MÊME application Meta, les webhooks relayés. Le CRM, la page
+ * franchise, le BO et Social & Ads partagent atelierby_db : `meta_connexion`
+ * est leur point de rencontre (une ligne par clé). Le CRM y PUBLIE sa
+ * connexion à chaque enregistrement du bloc Meta et à chaque « Connecter et
+ * tester » — jeton de l'utilisateur système compris, qu'il ne gardait pas (il
+ * n'en tirait que le jeton de la Page, qui ne suffit pas à Social & Ads :
+ * Pages des boutiques, comptes publicitaires). Social & Ads la lit quand ses
+ * propres champs sont vides, et y inscrit l'adresse de son webhook
+ * (`relais_social`) : une application Meta n'a qu'UNE adresse de rappel pour
+ * les Pages — celle de l'API franchise, qui lui relaie ce qui le concerne
+ * (`fl_meta_relayer`, résultat dans `relais_dernier`).
+ * Clés : app_id, app_secret*, system_token*, system_token_type,
+ * system_token_expire, page_id, page_token*, verify_token*, webhook_url,
+ * graph_version (* = secret : jamais renvoyé au navigateur). */
+function meta_connexion_schema(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS meta_connexion (
+            cle VARCHAR(48) NOT NULL PRIMARY KEY,
+            valeur TEXT NOT NULL,
+            secret TINYINT(1) NOT NULL DEFAULT 0,
+            source VARCHAR(32) NOT NULL DEFAULT '',
+            maj_le DATETIME NOT NULL,
+            par VARCHAR(120) NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        return $ok = true;
+    } catch (Throwable $e) { error_log('meta_connexion: ' . $e->getMessage()); return $ok = false; }
+}
+/** Écrit une clé de la connexion partagée ; date et auteur ne bougent que si la valeur change. */
+function meta_connexion_put(string $cle, string $valeur, bool $secret = false): void
+{
+    if (!meta_connexion_schema()) return;
+    $par = '';
+    try { $par = (string) (crm_current_user()['name'] ?? ''); } catch (Throwable $e) { }
+    try {
+        // MySQL applique les affectations dans l'ordre : date et auteur sont
+        // comparés à l'ANCIENNE valeur, avant qu'elle ne soit remplacée.
+        db()->prepare("INSERT INTO meta_connexion (cle, valeur, secret, source, maj_le, par) VALUES (?, ?, ?, 'crm', NOW(), ?)
+            ON DUPLICATE KEY UPDATE maj_le = IF(valeur <=> VALUES(valeur), maj_le, VALUES(maj_le)),
+                par = IF(valeur <=> VALUES(valeur), par, VALUES(par)),
+                valeur = VALUES(valeur), secret = VALUES(secret), source = VALUES(source)")
+            ->execute([$cle, $valeur, $secret ? 1 : 0, $par !== '' ? mb_substr($par, 0, 120) : null]);
+    } catch (Throwable $e) { error_log("meta_connexion $cle: " . $e->getMessage()); }
+}
+/** Une ligne de la connexion partagée (valeur, date), ou null. */
+function meta_connexion_get(string $cle): ?array
+{
+    if (!meta_connexion_schema()) return null;
+    try {
+        $st = db()->prepare('SELECT valeur, maj_le, source FROM meta_connexion WHERE cle = ?');
+        $st->execute([$cle]);
+        $r = $st->fetch();
+        return $r ?: null;
+    } catch (Throwable $e) { return null; }
+}
+/**
+ * Publie les réglages du bloc Meta. Le jeton de la Page n'en fait pas partie :
+ * avant « Connecter et tester », le champ « Jeton » porte le plus souvent
+ * celui d'un utilisateur — c'est la connexion qui publie chaque jeton sous son
+ * vrai nom. Une clé secrète vide n'efface rien (comme l'écran).
+ */
+function meta_connexion_publier(): void
+{
+    meta_connexion_put('app_id', (string) setting('meta_app_id'));
+    $secret = trim((string) setting('meta_app_secret'));
+    if ($secret !== '') meta_connexion_put('app_secret', $secret, true);
+    meta_connexion_put('page_id', (string) setting('meta_page_id'));
+    meta_connexion_put('verify_token', meta_verify_token(), true);
+    meta_connexion_put('webhook_url', meta_callback_stored());
+    meta_connexion_put('graph_version', META_GRAPH_VERSION);
+}
+/**
+ * Reprise UNE fois de la connexion existante. Après un « Connecter et
+ * tester » réussi (`meta_connecte_le`), le jeton gardé est celui de la Page :
+ * il est publié comme tel. Le jeton de l'utilisateur système, lui, n'a jamais
+ * été gardé : il faudra le recoller (l'écran le dit).
+ */
+function crm_meta_connexion_2026_10(): void
+{
+    if (setting('meta_connexion_2026_10') !== null || !meta_connexion_schema()) return;
+    setting_put('meta_connexion_2026_10', date('Y-m-d H:i:s'));
+    if (trim((string) setting('meta_app_id')) === '' && trim((string) setting('meta_page_id')) === '') return;
+    meta_connexion_publier();
+    $pt = trim((string) setting('meta_page_token'));
+    if ($pt !== '' && setting('meta_connecte_le') !== null) meta_connexion_put('page_token', $pt, true);
+}
+/** Pour l'écran : ce que Social & Ads peut reprendre, et le dernier relais — jamais un secret. */
+function meta_connexion_etat(): array
+{
+    $sys = meta_connexion_get('system_token');
+    $type = meta_connexion_get('system_token_type');
+    $exp = meta_connexion_get('system_token_expire');
+    $relais = meta_connexion_get('relais_social');
+    $dernier = meta_connexion_get('relais_dernier');
+    $d = $dernier ? json_decode((string) $dernier['valeur'], true) : null;
+    return [
+        'systemToken' => $sys !== null && trim((string) $sys['valeur']) !== '',
+        'systemTokenLe' => $sys ? (string) $sys['maj_le'] : '',
+        'systemTokenType' => $type ? (string) $type['valeur'] : '',
+        'systemTokenExpire' => $exp ? (string) $exp['valeur'] : '',
+        'relaisSocial' => $relais ? (string) $relais['valeur'] : '',
+        'relaisDernier' => is_array($d) ? $d : null,
+    ];
 }
 /**
  * L'adresse publique du CRM (« https://crm.atelierby.be/crm »), retenue pour
@@ -7614,6 +7726,7 @@ function ensure_crm_marketing_schema(): void
     crm_questionnaire_franchise_2026_10();
     crm_questionnaire_photo_2026_10();
     crm_etape1_formulaire_2026_10();
+    crm_meta_connexion_2026_10();
     crm_sms_nl_2026_10();
     crm_dossier_trad_2026_10();
     crm_modeles_trad_2026_10();
@@ -13572,6 +13685,7 @@ try {
         $cb = meta_callback_url();
         $manque = array_keys(array_filter(['ID de la Page' => $page === '', 'jeton de la Page' => $jeton === '', "ID de l'application" => $appId === '', "secret de l'application" => $secret === '', 'adresse de rappel' => $cb === '']));
         if ($manque) out(['ok' => false, 'etapes' => [['titre' => 'Réglages', 'ok' => false, 'detail' => 'À renseigner : ' . implode(', ', $manque) . '.']]]);
+        meta_connexion_publier();
         // Les réglages repartent avec le bilan : la connexion peut avoir figé
         // l'adresse de rappel ou remplacé le jeton. Un écran resté sur
         // l'ancien état renverrait au prochain « Enregistrer » une adresse
@@ -13624,6 +13738,15 @@ try {
                     $exp = isset($l['data']['expires_in']) ? time() + (int) $l['data']['expires_in'] : 0;
                 }
             }
+            // Le jeton de l'utilisateur (système) — prolongé s'il le fallait —
+            // rejoint la connexion partagée AVANT d'être échangé : Social &
+            // Ads en a besoin (Pages des boutiques, comptes publicitaires), le
+            // jeton de la Page qu'en tire le CRM ne lui suffit pas.
+            if ($type !== 'PAGE') {
+                meta_connexion_put('system_token', $jeton, true);
+                meta_connexion_put('system_token_type', $type);
+                meta_connexion_put('system_token_expire', $exp > 0 ? date('Y-m-d H:i:s', $exp) : '');
+            }
             if ($type !== 'PAGE') {
                 // Ce qui compte est le jeton de PAGE qu'on va en tirer : son
                 // expiration est dite à l'étape suivante.
@@ -13656,6 +13779,7 @@ try {
                 }
                 if ($pt !== $jeton) setting_put('meta_page_token', $pt);
                 $jeton = $pt;
+                meta_connexion_put('page_token', $pt, true);
                 // C'est CE jeton que le CRM garde : son expiration est la seule
                 // qui compte pour les leads à venir.
                 $dp = meta_graph('GET', 'debug_token', ['input_token' => $pt], $appTok);
@@ -13668,6 +13792,7 @@ try {
                 $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est le jeton d'une autre Page (" . (string) $info['profile_id'] . ", pas $page) — régénérez-le pour la bonne Page, ou corrigez l'ID de la Page."];
                 $fin();
             }
+            if ($type === 'PAGE') meta_connexion_put('page_token', $jeton, true);
         }
 
         // 3. La Page.
@@ -13729,6 +13854,7 @@ try {
         } else {
             $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appTok);
             if ($s['ok'] && $cbFixe !== $cb) setting_put('meta_callback_url', $cb);
+            if ($s['ok']) meta_connexion_put('webhook_url', $cb);
             // Première connexion réussie : dans trois jours, le rattrapage
             // horaire ne verra plus que des leads arrivés depuis (meta_cron_ouvert).
             if ($s['ok'] && setting('meta_connecte_le') === null) setting_put('meta_connecte_le', date('Y-m-d H:i:s'));
@@ -14954,6 +15080,8 @@ try {
         if (isset($b['metaAppSecret']) && trim((string) $b['metaAppSecret']) !== '') setting_put('meta_app_secret', trim((string) $b['metaAppSecret']));
         if (isset($b['metaPageToken']) && trim((string) $b['metaPageToken']) !== '') setting_put('meta_page_token', trim((string) $b['metaPageToken']));
         if (array_key_exists('metaCallbackUrl', $b)) setting_put('meta_callback_url', trim((string) $b['metaCallbackUrl']));
+        // Ce qui vient de changer rejoint la connexion partagée (Social & Ads).
+        if (array_intersect(['metaAppId', 'metaPageId', 'metaAppSecret', 'metaPageToken', 'metaCallbackUrl'], array_keys($b))) meta_connexion_publier();
         // Langue et emplacement par formulaire. Seuls les formulaires envoyés
         // changent (clé absente = conservé). « Langue de Meta, aucun
         // emplacement » est GARDÉ tel quel, pas retiré : retiré, le formulaire

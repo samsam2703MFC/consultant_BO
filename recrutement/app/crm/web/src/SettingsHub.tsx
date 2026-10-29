@@ -1933,6 +1933,8 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
     </div>
   )
   const fait = <span style={{ color: '#1A6629', fontWeight: 600 }}> — enregistré</span>
+  const partage = settings.metaPartage
+  const jjmmaa = (v: string) => { const d = new Date(v.replace(' ', 'T')); return isNaN(d.getTime()) ? v : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
   return (
     <Section icon="📣" title="Formulaires Facebook / Instagram"
@@ -1985,6 +1987,25 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             title="Page franchise, Facebook et Instagram : un e-mail avec le lien direct vers la fiche. Les mêmes adresses reçoivent les alertes de l’espace candidat (chatbox, micro-module validé)." />,
           'Plusieurs adresses séparées par des virgules.')}
       </div>
+      {/* Connexion partagée avec Social & Ads (table meta_connexion, même
+          application Meta) : ce qu'il peut reprendre, et le dernier relais
+          de webhook — un état et son remède, pas un mode d'emploi. */}
+      {partage && settings.metaConfigured && (
+        <div style={{ fontSize: '12.5px', lineHeight: 1.6, marginBottom: 12 }}>
+          {partage.systemToken
+            ? <div style={{ color: '#1A6629' }} title={`Table meta_connexion de la base partagée : Social & Ads la lit quand ses propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
+                ✓ Partagée avec Social & Ads — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}
+              </div>
+            : <div style={{ color: '#9A5B00', fontWeight: 600 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
+          {partage.relaisSocial && (
+            <div style={{ color: partage.relaisDernier && !partage.relaisDernier.ok ? '#9B2C2C' : '#5C5950' }} title={`Une application Meta n'a qu'une adresse de webhook : l'API franchise reçoit tout et relaie à Social & Ads (${partage.relaisSocial}) ce qui le concerne.`}>
+              {partage.relaisDernier
+                ? (partage.relaisDernier.ok ? `Webhooks relayés à Social & Ads · dernier le ${jjmmaa(partage.relaisDernier.at)}` : `⚠ Dernier relais à Social & Ads refusé le ${jjmmaa(partage.relaisDernier.at)} : ${partage.relaisDernier.erreur}`)
+                : 'Webhooks relayés à Social & Ads · aucun pour l’instant'}
+            </div>
+          )}
+        </div>
+      )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid rgba(35,34,32,.08)' }}>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={() => void save()}>{saving ? '…' : 'Enregistrer'}</button>
         <button style={btn} disabled={connexion} onClick={() => void connecter()}>{connexion ? 'Connexion…' : '🔌 Connecter et tester'}</button>

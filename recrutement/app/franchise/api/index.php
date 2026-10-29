@@ -1341,6 +1341,75 @@ function fl_setting_put(PDO $pdo, string $k, string $v): void
     } catch (Throwable $e) { error_log("setting $k: " . $e->getMessage()); }
 }
 
+/* ---- Connexion Meta partagée avec Social & Ads ----
+ * La table `meta_connexion` (créée et tenue par le CRM, voir
+ * meta_connexion_schema) est le point de rencontre : Social & Ads y inscrit
+ * l'adresse de son webhook (`relais_social`), l'API franchise y note le
+ * résultat du dernier relais (`relais_dernier`, affiché dans le CRM). */
+function fl_meta_connexion(PDO $pdo, string $cle): string
+{
+    try {
+        $st = $pdo->prepare('SELECT valeur FROM meta_connexion WHERE cle = ?');
+        $st->execute([$cle]);
+        return trim((string) ($st->fetchColumn() ?: ''));
+    } catch (Throwable $e) { return ''; }
+}
+/** Un formulaire de prospects créé par Social & Ads (social_meta_objet) ? Table absente : non. */
+function fl_form_social(PDO $pdo, string $formId): bool
+{
+    static $cache = [];
+    if ($formId === '') return false;
+    if (array_key_exists($formId, $cache)) return $cache[$formId];
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM social_meta_objet WHERE kind = 'leadform' AND form_id = ? LIMIT 1");
+        $st->execute([$formId]);
+        return $cache[$formId] = (bool) $st->fetchColumn();
+    } catch (Throwable $e) { return $cache[$formId] = false; }
+}
+/**
+ * Relaie un webhook Meta à Social & Ads : le corps TEL QUEL avec la signature
+ * de Meta — Social & Ads la vérifie avec la même clé secrète (la connexion
+ * partagée). Ses formulaires et les autres champs ne sont plus traités ici.
+ * Le serveur s'appelle lui-même (même machine) : si l'adresse publique ne
+ * répond pas (NAT en épingle, comme pour le Cockpit), on repasse par
+ * 127.0.0.1 — en-tête Host d'origine en http, résolution forcée en https
+ * (certificat toujours vérifié).
+ */
+function fl_meta_relayer(PDO $pdo, string $brut, string $sig): void
+{
+    $url = fl_meta_connexion($pdo, 'relais_social');
+    if ($url === '' || !preg_match('#^https?://#i', $url)) return;
+    $essai = function (string $u, array $entetes = [], array $opts = []) use ($brut, $sig): array {
+        $ch = curl_init($u);
+        curl_setopt_array($ch, $opts + [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $brut, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json', 'X-Hub-Signature-256: ' . $sig], $entetes)]);
+        $rep = curl_exec($ch);
+        $r = [(int) curl_getinfo($ch, CURLINFO_HTTP_CODE), curl_error($ch), is_string($rep) ? mb_substr($rep, 0, 160) : ''];
+        curl_close($ch);
+        return $r;
+    };
+    [$code, $err, $rep] = $essai($url);
+    $p = parse_url($url);
+    $hote = strtolower((string) ($p['host'] ?? ''));
+    if ($code === 0 && $hote !== '' && !in_array($hote, ['127.0.0.1', 'localhost'], true)) {
+        $https = strtolower((string) ($p['scheme'] ?? '')) === 'https';
+        $port = (int) ($p['port'] ?? ($https ? 443 : 80));
+        [$code, $err, $rep] = $https
+            ? $essai($url, [], [CURLOPT_RESOLVE => ["$hote:$port:127.0.0.1"]])
+            : $essai((string) preg_replace('#^http://[^/]+#i', 'http://127.0.0.1:' . $port, $url), ['Host: ' . $hote . (isset($p['port']) ? ':' . $port : '')]);
+    }
+    $ok = $code >= 200 && $code < 300;
+    $erreur = $ok ? '' : ($code === 0 ? ($err !== '' ? $err : 'injoignable')
+        : ($code === 401 || $code === 403 ? 'signature refusée — la clé secrète gardée par Social & Ads diffère de celle du CRM' : "HTTP $code " . trim($rep)));
+    if (!$ok) error_log("meta relais social ($url): $erreur");
+    try {
+        $pdo->prepare("INSERT INTO meta_connexion (cle, valeur, secret, source, maj_le) VALUES ('relais_dernier', ?, 0, 'franchise', NOW())
+            ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), source = VALUES(source), maj_le = VALUES(maj_le)")
+            ->execute([(string) json_encode(['at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'code' => $code, 'erreur' => $erreur], JSON_UNESCAPED_UNICODE)]);
+    } catch (Throwable $e) { /* le journal du serveur garde la trace */ }
+}
+
 /**
  * Incrémente un compteur de crm_settings (state_rev, state_seen), créé à 1
  * s'il n'existe pas encore — même écriture que crm_bump_state_rev côté CRM.
@@ -2007,7 +2076,9 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
     $forms = [];
     $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name', 'limit' => 100], $jeton);
     for ($n = 0; $r['ok'] && $n < 5; $n++) {
-        foreach ((array) ($r['data']['data'] ?? []) as $f) if (!empty($f['id'])) $forms[] = (string) $f['id'];
+        // Un formulaire créé par Social & Ads (même application Meta) n'est
+        // pas une candidature : ses leads sont les siens.
+        foreach ((array) ($r['data']['data'] ?? []) as $f) if (!empty($f['id']) && !fl_form_social($pdo, (string) $f['id'])) $forms[] = (string) $f['id'];
         $next = (string) ($r['data']['paging']['next'] ?? '');
         if ($next === '') break;
         $r = meta_graph('GET', $next);
@@ -2273,9 +2344,16 @@ if ($method === 'POST' && $path === '/meta/leads') {
     }
     $ev = json_decode($brut, true);
     $ids = [];
+    // Même application Meta que Social & Ads, donc une seule adresse de
+    // rappel (la nôtre) : ce qui le concerne — les leads de SES formulaires,
+    // tout autre champ que leadgen — lui est relayé (fl_meta_relayer), et
+    // n'est pas traité ici.
+    $pourSocial = false;
     foreach ((array) ($ev['entry'] ?? []) as $entry) {
         foreach ((array) ($entry['changes'] ?? []) as $ch) {
-            if (($ch['field'] ?? '') === 'leadgen' && !empty($ch['value']['leadgen_id'])) $ids[] = (string) $ch['value']['leadgen_id'];
+            if (($ch['field'] ?? '') !== 'leadgen') { $pourSocial = true; continue; }
+            if (fl_form_social(db(), (string) ($ch['value']['form_id'] ?? ''))) { $pourSocial = true; continue; }
+            if (!empty($ch['value']['leadgen_id'])) $ids[] = (string) $ch['value']['leadgen_id'];
         }
     }
     // Meta attend sa réponse vite (sinon il renvoie) : on répond d'abord, on
@@ -2302,6 +2380,9 @@ if ($method === 'POST' && $path === '/meta/leads') {
     flush();
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
     elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
+    if ($pourSocial) {
+        try { fl_meta_relayer(db(), $brut, (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '')); } catch (Throwable $e) { error_log('meta relais social: ' . $e->getMessage()); }
+    }
     foreach ($ids as $id) {
         try { fl_meta_traiter(db(), $id, 'webhook'); } catch (Throwable $e) { error_log('meta lead ' . $id . ': ' . $e->getMessage()); }
     }

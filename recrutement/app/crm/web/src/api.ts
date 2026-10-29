@@ -1388,6 +1388,9 @@ export type AiSettings = {
   metaCronOuvert?: string | null
   /** Première connexion réussie (« Connecter et tester ») ; vide = jamais. */
   metaConnecteLe?: string
+  /** Connexion partagée avec Social & Ads (table meta_connexion) — jamais un secret. */
+  metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
+    relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null }
   /** Bilan du dernier rattrapage horaire lancé par le cron (null = jamais passé). */
   metaCronResult?: { at: string; ok: boolean; error?: string | null; crees?: number; erreurs?: number } | null
   /** Dernier passage du cron (/cron/fetch), « AAAA-MM-JJ HH:MM:SS » ; vide = jamais. */

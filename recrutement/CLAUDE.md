@@ -1263,6 +1263,52 @@
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
 
+## Connexion Meta partagée avec Social & Ads (table `meta_connexion`)
+
+- Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
+  (ou les mettre dans une table spécifique de la base) » ; choix : **table
+  commune**, la **MÊME application Meta**, les webhooks **relayés**. Le CRM,
+  la page franchise, le BO consultant et Social & Ads (dépôt `social`,
+  `/social`, dossier `/var/www/social`) partagent `atelierby_db`.
+- **`meta_connexion`** (une ligne par clé : `cle`, `valeur`, `secret`,
+  `source`, `maj_le`, `par`) est créée et tenue par le CRM
+  (`meta_connexion_schema`, `_put`, `_get`, `_publier`, `_etat`). Clés :
+  `app_id`, `app_secret`*, `system_token`*, `system_token_type`,
+  `system_token_expire`, `page_id`, `page_token`*, `verify_token`*,
+  `webhook_url`, `graph_version` (* secret, jamais au navigateur) ;
+  `relais_social` (écrite par Social & Ads) ; `relais_dernier` (écrite par
+  l'API franchise). Publication : à chaque enregistrement du bloc Meta
+  (`PUT /settings`) et au début de « Connecter et tester » ; le **jeton de
+  l'utilisateur système** (prolongé s'il le fallait) y est gardé AVANT d'être
+  échangé contre le jeton de la Page — le CRM ne le gardait pas, or Social &
+  Ads en a besoin (Pages des boutiques, comptes publicitaires) ; le jeton de
+  Page est publié une fois confirmé. Reprise UNE fois des réglages existants :
+  `crm_meta_connexion_2026_10()` (drapeau `meta_connexion_2026_10`, appelée par
+  `ensure_crm_marketing_schema`) — sans le jeton système, jamais gardé : il
+  faut le recoller une fois puis « Connecter et tester » (l'écran le dit).
+- **Relais** : une application Meta n'a qu'UNE adresse de rappel pour les
+  Pages — celle de l'API franchise (`POST /meta/leads`). Elle relaie à
+  `relais_social` (`fl_meta_relayer`) le corps et la signature de Meta TELS
+  QUELS (Social & Ads la vérifie avec la même clé secrète) quand l'envoi
+  concerne Social & Ads : un lead d'un de SES formulaires
+  (`fl_form_social` = `social_meta_objet`, kind `leadform`) ou un autre champ
+  que `leadgen`. Ces leads-là ne sont PAS traités par le CRM (ni au webhook ni
+  au rattrapage). Adresse publique muette (même serveur) : repli par
+  127.0.0.1, en-tête Host d'origine (http ou adresse IP), résolution forcée
+  pour un https par nom. Résultat dans `relais_dernier` (signature refusée =
+  la clé secrète gardée par Social & Ads diffère).
+- Écran : Paramètres → Intégrations → Formulaires Facebook / Instagram, une
+  ligne d'état sous les champs (`metaPartage` de `/settings`) : « ✓ Partagée
+  avec Social & Ads — jeton de l'utilisateur système (expire / n'expire pas) »
+  ou « ⚠ … collez le jeton de l'utilisateur système … », puis le dernier relais.
+- Côté Social & Ads : `Meta::config()` reprend la clé du CRM quand son propre
+  champ (`social_parametre`) est VIDE (`socMetaConnexion`, `Meta::sources`,
+  « · repris du CRM » à l'écran) ; « ↺ Reprendre la connexion du CRM »
+  (`POST /parametres/cles/crm`) vide ses clés ; `socMetaRelaisInscrire()`
+  (dans `socInstall`) inscrit `url_publique` + `api/v1/social/webhook` ; son
+  webhook ignore les leads d'un formulaire qui n'est pas le sien. Il ne crée
+  pas la table.
+
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
 - Client, oct. 2026 (capture du Fil : « importation illisible — faire dans la
