@@ -172,6 +172,8 @@ export type Candidate = {
   nouveauRetire?: string
   /** Réponses SMS pas encore lues (serveur, lecture seule) : nombre, dernier texte, date. */
   smsNonLu?: { n: number; texte: string; at: string } | null
+  /** Dernier SMS jamais remis sur son téléphone (accusé de l'opérateur ; serveur, lecture seule). */
+  smsNonDelivre?: { statut: string; at: string; to: string } | null
   autoArchived?: boolean
   /** Contact tant que l'appel n'a pas eu lieu, candidat une fois l'étape de
    *  bascule franchie. **Décidé par le serveur** (write_state) : le navigateur
@@ -764,11 +766,19 @@ export function groupeNouveau(c: Candidate): GroupeNouveau | null {
  * aucun rappel ouvert, et un rappel échu dit déjà qu'il faut ouvrir la fiche
  * — y ajouter « bloqué » ne changerait rien au geste.
  */
-export type MotifATraiter = 'nouveau' | 'sms' | 'revenu' | 'rien_recu' | 'rappel' | 'bloque' | 'sans_email'
+export type MotifATraiter = 'nouveau' | 'sms' | 'revenu' | 'sms_ko' | 'rien_recu' | 'rappel' | 'bloque' | 'sans_email'
 /** L'ordre de la file : celui qui attend un premier appel d'abord, puis celui
  *  qui vient de répondre par SMS (maquette validée, oct. 2026), puis le
  *  premier e-mail revenu ou jamais parti (maquette B, oct. 2026). */
-export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, sms: 1, revenu: 2, rien_recu: 3, rappel: 4, bloque: 5, sans_email: 6 }
+export const RANG_A_TRAITER: Record<MotifATraiter, number> = { nouveau: 0, sms: 1, revenu: 2, sms_ko: 3, rien_recu: 4, rappel: 5, bloque: 6, sans_email: 7 }
+/**
+ * Son dernier SMS n'est jamais arrivé sur son téléphone (accusé de l'opérateur :
+ * non délivré, expiré, refusé) — le numéro est sans doute faux. Il sort de
+ * « À traiter » par un geste après l'accusé (appel consigné, note…), par un
+ * numéro corrigé ou par un SMS suivant remis (le serveur ne le rend plus).
+ */
+export const smsNonDelivre = (c: Candidate): boolean =>
+  !c.closed && !c.autoArchived && !!c.smsNonDelivre && (quandMs(c.lastActivityAt) || 0) <= (quandMs(c.smsNonDelivre.at) || 0)
 /** Fin de la journée en cours : un rappel du jour est à traiter dès le matin. */
 const finDuJour = (now: number): number => { const d = new Date(now); d.setHours(23, 59, 59, 999); return d.getTime() }
 /** Le rappel ouvert qui tombe le plus tôt — échu, ou dû avant ce soir ? */
@@ -787,6 +797,8 @@ export function motifATraiter(c: Candidate, stages: Stage[], rappel: { dueAt: st
   // Le premier e-mail : revenu (adresse refusée), ou jamais parti — le dossier
   // sort d'ici quand il part (envoi groupé, e-mail d'étape, message libre).
   if (mailRevenu(c)) return 'revenu'
+  // Son dernier SMS n'est jamais arrivé (accusé de l'opérateur) : numéro à vérifier.
+  if (smsNonDelivre(c)) return 'sms_ko'
   if (rienRecu(c)) return 'rien_recu'
   if (rappelEchu(rappel, now)) return 'rappel'
   if (c.waiting && stages[clamp(c.stageIdx, stages.length)]?.blocking) return 'bloque'

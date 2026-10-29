@@ -1768,6 +1768,34 @@
   · Test réel : workflow « SMS de test » (`sms-test.yml` → `tools/sms-test.php`,
   numéro + prénom ; envoie le SMS et sa copie au numéro saisi, affiche ce que
   SMSAPI facture). Essais locaux : `SMSAPI_BASE`.
+- **Accusés de réception des SMS** (client, oct. 2026 : « comment être sûr
+  que le SMS est arrivé chez le destinataire ? » — maquette validée « ajoute
+  le ») : chaque SMS SUIVI (fiche/Écrire/étape `POST /sms`, diffusion
+  `/sms-broadcast`, SMS du premier e-mail — PAS la copie de supervision ni le
+  SMS de test) part avec `notify_url` = `crm_public_url` +
+  `/api/sms/statut?k=<sms_reponse_cle>` (`sms_suivi_url`, `lib/sms.php` ; ''
+  tant que le CRM ne connaît pas son adresse = pas d'accusé, rien ne casse).
+  `crm_messages.sms_id` / `sms_statut` / `sms_statut_at` (`sms_suivi_colonnes`,
+  auto-migration ; `sms_suivi_poser` pose l'id et « QUEUE » sur la ligne du
+  fil). `GET|POST /sms/statut` PUBLIQUE (avant l'authentification, clé des
+  réponses SMS, 403 sinon, répond « OK ») → `sms_suivi_recevoir` : MsgId,
+  status, status_name, donedate (plusieurs statuts séparés par des virgules ;
+  codes 401-412 → `SMS_STATUTS`) ; un statut définitif n'est jamais remplacé
+  par un statut d'attente arrivé en retard ; `state_seen` avancé,
+  `sms_statut_dernier`. Écran : sous la bulle du SMS dans le fil
+  (`smsStatutVue`, `api.ts`) « ✓ Reçu sur son téléphone · HH:MM » · « ⏳ Chez
+  l'opérateur » · « ✗ Non délivré · numéro injoignable » / « ✗ Expiré »
+  (code de l'opérateur au survol). Pas d'accusé de LECTURE (n'existe pas en
+  SMS). `read_state` → **`smsNonDelivre`** = le dernier SMS suivi jamais
+  remis (`SMS_STATUTS_ECHEC`), seulement s'il visait le numéro ACTUEL de la
+  fiche ; un SMS suivant remis l'efface. Motif **« SMS non reçu »**
+  (`sms_ko`, `smsNonDelivre`, `data.ts`) dans « À traiter », juste après
+  « Mail revenu » ; il en sort par un mouvement postérieur à l'accusé (appel
+  consigné, note…), un numéro corrigé ou un SMS suivant remis. Fiche, sous le
+  téléphone : « 📵 Dernier SMS non reçu · raison ». Paramètres → SMS : ligne
+  « ● Accusés de réception : actifs — dernier reçu le … » ou « ⚠ inactifs »
+  (`smsSuivi`, `smsStatutDernier`). La colonne SMS de l'envoi groupé garde
+  « SMS parti » : l'accusé arrive après, il se lit sur la fiche.
 - **Mode flash écarté** (client) : le message ne reste pas dans la boîte de
   réception, or ce CRM envoie surtout des choses à relire. Code dans
   l'historique (`cedda8d`) si un jour une alerte ponctuelle le justifie.

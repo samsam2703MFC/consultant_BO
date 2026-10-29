@@ -1341,6 +1341,8 @@ export type AiSettings = {
   smsPremierMoi?: string
   /** Réponses SMS (numéro 2-way SMSAPI) : case, numéro d'envoi, adresse à coller chez SMSAPI, dernière réponse reçue. */
   smsReponses?: boolean; smsReponseFrom?: string; smsReponseUrl?: string; smsReponseDernier?: string
+  /** Accusés de réception des SMS actifs (le CRM connaît son adresse publique) ; dernier reçu. */
+  smsSuivi?: boolean; smsStatutDernier?: string
   // e-mails automatiques du formulaire de la page franchise
   leadMailEnabled?: boolean; leadMailTo?: string | null
   leadAckSubject?: string; leadAckBody?: string
@@ -1590,6 +1592,27 @@ export type Message = {
   to: string | null; cc?: string | null; from: string | null; subject: string | null; body: string
   status: MsgStatus; error: string | null; tags?: string[]; read?: boolean; hidden?: boolean
   createdBy: string | null; createdAt: string
+  /** SMS envoyé : dernier accusé de l'opérateur (DELIVERED, QUEUE, UNDELIVERED…) ; null = pas suivi. */
+  smsStatut?: string | null; smsStatutAt?: string | null
+}
+
+/** Un SMS jamais remis sur le téléphone (même liste que SMS_STATUTS_ECHEC, lib/sms.php). */
+export const SMS_ECHECS = ['UNDELIVERED', 'EXPIRED', 'FAILED', 'REJECTED', 'NOT_FOUND', 'STOP']
+/** La raison d'un SMS non remis, en clair. */
+export const libelleSmsStatut = (st: string): string => (({
+  UNDELIVERED: 'numéro injoignable', EXPIRED: 'téléphone éteint ou hors réseau trop longtemps',
+  FAILED: "échec chez l'opérateur", REJECTED: "refusé par l'opérateur", NOT_FOUND: "inconnu de l'opérateur", STOP: 'numéro en liste STOP',
+} as Record<string, string>)[st] ?? st.toLowerCase())
+/** L'accusé d'un SMS envoyé, tel qu'il s'affiche sous sa bulle (null = pas suivi). */
+export function smsStatutVue(st?: string | null, at?: string | null): { label: string; ton: 'ok' | 'att' | 'ko'; titre: string } | null {
+  if (!st) return null
+  const quand = at ? new Date(at.replace(' ', 'T')) : null
+  const hm = quand && !isNaN(quand.getTime()) ? quand.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : ''
+  const titre = `Réponse de l'opérateur : ${st}${quand && !isNaN(quand.getTime()) ? ` · le ${quand.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' })} à ${hm}` : ''}`
+  if (st === 'DELIVERED') return { label: `✓ Reçu sur son téléphone${hm ? ` · ${hm}` : ''}`, ton: 'ok', titre }
+  if (st === 'EXPIRED') return { label: '✗ Expiré · téléphone injoignable', ton: 'ko', titre }
+  if (SMS_ECHECS.includes(st)) return { label: `✗ Non délivré · ${libelleSmsStatut(st)}`, ton: 'ko', titre }
+  return { label: "⏳ Chez l'opérateur", ton: 'att', titre }
 }
 
 /** Count of unread incoming e-mails (for the Messagerie tab indicator). */

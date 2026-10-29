@@ -23,6 +23,7 @@ import ChoixFormule from './ChoixFormule'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 import { CarteLead, type NoteLead } from './noteLead'
+import { smsStatutVue, libelleSmsStatut } from './api'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -35,7 +36,7 @@ const FONT = "'Gotham',-apple-system,system-ui,sans-serif"
 export type FilItem = {
   icon: string; title: string; sub: string; when: string; note?: { idx: number; private?: boolean; starred?: boolean }
   /** Un SMS (envoyé ou reçu) : il se lit en bulle, comme sur un téléphone ; `nouveau` = reçu pas encore lu. */
-  sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string }
+  sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string; statut?: string | null; statutAt?: string | null }
   /** La note d'arrivée d'un lead Facebook / Instagram, relue : elle se lit en carte (`CarteLead`). */
   lead?: NoteLead
 }
@@ -368,6 +369,12 @@ export function FicheCandidat({
           <div className="crm-fiche-gauche" style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#FBFAF7', padding: '18px 20px', overflowY: 'auto' }}>
             <p style={lb}>Coordonnées</p>
             <Ligne icone="📞" texte={c.phone || '—'} />
+            {/* Son dernier SMS n'est jamais arrivé (accusé de l'opérateur) : le numéro est à vérifier. */}
+            {c.smsNonDelivre && (
+              <div title={`Réponse de l'opérateur : ${c.smsNonDelivre.statut}`} style={{ fontSize: '11.5px', fontWeight: 700, color: '#9B2C2C', margin: '0 0 4px 26px' }}>
+                📵 Dernier SMS non reçu · {libelleSmsStatut(c.smsNonDelivre.statut)}
+              </div>
+            )}
             <Ligne icone="✉️" texte={c.email || '—'} />
             <Ligne icone="📍" texte={c.zone || 'En attente'} />
             {profil && (
@@ -559,6 +566,12 @@ export function FicheCandidat({
                             {f.sms.texte}
                             <div style={{ fontSize: '10.5px', color: '#8A847C', marginTop: 3 }}>
                               {f.sms.sens === 'out' ? `SMS envoyé${f.sms.par ? ` · ${f.sms.par}` : ''}` : 'SMS reçu'}
+                              {/* Accusé de l'opérateur (maquette validée, oct. 2026) : arrivé ou pas sur son téléphone. */}
+                              {(() => {
+                                const v = f.sms.sens === 'out' ? smsStatutVue(f.sms.statut, f.sms.statutAt) : null
+                                return v && <> · <span title={v.titre} style={{ display: 'inline-flex', alignItems: 'center', height: 17, borderRadius: 5, padding: '0 6px', fontWeight: 700,
+                                  background: v.ton === 'ok' ? '#E7F2EA' : v.ton === 'ko' ? '#FBEEEF' : '#F1ECE4', color: v.ton === 'ok' ? '#1A6629' : v.ton === 'ko' ? '#9B2C2C' : '#5C5950' }}>{v.label}</span></>
+                              })()}
                               {f.sms.nouveau && <b style={{ color: '#2E5E8C' }}> · nouveau</b>}
                               {f.sms.sens === 'in' && composeurSms && !smsOuvert && <> · <button onClick={() => setSmsOuvert(true)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '10.5px', cursor: 'pointer', fontFamily: FONT }}>Répondre</button></>}
                             </div>

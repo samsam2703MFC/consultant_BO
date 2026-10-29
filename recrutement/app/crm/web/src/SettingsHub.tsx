@@ -1102,6 +1102,17 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           title="Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire." />
         <div style={lcHint}>Facturée comme un second SMS · vide = aucune copie.</div>
       </div>
+      {/* Accusés de réception de l'opérateur (maquette validée, oct. 2026) : ils
+          partent avec chaque SMS (notify_url) dès que le CRM connaît son adresse. */}
+      <div title="Chaque SMS envoyé à un candidat demande à SMSAPI l'accusé de l'opérateur : il s'affiche sous la bulle du SMS dans le fil, et un SMS non reçu remonte dans « À traiter ». La copie de supervision n'est pas suivie."
+        style={{ fontSize: '12.5px', fontWeight: 600, borderRadius: 10, padding: '8px 11px', marginBottom: 12,
+          background: settings.smsSuivi ? '#E7F2EA' : '#FBF1DE', color: settings.smsSuivi ? '#1A6629' : '#8A5A12' }}>
+        {settings.smsSuivi
+          ? <>● Accusés de réception : actifs{settings.smsStatutDernier
+              ? ` — dernier reçu le ${new Date(settings.smsStatutDernier.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}`
+              : ' — aucun reçu pour l’instant'}</>
+          : <>⚠ Accusés de réception inactifs : ouvrez le CRM une fois par son adresse https (il ne connaît pas encore son adresse publique).</>}
+      </div>
       {/* Réponses des candidats : un NOM d'expéditeur ne peut pas recevoir de
           réponse — il faut un numéro « 2-way » activé par SMSAPI, puis
           l'adresse ci-dessous collée dans leur panneau (Callback « 2Way SMS »). */}

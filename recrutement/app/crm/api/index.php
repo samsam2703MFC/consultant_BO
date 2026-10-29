@@ -2688,6 +2688,9 @@ function settings_public(): array
         'smsReponseFrom'   => (string) (setting('sms_reponse_from') ?? ''),
         'smsReponseUrl'    => sms_reponse_url(),
         'smsReponseDernier' => (string) (setting('sms_reponse_dernier') ?? ''),
+        // Accusés de réception des SMS : actifs dès que le CRM connaît son adresse publique.
+        'smsSuivi'         => sms_suivi_url(db()) !== '',
+        'smsStatutDernier' => (string) (setting('sms_statut_dernier') ?? ''),
         'smsDossierDefault' => SMS_PREMIER_DEFAUT,
         'smtpHost'       => setting('smtp_host'),
         'smtpPort'       => setting('smtp_port'),
@@ -6400,13 +6403,14 @@ function sms_configured(): bool
  *                       envoyer par un autre tuyau que celui demandé serait
  *                       pire qu'un refus.
  */
-function sms_api_send(string $to, string $text, bool $whatsapp = false): array
+function sms_api_send(string $to, string $text, bool $whatsapp = false, bool $suivi = false): array
 {
     if ($whatsapp) return ['ok' => false, 'error' => 'whatsapp_indisponible'];
     if (!sms_configured()) return ['ok' => false, 'error' => 'not_configured'];
     // Le client SMSAPI est dans lib/sms.php : l'API de la page franchise envoie
     // le SMS du premier e-mail par le même (accusé automatique, envoi groupé).
-    return sms_api_envoyer(db(), $to, $text);
+    // `$suivi` : SMSAPI renverra l'accusé de l'opérateur (/sms/statut).
+    return sms_api_envoyer(db(), $to, $text, $suivi);
 }
 
 /** Texte du SMS du premier e-mail (POST /sms sans texte), variables résolues. */
@@ -6864,6 +6868,9 @@ function msg_row(array $r): array
         'hidden'    => array_key_exists('hidden', $r) ? (bool) $r['hidden'] : false,
         'createdBy' => $r['created_by'],
         'createdAt' => $r['created_at'],
+        // Accusé de l'opérateur d'un SMS envoyé (lib/sms.php) : null = pas suivi.
+        'smsStatut'   => isset($r['sms_statut']) && $r['sms_statut'] !== '' ? (string) $r['sms_statut'] : null,
+        'smsStatutAt' => $r['sms_statut_at'] ?? null,
     ];
 }
 
@@ -7674,6 +7681,7 @@ function ensure_crm_marketing_schema(): void
     crm_dossier_trad_2026_10();
     crm_modeles_trad_2026_10();
     msgs_canal_sms();
+    sms_suivi_colonnes(db());
 
     // Colonnes candidat — ajout guardé (compatible MySQL 8 et MariaDB, qui
     // n'ont pas tous « ADD COLUMN IF NOT EXISTS »).
@@ -11042,6 +11050,26 @@ try {
      * SMSAPI exige la réponse « OK » en texte : un simple 200 ne suffit pas.
      * Champs : sms_from, sms_to, sms_text, sms_date (+ MsgId) ; GET accepté
      * pour le bouton de test du panneau. */
+    /* Accusé de réception d'un SMS envoyé (client, oct. 2026 : « comment être
+     * sûr que le SMS est arrivé ? ») : SMSAPI rappelle l'adresse posée sur
+     * chaque SMS (notify_url, sms_suivi_url) avec MsgId, status, status_name,
+     * donedate — plusieurs statuts d'un coup, séparés par des virgules.
+     * PUBLIQUE, protégée par la clé des réponses SMS ; répond « OK » (SMSAPI
+     * l'exige). Le statut se range sur la ligne du fil ; les onglets ouverts
+     * relisent (state_seen) : un SMS non délivré entre dans « À traiter ». */
+    if (($method === 'POST' || $method === 'GET') && $path === '/sms/statut') {
+        $cle = trim((string) setting('sms_reponse_cle'));
+        if ($cle === '' || !hash_equals($cle, (string) ($_GET['k'] ?? ''))) { http_response_code(403); header('Content-Type: text/plain'); echo 'forbidden'; exit; }
+        $src = $method === 'POST' ? ($_POST ?: (json_decode(file_get_contents('php://input') ?: 'null', true) ?: [])) + $_GET : $_GET;
+        $r = sms_suivi_recevoir(db(), is_array($src) ? $src : []);
+        if ($r['n'] > 0) {
+            setting_put('sms_statut_dernier', date('Y-m-d H:i:s'));
+            db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
+        }
+        header('Content-Type: text/plain');
+        echo 'OK';
+        exit;
+    }
     if (($method === 'POST' || $method === 'GET') && $path === '/sms/recu') {
         $cle = trim((string) setting('sms_reponse_cle'));
         if ($cle === '' || !hash_equals($cle, (string) ($_GET['k'] ?? ''))) { http_response_code(403); header('Content-Type: text/plain'); echo 'forbidden'; exit; }
@@ -14391,13 +14419,14 @@ try {
             if ($parLangue[$lg] === null) { $nonTraduits[] = $nom; continue; }
             $prenom = (preg_split('/\s+/', trim($nom))[0] ?? '');
             $t = strtr($parLangue[$lg], ['{prenom}' => $prenom, '{nom}' => $nom, '{lieu}' => (string) ($f['zone'] ?? ''), '{ville}' => lieu_ville((string) ($f['zone'] ?? ''))]);
-            $r = sms_api_send($num, $t, false);
+            $r = sms_api_send($num, $t, false, true);
             if ($r['ok']) {
                 $envoyes++;
-                msg_create([
+                $ligne = msg_create([
                     'prospect' => $nom, 'direction' => 'sortant', 'channel' => 'note',
                     'subject' => 'SMS envoyé au ' . $num, 'body' => $t, 'tags' => ['SMS', 'Diffusion'],
                 ], $u);
+                sms_suivi_poser(db(), (int) ($ligne['id'] ?? 0), $r);
             } else {
                 $echecs[] = ['name' => $nom, 'error' => (string) ($r['error'] ?? 'échec SMSAPI')];
             }
@@ -15344,7 +15373,7 @@ try {
             $t = trim((string) $t);
             if ($t !== '' && !in_array($t, $tags, true)) $tags[] = mb_substr($t, 0, 40);
         }
-        $r = sms_api_send($num, $text, $wa);
+        $r = sms_api_send($num, $text, $wa, true);
         // Copie de supervision : elle part APRÈS le SMS au candidat et son sort
         // n'influence pas le résultat — un échec de copie ne doit pas laisser
         // croire que le candidat n'a rien reçu. Le destinataire est rappelé
@@ -15357,11 +15386,13 @@ try {
         }
         if ($r['ok']) {
             $u = crm_current_user();
-            msg_create([
+            $ligne = msg_create([
                 'prospect' => $name, 'direction' => 'sortant', 'channel' => 'note',
                 'subject' => $canal . ' envoyé au ' . $num . ($bccOk === true ? ' (copie ' . $bcc . ')' : ''),
                 'body' => $text, 'tags' => $tags,
             ], (string) ($u['name'] ?? ''));
+            // L'accusé de l'opérateur se rangera sur cette ligne du fil.
+            sms_suivi_poser(db(), (int) ($ligne['id'] ?? 0), $r);
         }
         audit_log('sms_send', 'candidate', $name, ['ok' => $r['ok'], 'to' => $num, 'channel' => $wa ? 'whatsapp' : 'sms', 'bcc' => $bcc, 'bccOk' => $bccOk]);
         out(['ok' => $r['ok'], 'to' => $num, 'bcc' => $bccOk === null ? '' : $bcc, 'bccOk' => $bccOk, 'text' => $text, 'error' => $r['error'] ?? ''], $r['ok'] ? 200 : 502);
@@ -15661,6 +15692,24 @@ function read_state(): array
     // (parti, reçu, revenu, échec, jamais) — premier_mail_etats().
     $premierMail = premier_mail_etats($pdo);
 
+    // Dernier SMS SUIVI envoyé à chaque fiche (accusé de l'opérateur) : jamais
+    // remis = motif « 📵 SMS non délivré » du Parcours (lib/sms.php). Un SMS
+    // remis ensuite efface l'alerte (c'est alors lui le dernier).
+    $smsKo = [];
+    try {
+        if (sms_suivi_colonnes($pdo)) {
+            foreach ($pdo->query("SELECT prospect, subject, sms_statut, sms_statut_at, created_at FROM crm_messages
+                                  WHERE direction = 'sortant' AND sms_statut IS NOT NULL AND sms_statut <> ''
+                                    AND prospect IS NOT NULL AND prospect <> '' ORDER BY id") as $m) {
+                $k = (string) $m['prospect'];
+                $smsKo[$k] = in_array((string) $m['sms_statut'], SMS_STATUTS_ECHEC, true)
+                    ? ['statut' => (string) $m['sms_statut'], 'at' => (string) ($m['sms_statut_at'] ?: $m['created_at']),
+                       'to' => preg_match('/\+\d{8,15}/', (string) $m['subject'], $t) ? $t[0] : '']
+                    : null;
+            }
+        }
+    } catch (Throwable $e) { /* messagerie pas encore installée */ }
+
     // Réponses SMS non lues, par fiche : le motif « 💬 Réponse SMS » du Parcours.
     $smsNonLu = [];
     try {
@@ -15739,6 +15788,9 @@ function read_state(): array
             'nlChoix'        => in_array($c['nl_choix'] ?? '', ['non', 'retire'], true) ? (string) $c['nl_choix'] : '',
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
+            // Dernier SMS jamais remis (null = aucun, ou remis depuis, ou numéro
+            // changé depuis : l'alerte visait l'ancien) — lu, jamais écrit.
+            'smsNonDelivre'  => (($ko = $smsKo[(string) $c['name']] ?? null) && ($ko['to'] === '' || $ko['to'] === sms_e164((string) ($c['phone'] ?? '')))) ? $ko : null,
             // Photo du candidat : date de dépôt ('' = aucune) — lu, jamais écrit.
             'photoAt'        => $photoId[(int) $c['id']] ?? ($em !== '' ? ($photoEm[$em] ?? '') : ''),
             'autoArchived'   => (int) ($c['auto_archived'] ?? 0) === 1,

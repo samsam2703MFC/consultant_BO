@@ -50,7 +50,7 @@ import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee 
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
-import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
+import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
@@ -2224,6 +2224,7 @@ export default function App() {
       if (motif === 'sms') return quandMs(c.smsNonLu?.at) || 0
       // Le plus ancien d'abord : il attend son premier e-mail depuis le plus longtemps.
       if (motif === 'revenu') return quandMs(c.premierMail?.revenuAt) || 0
+      if (motif === 'sms_ko') return quandMs(c.smsNonDelivre?.at) || 0
       if (motif === 'rien_recu') return arriveeDossier(c) || 0
       const r = prochainRappel.get(c.name)
       if (motif === 'rappel' && r) return new Date(r.dueAt.replace(' ', 'T')).getTime() || 0
@@ -2381,6 +2382,7 @@ export default function App() {
       case 'nouveau': return `nouveau lead (${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}) : l'appeler`
       case 'sms': return `a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »`
       case 'revenu': return "son e-mail est revenu : corriger l'adresse"
+      case 'sms_ko': return "son SMS n'est pas arrivé sur son téléphone : vérifier le numéro"
       case 'rien_recu': return "n'a jamais reçu le 1er e-mail : l'envoyer"
       case 'rappel': return r ? `rappel ${new Date(r.dueAt.replace(' ', 'T')).getTime() < horloge ? 'échu' : 'du jour'} : ${r.reason}` : 'rappel du jour'
       case 'bloque': return `bloqué à l'étape « ${s.stages[clamp(c.stageIdx, s.stages.length)]?.name ?? ''} » : il manque une pièce`
@@ -3505,6 +3507,7 @@ export default function App() {
                   const aide = motif === 'nouveau' ? `Nouveau lead à appeler — ${origineLead(c)}, arrivé ${ilYa(arriveeLead(c), horloge)}. Un appel consigné, une note, un e-mail ou un rappel le fait sortir d'ici.`
                     : motif === 'sms' ? `Il a répondu par SMS : « ${c.smsNonLu?.texte ?? ''} »${(c.smsNonLu?.n ?? 0) > 1 ? ` (${c.smsNonLu!.n} SMS non lus)` : ''}. Ouvrir sa fiche le marque comme lu ; répondez sous la bulle, onglet Fil.`
                     : motif === 'revenu' ? `Son e-mail est revenu${c.premierMail?.revenuAt ? ` le ${jjmm(c.premierMail.revenuAt)}` : ''} : l'adresse ${c.email} a été refusée${c.premierMail?.motif ? ` (« ${c.premierMail.motif} »)` : ''}. Corrigez-la dans l'onglet Profil, puis renvoyez l'e-mail (Fil → ↻).`
+                    : motif === 'sms_ko' ? `Son dernier SMS n'est jamais arrivé sur son téléphone (${libelleSmsStatut(c.smsNonDelivre?.statut ?? '')}${c.smsNonDelivre?.to ? `, ${c.smsNonDelivre.to}` : ''}) : le numéro est sans doute faux. Il sort d'ici par un appel consigné, une note, un numéro corrigé ou un SMS suivant reçu.`
                     : motif === 'rien_recu' ? `Il n'a jamais reçu le premier e-mail${importeEnSilence(c) ? ' — importé de Facebook en silence, sans accusé' : ''}${c.premierMail?.statut === 'echec' ? ` — l'envoi a échoué : ${c.premierMail.motif ?? ''}` : ''}. Il sort d'ici dès qu'un e-mail lui part (bandeau rouge → « Envoyer », ou depuis sa fiche).`
                     : motif === 'rappel' && r ? `Rappel ${echu ? 'échu' : 'du jour'} : ${r.reason} · ${dueLabel(r.dueAt)}.`
                     : motif === 'bloque' ? `En attente à l'étape bloquante « ${st?.name ?? ''} » : elle ne se valide pas tant que ce qu'elle attend n'est pas là.`
@@ -5491,6 +5494,8 @@ const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string
   sms: { label: '💬 Réponse SMS', bg: '#EEF3FA', fg: '#2E5E8C' },
   // Premier e-mail (maquette B, oct. 2026) : revenu (adresse refusée) ou jamais parti.
   revenu: { label: 'Mail revenu', bg: '#9B2C2C', fg: '#fff' },
+  // Son dernier SMS n'est jamais arrivé sur son téléphone (accusé de l'opérateur).
+  sms_ko: { label: 'SMS non reçu', bg: '#FBEEEF', fg: '#9B2C2C' },
   rien_recu: { label: 'Rien reçu', bg: '#FBEEEF', fg: '#9B2C2C' },
   rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
   bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
@@ -6167,7 +6172,7 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
 /** Élément du fil d'activité. Un e-mail est rattaché à l'étape dont il porte
  *  le nom en tag (les e-mails d'étape le portent) ; sinon -1 (« Hors étape »).
  *  Les rendez-vous suivent l'étape du candidat au moment où on l'ouvre. */
-type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean; sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string }; lead?: NoteLead }
+type TimelineItem = { icon: string; title: string; sub: string; when: string; sort: number; stage: number; note?: { idx: number; private: boolean; starred?: boolean }; call?: boolean; sms?: { sens: 'out' | 'in'; texte: string; nouveau?: boolean; par?: string; statut?: string | null; statutAt?: string | null }; lead?: NoteLead }
 
 /** Le fil d'un dossier, à plat et trié du plus récent au plus ancien. */
 function timelineItems(messages: Message[], appointments: Appointment[], notes: Note[], stages: Stage[], currentStage: number): TimelineItem[] {
@@ -6203,7 +6208,7 @@ function timelineItems(messages: Message[], appointments: Appointment[], notes: 
           : prio ? `E-mail envoyé · modèle ${prio}` : 'E-mail envoyé',
       when: isFinite(t) ? fmt(t) : '', sort: isFinite(t) ? t : 0, stage: stageOf(m.tags),
       // Un SMS se lit en bulle (envoyé à droite, reçu à gauche) — réponses SMS.
-      ...(isSms && (m.body || '').trim() ? { sms: { sens: inb ? 'in' as const : 'out' as const, texte: (m.body || '').trim(), nouveau: inb && m.read === false, par: inb ? undefined : (m.createdBy || undefined) } } : {}),
+      ...(isSms && (m.body || '').trim() ? { sms: { sens: inb ? 'in' as const : 'out' as const, texte: (m.body || '').trim(), nouveau: inb && m.read === false, par: inb ? undefined : (m.createdBy || undefined), statut: inb ? null : (m.smsStatut ?? null), statutAt: m.smsStatutAt ?? null } } : {}),
     })
   }
   for (const a of appointments) {

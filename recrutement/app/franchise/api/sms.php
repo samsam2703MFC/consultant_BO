@@ -19,6 +19,11 @@
  * SMS_PREMIER_DEFAUT). Dans la langue du candidat ; sans traduction, il ne
  * part PAS (pas de français en silence) et le dit. Copie COMPLÈTE au numéro de
  * supervision (`sms_bcc`).
+ *
+ * Accusés de réception (client, oct. 2026 : « comment être sûr que le SMS est
+ * arrivé ? ») : chaque SMS SUIVI part avec `notify_url` (sms_suivi_url) ;
+ * SMSAPI y renvoie le statut de l'opérateur (DELIVERED, UNDELIVERED…), rangé
+ * sur la ligne du fil (crm_messages.sms_id / sms_statut / sms_statut_at).
  */
 
 /** Numéro de supervision recevant une copie de chaque SMS, tant que le réglage n'a jamais été touché. */
@@ -118,11 +123,12 @@ function sms_api_hotes(PDO $pdo): array
 }
 
 /**
- * Envoie un SMS. Renvoie ['ok' => bool, 'error' => string, 'sid' => string].
- * Aucune exception ne remonte : l'échec d'un SMS ne doit jamais faire échouer
- * l'envoi de l'e-mail qu'il accompagne.
+ * Envoie un SMS. Renvoie ['ok' => bool, 'error' => string, 'sid' => string,
+ * 'suivi' => bool]. Aucune exception ne remonte : l'échec d'un SMS ne doit
+ * jamais faire échouer l'envoi de l'e-mail qu'il accompagne. `$suivi` : SMSAPI
+ * renverra l'accusé de l'opérateur (pas pour une copie de supervision).
  */
-function sms_api_envoyer(PDO $pdo, string $to, string $text): array
+function sms_api_envoyer(PDO $pdo, string $to, string $text, bool $suivi = false): array
 {
     if (!sms_api_pret($pdo)) return ['ok' => false, 'error' => 'not_configured'];
     $num = sms_e164($to);
@@ -140,6 +146,9 @@ function sms_api_envoyer(PDO $pdo, string $to, string $text): array
         // français ressortent en caractères de remplacement chez le candidat.
         'encoding' => 'utf-8',
     ];
+    // L'adresse de l'accusé part avec le SMS : rien à régler chez SMSAPI.
+    $retour = $suivi ? sms_suivi_url($pdo) : '';
+    if ($retour !== '') $payload['notify_url'] = $retour;
     // Deux plateformes SMSAPI coexistent, .com (international) et .pl
     // (Pologne), et un jeton n'est valable que sur la sienne. Un jeton .pl
     // envoyé à .com répond « authorization failed » : la configuration paraît
@@ -195,7 +204,101 @@ function sms_api_envoyer(PDO $pdo, string $to, string $text): array
     }
     if ($code < 200 || $code >= 300) return ['ok' => false, 'error' => 'HTTP ' . $code];
     $id = (string) ($d['list'][0]['id'] ?? '');
-    return ['ok' => true, 'sid' => $id, 'error' => ''];
+    return ['ok' => true, 'sid' => $id, 'error' => '', 'suivi' => $retour !== '' && $id !== ''];
+}
+
+/* ---- Accusés de réception de l'opérateur -------------------------------- */
+
+/** Statuts SMSAPI par code (le rappel porte aussi `status_name`, préféré). */
+const SMS_STATUTS = [401 => 'NOT_FOUND', 402 => 'EXPIRED', 403 => 'SENT', 404 => 'DELIVERED', 405 => 'UNDELIVERED',
+    406 => 'FAILED', 407 => 'REJECTED', 408 => 'UNKNOWN', 409 => 'QUEUE', 410 => 'ACCEPTED', 411 => 'RENEWAL', 412 => 'STOP'];
+/** Statuts définitifs : remis, ou jamais remis. Un statut d'attente ne les remplace pas. */
+const SMS_STATUTS_FINAUX = ['DELIVERED', 'UNDELIVERED', 'EXPIRED', 'FAILED', 'REJECTED', 'NOT_FOUND', 'STOP'];
+/** Jamais remis sur le téléphone : le numéro est à vérifier (« À traiter »). */
+const SMS_STATUTS_ECHEC = ['UNDELIVERED', 'EXPIRED', 'FAILED', 'REJECTED', 'NOT_FOUND', 'STOP'];
+
+/** crm_messages : l'id SMSAPI d'un SMS envoyé et le dernier statut de l'opérateur (une fois). */
+function sms_suivi_colonnes(PDO $pdo): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        if (!$pdo->query("SHOW COLUMNS FROM crm_messages LIKE 'sms_statut_at'")->fetch()) {
+            foreach (['sms_id' => 'VARCHAR(40) NULL', 'sms_statut' => 'VARCHAR(20) NULL', 'sms_statut_at' => 'DATETIME NULL'] as $c => $t) {
+                if (!$pdo->query("SHOW COLUMNS FROM crm_messages LIKE '$c'")->fetch()) $pdo->exec("ALTER TABLE crm_messages ADD COLUMN $c $t");
+            }
+            try { $pdo->exec('ALTER TABLE crm_messages ADD INDEX idx_sms_id (sms_id)'); } catch (Throwable $e) { /* déjà là */ }
+        }
+        $ok = true;
+    } catch (Throwable $e) { error_log('crm_messages accusés SMS : ' . $e->getMessage()); $ok = false; }
+    return $ok;
+}
+
+/**
+ * L'adresse où SMSAPI renvoie l'accusé : l'adresse publique du CRM (retenue
+ * par lui, `crm_public_url`) + /api/sms/statut?k=<la clé des réponses SMS>.
+ * '' tant que le CRM ne connaît pas son adresse : pas d'accusé, rien ne casse.
+ */
+function sms_suivi_url(PDO $pdo): string
+{
+    $base = rtrim(trim((string) sms_reglage($pdo, 'crm_public_url')), '/');
+    if ($base === '' || !preg_match('#^https?://#', $base)) return '';
+    $k = trim((string) sms_reglage($pdo, 'sms_reponse_cle'));
+    if ($k === '') {
+        $k = bin2hex(random_bytes(16));
+        try {
+            $pdo->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = svalue')->execute(['sms_reponse_cle', $k]);
+            $k = trim((string) sms_reglage($pdo, 'sms_reponse_cle'));
+        } catch (Throwable $e) { return ''; }
+    }
+    return $base . '/api/sms/statut?k=' . $k;
+}
+
+/** Un SMS rangé dans le fil (ligne $msgId) attend son accusé : son id SMSAPI, statut « QUEUE ». */
+function sms_suivi_poser(PDO $pdo, int $msgId, array $envoi): void
+{
+    if ($msgId <= 0 || trim((string) ($envoi['sid'] ?? '')) === '' || !sms_suivi_colonnes($pdo)) return;
+    try {
+        $pdo->prepare('UPDATE crm_messages SET sms_id = ?, sms_statut = ?, sms_statut_at = NULL WHERE id = ?')
+            ->execute([mb_substr((string) $envoi['sid'], 0, 40), !empty($envoi['suivi']) ? 'QUEUE' : null, $msgId]);
+    } catch (Throwable $e) { error_log('sms accusé, id : ' . $e->getMessage()); }
+}
+
+/**
+ * L'accusé de l'opérateur (rappel de SMSAPI) : MsgId, status, status_name,
+ * donedate — jusqu'à plusieurs statuts d'un coup, séparés par des virgules.
+ * Un statut définitif n'est jamais remplacé par un statut d'attente arrivé en
+ * retard. Rend les fiches touchées (pour avancer state_seen) et le nombre.
+ */
+function sms_suivi_recevoir(PDO $pdo, array $src): array
+{
+    if (!sms_suivi_colonnes($pdo)) return ['n' => 0, 'prospects' => []];
+    $liste = fn (string $k): array => array_map('trim', explode(',', (string) ($src[$k] ?? '')));
+    $ids = $liste('MsgId'); $codes = $liste('status'); $noms = $liste('status_name'); $dates = $liste('donedate');
+    $n = 0; $touches = [];
+    foreach ($ids as $i => $id) {
+        $id = preg_replace('/[^A-Za-z0-9_-]/', '', $id) ?? '';
+        if ($id === '') continue;
+        $nom = strtoupper(preg_replace('/[^A-Za-z_]/', '', (string) ($noms[$i] ?? '')) ?? '');
+        if ($nom === '') $nom = SMS_STATUTS[(int) ($codes[$i] ?? 0)] ?? '';
+        if ($nom === '') continue;
+        // Heure de l'opérateur (horodatage Unix), sinon maintenant — par la
+        // base (FROM_UNIXTIME, NOW()) : le même fuseau que les autres dates du fil.
+        $ts = (int) ($dates[$i] ?? 0);
+        if ($ts <= 1000000000 || $ts > time() + 3600) $ts = time();
+        try {
+            $st = $pdo->prepare('SELECT id, prospect, sms_statut FROM crm_messages WHERE sms_id = ? LIMIT 1');
+            $st->execute([$id]);
+            $m = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$m) continue;
+            $avant = (string) ($m['sms_statut'] ?? '');
+            if (in_array($avant, SMS_STATUTS_FINAUX, true) && !in_array($nom, SMS_STATUTS_FINAUX, true)) continue;
+            $pdo->prepare('UPDATE crm_messages SET sms_statut = ?, sms_statut_at = FROM_UNIXTIME(?) WHERE id = ?')->execute([mb_substr($nom, 0, 20), $ts, (int) $m['id']]);
+            $n++;
+            if ((string) $m['prospect'] !== '') $touches[(string) $m['prospect']] = true;
+        } catch (Throwable $e) { error_log('sms accusé : ' . $e->getMessage()); }
+    }
+    return ['n' => $n, 'prospects' => array_keys($touches)];
 }
 
 /** Numéro en copie de chaque SMS, ou '' si le réglage a été vidé volontairement. */
@@ -296,7 +399,7 @@ function sms_premier_envoyer(PDO $pdo, array $fiche, string $moi, string $par): 
     $c = sms_premier_composer($pdo, $fiche, $moi);
     if ($c['statut'] !== 'pret') return $c;
     $nom = trim((string) ($fiche['name'] ?? ''));
-    $r = sms_api_envoyer($pdo, $c['to'], $c['texte']);
+    $r = sms_api_envoyer($pdo, $c['to'], $c['texte'], true);
     if (!$r['ok']) return ['statut' => 'echec', 'erreur' => (string) $r['error']] + $c;
     // Copie APRÈS le SMS au candidat : son sort n'influence pas le résultat.
     $bcc = sms_copie_numero($pdo);
@@ -309,6 +412,7 @@ function sms_premier_envoyer(PDO $pdo, array $fiche, string $moi, string $par): 
             ->execute([mb_substr($nom, 0, 200),
                 mb_substr('SMS envoyé au ' . $c['to'] . ($copieOk === true ? ' (copie ' . $bcc . ')' : ''), 0, 255),
                 $c['texte'], 'SMS,1er e-mail', mb_substr($par !== '' ? $par : 'CRM', 0, 160)]);
+        sms_suivi_poser($pdo, (int) $pdo->lastInsertId(), $r);
     } catch (Throwable $e) { error_log('sms premier mail, journal : ' . $e->getMessage()); }
     return ['statut' => 'envoye', 'copie' => $copieOk === null ? '' : $bcc, 'copieOk' => $copieOk] + $c;
 }
