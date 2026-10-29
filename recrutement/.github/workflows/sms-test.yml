@@ -1,0 +1,46 @@
+name: SMS de test
+
+# Envoie DEUX SMS au numéro donné, avec les réglages SMSAPI du CRM : le SMS
+# « je viens de vous envoyer un e-mail » tel qu'un candidat le recevrait
+# (prénom d'exemple), puis la copie telle que le numéro de supervision la
+# recevrait. Rien n'est écrit en base ; le jeton n'est jamais affiché. Le
+# script (tools/sms-test.php) part par stdin — aucun fichier déposé.
+# À lancer à la main : Actions → « SMS de test » → Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      numero:
+        description: "Numéro qui reçoit le test, au format international (+48…, +32…)"
+        required: true
+      prenom:
+        description: "Prénom d'exemple dans le SMS"
+        default: "Marie"
+
+jobs:
+  sms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Envoyer le SMS de test
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          NUMERO: ${{ inputs.numero }}
+          PRENOM: ${{ inputs.prenom }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Seuls chiffres et « + » (numéro), lettres et tiret (prénom) atteignent la ligne de commande distante.
+          N=$(printf '%s' "$NUMERO" | tr -cd '0-9+' | cut -c1-16)
+          P=$(printf '%s' "$PRENOM" | tr -cd 'A-Za-z-' | cut -c1-20)
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$N' '${P:-Marie}'" < tools/sms-test.php
