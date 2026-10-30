@@ -55,6 +55,12 @@ try {
     echo '  Mise en page des documents : ' . ($l === '' ? 'celle du CRM (par défaut)' : 'propre, ' . strlen($l) . ' car.'
         . (str_contains($l, 'doc-page') ? ', classe doc-page' : ', SANS classe doc-page')
         . (preg_match('/@page\s*\{[^}]*\}/', $l, $m) ? ', ' . preg_replace('/\s+/', ' ', $m[0]) : '')) . "\n";
+    // Règles de page (aucune donnée : la charte) — pour les sauts de page et les n° de page.
+    if ($l !== '') {
+        if (preg_match('/\.doc-page\s*\{[^}]*\}/', $l, $m)) echo '    .doc-page : ' . preg_replace('/\s+/', ' ', $m[0]) . "\n";
+        if (preg_match('/@media\s+print\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/', $l, $m)) echo '    impression : ' . preg_replace('/\s+/', ' ', $m[0]) . "\n";
+        echo '    variables --doc-pad : ' . (str_contains($l, 'var(--doc-pad-top)') ? 'oui' : 'non') . ' · identique au défaut du CRM : non vérifiable ici' . "\n";
+    }
 } catch (Throwable $e) { /* réglage illisible */ }
 try {
     $i = 0;
