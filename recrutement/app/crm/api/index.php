@@ -2323,6 +2323,117 @@ function doc_valeurs_ecrire(string $prospect, array $valeurs): int
  * prend, dans l'ordre : ce qui a déjà été retenu pour le candidat (son DIP) →
  * son emplacement → le réseau → la valeur par défaut du modèle.
  */
+/*
+ * TF Buddy (Franchise Buddy, atelierby.tfbuddy.com) — le référentiel de formation du
+ * réseau (client, oct. 2026 : « connecte TF Buddy, toutes les données de connexion sont
+ * dans le BO consultant »). Le CRM se connecte avec le compte consultant du BO
+ * consultant : réglage `panelApi` de `ceo_app_setting` (même base), lu, jamais écrit,
+ * jamais renvoyé au navigateur ; à défaut PANEL_API_*. Lecture seule : compétences
+ * (GET /competencies) et évaluations de validation (GET /operational-framework/trainings),
+ * gardées 6 h dans `tfb_referentiel` ; TF Buddy muet = la dernière lecture, dite.
+ */
+const TFB_GARDE = 21600;
+
+function tfb_config(): array
+{
+    $s = [];
+    try {
+        $v = db()->query("SELECT value FROM ceo_app_setting WHERE `key` = 'panelApi'")->fetchColumn();
+        $s = is_string($v) ? (json_decode($v, true) ?: []) : [];
+    } catch (Throwable $e) { /* BO consultant absent */ }
+    $val = static function (string $k, string $env, string $def = '') use ($s): string {
+        $v = $s[$k] ?? null;
+        if (is_string($v) && trim($v) !== '') return trim($v);
+        $e = (string) (getenv($env) ?: '');
+        return $e !== '' ? $e : $def;
+    };
+    return [
+        'base' => rtrim($val('base', 'PANEL_API_BASE', 'https://atelierby.tfbuddy.com/api/v1'), '/'),
+        'phone' => $val('phone', 'PANEL_API_PHONE'),
+        'password' => $val('password', 'PANEL_API_PASSWORD'),
+    ];
+}
+
+/** [code HTTP, corps décodé, erreur réseau]. */
+function tfb_http(string $method, string $url, ?array $body = null, ?string $tok = null): array
+{
+    $ch = curl_init($url);
+    $h = ['Accept: application/json'];
+    if ($body !== null) $h[] = 'Content-Type: application/json';
+    if ($tok !== null) $h[] = 'Authorization: Bearer ' . $tok;
+    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 6]);
+    if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    $raw = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = $raw === false ? curl_error($ch) : '';
+    curl_close($ch);
+    return [$code, $raw === false ? null : json_decode((string) $raw, true), $err];
+}
+
+/** Les éléments d'une réponse de liste ({data: […]}, {data: {items}} ou […]). */
+function tfb_liste($r): ?array
+{
+    if (!is_array($r)) return null;
+    $r = $r['data'] ?? $r;
+    if (is_array($r) && is_array($r['items'] ?? null)) return $r['items'];
+    return is_array($r) && ($r === [] || array_keys($r) === range(0, count($r) - 1)) ? $r : null;
+}
+
+function tfb_lire(): array
+{
+    $c = tfb_config();
+    if ($c['phone'] === '' || $c['password'] === '') return ['erreur' => 'Compte TF Buddy du BO consultant non configuré (BO consultant → Mon compte).'];
+    [$code, $res, $err] = tfb_http('POST', $c['base'] . '/consultant/auth/login', ['phone' => $c['phone'], 'password' => $c['password']]);
+    $tok = null;
+    foreach ([$res['access_token'] ?? null, $res['token'] ?? null, $res['data']['access_token'] ?? null, $res['data']['token'] ?? null] as $x) {
+        if (is_string($x) && $x !== '') { $tok = $x; break; }
+    }
+    if ($tok === null) return ['erreur' => $err !== '' ? "TF Buddy injoignable : $err" : "Connexion TF Buddy refusée (HTTP $code)" . (is_string($res['description'] ?? null) ? ' : ' . $res['description'] : '')];
+    $txt = static fn ($v): string => is_scalar($v) ? trim((string) $v) : '';
+    $out = ['competences' => [], 'formations' => []];
+    [$code, $res, $err] = tfb_http('GET', $c['base'] . '/competencies', null, $tok);
+    $l = tfb_liste($res);
+    if ($l === null) return ['erreur' => 'Compétences TF Buddy illisibles (HTTP ' . $code . ($err ? ", $err" : '') . ')'];
+    $vus = [];
+    foreach ($l as $x) {
+        $nom = rtrim($txt($x['name'] ?? ''), " :");
+        if ($nom === '') continue;
+        $cat = $txt($x['category_name'] ?? '');
+        $sous = $txt($x['subcategory_name'] ?? '');
+        $k = mb_strtolower("$cat|$sous|$nom");
+        if (isset($vus[$k])) continue;   // le référentiel a quelques doublons exacts
+        $vus[$k] = true;
+        $out['competences'][] = ['id' => (int) ($x['id'] ?? 0), 'categorie' => $cat, 'sousCategorie' => $sous, 'nom' => $nom,
+            'description' => $txt($x['description'] ?? ''), 'verification' => $txt($x['verification_method'] ?? '')];
+    }
+    [$code, $res] = tfb_http('GET', $c['base'] . '/operational-framework/trainings', null, $tok);
+    foreach (tfb_liste($res) ?? [] as $x) {
+        $nom = $txt($x['name'] ?? '');
+        if ($nom === '') continue;
+        $code = preg_match('/^\[([^\]]+)\]\s*(.*)$/u', $nom, $m) ? $m[1] : '';
+        $out['formations'][] = ['id' => (int) ($x['id'] ?? 0), 'code' => $code, 'nom' => $code !== '' ? $m[2] : $nom,
+            'categorie' => $txt($x['category_name'] ?? ''), 'sousCategorie' => $txt($x['subcategory_name'] ?? ''), 'description' => $txt($x['description'] ?? '')];
+    }
+    usort($out['formations'], static fn ($a, $b) => strnatcmp($a['code'], $b['code']) ?: $a['id'] <=> $b['id']);
+    return $out;
+}
+
+/** Le référentiel : gardé 6 h ; `$force` relit. TF Buddy muet = la dernière lecture + `erreur`. */
+function tfb_referentiel(bool $force = false): array
+{
+    $garde = json_decode((string) setting('tfb_referentiel'), true);
+    $garde = is_array($garde) && !empty($garde['at']) ? $garde : null;
+    if (!$force && $garde && time() - strtotime((string) $garde['at']) < TFB_GARDE) return ['ok' => true] + $garde;
+    $r = tfb_lire();
+    if (empty($r['erreur'])) {
+        $r['at'] = date('Y-m-d H:i:s');
+        setting_put('tfb_referentiel', json_encode($r, JSON_UNESCAPED_UNICODE));
+        return ['ok' => true] + $r;
+    }
+    error_log('crm api: TF Buddy — ' . $r['erreur']);
+    return $garde ? ['ok' => true, 'erreur' => $r['erreur'], 'perime' => true] + $garde : ['ok' => false, 'erreur' => $r['erreur'], 'competences' => [], 'formations' => []];
+}
+
 function doc_termes_schema(): void
 {
     static $ok = false;
@@ -2391,19 +2502,21 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * 5 : sauts de page (titres gardés avec la suite, orphelines/veuves, en-têtes de
  * tableau répétés, longues lignes coupées) ; l'annexe 7 devient « Contrat de
  * franchise », type Contrat (DIP_ANCIENS_NOMS).
+ * 6 : pied « Paraphe des parties » sur chaque feuille (comme le Word) — Franchiseur ·
+ * Candidat ; le contrat généré seul : Franchiseur · Franchisé · Associé.
  */
-const DIP_LIB_VERSION = 5;
+const DIP_LIB_VERSION = 6;
 const DIP_ANCIENS = [
-    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440'],
-    'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0'],
-    'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171'],
-    'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7'],
-    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920'],
-    'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21'],
-    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17'],
-    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439'],
-    'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274'],
-    'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104'],
+    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af'],
+    'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
+    'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
+    'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
+    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
+    'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
+    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
+    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e'],
+    'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
+    'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise']];
@@ -14111,6 +14224,11 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || !is_array($b['valeurs'] ?? null)) out(['error' => 'bad_body'], 422);
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
+    }
+
+    /* --- TF Buddy : référentiel de formation (annexe 9 du DIP) --- */
+    if ($method === 'GET' && $path === '/tfbuddy') {
+        out(tfb_referentiel(!empty($_GET['force'])));
     }
 
     /* --- Conditions du contrat : réseau, et adaptées par emplacement --- */

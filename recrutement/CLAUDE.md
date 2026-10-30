@@ -2016,7 +2016,8 @@
   le modèle du CRM porte 26.2.2 / 26.2.3.
 - **Annexe 9 « Programme de formation et compétences à acquérir »** (client,
   oct. 2026 : « rajouter une annexe avec la liste des formations et
-  compétences à acquérir ») : organisation (`formation_theorique` /
+  compétences à acquérir ») — section 3 ALIMENTÉE PAR TF BUDDY (voir
+  « TF Buddy ») : organisation (`formation_theorique` /
   `formation_pratique`, les MÊMES variables que la section 6 du DIP et
   l'art. 4.1.1 / 26.3.1 du contrat), validation par le formateur, le
   consultant qualité et le Franchiseur (des RÔLES, jamais de noms), les 25
@@ -2061,7 +2062,22 @@
   titres et annonces en bas de page, pages courtes) — zéro anomalie.
   Un document déjà généré garde sa mise en page d'alors. Le diagnostic des
   données dit si la production a une mise en page propre (`doc_layout`).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (5) + `DIP_ANCIENS`
+- **Pied « Paraphe des parties » sur chaque feuille** (client, oct. 2026 :
+  « dans Générer — Contrat de franchise et DIP il faut un footer où je peux
+  signer sur toutes les pages, comme dans le fichier Word ») : chaque corps de
+  la lib finit par `<div class="doc-paraphe">` (« Paraphe des parties : » + une
+  case par partie, comme le pied du Word) — DIP et annexes : Le Franchiseur ·
+  Le Candidat ; le contrat (annexe 7) en porte deux sous condition :
+  `dans_dossier=oui` → celles du DIP, `dans_dossier=` (généré seul, étape
+  « Signature ») → Le Franchiseur · Le Franchisé · L'Associé. `applyLayout`
+  (`docmerge.ts`, `printParaphe`) le fait répéter en bas de CHAQUE feuille à
+  l'impression (position fixe ; `.doc-page` réserve 24 mm), à l'écran il reste
+  à la fin ; UN seul par impression (le premier : le DIP imprimé avec ses
+  annexes garde le sien, `RE_PARAPHE`). Relu sur le PDF : 116 pages du dossier
+  et 59 du contrat, pied partout, aucun texte dessous. Sous-titres gardés avec
+  la suite (STYLE) : gras centré, « (a) <u>…</u> ». Un document déjà généré
+  garde son ancienne mise en page : le régénérer.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (6) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2089,6 +2105,38 @@
   ✕) — plus aucun écran ne permettait d'en déposer depuis le retrait de
   l'ancien tiroir. À DÉPOSER par le client : certificats de marque (annexe
   2), état général du marché (3), bilans Asima (5).
+
+## TF Buddy — référentiel de formation (annexe 9 du DIP)
+
+- Client, oct. 2026 : « connecte TF Buddy, toutes les données de connexion
+  sont dans le BO consultant ». TF Buddy (Franchise Buddy,
+  https://atelierby.tfbuddy.com/api/v1) : le CRM se connecte avec le COMPTE
+  CONSULTANT du BO consultant — réglage `panelApi` de `ceo_app_setting` (même
+  base, `{base, phone, password}`), LU, jamais écrit ni renvoyé au navigateur ;
+  à défaut `PANEL_API_*`. Même connexion que le BO (`PanelApi`,
+  `POST /consultant/auth/login`, jeton JWT).
+- Lecture seule (`tfb_lire`, `tfb_referentiel`, `app/crm/api/index.php`) :
+  `GET /competencies` (107 en production : catégorie, sous-catégorie, nom,
+  description, méthode de vérification ; doublons exacts retirés, « : » final
+  retiré) et `GET /operational-framework/trainings` (30 évaluations
+  « [FO-01] … » → code + nom). Ce compte ne lit PAS les cours ni les parcours
+  de carrière (HTTP 500). Gardé 6 h (`tfb_referentiel`) ; TF Buddy muet = la
+  dernière lecture + `erreur`/`perime`. Route `GET /tfbuddy[?force=1]`.
+- Documents : `<section data-tfbuddy="competences">…liste du modèle…</section>`
+  est remplacé à la génération (`expandTfbuddy`, appelé par
+  `expandDocCharts`) par le référentiel : une table par catégorie (une
+  catégorie « 1 », « 2 » prend le nom de sa sous-catégorie) — Domaine ·
+  Compétence · Description (+ vérification) ; sans lecture, la liste du modèle
+  reste (C001-C060). `data-tfbuddy="formations"` = « 4. Évaluations de
+  validation » (Code · Évaluation · Domaine · Description), rien sans
+  lecture. Chargé par `tfbuddy.ts` (`chargerTfbuddy`, `useTfbuddy`) dans
+  Générer, Documents, l'aperçu des Paramètres et la génération depuis la
+  fiche. Générer dit l'état dans la colonne de l'annexe (« 🔗 TF Buddy · 107 »
+  / « ⚠ liste du modèle »).
+- Paramètres → Intégrations → « 🎓 TF Buddy — référentiel de formation » :
+  l'état (compétences, évaluations, lu le …) et « ↻ Relire TF Buddy ». Rien à
+  saisir. Diagnostic des données → `tools/diag-tfbuddy.php` (d'où viennent
+  les identifiants, sans les afficher ; ce que le compte lit).
 
 ## Dossier d'implantation (bouton « Enregistrer en PDF »)
 

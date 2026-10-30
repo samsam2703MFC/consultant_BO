@@ -8,6 +8,7 @@ import {
 } from './api'
 import type { PortalProfile } from './data'
 import GenererDossier, { annexesDe, aussiSeul } from './GenererDossier'
+import { useTfbuddy } from './tfbuddy'
 import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
@@ -405,7 +406,8 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   }, [candIdx, prospect, stageName, template])
 
   const missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values))), [template.body, values, layout])
+  const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
+  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values))), [template.body, values, layout, tfb])
 
   const generate = async () => {
     if (busy) return

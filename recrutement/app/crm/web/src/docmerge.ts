@@ -144,6 +144,23 @@ const PRINT_NUMEROS = '<style id="doc-numeros">@media print{'
   + '.doc-page{padding-top:max(0mm,calc(var(--doc-pad-top) - 10mm));padding-bottom:max(0mm,calc(var(--doc-pad-bottom) - 10mm));min-height:277mm}'
   + '}</style>'
 
+/** Pied « Paraphe des parties » (DIP, contrat — client, oct. 2026 : « un footer où je peux
+ *  signer sur toutes les pages, comme dans le fichier Word ») : le bloc .doc-paraphe du
+ *  texte (« Paraphe des parties : » + une case par partie) se répète en bas de CHAQUE
+ *  feuille à l'impression (position fixe ; la page réserve sa place) ; à l'écran il reste
+ *  à la fin du document. Un seul par impression : le premier — le DIP imprimé avec ses
+ *  annexes garde le sien. Glissé APRÈS les styles de la mise en page. */
+const RE_PARAPHE = /<div class="doc-paraphe"[^>]*>[\s\S]*?<\/table>\s*<\/div>/g
+const printParaphe = (numeros: boolean) => '<style id="doc-paraphe">'
+  + '.doc-paraphe{margin:8mm 0 0;font:8pt/1.3 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#555;break-inside:avoid;text-align:left}'
+  + '.doc-paraphe p{margin:0 0 1.2mm!important;font-size:8pt!important;line-height:1.3!important;color:#555!important;text-align:left!important}'
+  + '.doc-paraphe table{border-collapse:collapse!important;width:auto!important;margin:0!important;font-size:6.5pt!important}'
+  + '.doc-paraphe th,.doc-paraphe td{border:.25mm solid #000!important;width:32mm;min-width:32mm;padding:.5mm 1mm!important;text-align:center!important;font-weight:400!important;font-size:6.5pt!important;color:#808080!important;background:none!important}'
+  + '.doc-paraphe td{height:7.8mm}'
+  + '@media print{.doc-paraphe{position:fixed;left:var(--doc-pad-x,22mm);bottom:' + (numeros ? '0' : '10mm') + ';margin:0;background:#fff}'
+  + '.doc-page{padding-bottom:' + (numeros ? '24mm' : '34mm') + '!important}}'
+  + '</style>'
+
 /** URL absolue du logo (résout img/logo.png selon le contexte). */
 const logoUrl = (): string => {
   try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
@@ -155,7 +172,13 @@ export const applyLayout = (layout: string | null | undefined, content: string):
   if (/^\s*(<!doctype|<html)/i.test(content)) return content
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
   l = /<head(\s[^>]*)?>/i.test(l) ? l.replace(/<head(\s[^>]*)?>/i, (h) => h + PRINT_PAGES) : PRINT_PAGES + l
-  if (/var\(--doc-pad-top\)/.test(l) && !/@(bottom|top)-/.test(l) && /<\/head>/i.test(l)) l = l.replace(/<\/head>/i, (h) => PRINT_NUMEROS + h)
+  const numeros = /var\(--doc-pad-top\)/.test(l) && !/@(bottom|top)-/.test(l) && /<\/head>/i.test(l)
+  if (numeros) l = l.replace(/<\/head>/i, (h) => PRINT_NUMEROS + h)
+  if (content.includes('class="doc-paraphe"')) {
+    let n = 0
+    content = content.replace(RE_PARAPHE, (m) => (n++ ? '' : m))
+    l = /<\/head>/i.test(l) ? l.replace(/<\/head>/i, (h) => printParaphe(numeros) + h) : printParaphe(numeros) + l
+  }
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
 }
 
@@ -458,6 +481,46 @@ export function effectiveVars(body: string, declared: DocVar[]): DocVar[] {
   return [...declared, ...extra]
 }
 
+/* ---- Référentiel TF Buddy (annexe 9 du DIP) ----
+ * <section data-tfbuddy="competences">…liste du modèle…</section> : remplacé à la
+ * génération par les compétences de TF Buddy (Franchise Buddy, le référentiel vivant du
+ * réseau) ; sans lecture, la liste du modèle reste. "formations" = les évaluations de
+ * validation (FO-01…), rien sans lecture. Le référentiel est posé par tfbuddy.ts. */
+type TfbRef = { at?: string; competences: { categorie: string; sousCategorie: string; nom: string; description: string; verification: string }[]; formations: { code: string; nom: string; sousCategorie: string; description: string }[] }
+let tfbRef: TfbRef | null = null
+export const poserTfbuddy = (r: TfbRef | null) => { tfbRef = r && r.competences.length ? r : null }
+const tfbDate = (at?: string) => { const d = at ? new Date(at.replace(' ', 'T')) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' }
+const tfbCompetences = (r: TfbRef): string => {
+  // Une catégorie qui n'est qu'un numéro (« 1 », « 2 ») prend le nom de sa sous-catégorie.
+  const groupes = new Map<string, TfbRef['competences']>()
+  for (const c of r.competences) {
+    const g = /^\d*$/.test(c.categorie.trim()) ? (c.sousCategorie || 'Autres') : c.categorie
+    ;(groupes.get(g) ?? groupes.set(g, []).get(g)!).push(c)
+  }
+  const date = tfbDate(r.at)
+  let h = `<p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous : le référentiel du réseau L’Atelier By tenu dans Franchise Buddy, ${r.competences.length} compétences en ${groupes.size} domaines${date ? `, à jour au ${date}` : ''}.</p>\n`
+  for (const [g, l] of groupes) {
+    h += `<h3>${escapeHtml(g)}</h3>\n<table><thead><tr><td><strong>Domaine</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>\n`
+    for (const c of l) h += `<tr><td>${escapeHtml(c.sousCategorie)}</td><td>${escapeHtml(c.nom)}</td><td>${escapeHtml(c.description)}${c.verification ? `<br><em>Vérification : ${escapeHtml(c.verification)}</em>` : ''}</td></tr>\n`
+    h += '</table>\n'
+  }
+  return h
+}
+const tfbFormations = (r: TfbRef): string => {
+  let h = '<h2>4. Évaluations de validation</h2>\n<p>Les compétences sont validées par les évaluations suivantes, enregistrées dans Franchise Buddy.</p>\n'
+  h += '<table><thead><tr><td><strong>Code</strong></td><td><strong>Évaluation</strong></td><td><strong>Domaine</strong></td><td><strong>Description</strong></td></tr></thead>\n'
+  for (const f of r.formations) h += `<tr><td>${escapeHtml(f.code)}</td><td>${escapeHtml(f.nom)}</td><td>${escapeHtml(f.sousCategorie)}</td><td>${escapeHtml(f.description)}</td></tr>\n`
+  return h + '</table>\n'
+}
+export function expandTfbuddy(body: string): string {
+  if (!body.includes('data-tfbuddy')) return body
+  return body.replace(/<section data-tfbuddy="(\w+)">([\s\S]*?)<\/section>/g, (_m, quoi: string, repli: string) => {
+    if (quoi === 'competences') return tfbRef ? tfbCompetences(tfbRef) : repli
+    if (quoi === 'formations') return tfbRef?.formations.length ? tfbFormations(tfbRef) : repli
+    return repli
+  })
+}
+
 /* ---- Camembert des documents importés ----
  * Les exports contiennent un SVG avec des boucles de gabarit
  * <sc-for list="{{ parts }}" as="p">…{{ p.d }}/{{ p.color }}…</sc-for>
@@ -467,7 +530,7 @@ export function effectiveVars(body: string, declared: DocVar[]): DocVar[] {
  * (pastille colorée suivie du {{ pctXxx }} correspondant). */
 export function expandDocCharts(body: string, values: Record<string, string>): string {
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
-  body = body.replace(/sc-camel-view-box=/gi, 'viewBox=')
+  body = expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='))
   if (!/<sc-for\b/i.test(body)) return body
   // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
   // la variable est résolue dans le CSS du document pour le calcul de

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, type DocItem, type DocTemplate, type DocTermes, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
+import { useTfbuddy } from './tfbuddy'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
@@ -119,7 +120,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
     if (!z?.cps.length) return {} as Record<string, string>
     const l = z.cps.map((c) => c.cp).sort().map((cp) => { const i = tableCp?.get(cp); return i ? `${cp} (${i.commune})` : cp })
-    return { territoire: `Le territoire concédé couvre les codes postaux suivants : ${l.join(', ')} — soit ${l.length} code${l.length > 1 ? 's' : ''} postal${l.length > 1 ? 'aux' : ''}.` }
+    return { territoire: `Le territoire concédé couvre les codes postaux suivants : ${l.join(', ')} — soit ${l.length} ${l.length > 1 ? 'codes postaux' : 'code postal'}.` }
   })()
   /** D'où vient la valeur proposée : le candidat (son DIP), son lieu, sa zone, le réseau. */
   const source = (k: string): string => retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : deLaZone[k] ? 'zone' : duReseau[k] ? 'réseau' : ''
@@ -184,9 +185,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 
   // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul, non.
   const valeursRendu = useMemo(() => (docs.length > 1 ? { ...values, dans_dossier: 'oui' } : values), [values, docs.length])
+  // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
+  const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu))
   const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout])
+    [docs, onglet, valeursRendu, layout, tfb])
   const manque = vars.filter((v) => v.required && !(values[v.key] ?? '').trim())
   // Délai légal (art. X.27 CDE) : le contrat se conclut un mois au moins après la remise du DIP.
   const delai = (() => {
@@ -207,6 +210,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return etude.ok
         ? { txt: '📎 étude jointe', ton: 'ok', titre: `Étude de marché complète de ${etude.lieu}` }
         : { txt: '⚠ pas d’étude', ton: 'ko', titre: `${etude.lieu} n’a pas d’étude complète : Emplacements → le lieu → Étude complète.` }
+    }
+    if (d.body.includes('data-tfbuddy')) {
+      if (tfb === undefined) return { txt: 'TF Buddy…', ton: 'neutre' }
+      if (tfb?.ok && tfb.competences.length) return { txt: `🔗 TF Buddy · ${tfb.competences.length}`, ton: 'ok', titre: `Compétences (${tfb.competences.length}) et évaluations (${tfb.formations.length}) lues dans Franchise Buddy${tfb.at ? ` le ${new Date(tfb.at.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}${tfb.perime ? ` — dernière lecture : ${tfb.erreur}` : ''}` }
+      return { txt: '⚠ liste du modèle', ton: 'neutre', titre: `TF Buddy n’a pas répondu (${tfb?.erreur || 'lecture impossible'}) : l’annexe garde la liste de compétences du modèle.` }
     }
     if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
     if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}`, ton: 'ok', titre: (d.annexes ?? []).map((a) => a.name).join(' · ') }

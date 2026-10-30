@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -148,6 +148,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <CockpitBlock />
+        <TfbuddyBlock />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
@@ -1389,6 +1390,29 @@ function CockpitBlock() {
           <Saved msg={etat} />
           <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={tester}>{busy ? 'Lecture du Cockpit…' : 'Enregistrer et tester'}</button>
         </div>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- TF Buddy — référentiel de formation ---------------- */
+function TfbuddyBlock() {
+  const [r, setR] = useState<TfbReferentiel | null | undefined>(undefined)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { void lireTfbuddy().then(setR) }, [])
+  const relire = async () => { setBusy(true); setR(await lireTfbuddy(true)); setBusy(false) }
+  const quand = (at?: string) => { const d = at ? new Date(at.replace(' ', 'T')) : null; return d && !isNaN(d.getTime()) ? d.toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '' }
+  const etat = r === undefined ? null
+    : !r ? { ok: false, text: 'Lecture impossible — réessayez.' }
+    : r.ok && r.competences.length
+      ? { ok: !r.perime, text: `${r.competences.length} compétences · ${r.formations.length} évaluations · lu le ${quand(r.at)}${r.perime ? ` — TF Buddy ne répond plus : ${r.erreur}` : ''}` }
+      : { ok: false, text: r.erreur || 'TF Buddy n’a rien renvoyé.' }
+  return (
+    <Section icon="🎓" title="TF Buddy — référentiel de formation" status={etat ? <Dot on={etat.ok} /> : undefined}
+      help={<>L’<b>annexe 9 du DIP</b> (programme de formation et compétences à acquérir) reprend à la génération les <b>compétences</b> et les <b>évaluations de validation</b> tenues dans TF Buddy (Franchise Buddy). Connexion par le <b>compte consultant du BO consultant</b> (BO consultant → Mon compte) : rien à saisir ici. Lecture seule, gardée 6 h ; sans réponse, l’annexe garde la liste de son modèle.</>}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+        {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture de TF Buddy…</span>}
+        <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void relire()}>{busy ? 'Lecture…' : '↻ Relire TF Buddy'}</button>
       </div>
     </Section>
   )

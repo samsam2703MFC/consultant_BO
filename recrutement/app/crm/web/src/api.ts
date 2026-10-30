@@ -1979,6 +1979,20 @@ export async function ecrireZone(oppId: number, cps: ZoneCp[], exclusif: boolean
   } catch { return { ok: false, error: 'reseau' } }
 }
 
+/** Référentiel de formation de TF Buddy (Franchise Buddy), lu par le serveur avec le compte
+ *  consultant du BO consultant. `erreur` + `perime` = TF Buddy muet, dernière lecture. */
+export type TfbCompetence = { id: number; categorie: string; sousCategorie: string; nom: string; description: string; verification: string }
+export type TfbFormation = { id: number; code: string; nom: string; categorie: string; sousCategorie: string; description: string }
+export type TfbReferentiel = { ok: boolean; at?: string; erreur?: string; perime?: boolean; competences: TfbCompetence[]; formations: TfbFormation[] }
+export async function lireTfbuddy(force = false): Promise<TfbReferentiel | null> {
+  try {
+    const r = await apiFetch('/tfbuddy' + (force ? '?force=1' : ''))
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? { ...d, competences: d.competences ?? [], formations: d.formations ?? [] } : null
+  } catch { return null }
+}
+
 /** Conditions du contrat : valeurs du RÉSEAU (tous les DIP) et, au besoin, adaptées pour un
  *  emplacement (clé = son id). null = lecture impossible. */
 export type DocTermes = { reseau: Record<string, string>; lieux: Record<string, Record<string, string>> }
