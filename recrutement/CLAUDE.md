@@ -2119,9 +2119,14 @@
   à la fin ; UN seul par impression (le premier : le DIP imprimé avec ses
   annexes garde le sien, `RE_PARAPHE`). Relu sur le PDF : 116 pages du dossier
   et 59 du contrat, pied partout, aucun texte dessous. Sous-titres gardés avec
-  la suite (STYLE) : gras centré, « (a) <u>…</u> ». Un document déjà généré
+  la suite (STYLE) : gras centré, « (a) <u>…</u> », et tout paragraphe qui
+  finit par « : » (classe `dip-intro`, v9 — « … la formule suivante : »
+  restait en bas de page, la formule sur la suivante). Contrôle refait avec la
+  mise en page de production ET celle par défaut : aucun titre ni annonce seul
+  en bas de page ; seules pages courtes = les annexes courtes (chacune sur sa
+  page) et la fin du tableau de l'annexe 8. Un document déjà généré
   garde son ancienne mise en page : le régénérer.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (8) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (9) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
