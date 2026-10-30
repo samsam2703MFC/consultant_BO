@@ -1,7 +1,7 @@
 <?php
 /**
  * DIP « GBXATL V2.0 » (Google Doc du client, oct. 2026) découpé en modèles :
- * le corps du DIP et ses huit annexes, chacune un modèle à part (annexe_de,
+ * le corps du DIP et ses neuf annexes, chacune un modèle à part (annexe_de,
  * annexe_no). GÉNÉRÉ par la conversion du Google Doc — la numérotation des
  * articles du contrat (perdue dans le Google Doc) y est rétablie. Lu UNE fois
  * par crm_dip_2026_10() ; ensuite les textes vivent dans Paramètres →
@@ -15,11 +15,11 @@ return [
         'desc' => 'Corps du DIP (Livre X, titre 2 CDE), sans ses annexes : elles sont des modèles à part, générées avec lui.',
         'vars' => [['key' => 'civilite', 'label' => 'Civilité (Madame / Monsieur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'naissance', 'label' => 'Date et lieu de naissance (ex. né le 2 octobre 1992 à Namur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'adresse_domicile', 'label' => 'Adresse du domicile', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'email', 'label' => 'E-mail du candidat', 'source' => 'candidate.email', 'required' => true, 'defaultValue' => ''], ['key' => 'telephone', 'label' => 'Téléphone portable du candidat', 'source' => 'candidate.phone', 'required' => true, 'defaultValue' => ''], ['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'droit_entree', 'label' => 'Droit d\'entrée (redevance initiale, en toutes lettres)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'com_lancement', 'label' => 'Communication de lancement, art. 7.1 / 26.4.1 (ex. 2.000 € HT (deux mille euros hors taxes))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire, art. 8.3.4 / 27 (ex. 40.000 € (quarante mille euros))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_marque', 'label' => 'Redevance de marque, art. 8.2.1 (ex. 1 % (un pour cent) du Chiffre d’Affaires mensuel, avec un minimum de 200 euros par mois)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_assistance', 'label' => 'Redevance d’assistance, art. 8.2.2 (ex. 4 % (quatre pour cent) du Chiffre d’Affaires mensuel)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_marketing', 'label' => 'Redevance marketing, art. 8.2.3', 'source' => 'manual', 'required' => true, 'defaultValue' => '1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], ['key' => 'com_numerique', 'label' => 'Communication numérique, art. 7.3 / 26.4.3 (ex. 500 € HT par mois par Point de Vente)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'delai_mobilier', 'label' => 'Revente du mobilier après la fin du contrat, art. 15.4 (ex. six (6) mois)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'ref_territoire', 'label' => 'Annexe qui définit le territoire', 'source' => 'manual', 'required' => true, 'defaultValue' => 'l’annexe « Zone de chalandise »'], ['key' => 'reseau_points_vente', 'label' => 'Points de vente du réseau en Belgique', 'source' => 'manual', 'required' => true, 'defaultValue' => '3'], ['key' => 'reseau_franchises', 'label' => 'Points de vente sous contrat de franchise', 'source' => 'manual', 'required' => true, 'defaultValue' => '2']],
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>DOCUMENT D’INFORMATION PRÉCONTRACTUELLE</h1>
 <p style="text-align:center"><strong>(Livre X, titre 2 du Code de droit économique)</strong></p>
-<p><strong>SOMMAIRE</strong></p>
+<p class="dip-intro"><strong>SOMMAIRE</strong></p>
 <ul>
 <li><strong>Engagements et déclaration du candidat</strong></li>
 <li><strong>Clause de confidentialité</strong></li>
@@ -37,7 +37,7 @@ return [
 <h2>ENGAGEMENTS ET DÉCLARATIONS DU CANDIDAT</h2>
 <table><tr><td>{{ civilite }} (prénoms et nom)</td><td>{{ nom }}</td></tr><tr><td>Date et lieu de naissance</td><td>{{ naissance }}</td></tr><tr><td>Adresse du domicile</td><td>{{ adresse_domicile }}</td></tr><tr><td>Adresse électronique</td><td>{{ email }}</td></tr><tr><td>Lieu d’exploitation souhaité</td><td>{{ zone }}</td></tr><tr><td>Numéro de téléphone portable</td><td>{{ telephone }}</td></tr></table>
 <p>Agissant tant en son nom qu’au nom et pour le compte de toute société commerciale qu’il viendraient à constituer, et qui seront désignés ci-après indifféremment sous le terme de « <strong>Candidat</strong> » et/ou de « <strong>Franchisé</strong> ».</p>
-<p>Le Candidat :</p>
+<p class="dip-intro">Le Candidat :</p>
 <ul>
 <li><strong>Reconnaît avoir reçu le présent Document d’Information Précontractuelle (ci-après désigné le « DIP ») au format électronique. Il contient les informations précontractuelles prévues par les dispositions du titre 2 du Livre X du Code de droit économique, lesquels sont intégralement reproduits ci-après, ce qui a permis au candidat de parfaitement fonder la présente déclaration ;</strong></li>
 <li>S’engage à ne pas utiliser les informations non publiques et confidentielles contenues dans ces documents à des fins autres que l’étude de la signature du contrat de franchise et s’interdisent de les divulguer à tous tiers en dehors de l’étude de la présente franchise ;</li>
@@ -48,9 +48,9 @@ return [
 <li>Reconnaît qu’il a été interrogé par le Franchiseur sur l’existence de tels engagements et qu’il lui a répondu que les engagements engagés actuellement, sont en harmonie avec l’exploitation de la franchise en question.</li>
 </ul>
 <p style="text-align:center"><strong><u>CLAUSE DE CONFIDENTIALITÉ</u></strong></p>
-<p><strong>1. Objet :</strong></p>
+<p class="dip-intro"><strong>1. Objet :</strong></p>
 <p>Le Candidat s’engage, tant pour la durée des pourparlers qu’après la signature du contrat de franchise, et ce pour quelque cause que ce soit, à ne pas communiquer, divulguer ou exploiter pour son propre compte ou pour le bénéfice d’un tiers, personne physique ou morale quelconque, toute information, connaissance, statistique confidentiels, concernant le Réseau et les méthodes d’exploitation de la franchise qui pourraient leur être communiqués ou dont il aurait eu connaissance en raison de l’exploitation de la franchise.</p>
-<p><strong>2. Définition des Informations Confidentielles : </strong></p>
+<p class="dip-intro"><strong>2. Définition des Informations Confidentielles : </strong></p>
 <p>Seront considérés comme confidentielles au sens des présentes, toutes informations communiquées aux candidats quel qu’en soit le moyen ou support utilisé et ce, y compris à l’occasion de tout stage ou toutes visites faites chez des membres du Réseau, et, notamment toute connaissance, base de données, les méthodes et techniques communiqués par le Franchiseur pour l’exploitation de l’activité du Franchisé dans le Territoire, et sans que cette énumération soit exhaustive, les informations relatives au Savoir-Faire, à la clientèle, aux questions de promotion, aux questions financières, aux recherches, aux inventions, aux procédés, aux présentations graphiques, aux dessins, aux procédés techniques, aux informations comptables, financières ou commerciales, au fonctionnement du Réseau, et aux éléments compilés dans la Charte Graphique, la Charte Architecturale et le Manuel Opératoire en vue de l’exploitation de la Marque ou encore dans le Document d’Information Précontractuel, etc. Les Informations Confidentielles ne comprennent pas les informations qui :</p>
 <p>1. Sont déjà régulièrement en possession du candidat au moment où l’information lui est divulguée (comme le démontrent les dossiers et les rapports des candidats précédant cette divulgation) ;</p>
 <p>2. Sont dans le domaine public sans qu’il n’y ait eu faute de la part du candidat ;</p>
@@ -58,26 +58,26 @@ return [
 <p>4. Que le Franchiseur a expressément et par écrit autorisé à divulguer ;</p>
 <p>5. Sont communiquées en réponse à l’ordonnance d’un tribunal ou à la demande de tout autre organisme judiciaire ou gouvernemental ou de tutelle dûment habilité.</p>
 <p>Les informations délivrées au Candidat dans le cadre des pourparlers relatifs à son adhésion au Réseau sont présumées être confidentielles. Il appartiendra aux candidats de prouver que les informations qu’ils ont divulguées ne sont pas confidentielles pour qu’il puisse s’exonérer de leur responsabilité contractuelle.</p>
-<p><strong>3. Engagement de non-divulgation des Informations Confidentielles :</strong></p>
+<p class="dip-intro"><strong>3. Engagement de non-divulgation des Informations Confidentielles :</strong></p>
 <p>Les Informations Confidentielles apportées à la connaissance du candidat ne pourront être utilisées que dans le seul cadre du projet d’adhésion au Réseau.</p>
 <p>Le candidat s’engage donc à ne communiquer les Informations Confidentielles reçues du Franchiseur ou de toute personne désignée par lui, qu’à ses dirigeants, employés ou conseils pour qui cette communication est strictement nécessaire afin de pouvoir étudier et évaluer la faisabilité de l’adhésion des candidats au Réseau en discussion entre les deux Parties ou ses modalités.</p>
 <p>Le franchisé doit imposer à tout son personnel et à ses intervenants externes ayant des fonctions proches de la direction ou ayant accès aux Informations Confidentielles, le respect par contrat de ces engagements de confidentialité. Le Candidat assure et se porte fort du respect de ces obligations de confidentialité par toute personne à laquelle il aurait communiqué des informations confidentielles.</p>
 <p>Le candidat déclare agir chacun pour eux seuls et aux seules fins de l’adhésion au Réseau. Ainsi, il reconnaît ne pas agir pour le compte d’un tiers, concurrent le cas échéant, ni pour obtenir des informations utiles à la création d’une entreprise concurrente du Franchiseur. En outre, il s'interdit d’exploiter directement ou par tout tiers interposé les Informations Confidentielles transmises, en tout ou partie, dans l’hypothèse où les discussions n'aboutissent pas à la conclusion du contrat. Le Candidat s’engage également à ne pas recruter dans les vingt-quatre (24) mois suivants la signature du présent engagement, un des dirigeants ou employés du Franchiseur, ayant eu connaissance du projet ainsi que des Informations Confidentielles, sauf accord exprès préalable du Franchiseur chez qui ledit dirigeant ou employé est recruté par l’autre Partie.</p>
-<p><strong>4. Recours</strong> :</p>
+<p class="dip-intro"><strong>4. Recours</strong> :</p>
 <p>Sera considéré comme une violation de la présente clause, l’exploitation par la Franchisé ou la tentative d’exploitation de tout ou partie des méthodes du Franchiseur, pour l’exercice de son ou ses autres activité(s) ou pour l’exercice de l’activité de son conjoint éventuel, ou de tout tiers interposé dans l’hypothèse où le contrat ne serait pas conclu pour l’exploitation de cette ou ces activité(s).</p>
 <p>Sera considérée comme une violation de la présente clause, toute participation au capital d’une société exploitant une activité concurrente aux activités du franchiseur.</p>
 <p>Toute infraction à la présente clause entraînerait dès sa constatation, obligation pour le candidat de verser au Franchiseur une indemnité à titre de clause pénale de 100.000 € (cent mille euros), sans exclure la poursuite de l’entière réparation de son éventuel préjudice.</p>
-<p><strong>5. Restitution des documents : </strong></p>
+<p class="dip-intro"><strong>5. Restitution des documents : </strong></p>
 <p>Si le candidat venait à ne pas signer le contrat, il s’engage à restituer immédiatement le présent document et ses annexes et à détruire toute copie qui aurait pu en être faite, quel que soit le support, et ce à première demande du Franchiseur. Pour les besoins des présentes, le terme « document » inclut notamment les CDROMS, clés USB, disques durs externes, ainsi que tout support informatique susceptible de stocker des données et des informations ou d’être stockés comme données.</p>
-<p><strong>6. Exactitude : </strong></p>
+<p class="dip-intro"><strong>6. Exactitude : </strong></p>
 <p>Aucune garantie n’est fournie par le franchiseur concernant l’exactitude et le caractère complet des Informations Confidentielles.</p>
-<p><strong>7. Les Liens juridiques :</strong></p>
+<p class="dip-intro"><strong>7. Les Liens juridiques :</strong></p>
 <p>Le fait pour le Franchiseur de communiquer aux Candidat Franchisé suite à la signature des présentes, des “Informations Confidentielles” ne peut être considéré comme une offre ou une base de négociation ou comme créant une relation contractuelle entre les Parties.</p>
 <p>Les Parties reconnaissent que le présent engagement ne constitue pas un engagement de conclure le contrat proposé. Chacune des Parties pourra mettre fin aux discussions et négociations relatives au projet à tout moment, sans que cela puisse faire naître au profit de l’une des Parties un quelconque droit à indemnisation de quelque nature et pour quelque cause que ce soit, le tout sous réserve de ce qui pourra être convenu par ailleurs.</p>
-<p><strong>8. Cession des droits </strong>:</p>
+<p class="dip-intro"><strong>8. Cession des droits </strong>:</p>
 <p>La communication des Informations Confidentielles ne peut être considérée comme accordant des droits ou une licence sur tout ou partie de ces Informations Confidentielles qui restent en tout état de cause la propriété exclusive du Franchiseur.</p>
 <p style="text-align:center"><strong><u>DÉCLARATIONS DU CANDIDAT</u></strong></p>
-<p>Le candidat déclare :</p>
+<p class="dip-intro">Le candidat déclare :</p>
 <ul>
 <li><strong>que les informations qu’il a fourni au Franchiseur avant la remise du présent DIP</strong>, sur son état civil, sa situation matrimoniale, sa situation patrimoniale, tant en ce qui concerne l’état réel de son patrimoine que la répartition des actifs au sein de ce patrimoine, ses qualifications, son expérience professionnelle, son aptitude à exploiter de manière indépendante la franchise L’ATELIER BY, son absence de condamnations judiciaires et leur parfaite moralités, <strong>sont sincères et exactes, et qu’ils n’ont omis de communiquer aucune information pertinente au Franchiseur sur l’un quelconque des éléments de sa situation tels que rappelés ci-dessus</strong> ;</li>
 <li><strong>que pour contracter en toute connaissance de cause et donner un consentement éclairé au contrat de franchise, ils s'engagent non seulement à étudier le présent document d’information précontractuelle, mais encore, à l’instar de tout autre commerçant indépendant, à analyser la future zone de chalandise sur laquelle il envisage d’exploiter la franchise, à établir lui-même avec l’appui de ses conseils, ses propres comptes prévisionnels, à rechercher, recueillir et analyser toute information utile et pertinente qui lui permette de mener une analyse du projet qu’ils se proposent de conduire et donner ainsi son consentement plein, entier et éclairé au contrat ;</strong></li>
@@ -90,20 +90,20 @@ return [
 <p style="text-align:center"><strong>AU DOCUMENT D’INFORMATION PRÉCONTRACTUELLE</strong></p>
 <p><strong>Le Candidat est invité à prendre connaissance des dispositions légales et réglementaires reproduites ci-dessous et qui ont pour objectif de définir le cadre et le contenu de l’information qui lui est due par le Franchiseur.</strong></p>
 <p>Le titre 2 du Livre X, du Code de droit économique impose une obligation d’information précontractuelle, au titre de laquelle le partenaire commercial doit fournir au candidat, au moins 1 (un) mois avant la conclusion de l’acte de partenariat commercial, un document particulier reprenant les données visées par l’article X.28 dudit Code ainsi qu’un projet de contrat.</p>
-<p><strong><u>Article X.26 du Code de droit économique :</u></strong></p>
+<p class="dip-intro"><strong><u>Article X.26 du Code de droit économique :</u></strong></p>
 <p>« <em>Les dispositions de ce titre sont d’application aux accords de partenariat commerciaux tels que définis à l’article l.11 2°, nonobstant toute clause contractuelle contraire.</em></p>
-<p><em>Le présent titre n’est pas applicable :</em></p>
+<p class="dip-intro"><em>Le présent titre n’est pas applicable :</em></p>
 <ul>
 <li><em>aux contrats d’agence d’assurance soumis à la loi du 27 mars 1995 relative à l’intermédiation en assurance et réassurance et à la distribution d’assurances ;</em></li>
 <li><em>aux contrats d’agence bancaire soumis à la loi du 22 mars 2006 relative à l’intermédiation en services bancaires et en services d’investissement et à la distribution d’instruments financiers</em>. »</li>
 </ul>
-<p><strong><u>Article X.27 du Code de droit économique :</u></strong></p>
+<p class="dip-intro"><strong><u>Article X.27 du Code de droit économique :</u></strong></p>
 <p>« <em>Sous réserve de l’application de l’article X.29, la personne qui octroie le droit fournit à l’autre personne, au moins un mois avant la conclusion de l’accord de partenariat commercial visé à l’article l.11, 2°, le projet d’accord ainsi qu’un document particulier reprenant les données visées à l’article X.28. le projet d’accord et le document particulier sont mis à disposition par écrit ou sur un support durable et accessible à la personne qui reçoit le droit.</em></p>
 <p><em>Si, après la communication du projet d’accord et du document particulier, une donnée reprise à l’article X.28 § 1er 1°, est modifiée dans ceux-ci, sauf si cette modification est sollicitée par écrit par celui qui reçoit le droit, celui qui octroie le droit fournit à l’autre personne, au moins un mois avant la conclusion de l’accord de partenariat commercial visé à l’article l.11, 2°, le projet d’accord modifié et un document particulier simplifié. Ce document particulier reprend au moins les dispositions contractuelles importantes, telles que prévues par l’article X.28 § 1er 1° qui ont été modifiées par rapport au document initial.</em></p>
 <p><em>Sous réserve de l’application de l’article X.29, et à l’exception des obligations prises dans le cadre d’un accord de confidentialité, aucune autre obligation ne peut être prise, aucune autre rémunération, somme ou caution ne peut être demandée ou payée avant l’expiration du délai d’un mois visé au présent article.</em> »</p>
-<p><strong><u>Article X.28 du Code de droit économique</u></strong> :</p>
-<p>« <em>§ 1. Le document particulier visé à l'article X.27 comprend deux parties qui reprennent les données suivantes :</em></p>
-<p><em>1° dispositions contractuelles importantes, pour autant qu'elles soient prévues dans l'accord de partenariat commercial :</em></p>
+<p class="dip-intro"><strong><u>Article X.28 du Code de droit économique</u></strong> :</p>
+<p class="dip-intro">« <em>§ 1. Le document particulier visé à l'article X.27 comprend deux parties qui reprennent les données suivantes :</em></p>
+<p class="dip-intro"><em>1° dispositions contractuelles importantes, pour autant qu'elles soient prévues dans l'accord de partenariat commercial :</em></p>
 <p>a) <em>la mention que l'accord de partenariat commercial est conclu ou non en considération de la personne ;</em></p>
 <p>b) <em>les obligations ;</em></p>
 <p>c) <em>les conséquences de la non-réalisation des obligations ;</em></p>
@@ -113,7 +113,7 @@ return [
 <p>g) <em>les conditions de préavis et de fin de l'accord notamment en ce qui concerne les charges et investissements ;</em></p>
 <p>h) <em>le droit de préemption ou l'option d'achat en faveur de la personne qui octroie le droit et les règles de détermination de la valeur du commerce lors de l'exercice de ce droit ou de cette option ;</em></p>
 <p>i) <em>les exclusivités réservées à la personne qui octroie le droit.</em></p>
-<p><em>2° Données pour l'appréciation correcte de l'accord de partenariat commercial :</em></p>
+<p class="dip-intro"><em>2° Données pour l'appréciation correcte de l'accord de partenariat commercial :</em></p>
 <p>a) <em>le nom ou la dénomination de la personne qui octroie le droit ainsi que ses coordonnées ;</em></p>
 <p>b) <em>au cas où le droit est octroyé par une personne morale, l'identité et la qualité de la personne physique qui agit en son nom ;</em></p>
 <p>c) <em>la nature des activités de la personne qui octroie le droit ;</em></p>
@@ -143,7 +143,7 @@ return [
 <table><tr><td>Dénomination sociale</td><td>Asima</td></tr><tr><td>Forme juridique</td><td>sprl</td></tr><tr><td>Montant du capital social</td><td>250 €</td></tr><tr><td>Activité exercée</td><td>Développement de la marque L’ATELIER BY, formation et accompagnement d’entreprises sous contrat de franchise, licences de marques,….</td></tr><tr><td>Adresse du siège social</td><td>ul. Stanisława Leszczyńskiego 4/29, 50-078 Wrocław Pologne</td></tr><tr><td>Téléphone</td><td>+48 725 038 049</td></tr><tr><td>Télécopie</td><td></td></tr><tr><td>Adresse de courrier électronique</td><td>franchiseatelie@gmail.com</td></tr><tr><td>Numéro individuel d’identification TVA</td><td>PL - 8971903536</td></tr></table>
 <p>Le Candidat est invité à consulter l’extrait de la BCE de la société du Franchiseur qui demeure en <strong>Annexe 5.</strong></p>
 <h4>1-2 Marque (article X.28, § 1er, 2°, d du Code de droit économique belge)</h4>
-<p>Désigne :</p>
+<p class="dip-intro">Désigne :</p>
 <ul>
 <li>La marque verbale de l’Union européenne « L’ATELIER BY », enregistrée auprès de [A COMPLETER] par [A COMPLETER] le [A COMPLETER] sous le numéro 020230282ATELIERBY dans les classes Marque figurative.</li>
 <li>Toute autre marque sur laquelle le Franchiseur serait titulaire de droits et qu’il déciderait de substituer ou d’ajouter aux marques sélectionnées ci-dessus pour l’exploitation du Point de Vente, par simple Notification, le Franchisé acceptant par avance les substitutions ou ajouts de marques.</li>
@@ -151,14 +151,14 @@ return [
 <p>Les certificats d’enregistrement de la Marque sont mis à la disposition du Candidat en <strong>Annexe 2</strong>.</p>
 <h4>1-3 Immatriculation à la Banque Carrefour des Entreprises</h4>
 <p>La société Asima sp. z o.o. est immatriculée à la Banque Carrefour des Entreprises sous le numéro REGON 521501279 depuis le 16/03/2022</p>
-<p><strong><u>2 - Curriculum Vitae des dirigeants du réseau </u></strong></p>
+<p class="dip-intro"><strong><u>2 - Curriculum Vitae des dirigeants du réseau </u></strong></p>
 <h4>2-1 Identité et expérience professionnelle des dirigeants du réseau L’ATELIER BY</h4>
 <ul>
 <li><strong><u>Monsieur Sam Verheyden, Président</u></strong></li>
 <li>Expérience professionnelle</li>
 </ul>
 <p>Sam VERHEYDEN est né le 27/03/1985 à Ottignies Louvain La Neuve</p>
-<p>Expérience professionnelle :</p>
+<p class="dip-intro">Expérience professionnelle :</p>
 <ul>
 <li>Arrive en Pologne a 18 ans avec une solide expérience en boulangerie, productions.</li>
 <li>Rachat d’un atelier industriel dans le but de continuer à manufacturer les produits en augmentant la qualité tout en maîtrisant les coûts.</li>
@@ -169,9 +169,9 @@ return [
 <li>Objectif de développement de 4 magasins par an.</li>
 <li>Développement en Belgique.</li>
 </ul>
-<p><strong><u>2-2 Antécédents judiciaires et/ou éventuelles cessations des paiements antérieures</u></strong></p>
+<p class="dip-intro"><strong><u>2-2 Antécédents judiciaires et/ou éventuelles cessations des paiements antérieures</u></strong></p>
 <p>Il est ici expressément déclaré que le(s) dirigeant(s) du Franchiseur, cités au point 2-2 du présent document, n'ont jamais été condamnés pour crime ou délit, ou reconnu civilement responsable par décision de justice rendue définitive, au cours des dix dernières années pour fraude, abus de confiance, escroquerie, vol, ou détournement de fonds publics.</p>
-<p>Par ailleurs, les dirigeants ci-dessus définis n’ont pas, au cours des cinq dernières années :</p>
+<p class="dip-intro">Par ailleurs, les dirigeants ci-dessus définis n’ont pas, au cours des cinq dernières années :</p>
 <ul>
 <li>Été jugés coupable de banqueroute ;</li>
 <li>Été déclarés en faillite personnelle ;</li>
@@ -185,8 +185,8 @@ return [
 <p>ul. Stanisława Leszczyńskiego 4/29, 50-078 Wrocław</p>
 <p><strong>Il appartient au Candidat qui le souhaite, s’il l’estime nécessaire ou simplement utile pour éclairer son consentement au Contrat, de se rapprocher des greffes où les actes ayant conduit à la modification de la situation juridique de la société ont été déposés, pour les obtenir par ses propres moyens et les consulter à sa convenance. Les documents reflétant l’évolution juridique de la société ASIMA (SPRL) y sont en effet régulièrement déposés et constituent une information publique à la disposition du Candidat.</strong></p>
 <h4>2 – L’évolution de l’enseigne et du réseau L’ATELIER BY</h4>
-<p>Le Savoir-Faire a été exploité dans les pilotes suivants avant le lancement du réseau des franchisés :</p>
-<table><tr><td><strong>Adresse du pilote</strong></td><td><strong>Identité de l’exploitant</strong></td><td><strong>Date de début d’exploitation </strong></td></tr><tr><td>Grand Route 20 - 1435 Corbais</td><td>Loïc Verheyden</td><td>2001</td></tr><tr><td>Auguste Demaeghtlaan 228 - 1500 Halle</td><td>Alain Cailleau</td><td>2006</td></tr></table>
+<p class="dip-intro">Le Savoir-Faire a été exploité dans les pilotes suivants avant le lancement du réseau des franchisés :</p>
+<table><thead><tr><td><strong>Adresse du pilote</strong></td><td><strong>Identité de l’exploitant</strong></td><td><strong>Date de début d’exploitation </strong></td></tr></thead><tr><td>Grand Route 20 - 1435 Corbais</td><td>Loïc Verheyden</td><td>2001</td></tr><tr><td>Auguste Demaeghtlaan 228 - 1500 Halle</td><td>Alain Cailleau</td><td>2006</td></tr></table>
 <p>Le premier contrat de franchise a été signé le JDSO FOOD - 25/08/2022.</p>
 <p>La liste des Points de Vente exploités sous l’Enseigne figure en <strong>Annexe 6</strong> aux présentes.</p>
 <p>Le réseau L’ATELIER BY est actuellement composé de <strong>{{ reseau_points_vente }}</strong> points de vente en Belgique.</p>
@@ -195,13 +195,13 @@ return [
 <p>Les Parties conviennent expressément que le Savoir-Faire mis à disposition, et qui ne constitue pas une promesse de réitération par le Franchisé d’un succès qui aurait été éprouvé par le Franchiseur, lequel succès est d’abord fonction de l’investissement personnel du Franchisé dans l’exploitation de son Point de Vente, n’est pas un ensemble d’éléments qui seraient individuellement inconnus ou impossibles à obtenir par le Franchisé, ou procurant individuellement ou ensemble un avantage concurrentiel, mais qu’il s’agit d’un ensemble de moyens, notamment commerciaux, techniques ou organisationnels que le Franchisé n’aurait pas pu acquérir aussi facilement et immédiatement par lui-même.</p>
 <p>Le Franchisé reconnaît que le Franchiseur a mis à sa disposition son expérience dans l’assemblage et la mise en œuvre des connaissances et techniques d’exploitation du Point de Vente. Le Franchisé considère que le Savoir-Faire ne lui était pas directement accessible et qu’il aurait dû exposer des investissements significatifs et poursuivre des recherches personnelles significatives pour y accéder.</p>
 <p>En ce sens, le Franchiseur lui permet d’y accéder immédiatement. C’est ainsi que le Savoir-faire est tant secret que substantiel. Le Franchisé déclare ainsi expressément que c’est cet assemblage qui lui est directement utile, lui permettant de disposer des outils nécessaires à la distribution des Produits et à la prestation des Services, sans que le Franchisé n’exige une originalité des éléments composant le Savoir-Faire ni de celui-ci dans son ensemble, pas plus qu’il n’exige que ce Savoir-Faire lui procure un avantage concurrentiel. Le Franchisé considère que le Savoir-Faire du Franchiseur doit être apprécié seulement globalement, et non élément par élément.</p>
-<p>Le Savoir-Faire a été exploité au sein des points de vente pilotes suivants situés :</p>
+<p class="dip-intro">Le Savoir-Faire a été exploité au sein des points de vente pilotes suivants situés :</p>
 <ul>
 <li><strong>L’Atelier by Berlo - Corbais</strong></li>
 </ul>
 <p>Ainsi le Savoir-Faire a été testé en Belgique depuis 2001.</p>
 <p>Le Franchisé considère que la durée, les circonstances et résultats de l’expérimentation du Savoir-Faire sont suffisants pour que le Savoir-Faire soit considéré par lui comme éprouvé, peu importe qu’il n’ait pas été expérimenté dans le pays où le Franchisé envisage son exploitation. Dès lors, il estime qu’il existe une contrepartie à la redevance de savoir-faire stipulée au Contrat.</p>
-<p>Le Savoir-Faire s’applique en particulier :</p>
+<p class="dip-intro">Le Savoir-Faire s’applique en particulier :</p>
 <ul>
 <li>à la sélection des Ingrédients et Produits, à leur achat et/ou référencement ;</li>
 <li>aux techniques de vente des Produits sur place et à emporter et de prestation de Services;</li>
@@ -228,7 +228,7 @@ return [
 <p>Il est expressément rappelé que la liste des Services pourra évoluer, pour tenir compte de l’évolution du marché, ce que le Franchisé accepte. Le Franchiseur pourra ainsi modifier unilatéralement cette liste, l’augmenter ou retirer provisoirement ou définitivement certains Services.</p>
 <p><strong>4-3 </strong>Il est expressément rappelé que la liste des Produits et/ou des Services pourra évoluer, pour tenir compte des besoins du marché et de l’évolution de la concurrence. Le Franchiseur pourra ainsi modifier unilatéralement ces listes, les augmenter ou retirer provisoirement ou définitivement certains Produits et/ou Services. Il pourra communiquer au Franchisé la liste actualisée des Produits et/ou des Services.</p>
 <h3>C - SES ACTIVITES (article X.28, § 1er, 2°, c, du Code de droit économique belge)</h3>
-<p>La société Asima fournit aux franchisés du réseau des services en Belgique, dont le contenu est détaillé dans le Contrat proposé et qui portent notamment sur :</p>
+<p class="dip-intro">La société Asima fournit aux franchisés du réseau des services en Belgique, dont le contenu est détaillé dans le Contrat proposé et qui portent notamment sur :</p>
 <ul>
 <li>la licence de la Marque et la mise à disposition de l'Enseigne ;</li>
 <li>la mise à disposition du savoir-faire par la remise du Manuel Opératoire et la formation ;</li>
@@ -259,7 +259,7 @@ return [
 <p>Le Candidat comprend que ces données, ainsi compilées, puisqu’elles sont brutes, ne sauraient être considérées comme constituant une étude de marché comportant des recommandations et/ou des éléments suffisants pour construire des hypothèses d’activité et de chiffre d’affaires et/ou comprendre le marché sur lequel il s’établira.</p>
 <p><strong>C’est pourquoi, il lui appartient, en sa qualité de commerçant indépendant, au-delà de l’état du marché local qui lui a été remis par le Franchiseur conformément à la loi, de se renseigner et d’approfondir autant que de besoin l’étude de sa zone de chalandise en réalisant ou en faisant réaliser une étude de marché.</strong></p>
 <p><strong>Il étudiera donc personnellement sa zone de chalandise et plus spécifiquement, au-delà de la liste des concurrents remise par le Franchiseur dans l’état de marché, identifiera les entreprises concurrentes installées sur sa zone de chalandise ou y prestant des services concurrents des Services, en vue de parfaire sa connaissance du marché local. </strong></p>
-<p><strong>A ce titre, le Franchisé effectuera ses propres investigations afin de parfaire sa connaissance de son marché local.</strong></p>
+<p class="dip-intro"><strong>A ce titre, le Franchisé effectuera ses propres investigations afin de parfaire sa connaissance de son marché local.</strong></p>
 <h3>F - LES RÉSULTATS DE LA PERSONNE QUI OCTROIE LE DROIT (article X.28, § 1er, 2°, e, du Code de droit économique)</h3>
 <p>En <strong>Annexe 5</strong> aux présentes sont fournis les trois derniers états financiers de la société Asima (SPRL).</p>
 <p>Le Franchisé a compris que les états financiers de Asima (SPRL) ne le renseigne que sur la santé financière du Franchiseur, et ne donnent pas d’indications sur les résultats de l’exploitation de la Marque et du Savoir-Faire.</p>
@@ -268,7 +268,7 @@ return [
 <p>Les droits de propriété intellectuelle dont l’usage est concédé figurent en Annexe 2.</p>
 <h2>III- L'EXPÉRIENCE DE PARTENARIAT COMMERCIAL ET L'EXPÉRIENCE DANS L’EXPLOITATION DE LA FORMULE COMMERCIALE EN DEHORS D’UN ACCORD DE PARTENARIAT COMMERCIAL</h2>
 <p>(Article X.28 du Code de droit économique, §1er, 2°, f))</p>
-<p><strong>NÉANT pour la Belgique. </strong></p>
+<p class="dip-intro"><strong>NÉANT pour la Belgique. </strong></p>
 <h2>IV - PRESENTATION DU RESEAU D'EXPLOITATION L’ATELIER BY</h2>
 <p>(Article X.28 du Code de droit économique, §1er, 2°, i) et j))</p>
 <h3>A - EVOLUTION DU RÉSEAU D'EXPLOITANTS</h3>
@@ -293,39 +293,39 @@ return [
 </ul>
 <h3>C - NOMBRE D’EXPLOITANTS APPARTENANT AU RÉSEAU DEPUIS LES TROIS DERNIÈRES ANNÉES (article X.28, § 1er, 2°, i, et j, du Code de droit économique belge)</h3>
 <h4>1 - Nombre d’exploitants faisant partie du réseau au titre d’un contrat de franchise, depuis ces trois dernières années, est le suivant :</h4>
-<table><tr><td><strong>ANNEE</strong></td><td><strong>BELGIQUE</strong></td></tr><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>1</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr></table>
+<table><thead><tr><td><strong>ANNEE</strong></td><td><strong>BELGIQUE</strong></td></tr></thead><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>1</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr></table>
 <h3>D. PERSPECTIVES D'ÉVOLUTION ET D’EXPANSION DU RÉSEAU (article X.28, § 1er, 2°, i, du CDE)</h3>
 <p>Perspective d’ouverture de 2 magasins par an à partir de 2025, et de 2 magasins dès 2025</p>
 <h3>E. CESSATION DES RELATIONS CONTRACTUELLES AVEC DES FRANCHISES OU LICENCIÉS INTERVENUES AU COURS DE L’ANNEE PRECEDANT LA DATE DE LA REMISE DU PRÉSENT DOCUMENT.</h3>
-<p><strong>NÉANT pour la Belgique. </strong></p>
+<p class="dip-intro"><strong>NÉANT pour la Belgique. </strong></p>
 <h2>CHAPITRE II - INFORMATIONS SUR LE PROJET D'ENTREPRISE DU CANDIDAT A LA FRANCHISE</h2>
 <p>Le présent DIP présente ci-dessous les informations contractuelles requises par la loi. Toutefois, le Contrat dans son intégralité est porté à la connaissance du Candidat qui a ainsi le loisir d’en acquérir une complète connaissance, d’appréhender la portée des obligations du Contrat, d'apprécier leurs contreparties, l’équilibre des obligations réciproques, pour les négocier avant de les accepter librement. A cette fin, le projet de Contrat est reproduit en <strong>Annexe 7</strong> au présent DIP.</p>
 <p>L’attention du Franchisé est encore plus particulièrement attirée sur les clauses ci-dessous, que le législateur a souhaité faire porter à sa connaissance plus spécifiquement, de par leur portée pour lui, qui a été estimée significative.</p>
 <h2>I - INFORMATIONS JURIDIQUES</h2>
 <h3>1) LES PRINCIPALES CLAUSES DU CONTRAT (article X.28, § 1er, 1°, du Code de droit économique belge)</h3>
 <h3>A – QUALIFICATION JURIDIQUE DU CONTRAT PROPOSÉ</h3>
-<p>Texte des articles 1.1 et 1.2 du Contrat :</p>
+<p class="dip-intro">Texte des articles 1.1 et 1.2 du Contrat :</p>
 <p><em>« </em><strong><em>1.1 Concession de franchise</em></strong></p>
 <p><em>Le Franchiseur concède au Franchisé, qui accepte, selon les termes et conditions du Contrat, le droit et l’obligation de prester les Services et de distribuer les Produits, sous l’Enseigne, selon le Savoir-Faire, au sein et à partir du Point de Vente, en bénéficiant de l’assistance du Franchiseur définie à l’article 4 ci-dessous et de la licence de la Marque.</em></p>
-<p><strong><em>1.2 Caractère spécifique de la concession de franchise </em></strong></p>
+<p class="dip-intro"><strong><em>1.2 Caractère spécifique de la concession de franchise </em></strong></p>
 <p><em>La présente franchise est consentie spécifiquement pour le Point de Vente désigné à l’article 23 du Contrat, lequel devra être affecté exclusivement à l’exploitation de la franchise. </em></p>
 <p><em>Le Franchisé ne pourra ouvrir aucun autre Point de Vente sur le Territoire que celui dont l’adresse est mentionnée à l’article 23 du Contrat. Il ne pourra pas déplacer ou transférer son activité dans un autre local ou site, sauf accord préalable et écrit du Franchiseur, et établissement d’un avenant spécifique au Contrat ».</em></p>
 <h3>B – DURÉE, CONDITIONS DE RENOUVELLEMENT ET DE RÉSILIATION DU CONTRAT (article X.28, § 1er, 1°, f du Code de droit économique belge)</h3>
 <h4>1 - Durée du contrat</h4>
-<p>Texte de l’article 2.1 du Contrat :</p>
+<p class="dip-intro">Texte de l’article 2.1 du Contrat :</p>
 <p><em>« 2.1 Définition de la durée</em></p>
 <p><em>Le Contrat entre en vigueur à la date définie à l’article 25 du Contrat.</em></p>
 <p><em>La durée du Contrat est de neuf (9) années à compter de cette date, augmentée du délai couru entre cette date et la date d’ouverture du Point de Vente au public qui devra intervenir au plus tard dans un délai de 4 mois suivant la date d’entrée en vigueur du Contrat. </em></p>
 <p><em>Il restera en vigueur jusqu’à la survenance du Terme, date à laquelle il cessera de produire ses effets.</em></p>
 <p><em>A dater de l’ouverture du Point de Vente, le Franchisé s’engage à maintenir le Point de Vente ouvert pendant la durée du Contrat et selon les horaires exigés ».</em></p>
 <h4>2 - Absence de renouvellement</h4>
-<p>Texte de l’article 2.2 du Contrat :</p>
+<p class="dip-intro">Texte de l’article 2.2 du Contrat :</p>
 <p><em>« Le Contrat ne pourra pas se renouveler tacitement. Les relations des Parties prendront fin de plein droit au Terme, à défaut pour les Parties de conclure un nouveau contrat, et ce sans formalités ni indemnités de part et d'autre.</em></p>
 <p><em>Dans l’hypothèse où, nonobstant ce qui précède, les relations entre les Parties se poursuivra pendant un délai d’au moins trois (3) mois après la survenance du Terme et alors même qu’elles n’auraient pas conclu de nouveau contrat, il est expressément convenu que les dispositions du Contrat continuent à s’appliquer, le contrat existant entre elles devenant néanmoins à durée indéterminée. Chacune des Parties pourra alors résilier ce contrat à tout moment, sous réserve de respecter un préavis de six (6) mois ».</em></p>
 <h4>3 - Conditions de résiliation</h4>
-<p>Texte de l’article 12 du Contrat :</p>
-<p><strong><em>« 12.1 Résiliation du Contrat par le Franchiseur</em></strong></p>
-<p><strong><em>12.1.1 Résiliation sans mise en demeure préalable</em></strong></p>
+<p class="dip-intro">Texte de l’article 12 du Contrat :</p>
+<p class="dip-intro"><strong><em>« 12.1 Résiliation du Contrat par le Franchiseur</em></strong></p>
+<p class="dip-intro"><strong><em>12.1.1 Résiliation sans mise en demeure préalable</em></strong></p>
 <p><em>Afin de protéger le réseau et l’image de la Marque, et donc d’assurer au Franchisé l’exploitation paisible du Point de Vente pendant l’exécution du Contrat, le Franchiseur Notifie au Franchisé le jeu de la présente clause résolutoire, sans mise en demeure préalable, ni recours à une procédure judiciaire, en cas de manquement grave de celui-ci à ses obligations contractuelles et telles que limitativement énumérées ci-après :</em></p>
 <ul>
 <li><em>Si le Franchisé a, lors de sa candidature ou dans tous documents annexes, fourni au Franchiseur des informations contenant des déclarations fausses ou trompeuses, ou a omis tout fait matériel utile aux relations contractuelles ;</em></li>
@@ -334,8 +334,8 @@ return [
 <li><em>En cas de violation des règles légales et conventionnelles d’hygiène, de propreté et de nettoyage ;</em></li>
 <li><em>En cas de non-respect d’une des dispositions des articles 11 (Cession du Contrat), 13 (Non-concurrence) ou 14 (Confidentialité).</em></li>
 </ul>
-<p><strong><em>12.1.2 Résiliation avec mise en demeure préalable</em></strong></p>
-<p><em>En dehors des cas prévus ci-dessus, en cas d’inexécution ou de manquement par le Franchisé à l’une quelconque de ses obligations non listées à l’article 12.1.1 ci-dessus, à savoir :</em></p>
+<p class="dip-intro"><strong><em>12.1.2 Résiliation avec mise en demeure préalable</em></strong></p>
+<p class="dip-intro"><em>En dehors des cas prévus ci-dessus, en cas d’inexécution ou de manquement par le Franchisé à l’une quelconque de ses obligations non listées à l’article 12.1.1 ci-dessus, à savoir :</em></p>
 <ul>
 <li><em>article 1.2 du Contrat relatif au caractère spécifique de la concession de franchise ;</em></li>
 <li><em>article 1.4 du Contrat relatif à la territorialité de l’activité ;</em></li>
@@ -379,30 +379,30 @@ return [
 </ul>
 <p><em>Ce dernier pourra, après Notification faite au Franchisé et non suivie d’effets dans un délai d’1 (un) mois, résilier de plein droit le Contrat par une nouvelle Notification, et ce, sans formalité judiciaire. </em></p>
 <p><em>La résiliation prendra effet à compter de la présentation de cette seconde Notification au Franchisé.</em></p>
-<p><strong><em>12.2 Résiliation du Contrat par le Franchisé</em></strong></p>
+<p class="dip-intro"><strong><em>12.2 Résiliation du Contrat par le Franchisé</em></strong></p>
 <p><em>Réciproquement, et dans l’intérêt de l’équilibre entre les droits et obligations des Parties, le Franchisé Notifie au Franchiseur le jeu de la présente clause résolutoire, après une mise en demeure préalable Notifiée au Franchiseur visant l’obligation à exécuter dans un délai de trente (30) jours, en cas de manquement du Franchiseur à ses obligations contractuelles et telles que limitativement énumérées ci-après :</em></p>
 <ul>
 <li><em>En cas de non-fourniture de la formation initiale définie à l’article 4.1.1 du Contrat ;</em></li>
 <li><em>En cas de non remise initiale du Manuel Opératoire conformément à l’article 4.2 du Contrat ;</em></li>
 <li><em>En cas de non mise à disposition de la Marque conformément à l’article 3.1 du Contrat.</em></li>
 </ul>
-<p><strong><em>12.3 Astreinte</em></strong></p>
+<p class="dip-intro"><strong><em>12.3 Astreinte</em></strong></p>
 <p><em>En cas d’inexécution par le Franchisé de l’une quelconque des obligations mises à sa charge par le Contrat, le Franchisé sera redevable envers le Franchiseur d’une somme de cinq cents euros (500 €) par jour de retard et par manquement, sans préjudice des dommages et intérêts que le Franchiseur pourrait par ailleurs demander pour réparer intégralement le préjudice subi en raison de l’inexécution. </em></p>
 <p><em>Ce montant sera dû dans les quinze (15) jours de la Notification, adressée par le Franchiseur au Franchisé et/ou l’Associé, d’une mise en demeure de se conformer à ses obligations contractuelles ».</em></p>
 <h3>C – LES CONDITIONS DE CESSION DU CONTRAT (article X.28, § 1er, 1°, a et h du Code de droit économique belge)</h3>
-<p><strong><u>1 – Caractère personnel du Contrat</u></strong></p>
-<p>Texte de l’article 10 du Contrat :</p>
+<p class="dip-intro"><strong><u>1 – Caractère personnel du Contrat</u></strong></p>
+<p class="dip-intro">Texte de l’article 10 du Contrat :</p>
 <p><em>«</em><strong><em> 10 CARACTÈRE PERSONNEL DU CONTRAT DE FRANCHISE</em></strong></p>
 <p><em>10.1 Le Contrat a été conclu en considération de la personne de l’Associé, qui détient la majorité du capital du Franchisé et dont les qualités personnelles constituent pour le Franchiseur une des raisons essentielles de signer le Contrat. Les cessions d’actions internes (à savoir entre actionnaires de la société du Franchisé) ainsi que les cessions aux sociétés dont l’Associé détient le contrôle au sens du Code des sociétés et associations sont autorisées moyennant la Notification de la cession au Franchiseur et pour autant que l’Associé en conserve le contrôle durant le Contrat. </em></p>
 <p><em>10.2 Le Contrat est conclu « intuitu personae », mais l’intuitu personae n’est pas réciproque, le Franchisé ayant contracté en fonction du Savoir-Faire et de la Marque, et s’applique uniquement du Franchiseur vis-à-vis du Franchisé.</em></p>
 <p><em>En conséquence, les modifications qui pourraient intervenir en la personne du Franchiseur telles que par exemple, fusion, scission, absorption, apport partiel d’actif, cession, transfert à une filiale et tout accord juridique ou commercial avec un tiers, seraient sans effet sur l’existence ou l’exécution du Contrat ».</em></p>
-<p><strong><u>2 – Agrément – Préemption</u></strong></p>
-<p>Texte de l’article 11 du Contrat :</p>
+<p class="dip-intro"><strong><u>2 – Agrément – Préemption</u></strong></p>
+<p class="dip-intro">Texte de l’article 11 du Contrat :</p>
 <p>« <strong><em>11 AGRÉMENT – PRÉEMPTION </em></strong></p>
-<p><strong><em>11.1 Notifications</em></strong></p>
+<p class="dip-intro"><strong><em>11.1 Notifications</em></strong></p>
 <p><em>11.1.1 Le Franchisé ou l’Associé, selon que l’opération envisagée concerne l’un ou l’autre, s’engage à Notifier au Franchiseur tout projet d’opération qui aurait pour objet ou pour effet de transférer directement ou indirectement, immédiatement ou à terme, le Contrat, telle que, notamment, toute opération de cession du Contrat, du fonds de commerce ou des titres de l’Associé dans le capital social du Franchisé, afin que le Franchiseur puisse agréer ou non l’opération.</em></p>
 <p><em>11.1.2 Dans les plus brefs délais, et au plus tard dans un délai de 45 jours suivant la confirmation des modalités de l’opération projetée, le Franchisé ou l’Associé devra, par lettre recommandée avec avis de réception, faire connaître au Franchiseur la nature et les conditions complètes de l’opération projetée, et y joindre le document original contenant le cas échéant l’offre reçue de tous tiers, ou une copie certifiée conforme dudit document, accompagnée de tous documents ayant précédé ou ayant été joints, ou ayant complété cette offre.</em></p>
-<p><em>11.1.3 Ladite Notification devra préciser, au minimum :</em></p>
+<p class="dip-intro"><em>11.1.3 Ladite Notification devra préciser, au minimum :</em></p>
 <ul>
 <li><em>La désignation complète et la qualité de l’acquéreur, donataire, bénéficiaire ou tiers cocontractant de l’Associé ou du Franchisé ;</em></li>
 <li><em>L’exposé détaillé des motifs des parties en cause ;</em></li>
@@ -412,28 +412,28 @@ return [
 <li><em>Le projet d’acte envisagé, incluant le prix et les conditions de paiement prévus pour l’opération, portant accord entre les parties sous condition suspensive de l’agrément du Franchiseur, le projet d’acte comportant obligatoirement, ce dont le Franchisé et l’Associé se portent fort, la mention faite à l’acquéreur de l’existence du droit de préemption du Franchiseur, que le tiers acquéreur sera en conséquence présumé connaître ;</em></li>
 <li><em>Si le projet de cession porte sur les droits sociaux du Franchisé, la liste à jour des associés/actionnaires du Franchisé, la répartition du capital social, les statuts à jour, les conventions existant entre associés/actionnaires, les conventions de compte-courant, le dernier bilan, la dernière situation comptable, les droits de toute nature qui auraient pu être consentis à des tiers sur ces droits sociaux.</em></li>
 </ul>
-<p><strong><em>11.2 Agrément du successeur</em></strong></p>
+<p class="dip-intro"><strong><em>11.2 Agrément du successeur</em></strong></p>
 <p><em>Si le Franchisé ou l’Associé Notifie une opération au titre de l’article 11.1 ci-dessus, le Franchiseur débutera la procédure d’agrément au vu d’un projet sérieux et complet comportant au moins les informations visées à l’article 11.1.3 ci-dessus. </em></p>
 <p><em>A réception de la notification des éléments ci-dessus, le Franchiseur disposera d’un délai de trente (30) jours pour faire connaître aux parties son accord ou son désaccord, sans préjudice de l’application de l’article 11.3 ci-après. Le silence gardé par le Franchiseur dans le délai de trente (30) jours vaut rejet de la demande d’agrément. </em></p>
 <p><em>Le Franchiseur sera tenu de motiver, le cas échéant, sa décision de refus de la demande d’agrément.</em></p>
 <p><em>En cas d’agrément du Franchiseur, le Franchisé ou l’Associé disposera d’un délai de quarante-cinq (45) jours pour réaliser l’opération envisagée aux conditions prévues. A défaut, le Franchisé ou l’Associé devra à nouveau informer le Franchiseur de l’opération envisagée dans les conditions prévues à l’article 11.1 ci-dessus.</em></p>
-<p><strong><em>11.3 Droit de préemption du Franchiseur</em></strong></p>
+<p class="dip-intro"><strong><em>11.3 Droit de préemption du Franchiseur</em></strong></p>
 <p><em>Dans tous les cas énumérés aux paragraphes 11.1 à 11.2 ci-dessus, le Franchiseur dispose d’un droit de préemption lui permettant d’acquérir, pour lui-même ou pour toute personne physique ou morale qu’il souhaiterait se substituer, le ou les biens concernés, aux conditions stipulées dans le projet.</em></p>
 <p><em>Le Franchiseur dispose d’un délai de trente (30) jours à compter de la réception de la Notification du projet transmis par le Franchisé en vue de l’agrément, pour Notifier au Franchisé sa décision, qui pourra être assortie d’une demande de garantie financière des engagements financiers du cessionnaire ou locataire-gérant par le Franchisé et/ou l’Associé. Le défaut de réponse du Franchiseur dans un délai de trente (30) jours vaut renonciation à l’exercice du droit de préemption. </em></p>
 <p><em>Si le Franchiseur décide d’exercer son droit de préemption, il dispose d’un délai de quarante-cinq (45) jours à compter de cette Notification pour signer tout acte et faire tout ce qui est nécessaire à l’exercice effectif de la préemption. Le droit de préemption est exercé aux conditions particulières de droit et de prix Notifiées par le Franchisé.</em></p>
 <p><em>Le Franchisé octroie également au Franchiseur un droit de préemption, aux conditions visées ci-avant, lui permettant d’acquérir, pour lui-même ou pour toute personne physique ou morale qu’il souhaiterait se substituer, le fonds de commerce, et/ou lui permettant de rependre l’exploitation du Point de Vente, dès l’instant où il aura perdu la qualité de Franchisé (le cas échéant, à la suite d’une faillite). Dans l’acte d’acquisition du fonds de commerce, ou dans le bail commercial souscrit pour l’exploitation du Point de Vente, le Franchisé s’engage à insérer une faculté de substitution/cession au profit du Franchiseur ou de tout tiers à qui le Franchiseur accorderait le bénéfice du contrat de franchise, et ce, à titre gratuit</em> ».</p>
 <h3>D – LE CHAMP DES EXCLUSIVITÉS (article X.28, § 1er, 1°, i du Code de droit économique belge)</h3>
 <h4>1– Exclusivité territoriale</h4>
-<p>Texte des article 1.3 et 1.4 du Contrat :</p>
-<p><strong><em>« 1.3 Exclusivité d’enseigne </em></strong></p>
+<p class="dip-intro">Texte des article 1.3 et 1.4 du Contrat :</p>
+<p class="dip-intro"><strong><em>« 1.3 Exclusivité d’enseigne </em></strong></p>
 <p><em>Le Contrat confère au Franchisé, une exclusivité de l’usage de la Marque pour la prestation des Services et la diffusion des Produits au sein ou à partir du Point de Vente, sous l’Enseigne sur le Territoire, cette exclusivité étant valable pour l’entière durée du Contrat.</em></p>
 <p><em>L’exclusivité accordée au Franchisé s’entend d’une exclusivité d’enseigne. En conséquence, à l’intérieur du Territoire, le Franchiseur ne pourra implanter de nouveaux Points de Vente sous l’Enseigne que ce soit sous forme de licence de marque, de franchise, succursale ou filiale, ou toute autre moyen juridique distinct de la franchise.</em></p>
 <p><em>En revanche, le Franchisé reconnaît et accepte expressément que les Produits et les Services peuvent être diffusés sur le Territoire par le Franchiseur, directement ou indirectement par l’intermédiaire de tiers, dès lors qu’ils ne le sont pas au sein ou à partir de Points de Vente mono marque exploités sous l’Enseigne et pour autant que cette diffusion ne mette pas œuvre les Services diffusées par le Franchisé et se limite aux Produits. Le Franchiseur sera en outre libre d’utiliser tout ou partie du Savoir-Faire sous une autre marque que la Marque, personnellement ou en recourant à la conclusion de tout contrat avec tout tiers.</em></p>
-<p><strong><em>1.4 Territorialité de l’activité</em></strong></p>
+<p class="dip-intro"><strong><em>1.4 Territorialité de l’activité</em></strong></p>
 <p><em>Le Franchisé s’engage à respecter les territoires concédés par le Franchiseur à tous tiers, ainsi que l’exclusivité que le Franchiseur s’est réservée sur les autres territoires. A ce titre, il n’y développera pas de campagnes de ventes actives (par exemple, sans que cette liste ne soit exhaustive, le publipostage, l'envoi de courriels non sollicités, ou les visites domiciliaires, les annonces publicitaires à la radio, à la télévision, dans la presse ou sur le réseau internet visant une cible géographique déterminée) »</em>.</p>
 <h4>2 - Exclusivité d’approvisionnement</h4>
-<p><strong><u>2-1 – Approvisionnement en Supports de Communication et de Papeterie Commerciale</u></strong></p>
-<p>Texte de 3.2.6.2 du Contrat, relatif à la conception des Supports de communication et de la Papeterie commerciale :</p>
+<p class="dip-intro"><strong><u>2-1 – Approvisionnement en Supports de Communication et de Papeterie Commerciale</u></strong></p>
+<p class="dip-intro">Texte de 3.2.6.2 du Contrat, relatif à la conception des Supports de communication et de la Papeterie commerciale :</p>
 <p>« <strong><em>3.2.6.2 Supports de communication – Papèterie commerciale</em></strong></p>
 <p><em>Afin de préserver l’identité de la Marque, et l’homogénéité de son image, le Franchisé reconnaît qu’il est nécessaire que l’ensemble des Supports de Communication et de la Papeterie Commerciale comportent la Marque et soient exactement conformes à la Charte Graphique.</em></p>
 <p><em>C’est pourquoi le Franchisé reconnaît qu’il est nécessaire que la conception de l’ensemble des Supports de Communication et de la Papèterie Commerciale soit réalisée dans des conditions comparables et performantes, ce que seule une centralisation de ces tâches entre les mains du Franchiseur peut autoriser. C’est pourquoi le Franchisé s’oblige à faire concevoir la Papèterie Commerciale et les Supports de Communication par le Franchiseur ou tout fournisseur référencé à titre exclusif par le Franchiseur, aux conditions générales et particulières de vente et au tarif en vigueur chez le Franchiseur ou le(s) fournisseur(s) référencé (s) à titre exclusif à la date de la commande. </em></p>
@@ -444,7 +444,7 @@ return [
 <p><em>Il notifiera ces modifications au Franchisé, qui devra prendre toutes mesures nécessaires à leur application, en bénéficiant pour ce faire des préavis commerciaux d’usage.</em></p>
 <p><em>Afin de préserver l’Image de Marque et préserver l’identité commune du Réseau, les Supports de Communication et la Papèterie Commerciale utilisant les éléments de la Charte Graphique de la Marque sont conçus par le Franchiseur ou les fournisseurs référencés par le Franchiseur. Le Franchisé n’a pas le droit de modifier ou de compléter les Supports de Communication et la Papèterie Commerciale conçus par le Franchiseur ou par les fournisseurs référencés par le Franchiseur sans en avoir obtenu au préalable l’accord écrit »</em>.</p>
 <h4>2-2 – Approvisionnement en matière d’assistance informatique</h4>
-<p>Texte de l’article 4.4.1 du Contrat, relatif à l’assistance informatique :</p>
+<p class="dip-intro">Texte de l’article 4.4.1 du Contrat, relatif à l’assistance informatique :</p>
 <p>« <strong><em>4.4.1 Assistance informatique et données</em></strong></p>
 <p><em>Le Franchiseur indiquera au Franchisé un ou des logiciels informatiques développés par lui-même ou un ou des tiers, disponible sur le marché et dont l’usage est requis pour assurer une image de la Marque. </em></p>
 <p><em>Le Franchisé reconnaît qu’ils sont nécessaires pour la gestion du Point de Vente et globalement du Réseau, que les différents Points de Vente qui le composent disposent d’outils informatiques uniformisés, compatibles tant en termes de langages informatiques que de gestion des procédures. C’est pourquoi le Franchisé s’engage exclusivement à louer le ou les Logiciels au(x) éditeurs tiers, lesquels sont susceptibles de diffuser les Logiciels auprès d’autres personnes que les membres du Réseau, qui sera(ont) référencé(s) par le Franchiseur, et à respecter les dispositions du Manuel Opératoire relatives au Logiciel et au matériel informatique requis. </em></p>
@@ -479,48 +479,48 @@ return [
 <p><em>Ces mesures doivent assurer, compte tenu de l’état de l’art et des coûts liés à leur mise en œuvre, un niveau de sécurité approprié au regard des risques présentés par le traitement et la nature des données à protéger.</em></p>
 <p><em>Chacune des Parties s’engage à avoir mis en place un programme de formation de ses salariés au regard des enjeux de la protection des données à caractère personnel, portant notamment sur le respect des mesures de sécurité et le respect des finalités de traitement dont elle dispose en vertu du Contrat ».</em></p>
 <h4>2-3 – Approvisionnement en Mobilier</h4>
-<p>Texte de l’article 4.3.2 (c) du Contrat, relatif à l’approvisionnement en Mobilier :</p>
+<p class="dip-intro">Texte de l’article 4.3.2 (c) du Contrat, relatif à l’approvisionnement en Mobilier :</p>
 <p>« <strong><em>4.3.2 Assistance à l’agencement et la décoration du Point de Vente</em></strong></p>
 <p><em>[…]</em></p>
-<p><strong><em>(c) Approvisionnement en Mobilier</em></strong></p>
+<p class="dip-intro"><strong><em>(c) Approvisionnement en Mobilier</em></strong></p>
 <p><em>Le Franchisé reconnaît que la franchise « L’ATELIER BY » suppose une standardisation de l’image de Marque. Le Franchisé s’engage à ce que l’agencement intérieur et extérieur du Point de Vente respecte la décoration spécifique des Points de Vente du Réseau et à se mettre en harmonie avec les normes fixées par le Franchiseur en utilisant le Mobilier. La Charte Architecturale et l’agencement se caractérise par une architecture, un code couleur et des dessins spécifiques, dans lesquels le Mobilier, qui est spécifique et exclusif, s’insère selon une disposition établie. </em></p>
 <p><em>Pour ces raisons, et puisqu’ils sont indispensables au maintien de l’identité de la Marque, et conçus spécialement pour être associés à l’exploitation de celle-ci, le Franchisé s’oblige à s’approvisionner exclusivement auprès du Franchiseur et/ou de ses fournisseurs référencés pour l’acquisition du Mobilier, aux conditions générales et particulières de vente et au tarif en vigueur chez le Franchiseur et/ou ses fournisseurs référencés à la date de la commande.</em></p>
 <p><em>Il est expressément rappelé que la liste du Mobilier pourra évoluer, ce que le Franchisé accepte expressément. Le Franchiseur pourra ainsi modifier unilatéralement cette liste, l’augmenter ou retirer provisoirement ou définitivement certains éléments du Mobilier. Il ne pourra imposer, en cours de Contrat, au Franchisé, pour l’exploitation du Point de Vente, d’acquérir du mobilier pour une somme excédant 300 € par mètre carré et par période de quatre (4) années. Ces demandes d’évolution pourraient être réalisées une ou plusieurs fois au cours de chaque période de quatre (4) années, calculées à compter de la date de signature du Contrat, sous réserve que le montant total ne dépasse ce seuil ainsi défini. </em></p>
 <p><em>En toute hypothèse, le Franchisé devra respecter de manière exacte les prescriptions du Franchiseur concernant le mobilier du Point de Vente, telles que décrites dans la Charte Architecturale ».</em></p>
 <h4>2-4 – Approvisionnement en Produits</h4>
-<p>Texte de l’article 6.2 du Contrat, relatif à l’approvisionnement en Produits :</p>
+<p class="dip-intro">Texte de l’article 6.2 du Contrat, relatif à l’approvisionnement en Produits :</p>
 <p><em>« </em><strong><em>6.2 Approvisionnement exclusif en Produits Exclusifs et Ingrédients Exclusifs</em></strong></p>
-<p><strong><em>6.2.1 Approvisionnement exclusif en Produits Exclusifs et Ingrédients Exclusifs</em></strong></p>
+<p class="dip-intro"><strong><em>6.2.1 Approvisionnement exclusif en Produits Exclusifs et Ingrédients Exclusifs</em></strong></p>
 <p><em>Le Franchiseur a défini dans le Manuel Opératoire une liste de Produits Exclusifs et d’Ingrédients Exclusifs répondant à des spécifications qualitatives minimales, essentiels au respect de l’image de la Marque, des Recettes et permettant d’assurer une uniformité des Produits de la Carte au sein du Réseau.</em></p>
 <p><em>C’est pourquoi, comme condition déterminante du Contrat et afin de préserver la réputation de la Marque, l’homogénéité et l'identité commune du Réseau et de protéger l’image de la Marque, le Franchisé s’engage à s’approvisionner en Produits Exclusifs et en Ingrédients Exclusifs, qu’auprès du Franchiseur qui agira alors comme centrale d’achat, ou auprès des fournisseurs référencés à titre exclusif par le Franchiseur, qui agira alors comme centrale de référencement. Le Franchisé pourra également s’approvisionner en Produits Exclusifs et Ingrédients Exclusifs auprès des autres franchisés du Réseau.</em></p>
 <p><em>Les Produits Exclusifs et les Ingrédients Exclusifs seront acquis par le Franchisé aux conditions générales et particulières de vente et au tarif en vigueur chez le Franchiseur ou chez le(s) fournisseur(s) référencé(s) à titre exclusif par le Franchiseur, le cas échéant, à la date de la commande. Le Franchisé s’engage à respecter les conditions générales et particulières de vente du Franchiseur et des fournisseurs référencés, le cas échéant, dont il reconnaît et accepte expressément le caractère évolutif.</em></p>
 <p><em>Si pour une raison quelconque, le Franchisé ne peut se faire livrer ces Produits Exclusifs et Ingrédients Exclusifs en temps utile, il pourra s’adresser au fournisseur de son choix sous réserve d’informer préalablement le Franchiseur du nom du fournisseur et du ou des produit(s) concerné(s) et de pouvoir justifier a posteriori de ladite impossibilité de livraison.</em></p>
-<p><strong><em>6.2.2 Approvisionnement en Produits Non Exclusifs et Ingrédients Non Exclusifs</em></strong></p>
+<p class="dip-intro"><strong><em>6.2.2 Approvisionnement en Produits Non Exclusifs et Ingrédients Non Exclusifs</em></strong></p>
 <p><em>Pour les Produits Non Exclusifs et Ingrédients Non Exclusifs, le Franchisé devra s’approvisionner à hauteur de 75% auprès du Franchiseur ou des fournisseurs référencés par le Franchiseur. </em></p>
 <p><em>Les Produits Non Exclusifs et Ingrédients Non Exclusifs seront acquis par le Franchisé aux conditions générales et particulières de vente et au tarif en vigueur chez le Franchiseur ou chez le(s) fournisseur(s) référencé(s) par le Franchiseur, le cas échéant, à la date de la commande. Le Franchisé s’engage à respecter les conditions générales et particulières de vente du Franchiseur et des fournisseurs référencés, le cas échéant, dont il reconnaît et accepte expressément le caractère évolutif.</em></p>
 <p><em>Pour les 25% restant, le Franchisé pourra s’approvisionner auprès de tout fournisseur de son choix à condition que les Produits Non Exclusifs et Ingrédients Non Exclusifs respectent les spécifications définies par le Franchiseur dans le Manuel Opératoire et que les Produits Non Exclusifs et Ingrédients Non Exclusifs et le fournisseur choisi aient été préalablement agréés, sur le fondement de la satisfaction de ces spécifications, par le Franchiseur.</em></p>
 <p><em>A cet effet, le Franchisé communiquera toute information à son Franchiseur sur le produit ou ingrédient qu’il souhaite acquérir et sur le fournisseur auprès duquel il souhaite s’approvisionner afin que le Franchiseur puisse se prononcer sur l’agrément ou non du produit ou ingrédient, et du fournisseur concerné. Le produit ou ingrédient et le fournisseur concerné seront réputés agréés en cas d’absence de réponse du Franchiseur dans un délai de quinze (15) jours suivant la communication par le Franchisé de l’information sur le produit ou ingrédient qu’il souhaite acquérir ou sur le fournisseur auprès duquel il souhaite s’approvisionner.</em></p>
 <p><em>Afin de s’assurer du respect de l’Image de Marque, le Franchiseur pourra à tout moment demander au Franchisé de justifier du respect des conditions définies par le Franchiseur concernant les Produits et des Ingrédients acquis par le Franchisé ou concernant le fournisseur auprès duquel il s’approvisionne par la production de l’ensemble des factures d’achats des Produits et/ou Ingrédients.</em></p>
 <p><em>Dans cette hypothèse, le Franchisé s’engage à adresser copie des factures ou à en permettre la consultation dans un délai de 8 (huit) jours à compter de la demande du Franchiseur.</em></p>
-<p><strong><em>6.3 Référencement</em></strong></p>
+<p class="dip-intro"><strong><em>6.3 Référencement</em></strong></p>
 <p><em>Dans le cas où une clause quelconque du Contrat fait référence au référencement d’un fournisseur, l’opération de référencement d’un fournisseur par le Franchiseur s’entend comme la présentation, par le Franchiseur au Franchisé, du fournisseur tiers, de ses conditions de vente, notamment de prix, et de ses produits ou services. L’évolution de ces conditions sera portée à la connaissance du Franchisé par le Franchiseur. Le Franchiseur agit, dans le cadre de cette opération de référencement, comme un courtier. Dans ce cadre, le rôle du Franchiseur est donc limité à la mise en relation des parties à l’opération de vente des produits ou de prestation des services considérés. Le Franchisé est informé que le Franchiseur peut recevoir du ou des fournisseur(s) référencé(s) une ou des commission(s) de courtage, du fait de la mise en relation réalisée et des ventes conclues successivement. En aucun cas, le Franchiseur n’est mandaté par le Franchisé à l’effet de négocier les conditions de vente, notamment de prix, des produits ou services en cause avec des tiers et ne peut être qualifié de mandataire. S’il négocie des conditions d’approvisionnement cadres, il ne fait que stipuler pour autrui.</em></p>
 <p><em>Cet alinéa relatif à la qualification du rôle du Franchiseur dans l’opération de référencement s’applique à toute stipulation du Contrat visant un référencement de fournisseur, exclusif ou non ». </em></p>
 <h4>3 – Exclusivité de collaboration : Non concurrence (article X.28, § 1er, 1°, e du CDE)</h4>
-<p>Texte de l’article 13.1 du Contrat, relatif à la non-concurrence pendant l’exécution du Contrat :</p>
+<p class="dip-intro">Texte de l’article 13.1 du Contrat, relatif à la non-concurrence pendant l’exécution du Contrat :</p>
 <p><em>« </em><strong><em>13.1 Pendant l’exécution du Contrat : Non-concurrence</em></strong></p>
 <p><em>Comme condition déterminante des présentes, et afin de préserver le Savoir-Faire, la réputation, l’identité commune, et l’Image de la Marque pendant la durée du Contrat, le Franchisé et l’Associé s’interdisent (eux-mêmes, leurs dirigeants de droit ou de fait et/ou leurs conjoints éventuels) de créer, participer ou s’intéresser, directement ou indirectement, par eux-mêmes ou par personne interposée, à l’exploitation de toute activité concurrente de celle du Réseau, sauf dérogation préalable et écrite donnée par le Franchiseur ».</em></p>
 <h3>E – OBLIGATIONS DES PARTIES A LA CESSATION DU CONTRAT</h3>
-<p><strong><u>1 – Non-concurrence post-contractuelle</u></strong></p>
-<p>Texte de l’article 13.2 du Contrat, relatif à la non-concurrence après la cessation des effets du Contrat :</p>
+<p class="dip-intro"><strong><u>1 – Non-concurrence post-contractuelle</u></strong></p>
+<p class="dip-intro">Texte de l’article 13.2 du Contrat, relatif à la non-concurrence après la cessation des effets du Contrat :</p>
 <p><em>« </em><strong><em>13.2 Après la cessation des effets du Contrat : Non-concurrence</em></strong></p>
 <p><em>Comme condition déterminante du Contrat, et afin de préserver le Savoir-Faire, la réputation, l’identité commune et l’image de la Marque, en cas de cessation du Contrat pour quelque cause que ce soit, les Parties ont convenu que la stipulation d’une clause de non-concurrence était nécessaire à la protection du Savoir-Faire et de l’image de la Marque et n’était pas disproportionnée par rapport à cette nécessité pour le Franchiseur et dans l’intérêt du Réseau et de chacun de ses membres.</em></p>
 <p><em>Ainsi, et pendant une période d’une (1) année après la cessation des effets du Contrat, quelle qu’en soit la cause, dans ou à partir du Point de Vente, le Franchisé et l’Associé s’interdisent (eux-mêmes, leurs dirigeants de droit ou de fait, l’Associé et/ou leurs conjoints éventuels et/ou leurs ascendants ou descendants) de créer, participer ou s’intéresser, directement ou indirectement, par eux-mêmes ou par personne interposée, à l’exploitation de toute activité concurrente de celle du Réseau, sauf dérogation préalable et écrite donnée par le Franchiseur.</em></p>
 <p><em>Le Franchiseur pourra agir par voie de mesures provisionnelles pour faire cesser toute activité illicite concurrente qui serait entreprise par le Franchisé ou l’Associé (eux-mêmes, leurs dirigeants de droit ou de fait, et/ou leurs conjoints éventuels et/ou leurs ascendants ou descendants), en violation de la présente clause ».</em></p>
-<p><strong><u>2 – Conséquences de la cessation du Contrat</u></strong></p>
-<p>Texte de l’article 15 du Contrat, relatif aux obligations des Parties à la cessation du Contrat :</p>
-<p><strong><em>« 15 OBLIGATIONS DES PARTIES A LA CESSATION DU CONTRAT</em></strong></p>
-<p><em>En cas de cessation du Contrat, pour quelque cause que ce soit, il est expressément convenu ce qui suit :</em></p>
-<p><strong><em>15.1 Cessation de l’usage de la Marque, des droits de propriété intellectuelle et du Savoir-Faire</em></strong></p>
+<p class="dip-intro"><strong><u>2 – Conséquences de la cessation du Contrat</u></strong></p>
+<p class="dip-intro">Texte de l’article 15 du Contrat, relatif aux obligations des Parties à la cessation du Contrat :</p>
+<p class="dip-intro"><strong><em>« 15 OBLIGATIONS DES PARTIES A LA CESSATION DU CONTRAT</em></strong></p>
+<p class="dip-intro"><em>En cas de cessation du Contrat, pour quelque cause que ce soit, il est expressément convenu ce qui suit :</em></p>
+<p class="dip-intro"><strong><em>15.1 Cessation de l’usage de la Marque, des droits de propriété intellectuelle et du Savoir-Faire</em></strong></p>
 <p><em>Le Franchisé devra cesser immédiatement d’exploiter le Point de Vente sous l’Enseigne, d’utiliser le Savoir-Faire, et de faire référence à la Marque comme aux Droits de Propriété Intellectuelle appartenant au Franchiseur à peine de tous dommages et intérêts. De même, il ne pourra se présenter ou se prévaloir de la qualité de Franchisé ou d’ancien Franchisé du Réseau. </em></p>
 <p><em>Il restituera immédiatement la Charte Graphique, la Charte Architecturale, le Manuel Opératoire et/ou les clés d’accès à ces supports ainsi que les supports de formation au Franchiseur.</em></p>
 <p><em>Le Franchisé devra par ailleurs supprimer les fichiers informatiques contenant la Charte Graphique, la Charte Architecturale et le Manuel Opératoire et détruire toute version imprimée de la Charte Graphique, la Charte Architecturale et du Manuel Opératoire.</em></p>
@@ -541,12 +541,12 @@ return [
 </ul>
 <p><em>Le Franchisé cessera d’exploiter le Savoir-Faire. Il ne pourra plus utiliser d’élément caractéristique du Savoir-Faire du Franchiseur.</em></p>
 <p><em>Dans le cas où le Franchisé n’aurait pas satisfait à l’une des obligations du présent article, le Franchiseur pourra retirer l’aménagement intérieur, ainsi que tous éléments et matériels publicitaires portant la Marque, et tous les éléments dont il est propriétaire et figurant à l’intérieur du Point de Vente, aux frais avancés du Franchisé, sur simple ordonnance de référé rendue par le Président du Tribunal francophone de l’Entreprise de Bruxelles, ou toute autre juridiction compétente. </em></p>
-<p><strong><em>15.2 Paiement des sommes restant dues au Franchiseur</em></strong></p>
+<p class="dip-intro"><strong><em>15.2 Paiement des sommes restant dues au Franchiseur</em></strong></p>
 <p><em>Le Franchisé s’acquittera immédiatement auprès du Franchiseur de toutes sommes qu’il pourrait rester lui devoir au titre du Contrat.</em></p>
-<p><strong><em>15.3 Cessation de l’usage du Logiciel - utilisation des données clients</em></strong></p>
+<p class="dip-intro"><strong><em>15.3 Cessation de l’usage du Logiciel - utilisation des données clients</em></strong></p>
 <p><em>En exécution des stipulations de l’article 15.1 ci-dessus, le Franchisé cessera immédiatement toute utilisation du Logiciel et des bases de données gérées par le Logiciel, dès la date de cessation du Contrat, pour quelque cause que ce soit.</em></p>
 <p><em>Le Franchisé devra également conserver copie des e-mails de ses clients. Il sera seul responsable de toute sauvegarde à cet effet.</em></p>
-<p><strong><em>15.4 Rachat du Mobilier et des agencements </em></strong></p>
+<p class="dip-intro"><strong><em>15.4 Rachat du Mobilier et des agencements </em></strong></p>
 <p><em>Le Franchiseur aura la faculté, qu’il pourra exercer par Notification, dans les six (6) mois à compter de la cessation des effets du Contrat, quelle qu’en soit la cause (survenance du Terme, résiliation, etc.), d’acheter comptant tout ou partie du Mobilier et des agencements, à leur valeur nette comptable, et à l’euro symbolique si la valeur nette comptable est nulle.</em></p>
 <p><em>En outre, dans le cas où le Franchisé souhaiterait céder tout ou partie du Mobilier et des agencements dans les {{ delai_mobilier }} à compter de la cessation des effets du Contrat, il s’engage à le Notifier au Franchiseur préalablement à toute cession, en identifiant précisément le Mobilier, et les agencements concernés. </em></p>
 <p><em>Le Franchiseur disposera alors d’un délai d’un (1) mois à compter de la réception de la Notification par le Franchisé de sa volonté de céder tout ou partie du Mobilier et des agencements, pendant laquelle le Franchisé ne pourra procéder à la cession envisagée au profit d’un tiers, pour Notifier au Franchisé s’il souhaite acquérir le Mobilier et les agencements concernés à leur valeur nette comptable à l’euro symbolique si la valeur nette comptable est nulle.</em></p>
@@ -557,20 +557,20 @@ return [
 <p><em>Dès lors, toute promesse ou tout acte concernant ce ou ces biens devra comporter mention du droit du Franchisé et être accepté par la tierce partie sans réserve.</em></p>
 <p><em>Le droit de préemption du Franchiseur s’appliquera pendant toute la durée du Contrat ainsi que pendant les deux (2) ans à compter de la cessation des effets du Contrat, quelle qu’en soit la cause.</em></p>
 <p><em>Il est expressément convenu que la présente clause vaut promesse de vente au profit du Franchiseur.</em></p>
-<p><strong><em>15.5 Information de la clientèle</em></strong></p>
+<p class="dip-intro"><strong><em>15.5 Information de la clientèle</em></strong></p>
 <p><em>Les Parties conviennent d’ores et déjà qu’à la date de cessation des effets du Contrat, pour quelque cause que ce soit, le Franchiseur adressera, sous son en-tête, un courrier à l’ensemble des clients et partenaires du Franchisé pour les informer de la cessation des effets du Contrat, lequel courrier sera conforme au modèle figurant dans le Manuel Opératoire ».</em></p>
 <h3>F – TERRITOIRE</h3>
 <p>Le Territoire correspond à la zone visée en <strong>{{ ref_territoire }}</strong> du Contrat.</p>
 <h2>II - INFORMATIONS FINANCIERES - CHARGES ET INVESTISSEMENTS (article X.28, §1er, 2°, k, du Code de droit économique belge)</h2>
 <h3>A – CHARGES ET INVESTISSEMENTS DU CANDIDAT FRANCHISE AVANT LE DÉMARRAGE DE L’EXPLOITATION</h3>
 <h4>1 – Redevance initiale forfaitaire</h4>
-<p>Article 8.1 du Contrat :</p>
+<p class="dip-intro">Article 8.1 du Contrat :</p>
 <p><em>« La redevance forfaitaire initiale est un élément incorporel, comportant pour le Franchisé le bénéfice immédiat des efforts et investissements consacrés par le Franchiseur à l’élaboration et au perfectionnement de son Savoir-Faire, et correspond au droit d’ouvrir le Point de Vente pendant la durée des droits nés du Contrat.</em></p>
 <p><em>La redevance forfaitaire initiale ne comprend pas la formation initiale.</em></p>
 <p><em>La redevance forfaitaire initiale, dont le montant est stipulé à l’article 26.1.1 ci-après, est due par le Franchisé du seul fait de son adhésion au Réseau et ce dès la prise d'effet du Contrat.</em></p>
 <p><em>La redevance forfaitaire initiale est directement liée à la durée du Contrat. Toutefois, la redevance forfaitaire initiale reste acquise au Franchiseur quel que soit le sort du Contrat, les droits qui sont la contrepartie de la redevance forfaitaire initiale naissant à la seule signature du Contrat pour sa durée, peu important ensuite qu’ils perdurent ou non. En aucun cas, le Franchisé ne pourra en exiger le remboursement.</em></p>
 <p><em>En cas de cession du Point de Vente sous quelque forme que ce soit, et notamment en cas de cession de fonds de commerce, ou de transfert de la majorité des actions de la société propriétaire du Point de Vente dans le cadre des articles 10 et 11 du Contrat, il est expressément convenu que le cessionnaire paiera au Franchiseur, la redevance forfaitaire initiale dont le montant est défini à l’article 26.1.2 du Contrat et se verra consentir pour le Point de Vente, dans le cadre de la reprise, le bénéfice d'un nouveau contrat de franchise, aux normes et conditions juridiques applicables à cette date, après discussion de ces conditions entre les Parties, pour une nouvelle durée de neuf (9 ans) ».</em></p>
-<p>Article 26.1 du Contrat :</p>
+<p class="dip-intro">Article 26.1 du Contrat :</p>
 <p><em>« Le montant de la redevance initiale forfaitaire défini à l’article 8.1 du Contrat est de {{ droit_entree }} ».</em></p>
 <h4>2 - Frais d’agencement et d’ameublement</h4>
 <p>Tous les frais d’agencement, d’aménagement et de signalétique du Point de Vente, et d’une manière générale tous les frais liés aux travaux nécessaires pour son ouverture et son exploitation seront engagés et supportés par le Franchisé.</p>
@@ -587,7 +587,7 @@ return [
 <li>Formation franchisé (comprise dans le droit d'entrée)</li>
 <li>Formation manager</li>
 </ul>
-<p>La durée de la formation du Franchisé se répartit comme suit :</p>
+<p class="dip-intro">La durée de la formation du Franchisé se répartit comme suit :</p>
 <ul>
 <li>une formation théorique de {{ formation_theorique }} ;</li>
 <li>une formation pratique de {{ formation_pratique }} dans un Point de Vente L’ATELIER BY désigné par le Franchiseur.</li>
@@ -598,7 +598,7 @@ return [
 <h4>8 - Autres dépenses</h4>
 <p>Les autres investissements, qui ne sont pas spécifiques à l’Enseigne, pourraient être les suivants, cette liste n’étant pas limitative : apport en capital, frais de constitution de société, achat de parts sociales, achat d'un fonds de commerce, droits d'enregistrement, droit au bail, loyers d'avance, assurances (y compris pour pertes d'exploitation), frais d'embauche de personnel, frais d’installation des utilités (électricité, eau, gaz, téléphone, internet, etc.), honoraires de conseils (expert-comptable, avocat, étude de marché).</p>
 <p><strong>Le Candidat reconnaît qu’il lui appartient, en qualité de commerçant indépendant, de définir seul, et avec l’aide de ses propres conseils, l’ensemble des investissements et coûts non spécifiques à l’enseigne et liés au démarrage et/ou à l’exploitation d’une activité commerciale.</strong></p>
-<p><strong><u>9 – Comptes prévisionnels du Candidat</u></strong></p>
+<p class="dip-intro"><strong><u>9 – Comptes prévisionnels du Candidat</u></strong></p>
 <p>Le Franchiseur s’est tenu à la disposition du Candidat en lui fournissant des ratios de comptes d’exploitation basés sur les remontées d’informations financières d’un ou de plusieurs membres du Réseau ainsi que sur des données historiques des membres du Réseau, soit des données purement factuelles, constituant à ce titre des bases objectives, et dont le Franchisé est informé de la nature et de la qualité.</p>
 <p>A ce titre, le Candidat reconnaît que les chiffres d’affaires qui pourront lui être communiqués par le Franchiseur ne constituent que des historiques des chiffres d’affaires des différents membres du Réseau et non des prévisions de chiffres d’affaires, dont le Candidat devra apprécier la pertinence par rapport à son projet. Les résultats passés des autres membres du Réseau ne peuvent en aucun cas préjuger des performances du Franchisé.</p>
 <p>Le Candidat reconnaît expressément que les résultats passés des membres du Réseau ne peuvent en aucune manière constituer une promesse de chiffres d’affaires à venir dans la diffusion des Produits et des Services et que les coûts de production peuvent varier d’un pays à l’autre.</p>
@@ -612,7 +612,7 @@ return [
 <p><strong>L’attention du Candidat est attirée sur le fait que les charges d’exploitation varient en fonction des caractéristiques spécifiques de chaque zone de chalandise, notamment s’agissant du coût de l’immobilier, des flux de chalands des caractéristiques de la population, cette liste n’étant pas limitative, mais également en fonction du local qu’il aura trouvé pour y exploiter le Point de Vente (travaux de mise en état du local, frais d’installation des utilités, etc.).</strong></p>
 <p><strong>Les ratios d’exploitation seront donc susceptibles de varier lors de l’exploitation du Point de Vente, selon les charges d’exploitation spécifiques à sa zone de chalandise.</strong></p>
 <h3>B - CHARGES ET INVESTISSEMENTS LIÉS AU CONTRAT DE FRANCHISE AU COURS DE L'EXÉCUTION DU CONTRAT (art. X.28, §1er, 1°, d, du CDE)</h3>
-<table><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr><tr><td>Redevance mensuelle</td><td>Le montant des redevances mensuelles prévues à l’article 8.2 est de :<br>• redevance de marque (article 8.2.1) : {{ redevance_marque }} ;<br>• redevance d’assistance (article 8.2.2) : {{ redevance_assistance }} ;<br>• redevance marketing (article 8.2.3) : {{ redevance_marketing }} ;</td></tr><tr><td>Communication Locale</td><td>Le montant du budget que le Franchisé s’engage à consacrer à sa communication locale prévue à l’article 7.2 du Contrat est de 1% (un pour cent) du Chiffre d’affaires mensuel de l’ensemble des Point de Ventes exploités sur le Territoire du Franchisé au titre du mois considéré.</td></tr><tr><td>Communication numérique et nationale</td><td>Le montant de la redevance de communication numérique et nationale prévue à l’article 7.3 du Contrat est de {{ com_numerique }}.</td></tr></table>
+<table><thead><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr></thead><tr><td>Redevance mensuelle</td><td>Le montant des redevances mensuelles prévues à l’article 8.2 est de :<br>• redevance de marque (article 8.2.1) : {{ redevance_marque }} ;<br>• redevance d’assistance (article 8.2.2) : {{ redevance_assistance }} ;<br>• redevance marketing (article 8.2.3) : {{ redevance_marketing }} ;</td></tr><tr><td>Communication Locale</td><td>Le montant du budget que le Franchisé s’engage à consacrer à sa communication locale prévue à l’article 7.2 du Contrat est de 1% (un pour cent) du Chiffre d’affaires mensuel de l’ensemble des Point de Ventes exploités sur le Territoire du Franchisé au titre du mois considéré.</td></tr><tr><td>Communication numérique et nationale</td><td>Le montant de la redevance de communication numérique et nationale prévue à l’article 7.3 du Contrat est de {{ com_numerique }}.</td></tr></table>
 <p>Pendant l’exécution du Contrat, le Franchisé sera en outre tenu de respecter en tous temps la Charte Architecturale et la Charte Graphique ainsi que tous les autres éléments qui sont susceptibles d’évoluer. Les adaptations et évolutions requises peuvent nécessiter des investissements inhérents au Contrat.</p>
 <p>Le Franchisé sera en outre tenu de procéder à des travaux de mise au concept du Point de Vente, dès lors que les prescriptions architecturales du Franchiseur auraient évolué.</p>
 <p>Le Franchiseur pourra exiger du Franchisé qu’il procède à des travaux de mise au concept du Point de Vente, dès lors que les prescriptions architecturales du Franchiseur auraient évolué. Ces travaux devront être réalisés dans un délai de six (6) mois à compter de la demande adressée par le Franchiseur. Il ne pourra toutefois pas imposer au Franchisé des travaux dont le coût serait d’un montant supérieur au montant des travaux réalisés pour l’agencement initial du Point de Vente, amortis à la date de Notification par le Franchiseur de la demande d’exercice du présent article, pour les travaux de gros, second œuvre, d’agencement et de mise aux normes. Cette somme sera réévaluée annuellement, à la date anniversaire du Contrat, en fonction de l’indice du coût de la construction (ICC) tel que publié par l’ABEX, en application de la formule suivante :</p>
@@ -627,7 +627,7 @@ return [
 <p>Annexe : Business plan</p>
 <h3>D - SORT DES CHARGES ET INVESTISSEMENTS AU TERME DU CONTRAT DE FRANCHISE (art. X.28, §1er, 1°, g, et 2°, k, du CDE)</h3>
 <p>Les investissements réalisés demeurent la propriété du Franchisé, à l’exception, en application de l’article 15 du Contrat, reproduit ci-après et relatif aux obligations des Parties à la cessation du Contrat, de tous les éléments distinctifs liés au concept L’ATELIER BY.</p>
-<p>Le Franchisé devra en particulier :</p>
+<p class="dip-intro">Le Franchisé devra en particulier :</p>
 <ul>
 <li>cesser immédiatement d’exploiter le Point de Vente sous l’Enseigne, d’utiliser le Savoir-Faire, et de faire référence à la Marque comme aux Droits de Propriété Intellectuelle appartenant au Franchiseur à peine de tous dommages et intérêts ;</li>
 <li>ne pas se présenter ou se prévaloir de la qualité de Franchisé ou d’ancien Franchisé du Réseau ;</li>
@@ -656,24 +656,24 @@ return [
 <li>dans le cas où le Franchisé souhaiterait céder tout ou partie du Mobilier et des agencements dans les {{ delai_mobilier }} à compter de la cessation des effets du Contrat, le Notifier au Franchiseur préalablement à toute cession, en identifiant précisément le Mobilier, et les agencements concernés ;</li>
 </ul>
 <h3>E – RÉMUNÉRATION DIRECTE ET MODE DE CALCUL DE LA RÉMUNÉRATION INDIRECTE DU FRANCHISEUR</h3>
-<p><strong>1- Au démarrage de l’exploitation</strong></p>
-<table><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr><tr><td>Droit d’entrée</td><td>• {{ droit_entree }} à la date de signature du Contrat ;</td></tr></table>
-<p><strong>2 - Pendant l’exécution du Contrat</strong></p>
-<table><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr><tr><td>Redevance mensuelle</td><td>Le montant des redevances mensuelles prévues à l’article 8.2 est de :<br>• redevance de marque (article 8.2.1) : {{ redevance_marque }} ;<br>• redevance d’assistance (article 8.2.2) : {{ redevance_assistance }} ;<br>• redevance marketing (article 8.2.3) : {{ redevance_marketing }} ;</td></tr><tr><td>Communication locale</td><td>Le montant du budget que le Franchisé s’engage à consacrer à sa communication locale prévue à l’article 7.2 du Contrat est de 1% (un pour cent) du Chiffre d’affaires mensuel de l’ensemble du Point de Ventes exploités sur le Territoire du Franchisé au titre du mois considéré.</td></tr><tr><td>Communication numérique et nationale</td><td>Le montant de la redevance de communication numérique prévue à l’article 7.3 du Contrat est de {{ com_numerique }}.</td></tr><tr><td>Marge sur les produits acquis en vertu de l’article 6.2.1 relatif à l’obligation d’approvisionnement</td><td></td></tr></table>
+<p class="dip-intro"><strong>1- Au démarrage de l’exploitation</strong></p>
+<table><thead><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr></thead><tr><td>Droit d’entrée</td><td>• {{ droit_entree }} à la date de signature du Contrat ;</td></tr></table>
+<p class="dip-intro"><strong>2 - Pendant l’exécution du Contrat</strong></p>
+<table><thead><tr><td><strong>DESTINATION</strong></td><td><strong>MONTANT EN EUROS HT</strong></td></tr></thead><tr><td>Redevance mensuelle</td><td>Le montant des redevances mensuelles prévues à l’article 8.2 est de :<br>• redevance de marque (article 8.2.1) : {{ redevance_marque }} ;<br>• redevance d’assistance (article 8.2.2) : {{ redevance_assistance }} ;<br>• redevance marketing (article 8.2.3) : {{ redevance_marketing }} ;</td></tr><tr><td>Communication locale</td><td>Le montant du budget que le Franchisé s’engage à consacrer à sa communication locale prévue à l’article 7.2 du Contrat est de 1% (un pour cent) du Chiffre d’affaires mensuel de l’ensemble du Point de Ventes exploités sur le Territoire du Franchisé au titre du mois considéré.</td></tr><tr><td>Communication numérique et nationale</td><td>Le montant de la redevance de communication numérique prévue à l’article 7.3 du Contrat est de {{ com_numerique }}.</td></tr><tr><td>Marge sur les produits acquis en vertu de l’article 6.2.1 relatif à l’obligation d’approvisionnement</td><td></td></tr></table>
 <p>Le Franchiseur peut recevoir du ou des fournisseur(s) référencé(s) une ou des commission(s) de courtage, du fait de la mise en relation du Franchisé avec le(s) fournisseur(s) référencé(s) réalisée et des ventes conclues successivement (article 6.3 du Contrat). Ces commissions consistent en un pourcentage du chiffre d’affaires réalisé par le fournisseur avec les franchisés et franchisés du Réseau.</p>
 <h2>III - INFORMATIONS COMPLEMENTAIRES</h2>
-<p><strong><u>1 – Accès aux documents formalisant le Savoir-Faire et appréciation de ceux-ci</u></strong></p>
+<p class="dip-intro"><strong><u>1 – Accès aux documents formalisant le Savoir-Faire et appréciation de ceux-ci</u></strong></p>
 <p>Le Candidat a pu ou aura accès, pendant la phase précontractuelle, au Manuel opératoire.</p>
 <p>A cette occasion, il a pu ou pourra prendre connaissance du contenu du Savoir-Faire, lui permettant ainsi d’en apprécier la substance et de constater que seule la signature du Contrat lui permettrait d’accéder immédiatement aux connaissances décrites dans le Manuel Opératoire.</p>
-<p><strong><u>2 – Visites de Points de Vente et questionnement des membres du réseau</u></strong></p>
+<p class="dip-intro"><strong><u>2 – Visites de Points de Vente et questionnement des membres du réseau</u></strong></p>
 <p>La liste de points de vente du Réseau étant communiquée au Candidat, ce dernier est expressément informé par le Franchiseur qu’il a la possibilité d’interroger les membres du Réseau sur l’exploitation de leur restaurant, leurs résultats et le cas échéant sur les problèmes existants.</p>
 <p>Par ailleurs, il a été ou il sera proposé au Candidat de rendre visite à un ou plusieurs membres du Réseau, lui permettant à cette occasion de prendre connaissance de la Marque, de la mise en œuvre du Savoir-Faire, des Produits, des Services, de la Charte Architecturale et de la Charte Graphique, et interroger le responsable et le personnel sur le fonctionnement quotidien de celui-ci, lui permettant ainsi de recueillir les informations utiles à l’expression de son consentement plein, entier et éclairé au Contrat.</p>
 <p>Ces visites ont permis ou permettront au Candidat d’appréhender très pratiquement l’efficacité de la mise en œuvre du Savoir-Faire, de constater son utilité opérationnelle pour l’exploitation d’un restaurant sous l’Enseigne et de prendre conscience de l’avantage qu’ils auraient à l’exploiter.</p>
 <p>Pendant la période de réflexion qu’impose le DIP et avant la signature du contrat définitif, le Candidat franchisé s’engage à travailler 3 jours complets consécutifs dans la maison mère de Corbais afin de prendre conscience du type de tâches, de responsabilités et de contraintes qu’engendre le métier de franchisé.</p>
-<p><strong><u>3 - Accès aux autres documents du Réseau</u></strong></p>
+<p class="dip-intro"><strong><u>3 - Accès aux autres documents du Réseau</u></strong></p>
 <p>Le Candidat a pu ou aura également accès, pendant la phase précontractuelle, à la Charte Architecturale et à la Charte Graphique.</p>
 <p>A cette occasion, il a pu ou pourra prendre connaissance de l’ensemble des normes et caractéristiques graphiques du Réseau permettant l’identification visuelle de la Marque, du Point de Vente et de tout site Internet relatif aux Produits, aux Services et/ou à la Marque.</p>
-<p><strong><u>4 - Recherche du local en vue de l’exploitation du Point de Vente</u></strong></p>
+<p class="dip-intro"><strong><u>4 - Recherche du local en vue de l’exploitation du Point de Vente</u></strong></p>
 <p>Le Franchiseur a indiqué ou indiquera au Candidat les spécificités du local compatibles avec le Savoir-Faire et le maintien de l’image de la Marque, que ce soit en termes de typologie d’emplacement ou de caractéristiques techniques d’emplacement.</p>
 <p><strong>L’attention du Candidat est attiré sur le fait que cette indication ne saurait être comprise comme impliquant un conseil que le Franchiseur devrait au Candidat au regard du choix du local, pas plus qu’une validation des qualités de celui-ci et notamment du flux de chalands, du taux de captation de ces chalands, de la visibilité du local, de la vitrine ou de l’enseigne, de son adéquation au commerce envisagé ou de chiffres qui pourraient y être réalisés, ce que reconnaît et accepte expressément le Candidat.</strong></p>
 <p><strong>Le Candidat a approuvé le choix du local pour l’implantation du Point de Vente et assume en conséquence seul les risques afférents à son choix, ce qu’il reconnaît et accepte sans réserve.</strong></p>
@@ -684,7 +684,7 @@ return [
 <p>Le document pré contractuel ne peut être conçu, à l’endroit du Franchiseur que comme un élément de pourparlers. Il constitue seulement un document d’information prescrit par la loi, et dont la remise, au moins un mois avant la signature du Contrat, est obligatoire (article X.27 du Code de droit économique).</p>
 <p>Sa délivrance ne constitue pas une offre de contracter qui l’engagerait ensuite à signer un contrat avec le Candidat. Sa remise ne présume ainsi nullement du consentement du Franchiseur au contrat, lequel ne saurait être considéré comme ayant été donné à ce jour, ce que reconnaît le Candidat.</p>
 <p>Le Franchiseur, se tient à la disposition du Franchisé, commerçant indépendant, si celui-ci l’estimait nécessaire, pour lui fournir les informations, dans le mois qui suit la date des présentes, et avant la signature du contrat, que le candidat demanderait pour éclairer et parfaire son consentement au Contrat proposé au Candidat.</p>
-<p><strong><u>IV - LISTE DES ANNEXES </u></strong></p>
+<p class="dip-intro"><strong><u>IV - LISTE DES ANNEXES </u></strong></p>
 <p><strong>ANNEXE 1</strong> : TERRITOIRE</p>
 <p><strong>ANNEXE 2</strong> : CERTIFICATS D’ENREGISTREMENT DE LA MARQUE</p>
 <p><strong>ANNEXE 3</strong> : ETAT GENERAL DU MARCHÉ ET PERSPECTIVES DE DÉVELOPPEMENT</p>
@@ -703,7 +703,7 @@ DIPHTML,
         'nom' => 'DIP · Annexe 1 — Territoire concédé',
         'vars' => [['key' => 'territoire', 'label' => 'Territoire concédé', 'source' => 'manual', 'required' => true, 'defaultValue' => 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat']],
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 1 : TERRITOIRE CONCÉDÉ</h1>
 <p>{{ territoire }}</p>
@@ -717,7 +717,7 @@ DIPHTML,
         'vars' => [],
         'piece' => true,
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 2 : CERTIFICATS D’ENREGISTREMENT DE LA MARQUE</h1>
 <p>Voir pièce(s) jointe(s).</p>
@@ -731,7 +731,7 @@ DIPHTML,
         'vars' => [],
         'piece' => true,
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 3 : ETAT GENERAL DU MARCHÉ ET PERSPECTIVES DE DÉVELOPPEMENT</h1>
 <p>Une étude de marché globale a été établie sur base de la région dans laquelle la zone de chalandise précise sera établie à la signature du contrat. Elle donne un aperçu général qui devra être prévu dans ce contrat.</p>
@@ -745,7 +745,7 @@ DIPHTML,
         'vars' => [],
         'etude' => true,
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 4 : ETAT DU MARCHÉ LOCAL ET SES PERSPECTIVES DE DÉVELOPPEMENT</h1>
 <p>Une étude de marché complète de la région est annexée à ce présent DIP</p>
@@ -759,7 +759,7 @@ DIPHTML,
         'vars' => [],
         'piece' => true,
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 5 : BILANS ET COMPTES DE RÉSULTAT DE L’ATELIER BY</h1>
 <p>Voir pièce(s) jointe(s).</p>
@@ -772,33 +772,35 @@ DIPHTML,
         'nom' => 'DIP · Annexe 6 — Entreprises du réseau',
         'vars' => [],
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 6 : LISTE DES ENTREPRISES APPARTENANT AU RÉSEAU</h1>
-<p><strong>Berdiff </strong></p>
-<p><strong>JDSO</strong></p>
-<p><strong>Max &amp; Sandra </strong></p>
-<p><strong>Sweet &amp; Cake</strong></p>
-<p><strong>Antalarmo</strong></p>
+<p class="dip-intro"><strong>Berdiff </strong></p>
+<p class="dip-intro"><strong>JDSO</strong></p>
+<p class="dip-intro"><strong>Max &amp; Sandra </strong></p>
+<p class="dip-intro"><strong>Sweet &amp; Cake</strong></p>
+<p class="dip-intro"><strong>Antalarmo</strong></p>
 </div>
 DIPHTML,
     ],
     [
         'code' => 'dip-annexe-7',
         'n' => 7,
-        'nom' => 'DIP · Annexe 7 — Projet de contrat de franchise',
+        'nom' => 'Contrat de franchise',
+        'type' => 'contrat',
+        'desc' => 'Le contrat de franchise. Joint au DIP comme annexe 7 (« Projet de contrat »), généré seul à l’étape Signature.',
         'vars' => [['key' => 'naissance', 'label' => 'Date et lieu de naissance (ex. né le 2 octobre 1992 à Namur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'adresse_domicile', 'label' => 'Adresse du domicile', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'franchise_statut', 'label' => 'Société du franchisé', 'source' => 'manual', 'required' => true, 'defaultValue' => 'en formation'], ['key' => 'franchise_denomination', 'label' => 'Société du franchisé — dénomination', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_forme', 'label' => 'Société du franchisé — forme', 'source' => 'manual', 'required' => false, 'defaultValue' => 'société à responsabilité limitée'], ['key' => 'franchise_capital', 'label' => 'Société du franchisé — capital (ex. 5.000 €)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-] €'], ['key' => 'franchise_bce', 'label' => 'Société du franchisé — n° BCE', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_siege', 'label' => 'Société du franchisé — siège social', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_representant', 'label' => 'Société du franchisé — représentant et qualité (ex. Monsieur Jean Dupont, en sa qualité de gérant)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'associe', 'label' => 'Associé — civilité, prénom et nom (en général le candidat)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'nationalite', 'label' => 'Nationalité', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'situation_matrimoniale', 'label' => 'Situation matrimoniale', 'source' => 'manual', 'required' => false, 'defaultValue' => '[situation matrimoniale]'], ['key' => 'associe_parts', 'label' => 'Parts de l’Associé, art. 22', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-] actions du Franchisé, numérotées de [-] à [-], d’une valeur nominale de [-] euros chacune, représentant [-] % ([-] pour cent)'], ['key' => 'pdv_adresse', 'label' => 'Point de vente — adresse, art. 23', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pdv_surface', 'label' => 'Point de vente — superficie totale (m²)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pdv_surface_vente', 'label' => 'Point de vente — surface de vente (m²)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'date_contrat', 'label' => 'Date du contrat', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'date_signature_dip', 'label' => 'Date de signature du DIP (art. II.2.2 et 28)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'date_effet', 'label' => 'Date d’effet du contrat, art. 25', 'source' => 'manual', 'required' => false, 'defaultValue' => '____________'], ['key' => 'droit_entree', 'label' => 'Droit d\'entrée (redevance initiale, en toutes lettres)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'com_lancement', 'label' => 'Communication de lancement, art. 7.1 / 26.4.1 (ex. 2.000 € HT (deux mille euros hors taxes))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire, art. 8.3.4 / 27 (ex. 40.000 € (quarante mille euros))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_marque', 'label' => 'Redevance de marque, art. 8.2.1 (ex. 1 % (un pour cent) du Chiffre d’Affaires mensuel, avec un minimum de 200 euros par mois)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_assistance', 'label' => 'Redevance d’assistance, art. 8.2.2 (ex. 4 % (quatre pour cent) du Chiffre d’Affaires mensuel)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'redevance_marketing', 'label' => 'Redevance marketing, art. 8.2.3', 'source' => 'manual', 'required' => true, 'defaultValue' => '1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], ['key' => 'com_numerique', 'label' => 'Communication numérique, art. 7.3 / 26.4.3 (ex. 500 € HT par mois par Point de Vente)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'delai_mobilier', 'label' => 'Revente du mobilier après la fin du contrat, art. 15.4 (ex. six (6) mois)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'ref_territoire', 'label' => 'Annexe qui définit le territoire', 'source' => 'manual', 'required' => true, 'defaultValue' => 'l’annexe « Zone de chalandise »'], ['key' => 'droit_entree_cession', 'label' => 'Droit d\'entrée en cas de cession (art. 26.1.2)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'territoire', 'label' => 'Territoire concédé', 'source' => 'manual', 'required' => true, 'defaultValue' => 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat']],
         'etape2' => 'signature',
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <section data-si="dans_dossier=oui"><h1>ANNEXE 7 : PROJET DE CONTRAT DE FRANCHISE</h1></section>
 <p style="text-align:center"><strong>CONTRAT DE FRANCHISE</strong></p>
 <p style="text-align:center"><strong>{{ date_contrat }}</strong></p>
-<p><strong>ENTRE</strong></p>
+<p class="dip-intro"><strong>ENTRE</strong></p>
 <p>Monsieur Sam Verheyden, représentant la srl ASIMA,</p>
 <p><em>Ci-après dénommée le « </em><strong><em>Franchiseur</em></strong><em> » ou « </em><strong><em>L’Atelier by </em></strong><em>»</em></p>
-<p><strong>ET </strong></p>
+<p class="dip-intro"><strong>ET </strong></p>
 <section data-si="franchise_statut=constituée"><p>La société {{ franchise_denomination }}, {{ franchise_forme }}, dont le siège social est sis {{ franchise_siege }},<strong> Le Franchisé</strong>, désigné à l’article 20 du Contrat,</p></section>
 <section data-si="franchise_statut=en formation"><p>{{ associe }}, agissant au nom et pour le compte de la société {{ franchise_denomination }} en formation,<strong> Le Franchisé</strong>, désigné à l’article 20 du Contrat,</p></section>
 <p>{{ associe }}, demeurant {{ adresse_domicile }},<strong> L’Associé</strong>, désigné à l’article 21 du Contrat</p>
@@ -822,7 +824,7 @@ DIPHTML,
 <h3>II.2. DÉROULEMENT DE LA PÉRIODE PRÉCONTRACTUELLE</h3>
 <p>Le Franchisé et l’Associé reconnaissent n’avoir pas connu, avant de signer le Contrat, le Savoir-Faire pris dans sa globalité, et en général ce qui est nécessaire à l’exploitation d’un Point de Vente sous l’Enseigne, et reconnaissent en conséquence apprendre du Franchiseur ce qui est nécessaire à l’exercice de cette activité dans le cadre de la présente concession de franchise.</p>
 <h4>II.2.1. Remise du DIP</h4>
-<p>Le Franchisé et l’Associé reconnaissent avoir reçu un mois au moins avant la signature du Contrat :</p>
+<p class="dip-intro">Le Franchisé et l’Associé reconnaissent avoir reçu un mois au moins avant la signature du Contrat :</p>
 <ul>
 <li>Un document d’information précontractuelle au sens des dispositions du Livre X, titre 2 du Code de droit économique ;</li>
 <li>Le projet du Contrat.</li>
@@ -883,7 +885,7 @@ DIPHTML,
 <h4>II.2.6. Liberté de contracter</h4>
 <p>Le Franchisé et l’Associé déclarent avoir souhaité librement bénéficier du Savoir-Faire et exploiter la Marque, sans y avoir été contraints d’une quelconque manière par le Franchiseur ou les circonstances, fussent-elles économiques. Ils avaient ainsi le choix de contracter ou non et ont choisi de contracter.</p>
 <h4>II.2.7. Analyse et négociation du Contrat</h4>
-<p>Le Franchisé et l’Associé déclarent avoir :</p>
+<p class="dip-intro">Le Franchisé et l’Associé déclarent avoir :</p>
 <ul>
 <li>étudié le Contrat pour appréhender la portée des obligations souscrites, apprécier leurs contreparties, l’équilibre des obligations réciproques ;</li>
 <li>pris connaissance exacte de la portée de toutes ses clauses essentielles, notamment celles visées dans le DIP, et de toute autre qu’il juge essentielle ;</li>
@@ -893,7 +895,7 @@ DIPHTML,
 </ul>
 <p>Le résultat de ces négociations est exprimé par les clauses du Contrat, telles qu’acceptées ci-après.</p>
 <h4>II.2.8. Déclarations du Franchisé et de l’Associé sur leur situation</h4>
-<p>Le Franchisé et l’Associé déclarent par ailleurs :</p>
+<p class="dip-intro">Le Franchisé et l’Associé déclarent par ailleurs :</p>
 <ul>
 <li>n’être soumis à aucun engagement contractuel de quelque nature que ce soit qui les empêcheraient de conclure le Contrat, et notamment une clause de non-concurrence et/ou de non-affiliation post-contractuelle ;</li>
 <li>avoir été interrogé par le Franchiseur sur l’existence de tels engagement et avoir répondu qu’ils étaient inexistants ;</li>
@@ -971,7 +973,7 @@ DIPHTML,
 <p>Le Franchisé devra, à ses frais, apposer et maintenir en façade de son local une ou des enseignes à la Marque, selon la Charte Architecturale.</p>
 <p>Le Franchisé s’engage à faire le nécessaire en vue d’obtenir les autorisations administratives nécessaires à la pose de l’enseigne. Le Franchiseur ne pourra être tenu responsable de la non-obtention de ces autorisations ou de leur délai d’obtention.</p>
 <p class="dip-l3"><u>3.2.6 Charte graphique - Supports de communication et Papèterie commerciale</u></p>
-<p>Le Franchiseur n’a pas développé de supports de communication spécifiques. Dans l’hypothèse où de tels supports sont développés, le Franchisé s’engage à le respecter comme suit :</p>
+<p class="dip-intro">Le Franchiseur n’a pas développé de supports de communication spécifiques. Dans l’hypothèse où de tels supports sont développés, le Franchisé s’engage à le respecter comme suit :</p>
 <p><em>Charte graphique</em></p>
 <p>Le Franchisé devra impérativement respecter la Charte Graphique pour la diffusion des Services et Produits au sein et à partir du Point de Vente et qu’il devra respecter strictement.</p>
 <p>Le Franchiseur conserve la propriété exclusive de la Charge Graphique et des supports accessibles ainsi que de l’identifiant, de sorte qu’au terme du Contrat, ceux-ci (et/ou copies de ceux-ci) seront restitués au Franchiseur.</p>
@@ -1107,7 +1109,7 @@ DIPHTML,
 <h3>5 EXPLOITATION DU POINT DE VENTE</h3>
 <h4>5.1 Respect de l’image de Marque et du Savoir-Faire</h4>
 <p class="dip-l3"><u>5.1.1 Respect général de l’image de Marque et du Savoir-Faire</u></p>
-<p>Le Franchisé reconnaît la nécessité, dans l’intérêt du Réseau et chacun de ses membres, pour préserver l’image de la Marque, de respecter scrupuleusement le Manuel Opératoire. Il s’engage à :</p>
+<p class="dip-intro">Le Franchisé reconnaît la nécessité, dans l’intérêt du Réseau et chacun de ses membres, pour préserver l’image de la Marque, de respecter scrupuleusement le Manuel Opératoire. Il s’engage à :</p>
 <ul>
 <li>assurer un service de qualité irréprochable à la clientèle ;</li>
 <li>veiller à la conservation de l’image de la Marque qui est pour le public un standard de qualité et en particulier, veiller à respecter le positionnement de la Marque ;</li>
@@ -1126,7 +1128,7 @@ DIPHTML,
 <p>Le Franchisé s’engage à mettre en œuvre l’ensemble des opérations promotionnelles qui seront initiées par le Franchiseur et n’ayant aucun impact sur les prix de vente des Services et/ou des Produits et/ou sur ses marges réalisées dans le cadre de l’exploitation du Point de Vente.</p>
 <p>Le Franchisé s’engage par ailleurs à mettre en œuvre l’ensemble des opérations promotionnelles initiées par le Franchiseur et qui influeraient sur les prix des ventes des Services et/ou des Produits, afin de ne pas nuire à l’image de la Marque, dès lors que la durée de la totalité de ces opérations ponctuelles ayant un impact sur les prix de vente des Produits est inférieure à six (6) semaines par an.</p>
 <p>Au-delà de cette durée, au cas où le Franchisé souhaiterait ne pas participer à l’une des opérations prévues, il devra le notifier au Franchiseur, par lettre recommandée avec accusé de réception, au moins trente (30) jours ouvrés avant l’opération promotionnelle en cause, de telle sorte que celui-ci puisse mentionner dans toute communication publique, qu’il n’y participe pas.</p>
-<p>Dans le cadre de la mise en œuvre des opérations promotionnelles, le Franchisé s’obligera à:</p>
+<p class="dip-intro">Dans le cadre de la mise en œuvre des opérations promotionnelles, le Franchisé s’obligera à:</p>
 <ul>
 <li>respecter strictement la PLV (« Publicité sur le lieu de vente » signifie l'ensemble des supports publicitaires présentés sur le lieu de vente) et l’ILV (« Information sur le lieu de vente » signifie l'ensemble de la signalétique mise en place sur le lieu de vente, qui permet de guider les consommateurs vers les produits qu'ils recherchent et comprend également toutes les informations pratiques qui sont proposées par le Franchisé sur un type de produit) définies spécifiquement par le Franchiseur ;</li>
 <li>Acquérir les Supports de communication dans les conditions précisées à l’article 3.2.6 du Contrat.</li>
@@ -1156,7 +1158,7 @@ DIPHTML,
 <p>Le Franchisé s’engage par ailleurs à ce que le Point de Vente soit conforme aux normes de sécurité et d'accessibilité, notamment pour les personnes handicapées.</p>
 <p>Le Franchisé sera responsable du respect de l’obligation d’obtention des autorisations administratives précités ou de toutes autres autorisations administratives qui seraient requises pour l’exploitation du Point de Vente, de l’accomplissement de toutes déclarations et plus généralement de toutes formalités qui seraient requises pour l’exploitation du Point de Vente, comme il sera responsable du maintien en vigueur de ces autorisations pendant la durée d’exploitation du Point de Vente.</p>
 <p class="dip-l3"><u>5.2.2 Respect des obligations légales, règlementaires et normes contractuelles</u></p>
-<p>Le Franchisé veillera à respecter :</p>
+<p class="dip-intro">Le Franchisé veillera à respecter :</p>
 <ul>
 <li>les lois et règlements en vigueur sur le Territoire et applicables à son activité ;</li>
 <li>ses obligations contractuelles vis-à-vis des tiers.</li>
@@ -1200,7 +1202,7 @@ DIPHTML,
 <p>Le Franchiseur fournira au Franchisé, à la signature du contrat, un modèle de pratique comptable présenté en Annexe 5 dans le cadre de l’exploitation du Point de Vente. Le Franchisé reste néanmoins libre d’organiser sa comptabilité comme il l’entend et le Franchiseur ne pourra en aucun cas être tenu responsable du respect des obligations comptables et fiscales du Franchisé même si ce dernier respecte le modèle de pratique comptable. Ce modèle de pratique comptable pourra être adapté par le Franchiseur.</p>
 <p>Le Franchisé permettra au Franchiseur de s’adresser directement au comptable du Franchisé afin de relever toute information utile relativement à la comptabilité du Point de Vente. Le Franchisé donnera instruction à son comptable par écrit au plus tard lors de l’entrée en vigueur du Contrat de répondre sans délai aux demandes du Franchiseur. Dans le même sens, le Franchisé s’engage à donner instruction à son comptable de suivre les pratiques comptables recommandées par le Franchiseur lorsque ledit comptable communique des informations au Franchiseur sachant que le Franchisé assume seul ses obligations fiscales et comptables à l’égard des tiers (notamment l’administration fiscale). Le modèle de pratique comptable ne devra être respecté par le Franchisé que dans le cadre de sa communication d’informations au Franchiseur.</p>
 <p>Dans l’hypothèse où les informations du Franchisé ne pourraient être remontées au Franchiseur par le biais du Logiciel, notamment en cas de panne, le Franchisé s’engage à communiquer son Chiffre d’affaires mensuel au Franchiseur tous les 5èmes jours du mois considéré, afin de permettre le calcul des redevances contractuelles. A défaut, il est expressément convenu que les redevances seront calculées sur la base du Chiffre d’affaires réalisé dans le Point de Vente le mois précédent, puis régularisées en fonction du Chiffre d’affaires réel.</p>
-<p>Le Franchisé communiquera également au Franchiseur les informations suivantes, dans les délais ci-dessous indiqués :</p>
+<p class="dip-intro">Le Franchisé communiquera également au Franchiseur les informations suivantes, dans les délais ci-dessous indiqués :</p>
 <p>a) une copie de sa déclaration de TVA de l’année précédente, dans un délai maximum de 3 (trois) mois suivant la fin de l’exercice comptable, ainsi qu’un tableau de bord financier ;</p>
 <p>b) dans les 3 (trois) mois suivant la clôture de chaque exercice comptable, des états financiers annuels comprenant au moins un bilan, un compte de résultat complet et des annexes détaillées, attestés par un expert-comptable ou certifiés par un commissaire aux comptes, ainsi qu’une balance d’achats par fournisseur référencé ;</p>
 <p>c) tout autre besoin demandé par le Franchiseur (paiement employés, paiement ONSS, …).</p>
@@ -1228,7 +1230,7 @@ DIPHTML,
 <p>Le Franchisé s’engage à suivre l’ensemble des recommandations faites par le Franchiseur ou toute personne désignée par celui-ci dans le cadre de l’audit réalisé.</p>
 <h3>6 PRODUITS &amp; SERVICES</h3>
 <h4>6.1 Diffusion des Produits et Services</h4>
-<p>Le Franchisé reconnaît au Franchiseur le droit à la maîtrise exclusive :</p>
+<p class="dip-intro">Le Franchisé reconnaît au Franchiseur le droit à la maîtrise exclusive :</p>
 <ul>
 <li>de la définition du Savoir-Faire ;</li>
 <li>de la définition des Produits ;</li>
@@ -1319,7 +1321,7 @@ DIPHTML,
 <h4>11.1 Notifications</h4>
 <p>Le Franchisé ou l’Associé, selon que l’opération envisagée concerne l’un ou l’autre, s’engage à Notifier au Franchiseur tout projet d’opération qui aurait pour objet ou pour effet de transférer directement ou indirectement, immédiatement ou à terme, le Contrat, telle que, notamment, toute opération de cession du Contrat, du fonds de commerce ou des titres de l’Associé dans le capital social du Franchisé, afin que le Franchiseur puisse agréer ou non l’opération.</p>
 <p>Dans les plus brefs délais, et au plus tard dans un délai de 45 jours suivant la confirmation des modalités de l’opération projetée, le Franchisé ou l’Associé devra, par lettre recommandée avec avis de réception, faire connaître au Franchiseur la nature et les conditions complètes de l’opération projetée, et y joindre le document original contenant le cas échéant l’offre reçue de tous tiers, ou une copie certifiée conforme dudit document, accompagnée de tous documents ayant précédé ou ayant été joints, ou ayant complété cette offre.</p>
-<p>Ladite Notification devra préciser, au minimum :</p>
+<p class="dip-intro">Ladite Notification devra préciser, au minimum :</p>
 <ul>
 <li>La désignation complète et la qualité de l’acquéreur, donataire, bénéficiaire ou tiers cocontractant de l’Associé ou du Franchisé ;</li>
 <li>L’exposé détaillé des motifs des parties en cause ;</li>
@@ -1351,7 +1353,7 @@ DIPHTML,
 <li>En cas de non-respect d’une des dispositions des articles 11 (Cession du Contrat), 13 (Non-concurrence) ou 14 (Confidentialité).</li>
 </ul>
 <p class="dip-l3"><u>12.1.2 Résiliation avec mise en demeure préalable</u></p>
-<p>En dehors des cas prévus ci-dessus, en cas d’inexécution ou de manquement par le Franchisé à l’une quelconque de ses obligations non listées à l’article 12.1.1 ci-dessus, à savoir :</p>
+<p class="dip-intro">En dehors des cas prévus ci-dessus, en cas d’inexécution ou de manquement par le Franchisé à l’une quelconque de ses obligations non listées à l’article 12.1.1 ci-dessus, à savoir :</p>
 <ul>
 <li>article 1.2 du Contrat relatif au caractère spécifique de la concession de franchise ;</li>
 <li>article 1.4 du Contrat relatif à la territorialité de l’activité ;</li>
@@ -1426,7 +1428,7 @@ DIPHTML,
 <p>En cas de non-respect de la présente clause, le Franchisé s’engage à payer au Franchiseur à titre de clause pénale, une somme de 30.000 € (trente mille euros), sans préjudice de tous ses autres droits et recours.</p>
 <p>L’application de cette clause ne fait pas obstacle à la communication par le Franchisé aux administrations compétentes de toutes informations dont la communication est rendue obligatoire par la loi.</p>
 <h3>15 OBLIGATIONS DES PARTIES A LA CESSATION DU CONTRAT</h3>
-<p>En cas de cessation du Contrat, pour quelque cause que ce soit, il est expressément convenu ce qui suit :</p>
+<p class="dip-intro">En cas de cessation du Contrat, pour quelque cause que ce soit, il est expressément convenu ce qui suit :</p>
 <h4>15.1 Cessation de l’usage de la Marque, des droits de propriété intellectuelle et du Savoir-Faire</h4>
 <p>Le Franchisé devra cesser immédiatement d’exploiter le Point de Vente sous l’Enseigne, d’utiliser le Savoir-Faire, et de faire référence à la Marque comme aux Droits de Propriété Intellectuelle appartenant au Franchiseur à peine de tous dommages et intérêts. De même, il ne pourra se présenter ou se prévaloir de la qualité de Franchisé ou d’ancien Franchisé du Réseau.</p>
 <p>Il restituera immédiatement la Charte Graphique, la Charte Architecturale, le Manuel Opératoire et/ou les clés d’accès à ces supports ainsi que les supports de formation au Franchiseur.</p>
@@ -1507,7 +1509,7 @@ DIPHTML,
 <p>Le Franchisé est la <strong>société {{ franchise_denomination }}</strong>, {{ franchise_forme }}, au capital de {{ franchise_capital }}, immatriculée à la Banque Carrefour des Entreprises sous le numéro {{ franchise_bce }}, dont le siège social est sis {{ franchise_siege }}, représentée aux présentes par {{ franchise_representant }}, et disposant de tous pouvoirs à l’effet des présentes.</p>
 </section>
 <h3>21 DESIGNATION DE L’ASSOCIE – SOLIDARITE</h3>
-<p>S’il n’existe qu’un associé détenant le contrôle de la société au sens de l’article 1:17 du Code des sociétés et des associations :</p>
+<p class="dip-intro">S’il n’existe qu’un associé détenant le contrôle de la société au sens de l’article 1:17 du Code des sociétés et des associations :</p>
 <p>L’Associé est <strong>{{ associe }}</strong>, {{ naissance }}, de nationalité {{ nationalite }}, et demeurant {{ adresse_domicile }}, {{ situation_matrimoniale }}, lequel en est le dirigeant tant en droit qu’en fait.</p>
 <p>L’Associé et le Franchisé s’engagent solidairement dans l’exécution des obligations pesant sur eux au titre du Contrat.</p>
 <h3>22 IDENTIFICATION DES DROITS SOCIAUX DE L’ASSOCIE</h3>
@@ -1538,23 +1540,23 @@ DIPHTML,
 <p>Le montant de la redevance publicitaire prévue à l’article 8.2.3 est de {{ redevance_marketing }}.</p>
 <h4>26.3 Formation</h4>
 <p class="dip-l3"><u>26.3.1 Formation initiale</u></p>
-<p><strong>A.</strong> <strong>Formation initiale du Franchisé, du/des Responsable(s)</strong></p>
+<p class="dip-intro"><strong>A.</strong> <strong>Formation initiale du Franchisé, du/des Responsable(s)</strong></p>
 <p>Le coût et la durée de la formation initiale définie à l’article 4.1.1 du Contrat sont définis ci-après selon le bénéficiaire de la formation.</p>
 <ul>
 <li>Formation franchisé (A COMPLETER PRIX à la signature du contrat)</li>
 <li>Formation manager (A COMPLETER PRIX à la signature du contrat)</li>
 </ul>
 <p>Après la quatrième ouverture du franchisé, le franchiseur lui permettra le libre choix de faire ses formations par lui-même sans devoir rémunérer le franchiseur.</p>
-<p>La durée de la formation du Franchisé se répartit comme suit :</p>
+<p class="dip-intro">La durée de la formation du Franchisé se répartit comme suit :</p>
 <ul>
 <li>une formation théorique de {{ formation_theorique }} ;</li>
 <li>une formation pratique de {{ formation_pratique }} dans un Point de Vente L’ATELIER BY désigné par le Franchiseur.</li>
 </ul>
-<p><strong>Formations supplémentaires du Responsable :</strong></p>
+<p class="dip-intro"><strong>Formations supplémentaires du Responsable :</strong></p>
 <p>Responsable : à convenir à la signature du contrat soit par jour soit pour la période définie</p>
-<p><strong>B.</strong> <strong>Formation initiale complémentaire du Franchisé et du/des Responsable(s)</strong></p>
+<p class="dip-intro"><strong>B.</strong> <strong>Formation initiale complémentaire du Franchisé et du/des Responsable(s)</strong></p>
 <p>En cas d’échec de la formation initiale, le Franchisé devra à nouveau suivre la formation à sa charge.</p>
-<p><strong>C.</strong> <strong>Formation initiale du cessionnaire</strong></p>
+<p class="dip-intro"><strong>C.</strong> <strong>Formation initiale du cessionnaire</strong></p>
 <p>La formation initiale du cessionnaire défini à l’article 4.1.1 du Contrat est de [A COMPLETER].</p>
 <p class="dip-l3"><u>26.3.2 Formation permanente et de recyclage du Franchisé et du Responsable du Point de Vente</u></p>
 <p>Le coût de la formation permanente du Franchisé et/ou du Responsable est comprise dans les royalties</p>
@@ -1567,7 +1569,7 @@ DIPHTML,
 <p>Le montant de la redevance de communication numérique prévue à l’article 7.3 du Contrat est de {{ com_numerique }} ;</p>
 <h4>26.5 Indexation</h4>
 <p>Toutes les sommes forfaitaires dues en application du Contrat seront actualisées de plein droit, au 1er janvier de chaque année, et pour la première fois le [* à compléter], par application de l’indice du prix de la consommation (publié par le STATBEL), l’indice de référence étant celui du mois de [à compléter].</p>
-<p>La formule suivante est appliquée :</p>
+<p class="dip-intro">La formule suivante est appliquée :</p>
 <p style="text-align:center">P1= <u>P0xS1</u></p>
 <p style="text-align:center">S0</p>
 <p>P1 = prix révisé</p>
@@ -1580,7 +1582,7 @@ DIPHTML,
 <h3>28 SIGNATURE ELECTRONIQUE DU DIP</h3>
 <p>Le Franchisé reconnaît avoir reçu et signé personnellement le DIP le : {{ date_signature_dip }}.</p>
 <p>Fait en un exemplaire original</p>
-<p><strong>Le Franchiseur Le Franchisé L’Associé</strong></p>
+<p class="dip-intro"><strong>Le Franchiseur Le Franchisé L’Associé</strong></p>
 <h2>ANNEXE ZONE DE CHALANDISE</h2>
 <p>{{ territoire }}</p>
 </div>
@@ -1592,22 +1594,22 @@ DIPHTML,
         'nom' => 'DIP · Annexe 8 — Frais d’aménagement et dépenses liées à l’enseigne',
         'vars' => [],
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 8 : LISTE DES FRAIS D’AMENAGEMENT ET AUTRES DEPENSES SPECIFIQUES LIEES A L’ENSEIGNE</h1>
 <ul>
 <li><strong><u>Liste des frais d’aménagement d’un Point de Vente sous l’Enseigne </u></strong></li>
 </ul>
-<p><u>Rappel :</u></p>
+<p class="dip-intro"><u>Rappel :</u></p>
 <p>Ces données ne sont fournies qu’à titre indicatif, elles ont été obtenues à partir de chiffres moyens tirés de la connaissance du montant des travaux préalables à l’ouverture du Point de Vente sous enseigne et qui ont pu être portés à la connaissance du Franchiseur. A ce titre, ces chiffres ne peuvent être compris comme des maximum s’appliquant au projet du Franchisé.</p>
 <p>Ces montants peuvent varier notamment selon les caractéristiques du local (surface, caractéristiques, emplacement, etc.), la zone de chalandise, l’étendue des travaux qui devront être réalisés dans le local, ou encore les fournisseurs choisis. Il conviendra donc pour le candidat de déterminer lui-même ces coûts en prenant en compte les caractéristiques du local qui aura été choisi.</p>
-<p><strong>Exemple pour une surface d’environ 200 m²</strong></p>
-<table><tr><td><strong>Type de coût</strong></td><td><strong>Coût Estimé HT</strong></td><td><strong>Commentaires</strong></td></tr><tr><td><strong>Travaux d’agencement</strong></td><td>3000 €/m²</td><td></td></tr><tr><td><strong>Mise en conformité ERP</strong></td><td>30.000 €</td><td></td></tr><tr><td><strong>Ventilation / Extraction</strong></td><td>35.000 €</td><td></td></tr><tr><td><strong>Concept store intérieur</strong></td><td>36.000 €</td><td></td></tr><tr><td><strong>Concept Store Extérieur</strong></td><td>25.000 €</td><td></td></tr><tr><td><strong>Equipement de cuisine</strong></td><td>38.000 €</td><td></td></tr><tr><td><strong>Agencement intérieur et terrasse</strong></td><td>28.000 €</td><td></td></tr><tr><td><strong>Agencement extérieur</strong></td><td>20.000 €</td><td></td></tr></table>
+<p class="dip-intro"><strong>Exemple pour une surface d’environ 200 m²</strong></p>
+<table><thead><tr><td><strong>Type de coût</strong></td><td><strong>Coût Estimé HT</strong></td><td><strong>Commentaires</strong></td></tr></thead><tr><td><strong>Travaux d’agencement</strong></td><td>3000 €/m²</td><td></td></tr><tr><td><strong>Mise en conformité ERP</strong></td><td>30.000 €</td><td></td></tr><tr><td><strong>Ventilation / Extraction</strong></td><td>35.000 €</td><td></td></tr><tr><td><strong>Concept store intérieur</strong></td><td>36.000 €</td><td></td></tr><tr><td><strong>Concept Store Extérieur</strong></td><td>25.000 €</td><td></td></tr><tr><td><strong>Equipement de cuisine</strong></td><td>38.000 €</td><td></td></tr><tr><td><strong>Agencement intérieur et terrasse</strong></td><td>28.000 €</td><td></td></tr><tr><td><strong>Agencement extérieur</strong></td><td>20.000 €</td><td></td></tr></table>
 <p>* Ce tableau n’inclut ni le pas de porte ou droit au bail éventuel, les honoraires d’agence immobilière et le dépôt de garantie initial lié à la location, ni les autres dépenses liées à la création d’une entreprise mais non spécifiques à l’enseigne (constitution de la société, frais de conseils etc…).</p>
 <ul>
 <li><strong><u>Autres dépenses relatives à l’Enseigne </u></strong></li>
 </ul>
-<table><tr><td><strong>Type de coût</strong></td><td><strong>Coût estimé HT</strong></td><td><strong>Commentaires</strong></td></tr><tr><td><strong>Equipements informatique et numérique</strong></td><td>4.100 €</td><td>Location 119 €/ mois</td></tr><tr><td><strong>Auxiliaires sono Bose</strong></td><td>3.500 €</td><td></td></tr><tr><td><strong>Visite technique Chef projet travaux</strong></td><td>400 €</td><td>Hors frais de déplacement</td></tr><tr><td><strong>Plans d’adaptation des éléments de la Charte Architecturale au local et plans d’exécution des travaux du Point de Vente </strong></td><td>14.000 €</td><td></td></tr></table>
+<table><thead><tr><td><strong>Type de coût</strong></td><td><strong>Coût estimé HT</strong></td><td><strong>Commentaires</strong></td></tr></thead><tr><td><strong>Equipements informatique et numérique</strong></td><td>4.100 €</td><td>Location 119 €/ mois</td></tr><tr><td><strong>Auxiliaires sono Bose</strong></td><td>3.500 €</td><td></td></tr><tr><td><strong>Visite technique Chef projet travaux</strong></td><td>400 €</td><td>Hors frais de déplacement</td></tr><tr><td><strong>Plans d’adaptation des éléments de la Charte Architecturale au local et plans d’exécution des travaux du Point de Vente </strong></td><td>14.000 €</td><td></td></tr></table>
 </div>
 DIPHTML,
     ],
@@ -1617,18 +1619,18 @@ DIPHTML,
         'nom' => 'DIP · Annexe 9 — Programme de formation et compétences à acquérir',
         'vars' => [['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
         'body' => <<<'DIPHTML'
-<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro{break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 9 : PROGRAMME DE FORMATION ET COMPÉTENCES À ACQUÉRIR</h1>
 <h2>1. Organisation de la formation initiale</h2>
-<p>La formation initiale définie à l’article 4.1.1 du Contrat se répartit comme suit :</p>
+<p class="dip-intro">La formation initiale définie à l’article 4.1.1 du Contrat se répartit comme suit :</p>
 <ul>
 <li>une formation théorique de {{ formation_theorique }} ;</li>
 <li>une formation pratique de {{ formation_pratique }} dans un Point de Vente L’ATELIER BY désigné par le Franchiseur.</li>
 </ul>
 <p>Chaque module et chaque compétence sont validés par le formateur, le consultant qualité et le Franchiseur.</p>
 <h2>2. Modules de formation</h2>
-<table><tr><td><strong>Domaine</strong></td><td><strong>Module</strong></td><td><strong>Contenu</strong></td><td><strong>Durée indicative</strong></td></tr>
+<table><thead><tr><td><strong>Domaine</strong></td><td><strong>Module</strong></td><td><strong>Contenu</strong></td><td><strong>Durée indicative</strong></td></tr></thead>
 <tr><td>Boulangerie</td><td>Appliquer une dorure sur les viennoiseries</td><td>Appliquer une dorure sur les viennoiseries sans trop appuyer sur la pâte.</td><td>1 h</td></tr>
 <tr><td>Boulangerie</td><td>Cuisson des cakes</td><td>Cuisson douce et uniforme (four préchauffé à 160-170 °C) pour éviter que le cake ne se dessèche.</td><td>2 h</td></tr>
 <tr><td>Boulangerie</td><td>Cuisson des cookies</td><td>Façonner les cookies et les cuire à 170-180 °C pendant 10 à 12 minutes pour des cookies moelleux.</td><td>2 h</td></tr>
@@ -1658,7 +1660,7 @@ DIPHTML,
 <h2>3. Compétences à acquérir</h2>
 <p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous, réparties en cinq blocs.</p>
 <h3>Transversal</h3>
-<table><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
 <tr><td>C001</td><td>Hospitalité &amp; attitude maison</td><td>Accueil chaleureux, sincère, cohérent avec L’Atelier</td></tr>
 <tr><td>C002</td><td>Présentation personnelle</td><td>Uniforme propre, hygiène impeccable</td></tr>
 <tr><td>C003</td><td>Gestion du stress</td><td>Rester efficace et calme en période de rush</td></tr>
@@ -1666,7 +1668,7 @@ DIPHTML,
 <tr><td>C005</td><td>Respect des SOP</td><td>Appliquer les procédures standardisées</td></tr>
 </table>
 <h3>Vente</h3>
-<table><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
 <tr><td>C006</td><td>Accueil client</td><td>Accueillir, orienter, conseiller le client</td></tr>
 <tr><td>C007</td><td>Réassort vitrine</td><td>Remplissage, FIFO, esthétique de la vitrine</td></tr>
 <tr><td>C008</td><td>Gestion caisse</td><td>Encaissement, clôture, gestion des moyens de paiement</td></tr>
@@ -1679,7 +1681,7 @@ DIPHTML,
 <tr><td>C015</td><td>Emballage des tartes</td><td>Emballer les tartes selon le standard L’Atelier</td></tr>
 </table>
 <h3>Traiteur</h3>
-<table><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
 <tr><td>C016</td><td>Mise en place</td><td>Préparer un poste complet et prêt pour le service</td></tr>
 <tr><td>C017</td><td>Préparation des plaquettes Flip Flap</td><td>Assembler les plaquettes Flip Flap selon la fiche technique</td></tr>
 <tr><td>C018</td><td>Montage des pokés</td><td>Monter les pokés selon la recette et la présentation attendue</td></tr>
@@ -1698,7 +1700,7 @@ DIPHTML,
 <tr><td>C031</td><td>Composition des plats préparés</td><td>Assembler les plats préparés selon la fiche technique</td></tr>
 </table>
 <h3>Boulangerie</h3>
-<table><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
 <tr><td>C032</td><td>Mise sur plaque</td><td>Positionner correctement les produits sur plaque</td></tr>
 <tr><td>C033</td><td>Rangement chambre froide négative</td><td>Ranger correctement la chambre froide négative</td></tr>
 <tr><td>C034</td><td>Rangement chambre froide</td><td>Ranger correctement la chambre froide positive</td></tr>
@@ -1720,7 +1722,7 @@ DIPHTML,
 <tr><td>C050</td><td>Lecture de la liste de production</td><td>Lire et prioriser une liste de production</td></tr>
 </table>
 <h3>Management</h3>
-<table><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
 <tr><td>C051</td><td>Gestion des stocks</td><td>Superviser la gestion des stocks</td></tr>
 <tr><td>C052</td><td>Commandes fournisseurs</td><td>Passer les commandes aux fournisseurs</td></tr>
 <tr><td>C053</td><td>Horaires</td><td>Élaborer les horaires de l’équipe</td></tr>

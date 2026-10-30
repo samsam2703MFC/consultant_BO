@@ -1962,7 +1962,38 @@
   remplacées par une phrase neutre. Le DIP la cite dans la liste des annexes
   et en section 6. Base existante : créée par `crm_dip_maj` (version 4,
   `dip_annexe_creer` : sous le DIP, ses étapes et son type).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (4) + `DIP_ANCIENS`
+- **Le contrat de franchise = l'annexe 7** (client, oct. 2026 : « le contrat
+  de franchise n'est pas encore dans les modèles ») : un seul modèle, un seul
+  texte, nommé « Contrat de franchise », type « Contrat » (`dip_type_de`, lib
+  `'type' => 'contrat'`), relié à l'étape DIP (annexe 7, titre « ANNEXE 7 :
+  PROJET DE CONTRAT » via `dans_dossier`) ET à l'étape « Signature » (généré
+  seul : « CONTRAT DE FRANCHISE »). Les listes de modèles (Documents → Modèles,
+  Paramètres → Documents) lui donnent EN PLUS sa propre ligne (`aussiSeul`,
+  `GenererDossier.tsx` : une annexe reliée à une étape où son modèle principal
+  ne l'est pas), « aussi annexe 7 du DIP ». Renommé en base par `crm_dip_maj`
+  seulement si le nom est encore celui de la lib (`DIP_ANCIENS_NOMS`).
+- **Sauts de page** (client, oct. 2026 : « attention vraiment aux sauts de
+  page ») — mesurés sur le PDF du dossier complet (110 pages) : avec
+  `@page{margin:0}` et les marges en padding d'un seul `.doc-page`, à partir de
+  la 2e page le texte s'imprimait AU RAS du papier, les longues lignes de la
+  table des définitions laissaient des demi-pages blanches, des titres et
+  « Le Candidat : » restaient seuls en bas de page. Désormais :
+  · `PRINT_PAGES` (`docmerge.ts`, glissé en tête par `applyLayout`, pour toute
+  mise en page) : `.doc-page` répète ses marges sur chaque feuille
+  (`box-decoration-break: clone`), orphelines/veuves 3, titres et phrase
+  suivie d'une liste/d'un tableau gardés avec la suite, `thead` répété ;
+  · mise en page par défaut, à l'impression : `@page` 10 mm haut/bas + n° de
+  page « n / N » en bas à droite (`@bottom-right`), padding réduit d'autant,
+  `min-height: 277mm` (une lettre d'une page tient sur une page) ;
+  · textes du DIP (`STYLE` de la lib) : longues lignes de tableau coupées
+  proprement (`tr` sans `break-inside: avoid`, cellules à orphelines/veuves),
+  ligne d'en-tête → `<thead>`, `p.dip-intro` = courte phrase finissant par
+  « : » ou sous-titre tout en gras (« 11.2 Agrément du successeur ») gardé
+  avec la suite. Contrôle : PDF de Chromium relu page par page (marges,
+  titres et annonces en bas de page, pages courtes) — zéro anomalie.
+  Un document déjà généré garde sa mise en page d'alors. Le diagnostic des
+  données dit si la production a une mise en page propre (`doc_layout`).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (5) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

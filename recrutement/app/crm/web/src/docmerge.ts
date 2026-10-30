@@ -104,12 +104,12 @@ body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; fle
 .doc-foot__mark{ width:18mm; height:calc(18mm * .2); background:var(--logo) right bottom/contain no-repeat; opacity:.45; flex:0 0 auto; }
 .doc-muted{ color:var(--text2); } .doc-accent{ color:var(--primary); }
 @media print{
+  @page{ size:A4; margin:10mm 0; @bottom-right{ content:counter(page) " / " counter(pages); font:7.5pt -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#8A847C; margin-right:22mm; } }
   body.doc-desk{ background:none; padding:0; display:block; }
-  .doc-page{ height:auto; box-shadow:none; break-after:page; }
+  .doc-page{ height:auto; min-height:277mm; padding-top:8mm; padding-bottom:6mm; box-shadow:none; break-after:page; }
   .doc-page:last-child{ break-after:auto; }
   *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  h1,h2,h3,.doc-title,.doc-subject{ break-after:avoid; }
-  p,li,tr,.doc-note,.doc-sign{ break-inside:avoid; }
+  li,tr,.doc-note,.doc-sign{ break-inside:avoid; }
 }
 @media screen and (max-width:820px){ body.doc-desk{ padding:12px; align-items:flex-start; overflow-x:auto; } }
 </style></head><body class="doc-desk"><article class="doc-page">
@@ -121,6 +121,21 @@ body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; fle
 <footer class="doc-foot"><div class="doc-foot__legal">L'Atelier By — Recrutement franchise · Ce document est émis par L'Atelier By.</div><div class="doc-foot__mark"></div></footer>
 </article></body></html>`
 
+/** Sauts de page de TOUT document imprimé (client, oct. 2026 : « attention vraiment aux
+ *  sauts de page ») — glissé en tête, une mise en page peut le contredire :
+ *  · la page de la mise en page (.doc-page) répète ses marges sur chaque feuille
+ *    (box-decoration-break) : avec @page{margin:0}, à partir de la 2e page le texte
+ *    s'imprimait au ras du papier, en haut comme en bas ;
+ *  · un titre ne reste jamais seul en bas de page, pas de ligne isolée en haut ou en bas
+ *    (orphelines / veuves), l'en-tête d'un tableau se répète sur chaque page. */
+const PRINT_PAGES = '<style id="doc-pages">@media print{'
+  + '.doc-page{box-decoration-break:clone;-webkit-box-decoration-break:clone}'
+  + 'p,li,td{orphans:3;widows:3}'
+  + 'h1,h2,h3,h4,h5,.doc-title,.doc-subject{break-after:avoid;page-break-after:avoid;break-inside:avoid}'
+  + 'p:has(+ul),p:has(+ol),p:has(+table){break-after:avoid;page-break-after:avoid}'
+  + 'thead{display:table-header-group}'
+  + '}</style>'
+
 /** URL absolue du logo (résout img/logo.png selon le contexte). */
 const logoUrl = (): string => {
   try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
@@ -131,6 +146,7 @@ const logoUrl = (): string => {
 export const applyLayout = (layout: string | null | undefined, content: string): string => {
   if (/^\s*(<!doctype|<html)/i.test(content)) return content
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
+  l = /<head(\s[^>]*)?>/i.test(l) ? l.replace(/<head(\s[^>]*)?>/i, (h) => h + PRINT_PAGES) : PRINT_PAGES + l
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
 }
 

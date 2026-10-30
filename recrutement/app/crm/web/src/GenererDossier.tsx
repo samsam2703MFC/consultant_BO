@@ -48,6 +48,18 @@ const plusUnMois = (d: Date) => {
 }
 const jour = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 
+/** Une annexe qui sert AUSSI seule — le contrat de franchise : annexe 7 du DIP et contrat
+ *  de l'étape « Signature » (client : « le contrat de franchise n'est pas dans les modèles »)
+ *  — a aussi sa propre ligne dans les listes de modèles : elle est reliée à une étape où son
+ *  modèle principal ne l'est pas. Même modèle, même texte. */
+export const aussiSeul = (t: DocTemplate, tous: DocTemplate[]): boolean => {
+  const p = t.annexeDe ? tous.find((x) => x.id === t.annexeDe) : undefined
+  if (!p) return false
+  const liens = (m: DocTemplate) => (m.stages?.length ? m.stages.map((l) => l.stageLabel) : (m.stageLabel ? [m.stageLabel] : []))
+  const chezLui = new Set(liens(p))
+  return liens(t).some((e) => !chezLui.has(e))
+}
+
 /** Annexes d'un modèle, actives, dans l'ordre de leur numéro. */
 export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
   tous.filter((x) => x.annexeDe === t.id && x.active !== false)

@@ -49,6 +49,13 @@ try {
         echo '  Reprise ' . $r['skey'] . ' : ' . $r['svalue'] . "\n";
     }
 } catch (Throwable $e) { /* réglages illisibles */ }
+// Mise en page des documents : celle du CRM (vide) ou une mise en page propre (sauts de page).
+try {
+    $l = (string) ($pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'doc_layout'")->fetchColumn() ?: '');
+    echo '  Mise en page des documents : ' . ($l === '' ? 'celle du CRM (par défaut)' : 'propre, ' . strlen($l) . ' car.'
+        . (str_contains($l, 'doc-page') ? ', classe doc-page' : ', SANS classe doc-page')
+        . (preg_match('/@page\s*\{[^}]*\}/', $l, $m) ? ', ' . preg_replace('/\s+/', ' ', $m[0]) : '')) . "\n";
+} catch (Throwable $e) { /* réglage illisible */ }
 try {
     $i = 0;
     foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) echo '  Étape ' . (++$i) . ' « ' . $s['name'] . " »\n";

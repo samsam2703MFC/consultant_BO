@@ -2221,14 +2221,37 @@ function doc_valeurs_ecrire(string $prospect, array $valeurs): int
  * corrections (marché belge, un mois, 2001, Résiliés, année 2023).
  * 4 : Annexe 9 « Programme de formation et compétences à acquérir » (modèle
  * créé là où il manque) ; le DIP la cite (liste des annexes, section 6).
+ * 5 : sauts de page (titres gardés avec la suite, orphelines/veuves, en-têtes de
+ * tableau répétés, longues lignes coupées) ; l'annexe 7 devient « Contrat de
+ * franchise », type Contrat (DIP_ANCIENS_NOMS).
  */
-const DIP_LIB_VERSION = 4;
+const DIP_LIB_VERSION = 5;
 const DIP_ANCIENS = [
-    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc'],
-    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8'],
+    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440'],
+    'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0'],
+    'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171'],
+    'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7'],
+    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920'],
+    'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21'],
+    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17'],
+    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439'],
+    'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274'],
+    'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104'],
 ];
+/** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
+const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)']];
+
+/** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
+function dip_type_de(array $m): int
+{
+    $cle = ($m['type'] ?? '') === 'contrat' ? 'contrat' : 'dip';
+    $st = db()->prepare('SELECT id FROM crm_doc_types WHERE type_key = ? LIMIT 1');
+    $st->execute([$cle]);
+    $id = (int) ($st->fetchColumn() ?: 0);
+    return $id ?: doc_type_save($cle === 'contrat' ? ['key' => 'contrat', 'label' => 'Contrat'] : ['key' => 'dip', 'label' => 'DIP (information précontractuelle)']);
+}
 
 /** Première étape dont le nom contient « signature » (production : « Signature du contract »). */
 function dip_etape_signature(): ?string
@@ -2268,7 +2291,7 @@ function dip_annexe_creer(array $m): string
     $q->execute([(int) $dip['id']]);
     foreach ($q->fetchAll() as $l) $liens[] = ['stageLabel' => (string) $l['stage_label'], 'required' => (bool) $l['required'], 'trigger' => (string) $l['trig']];
     $id = template_save(null, [
-        'typeId' => (int) $dip['type_id'], 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
+        'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
         'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
     ]);
     $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
@@ -2296,12 +2319,19 @@ function crm_dip_maj(): void
         $pdo = db();
         $bilan = [];
         foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) {
-            $st = $pdo->prepare('SELECT id, body FROM crm_doc_templates WHERE code = ? LIMIT 1');
+            $st = $pdo->prepare('SELECT id, body, name, type_id, description FROM crm_doc_templates WHERE code = ? LIMIT 1');
             $st->execute([$m['code']]);
             $t = $st->fetch();
             if (!$t) { $bilan[$m['code']] = dip_annexe_creer($m); continue; }
             $id = (int) $t['id'];
             if (!empty($m['etape2'])) dip_lier_signature($id);
+            // Nom et type : seulement s'ils sont encore ceux d'une version précédente.
+            if (in_array((string) $t['name'], DIP_ANCIENS_NOMS[$m['code']] ?? [], true)) {
+                $typeDip = dip_type_de([]);
+                $pdo->prepare('UPDATE crm_doc_templates SET name = ?, type_id = IF(type_id IS NULL OR type_id = ?, ?, type_id), description = IF(description IS NULL OR description = \'\', ?, description) WHERE id = ?')
+                    ->execute([$m['nom'], $typeDip, dip_type_de($m), $m['desc'] ?? '', $id]);
+                $bilan[$m['code'] . ' (nom)'] = $m['nom'];
+            }
             $h = sha1((string) $t['body']);
             if ($h === sha1($m['body'])) { $bilan[$m['code']] = 'à jour'; continue; }
             if (!in_array($h, DIP_ANCIENS[$m['code']] ?? [], true)) { $bilan[$m['code']] = 'retouché : non touché'; continue; }
@@ -2355,9 +2385,7 @@ function crm_dip_2026_10(): void
         $st->execute(['dip']);
         if ($st->fetchColumn()) { setting_put('dip_2026_10', '1'); setting_put('dip_2026_10_bilan', json_encode(['deja' => true])); return; }
         $modeles = require __DIR__ . '/lib/dip_2026_10.php';
-        $st = $pdo->prepare("SELECT id FROM crm_doc_types WHERE type_key = 'dip' LIMIT 1");
-        $st->execute();
-        $type = (int) ($st->fetchColumn() ?: 0) ?: doc_type_save(['key' => 'dip', 'label' => 'DIP (information précontractuelle)']);
+        $type = dip_type_de([]);
         // L'étape « DIP » (production : étape 7), à son nom.
         $etape = null;
         foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) {
@@ -2369,7 +2397,7 @@ function crm_dip_2026_10(): void
         $parent = 0;
         foreach ($modeles as $m) {
             $id = template_save(null, [
-                'typeId' => $type, 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
+                'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
                 'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
             ]);
             if ((int) $m['n'] === 0) { $parent = $id; }

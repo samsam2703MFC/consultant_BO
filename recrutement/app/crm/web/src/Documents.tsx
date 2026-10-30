@@ -7,7 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import GenererDossier, { annexesDe } from './GenererDossier'
+import GenererDossier, { annexesDe, aussiSeul } from './GenererDossier'
 import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
@@ -110,8 +110,10 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
   const [dossier, setDossier] = useState<DocTemplate | null>(null)
   // Chaque annexe sous son modèle, dans l'ordre de son numéro.
   const ordre = useMemo(() => {
+    // Une annexe qui sert aussi seule (le contrat de franchise) a en plus sa propre ligne.
     const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
-    return templates.filter((t) => !estAnnexe(t)).flatMap((t) => [t, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99))])
+    return templates.filter((t) => !estAnnexe(t) || aussiSeul(t, templates))
+      .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)).map((x) => ({ t: x, sous: true }))])
   }, [templates])
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -174,18 +176,18 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
       {sub === 'modeles' && (
         <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: 'none' }}>
           {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#AEAEB2', fontSize: '13.5px' }}>Aucun modèle.</div>}
-          {ordre.map((t, i) => {
-            const annexe = !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
+          {ordre.map(({ t, sous: annexe }, i) => {
             const nAnn = annexe ? 0 : annexesDe(t, templates).length
+            const parent = !annexe && t.annexeDe ? templates.find((p) => p.id === t.annexeDe) : undefined
             return (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 18px 8px 34px' : '13px 18px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', background: annexe ? '#FBFBFD' : '#fff' }}>
+              <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 18px 8px 34px' : '13px 18px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', background: annexe ? '#FBFBFD' : '#fff' }}>
                 {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F' }}>Annexe {t.annexeNo ?? '?'}</span>}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: annexe ? '13px' : '14.5px', fontWeight: annexe ? 500 : 600 }}>{t.name || '(sans nom)'}</div>
-                  {!annexe && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}</div>}
+                  {!annexe && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}{parent ? ` · aussi annexe ${t.annexeNo ?? '?'} du ${parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}` : ''}</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button onClick={() => (nAnn || annexe ? setDossier(t) : setGenerating(t))} title={nAnn ? `Le document et ses ${nAnn} annexes` : undefined}
+                  <button onClick={() => (nAnn || annexe || parent ? setDossier(t) : setGenerating(t))} title={nAnn ? `Le document et ses ${nAnn} annexes` : undefined}
                     style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>{nAnn ? `Générer + ${nAnn} annexes` : 'Générer'}</button>
                 </div>
               </div>

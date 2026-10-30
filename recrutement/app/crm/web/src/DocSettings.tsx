@@ -5,6 +5,7 @@ import {
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml, conditionsDe,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
+import { aussiSeul } from './GenererDossier'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
@@ -65,9 +66,10 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   useEffect(reload, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
-  const ordre = templates.filter((t) => !estAnnexe(t))
-    .flatMap((t) => [t, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99))])
-  const filtered = ordre.filter((t) => {
+  // Une annexe qui sert aussi seule (le contrat de franchise) a en plus sa propre ligne.
+  const ordre = templates.filter((t) => !estAnnexe(t) || aussiSeul(t, templates))
+    .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)).map((x) => ({ t: x, sous: true }))])
+  const filtered = ordre.filter(({ t }) => {
     const links = tplStageLinks(t)
     if (stageF && !links.some((l) => l.stageLabel === stageF)) return false
     const needle = q.trim().toLowerCase()
@@ -172,20 +174,21 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           <span style={{ width: 140, flex: '0 0 auto' }} />
         </div>
         {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#AEAEB2', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
-        {filtered.map((t, i) => {
+        {filtered.map(({ t, sous: annexe }, i) => {
           const links = tplStageLinks(t)
           const archived = t.active === false
           const nVars = bodyKeyCounts(t.body).length
-          const annexe = estAnnexe(t)
           const nAnn = annexe ? 0 : templates.filter((x) => x.annexeDe === t.id).length
+          const parent = !annexe && t.annexeDe ? templates.find((p) => p.id === t.annexeDe) : undefined
           const nPj = t.annexes?.length ?? 0
           return (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBFBFD' : '#fff' }}>
+            <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBFBFD' : '#fff' }}>
               {annexe && <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>Annexe {t.annexeNo ?? '?'}</span>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: annexe ? '13px' : '13.5px', fontWeight: annexe ? 500 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
                 <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
                   {t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}
+                  {parent && <span style={{ fontFamily: FONT }}> · aussi annexe {t.annexeNo ?? '?'} du {parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}</span>}
                   {nPj > 0 && ` · 📎 ${nPj}`}
                   {t.pieceExigee && nPj === 0 && <span style={{ color: '#8A6215', fontFamily: FONT, fontWeight: 600 }}> · ⚠ fichier à déposer</span>}
                   {t.jointEtude && <span style={{ fontFamily: FONT }}> · étude de l’emplacement jointe</span>}
