@@ -2219,10 +2219,12 @@ function doc_valeurs_ecrire(string $prospect, array $valeurs): int
  * (DIP_ANCIENS) — un texte retouché par le client n'est jamais écrasé.
  * 3 : termes partagés DIP ↔ contrat en variables, parties et dates du contrat,
  * corrections (marché belge, un mois, 2001, Résiliés, année 2023).
+ * 4 : Annexe 9 « Programme de formation et compétences à acquérir » (modèle
+ * créé là où il manque) ; le DIP la cite (liste des annexes, section 6).
  */
-const DIP_LIB_VERSION = 3;
+const DIP_LIB_VERSION = 4;
 const DIP_ANCIENS = [
-    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba'],
+    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc'],
     'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8'],
 ];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
@@ -2249,6 +2251,32 @@ function dip_lier_signature(int $tplId): void
     db()->prepare("INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?, ?, 1, 'manuel', ?)")->execute([$tplId, $etape, $pos]);
 }
 
+/**
+ * Une annexe ajoutée à la lib après la reprise (annexe 9) : créée sous le DIP,
+ * avec son type et ses étapes. Sans modèle « dip » (supprimé), rien.
+ */
+function dip_annexe_creer(array $m): string
+{
+    if ((int) $m['n'] === 0) return 'absent';
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id, type_id FROM crm_doc_templates WHERE code = ? LIMIT 1');
+    $st->execute(['dip']);
+    $dip = $st->fetch();
+    if (!$dip) return 'absent (pas de DIP)';
+    $liens = [];
+    $q = $pdo->prepare('SELECT stage_label, required, trig FROM crm_doc_template_stages WHERE template_id = ? ORDER BY position, id');
+    $q->execute([(int) $dip['id']]);
+    foreach ($q->fetchAll() as $l) $liens[] = ['stageLabel' => (string) $l['stage_label'], 'required' => (bool) $l['required'], 'trigger' => (string) $l['trig']];
+    $id = template_save(null, [
+        'typeId' => (int) $dip['type_id'], 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
+        'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
+    ]);
+    $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
+        ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+    if (!empty($m['etape2'])) dip_lier_signature($id);
+    return 'créé';
+}
+
 function crm_dip_maj(): void
 {
     static $vu = false;
@@ -2271,7 +2299,7 @@ function crm_dip_maj(): void
             $st = $pdo->prepare('SELECT id, body FROM crm_doc_templates WHERE code = ? LIMIT 1');
             $st->execute([$m['code']]);
             $t = $st->fetch();
-            if (!$t) { $bilan[$m['code']] = 'absent'; continue; }
+            if (!$t) { $bilan[$m['code']] = dip_annexe_creer($m); continue; }
             $id = (int) $t['id'];
             if (!empty($m['etape2'])) dip_lier_signature($id);
             $h = sha1((string) $t['body']);
@@ -2309,7 +2337,8 @@ function crm_dip_maj(): void
  * annexes un modèle à part (annexe_de / annexe_no), tous reliés à l'étape
  * « DIP » comme obligatoires. Textes : lib/dip_2026_10.php (aucune donnée de
  * candidat ; numérotation des articles du contrat rétablie). Jamais en
- * double : un modèle de code « dip » déjà là arrête tout. Les fichiers des
+ * double : un modèle de code « dip » déjà là arrête tout (une annexe ajoutée
+ * ensuite à la lib est créée par crm_dip_maj). Les fichiers des
  * annexes 2, 3 et 5 (certificats, état général du marché, bilans) restent à
  * déposer sur leur modèle ; l'annexe 4 joint l'étude complète de l'emplacement.
  */

@@ -1890,8 +1890,8 @@
   `jointEtude` : **clé absente = conservé** ; supprimer un modèle rend ses
   annexes autonomes.
 - **Reprise UNE fois** `crm_dip_2026_10()` (drapeau `dip_2026_10`, appelée par
-  `templates_all`, bilan `dip_2026_10_bilan`) : le DIP + ses 8 annexes, chacune
-  un modèle (codes `dip`, `dip-annexe-1`…`8`, type « DIP »), tous reliés à
+  `templates_all`, bilan `dip_2026_10_bilan`) : le DIP + ses 9 annexes, chacune
+  un modèle (codes `dip`, `dip-annexe-1`…`9`, type « DIP »), tous reliés à
   l'étape dont le nom contient « DIP » (production : 7 « DIP ») comme
   OBLIGATOIRES, déclencheur manuel. Textes : `app/crm/api/lib/dip_2026_10.php`
   (GÉNÉRÉ depuis l'export Word du Google Doc, aucune donnée de candidat ;
@@ -1949,10 +1949,23 @@
   (chiffres du DIP « Halle ») ; notes internes d'après la liste des annexes
   retirées. Renvois « article 0 » du contrat exemple : propres au fichier Word,
   le modèle du CRM porte 26.2.2 / 26.2.3.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (3) + `DIP_ANCIENS`
+- **Annexe 9 « Programme de formation et compétences à acquérir »** (client,
+  oct. 2026 : « rajouter une annexe avec la liste des formations et
+  compétences à acquérir ») : organisation (`formation_theorique` /
+  `formation_pratique`, les MÊMES variables que la section 6 du DIP et
+  l'art. 4.1.1 / 26.3.1 du contrat), validation par le formateur, le
+  consultant qualité et le Franchiseur (des RÔLES, jamais de noms), les 25
+  modules et leurs heures (184 h, « Suivi des compétences » du client) et
+  les 60 compétences C001-C060 en cinq blocs (« Tableau Compétences et
+  Évaluations ») ; trois descriptions recopiées par erreur dans la feuille
+  (pain et petite boulangerie, choux, gâteaux d'anniversaire) ont été
+  remplacées par une phrase neutre. Le DIP la cite dans la liste des annexes
+  et en section 6. Base existante : créée par `crm_dip_maj` (version 4,
+  `dip_annexe_creer` : sous le DIP, ses étapes et son type).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (4) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
-  texte est encore une version connue, remplace la liste des variables en
+  texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
   gardant une valeur par défaut posée par le client (sauf les anciens défauts
   de la lib, `DIP_ANCIENS_DEFAUTS`), relie le contrat à « Signature » ; bilan
   `dip_maj_bilan`. Changer la lib = augmenter la version ET ajouter les
@@ -1966,9 +1979,9 @@
   document par modèle (DIP puis annexes, dans l'ordre) à l'étape : l'e-mail de
   l'étape les joint tous, avec les fichiers de chaque annexe et l'étude après
   l'annexe 4. Entrées : fiche → Documents (une annexe n'a pas de ligne à part :
-  « + 8 annexes, générées avec » ; un modèle dont une variable est à saisir
+  « + 9 annexes, générées avec » ; un modèle dont une variable est à saisir
   ouvre aussi cette fenêtre au lieu d'échouer) et Documents → Modèles
-  (« Générer + 8 annexes »). « ✍ À signer » envoie le DIP seul à DocuSign.
+  (« Générer + 9 annexes »). « ✍ À signer » envoie le DIP seul à DocuSign.
 - Paramètres → Documents & mise en page : chaque annexe sous son modèle
   (colonne « Annexe N » de 64 px, « ⚠ fichier à déposer »), et dans l'éditeur
   « 4 · Annexe et pièces jointes » : Annexe de · N° · Exige une pièce jointe ·
