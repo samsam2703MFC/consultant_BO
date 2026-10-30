@@ -1907,9 +1907,22 @@
   registre, `candidate.phone`), `zone`, `date`, `droit_entree` (défaut
   15.000 € HT), `com_lancement` (SANS défaut : le DIP disait 2.000 €, le
   contrat 6.000 €), `garantie_bancaire` (défaut 40.000 €), `associe`,
-  `droit_entree_cession`, `territoire` (défaut = la phrase de l'annexe 1). Les
-  blancs « [-] » des conditions particulières du contrat (art. 20 à 25)
-  restent : ils se remplissent à la signature.
+  `droit_entree_cession`, `territoire` (défaut = la phrase de l'annexe 1),
+  `date_signature_dip` (facultative, « [-] » par défaut). Les blancs « [-] »
+  des conditions particulières du contrat (art. 20 à 25) restent : ils se
+  remplissent à la signature.
+- **Cohérence avec le contrat exemple du client** (« Contrat_Franchise_Exemple »,
+  déc. 2025 — le même texte que l'annexe 7, conditions particulières remplies) :
+  la date de signature du DIP écrite en dur (« 25 septembre 2025 », art. II.2.2)
+  et le blanc de l'art. 28 deviennent `{{date_signature_dip}}` ; l'annexe « ZONE
+  DE CHALANDISE » du contrat reprend `{{territoire}}`, la variable de l'annexe 1
+  du DIP. Base déjà reprise : `crm_dip_contrat_2026_10()` (drapeau
+  `dip_contrat_2026_10`, bilan `dip_contrat_2026_10_bilan`), seulement si le
+  contrat est encore exactement celui de la reprise (`DIP_A7_V1_SHA1`). Restent
+  à trancher par le client (montants et durées qui diffèrent entre le DIP, le
+  contrat type et l'exemple) : communication de lancement, garantie bancaire,
+  jours de formation pratique, redevances (5 % au DIP), communication
+  numérique.
 - **Générer** = `GenererDossier.tsx` : UN formulaire pour le modèle et toutes
   ses annexes (variables fusionnées par clé, obligatoire dès qu'un document
   l'exige), aperçu par document (onglets DIP · Annexe 1…), état de chaque

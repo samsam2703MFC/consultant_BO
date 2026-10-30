@@ -785,7 +785,7 @@ DIPHTML,
         'code' => 'dip-annexe-7',
         'n' => 7,
         'nom' => 'DIP · Annexe 7 — Projet de contrat de franchise',
-        'vars' => [['key' => 'civilite', 'label' => 'Civilité (Madame / Monsieur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'associe', 'label' => 'Associé (civilité, prénom et nom)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'droit_entree', 'label' => 'Droit d\'entrée (redevance initiale, en toutes lettres)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'com_lancement', 'label' => 'Communication de lancement (montant HT, art. 26.4.1)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire (montant, art. 8.3.4 / 27)', 'source' => 'manual', 'required' => true, 'defaultValue' => '40.000 € (quarante mille euros)'], ['key' => 'droit_entree_cession', 'label' => 'Droit d\'entrée en cas de cession (art. 26.1.2)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)']],
+        'vars' => [['key' => 'civilite', 'label' => 'Civilité (Madame / Monsieur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'associe', 'label' => 'Associé (civilité, prénom et nom)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'droit_entree', 'label' => 'Droit d\'entrée (redevance initiale, en toutes lettres)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'com_lancement', 'label' => 'Communication de lancement (montant HT, art. 26.4.1)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire (montant, art. 8.3.4 / 27)', 'source' => 'manual', 'required' => true, 'defaultValue' => '40.000 € (quarante mille euros)'], ['key' => 'droit_entree_cession', 'label' => 'Droit d\'entrée en cas de cession (art. 26.1.2)', 'source' => 'manual', 'required' => true, 'defaultValue' => '15.000 € HT (quinze mille euros hors taxes)'], ['key' => 'date_signature_dip', 'label' => 'Date de signature du DIP (art. II.2.2 et 28)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'territoire', 'label' => 'Territoire concédé', 'source' => 'manual', 'required' => true, 'defaultValue' => 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat']],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left}</style>
 <div class="dip">
@@ -828,7 +828,7 @@ DIPHTML,
 <p>Le délai dont ils ont bénéficié entre la date de remise du DIP et celle de signature du Contrat a été largement suffisant pour qu’ils puissent non seulement prendre connaissance des informations contenues dans celui-ci, les analyser avec l’aide de leurs conseils, mais aussi en rechercher d’autres et poser au Franchiseur toute question utile.</p>
 <p>Ils ont ainsi eu le temps nécessaire pour réfléchir et se faire conseiller, en particulier sur le sérieux du Franchiseur comme sur les caractéristiques de la Marque.</p>
 <h4>II.2.2. Signature du DIP</h4>
-<p>Le Franchisé reconnaît avoir signé le DIP en date du 25 septembre 2025 :</p>
+<p>Le Franchisé reconnaît avoir signé le DIP en date du {{ date_signature_dip }}</p>
 <h4>II.2.3. Obligation de se renseigner</h4>
 <p>Le Franchisé et l’Associé déclarent être des professionnels, immatriculés ou en cours d’immatriculation à la Banque Carrefour des Entreprises. A ce titre, le devoir de se renseigner et de mettre à profit la phase précontractuelle pour rechercher et obtenir toutes informations utiles à l’expression de leur consentement plein, entier et éclairé aux présentes s’impose à eux.</p>
 <p>En pratique, le Franchisé et l’Associé confirment que pendant la période précontractuelle, cette possibilité leur a été ouverte sans restriction, qu’ils aient choisi ou non de l’exercer pleinement ou ponctuellement.</p>
@@ -1572,9 +1572,11 @@ DIPHTML,
 <h3>27 GARANTIE BANCAIRE</h3>
 <p>Le montant de la garantie bancaire définie à l’article 8.3.4 du Contrat est de {{ garantie_bancaire }}.</p>
 <h3>28 SIGNATURE ELECTRONIQUE DU DIP</h3>
-<p>Le Franchisé reconnaît avoir reçu et signé personnellement le DIP le : [-].</p>
+<p>Le Franchisé reconnaît avoir reçu et signé personnellement le DIP le : {{ date_signature_dip }}.</p>
 <p>Fait en un exemplaire original</p>
 <p><strong>Le Franchiseur Le Franchisé L’Associé</strong></p>
+<h2>ANNEXE ZONE DE CHALANDISE</h2>
+<p>{{ territoire }}</p>
 </div>
 DIPHTML,
     ],

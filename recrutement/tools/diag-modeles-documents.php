@@ -45,6 +45,11 @@ try {
 } catch (Throwable $e) { echo '  crm_doc_templates illisible : ' . $e->getMessage() . "\n"; }
 
 try {
+    foreach ($pdo->query("SELECT skey, svalue FROM crm_settings WHERE skey IN ('dip_2026_10', 'dip_2026_10_bilan', 'dip_contrat_2026_10', 'dip_contrat_2026_10_bilan')") as $r) {
+        echo '  Reprise ' . $r['skey'] . ' : ' . $r['svalue'] . "\n";
+    }
+} catch (Throwable $e) { /* réglages illisibles */ }
+try {
     $i = 0;
     foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) echo '  Étape ' . (++$i) . ' « ' . $s['name'] . " »\n";
 } catch (Throwable $e) { echo '  crm_stages illisible : ' . $e->getMessage() . "\n"; }

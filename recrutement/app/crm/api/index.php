@@ -2038,6 +2038,7 @@ function templates_all(): array
     ensure_template_files_table();
     ensure_doc_templates_v2();
     crm_dip_2026_10();
+    crm_dip_contrat_2026_10();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
@@ -2155,6 +2156,55 @@ function template_joint_etude(int $tplId): bool
         $st->execute([$tplId]);
         return (int) ($st->fetchColumn() ?: 0) === 1;
     } catch (Throwable $e) { return false; }
+}
+
+/** Empreinte du projet de contrat (annexe 7) tel que la PREMIÈRE reprise l'a posé. */
+const DIP_A7_V1_SHA1 = '6a1ec5847453f08e694da05d1a46277aaab31983';
+
+/**
+ * Correctif UNE fois, d'après le contrat exemple du client (déc. 2025) : dans
+ * le projet de contrat (annexe 7), la date de signature du DIP écrite en dur
+ * (« 25 septembre 2025 », art. II.2.2) et le blanc de l'art. 28 deviennent
+ * {{date_signature_dip}}, et l'annexe « Zone de chalandise » reprend
+ * {{territoire}} — la variable de l'annexe 1 du DIP. Seulement si le texte
+ * est encore EXACTEMENT celui de la première reprise ; sinon rien (dit au bilan).
+ */
+function crm_dip_contrat_2026_10(): void
+{
+    static $vu = false;
+    if ($vu) return;
+    $vu = true;
+    try {
+        if (setting('dip_contrat_2026_10') === '1') return;
+        if (setting('dip_2026_10') !== '1') return;   // la reprise posera directement la bonne version
+        $pdo = db();
+        $st = $pdo->prepare('SELECT id, body FROM crm_doc_templates WHERE code = ? LIMIT 1');
+        $st->execute(['dip-annexe-7']);
+        $t = $st->fetch();
+        $neuf = null;
+        foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) if ($m['code'] === 'dip-annexe-7') $neuf = $m;
+        $bilan = 'contrat absent';
+        if ($t && $neuf) {
+            $h = sha1((string) $t['body']);
+            if ($h === sha1($neuf['body'])) $bilan = 'déjà à jour';
+            elseif ($h !== DIP_A7_V1_SHA1) $bilan = 'texte retouché depuis la reprise : non touché';
+            else {
+                $id = (int) $t['id'];
+                $pdo->prepare('UPDATE crm_doc_templates SET body = ? WHERE id = ?')->execute([$neuf['body'], $id]);
+                $have = $pdo->prepare('SELECT COUNT(*) FROM crm_doc_variables WHERE template_id = ? AND var_key = ?');
+                $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_doc_variables WHERE template_id = ' . $id)->fetchColumn();
+                $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
+                foreach ($neuf['vars'] as $v) {
+                    $have->execute([$id, $v['key']]);
+                    if ((int) $have->fetchColumn() > 0) continue;
+                    $ins->execute([$id, $v['key'], $v['label'], $v['source'], !empty($v['required']) ? 1 : 0, $pos++, ($v['defaultValue'] ?? '') !== '' ? $v['defaultValue'] : null]);
+                }
+                $bilan = 'mis à jour';
+            }
+        }
+        setting_put('dip_contrat_2026_10', '1');
+        setting_put('dip_contrat_2026_10_bilan', $bilan);
+    } catch (Throwable $e) { error_log('dip_contrat_2026_10: ' . $e->getMessage()); }
 }
 
 /**
