@@ -32,6 +32,7 @@ import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
+import GenererDossier, { annexesDe } from './GenererDossier'
 import Appointments from './Appointments'
 import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
@@ -519,6 +520,9 @@ export default function App() {
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
   const [templates, setTemplates] = useState<DocTemplate[]>([])
   const [genBusy, setGenBusy] = useState(false)
+  // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
+  // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
+  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean } | null>(null)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
@@ -1816,7 +1820,7 @@ export default function App() {
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
   const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean, manual?: Record<string, string>) => {
     if (genBusy) return
-    const ctx = { name: c.name, zone: c.zone, email: c.email, portal: c.portal }
+    const ctx = { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal }
     const allVars = effectiveVars(tpl.body, tpl.variables)
     const values = resolveDocValues(allVars, ctx, stageName, user?.name ?? '')
     for (const [k, v] of Object.entries(manual ?? {})) if (!(values[k] ?? '').trim()) values[k] = v
@@ -1849,7 +1853,7 @@ export default function App() {
     for (const t of aFaire) {
       if (deja.has(t.id)) continue
       const allVars = effectiveVars(t.body, t.variables)
-      const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, portal: c.portal }, stageName, user?.name ?? '')
+      const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal }, stageName, user?.name ?? '')
       if (missingRequired(allVars, values).length) continue
       await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(t.body, values), values))) })
     }
@@ -2985,11 +2989,17 @@ export default function App() {
                  convention est quotidien, ça n'a pas à vivre dans un autre écran. */
               modeles={wst ? templates
                 .filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === wst.name))
-                .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape') }))
+                // Une annexe (du DIP…) se génère avec son modèle : pas de ligne à part.
+                .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false)))
+                .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
               onGenerer={(id, signer) => {
                 const t = templates.find((x) => x.id === id)
-                if (t && wst) void genStageDoc(w, wst.name, t, signer)
+                if (!t || !wst) return
+                const vars = effectiveVars(t.body, t.variables)
+                const vals = resolveDocValues(vars, { name: w.name, zone: w.zone, email: w.email, phone: w.phone, portal: w.portal }, wst.name, user?.name ?? '')
+                if (annexesDe(t, templates).length || missingRequired(vars, vals).length) setGenDossier({ tplId: t.id, cand: w.name, etape: wst.name, signer })
+                else void genStageDoc(w, wst.name, t, signer)
               }}
               rappel={(() => {
                 const r = prochainRappel.get(w.name)
@@ -4284,6 +4294,29 @@ export default function App() {
           renvoi={{ tous: s.candidates.filter((c) => !c.closed && !c.autoArchived), lieuDe, lieu: renvoiE1, raison: raisonRenvoiE1 }}
           onTermine={(res) => apresPremierMail(res, true)} />
       )}
+      {genDossier && (() => {
+        const t = templates.find((x) => x.id === genDossier.tplId)
+        const c = s.candidates.find((x) => x.name === genDossier.cand)
+        if (!t || !c) return null
+        return (
+          <GenererDossier modele={t} tous={templates} candidats={[]} fixe={c} etapes={s.stages.map((st) => st.name)} etape={genDossier.etape}
+            user={user?.name ?? ''} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
+            signer={genDossier.signer}
+            // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
+            etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), ok: !!o.marketFull } : null }}
+            onClose={() => setGenDossier(null)}
+            onDone={async (ids) => {
+              const signer = genDossier.signer
+              setGenDossier(null)
+              marquerActivite(c.name)
+              const n = ids.length
+              if (!signer) { showFlash(true, `« ${t.name} »${n > 1 ? ` et ${n - 1} annexe${n > 2 ? 's' : ''}` : ''} générés pour ${c.name} (onglet Documents).`); return }
+              if (!c.email) { showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
+              const r = await sendToDocuSign({ documentId: ids[0], signerEmail: c.email, signerName: c.name, prospect: c.name, subject: fixe('sign.objet', c.lang, { doc: `${t.name} — ${c.name}` }) })
+              showFlash(r.ok, r.ok ? `« ${t.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)
+            }} />
+        )
+      })()}
 
       {/* PRINT DOSSIER */}
       <div className="crm-print" style={{ fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F' }}>

@@ -1871,6 +1871,66 @@
 - Relances internes J+1 (accompagnant) et J+3 (responsable), idempotentes.
   **Aucun envoi au candidat, à aucun moment.**
 
+## DIP (document d'information précontractuelle) et ses annexes
+
+- Client, oct. 2026 : « créer un nouveau modèle de document : le DIP, très
+  important — repérer les variables », puis « retirer les annexes du DIP et
+  les créer dans le CRM comme annexes requises du DIP ». Source : le Google Doc
+  « DIP - GBXATL - V2.0 », avec les corrections de langue de « DIP_HALLE »
+  (« Le Candidat », « réglementation », accents des titres, « trois dernières
+  années ») ; les chiffres du réseau restent ceux de la V2.0 (plus récents).
+- **Annexes d'un modèle** : `crm_doc_templates.annexe_de` (id du modèle
+  principal) + `annexe_no` ; `piece_exigee` (l'annexe n'existe que par ses
+  fichiers joints : certificats, bilans…) ; `joint_etude` (le document part
+  avec l'étude de marché COMPLÈTE de l'emplacement rattaché au candidat,
+  `opp_id` → `market_full_file`, clé `etude:<opp>` — `etude_emplacement_piece`,
+  lue par `stage_document_attachments`, `single_document_attachment` et
+  `piece_par_cle`). Un seul niveau (l'annexe d'une annexe est refusée,
+  `template_annexe_save`) ; aller-retour `annexeDe`/`annexeNo`/`pieceExigee`/
+  `jointEtude` : **clé absente = conservé** ; supprimer un modèle rend ses
+  annexes autonomes.
+- **Reprise UNE fois** `crm_dip_2026_10()` (drapeau `dip_2026_10`, appelée par
+  `templates_all`, bilan `dip_2026_10_bilan`) : le DIP + ses 8 annexes, chacune
+  un modèle (codes `dip`, `dip-annexe-1`…`8`, type « DIP »), tous reliés à
+  l'étape dont le nom contient « DIP » (production : 7 « DIP ») comme
+  OBLIGATOIRES, déclencheur manuel. Textes : `app/crm/api/lib/dip_2026_10.php`
+  (GÉNÉRÉ depuis l'export Word du Google Doc, aucune donnée de candidat ;
+  ensuite les textes vivent dans Paramètres → Documents). Un modèle de code
+  `dip` déjà là arrête tout. La **numérotation des articles du contrat**
+  (annexe 7 : 1 à 28, 26.1.2…) avait disparu du Google Doc (numérotation
+  automatique perdue) : elle est RÉTABLIE d'après la mise en forme (gras +
+  petites capitales = article, gras = x.y, souligné = x.y.z) et vérifiée
+  contre chaque renvoi du texte (3.2.6, 4.4.1, 8.3.4, 12.1.2, 26.4.1…).
+- **Variables** (une clé = une valeur pour TOUS les documents du dossier : le
+  DIP et le contrat ne peuvent plus se contredire) : `civilite`, `nom`,
+  `naissance`, `adresse_domicile`, `email`, `telephone` (nouvelle clé du
+  registre, `candidate.phone`), `zone`, `date`, `droit_entree` (défaut
+  15.000 € HT), `com_lancement` (SANS défaut : le DIP disait 2.000 €, le
+  contrat 6.000 €), `garantie_bancaire` (défaut 40.000 €), `associe`,
+  `droit_entree_cession`, `territoire` (défaut = la phrase de l'annexe 1). Les
+  blancs « [-] » des conditions particulières du contrat (art. 20 à 25)
+  restent : ils se remplissent à la signature.
+- **Générer** = `GenererDossier.tsx` : UN formulaire pour le modèle et toutes
+  ses annexes (variables fusionnées par clé, obligatoire dès qu'un document
+  l'exige), aperçu par document (onglets DIP · Annexe 1…), état de chaque
+  annexe en colonne fixe (✓ texte · 📎 N pièces · ⚠ fichier à déposer ·
+  📎 étude jointe / ⚠ pas d'étude / ⚠ sans emplacement), « Déjà généré le … »,
+  « 🖨 PDF » = le dossier entier en un PDF (sans les fichiers joints). Crée un
+  document par modèle (DIP puis annexes, dans l'ordre) à l'étape : l'e-mail de
+  l'étape les joint tous, avec les fichiers de chaque annexe et l'étude après
+  l'annexe 4. Entrées : fiche → Documents (une annexe n'a pas de ligne à part :
+  « + 8 annexes, générées avec » ; un modèle dont une variable est à saisir
+  ouvre aussi cette fenêtre au lieu d'échouer) et Documents → Modèles
+  (« Générer + 8 annexes »). « ✍ À signer » envoie le DIP seul à DocuSign.
+- Paramètres → Documents & mise en page : chaque annexe sous son modèle
+  (colonne « Annexe N » de 64 px, « ⚠ fichier à déposer »), et dans l'éditeur
+  « 4 · Annexe et pièces jointes » : Annexe de · N° · Exige une pièce jointe ·
+  Joint l'étude de marché, la liste des annexes d'un modèle principal, et les
+  **pièces jointes du modèle** (`crm_template_files`, ＋ Joindre · 👁 Voir ·
+  ✕) — plus aucun écran ne permettait d'en déposer depuis le retrait de
+  l'ancien tiroir. À DÉPOSER par le client : certificats de marque (annexe
+  2), état général du marché (3), bilans Asima (5).
+
 ## Dossier d'implantation (bouton « Enregistrer en PDF »)
 
 - Un bouton **« Dossier complet »** sur l'écran Implantations ouvre le document

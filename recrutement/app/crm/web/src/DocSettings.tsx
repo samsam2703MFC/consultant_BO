@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings } from './api'
+import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemplateFile, deleteTemplateFile, listTemplateFiles, urlPiece, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings, type TemplateFile } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
@@ -62,7 +62,10 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   const reload = () => { void listTemplates().then(setTemplates); onChanged?.() }
   useEffect(reload, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const filtered = templates.filter((t) => {
+  const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
+  const ordre = templates.filter((t) => !estAnnexe(t))
+    .flatMap((t) => [t, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99))])
+  const filtered = ordre.filter((t) => {
     const links = tplStageLinks(t)
     if (stageF && !links.some((l) => l.stageLabel === stageF)) return false
     const needle = q.trim().toLowerCase()
@@ -107,7 +110,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   if (editing) {
     return (
       <TemplateEditorV2
-        value={editing} stageNames={stageNames} candidates={candidates} user={user} layout={layout}
+        value={editing} stageNames={stageNames} candidates={candidates} user={user} layout={layout} tous={templates}
         onClose={() => setEditing(null)}
         onSaved={() => { setEditing(null); reload() }}
       />
@@ -171,11 +174,20 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           const links = tplStageLinks(t)
           const archived = t.active === false
           const nVars = bodyKeyCounts(t.body).length
+          const annexe = estAnnexe(t)
+          const nAnn = annexe ? 0 : templates.filter((x) => x.annexeDe === t.id).length
+          const nPj = t.annexes?.length ?? 0
           return (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1 }}>
+            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBFBFD' : '#fff' }}>
+              {annexe && <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>Annexe {t.annexeNo ?? '?'}</span>}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13.5px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
-                <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>{t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}</div>
+                <div style={{ fontSize: annexe ? '13px' : '13.5px', fontWeight: annexe ? 500 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
+                <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
+                  {t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}
+                  {nPj > 0 && ` · 📎 ${nPj}`}
+                  {t.pieceExigee && nPj === 0 && <span style={{ color: '#8A6215', fontFamily: FONT, fontWeight: 600 }}> · ⚠ fichier à déposer</span>}
+                  {t.jointEtude && <span style={{ fontFamily: FONT }}> · étude de l’emplacement jointe</span>}
+                </div>
               </div>
               <div style={{ width: 250, flex: '0 0 auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 {links.length === 0 && <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>aucune</span>}
@@ -206,8 +218,10 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
 }
 
 /* =================== Écran 2 — édition d'un modèle =================== */
-function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose, onSaved }: {
+function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, onClose, onSaved }: {
   value: Partial<DocTemplate>; stageNames: string[]; candidates: ProspectLite[]; user: string; layout: string
+  /** Tous les modèles : pour « Annexe de » et la liste des annexes d'un modèle. */
+  tous: DocTemplate[]
   onClose: () => void; onSaved: () => void
 }) {
   const [t, setT] = useState<Partial<DocTemplate>>({ variables: [], stages: [], format: 'pdf', active: true, ...value })
@@ -266,6 +280,8 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
       name: t.name, code: (t.code ?? '').trim() || slugify(t.name ?? ''), description: t.description ?? '',
       format: t.format ?? 'pdf', active: t.active ?? true, typeId: t.typeId ?? null,
       body, stages: links, variables: declared,
+      annexeDe: t.annexeDe ?? null, annexeNo: t.annexeDe ? (t.annexeNo ?? 1) : null,
+      pieceExigee: !!t.pieceExigee, jointEtude: !!t.jointEtude,
     })
     setBusy(false)
     if (id == null) { window.alert('Échec de l’enregistrement du modèle.'); return }
@@ -411,9 +427,99 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, onClose
         </div>
       </div>
 
+      <AnnexesModele t={t} set={set} tous={tous} />
+
       {preview && (
         <PreviewModal template={{ ...(t as DocTemplate), body }} candidates={candidates} stageNames={stageNames} user={user} layout={layout} onClose={() => setPreview(false)} />
       )}
+    </div>
+  )
+}
+
+/* =================== 4 · Annexe d'un autre modèle, pièces jointes =================== */
+/** Un modèle peut être l'annexe n° N d'un autre (le DIP et ses huit annexes) :
+ *  il se génère avec lui, dans la même fenêtre. Ses pièces jointes (PDF…)
+ *  partent avec chaque document généré depuis ce modèle. */
+function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Partial<DocTemplate>) => void; tous: DocTemplate[] }) {
+  const [files, setFiles] = useState<TemplateFile[]>(t.annexes ?? [])
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (t.id) void listTemplateFiles(t.id).then(setFiles) }, [t.id])
+  const parents = tous.filter((x) => x.id !== t.id && !x.annexeDe)
+  const sesAnnexes = t.id ? tous.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)) : []
+  const seclbl: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600, margin: '0 0 10px' }
+  const deposer = async (f: File) => {
+    if (!t.id) return
+    setBusy(true); setMsg('')
+    const r = await uploadTemplateFile(t.id, f, f.name)
+    setBusy(false)
+    if (r.id == null) { setMsg(r.error || 'Échec du dépôt.'); return }
+    setFiles(await listTemplateFiles(t.id))
+  }
+  const retirer = async (f: TemplateFile) => {
+    if (!window.confirm(`Retirer « ${f.name} » des pièces jointes de ce modèle ?`)) return
+    if (await deleteTemplateFile(f.id) && t.id) setFiles(await listTemplateFiles(t.id))
+  }
+  return (
+    <div style={{ ...card, padding: '16px 20px', marginTop: 16 }}>
+      <p style={seclbl}>4 · Annexe et pièces jointes</p>
+      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ minWidth: 260, flex: '1 1 260px' }}>
+          <label style={label} title="Une annexe se génère avec son modèle, dans la même fenêtre, avec les mêmes valeurs">Annexe de</label>
+          <select style={{ ...input, appearance: 'auto' }} value={t.annexeDe ?? ''} disabled={sesAnnexes.length > 0}
+            onChange={(e) => { const v = e.target.value ? parseInt(e.target.value, 10) : null; set({ annexeDe: v, annexeNo: v ? (t.annexeNo ?? 1) : null }) }}>
+            <option value="">— modèle autonome —</option>
+            {parents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        {t.annexeDe && (
+          <div style={{ width: 90 }}><label style={label}>N°</label>
+            <input type="number" min={1} max={99} style={input} value={t.annexeNo ?? 1} onChange={(e) => set({ annexeNo: Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)) })} /></div>
+        )}
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Sans fichier joint, la génération le signale">
+          <input type="checkbox" checked={!!t.pieceExigee} onChange={(e) => set({ pieceExigee: e.target.checked })} /> Exige une pièce jointe
+        </label>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Le document part avec l'étude de marché complète de l'emplacement rattaché au candidat (Emplacements → le lieu)">
+          <input type="checkbox" checked={!!t.jointEtude} onChange={(e) => set({ jointEtude: e.target.checked })} /> Joint l’étude de marché de l’emplacement
+        </label>
+      </div>
+      {sesAnnexes.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <label style={label}>Ses annexes</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {sesAnnexes.map((a) => (
+              <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px' }}>
+                <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>Annexe {a.annexeNo ?? '?'}</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
+                <span style={{ width: 150, flex: '0 0 auto', fontSize: '11.5px', color: a.pieceExigee && !(a.annexes?.length) ? '#8A6215' : '#86868B', fontWeight: a.pieceExigee && !(a.annexes?.length) ? 600 : 400 }}>
+                  {a.jointEtude ? 'étude de l’emplacement' : (a.annexes?.length ? `📎 ${a.annexes.length} pièce${a.annexes.length > 1 ? 's' : ''}` : (a.pieceExigee ? '⚠ fichier à déposer' : 'texte'))}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <div style={{ marginTop: 14 }}>
+        <label style={label} title="Elles partent avec chaque document généré depuis ce modèle (e-mail d'étape)">Pièces jointes du modèle</label>
+        {!t.id && <div style={{ fontSize: '12px', color: '#86868B' }}>Enregistrez le modèle pour y joindre des fichiers.</div>}
+        {t.id && (
+          <>
+            {files.map((f) => (
+              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(60,60,67,.12)', fontSize: '12.5px' }}>
+                <span>📄</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
+                <a href={urlPiece('tf:' + f.id)} target="_blank" rel="noreferrer" style={{ ...mini, textDecoration: 'none', width: 64, textAlign: 'center', flex: '0 0 auto', whiteSpace: 'nowrap', boxSizing: 'border-box' }}>👁 Voir</a>
+                <button onClick={() => retirer(f)} title="Retirer" style={{ ...mini, color: ACCENT, flex: '0 0 auto' }}>✕</button>
+              </div>
+            ))}
+            <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" style={{ display: 'none' }}
+              onChange={(e) => { const f = e.target.files?.[0]; if (fileRef.current) fileRef.current.value = ''; if (f) void deposer(f) }} />
+            <button onClick={() => fileRef.current?.click()} disabled={busy} style={{ ...mini, marginTop: 8, padding: '5px 12px' }}>{busy ? 'Dépôt…' : '＋ Joindre un fichier'}</button>
+            {msg && <span style={{ fontSize: '12px', color: ACCENT, marginLeft: 10 }}>{msg}</span>}
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -480,7 +586,7 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
     if (cand) {
       // Candidat réel : rendu FIDÈLE au document final — une variable sans
       // valeur reste vide (pas de « guillemets d'exemple » dans le PDF).
-      values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, portal: cand.portal }, stageNames[cand.stageIdx] ?? stageName, user)
+      values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, phone: cand.phone, portal: cand.portal }, stageNames[cand.stageIdx] ?? stageName, user)
       return applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values)))
     }
     // Mode « valeurs d'exemple » : chaque variable montre son libellé entre « » —

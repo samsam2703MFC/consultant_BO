@@ -7,6 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
+import GenererDossier, { annexesDe } from './GenererDossier'
 import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 
 const ACCENT = '#8D1D2C'
@@ -14,7 +15,7 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; portal?: PortalProfile | null }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; oppId?: number | null; portal?: PortalProfile | null }
 
 /** Sources de variables + clé suggérée pour l'insertion assistée. */
 const SOURCES: { value: string; label: string; key?: string }[] = [
@@ -22,6 +23,7 @@ const SOURCES: { value: string; label: string; key?: string }[] = [
   { value: 'candidate.name', label: 'Prospect — nom complet', key: 'nom' },
   { value: 'candidate.firstName', label: 'Prospect — prénom', key: 'prenom' },
   { value: 'candidate.email', label: 'Prospect — e-mail', key: 'email' },
+  { value: 'candidate.phone', label: 'Prospect — téléphone', key: 'telephone' },
   { value: 'candidate.zone', label: 'Prospect — emplacement / zone', key: 'zone' },
   { value: 'candidate.stage', label: 'Étape courante', key: 'etape' },
   { value: 'candidate.age', label: 'Profil — âge', key: 'age' },
@@ -104,6 +106,13 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
   const [filter, setFilter] = useState<{ typeId: number | null; status: string; prospect: string }>({ typeId: null, status: '', prospect: '' })
 
   const [generating, setGenerating] = useState<DocTemplate | null>(null)
+  // Un modèle qui a des annexes (le DIP) se génère avec elles, dans sa fenêtre.
+  const [dossier, setDossier] = useState<DocTemplate | null>(null)
+  // Chaque annexe sous son modèle, dans l'ordre de son numéro.
+  const ordre = useMemo(() => {
+    const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
+    return templates.filter((t) => !estAnnexe(t)).flatMap((t) => [t, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99))])
+  }, [templates])
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
   const [modHelp, setModHelp] = useState(false)
@@ -165,17 +174,23 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
       {sub === 'modeles' && (
         <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, overflow: 'hidden', boxShadow: 'none' }}>
           {templates.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#AEAEB2', fontSize: '13.5px' }}>Aucun modèle.</div>}
-          {templates.map((t, i) => (
-            <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none' }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '14.5px', fontWeight: 600 }}>{t.name || '(sans nom)'}</div>
-                <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}</div>
+          {ordre.map((t, i) => {
+            const annexe = !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
+            const nAnn = annexe ? 0 : annexesDe(t, templates).length
+            return (
+              <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 18px 8px 34px' : '13px 18px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', background: annexe ? '#FBFBFD' : '#fff' }}>
+                {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F' }}>Annexe {t.annexeNo ?? '?'}</span>}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: annexe ? '13px' : '14.5px', fontWeight: annexe ? 500 : 600 }}>{t.name || '(sans nom)'}</div>
+                  {!annexe && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}</div>}
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button onClick={() => (nAnn ? setDossier(t) : setGenerating(t))} title={nAnn ? `Le document et ses ${nAnn} annexes` : undefined}
+                    style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>{nAnn ? `Générer + ${nAnn} annexes` : 'Générer'}</button>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button onClick={() => setGenerating(t)} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>Générer</button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -213,6 +228,12 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
         </>
       )}
 
+      {dossier && (
+        <GenererDossier modele={dossier} tous={templates} candidats={candidates} etapes={stages.map((st) => st.name)}
+          etape={dossier.stages?.[0]?.stageLabel} user={user} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
+          onClose={() => setDossier(null)}
+          onDone={() => { setDossier(null); setSub('lexique'); loadDocs() }} />
+      )}
       {generating && (
         <Generate
           template={generating} types={types} candidates={candidates} stages={stages} user={user} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
@@ -367,7 +388,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
 
   // Le nom de prospect est éditable dans ce formulaire → on le passe explicitement.
   const auto = (source: string): string | null =>
-    autoValue(source, { name: prospect, zone: cand?.zone, email: cand?.email, portal: cand?.portal }, stageName, user)
+    autoValue(source, { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal }, stageName, user)
   // (re)seed values whenever the prospect/stage context changes
   useEffect(() => {
     setValues((prev) => {

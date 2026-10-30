@@ -331,7 +331,7 @@ export const applyMailLayout = (layout: string | null | undefined, contentHtml: 
 export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
 
-export type MergeCtx = { name?: string; zone?: string; email?: string | null; portal?: PortalProfile | null }
+export type MergeCtx = { name?: string; zone?: string; email?: string | null; phone?: string | null; portal?: PortalProfile | null }
 export type DocVar = { key: string; label?: string; source: string; required?: boolean; defaultValue?: string }
 
 /** Valeur automatique d'une source, ou null si saisie manuelle. */
@@ -342,6 +342,7 @@ export function autoValue(source: string, ctx: MergeCtx, stageName: string, user
     case 'candidate.name': return name
     case 'candidate.firstName': return name.split(/\s+/)[0] ?? ''
     case 'candidate.email': return ctx.email ?? ''
+    case 'candidate.phone': return ctx.phone ?? ''
     case 'candidate.zone': return ctx.zone ?? ''
     case 'candidate.stage': return stageName
     case 'candidate.age': return p?.age ? p.age + ' ans' : ''
@@ -382,6 +383,7 @@ export const DOC_REGISTRY: { cat: string; items: RegistryItem[] }[] = [
     { key: 'nom', label: 'Nom complet', source: 'candidate.name' },
     { key: 'prenom', label: 'Prénom', source: 'candidate.firstName' },
     { key: 'email', label: 'E-mail', source: 'candidate.email' },
+    { key: 'telephone', label: 'Téléphone', source: 'candidate.phone' },
     { key: 'zone', label: 'Zone / emplacement', source: 'candidate.zone' },
     { key: 'age', label: 'Âge', source: 'candidate.age' },
     { key: 'disponibilite', label: 'Disponibilité', source: 'candidate.dispo' },

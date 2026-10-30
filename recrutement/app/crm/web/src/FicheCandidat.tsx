@@ -88,7 +88,7 @@ export type DelaiEtape = {
 }
 
 /** Un modèle de document relié à l'étape, générable pour ce candidat. */
-export type ModeleDoc = { id: number; nom: string; auto: boolean }
+export type ModeleDoc = { id: number; nom: string; auto: boolean; annexes?: number }
 
 type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
@@ -1008,6 +1008,7 @@ function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGen
             <span>📄</span>
             <span style={{ flex: 1, minWidth: 120 }}>
               <span style={{ fontWeight: 600, fontSize: '13px' }}>{m.nom}</span>
+              {(m.annexes ?? 0) > 0 && <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 2 }}>+ {m.annexes} annexes, générées avec</span>}
               {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Joint automatiquement à la validation</span>}
             </span>
             <button disabled={busy} onClick={() => onGenerer(m.id, false)}

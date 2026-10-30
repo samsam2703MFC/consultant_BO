@@ -1,0 +1,268 @@
+import { useEffect, useMemo, useState } from 'react'
+import { listDocuments, saveDocument, urlPiece, type DocItem, type DocTemplate } from './api'
+import { autoValue, applyLayout, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
+import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
+
+/**
+ * Générer un modèle ET ses annexes en un seul geste (le DIP et ses huit
+ * annexes, client oct. 2026 : « les annexes, créées dans le CRM, requises
+ * dans le DIP »). Un seul formulaire de variables pour tous les documents —
+ * une clé partagée (droit d'entrée, garantie bancaire…) a donc la MÊME valeur
+ * dans le DIP et dans le projet de contrat —, l'aperçu de chaque document, et
+ * ce qui manque à chaque annexe (fichier à déposer, étude de l'emplacement).
+ * Sert aussi à un modèle sans annexe dont une variable est à saisir.
+ */
+
+const ACCENT = '#8D1D2C'
+const VERT = '#1A6629'
+const AMBRE = '#8A6215'
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 4 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '8px 10px' }
+const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '10px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '11px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+
+type VarDossier = DocVar & { docs: string[] }
+
+/** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
+export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
+  t.id === principal.id ? (principal.code === 'dip' ? 'DIP' : 'Document') : `Annexe ${t.annexeNo ?? '?'}`
+
+/** Annexes d'un modèle, actives, dans l'ordre de leur numéro. */
+export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
+  tous.filter((x) => x.annexeDe === t.id && x.active !== false)
+    .sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99) || a.name.localeCompare(b.name))
+
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, zIndex = 250, onClose, onDone }: {
+  modele: DocTemplate
+  /** Tous les modèles : les annexes du modèle s'en déduisent. */
+  tous: DocTemplate[]
+  candidats: ProspectLite[]
+  /** Candidat imposé (fiche) : pas de choix. */
+  fixe?: ProspectLite | null
+  etapes: string[]
+  etape?: string
+  user: string
+  layout?: string
+  /** L'étude de marché complète de l'emplacement du candidat existe-t-elle ? */
+  etudeDe?: (c: ProspectLite) => { lieu: string; ok: boolean } | null
+  /** « Générer et envoyer à signer » (fiche) : le libellé du bouton le dit. */
+  signer?: boolean
+  zIndex?: number
+  onClose: () => void
+  onDone: (ids: number[], prospect: string) => void
+}) {
+  const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
+  const docs = useMemo(() => [modele, ...annexes], [modele, annexes])
+  const [candIdx, setCandIdx] = useState<number>(fixe ? -2 : (candidats.length ? 0 : -1))
+  const cand: ProspectLite | null = fixe ?? (candIdx >= 0 ? candidats[candIdx] : null)
+  const [prospect, setProspect] = useState(cand?.name ?? '')
+  const [stageName, setStageName] = useState(etape ?? etapes[cand?.stageIdx ?? 0] ?? etapes[0] ?? '')
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [onglet, setOnglet] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [deja, setDeja] = useState<DocItem[]>([])
+
+  // Une variable par clé, quel que soit le nombre de documents qui la citent :
+  // obligatoire dès qu'un document l'exige, valeur par défaut la première donnée.
+  const vars = useMemo(() => {
+    const m = new Map<string, VarDossier>()
+    for (const d of docs) {
+      for (const v of effectiveVars(d.body, d.variables)) {
+        const x = m.get(v.key)
+        if (!x) { m.set(v.key, { ...v, docs: [nomCourt(d, modele)] }); continue }
+        x.docs.push(nomCourt(d, modele))
+        if (v.required) x.required = true
+        if (!(x.defaultValue ?? '').trim() && (v.defaultValue ?? '').trim()) x.defaultValue = v.defaultValue
+      }
+    }
+    return [...m.values()]
+  }, [docs, modele])
+  const ctx = { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal }
+  const auto = (source: string) => autoValue(source, ctx, stageName, user)
+  useEffect(() => {
+    setValues((prev) => {
+      const next: Record<string, string> = {}
+      for (const v of vars) {
+        const a = auto(v.source)
+        next[v.key] = (a !== null && a !== '') ? a : (prev[v.key] ?? v.defaultValue ?? '')
+      }
+      return next
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candIdx, prospect, stageName, vars])
+
+  // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
+  useEffect(() => {
+    let vivant = true
+    if (!prospect.trim()) { setDeja([]); return }
+    const ids = new Set(docs.map((d) => d.id))
+    void listDocuments({ prospect }).then((l) => { if (vivant) setDeja(l.filter((d) => d.templateId != null && ids.has(d.templateId))) })
+    return () => { vivant = false }
+  }, [prospect, docs])
+
+  // Échap ferme cette fenêtre seule (pas la fiche dessous).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const t = e.target as HTMLElement | null
+      e.stopImmediatePropagation(); e.preventDefault()
+      if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
+      onClose()
+    }
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  }, [onClose])
+
+  const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, values), values))
+  const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
+    [docs, onglet, values, layout])
+  const manque = vars.filter((v) => v.required && !(values[v.key] ?? '').trim())
+  const etude = cand && etudeDe ? etudeDe(cand) : null
+
+  /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
+  const etat = (d: DocTemplate): { txt: string; ton: 'ok' | 'ko' | 'neutre'; titre?: string } => {
+    const n = d.annexes?.length ?? 0
+    if (d.jointEtude) {
+      if (!cand) return { txt: '📎 étude du lieu', ton: 'neutre' }
+      if (!etude) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement : son étude de marché ne peut pas être jointe.' }
+      return etude.ok
+        ? { txt: '📎 étude jointe', ton: 'ok', titre: `Étude de marché complète de ${etude.lieu}` }
+        : { txt: '⚠ pas d’étude', ton: 'ko', titre: `${etude.lieu} n’a pas d’étude complète : Emplacements → le lieu → Étude complète.` }
+    }
+    if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
+    if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}`, ton: 'ok', titre: (d.annexes ?? []).map((a) => a.name).join(' · ') }
+    return { txt: '✓ texte', ton: 'ok' }
+  }
+  const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
+
+  const generer = async () => {
+    if (busy || manque.length || !prospect.trim()) return
+    setBusy(true)
+    const ids: number[] = []
+    for (const d of docs) {
+      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: `${d.name} — ${prospect}`, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d)) })
+      if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
+      ids.push(id)
+    }
+    setBusy(false)
+    onDone(ids, prospect)
+  }
+  const imprimerTout = () => {
+    const saut = '<div style="break-before:page;page-break-before:always"></div>'
+    printAsPdf(`${modele.name}${prospect ? ' — ' + prospect : ''}`, applyLayout(layout, docs.map(contenu).join(saut)))
+  }
+  const ton = (t: 'ok' | 'ko' | 'neutre') => t === 'ok' ? { background: '#E7F2EA', color: VERT } : t === 'ko' ? { background: '#FBF3E6', color: AMBRE } : { background: '#F2F2F7', color: '#5A5A5F' }
+  const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+  const libelleBouton = busy ? 'Génération…'
+    : (annexes.length ? `Générer ${nomCourt(modele, modele) === 'DIP' ? 'le DIP' : 'le document'} et ses ${annexes.length} annexes` : 'Générer')
+      + (signer && !busy ? ' — puis à signer' : '')
+
+  return (
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
+      <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1500px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flex: '0 0 auto' }}>
+          <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Générer — {modele.name}{fixe ? ` · ${fixe.name}` : ''}
+          </div>
+          <button onClick={onClose} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
+        </div>
+        <div className="crm-gen-grid">
+          <div className="crm-gen-form" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', paddingRight: 6 }}>
+            {!fixe && (
+              <div style={{ display: 'grid', gap: 10, marginBottom: 12 }}>
+                <div><label style={label}>Candidat</label>
+                  <select style={{ ...input, appearance: 'auto' }} value={candIdx} onChange={(e) => { const i = parseInt(e.target.value, 10); setCandIdx(i); const c = i >= 0 ? candidats[i] : null; if (c) { setProspect(c.name); setStageName(etape ?? etapes[c.stageIdx] ?? stageName) } }}>
+                    <option value={-1}>— Aucun / saisie libre —</option>
+                    {candidats.map((c, i) => <option key={i} value={i}>{c.name}</option>)}
+                  </select>
+                </div>
+                {candIdx < 0 && <div><label style={label}>Nom du candidat</label><input style={input} value={prospect} onChange={(e) => setProspect(e.target.value)} /></div>}
+                <div><label style={label}>Étape</label>
+                  <select style={{ ...input, appearance: 'auto' }} value={stageName} onChange={(e) => setStageName(e.target.value)}>
+                    {etapes.map((s, i) => <option key={i} value={s}>{s}</option>)}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {deja.length > 0 && (
+              <div style={{ background: '#FBF3E6', border: '1px solid rgba(138,98,21,.25)', borderRadius: 10, padding: '9px 12px', fontSize: '12px', color: AMBRE, marginBottom: 12, lineHeight: 1.5 }}>
+                ⚠ Déjà généré le {dateCourte(deja[0].createdAt)} ({deja.length} document{deja.length > 1 ? 's' : ''}) : une nouvelle génération ajoute une version — décochez l’ancienne dans l’aperçu de l’e-mail d’étape.
+              </div>
+            )}
+
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '2px 0 8px' }}>Variables</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Aucune variable.</div>}
+              {vars.map((v) => {
+                const a = auto(v.source)
+                const vide = v.required && !(values[v.key] ?? '').trim()
+                return (
+                  <div key={v.key}>
+                    <label style={{ ...label, display: 'flex', gap: 6, alignItems: 'baseline' }} title={'Utilisée dans : ' + v.docs.join(', ')}>
+                      <span style={{ flex: 1, minWidth: 0 }}>{v.label || v.key}{v.required && <span style={{ color: ACCENT }}> *</span>}</span>
+                      {docs.length > 1 && <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
+                    </label>
+                    <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                      value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />
+                  </div>
+                )
+              })}
+            </div>
+
+            {annexes.length > 0 && (
+              <>
+                <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '18px 0 8px' }}>Annexes générées avec</div>
+                <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>
+                  {annexes.map((d, i) => {
+                    const e = etat(d)
+                    return (
+                      <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', fontSize: '12.5px', cursor: 'pointer', background: onglet === i + 1 ? '#EDEDF2' : '#fff' }}
+                        onClick={() => setOnglet(i + 1)}>
+                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 600, color: '#86868B' }}>{d.annexeNo ?? '·'}</span>
+                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name.replace(/^DIP · Annexe \d+ — /, '')}</span>
+                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...ton(e.ton) }}>{e.txt}</span>
+                        <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
+                          {(d.annexes?.length ?? 0) > 0 && <a href={urlPiece('tf:' + d.annexes![0].id)} target="_blank" rel="noreferrer" title="Ouvrir la pièce jointe" onClick={(ev) => ev.stopPropagation()} style={{ textDecoration: 'none' }}>👁</a>}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="crm-gen-preview" style={{ minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+            {docs.length > 1 && (
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8, flex: '0 0 auto' }}>
+                {docs.map((d, i) => (
+                  <button key={d.id} onClick={() => setOnglet(i)} title={d.name}
+                    style={{ border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#F2F2F7', color: onglet === i ? '#fff' : '#1D1D1F' }}>
+                    {nomCourt(d, modele)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
+          </div>
+        </div>
+        {(manque.length > 0 || aFaire.length > 0) && (
+          <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
+            {manque.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manque.map((v) => v.label || v.key).join(' · ')}</div>}
+            {aFaire.length > 0 && <div style={{ color: AMBRE }}>⚠ {aFaire.map((a) => `Annexe ${a.annexeNo} : ${etat(a).txt.replace('⚠ ', '')}`).join(' · ')}</div>}
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
+          <button onClick={generer} disabled={busy || manque.length > 0 || !prospect.trim()} title={manque.length ? 'Des variables obligatoires sont vides' : ''}
+            style={{ ...primary, flex: 1, opacity: (busy || manque.length > 0 || !prospect.trim()) ? 0.6 : 1, cursor: (busy || manque.length > 0) ? 'default' : 'pointer' }}>{libelleBouton}</button>
+          <button onClick={imprimerTout} disabled={manque.length > 0} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
+            style={{ ...btn, opacity: manque.length > 0 ? 0.6 : 1 }}>🖨 PDF</button>
+          <button onClick={onClose} style={btn}>Annuler</button>
+        </div>
+      </div>
+    </div>
+  )
+}

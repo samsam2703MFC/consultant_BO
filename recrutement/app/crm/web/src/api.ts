@@ -988,6 +988,11 @@ export type DocTemplate = {
   code?: string; description?: string; format?: 'pdf' | 'html'; active?: boolean
   stageLabel?: string; stages?: TplStageLink[]
   variables: TemplateVar[]; annexes?: TemplateFile[]; updatedAt: string
+  /** Annexe n° annexeNo du modèle annexeDe (le DIP et ses huit annexes) : elle
+   *  se génère avec lui. pieceExigee : l'annexe n'existe que par ses fichiers
+   *  joints (certificats, bilans…). jointEtude : part avec l'étude de marché
+   *  complète de l'emplacement du candidat. */
+  annexeDe?: number | null; annexeNo?: number | null; pieceExigee?: boolean; jointEtude?: boolean
 }
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
 export type DocField = { libelle: string; valeur: string }

@@ -1996,6 +1996,16 @@ function ensure_doc_templates_v2(): void
             'description' => "ADD COLUMN description VARCHAR(255) NULL AFTER code",
             'fmt'         => "ADD COLUMN fmt VARCHAR(10) NOT NULL DEFAULT 'pdf' AFTER description",
             'active'      => "ADD COLUMN active TINYINT(1) NOT NULL DEFAULT 1 AFTER fmt",
+            // Annexes d'un modèle (le DIP et ses huit annexes) : un modèle
+            // peut être l'annexe n° N d'un autre ; il se génère avec lui.
+            'annexe_de'   => 'ADD COLUMN annexe_de INT UNSIGNED NULL',
+            'annexe_no'   => 'ADD COLUMN annexe_no TINYINT UNSIGNED NULL',
+            // L'annexe exige un fichier joint (certificats, bilans…) : sans
+            // lui, la génération le dit.
+            'piece_exigee' => 'ADD COLUMN piece_exigee TINYINT(1) NOT NULL DEFAULT 0',
+            // Le document part avec l'étude de marché COMPLÈTE de
+            // l'emplacement du candidat (annexe 4 du DIP).
+            'joint_etude' => 'ADD COLUMN joint_etude TINYINT(1) NOT NULL DEFAULT 0',
         ] as $col => $ddl) {
             $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_templates LIKE '$col'")->fetch();
             if (!$has) db()->exec("ALTER TABLE crm_doc_templates $ddl");
@@ -2027,6 +2037,7 @@ function templates_all(): array
 {
     ensure_template_files_table();
     ensure_doc_templates_v2();
+    crm_dip_2026_10();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
@@ -2064,8 +2075,144 @@ function templates_all(): array
         'stages'    => $stagesByTpl[(int) $t['id']] ?? [],
         'variables' => $byTpl[(int) $t['id']] ?? [],
         'annexes'   => $filesByTpl[(int) $t['id']] ?? [],
+        'annexeDe'  => isset($t['annexe_de']) && $t['annexe_de'] !== null ? (int) $t['annexe_de'] : null,
+        'annexeNo'  => isset($t['annexe_no']) && $t['annexe_no'] !== null ? (int) $t['annexe_no'] : null,
+        'pieceExigee' => (int) ($t['piece_exigee'] ?? 0) === 1,
+        'jointEtude' => (int) ($t['joint_etude'] ?? 0) === 1,
         'updatedAt' => $t['updated_at'],
     ], $tpls);
+}
+
+/**
+ * Rattachement « annexe n° N de tel modèle » — clé absente = conservé.
+ * Un seul niveau : l'annexe d'une annexe, ou un modèle annexe de lui-même,
+ * est refusé (ramené à « pas une annexe »).
+ */
+function template_annexe_save(int $id, array $b): void
+{
+    $sets = [];
+    $args = [];
+    if (array_key_exists('annexeDe', $b)) {
+        $de = is_numeric($b['annexeDe'] ?? null) ? (int) $b['annexeDe'] : 0;
+        if ($de > 0 && $de !== $id) {
+            $st = db()->prepare('SELECT annexe_de FROM crm_doc_templates WHERE id = ?');
+            $st->execute([$de]);
+            $p = $st->fetch();
+            $aDesAnnexes = (int) db()->query('SELECT COUNT(*) FROM crm_doc_templates WHERE annexe_de = ' . $id)->fetchColumn() > 0;
+            if (!$p || $p['annexe_de'] !== null || $aDesAnnexes) $de = 0;
+        } else {
+            $de = 0;
+        }
+        $sets[] = 'annexe_de = ?'; $args[] = $de > 0 ? $de : null;
+        $no = is_numeric($b['annexeNo'] ?? null) ? max(1, min(99, (int) $b['annexeNo'])) : null;
+        $sets[] = 'annexe_no = ?'; $args[] = $de > 0 ? $no : null;
+    }
+    if (array_key_exists('pieceExigee', $b)) { $sets[] = 'piece_exigee = ?'; $args[] = !empty($b['pieceExigee']) ? 1 : 0; }
+    if (array_key_exists('jointEtude', $b)) { $sets[] = 'joint_etude = ?'; $args[] = !empty($b['jointEtude']) ? 1 : 0; }
+    if (!$sets) return;
+    $args[] = $id;
+    db()->prepare('UPDATE crm_doc_templates SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($args);
+}
+
+/**
+ * Étude de marché COMPLÈTE de l'emplacement du candidat, prête à joindre —
+ * l'annexe 4 du DIP (« état du marché local »). L'emplacement reste la seule
+ * source : rien n'est copié. [] : pas d'emplacement rattaché, ou pas d'étude.
+ */
+function etude_emplacement_piece(string $prospect): array
+{
+    try {
+        $st = db()->prepare('SELECT opp_id FROM crm_candidates WHERE name = ? AND opp_id IS NOT NULL ORDER BY id DESC LIMIT 1');
+        $st->execute([$prospect]);
+        $opp = (int) ($st->fetchColumn() ?: 0);
+    } catch (Throwable $e) { return []; }
+    return $opp > 0 ? etude_par_opp($opp) : [];
+}
+
+function etude_par_opp(int $opp): array
+{
+    try {
+        opp_ensure_market_columns();
+        $st = db()->prepare('SELECT city, market_full_file FROM cd_opportunities WHERE id = ?');
+        $st->execute([$opp]);
+        $o = $st->fetch();
+    } catch (Throwable $e) { return []; }
+    $fp = (string) ($o['market_full_file'] ?? '');
+    if (!$o || $fp === '') return [];
+    $path = __DIR__ . '/../uploads/opportunities/' . basename($fp);
+    $data = is_file($path) ? (string) @file_get_contents($path) : '';
+    if ($data === '') return [];
+    $ville = trim((string) ($o['city'] ?? ''));
+    return [['filename' => 'Étude de marché' . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data, 'key' => 'etude:' . $opp]];
+}
+
+/** Le modèle d'un document part-il avec l'étude de marché de l'emplacement ? */
+function template_joint_etude(int $tplId): bool
+{
+    if ($tplId <= 0) return false;
+    try {
+        $st = db()->prepare('SELECT joint_etude FROM crm_doc_templates WHERE id = ?');
+        $st->execute([$tplId]);
+        return (int) ($st->fetchColumn() ?: 0) === 1;
+    } catch (Throwable $e) { return false; }
+}
+
+/**
+ * Reprise UNE fois (client, oct. 2026 : « le DIP, très important — retirer
+ * les annexes du document et les créer dans le CRM comme annexes requises du
+ * DIP ») : le DIP « GBXATL V2.0 » devient un modèle, et chacune de ses huit
+ * annexes un modèle à part (annexe_de / annexe_no), tous reliés à l'étape
+ * « DIP » comme obligatoires. Textes : lib/dip_2026_10.php (aucune donnée de
+ * candidat ; numérotation des articles du contrat rétablie). Jamais en
+ * double : un modèle de code « dip » déjà là arrête tout. Les fichiers des
+ * annexes 2, 3 et 5 (certificats, état général du marché, bilans) restent à
+ * déposer sur leur modèle ; l'annexe 4 joint l'étude complète de l'emplacement.
+ */
+function crm_dip_2026_10(): void
+{
+    static $vu = false;
+    if ($vu) return;
+    $vu = true;
+    try {
+        if (setting('dip_2026_10') === '1') return;
+        $pdo = db();
+        if ((int) $pdo->query('SELECT COUNT(*) FROM crm_stages')->fetchColumn() === 0) return;   // pas encore d'étapes
+        $st = $pdo->prepare('SELECT id FROM crm_doc_templates WHERE code = ? LIMIT 1');
+        $st->execute(['dip']);
+        if ($st->fetchColumn()) { setting_put('dip_2026_10', '1'); setting_put('dip_2026_10_bilan', json_encode(['deja' => true])); return; }
+        $modeles = require __DIR__ . '/lib/dip_2026_10.php';
+        $st = $pdo->prepare("SELECT id FROM crm_doc_types WHERE type_key = 'dip' LIMIT 1");
+        $st->execute();
+        $type = (int) ($st->fetchColumn() ?: 0) ?: doc_type_save(['key' => 'dip', 'label' => 'DIP (information précontractuelle)']);
+        // L'étape « DIP » (production : étape 7), à son nom.
+        $etape = null;
+        foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) {
+            if (preg_match('/(^|[^A-Za-z])DIP([^A-Za-z]|$)/', (string) $s['name'])) { $etape = (string) $s['name']; break; }
+        }
+        $liens = $etape !== null ? [['stageLabel' => $etape, 'required' => true, 'trigger' => 'manuel']] : [];
+        $pdo->beginTransaction();
+        $ids = [];
+        $parent = 0;
+        foreach ($modeles as $m) {
+            $id = template_save(null, [
+                'typeId' => $type, 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
+                'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
+            ]);
+            if ((int) $m['n'] === 0) { $parent = $id; }
+            else {
+                $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
+                    ->execute([$parent, (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+            }
+            $ids[$m['code']] = $id;
+        }
+        $pdo->commit();
+        setting_put('dip_2026_10', '1');
+        setting_put('dip_2026_10_bilan', json_encode(['modeles' => $ids, 'etape' => $etape, 'type' => $type], JSON_UNESCAPED_UNICODE));
+        audit_log('dip_2026_10', 'template', 'DIP', ['modeles' => count($ids), 'etape' => $etape]);
+    } catch (Throwable $e) {
+        try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $x) {}
+        error_log('dip_2026_10: ' . $e->getMessage());
+    }
 }
 
 /** Insert (id null) or update a template, replacing its variables. Returns id. */
@@ -2109,6 +2256,7 @@ function template_save(?int $id, array $b): int
         $p = 0;
         foreach ($links as $lbl => $l) $insL->execute([$id, $lbl, $l['required'], $l['trig'], $p++]);
     }
+    template_annexe_save($id, $b);
     $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
     $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
     $pos = 0;
@@ -7130,6 +7278,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
+    $etudeVue = false;
     foreach ($st->fetchAll() as $d) {
         $name = trim((string) ($d['name'] ?? '')) ?: 'document';
         if (!empty($d['file_path'])) {                               // fichier téléversé
@@ -7156,7 +7305,10 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
         $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
         if ($tplId > 0 && !isset($tplSeen[$tplId])) {
             $tplSeen[$tplId] = true;
-            foreach (template_annex_files($tplId) as $a) {
+            $pieces = template_annex_files($tplId);
+            // Annexe 4 du DIP : l'étude complète de l'emplacement, une fois.
+            if (!$etudeVue && template_joint_etude($tplId)) { $etudeVue = true; $pieces = array_merge($pieces, etude_emplacement_piece($prospect)); }
+            foreach ($pieces as $a) {
                 $total += strlen((string) $a['data']);
                 if ($total > $max) break 2;
                 $out[] = $a;
@@ -7173,9 +7325,10 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
  */
 function piece_par_cle(string $cle): ?array
 {
-    if (!preg_match('/^(sf|tf|doc):(\d+)$/', $cle, $m)) return null;
+    if (!preg_match('/^(sf|tf|doc|etude):(\d+)$/', $cle, $m)) return null;
     $id = (int) $m[2];
     if ($m[1] === 'doc') return single_document_attachment($id)[0] ?? null;
+    if ($m[1] === 'etude') return etude_par_opp($id)[0] ?? null;
     ensure_upload_fallback_schema();
     $table = $m[1] === 'sf' ? 'crm_stage_files' : 'crm_template_files';
     $dossier = $m[1] === 'sf' ? 'stage-files' : 'template-files';
@@ -7196,7 +7349,7 @@ function piece_par_cle(string $cle): ?array
 /** Un document précis (par id), prêt à joindre à un e-mail — + annexes de son modèle. */
 function single_document_attachment(int $id): array
 {
-    $st = db()->prepare('SELECT name, body, file_path, mime, template_id FROM crm_documents WHERE id = ?');
+    $st = db()->prepare('SELECT name, body, file_path, mime, template_id, prospect FROM crm_documents WHERE id = ?');
     $st->execute([$id]);
     $d = $st->fetch();
     if (!$d) return [];
@@ -7222,6 +7375,9 @@ function single_document_attachment(int $id): array
     $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
     if ($out && $tplId > 0) {
         foreach (template_annex_files($tplId) as $a) $out[] = $a;
+        if (template_joint_etude($tplId) && trim((string) ($d['prospect'] ?? '')) !== '') {
+            foreach (etude_emplacement_piece((string) $d['prospect']) as $a) $out[] = $a;
+        }
     }
     return $out;
 }
@@ -13555,6 +13711,7 @@ try {
     if ($method === 'DELETE' && preg_match('#^/doc-templates/(\d+)$#', $path, $m)) {
         try { db()->prepare('DELETE FROM crm_doc_template_stages WHERE template_id = ?')->execute([(int) $m[1]]); } catch (Throwable $e) { /* pivot absent */ }
         db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
+        try { db()->prepare('UPDATE crm_doc_templates SET annexe_de = NULL, annexe_no = NULL WHERE annexe_de = ?')->execute([(int) $m[1]]); } catch (Throwable $e) { /* colonnes absentes */ }
         out(['ok' => true]);
     }
 
