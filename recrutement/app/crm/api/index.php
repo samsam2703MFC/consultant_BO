@@ -11476,6 +11476,10 @@ try {
         // Relances & archivage automatiques (au plus 1×/jour, jamais bloquant).
         $followup = null;
         try { $followup = followup_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
+        // Textes du DIP et du contrat : la nouvelle version de la lib est posée
+        // sans attendre qu'on ouvre Documents (le premier passage après un
+        // déploiement ; ensuite, une lecture de réglage et rien d'autre).
+        try { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); } catch (Throwable $e) { /* jamais bloquant */ }
         // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
