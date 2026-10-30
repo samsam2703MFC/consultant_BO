@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { apercuAccuse, envoyerPremierMail, raisonSmsPremier, telLisible, type ApercuAccuse as Apercu, type PremierMailEnvoi } from './api'
+import { apercuAccuse, envoyerPremierMail, listLeadsReponses, raisonSmsPremier, telLisible, type ApercuAccuse as Apercu, type LeadReponses, type PremierMailEnvoi } from './api'
+import { DEMARCHE, INVESTIR, MOTIVATION, valeurMeta } from './noteLead'
 import { importeEnSilence, type Candidate } from './data'
 import Visionneuse, { ongletValide } from './Visionneuse'
 import type { Lang } from './langue'
@@ -33,6 +34,12 @@ import { coutSms } from './EcrireGroupe'
  * complète au numéro de supervision. Une colonne FIXE dit, par candidat, à quel
  * mobile il part — ou pourquoi il ne part pas (sans mobile, fixe, pas traduit) ;
  * le SMS du candidat choisi s'affiche sous son e-mail. Règles : lib/sms.php.
+ *
+ * Sous chaque nom (client, oct. 2026 : « rajouter à côté de chaque personne les
+ * réponses au questionnaire Meta ») : ses trois réponses au formulaire
+ * Facebook / Instagram — démarche · prêt à investir · motivation —, mêmes mots
+ * et couleurs que « Réponses & tri » (`GET /leads/reponses`, par adresse), en
+ * colonnes fixes ; la question et la réponse telle qu'il l'a donnée au survol.
  *
  * « Renvoyer l'étape 1 » (prop `renvoi` ; client, oct. 2026 : « renvoyer
  * l'étape 1 à tous les candidats d'une localisation, e-mail + SMS fonctionne
@@ -152,6 +159,13 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
   const [erreur, setErreur] = useState('')
   const [cherche, setCherche] = useState('')
   const [avecSms, setAvecSms] = useState(smsPret)
+  // Ses réponses au formulaire Meta, par adresse.
+  const [meta, setMeta] = useState<Map<string, LeadReponses>>(new Map())
+  useEffect(() => {
+    let vivant = true
+    listLeadsReponses().then((l) => { if (vivant && l) setMeta(new Map(l.map((x) => [x.email.trim().toLowerCase(), x]))) })
+    return () => { vivant = false }
+  }, [])
   const enCours = useRef(false)
   // Un aperçu n'est demandé qu'une fois par candidat (langue et lecture
   // peuvent le demander en même temps).
@@ -331,11 +345,11 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
                 const pm = c.premierMail
                 return (
                   <div key={k} className="crm-pmg-ligne" onClick={() => setVue(k)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setVue(k) }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderTop: `1px solid ${LIGNE}`, cursor: 'pointer', background: vue === k ? '#EDEDF2' : '#fff' }}>
+                    style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 5, padding: '7px 10px', borderTop: `1px solid ${LIGNE}`, cursor: 'pointer', background: vue === k ? '#EDEDF2' : '#fff' }}>
                     <input type="checkbox" checked={coches.has(k) && !bloque} disabled={bloque || !!envoi || termine} onClick={(e) => e.stopPropagation()}
                       onChange={() => setCoches((s) => { const x = new Set(s); if (x.has(k)) x.delete(k); else x.add(k); return x })}
                       aria-label={`Envoyer à ${c.name}`} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
-                    <span className="crm-pmg-nom" style={{ flex: '1 1 auto', minWidth: 0 }}>
+                    <span className="crm-pmg-nom" style={{ flex: '1 1 0', minWidth: 0 }}>
                       <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</span>
                       <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {r?.erreur ? <span style={{ color: '#9B2C2C' }}>{r.erreur}</span>
@@ -367,6 +381,28 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
                         : renvoi && pm?.statut === 'revenu' ? <span title={pm.motif} style={{ ...badge, background: '#FBEEEF', color: '#9B2C2C' }}>↩ Revenu</span>
                         : <span style={{ ...badge, background: '#fff', color: ACCENT, border: '1px solid #E5C9C9' }}>✉ Jamais</span>}
                     </span>
+                    {(() => {
+                      // Ses réponses au formulaire Meta : trois colonnes fixes, alignées d'une ligne à l'autre.
+                      const m = meta.get(k)
+                      if (!m || !(m.d || m.i || m.m || m.brut.d || m.brut.i || m.brut.m)) return null
+                      const col = (code: string, table: Record<string, [string, string, string]>, b: [string, string] | undefined, w: number) => {
+                        const t = code ? table[code] : undefined
+                        const v = t ?? (b ? [valeurMeta(b[1]), '#F2F2F7', '#5A5A5F'] as const : null)
+                        return (
+                          <span style={{ flex: '0 0 auto', width: w }} title={b ? `${b[0]} : ${valeurMeta(b[1])}` : undefined}>
+                            {v && <span style={{ ...badge, background: v[1], color: v[2] }}>{v[0]}</span>}
+                          </span>
+                        )
+                      }
+                      return (
+                        <div className="crm-pmg-meta" title={`Formulaire ${m.form ? `« ${m.form} »` : 'Facebook / Instagram'}${m.at ? ` — rempli le ${jjmm(m.at)}` : ''}`}
+                          style={{ flex: '0 0 100%', display: 'flex', gap: 6, paddingLeft: 24, boxSizing: 'border-box', minWidth: 0 }}>
+                          {col(m.d, DEMARCHE, m.brut.d, 118)}
+                          {col(m.i, INVESTIR, m.brut.i, 140)}
+                          {col(m.m, MOTIVATION, m.brut.m, 128)}
+                        </div>
+                      )
+                    })()}
                   </div>
                 )
               })}

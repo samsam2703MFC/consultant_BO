@@ -1500,6 +1500,15 @@
   « ↻ » (lieu choisi dans « 📍 Lieu »), Localisations → le lieu → « ↻ Renvoyer
   l'étape 1 », barre de commande « Renvoyer l'étape 1 ». Au téléphone la ligne
   se replie (`.crm-pmg-*` : nom et raison, puis SMS et état).
+- **Réponses au formulaire Meta sous chaque nom** (envoi groupé ET renvoi ;
+  client, oct. 2026 : « rajouter à côté de chaque personne les réponses au
+  questionnaire Meta ») : démarche · prêt à investir · motivation, mêmes mots
+  et couleurs que « Réponses & tri » (`DEMARCHE`, `INVESTIR`, `MOTIVATION` de
+  `noteLead.tsx` ; données `GET /leads/reponses` par adresse), trois colonnes
+  FIXES (118 · 140 · 128 px, `.crm-pmg-meta`) sous le nom ; une réponse non
+  reconnue s'affiche telle quelle en gris ; question et réponse au survol,
+  formulaire et date sur la ligne. Rien quand la personne n'a pas rempli de
+  formulaire Meta. Au téléphone la ligne passe à la ligne.
 - **Volet de droite de l'envoi groupé ET de l'aperçu d'e-mail d'étape**
   (client, oct. 2026 : « rajouter à droite un visualiseur de pièces jointes et
   un visualiseur de questionnaire, dans la bonne langue », puis « faire pareil
