@@ -7,6 +7,7 @@ import {
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
 import NouvelEmplacement from './NouvelEmplacement'
+import { scoutingUrl } from './data'
 import AddressAutocomplete from './AddressAutocomplete'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import { calculerDossier } from './implref'
@@ -344,7 +345,12 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
 
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
-              <div style={{ fontSize: '12px', color: '#5A5A5F', fontWeight: 600, marginBottom: 10 }}>Études de marché (PDF)</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                <span style={{ flex: 1, fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>Études de marché (PDF)</span>
+                <a href={scoutingUrl({ lat: editing.lat, lng: editing.lng, cp: editing.postalCode ?? '', lieu: [editing.city, editing.spot].filter(Boolean).join(' — ') })} target="_blank" rel="noopener noreferrer"
+                  title="Ouvre le Scouting du BO consultant dans un nouvel onglet : choisir le lieu sur sa carte, « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
+                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 11px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Générer dans le Scouting ↗</a>
+              </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
                 <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />

@@ -7,7 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, estReactive, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
-  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
+  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule, PILOTAGE_MARQUE_URL } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
@@ -65,8 +65,6 @@ import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } fro
 import RetenirCandidat from './RetenirCandidat'
 
 const ACCENT = '#8D1D2C'
-/** Back office de pilotage de marque (consultant_BO) — entrée « Pilotage de marque ↗ » du menu. */
-const PILOTAGE_MARQUE_URL = 'https://185.180.206.46/consulant_bo/'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
   candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
   mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },

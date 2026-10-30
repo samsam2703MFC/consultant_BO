@@ -9,6 +9,7 @@ import AddressAutocomplete from './AddressAutocomplete'
 import { useTableCp, infoCp } from './cpBelgique'
 import { texteTerritoire } from './contoursCp'
 import { GROUPES, defsConditions } from './ConditionsContrat'
+import { scoutingUrl } from './data'
 
 /* Assistant « Nouvel emplacement » (client, oct. 2026 : « un super nice wizard lors de la
  * création de la localisation — mettre la zone de chalandise, toutes les variables
@@ -268,7 +269,12 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree }: {
                   <Champ l="CA prévu (an 2)" v={o.revenue ?? ''} ph="ex. 640 k€" onChange={(v) => set({ revenue: v })} />
                   <Champ l="Investissement" v={o.investment ?? ''} ph="ex. 220 k€" onChange={(v) => set({ investment: v })} />
                 </div>
-                <div style={{ fontSize: '12px', color: '#5A5A5F', fontWeight: 600, margin: '26px 0 10px' }}>Études de marché (PDF)</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0 10px' }}>
+                  <span style={{ flex: 1, fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>Études de marché (PDF)</span>
+                  <a href={scoutingUrl({ lat: o.lat, lng: o.lng, cp, lieu: nom })} target="_blank" rel="noopener noreferrer"
+                    title="Ouvre le Scouting du BO consultant dans un nouvel onglet : choisir le lieu sur sa carte, « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
+                    style={{ ...gris, padding: '7px 12px', fontSize: '12.5px', textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Générer dans le Scouting ↗</a>
+                </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <Fichier titre="Pré-étude de marché" f={pre} onPick={setPre} />
                   <Fichier titre="Étude de marché complète" f={full} onPick={setFull} />

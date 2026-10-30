@@ -577,7 +577,7 @@
   Analyse** ; en bas : Emplacements, Implantations, **Pilotage de marque ↗**,
   Paramètres, Aide, puis le compte et la déconnexion. « Pilotage de marque »
   (client, oct. 2026 : « rajouter dans le rail un lien vers le back office de
-  pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`App.tsx`,
+  pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`data.ts`,
   https://185.180.206.46/consulant_bo/ — le consultant_BO, celui du Cockpit
   des newsletters ; « consulant » est bien l'orthographe du serveur) dans un
   NOUVEL onglet ; au téléphone, dans « Plus ». (Avant : une barre d'onglets en haut et un menu du
@@ -761,7 +761,7 @@
   l'étape 2 (un code changé efface des coordonnées tirées du code) ;
   2. **Zone de chalandise** — `ZoneChalandise` (codes des autres zones refusés) ;
   3. **Le projet** — surface, échéance, CA, investissement, pré-étude et étude
-  complète (PDF) ;
+  complète (PDF) ; « 🔎 Générer dans le Scouting ↗ » (voir ci-dessous) ;
   4. **Conditions du contrat** — « Le point de vente » (`pdv_adresse`,
   `pdv_surface` proposés depuis l'adresse et la surface, `pdv_surface_vente`),
   le territoire LU depuis la zone (`texteTerritoire`, `contoursCp.ts`, la même
@@ -775,6 +775,17 @@
   franchise comprise), photo, études, zone (`ecrireZone`), conditions
   (`ecrireDocTermes('opp:<id>')`) ; l'écran final dit ce qui est enregistré et
   ce qui a échoué. Échap demande confirmation si quelque chose est saisi.
+- **Pré-étude de marché = le Scouting du BO consultant** (client, oct. 2026 :
+  « la pré-étude se fait automatiquement en demandant le module scouting ou
+  comment on la génère ? » → « lien vers le BO ») : le CRM ne la calcule PAS.
+  Le Scouting (`#/scouting` du BO, `PILOTAGE_MARQUE_URL`, `data.ts`) choisit le
+  point et la zone sur sa carte, compte ménages et concurrence (OSM, StatBel,
+  Google), estime le CA et un score, et son « PDF » télécharge le dossier
+  d'implantation — à déposer comme « Pré-étude de marché ». Bouton
+  « 🔎 Générer dans le Scouting ↗ » (nouvel onglet, `scoutingUrl`) à côté des
+  études de marché : assistant (étape 3) et « Éditer ». L'adresse porte
+  `?lat=&lng=&cp=&lieu=` : le routeur du BO l'ignore aujourd'hui (il ne lit que
+  l'écran) — c'est au BO consultant de centrer sa carte dessus un jour.
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas
