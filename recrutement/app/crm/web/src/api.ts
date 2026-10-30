@@ -1957,6 +1957,27 @@ export async function lireDocValeurs(prospect: string): Promise<Record<string, s
     return d && d.valeurs && typeof d.valeurs === 'object' ? d.valeurs : {}
   } catch { return {} }
 }
+/** Conditions du contrat : valeurs du RÉSEAU (tous les DIP) et, au besoin, adaptées pour un
+ *  emplacement (clé = son id). null = lecture impossible. */
+export type DocTermes = { reseau: Record<string, string>; lieux: Record<string, Record<string, string>> }
+export async function lireDocTermes(): Promise<DocTermes | null> {
+  try {
+    const r = await apiFetch('/doc-termes')
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? { reseau: d.reseau ?? {}, lieux: d.lieux ?? {} } : null
+  } catch { return null }
+}
+/** portee = 'reseau' ou 'opp:<id>' ; une valeur vide revient au réseau (ou au défaut du modèle). */
+export async function ecrireDocTermes(portee: string, valeurs: Record<string, string>): Promise<DocTermes | null> {
+  try {
+    const r = await apiFetch('/doc-termes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ portee, valeurs }) })
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && d.ok ? { reseau: d.reseau ?? {}, lieux: d.lieux ?? {} } : null
+  } catch { return null }
+}
+
 export async function retenirDocValeurs(prospect: string, valeurs: Record<string, string>): Promise<boolean> {
   try {
     const r = await apiFetch('/doc-valeurs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prospect, valeurs }) })

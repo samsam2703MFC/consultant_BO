@@ -1937,6 +1937,24 @@
   AUSSI à l'étape dont le nom contient « signature » (`dip_lier_signature`) :
   la fiche l'y montre seul (une annexe n'a pas de ligne à part seulement là où
   son modèle principal est relié).
+- **Conditions du contrat — réseau, adaptées par lieu** (client, oct. 2026 :
+  « les variables des contrats sont les mêmes pour tous les DIP, avec
+  possibilité de varier ou adapter pour chaque localisation si nécessaire ») :
+  Paramètres → Documents & mise en page → **« 📜 Conditions du contrat »**
+  (`ConditionsContrat.tsx`) — liste « Tout le réseau — tous les DIP » ou
+  « 📍 <emplacement> — N adaptées » ; une ligne par condition (montants,
+  redevances, formation, contrat, réseau, le lieu : `GROUPES`, libellés et
+  défauts lus dans les modèles `dip*`), colonnes fixes (valeur · source
+  « 📍 adaptée » / « = réseau » / « défaut » · ↺). Les données du candidat et
+  des parties n'y sont PAS (elles restent par candidat). Table
+  `crm_doc_termes` (`portee` = `reseau` | `opp:<id>`, `var_key`, `valeur`),
+  `GET|PUT /doc-termes` (`doc_termes_lire/_ecrire`, valeur vide = retour au
+  réseau / au défaut, audit `doc_termes`). **Ordre à la génération**
+  (`GenererDossier`) : source auto → valeur déjà retenue pour le candidat (son
+  DIP : `crm_doc_valeurs`) → son emplacement (`oppId`) → le réseau → défaut du
+  modèle ; l'origine est dite à côté du libellé (« ce candidat », « 📍 lieu »,
+  « réseau »). Changer une condition du réseau ne touche pas un candidat dont
+  le DIP est déjà généré : son contrat reprend SES valeurs.
 - **Délai légal (art. X.27 CDE)** : quand `date_signature_dip` et
   `date_contrat` se lisent (`dateFr` : « 1er décembre 2025 », « 26 déc.
   2025 », « 26/12/2025 »), la génération refuse un contrat daté à moins d'un

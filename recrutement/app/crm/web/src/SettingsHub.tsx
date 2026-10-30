@@ -10,6 +10,7 @@ import SlotsBlock from './SlotsBlock'
 import VideothequeBlock from './VideothequeBlock'
 import PortalDocsBlock from './PortalDocsBlock'
 import DocTemplatesTab from './DocSettings'
+import ConditionsContrat from './ConditionsContrat'
 import type { ProspectLite } from './Documents'
 
 const ACCENT = '#8D1D2C'
@@ -112,6 +113,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
           candidat voit hors e-mail (portail, page franchise, vidéos). */}
       {tab === 'documents' && (<>
         <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />
+        <ConditionsContrat />
         <DocLayoutBlock settings={settings} onSaved={onSaved} />
         <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}

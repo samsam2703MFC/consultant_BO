@@ -2213,6 +2213,70 @@ function doc_valeurs_ecrire(string $prospect, array $valeurs): int
 }
 
 /**
+ * Conditions du contrat (client, oct. 2026 : « les variables des contrats sont les
+ * mêmes pour tous les DIP, avec possibilité de varier ou adapter pour chaque
+ * localisation si nécessaire ») : une valeur pour le RÉSEAU (portée 'reseau'),
+ * remplacée au besoin pour UN emplacement (portée 'opp:<id>'). La génération
+ * prend, dans l'ordre : ce qui a déjà été retenu pour le candidat (son DIP) →
+ * son emplacement → le réseau → la valeur par défaut du modèle.
+ */
+function doc_termes_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_doc_termes (
+            portee  VARCHAR(40) NOT NULL,
+            var_key VARCHAR(60) NOT NULL,
+            valeur  TEXT NOT NULL,
+            par     VARCHAR(160) NOT NULL DEFAULT \'\',
+            maj_le  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (portee, var_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits */ }
+}
+
+/** Toutes les conditions : ['reseau' => [clé => valeur], 'lieux' => [oppId => [clé => valeur]]]. */
+function doc_termes_lire(): array
+{
+    doc_termes_schema();
+    $out = ['reseau' => (object) [], 'lieux' => (object) []];
+    $res = []; $lieux = [];
+    try {
+        foreach (db()->query('SELECT portee, var_key, valeur FROM crm_doc_termes') as $r) {
+            $p = (string) $r['portee'];
+            if ($p === 'reseau') $res[(string) $r['var_key']] = (string) $r['valeur'];
+            elseif (preg_match('/^opp:(\d+)$/', $p, $m)) $lieux[(int) $m[1]][(string) $r['var_key']] = (string) $r['valeur'];
+        }
+    } catch (Throwable $e) { /* table absente */ }
+    if ($res) $out['reseau'] = $res;
+    if ($lieux) $out['lieux'] = $lieux;
+    return $out;
+}
+
+/** Enregistre les conditions d'une portée ; une valeur vide retire la ligne (retour au réseau / au défaut). */
+function doc_termes_ecrire(string $portee, array $valeurs): int
+{
+    if ($portee !== 'reseau' && !preg_match('/^opp:[1-9]\d{0,9}$/', $portee)) return -1;
+    doc_termes_schema();
+    $par = (string) (crm_current_user()['name'] ?? '');
+    $up = db()->prepare('INSERT INTO crm_doc_termes (portee, var_key, valeur, par) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)');
+    $del = db()->prepare('DELETE FROM crm_doc_termes WHERE portee = ? AND var_key = ?');
+    $n = 0;
+    foreach (array_slice($valeurs, 0, 120, true) as $k => $v) {
+        $k = (string) $k;
+        if (!preg_match('/^[\w.-]{1,60}$/', $k)) continue;
+        $v = mb_substr(trim((string) $v), 0, 4000);
+        if ($v === '') { $del->execute([$portee, $k]); continue; }
+        $up->execute([$portee, $k, $v, $par]);
+        $n++;
+    }
+    audit_log('doc_termes', 'settings', $portee, ['n' => $n, 'cles' => array_slice(array_keys($valeurs), 0, 40)]);
+    return $n;
+}
+
+/**
  * Version des textes du DIP (lib/dip_2026_10.php). À AUGMENTER quand la lib
  * change : crm_dip_maj() pose alors la nouvelle version sur la base, modèle
  * par modèle, seulement là où le texte est encore une version connue
@@ -13931,6 +13995,18 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || !is_array($b['valeurs'] ?? null)) out(['error' => 'bad_body'], 422);
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
+    }
+
+    /* --- Conditions du contrat : réseau, et adaptées par emplacement --- */
+    if ($method === 'GET' && $path === '/doc-termes') {
+        out(doc_termes_lire());
+    }
+    if ($method === 'PUT' && $path === '/doc-termes') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b) || !is_array($b['valeurs'] ?? null)) out(['error' => 'bad_body'], 422);
+        $n = doc_termes_ecrire((string) ($b['portee'] ?? ''), $b['valeurs']);
+        if ($n < 0) out(['error' => 'portee'], 422);
+        out(['ok' => true, 'n' => $n] + doc_termes_lire());
     }
 
     /* --- Annexes attachées à un modèle (ex. annexes d'un DIP) --- */

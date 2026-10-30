@@ -1,0 +1,150 @@
+import { useEffect, useMemo, useState } from 'react'
+import { listTemplates, listOpportunities, lireDocTermes, ecrireDocTermes, type DocTemplate, type DocTermes, type Opportunity } from './api'
+
+/* Conditions du contrat (client, oct. 2026 : « les variables des contrats sont les mêmes
+ * pour tous les DIP, avec possibilité de varier ou adapter pour chaque localisation si
+ * nécessaire »). Une valeur pour le réseau ; un emplacement peut la remplacer. La
+ * génération (GenererDossier) prend : retenu pour le candidat → son emplacement → le
+ * réseau → la valeur par défaut du modèle. */
+
+const ACCENT = '#8D1D2C'
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, boxShadow: 'none' }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '8px 10px' }
+
+/** Les conditions, dans l'ordre du contrat. Les données du candidat et des parties n'y sont pas. */
+const GROUPES: { titre: string; cles: string[] }[] = [
+  { titre: 'Montants', cles: ['droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire'] },
+  { titre: 'Redevances', cles: ['redevance_marque', 'redevance_assistance', 'redevance_marketing', 'com_numerique'] },
+  { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique'] },
+  { titre: 'Contrat', cles: ['delai_mobilier', 'ref_territoire'] },
+  { titre: 'Réseau', cles: ['reseau_points_vente', 'reseau_franchises'] },
+  { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente'] },
+]
+
+export const nomLieu = (o: Opportunity) => [o.city, o.spot].filter((x) => (x ?? '').trim()).join(' — ') || `Emplacement ${o.id}`
+
+export default function ConditionsContrat() {
+  const [modeles, setModeles] = useState<DocTemplate[]>([])
+  const [lieux, setLieux] = useState<Opportunity[]>([])
+  const [termes, setTermes] = useState<DocTermes | null>(null)
+  const [erreur, setErreur] = useState(false)
+  const [portee, setPortee] = useState('reseau')
+  const [saisie, setSaisie] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    void listTemplates().then(setModeles)
+    void listOpportunities().then((l) => setLieux(l.slice().sort((a, b) => nomLieu(a).localeCompare(nomLieu(b), 'fr'))))
+    void lireDocTermes().then((t) => { if (t) setTermes(t); else setErreur(true) })
+  }, [])
+
+  // Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat.
+  const defs = useMemo(() => {
+    const m = new Map<string, { label: string; defaut: string }>()
+    for (const t of modeles) {
+      if (!/^dip(-|$)/.test(t.code ?? '')) continue
+      for (const v of t.variables) {
+        const x = m.get(v.key)
+        if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })
+        else if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
+      }
+    }
+    return m
+  }, [modeles])
+  const groupes = GROUPES.map((g) => ({ ...g, cles: g.cles.filter((k) => defs.has(k)) })).filter((g) => g.cles.length)
+
+  const lieuId = portee.startsWith('opp:') ? portee.slice(4) : ''
+  const reseau = termes?.reseau ?? {}
+  const duLieu = (lieuId && termes?.lieux[lieuId]) || {}
+  // La saisie de la portée affichée part de ce qui est enregistré.
+  useEffect(() => { setSaisie({ ...(lieuId ? duLieu : reseau) }) }, [portee, termes])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setMsg('') }, [portee])
+
+  const modifie = groupes.some((g) => g.cles.some((k) => (saisie[k] ?? '') !== ((lieuId ? duLieu : reseau)[k] ?? '')))
+  const nAdaptes = (id: number) => Object.keys(termes?.lieux[String(id)] ?? {}).length
+
+  const enregistrer = async () => {
+    const valeurs: Record<string, string> = {}
+    for (const g of groupes) for (const k of g.cles) valeurs[k] = (saisie[k] ?? '').trim()
+    setBusy(true)
+    const t = await ecrireDocTermes(portee, valeurs)
+    setBusy(false)
+    if (!t) { setMsg('⚠ Non enregistré — réessayez.'); return }
+    setTermes(t)
+    setMsg(lieuId ? '✓ Conditions du lieu enregistrées' : '✓ Conditions du réseau enregistrées')
+  }
+
+  if (!defs.size) return null   // pas de DIP dans les modèles
+  return (
+    <div style={{ ...card, padding: '22px 24px', marginTop: 16, fontFamily: FONT }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: '16px', fontWeight: 600 }}
+          title="Les mêmes pour tous les DIP et contrats ; un emplacement peut les adapter. À la génération : la valeur déjà retenue pour le candidat, sinon celle de son emplacement, sinon celle du réseau, sinon celle du modèle.">
+          📜 Conditions du contrat
+        </div>
+        <span style={{ flex: 1 }} />
+        <select value={portee} onChange={(e) => setPortee(e.target.value)} disabled={modifie}
+          title={modifie ? 'Enregistrez d’abord les changements' : undefined}
+          style={{ ...input, width: 'auto', minWidth: 300, appearance: 'auto', fontWeight: 600, background: '#F2F2F7', border: '1px solid transparent' }}>
+          <option value="reseau">Tout le réseau — tous les DIP</option>
+          {lieux.map((o) => {
+            const n = nAdaptes(o.id)
+            return <option key={o.id} value={`opp:${o.id}`}>📍 {nomLieu(o)}{n ? ` — ${n} adaptée${n > 1 ? 's' : ''}` : ''}{o.archived && !o.assignedCandidateId ? ' (archivé)' : ''}</option>
+          })}
+        </select>
+      </div>
+      {erreur && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 10 }}>⚠ Les conditions n’ont pas pu être lues — rechargez la page.</div>}
+
+      <div style={{ border: '1px solid rgba(60,60,67,.08)', borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>Condition</span>
+          <span style={{ width: 420, flex: '0 0 auto' }}>{lieuId ? 'Pour ce lieu' : 'Valeur du réseau'}</span>
+          <span style={{ width: 96, flex: '0 0 auto' }}>{lieuId ? 'Source' : ''}</span>
+          <span style={{ width: 22, flex: '0 0 auto' }} />
+        </div>
+        {groupes.map((g) => (
+          <div key={g.titre}>
+            <div style={{ padding: '10px 14px 4px', fontSize: '11px', fontWeight: 600, color: '#5A5A5F', letterSpacing: '.06em', textTransform: 'uppercase' }}>{g.titre}</div>
+            {g.cles.map((k) => {
+              const d = defs.get(k)!
+              const v = saisie[k] ?? ''
+              const herite = lieuId ? (reseau[k] || d.defaut) : d.defaut
+              const adaptee = !!lieuId && !!v.trim()
+              return (
+                <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)' }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>
+                  <span style={{ width: 420, flex: '0 0 auto' }}>
+                    <input style={{ ...input, borderColor: adaptee ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} value={v}
+                      placeholder={herite || '—'} onChange={(e) => setSaisie((s) => ({ ...s, [k]: e.target.value }))} />
+                  </span>
+                  <span style={{ width: 96, flex: '0 0 auto' }}>
+                    {lieuId && (adaptee
+                      ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F6E7E9', color: ACCENT }}>📍 adaptée</span>
+                      : <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#86868B' }}>{reseau[k] ? '= réseau' : 'défaut'}</span>)}
+                  </span>
+                  <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
+                    {v.trim() && (
+                      <button onClick={() => setSaisie((s) => ({ ...s, [k]: '' }))} title={lieuId ? 'Revenir à la valeur du réseau' : 'Revenir à la valeur du modèle'}
+                        style={{ border: 'none', background: 'none', color: '#86868B', cursor: 'pointer', fontSize: '13px', padding: 0 }}>↺</button>
+                    )}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
+        <button onClick={() => void enregistrer()} disabled={busy || !modifie}
+          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '10px 18px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: busy || !modifie ? 'default' : 'pointer', opacity: busy || !modifie ? 0.5 : 1 }}>
+          {busy ? 'Enregistrement…' : 'Enregistrer'}
+        </button>
+        {modifie && <button onClick={() => setSaisie({ ...(lieuId ? duLieu : reseau) })} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '10px 16px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+      </div>
+    </div>
+  )
+}

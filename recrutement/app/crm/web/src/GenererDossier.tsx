@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, type DocItem, type DocTemplate } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, type DocItem, type DocTemplate, type DocTermes } from './api'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
@@ -104,6 +104,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     void lireDocValeurs(n).then((v) => { if (vivant) setRetenues(v) })
     return () => { vivant = false }
   }, [prospect])
+  // Conditions du contrat (Paramètres → Documents) : celles de l'emplacement du
+  // candidat, sinon celles du réseau — les mêmes pour tous les DIP.
+  const [termes, setTermes] = useState<DocTermes | null>(null)
+  useEffect(() => { void lireDocTermes().then(setTermes) }, [])
+  const duLieu = (cand?.oppId && termes?.lieux[String(cand.oppId)]) || {}
+  const duReseau = termes?.reseau ?? {}
+  /** D'où vient la valeur proposée : le candidat (son DIP), son lieu, le réseau. */
+  const source = (k: string): string => retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : duReseau[k] ? 'réseau' : ''
   // Variables de condition (<section data-si>) : un choix dans une liste.
   const choix = useMemo(() => {
     const out: Record<string, string[]> = {}
@@ -134,12 +142,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const next: Record<string, string> = {}
       for (const v of vars) {
         const a = auto(v.source)
-        next[v.key] = (a !== null && a !== '') ? a : (retenues[v.key] ?? prev[v.key] ?? v.defaultValue ?? '')
+        next[v.key] = (a !== null && a !== '') ? a : (retenues[v.key] ?? duLieu[v.key] ?? duReseau[v.key] ?? prev[v.key] ?? v.defaultValue ?? '')
       }
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues])
+  }, [candIdx, prospect, stageName, vars, retenues, termes])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -265,6 +273,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                   <div key={v.key}>
                     <label style={{ ...label, display: 'flex', gap: 6, alignItems: 'baseline' }} title={'Utilisée dans : ' + v.docs.join(', ')}>
                       <span style={{ flex: 1, minWidth: 0 }}>{v.label || v.key}{v.required && <span style={{ color: ACCENT }}> *</span>}</span>
+                      {a === null && source(v.key) && (values[v.key] ?? '') === (retenues[v.key] ?? duLieu[v.key] ?? duReseau[v.key]) && (
+                        <span style={{ fontSize: '10px', color: source(v.key) === 'lieu' ? ACCENT : '#86868B', fontWeight: 600, flex: '0 0 auto' }}
+                          title={source(v.key) === 'ce candidat' ? 'Valeur déjà retenue pour ce candidat (son DIP)' : source(v.key) === 'lieu' ? 'Condition adaptée pour son emplacement' : 'Condition du réseau (Paramètres → Documents)'}>
+                          {source(v.key) === 'lieu' ? '📍 lieu' : source(v.key)}
+                        </span>
+                      )}
                       {docs.length > 1 && <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
                     </label>
                     {choix[v.key]
