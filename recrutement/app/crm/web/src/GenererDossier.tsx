@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, type DocItem, type DocTemplate, type DocTermes, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useTfbuddy } from './tfbuddy'
+import { texteTerritoire } from './contoursCp'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
@@ -119,8 +120,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const deLaZone: Record<string, string> = (() => {
     const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
     if (!z?.cps.length) return {} as Record<string, string>
-    const l = z.cps.map((c) => c.cp).sort().map((cp) => { const i = tableCp?.get(cp); return i ? `${cp} (${i.commune})` : cp })
-    return { territoire: `Le territoire concédé couvre les codes postaux suivants : ${l.join(', ')} — soit ${l.length} ${l.length > 1 ? 'codes postaux' : 'code postal'}.` }
+    return { territoire: texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) }
   })()
   /** D'où vient la valeur proposée : le candidat (son DIP), son lieu, sa zone, le réseau. */
   const source = (k: string): string => retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : deLaZone[k] ? 'zone' : duReseau[k] ? 'réseau' : ''

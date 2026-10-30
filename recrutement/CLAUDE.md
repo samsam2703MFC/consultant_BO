@@ -748,6 +748,33 @@
   suivants : 1420 (Braine-l'Alleud), … — soit N codes postaux. », source
   « 🗺 zone ») — après la valeur retenue du candidat et la condition du lieu,
   avant le réseau.
+- **Créer un emplacement = l'assistant** (client, oct. 2026 : « un super nice
+  wizard lors de la création de la localisation — mettre la zone de
+  chalandise, toutes les variables nécessaires ») : « + Ajouter un
+  emplacement » ouvre `NouvelEmplacement.tsx` (z-index 200, au-dessus de la
+  barre d'onglets du téléphone — la fenêtre « Éditer » aussi) ; « Éditer »
+  reste la fenêtre d'édition. Cinq étapes, rail numéroté cliquable (une fois
+  la ville saisie) et APERÇU de la fiche à droite (masqué sous 1100 px) :
+  1. **Le lieu** — code postal (ville et « commune · province » déduites de la
+  table bpost), ville, adresse (Google si la clé existe), photo, type en puces ;
+  « 📍 Situer » et, à défaut, situé d'office par le code postal en passant à
+  l'étape 2 (un code changé efface des coordonnées tirées du code) ;
+  2. **Zone de chalandise** — `ZoneChalandise` (codes des autres zones refusés) ;
+  3. **Le projet** — surface, échéance, CA, investissement, pré-étude et étude
+  complète (PDF) ;
+  4. **Conditions du contrat** — « Le point de vente » (`pdv_adresse`,
+  `pdv_surface` proposés depuis l'adresse et la surface, `pdv_surface_vente`),
+  le territoire LU depuis la zone (`texteTerritoire`, `contoursCp.ts`, la même
+  phrase que Générer — jamais enregistré : il suit la zone), puis « Conditions
+  du réseau » repliées (vide = réseau ; colonne fixe « 📍 adaptée / = réseau /
+  défaut / non fixée ») — libellés et défauts lus dans les modèles du DIP
+  (`defsConditions`, `GROUPES`, `ConditionsContrat.tsx`) ;
+  5. **Publication** — « Proposer sur la page franchise » (Disponible
+  seulement) et le récapitulatif (un clic ramène à l'étape).
+  RIEN n'est écrit avant « Créer l'emplacement » : fiche (`opp_save`, page
+  franchise comprise), photo, études, zone (`ecrireZone`), conditions
+  (`ecrireDocTermes('opp:<id>')`) ; l'écran final dit ce qui est enregistré et
+  ce qui a échoué. Échap demande confirmation si quelque chose est saisi.
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas

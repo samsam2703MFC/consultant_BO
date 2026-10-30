@@ -3,6 +3,13 @@
  * Lus par l'édition de la zone de chalandise (ZoneChalandise) et par la Carte des
  * emplacements (VueCarte). */
 
+/** Territoire concédé (annexe 1 du DIP, contrat) écrit depuis une zone de chalandise. */
+export function texteTerritoire(cps: string[], commune: (cp: string) => string | undefined): string {
+  if (!cps.length) return ''
+  const l = [...cps].sort().map((cp) => { const c = commune(cp); return c ? `${cp} (${c})` : cp })
+  return `Le territoire concédé couvre les codes postaux suivants : ${l.join(', ')} — soit ${l.length} ${l.length > 1 ? 'codes postaux' : 'code postal'}.`
+}
+
 export type Contour = { cp: string; feature: GeoJSON.Feature; lat: number; lng: number }
 let contours: Contour[] | null = null
 let attente: Promise<Contour[]> | null = null

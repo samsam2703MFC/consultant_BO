@@ -13,7 +13,7 @@ const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '8px 10px' }
 
 /** Les conditions, dans l'ordre du contrat. Les données du candidat et des parties n'y sont pas. */
-const GROUPES: { titre: string; cles: string[] }[] = [
+export const GROUPES: { titre: string; cles: string[] }[] = [
   { titre: 'Montants', cles: ['droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire'] },
   { titre: 'Redevances', cles: ['redevance_marque', 'redevance_assistance', 'redevance_marketing', 'com_numerique'] },
   { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique'] },
@@ -21,6 +21,20 @@ const GROUPES: { titre: string; cles: string[] }[] = [
   { titre: 'Réseau', cles: ['reseau_points_vente', 'reseau_franchises'] },
   { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente'] },
 ]
+
+/** Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat. */
+export function defsConditions(modeles: DocTemplate[]): Map<string, { label: string; defaut: string }> {
+  const m = new Map<string, { label: string; defaut: string }>()
+  for (const t of modeles) {
+    if (!/^dip(-|$)/.test(t.code ?? '')) continue
+    for (const v of t.variables) {
+      const x = m.get(v.key)
+      if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })
+      else if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
+    }
+  }
+  return m
+}
 
 export const nomLieu = (o: Opportunity) => [o.city, o.spot].filter((x) => (x ?? '').trim()).join(' — ') || `Emplacement ${o.id}`
 
@@ -40,19 +54,7 @@ export default function ConditionsContrat() {
     void lireDocTermes().then((t) => { if (t) setTermes(t); else setErreur(true) })
   }, [])
 
-  // Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat.
-  const defs = useMemo(() => {
-    const m = new Map<string, { label: string; defaut: string }>()
-    for (const t of modeles) {
-      if (!/^dip(-|$)/.test(t.code ?? '')) continue
-      for (const v of t.variables) {
-        const x = m.get(v.key)
-        if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })
-        else if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
-      }
-    }
-    return m
-  }, [modeles])
+  const defs = useMemo(() => defsConditions(modeles), [modeles])
   const groupes = GROUPES.map((g) => ({ ...g, cles: g.cles.filter((k) => defs.has(k)) })).filter((g) => g.cles.length)
 
   const lieuId = portee.startsWith('opp:') ? portee.slice(4) : ''

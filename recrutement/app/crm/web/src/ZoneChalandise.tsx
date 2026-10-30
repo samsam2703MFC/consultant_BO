@@ -226,7 +226,7 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Commune, province ou code postal"
             style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '9px 11px', background: '#fff' }} />
           {suggestions.length > 0 && (
-            <div style={{ position: 'absolute', zIndex: 900, left: 0, right: 0, top: 42, background: '#fff', border: '1px solid #E5E5EA', borderRadius: 10, boxShadow: '0 14px 30px -12px rgba(0,0,0,.3)', padding: 5 }}>
+            <div style={{ position: 'absolute', zIndex: 1100, left: 0, right: 0, top: 42, background: '#fff', border: '1px solid #E5E5EA', borderRadius: 10, boxShadow: '0 14px 30px -12px rgba(0,0,0,.3)', padding: 5 }}>
               {suggestions.map((s, i) => {
                 const libres = nouveaux(s.cps).length, deja = s.cps.filter((cp) => dansZone.has(cp)).length, pris = s.cps.length - libres - deja
                 return (

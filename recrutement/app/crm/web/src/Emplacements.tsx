@@ -6,6 +6,7 @@ import {
   type Opportunity, type OppKind, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
+import NouvelEmplacement from './NouvelEmplacement'
 import AddressAutocomplete from './AddressAutocomplete'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import { calculerDossier } from './implref'
@@ -25,11 +26,6 @@ const kindStyle = (k: string): React.CSSProperties => {
   return { display: 'inline-flex', alignItems: 'center', borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, background: o?.bg ?? '#ECECF0', color: o?.fg ?? '#5A5A5F', whiteSpace: 'nowrap' }
 }
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
-
-const emptyOpp = (): Partial<Opportunity> => ({
-  position: 0, city: '', spot: '', postalCode: '', surface: '', revenue: '', investment: '',
-  completion: '', status: 'Disponible', kind: 'avail', photo: null, archived: 0, lat: null, lng: null,
-})
 
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
@@ -58,6 +54,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   }
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
+  // Création : l'assistant en cinq étapes (lieu, zone, projet, conditions, publication).
+  const [assistant, setAssistant] = useState(false)
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   // Études de marché en attente d'envoi (jointes à l'enregistrement).
   const [preFile, setPreFile] = useState<File | null>(null)
@@ -97,7 +95,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
 
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
-  const openNew = () => { setEditing(emptyOpp()); resetFiles(); setLocMsg(null); void chargerZone(undefined) }
+  const openNew = () => setAssistant(true)
   const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); void chargerZone(o.id) }
   const close = () => { setEditing(null); resetFiles(); setZoneEd(null) }
 
@@ -243,7 +241,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
       </div>
 
       {editing && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
           <div onClick={close} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
           <div style={{ position: 'relative', width: '100%', maxWidth: 1240, background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
@@ -369,6 +367,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
           </div>
         </div>
       )}
+      {assistant && <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setAssistant(false)} onCree={() => void load()} />}
       {print && <DossierImpl d={print.d} c={calculerDossier(print.d)} mode={print.mode} langInitiale={langDos} onLang={setLangDos} candidats={[]} stages={[]} editePar="" onClose={() => setPrint(null)} />}
     </div>
   )
