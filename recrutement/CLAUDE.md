@@ -2050,7 +2050,12 @@
   franchiseur en Annexe 5 (pas 1, le territoire) ; « testé depuis 2001 » ;
   « Résiliés » (pas « Réalisés ») ; année 2023 ajoutée au tableau du réseau
   (chiffres du DIP « Halle ») ; notes internes d'après la liste des annexes
-  retirées. Renvois « article 0 » du contrat exemple : propres au fichier Word,
+  retirées. **Formation initiale du Franchisé COMPRISE dans le droit
+  d'entrée** (client, oct. 2026 : « formation comprise dans le droit d'entrée,
+  uniformiser » — le DIP disait « comprise », le contrat « non comprise ») :
+  art. 8.1 (et sa citation dans le DIP), art. 4.1.1, liste de l'art. 26.3.1
+  et section 6 du DIP ; la formation du manager / Responsable reste à convenir
+  à la signature (lib version 7). Renvois « article 0 » du contrat exemple : propres au fichier Word,
   le modèle du CRM porte 26.2.2 / 26.2.3.
 - **Annexe 9 « Programme de formation et compétences à acquérir »** (client,
   oct. 2026 : « rajouter une annexe avec la liste des formations et
@@ -2115,7 +2120,7 @@
   et 59 du contrat, pied partout, aucun texte dessous. Sous-titres gardés avec
   la suite (STYLE) : gras centré, « (a) <u>…</u> ». Un document déjà généré
   garde son ancienne mise en page : le régénérer.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (6) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (7) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

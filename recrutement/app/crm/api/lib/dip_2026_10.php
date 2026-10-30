@@ -566,7 +566,7 @@ return [
 <h4>1 – Redevance initiale forfaitaire</h4>
 <p class="dip-intro">Article 8.1 du Contrat :</p>
 <p><em>« La redevance forfaitaire initiale est un élément incorporel, comportant pour le Franchisé le bénéfice immédiat des efforts et investissements consacrés par le Franchiseur à l’élaboration et au perfectionnement de son Savoir-Faire, et correspond au droit d’ouvrir le Point de Vente pendant la durée des droits nés du Contrat.</em></p>
-<p><em>La redevance forfaitaire initiale ne comprend pas la formation initiale.</em></p>
+<p><em>La redevance forfaitaire initiale comprend la formation initiale du Franchisé définie à l’article 4.1.1 du Contrat.</em></p>
 <p><em>La redevance forfaitaire initiale, dont le montant est stipulé à l’article 26.1.1 ci-après, est due par le Franchisé du seul fait de son adhésion au Réseau et ce dès la prise d'effet du Contrat.</em></p>
 <p><em>La redevance forfaitaire initiale est directement liée à la durée du Contrat. Toutefois, la redevance forfaitaire initiale reste acquise au Franchiseur quel que soit le sort du Contrat, les droits qui sont la contrepartie de la redevance forfaitaire initiale naissant à la seule signature du Contrat pour sa durée, peu important ensuite qu’ils perdurent ou non. En aucun cas, le Franchisé ne pourra en exiger le remboursement.</em></p>
 <p><em>En cas de cession du Point de Vente sous quelque forme que ce soit, et notamment en cas de cession de fonds de commerce, ou de transfert de la majorité des actions de la société propriétaire du Point de Vente dans le cadre des articles 10 et 11 du Contrat, il est expressément convenu que le cessionnaire paiera au Franchiseur, la redevance forfaitaire initiale dont le montant est défini à l’article 26.1.2 du Contrat et se verra consentir pour le Point de Vente, dans le cadre de la reprise, le bénéfice d'un nouveau contrat de franchise, aux normes et conditions juridiques applicables à cette date, après discussion de ces conditions entre les Parties, pour une nouvelle durée de neuf (9 ans) ».</em></p>
@@ -584,7 +584,7 @@ return [
 <h4>6 – Formation initiale</h4>
 <p>Le coût et la durée de la formation initiale définie à l’article 4.1.1 du Contrat sont définis ci-après selon le bénéficiaire de la formation.</p>
 <ul>
-<li>Formation franchisé (comprise dans le droit d'entrée)</li>
+<li>Formation franchisé (comprise dans le droit d’entrée)</li>
 <li>Formation manager</li>
 </ul>
 <p class="dip-intro">La durée de la formation du Franchisé se répartit comme suit :</p>
@@ -1003,7 +1003,7 @@ DIPHTML,
 <p><em>Obligations du Franchiseur</em></p>
 <p>Le Franchiseur assurera, lui-même ou par l’intermédiaire de tous prestataires de son choix, la formation initiale du Franchisé, du/des Responsable(s) du Point de Vente dans la connaissance du Savoir-Faire.</p>
 <p>Cette formation, dont la durée est définie à l’article 26.3.1 du Contrat, se déroulera en tout lieu et aux dates désignées par le Franchiseur ou toute société tierce choisie par le Franchiseur, et pourra prendre toutes formes définies par le Franchiseur.</p>
-<p>Cette formation, non comprise dans la redevance initiale forfaitaire, est facturée selon les montants figurant à l’article 26.3.1 du Contrat.</p>
+<p>La formation initiale du Franchisé est comprise dans la redevance initiale forfaitaire ; celle du/des Responsable(s) est facturée selon les montants figurant à l’article 26.3.1 du Contrat.</p>
 <p><em>Obligations du Franchisé</em></p>
 <p>Le Franchisé s’engage à suivre la formation initiale telle que prévue à l’article 4.1.1 ci-dessus. Il prend un engagement d’assiduité. Le Franchisé se porte fort du respect du suivi de la formation initiale ci-dessus définie par le(s) Responsable(s).</p>
 <p>L’exploitation du Point de Vente ne pourra commencer qu’après que le Franchisé et/ou le Responsable aura(ont) suivi la formation initiale. De même, l’exploitation du Point de Vente ne pourra être confiée qu’à une personne ayant suivi la formation initiale.</p>
@@ -1279,7 +1279,7 @@ DIPHTML,
 <p>Le paiement de la redevance initiale forfaitaire et des redevances stipulées au présent article est une obligation essentielle du Franchisé au titre du Contrat. Les prix stipulés au présent article ne sont pas réductibles.</p>
 <h4>8.1 Redevance forfaitaire initiale</h4>
 <p>La redevance forfaitaire initiale est un élément incorporel, comportant pour le Franchisé le bénéfice immédiat des efforts et investissements consacrés par le Franchiseur à l’élaboration et au perfectionnement de son Savoir-Faire, et correspond au droit d’ouvrir le Point de Vente pendant la durée des droits nés du Contrat.</p>
-<p>La redevance forfaitaire initiale ne comprend pas la formation initiale.</p>
+<p>La redevance forfaitaire initiale comprend la formation initiale du Franchisé définie à l’article 4.1.1 du Contrat.</p>
 <p>La redevance forfaitaire initiale, dont le montant est stipulé à l’article 26.1.1 ci-après, est due par le Franchisé du seul fait de son adhésion au Réseau et ce dès la prise d'effet du Contrat.</p>
 <p>La redevance forfaitaire initiale est directement liée à la durée du Contrat. Toutefois, la redevance forfaitaire initiale reste acquise au Franchiseur quel que soit le sort du Contrat, les droits qui sont la contrepartie de la redevance forfaitaire initiale naissant à la seule signature du Contrat pour sa durée, peu important ensuite qu’ils perdurent ou non. En aucun cas, le Franchisé ne pourra en exiger le remboursement.</p>
 <p>En cas de renouvellement du Contrat, le Franchisé sera redevable d’une redevance de renouvellement correspondant à un 1/3 du montant de la redevance forfaitaire initiale en vigueur au moment du renouvellement.</p>
@@ -1550,7 +1550,7 @@ DIPHTML,
 <p class="dip-intro"><strong>A.</strong> <strong>Formation initiale du Franchisé, du/des Responsable(s)</strong></p>
 <p>Le coût et la durée de la formation initiale définie à l’article 4.1.1 du Contrat sont définis ci-après selon le bénéficiaire de la formation.</p>
 <ul>
-<li>Formation franchisé (A COMPLETER PRIX à la signature du contrat)</li>
+<li>Formation franchisé (comprise dans le droit d’entrée)</li>
 <li>Formation manager (A COMPLETER PRIX à la signature du contrat)</li>
 </ul>
 <p>Après la quatrième ouverture du franchisé, le franchiseur lui permettra le libre choix de faire ses formations par lui-même sans devoir rémunérer le franchiseur.</p>
