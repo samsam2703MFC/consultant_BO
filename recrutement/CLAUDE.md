@@ -779,6 +779,19 @@
   ces N candidats dans le Parcours → » (périmètre En cours, filtre Lieu posé,
   recherche vidée). Lieux sans coordonnées : badge en pointillés, inactif, et
   NOMMÉS sous la carte.
+  **Zones de chalandise sur la carte** (client, oct. 2026 : « afficher les
+  zones sur la carte des emplacements ») : la zone de chaque lieu
+  (`GET /opportunities/zones`, celle d'« Éditer l'emplacement ») est dessinée
+  SOUS les pastilles, en lecture seule — une seule couleur (bordeaux), le bord
+  extérieur seul (`bordZone`, `contoursCp.ts` : les côtés qu'aucun autre code
+  de la zone ne partage), pointillés = territoire non exclusif ; au survol
+  « 1480 Tubize — Zone « … » · N codes postaux » ; un clic sur la zone isole
+  le lieu. Lieu isolé : cadrage sur SA zone, ses codes postaux écrits, les
+  autres zones en gris avec leur nom. Un lieu sans coordonnées mais avec une
+  zone est sur la carte (badge actif). Puce « 🗺 Zones de chalandise N »
+  (bordeaux = affichées) au-dessus de la carte, choix retenu sur le poste
+  (`localStorage` `atelierby.crm.carteZones`). Contours des codes postaux :
+  `contoursCp.ts` (chargés une fois, partagés avec `ZoneChalandise`).
 - **Une clé de lieu, deux écrans** : `lieuDe(c)` (`App.tsx`) = l'emplacement de
   la fiche (`oppDe` : `opp_id`, puis libellé complet, puis ville) → `o:<id>` ;
   à défaut le libellé saisi normalisé → `z:<zoneKey>` ; sinon « Sans lieu ». Le

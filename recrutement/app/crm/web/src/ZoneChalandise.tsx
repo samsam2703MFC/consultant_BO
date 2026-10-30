@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useTableCp } from './cpBelgique'
+import { chargerContours, contoursCharges, type Contour } from './contoursCp'
 import type { ZoneCp, ZoneLieu, ZoneOrigine } from './api'
 
 /* Zone de chalandise d'un emplacement (client, oct. 2026 : « récupérer du back-office
@@ -15,35 +16,6 @@ const ACCENT = '#8D1D2C'
 const VIOLET = '#4B3C8C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 const RAYONS = [5, 8, 10, 15]
-
-type Contour = { cp: string; feature: GeoJSON.Feature; lat: number; lng: number }
-let contours: Contour[] | null = null
-let attente: Promise<Contour[]> | null = null
-
-/** Centre de gravité d'un polygone (anneau extérieur ; pour un multipolygone, le plus grand). */
-function centre(g: GeoJSON.Geometry): [number, number] {
-  const anneaux: number[][][] = g.type === 'Polygon' ? [g.coordinates[0]] : g.type === 'MultiPolygon' ? g.coordinates.map((p) => p[0]) : []
-  let A = 0, X = 0, Y = 0
-  for (const r of anneaux) for (let i = 0; i < r.length - 1; i++) {
-    const [x0, y0] = r[i], [x1, y1] = r[i + 1], c = x0 * y1 - x1 * y0
-    A += c; X += (x0 + x1) * c; Y += (y0 + y1) * c
-  }
-  if (!A) { const r = anneaux[0] ?? [[0, 0]]; return [r.reduce((s, p) => s + p[1], 0) / r.length, r.reduce((s, p) => s + p[0], 0) / r.length] }
-  return [Y / (3 * A), X / (3 * A)]
-}
-function chargerContours(): Promise<Contour[]> {
-  if (contours) return Promise.resolve(contours)
-  if (!attente) {
-    attente = fetch(new URL('geo/codes_postaux.geojson', document.baseURI).href)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
-      .then((gj: GeoJSON.FeatureCollection) => {
-        contours = gj.features.map((f) => { const [lat, lng] = centre(f.geometry); return { cp: String((f.properties as { postcode?: string })?.postcode ?? ''), feature: f, lat, lng } }).filter((c) => /^\d{4}$/.test(c.cp))
-        return contours
-      })
-      .catch((e) => { attente = null; throw e })
-  }
-  return attente
-}
 
 export const km = (a: [number, number], b: [number, number]) => {
   const r = Math.PI / 180, h = Math.sin((b[0] - a[0]) * r / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin((b[1] - a[1]) * r / 2) ** 2
@@ -86,7 +58,7 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
   onChange: (cps: ZoneCp[], exclusif: boolean) => void
 }) {
   const table = useTableCp()
-  const [geo, setGeo] = useState<Contour[] | null>(contours)
+  const [geo, setGeo] = useState<Contour[] | null>(contoursCharges)
   const [geoKo, setGeoKo] = useState(false)
   useEffect(() => { if (!geo) void chargerContours().then(setGeo).catch(() => setGeoKo(true)) }, [geo])
   const [outil, setOutil] = useState<'cercle' | 'forme' | 'recherche'>(lieu ? 'cercle' : 'recherche')

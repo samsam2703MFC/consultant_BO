@@ -10,13 +10,20 @@
  * se voient dans le Parcours, badge du lieu ; « Voir dans le Parcours » y mène.
  * Les lieux sont calculés dans App.tsx avec la MÊME clé que le filtre Lieu du
  * Parcours (`lieuDe`) : les deux écrans annoncent les mêmes nombres.
+ *
+ * Zones de chalandise (client, oct. 2026 : « afficher les zones sur la carte des
+ * emplacements ») : la zone de chaque lieu (Gérer les emplacements → Éditer) est
+ * dessinée sous ses pastilles — une seule couleur, le nom au survol ; un lieu isolé
+ * montre ses codes postaux et grise les zones des autres. Lecture seule.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Candidate, Phase } from './data'
-import type { GeocodeBilan } from './api'
+import { listZones, type GeocodeBilan, type ZoneLieu } from './api'
 import { phaseInk } from './data'
+import { chargerContours, contoursCharges, bordZone, type Contour } from './contoursCp'
+import { useTableCp } from './cpBelgique'
 
 const ACCENT = '#8D1D2C'
 const INK = '#1D1D1F'
@@ -53,6 +60,9 @@ const resumeLieu = (l: Lieu, phases: Phase[]) => {
   const parts = phases.map((ph) => ({ ph, n: o.filter((x) => phaseDe(x.c.stageIdx, phases) === ph).length })).filter((x) => x.n > 0)
   return `${o.length} en cours${parts.length ? ' · ' + parts.map((x) => `${x.ph.name} ${x.n}`).join(' · ') : ''}`
 }
+const CLE_ZONES = 'atelierby.crm.carteZones'
+const lireVoirZones = () => { try { return localStorage.getItem(CLE_ZONES) !== '0' } catch { return true } }
+const nCp = (n: number) => `${n} ${n > 1 ? 'codes postaux' : 'code postal'}`
 const echappe = (t: string) => t.replace(/[<>&"]/g, (ch) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[ch] as string)
 
 /**
@@ -73,11 +83,33 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
   const ref = useRef<HTMLDivElement>(null)
   const carte = useRef<L.Map | null>(null)
   const calque = useRef<L.LayerGroup | null>(null)
+  const calqueZones = useRef<L.LayerGroup | null>(null)
   const [sel, setSel] = useState<number | null>(null)
+  // Zones de chalandise : lues une fois ; les contours des codes postaux à la demande.
+  const [zones, setZones] = useState<ZoneLieu[] | null | 'ko'>(null)
+  const [geo, setGeo] = useState<Contour[] | null>(contoursCharges)
+  const [geoKo, setGeoKo] = useState(false)
+  const [voirZones, setVoirZones] = useState(lireVoirZones)
+  const table = useTableCp()
+  useEffect(() => { void listZones().then((z) => setZones(z ?? 'ko')) }, [])
+  const zoneDe = useMemo(() => {
+    const m = new Map<number, ZoneLieu>()
+    if (Array.isArray(zones)) for (const z of zones) if (z.cps.length) m.set(z.oppId, z)
+    return m
+  }, [zones])
+  const avecZone = lieux.filter((l) => zoneDe.has(l.id))
+  const montrer = voirZones && avecZone.length > 0
+  useEffect(() => { if (montrer && !geo && !geoKo) void chargerContours().then(setGeo).catch(() => setGeoKo(true)) }, [montrer, geo, geoKo])
+  const parCp = useMemo(() => new Map((geo ?? []).map((c) => [c.cp, c])), [geo])
+  const contoursDe = (id: number) => (zoneDe.get(id)?.cps ?? []).map((x) => parCp.get(x.cp)).filter((x): x is Contour => !!x)
+  const dessine = montrer && !!geo
+  const basculerZones = () => setVoirZones((v) => { try { localStorage.setItem(CLE_ZONES, v ? '0' : '1') } catch { /* poste sans stockage */ } return !v })
+
   const places = useMemo(() => lieux.filter((l) => l.lat != null && l.lng != null), [lieux])
-  const sansGps = lieux.filter((l) => l.lat == null || l.lng == null)
+  const sansGps = lieux.filter((l) => (l.lat == null || l.lng == null) && !(dessine && zoneDe.has(l.id)))
   const visibles = sel == null ? places : places.filter((l) => l.id === sel)
-  const cadre = `${sel ?? '*'}|` + visibles.map((l) => `${l.id}:${l.lat}:${l.lng}`).join('|')
+  const zonesVues = dessine ? avecZone.filter((l) => sel == null || l.id === sel) : []
+  const cadre = `${sel ?? '*'}|` + visibles.map((l) => `${l.id}:${l.lat}:${l.lng}`).join('|') + '|' + zonesVues.map((l) => `${l.id}:${zoneDe.get(l.id)?.cps.length}`).join('|')
   // Les emplacements sans coordonnées sont situés d'office à l'ouverture de la
   // carte, PAR LEUR CODE POSTAL (demande client), à défaut leur ville —
   // OpenStreetMap, sans clé : la recherche Google de « Gérer les emplacements »
@@ -106,17 +138,55 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
     if (!ref.current || carte.current) return
     carte.current = L.map(ref.current, { scrollWheelZoom: false })
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(carte.current)
+    calqueZones.current = L.layerGroup().addTo(carte.current)
     calque.current = L.layerGroup().addTo(carte.current)
-    return () => { carte.current?.remove(); carte.current = null; calque.current = null }
+    // La mise en page (barre du lieu choisi, téléphone) change la taille du cadre : Leaflet doit la relire.
+    const obs = new ResizeObserver(() => carte.current?.invalidateSize())
+    obs.observe(ref.current)
+    return () => { obs.disconnect(); carte.current?.remove(); carte.current = null; calque.current = null; calqueZones.current = null }
   }, [])
-  // Cadrage : tous les lieux, ou le lieu filtré (zoom sur sa commune).
+  // Cadrage : tous les lieux (et leurs zones), ou le lieu filtré — sa zone, sinon sa commune.
   useEffect(() => {
     if (!carte.current) return
-    if (sel != null && visibles.length === 1) carte.current.setView([Number(visibles[0].lat), Number(visibles[0].lng)], 12)
-    else if (visibles.length) carte.current.fitBounds(L.latLngBounds(visibles.map((l) => [Number(l.lat), Number(l.lng)] as [number, number])).pad(0.04))
+    carte.current.invalidateSize()
+    const pts: [number, number][] = visibles.map((l) => [Number(l.lat), Number(l.lng)])
+    for (const l of zonesVues) for (const seg of bordZone(contoursDe(l.id))) pts.push(...seg)
+    if (sel != null && visibles.length === 1 && !zonesVues.length) carte.current.setView(pts[0], 12)
+    else if (pts.length) carte.current.fitBounds(L.latLngBounds(pts).pad(sel != null ? 0.08 : 0.04))
     else carte.current.setView([50.6, 4.6], 8)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cadre])
+  // Zones de chalandise, sous les pastilles. Tous les lieux : chaque zone en bordeaux.
+  // Un lieu isolé : sa zone plus marquée avec ses codes postaux, les autres en gris.
+  useEffect(() => {
+    const g = calqueZones.current
+    if (!g) return
+    g.clearLayers()
+    if (!dessine) return
+    for (const l of avecZone) {
+      const z = zoneDe.get(l.id)!
+      const liste = contoursDe(l.id)
+      if (!liste.length) continue
+      const isole = sel === l.id
+      const actif = sel == null || isole
+      const col = actif ? ACCENT : '#8E8E93'
+      const resume = `Zone « ${l.name} » · ${nCp(liste.length)}${z.exclusif ? ' · territoire exclusif' : ''}`
+      for (const c of liste) {
+        const info = table?.get(c.cp)
+        L.geoJSON(c.feature, { style: { color: col, weight: 0.6, opacity: 0.35, fillColor: col, fillOpacity: isole ? 0.3 : actif ? 0.2 : 0.1 } })
+          .bindTooltip(`<b>${c.cp}${info ? ' ' + echappe(info.commune) : ''}</b><br>${echappe(resume)}`, { sticky: true })
+          .on('click', () => setSel((s) => (s === l.id ? null : l.id)))
+          .addTo(g)
+        if (isole) g.addLayer(L.tooltip({ permanent: true, direction: 'center', className: 'crm-zone-cpl', interactive: false }).setLatLng([c.lat, c.lng]).setContent(c.cp))
+      }
+      g.addLayer(L.polyline(bordZone(liste), { color: col, weight: actif ? 2 : 1.4, opacity: actif ? 0.85 : 0.6, dashArray: z.exclusif ? undefined : '6 5', interactive: false }))
+      if (sel != null && !isole) {
+        const lat = liste.reduce((n, c) => n + c.lat, 0) / liste.length, lng = liste.reduce((n, c) => n + c.lng, 0) / liste.length
+        g.addLayer(L.tooltip({ permanent: true, direction: 'center', className: 'crm-zone-lab', interactive: false }).setLatLng([lat, lng]).setContent(echappe(l.name)))
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sel, dessine, geo, zones, table, lieux])
   useEffect(() => {
     if (!calque.current) return
     calque.current.clearLayers()
@@ -141,7 +211,7 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
   const total = lieux.reduce((n, l) => n + ouverts(l).length, 0)
   const badges: { id: number | null; nom: string; n: number; horsCarte: boolean }[] = [
     { id: null, nom: 'Tous les lieux', n: total, horsCarte: false },
-    ...[...lieux].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((l) => ({ id: l.id, nom: l.name, n: ouverts(l).length, horsCarte: l.lat == null || l.lng == null })),
+    ...[...lieux].sort((a, b) => a.name.localeCompare(b.name, 'fr')).map((l) => ({ id: l.id, nom: l.name, n: ouverts(l).length, horsCarte: (l.lat == null || l.lng == null) && !(dessine && zoneDe.has(l.id)) })),
   ]
   return (
     <div>
@@ -163,13 +233,24 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
       </div>
       {(() => {
         const l = sel == null ? null : lieux.find((x) => x.id === sel)
-        if (!l || !onVoir) return null
-        const n = ouverts(l).length
+        const z = l ? zoneDe.get(l.id) : undefined
+        const n = l ? ouverts(l).length : 0
+        if (!l && !avecZone.length && zones !== 'ko') return null
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-2px 0 12px' }}>
-            <span style={{ fontSize: 13, color: MUT }}>{l.name} · {n ? `${n} parcours en cours` : 'aucun parcours en cours'}</span>
-            {n > 0 && <button type="button" onClick={() => onVoir(l)}
+            {l && <span style={{ fontSize: 13, color: MUT }}>{l.name} · {n ? `${n} parcours en cours` : 'aucun parcours en cours'}{z && ` · zone de chalandise : ${nCp(z.cps.length)}${z.exclusif ? ', exclusive' : ''}`}</span>}
+            {l && onVoir && n > 0 && <button type="button" onClick={() => onVoir(l)}
               style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir {n > 1 ? `ces ${n} candidats` : 'ce candidat'} dans le Parcours →</button>}
+            <span style={{ flex: 1 }} />
+            {zones === 'ko' && <span style={{ fontSize: 12.5, color: '#9B2C2C' }}>⚠ Les zones de chalandise n'ont pas pu être lues — rechargez la page.</span>}
+            {avecZone.length > 0 && (
+              <button type="button" aria-pressed={voirZones} onClick={basculerZones}
+                title={voirZones ? 'Masquer les zones de chalandise' : 'Afficher les zones de chalandise (Gérer les emplacements → Éditer)'}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: voirZones ? ACCENT : '#F2F2F7', color: voirZones ? '#fff' : '#1D1D1F', borderRadius: 9, padding: '6px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                🗺 Zones de chalandise
+                <span style={{ minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: voirZones ? 'rgba(255,255,255,.22)' : '#fff', color: voirZones ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{avecZone.length}</span>
+              </button>
+            )}
           </div>
         )
       })()}
@@ -178,6 +259,13 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
         <div style={{ position: 'absolute', left: 12, bottom: 12, right: 12, zIndex: 500, display: 'flex', justifyContent: 'flex-start', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '7px 10px', fontSize: 11.5, color: MUT, lineHeight: 1.5 }}>
             Chiffre = parcours en cours · couleur = phase du plus avancé{phases.length > 0 && <> · <LegendePhases phases={phases} /></>}
+            {dessine && (
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 10, borderRadius: 3, background: 'rgba(141,29,44,.22)', border: `2px solid ${ACCENT}`, boxSizing: 'border-box' }} />Zone de chalandise</span>
+                {zonesVues.some((l) => !zoneDe.get(l.id)?.exclusif) && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 10, borderRadius: 3, background: 'rgba(141,29,44,.22)', border: `2px dashed ${ACCENT}`, boxSizing: 'border-box' }} />non exclusive</span>}
+              </div>
+            )}
+            {montrer && geoKo && <div style={{ color: '#9B2C2C' }}>⚠ Les contours des codes postaux n'ont pas pu être chargés — rechargez la page.</div>}
             {loc?.enCours && <div style={{ color: INK, fontWeight: 600 }}>📍 Localisation des emplacements sur la carte…{loc.trouves ? ` ${loc.trouves} placé${loc.trouves > 1 ? 's' : ''}` : ''}</div>}
             {!loc?.enCours && loc?.erreur && <div style={{ color: '#9B2C2C' }}>La localisation automatique n'a pas répondu — réessayez plus tard.</div>}
             {!loc?.enCours && sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte : {sansGps.map((l) => l.name).join(', ')} — {loc && !loc.erreur ? 'introuvables : ajoutez ou corrigez le code postal' : 'coordonnées manquantes'}.</div>}
