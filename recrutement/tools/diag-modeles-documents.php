@@ -1,0 +1,50 @@
+<?php
+/**
+ * Modèles de documents — LECTURE SEULE.
+ *
+ * Types du Lexique, chaque modèle (code, type, actif, étapes reliées,
+ * variables, annexes jointes, taille du corps) et le nom des étapes du
+ * parcours : de quoi vérifier, avant une reprise, qu'un modèle (le DIP…)
+ * n'existe pas déjà et sur quelle étape il se rattache. Aucun contenu de
+ * document généré n'est lu.
+ */
+$api = rtrim(getenv('CRM_API_DIR') ?: '/var/www/crm/public/api', '/');
+$cfg = @include "$api/config.local.php";
+if (!is_array($cfg) || empty($cfg['db'])) { echo "  config.local.php illisible.\n"; exit; }
+$d = $cfg['db'];
+try {
+    $pdo = new PDO("mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4", $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+} catch (Throwable $e) { echo '  connexion MySQL KO : ' . $e->getMessage() . "\n"; exit; }
+
+try {
+    foreach ($pdo->query('SELECT id, type_key, label FROM crm_doc_types ORDER BY position, id') as $t) {
+        printf("  Type %d « %s » (%s)\n", $t['id'], $t['label'], $t['type_key']);
+    }
+} catch (Throwable $e) { echo '  crm_doc_types illisible : ' . $e->getMessage() . "\n"; }
+
+$liens = [];
+try {
+    foreach ($pdo->query('SELECT template_id, stage_label, required, trig FROM crm_doc_template_stages ORDER BY position, id') as $l) {
+        $liens[(int) $l['template_id']][] = $l['stage_label'] . ((int) $l['required'] ? ' (obligatoire' : ' (facultatif') . ', ' . $l['trig'] . ')';
+    }
+} catch (Throwable $e) { /* pivot absent */ }
+$nv = []; $na = []; $nd = [];
+try { foreach ($pdo->query('SELECT template_id, COUNT(*) n FROM crm_doc_variables GROUP BY template_id') as $r) $nv[(int) $r['template_id']] = (int) $r['n']; } catch (Throwable $e) {}
+try { foreach ($pdo->query('SELECT template_id, COUNT(*) n, GROUP_CONCAT(name SEPARATOR " · ") noms FROM crm_template_files GROUP BY template_id') as $r) $na[(int) $r['template_id']] = $r['n'] . ' : ' . $r['noms']; } catch (Throwable $e) {}
+try { foreach ($pdo->query('SELECT template_id, COUNT(*) n FROM crm_documents WHERE template_id IS NOT NULL GROUP BY template_id') as $r) $nd[(int) $r['template_id']] = (int) $r['n']; } catch (Throwable $e) {}
+try {
+    $cols = array_column($pdo->query('SHOW COLUMNS FROM crm_doc_templates')->fetchAll(PDO::FETCH_ASSOC), 'Field');
+    $sel = 'id, name, type_id, LENGTH(body) lg, stage_label' . (in_array('code', $cols, true) ? ', code' : '') . (in_array('active', $cols, true) ? ', active' : '');
+    foreach ($pdo->query("SELECT $sel FROM crm_doc_templates ORDER BY name") as $t) {
+        $id = (int) $t['id'];
+        printf("  Modèle %d « %s » · code %s · type %s · %s · corps %d car. · %d variables · annexes %s · %d documents générés\n",
+            $id, $t['name'], ($t['code'] ?? '') ?: '—', $t['type_id'] ?? '—', ((int) ($t['active'] ?? 1)) ? 'actif' : 'archivé',
+            (int) $t['lg'], $nv[$id] ?? 0, $na[$id] ?? '0', $nd[$id] ?? 0);
+        echo '      étapes : ' . (isset($liens[$id]) ? implode(' · ', $liens[$id]) : (($t['stage_label'] ?? '') ?: 'aucune')) . "\n";
+    }
+} catch (Throwable $e) { echo '  crm_doc_templates illisible : ' . $e->getMessage() . "\n"; }
+
+try {
+    $i = 0;
+    foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) echo '  Étape ' . (++$i) . ' « ' . $s['name'] . " »\n";
+} catch (Throwable $e) { echo '  crm_stages illisible : ' . $e->getMessage() . "\n"; }

@@ -65,6 +65,9 @@ jobs:
           echo "— Newsletters en préparation : textes et leurs traductions (NL / EN) —"
           $SSH 'php -f /dev/stdin' < tools/diag-newsletter-textes.php || echo "  (lecture impossible)"
           echo
+          echo "— Modèles de documents : types, modèles, étapes reliées, annexes —"
+          $SSH 'php -f /dev/stdin' < tools/diag-modeles-documents.php || echo "  (lecture impossible)"
+          echo
           echo "— Dernières erreurs PHP —"
           $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
             || echo "  (journal illisible)"
