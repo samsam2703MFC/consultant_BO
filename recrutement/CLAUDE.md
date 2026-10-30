@@ -570,11 +570,108 @@
 - Vérifier une page au téléphone : Playwright 360 × 800 et 390 × 844 (`isMobile`),
   `document.documentElement.scrollWidth` = largeur de l'écran.
 
+## Portail Recrutement & Développement (oct. 2026)
+
+- Client : « le CRM devient portail de recrutement et développement — copie
+  tout le module scouting dans le CRM (il restera là pour toujours), rajoute
+  une section agence (contact avec agences immo et developers, récupérer via
+  mail les infos, en faire des newsletters pour les nouvelles localisations) ;
+  dans le rail deux menus, Recrutement et Développement ; les sous-menus de
+  Recrutement restent les mêmes ».
+- **Rail** (`NavLaterale`, prop `groupes`, `Navigation.tsx`) : RECRUTEMENT (les
+  écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences) ;
+  chaque titre replie son groupe (choix du poste, `localStorage`
+  `atelierby.crm.navReplies`), un groupe replié garde la somme de ses pastilles,
+  celui de l'écran affiché reste ouvert ; tablette : titres en séparateurs sur
+  la ligne qui défile ; téléphone : la feuille « Plus » range ses écrans sous
+  Recrutement · Développement · Outils. Sous-titre du logo « Recrutement &
+  Développement ».
+- **Étude de faisabilité = le Scouting du BO consultant, RECOPIÉ** (vue
+  `scouting`, `VueScouting.tsx`, chargé à la demande) : le code du BO tel quel —
+  écran `web/src/scouting/scouting.js` + `scouting-tpl.js` + `scouting-bo.css`
+  (une instance par session, la carte gardée d'un affichage à l'autre),
+  serveur `api/lib/scouting/{osm,google_api,dossier,pdf,routes}.php` (routes
+  `/scouting/*` du BO, sous l'API du CRM). **Ne pas les éditer à la main** :
+  `tools/scouting-recopie.py <consultant_bo>` les réécrit depuis le BO
+  (adaptations : API du CRM, Leaflet du CRM sur `window.L`, grille de
+  population `public/geo/population_grid_2021.json`, neutres froids et graisses
+  du style A, `setting()` → `sc_reglage()`). Les adaptations écrites à la main
+  vivent dans **`lib/scouting/socle.php`** (classe `Db` sur la connexion du CRM,
+  `sc_reglage` = `ceo_app_setting` JSON, `journalAdd` → audit du CRM,
+  `magasinConnu`, `sc_schema` qui crée les tables si la base ne les a pas,
+  routeur `scouting_route`) et `scouting.css` (jetons `--color-*`/`--font-*`
+  du BO aux valeurs du style A, classes `btn-primary`/`btn-secondary`…).
+  · **Mêmes données que le BO** : tables `ceo_scouting_*` (tuiles OSM des 9
+  secteurs, concurrents et leurs notes, zones retenues, études locales,
+  populations StatBel) et réglages `scoutingParams` / `scoutingReferences` /
+  `scoutingReseau` / `scoutingMagasins` de `ceo_app_setting` — base commune :
+  ce qu'on fait dans l'un se voit dans l'autre tant que le BO existe ; le CRM
+  crée les tables s'il est seul.
+  · **CA réel des magasins** (`/scouting/reseau`, le calage) : le Cockpit
+  (`/stores`, `/stores/perf`, `nl_cockpit_get` — l'API des newsletters), douze
+  derniers mois clos ; position pointée sur la carte, sinon la fiche Google de
+  la réputation du BO. Le panier = le dernier mois clos.
+  · **Clé Google Places** (notes, avis, signe de vie des concurrents) :
+  Paramètres → Intégrations → « 🔎 Étude de faisabilité (Scouting) »
+  (`scouting_google_key`, jamais renvoyée — empreinte et source) ; vide = celle
+  du connecteur Google du BO (`ceo_app_setting.google`), sinon
+  `GOOGLE_API_KEY`. « ⚙ Paramètres » du Scouting y mène.
+  · PDF (dossier d'implantation, plan d'expansion) : wkhtmltopdf puis Chromium
+  sur le serveur (`pdf.php`, la chaîne du BO, logo du CRM).
+  · Point étudié à l'ouverture : prop `cible` (bien d'une agence, lien
+  `#scouting=lat,lng` / `#scouting=&cp=…` → `localiserLieu`) : la carte
+  attend la fin du chargement (2 min au plus) puis `evaluate(lat, lng)`.
+  · Barre de commande : « Étude de faisabilité », « Agences ».
+- **Agences** (vue `agences`, `VueAgences.tsx`, `api/lib/agences.php`, routes
+  `/agences*`) : liste au milieu, fiche à droite (comme Localisations ; sous
+  1000 px la fiche remplace la liste).
+  · Tables : `crm_agences` (nom, type agence / promoteur / autre, site,
+  **domaine des e-mails** — saisi ou déduit du site / de l'e-mail général,
+  jamais un domaine public `AG_DOMAINES_PUBLICS` —, adresse, zone couverte,
+  statut actif / à contacter / en pause, notes) · `crm_agence_contacts`
+  (prénom, nom, fonction, e-mail, téléphone, langue, `nl_choix` = « Ne reçoit
+  pas », `nl_stop` = désinscrit) · `crm_agence_biens` (titre, adresse, CP,
+  ville, surface, loyer / mois, prix, lien, statut proposé → à étudier →
+  visité → retenu / refusé, `msg_id` e-mail d'origine, `opp_id` emplacement
+  créé, lat/lng). Schéma : `ag_schema` (drapeau `agences_schema_v`).
+  · **E-mails « récupérés »** : rien n'est recopié — les e-mails que la relève
+  IMAP range dans `crm_messages` appartiennent à l'agence dont un contact a
+  l'adresse (expéditeur ou destinataire) ou dont le domaine est le sien
+  (`ag_where_mails`). Fiche : la liste, dépliable ; ouvrir l'agence les marque
+  lus. **« E-mails à rattacher »** en tête de la liste : e-mails reçus (180
+  jours) sans fiche candidat ni agence, rangés par domaine, quand le domaine,
+  l'objet ou le texte parlent d'immobilier (`ag_a_rattacher`) → « ＋ Créer »
+  préremplit l'agence (nom tiré du domaine, site, contacts trouvés) ; jamais
+  créée seule.
+  · **Un e-mail → un bien** : « ＋ En faire un bien » lit adresse, CP + ville,
+  surface (m²), loyer (€ / mois), prix, lien (`bienDepuisMail`) — à vérifier
+  avant d'enregistrer. Un bien : « 🔎 Étudier » (situé par `localiserLieu` s'il
+  n'a pas de position, passe « à étudier », ouvre l'Étude de faisabilité sur
+  lui) · « ＋ Emplacement » (l'assistant `NouvelEmplacement`, prop `initial` :
+  ville, CP, adresse, surface, position ; à la création le bien passe
+  « Retenu » avec son `oppId`).
+  · « ✉ Écrire » : un e-mail par contact coché (`{prenom}` `{nom}`
+  `{agence}`), tracé dans `crm_messages` (`prospect` NULL, étiquettes
+  « Agence,<nom> ») — il apparaît dans la fiche de l'agence.
+  · **Newsletter « Nos nouvelles localisations »** : public **« Agences
+  immobilières »** (`agences`, `NL_PUBLICS` / `PUBLICS`) = les contacts des
+  agences (`GET /agences/contacts`), sauf « Ne reçoit pas » et désinscrits ;
+  l'envoi (`/nl/editions/{id}/envoyer`) reconnaît une adresse de contact
+  d'agence (nom, langue, choix), la trace porte « Agence,<nom> », le pied dit
+  « … en contact avec L'Atelier By pour ses recherches de locaux »
+  (`pourquoi_agence`) et la désinscription (`/nl/stop`) pose
+  `crm_agence_contacts.nl_stop`. Type semé UNE fois (`nl_agences_2026_10`) :
+  tous les 3 mois (le 20), titre, texte « Voici les emplacements où nous
+  cherchons un local commercial et un franchisé… », bloc emplacements libres,
+  bouton ; NL / EN fournis (« ia », à relire). « ✉ Newsletter » en tête de
+  l'écran Agences ouvre les Newsletters.
+
 ## Écrans (après la simplification d'octobre 2026)
 
-- **Menu latéral** (refonte « visuel 3 », voir la section suivante) :
+- **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
+  menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; en bas : Emplacements, Implantations, **Pilotage de marque ↗**,
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences** ; en bas : Emplacements, Implantations, **Pilotage de marque ↗**,
   Paramètres, Aide, puis le compte et la déconnexion. « Pilotage de marque »
   (client, oct. 2026 : « rajouter dans le rail un lien vers le back office de
   pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`data.ts`,
@@ -775,17 +872,14 @@
   franchise comprise), photo, études, zone (`ecrireZone`), conditions
   (`ecrireDocTermes('opp:<id>')`) ; l'écran final dit ce qui est enregistré et
   ce qui a échoué. Échap demande confirmation si quelque chose est saisi.
-- **Pré-étude de marché = le Scouting du BO consultant** (client, oct. 2026 :
-  « la pré-étude se fait automatiquement en demandant le module scouting ou
-  comment on la génère ? » → « lien vers le BO ») : le CRM ne la calcule PAS.
-  Le Scouting (`#/scouting` du BO, `PILOTAGE_MARQUE_URL`, `data.ts`) choisit le
-  point et la zone sur sa carte, compte ménages et concurrence (OSM, StatBel,
-  Google), estime le CA et un score, et son « PDF » télécharge le dossier
-  d'implantation — à déposer comme « Pré-étude de marché ». Bouton
-  « 🔎 Générer dans le Scouting ↗ » (nouvel onglet, `scoutingUrl`) à côté des
-  études de marché : assistant (étape 3) et « Éditer ». L'adresse porte
-  `?lat=&lng=&cp=&lieu=` : le routeur du BO l'ignore aujourd'hui (il ne lit que
-  l'écran) — c'est au BO consultant de centrer sa carte dessus un jour.
+- **Pré-étude de marché = l'Étude de faisabilité** (le Scouting, recopié du BO
+  consultant dans le CRM — voir « Portail Recrutement & Développement ») : il
+  choisit le point et la zone sur sa carte, compte ménages et concurrence (OSM,
+  StatBel, Google), estime le CA et un score, et son « PDF » télécharge le
+  dossier d'implantation — à déposer comme « Pré-étude de marché ». Bouton
+  « 🔎 Étude de faisabilité ↗ » (nouvel onglet, `scoutingUrl` → `./#scouting=lat,lng`
+  ou `#scouting=&cp=…&lieu=…`, le CRM s'ouvre sur l'écran et étudie le point)
+  à côté des études de marché : assistant (étape 3) et « Éditer ».
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas

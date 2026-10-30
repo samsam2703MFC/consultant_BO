@@ -1,0 +1,42 @@
+/* Étude de faisabilité (Scouting recopié du BO consultant) : les jetons et les
+ * classes génériques que son code attend, aux valeurs du style A « Apple
+ * clair » (Inter, neutres froids, bordeaux pour les actions, boutons
+ * secondaires gris clair, coins de 9 px pour les boutons hauts). Le CRM ne
+ * définit aucune de ces variables : elles ne touchent que le Scouting. */
+:root {
+  --color-primary: #8D1D2C;
+  --color-primary-hover: #6d1622;
+  --color-text: #1D1D1F;
+  --color-text-primary: #1D1D1F;
+  --color-text-secondary: #5A5A5F;
+  --color-text-muted: #86868B;
+  --color-surface: #FFFFFF;
+  --color-bg: #FFFFFF;
+  --color-background: #FFFFFF;
+  --color-background-secondary: #F2F2F7;
+  --color-border-secondary: rgba(60, 60, 67, .29);
+  --color-border-tertiary: #E5E5EA;
+  --color-collection-border: #C17A2A;
+  --color-on-abricot: #6B4420;
+  --pkg-abricot: #E8913A;
+  --font-ui: 'Inter', -apple-system, system-ui, sans-serif;
+  --font-display: 'Inter', -apple-system, system-ui, sans-serif;
+}
+
+/* L'écran occupe toute la hauteur sous le menu : la carte s'y étend. */
+.crm-scout { height: 100vh; box-sizing: border-box; padding: 14px 18px; display: flex; flex-direction: column; min-height: 0; }
+.crm-scout > .sc-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+@media (max-width: 1000px) { .crm-scout { height: calc(100vh - 110px); padding: 10px; } }
+@media (max-width: 760px) { .crm-scout { height: calc(100vh - 120px - env(safe-area-inset-bottom)); padding: 8px; } }
+
+.sc-root { font-family: var(--font-ui); color: var(--color-text); }
+.sc-root .btn-primary { background: var(--color-primary); color: #fff; border: none; border-radius: 9px; padding: 9px 14px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
+.sc-root .btn-secondary { background: #F2F2F7; border: 0.5px solid transparent; color: #1D1D1F; border-radius: 9px; padding: 9px 14px;
+  font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
+.sc-root .btn-primary:disabled, .sc-root .btn-secondary:disabled { opacity: .5; cursor: default; }
+.sc-root .t-section-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.25; color: #1D1D1F; letter-spacing: -0.01em; }
+.sc-root .t-admin-label { font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #5A5A5F; }
+.sc-root .icon-circle { width: 18px; height: 18px; border-radius: 50%; border: 0.5px solid var(--color-border-secondary); background: transparent;
+  color: #5A5A5F; display: inline-flex; align-items: center; justify-content: center; }
+.sc-root input, .sc-root select, .sc-root textarea { color: #1D1D1F; }

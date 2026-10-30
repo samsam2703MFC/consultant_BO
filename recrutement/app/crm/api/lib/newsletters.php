@@ -13,7 +13,8 @@
  */
 
 const NL_BLOCS = ['titre', 'texte', 'photo', 'video', 'chiffres', 'commande', 'temoignage', 'emplacements', 'bouton', 'document', 'interet', 'separateur'];
-const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous', 'leads'];
+// « agences » : les contacts des agences immobilières et promoteurs (Développement → Agences).
+const NL_PUBLICS = ['lieu', 'en_cours', 'dormants', 'newsletter', 'signes', 'tous', 'leads', 'agences'];
 const NL_INDICATEURS = ['ca', 'evol', 'tickets', 'panier', 'marge', 'b2b'];
 const NL_PERIODES = ['mois', '6mois', '12mois'];
 const NL_COCKPIT_DEFAUT = 'http://185.180.206.46/consulant_bo/api/cockpit';
@@ -113,6 +114,46 @@ function nl_schema(): void
     nl_commande_2026_10($pdo);
     nl_trad_2026_10($pdo);
     nl_b2b_2026_10($pdo);
+    nl_agences_2026_10($pdo);
+}
+
+/**
+ * Le type « Nos nouvelles localisations », pour les agences immobilières et
+ * les promoteurs (client, oct. 2026 : « en faire des newsletters pour les
+ * nouvelles localisations ») : chaque trimestre, les emplacements libres —
+ * là où nous cherchons un local et un franchisé. Posé UNE fois (drapeau),
+ * jamais en double (même nom). Textes NL / EN fournis (« ia », à relire).
+ */
+const NL_AGENCES_TEXTES = [
+    ["L'Atelier By cherche ses prochains emplacements", "L'Atelier By zoekt zijn volgende locaties", "L'Atelier By is looking for its next locations"],
+    ['Nos nouvelles localisations', 'Onze nieuwe locaties', 'Our new locations'],
+    ["Bonjour {prenom},\n\nLe réseau L'Atelier By continue de grandir. Voici les emplacements où nous cherchons aujourd'hui un local commercial et un franchisé : un rez-de-chaussée avec vitrine, de 80 à 150 m², dans un lieu de passage.\n\nVous avez un bien qui correspond, ou un porteur de projet en tête ? Répondez simplement à cet e-mail : nous étudions chaque proposition.",
+     "Beste {prenom},\n\nHet L'Atelier By-netwerk blijft groeien. Dit zijn de locaties waar we vandaag een handelspand en een franchisenemer zoeken: een gelijkvloers met etalage, van 80 tot 150 m², op een drukke plek.\n\nHebt u een pand dat past, of kent u iemand met een project? Antwoord gewoon op deze e-mail: we bekijken elk voorstel.",
+     "Dear {prenom},\n\nThe L'Atelier By network keeps growing. Here are the locations where we are currently looking for commercial premises and a franchisee: a ground floor with a shop window, from 80 to 150 m², in a busy area.\n\nDo you have a property that fits, or someone with a project in mind? Simply reply to this e-mail: we study every proposal."],
+    ['Découvrir le concept', 'Ontdek het concept', 'Discover the concept'],
+];
+
+function nl_agences_2026_10(PDO $pdo): void
+{
+    if (setting('nl_agences_2026_10') !== null) return;
+    try {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM crm_nl_types WHERE nom = ?');
+        $st->execute(['Nos nouvelles localisations']);
+        if (!(int) $st->fetchColumn()) {
+            $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_nl_types')->fetchColumn();
+            $blocs = [
+                ['type' => 'titre', 'texte' => NL_AGENCES_TEXTES[1][0]],
+                ['type' => 'texte', 'texte' => NL_AGENCES_TEXTES[2][0]],
+                ['type' => 'emplacements', 'titre' => ''],
+                ['type' => 'bouton', 'texte' => NL_AGENCES_TEXTES[3][0], 'url' => 'https://franchise.atelierby.be/'],
+            ];
+            $pdo->prepare('INSERT INTO crm_nl_types (nom, icone, recurrence, pour, objet, blocs, position) VALUES (?,?,?,?,?,?,?)')
+                ->execute(['Nos nouvelles localisations', '🏢', json_encode(['mode' => 'periode', 'tous' => 3, 'mois' => 1, 'jour' => 20]),
+                    json_encode(['agences']), NL_AGENCES_TEXTES[0][0], json_encode(nl_blocs_propres($blocs), JSON_UNESCAPED_UNICODE), $pos]);
+        }
+        setting_put('nl_agences_2026_10', date('c'));
+        nl_trad_fournie($pdo, 'nl_agences_trad_2026_10', NL_AGENCES_TEXTES);
+    } catch (Throwable $e) { error_log('nl_agences_2026_10 : ' . $e->getMessage()); }
 }
 
 /** Les trois types de la demande client (maquette B). */
@@ -902,6 +943,7 @@ function nl_fixe(string $k, string $lang): string
         'emplacements' => ['fr' => 'Emplacements disponibles', 'nl' => 'Beschikbare locaties', 'en' => 'Available locations'],
         'video'     => ['fr' => '▶ Voir la vidéo', 'nl' => '▶ Bekijk de video', 'en' => '▶ Watch the video'],
         'pourquoi'  => ['fr' => 'Vous recevez cette lettre parce que vous vous êtes intéressé(e) à une franchise L’Atelier By.', 'nl' => 'U ontvangt deze nieuwsbrief omdat u interesse toonde in een franchise van L’Atelier By.', 'en' => 'You are receiving this newsletter because you showed interest in an L’Atelier By franchise.'],
+        'pourquoi_agence' => ['fr' => 'Vous recevez cette lettre parce que vous êtes en contact avec L’Atelier By pour ses recherches de locaux commerciaux.', 'nl' => 'U ontvangt deze nieuwsbrief omdat u met L’Atelier By in contact staat voor de zoektocht naar handelspanden.', 'en' => 'You are receiving this newsletter because you are in contact with L’Atelier By about its search for commercial premises.'],
         'stop'      => ['fr' => 'Se désinscrire', 'nl' => 'Uitschrijven', 'en' => 'Unsubscribe'],
         'stop_titre' => ['fr' => 'C’est noté.', 'nl' => 'Genoteerd.', 'en' => 'Done.'],
         'stop_ok'   => ['fr' => 'Vous ne recevrez plus nos newsletters. Les messages qui concernent votre dossier continuent normalement.', 'nl' => 'U ontvangt onze nieuwsbrieven niet meer. Berichten over uw dossier lopen gewoon verder.', 'en' => 'You will no longer receive our newsletters. Messages about your application continue as usual.'],
@@ -1350,8 +1392,8 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
     $email = trim((string) ($dest['email'] ?? ''));
     $stop = $email !== '' ? nl_url_stop($email, $lang) : '#';
     $html .= '<p style="margin:26px 0 0;padding-top:12px;border-top:1px solid #ECE6DD;font-size:12px;line-height:1.5;color:#8A847C;">'
-        . $h(nl_fixe('pourquoi', $lang)) . ' <a href="' . $h($stop) . '" style="color:#8A847C;">' . $h(nl_fixe('stop', $lang)) . '</a></p>';
-    $txt[] = nl_fixe('pourquoi', $lang) . "\n" . nl_fixe('stop', $lang) . ' : ' . $stop;
+        . $h(nl_fixe(!empty($dest['agence']) ? 'pourquoi_agence' : 'pourquoi', $lang)) . ' <a href="' . $h($stop) . '" style="color:#8A847C;">' . $h(nl_fixe('stop', $lang)) . '</a></p>';
+    $txt[] = nl_fixe(!empty($dest['agence']) ? 'pourquoi_agence' : 'pourquoi', $lang) . "\n" . nl_fixe('stop', $lang) . ' : ' . $stop;
     $layout = trim((string) setting('mail_layout')) !== '' ? (string) setting('mail_layout') : default_mail_layout();
     return [
         'objet' => $V($T((string) ($ed['objet'] ?? ''))),

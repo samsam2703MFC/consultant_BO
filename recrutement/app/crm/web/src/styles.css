@@ -394,6 +394,14 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-badge { flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 5px; background: #8D1D2C; color: #fff; font-size: 10.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 
 .crm-nav-sep { flex: 1 1 auto; min-height: 14px; }
+/* Les deux menus du rail (Recrutement · Développement) : un titre qui replie. */
+.crm-nav-groupe { display: flex; flex-direction: column; gap: 2px; }
+.crm-nav-groupe + .crm-nav-groupe { margin-top: 10px; }
+.crm-nav-gtitre { display: flex; align-items: center; gap: 6px; width: 100%; border: none; background: transparent; color: #86868B; font: inherit; font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; padding: 6px 10px 4px; cursor: pointer; text-align: left; border-radius: 6px; }
+.crm-nav-gtitre > span:first-child { flex: 1 1 auto; }
+.crm-nav-gtitre:hover { color: #1D1D1F; }
+.crm-nav-gfl { font-size: 10px; width: 10px; text-align: center; }
+.crm-plus-titre { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #86868B; margin: 8px 4px 6px; }
 .crm-nav-pied { display: flex; align-items: center; gap: 9px; border-top: 1px solid #E5E5EA; padding: 10px 6px 0; margin-top: 8px; }
 /* Trois volets : la liste et le détail défilent chacun pour soi, la page non. */
 .crm-volets { display: flex; height: 100vh; min-height: 0; }
@@ -422,6 +430,10 @@ button, input, select, textarea { font-family: inherit; }
   .crm-nav-liste::-webkit-scrollbar { height: 0; }
   .crm-nav-it { width: auto; padding: 7px 10px; font-size: 12.5px; }
   .crm-nav-sep { display: none; }
+  /* tablette : les deux menus sur la même ligne qui défile, leur titre en séparateur */
+  .crm-nav-groupe { flex-direction: row; align-items: center; gap: 4px; flex: 0 0 auto; }
+  .crm-nav-groupe + .crm-nav-groupe { margin: 0 0 0 6px; padding-left: 8px; border-left: 1px solid #E5E5EA; }
+  .crm-nav-gtitre { width: auto; padding: 4px 6px; font-size: 9.5px; flex: 0 0 auto; }
   .crm-nav-pied { border: none; margin: 0; padding: 0; flex: 0 0 auto; }
   .crm-nav-qui { display: none; }
   .crm-volets { height: auto; display: block; }
@@ -711,4 +723,15 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ne-cond { flex-wrap: wrap; }
   .crm-ne-cond > span:first-child { flex: 1 1 100% !important; }
   .crm-ne-etapes { gap: 4px !important; }
+}
+
+/* --- Développement → Agences (VueAgences.tsx) ---------------------------------
+   Au téléphone, une ligne de bien / de contact se replie : le nom d'abord, les
+   colonnes fixes dessous (elles restent alignées entre elles). */
+@media (max-width: 760px) {
+  .crm-ag-bien, .crm-ag-contact { flex-wrap: wrap; row-gap: 6px; }
+  .crm-ag-bien > span:nth-child(2), .crm-ag-contact > span:first-child { flex: 1 1 calc(100% - 120px) !important; }
+  .crm-ag-mail { width: auto !important; flex: 1 1 100% !important; order: 5; }
+  .crm-ag-tel { order: 6; }
+  .crm-ag-actions { flex: 1 1 100% !important; flex-wrap: wrap; }
 }

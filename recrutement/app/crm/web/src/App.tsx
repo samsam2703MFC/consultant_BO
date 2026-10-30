@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
   initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
@@ -26,7 +26,7 @@ import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -47,7 +47,11 @@ import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
-import { NavLaterale, type EntreeNav } from './Navigation'
+import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
+import VueAgences from './VueAgences'
+import type { CibleScouting } from './VueScouting'
+// le Scouting (6 000 lignes recopiées du BO) ne se charge qu'à l'ouverture de l'écran
+const VueScouting = lazy(() => import('./VueScouting'))
 import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
@@ -84,7 +88,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -705,6 +709,22 @@ export default function App() {
     if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
+
+  // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
+  // sur ce point — ouvert en nouvel onglet depuis l'assistant d'un emplacement.
+  useEffect(() => {
+    if (!user) return
+    const m = /[#&]scouting=([-\d.]*),?([-\d.]*)/.exec(location.hash)
+    if (!m) return
+    const cp = /[#&]cp=(\d{4})/.exec(location.hash)?.[1] ?? ''
+    const lieu = decodeURIComponent(/[#&]lieu=([^&]*)/.exec(location.hash)?.[1] ?? '').replace(/\+/g, ' ')
+    history.replaceState(null, '', location.pathname + location.search)
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2])
+    if (Number.isFinite(lat) && Number.isFinite(lng)) { etudierPoint(lat, lng); return }
+    set({ view: 'scouting', openIdx: null, openCand: null })
+    if (cp) void localiserLieu({ city: lieu.split(' — ')[0] || '', postalCode: cp }).then((p) => { if (p) etudierPoint(p.lat, p.lng) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user])
 
   // L'arrêt du parcours repart de son premier écran, sans traîner le message
   // préparé pour le candidat précédent.
@@ -2342,6 +2362,10 @@ export default function App() {
   /** Lieu montré par l'écran Localisations ; sous 1000 px, son détail remplace la liste. */
   const [lieuSel, setLieuSel] = useState<string | null>(null)
   const [lieuDetailMobile, setLieuDetailMobile] = useState(false)
+  const [agDetailMobile, setAgDetailMobile] = useState(false)
+  /** Le point que l'Étude de faisabilité doit étudier en s'ouvrant (bien d'agence, lien `#scouting=`). */
+  const [cibleScouting, setCibleScouting] = useState<CibleScouting | null>(null)
+  const etudierPoint = (lat: number, lng: number) => { setCibleScouting({ lat, lng, n: Date.now() }); set({ view: 'scouting', openIdx: null, openCand: null }) }
   const [chercheLieu, setChercheLieu] = useState('')
   const [implList, setImplList] = useState<ImplListItem[]>([])
   useEffect(() => { if (s.view === 'lieux' && auth === 'in') void listImplantations().then(setImplList) }, [s.view, auth])
@@ -2686,7 +2710,7 @@ export default function App() {
    * fiche. C'est le jeton qui autorise, et il n'ouvre que cette évaluation.
    */
   /** Les écrans en trois volets (menu · liste · détail) prennent toute la hauteur. */
-  const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux'
+  const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux' || s.view === 'scouting' || s.view === 'agences'
   const aller = (v: View) => set({ view: v, openIdx: null, openCand: null })
   /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
   const etapeSignature = useMemo(() => {
@@ -2724,6 +2748,21 @@ export default function App() {
       icone: <><path d="M4 4h16v16H4z" /><path d="M8 8h8M8 12h8M8 16h5" /></> },
     { k: 'documents', label: 'Documents', actif: s.view === 'documents', onClick: () => aller('documents'), icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 13h6M9 17h6" /></> },
     { k: 'analyse', label: 'Analyse', actif: s.view === 'analyse', onClick: () => aller('analyse'), icone: <><path d="M3 3v18h18" /><rect x="7" y="12" width="3" height="5" /><rect x="12" y="8" width="3" height="9" /><rect x="17" y="5" width="3" height="12" /></> },
+  ]
+  /* Les deux menus du rail (client, oct. 2026 : « le CRM devient un portail de
+     recrutement et développement ») : Recrutement = les écrans d'avant ;
+     Développement = l'Étude de faisabilité (le Scouting du BO, recopié) et les
+     Agences. */
+  const navGroupes: GroupeNav[] = [
+    { k: 'recrutement', titre: 'Recrutement', entrees: navEntrees },
+    { k: 'developpement', titre: 'Développement', entrees: [
+      { k: 'scouting', label: 'Étude de faisabilité', actif: s.view === 'scouting', onClick: () => aller('scouting'),
+        titre: 'Scouting : où ouvrir, pour combien — ménages, concurrence, CA estimé, dossier d’implantation PDF',
+        icone: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></> },
+      { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
+        titre: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails, newsletter des nouvelles localisations',
+        icone: <><path d="M3 21h18" /><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M15 9h3a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3" /></> },
+    ] },
   ]
   const navBas: EntreeNav[] = [
     { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
@@ -3193,7 +3232,7 @@ export default function App() {
                 )}
             </div>
           )}
-          entrees={navEntrees}
+          groupes={navGroupes}
           bas={navBas}
           utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
           onDeconnexion={doLogout}
@@ -3290,6 +3329,16 @@ export default function App() {
             )
           })()}
           {/* ---- FICHIERS : le Drive des projets (un projet = un emplacement) ---- */}
+          {/* ---- DÉVELOPPEMENT : Étude de faisabilité (Scouting recopié du BO) et Agences ---- */}
+          {s.view === 'scouting' && (
+            <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: '#86868B' }}>Chargement de l'Étude de faisabilité…</div>}>
+              <VueScouting allerReglages={() => allerReglages('integrations')} cible={cibleScouting} />
+            </Suspense>
+          )}
+          {s.view === 'agences' && (
+            <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
+              detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} />
+          )}
           {s.view === 'fichiers' && (
             <Fichiers
               opportunities={s.opportunities} oppName={oppName}
@@ -5013,6 +5062,8 @@ export default function App() {
             case 'goto-messagerie': set({ view: 'messagerie', openIdx: null, openCand: null }); break
             case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break
             case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
+            case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
+            case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
           }
         }} />
 

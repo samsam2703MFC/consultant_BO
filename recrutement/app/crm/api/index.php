@@ -11763,6 +11763,9 @@ try {
                     }
                     db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1");
                 }
+                // un contact d'agence (newsletter « nouvelles localisations ») se désinscrit pareil
+                try { db()->prepare('UPDATE crm_agence_contacts SET nl_stop = NOW() WHERE LOWER(TRIM(email)) = ? AND nl_stop IS NULL')->execute([$e]); }
+                catch (Throwable $ex) { /* pas encore de table des agences */ }
             } catch (Throwable $ex) { error_log('nl stop : ' . $ex->getMessage()); }
         }
         nl_page_stop((string) ($_GET['l'] ?? 'fr'), $ok);
@@ -14236,6 +14239,20 @@ try {
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
     }
 
+    /* --- Développement → Agences : agences immobilières et promoteurs --- */
+    if (str_starts_with($path, '/agences')) {
+        require_once __DIR__ . '/lib/agences.php';
+        $r = agences_route($method, $path);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Scouting (Étude de faisabilité) : le module du BO consultant, recopié --- */
+    if (str_starts_with($path, '/scouting')) {
+        require_once __DIR__ . '/lib/scouting/socle.php';
+        $r = scouting_route($method, $path);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
     /* --- TF Buddy : référentiel de formation (annexe 9 du DIP) --- */
     if ($method === 'GET' && $path === '/tfbuddy') {
         out(tfb_referentiel(!empty($_GET['force'])));
@@ -15362,6 +15379,23 @@ try {
                 $q->execute($to);
                 foreach ($q->fetchAll() as $c) { $k = strtolower(trim((string) $c['email'])); if (!isset($fiches[$k])) $fiches[$k] = $c; }
             }
+            // Les adresses qui ne sont pas des candidats : un contact d'agence
+            // (Développement → Agences) — son nom, sa langue, ses choix.
+            $agences = [];
+            $reste = array_values(array_filter($to, fn ($a) => !isset($fiches[$a])));
+            if ($reste) {
+                try {
+                    $q = db()->prepare('SELECT c.prenom, c.nom, c.email, c.lang, c.nl_stop, c.nl_choix, a.nom AS agence, a.ville FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id WHERE LOWER(TRIM(c.email)) IN (' . implode(',', array_fill(0, count($reste), '?')) . ')');
+                    $q->execute($reste);
+                    foreach ($q->fetchAll() as $c) {
+                        $k = strtolower(trim((string) $c['email']));
+                        if (isset($agences[$k])) continue;
+                        $agences[$k] = true;
+                        $fiches[$k] = ['name' => trim($c['prenom'] . ' ' . $c['nom']) ?: (string) $c['agence'], 'email' => $k, 'zone' => (string) ($c['ville'] ?? ''),
+                            'lang' => (string) $c['lang'], 'nl_stop' => $c['nl_stop'], 'nl_choix' => $c['nl_choix'], 'agence' => (string) $c['agence']];
+                    }
+                } catch (Throwable $e) { /* pas encore de table des agences */ }
+            }
             $tt = db()->prepare('SELECT nom FROM crm_nl_types WHERE id = ?');
             $tt->execute([(int) $ed['type_id']]);
             $tags = 'Newsletter,' . trim(str_replace(',', ' ', (string) ($tt->fetchColumn() ?: '')));
@@ -15375,7 +15409,7 @@ try {
                 // « Ne pas envoyer » / « Retiré de la liste » (liste de diffusion) : écarté et nommé.
                 if ($c && in_array($c['nl_choix'] ?? '', ['non', 'retire'], true)) { $res['exclus'][] = $qui; continue; }
                 $manques = [];
-                $r = nl_rendre($ed, tr_lang($c['lang'] ?? 'fr'), ['email' => $a, 'nom' => (string) ($c['name'] ?? ''), 'lieu' => (string) ($c['zone'] ?? '')], $manques, true, false);
+                $r = nl_rendre($ed, tr_lang($c['lang'] ?? 'fr'), ['email' => $a, 'nom' => (string) ($c['name'] ?? ''), 'lieu' => (string) ($c['zone'] ?? ''), 'agence' => isset($agences[$a])], $manques, true, false);
                 // Pas de français en silence : sans traduction, rien ne part et le candidat est nommé.
                 if ($manques) { $res['untranslated'][] = $qui; continue; }
                 $err = null;
@@ -15384,8 +15418,9 @@ try {
                 else { $res['failed']++; $res['errors'][] = ['email' => $a, 'error' => $err ?: 'échec SMTP']; }
                 try {
                     db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-                        ->execute([$c ? (string) $c['name'] : null, 'sortant', 'email', $a, setting('smtp_from'), $r['objet'], $r['texte'],
-                            $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'), $tags, $par]);
+                        ->execute([$c && !isset($agences[$a]) ? (string) $c['name'] : null, 'sortant', 'email', $a, setting('smtp_from'), $r['objet'], $r['texte'],
+                            $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
+                            isset($agences[$a]) ? mb_substr($tags . ',Agence,' . str_replace(',', ' ', (string) $c['agence']), 0, 255) : $tags, $par]);
                 } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
             }
             $total = (int) $ed['envoyes'] + $res['sent'];

@@ -850,15 +850,15 @@ export const celluleCsv = (v: string) => {
 
 /** Back office de pilotage de marque (consultant_BO) — entrée « Pilotage de marque ↗ » du menu. */
 export const PILOTAGE_MARQUE_URL = 'https://185.180.206.46/consulant_bo/'
-/** Le Scouting du BO consultant (« où ouvrir ») : c'est LÀ que se génère la pré-étude
- *  (dossier d'implantation PDF), à déposer ensuite sur l'emplacement. Le BO ne lit pas
- *  encore le lieu passé après « ? » (son routeur l'ignore) : il est là pour quand il saura
- *  centrer sa carte. */
+/** L'Étude de faisabilité du CRM (le Scouting recopié du BO consultant, Développement) :
+ *  c'est LÀ que se génère la pré-étude (dossier d'implantation PDF), à déposer ensuite sur
+ *  l'emplacement. Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : le CRM s'ouvre sur
+ *  l'écran et étudie le point — dans un nouvel onglet, l'assistant ou la fiche restent ouverts. */
 export const scoutingUrl = (p: { lat?: number | null; lng?: number | null; cp?: string; lieu?: string }): string => {
   const q = new URLSearchParams()
-  if (p.lat != null && p.lng != null) { q.set('lat', p.lat.toFixed(5)); q.set('lng', p.lng.toFixed(5)) }
   if (p.cp?.trim()) q.set('cp', p.cp.trim())
   if (p.lieu?.trim()) q.set('lieu', p.lieu.trim())
+  const pt = p.lat != null && p.lng != null ? `${p.lat.toFixed(5)},${p.lng.toFixed(5)}` : ''
   const s = q.toString()
-  return PILOTAGE_MARQUE_URL + '#/scouting' + (s ? '?' + s : '')
+  return './#scouting=' + pt + (s ? '&' + s : '')
 }

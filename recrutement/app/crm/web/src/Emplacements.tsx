@@ -16,7 +16,7 @@ const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 // list-box options for the `kind` enum
-const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] = [
+export const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] = [
   { value: 'avail', label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
   { value: 'prospect', label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
   { value: 'signed', label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
@@ -348,8 +348,8 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
                 <span style={{ flex: 1, fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>Études de marché (PDF)</span>
                 <a href={scoutingUrl({ lat: editing.lat, lng: editing.lng, cp: editing.postalCode ?? '', lieu: [editing.city, editing.spot].filter(Boolean).join(' — ') })} target="_blank" rel="noopener noreferrer"
-                  title="Ouvre le Scouting du BO consultant dans un nouvel onglet : choisir le lieu sur sa carte, « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
-                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 11px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Générer dans le Scouting ↗</a>
+                  title="Ouvre l’Étude de faisabilité (Scouting) sur ce lieu dans un nouvel onglet : « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
+                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 11px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />

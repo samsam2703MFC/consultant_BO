@@ -2619,7 +2619,7 @@ export type NlRecurrence =
   | { mode: 'une'; date: string }
   | { mode: 'periode'; tous: number; mois: number; jour: number }
   | { mode: 'event'; event: 'signature' | 'ouverture'; apres: number[] }
-export type NlPublic = 'lieu' | 'en_cours' | 'dormants' | 'newsletter' | 'signes' | 'tous' | 'leads'
+export type NlPublic = 'lieu' | 'en_cours' | 'dormants' | 'newsletter' | 'signes' | 'tous' | 'leads' | 'agences'
 export type NlType = {
   id: number; nom: string; icone: string; recurrence: NlRecurrence; pour: NlPublic[]; objet: string; blocs: NlBloc[]
   position: number; actif: boolean; creeLe: string; editions: number; envoyees: number; derniere: string
@@ -2688,3 +2688,45 @@ export async function envoyerDocNl(file: File): Promise<{ ok: boolean; cle?: str
 }
 export async function magasinsCockpit(frais = false): Promise<NlMagasins | null> { return (await nlJson<NlMagasins>(`/cockpit/magasins${frais ? '?frais=1' : ''}`)).d }
 export async function reglagesNl(p: { cockpitApi: string }) { return nlJson<NlMagasins & { cockpitApi: string }>('/nl/reglages', 'PUT', p) }
+
+/* ---- Développement → Agences (agences immobilières, promoteurs) ---- */
+export type AgenceType = 'agence' | 'promoteur' | 'autre'
+export type AgenceStatut = 'actif' | 'a_contacter' | 'pause'
+export type BienStatut = 'propose' | 'a_etudier' | 'visite' | 'retenu' | 'refuse'
+export type AgenceContact = { id: number; agenceId: number; prenom: string; nom: string; fonction: string; email: string; telephone: string; lang: string; nlChoix: string; nlStop: string; notes: string }
+export type AgenceBien = { id: number; agenceId: number; contactId: number | null; titre: string; adresse: string; cp: string; ville: string; surface: number | null; loyer: number | null; prix: number | null; lien: string; statut: BienStatut; msgId: number | null; oppId: number | null; lat: number | null; lng: number | null; notes: string; par: string; creeLe: string; majLe: string }
+export type Agence = { id: number; nom: string; type: AgenceType; site: string; domaine: string; email: string; telephone: string; adresse: string; cp: string; ville: string; zone: string; statut: AgenceStatut; notes: string; creeLe: string; majLe: string }
+export type AgenceLigne = Agence & { contacts: AgenceContact[]; biens: Partial<Record<BienStatut, number>>; mails: { n: number; nonLus: number; dernier: string } }
+export type AgenceMail = { id: number; sens: 'entrant' | 'sortant'; de: string; a: string; objet: string; texte: string; statut: string; erreur: string; lu: boolean; par: string; le: string }
+export type AgenceFiche = { agence: Agence; contacts: AgenceContact[]; biens: AgenceBien[]; mails: AgenceMail[] }
+export type AgenceARattacher = { cle: string; domaine: string; adresses: string[]; n: number; dernier: string; objet: string }
+export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string }
+
+async function agJson<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
+  try {
+    const r = await apiFetch(path, body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const d = await r.json().catch(() => null)
+    if (!r.ok) return { d: null, erreur: d?.message || d?.error || `HTTP ${r.status}` }
+    return { d: d as T, erreur: '' }
+  } catch { return { d: null, erreur: 'connexion impossible' } }
+}
+export const listAgences = () => agJson<{ agences: AgenceLigne[]; aRattacher: AgenceARattacher[] }>('/agences')
+export const lireAgence = (id: number) => agJson<AgenceFiche>(`/agences/${id}`)
+export const creerAgence = (a: Partial<Agence> & { contacts?: Partial<AgenceContact>[] }) => agJson<AgenceFiche>('/agences', 'POST', a)
+export const majAgence = (id: number, a: Partial<Agence>) => agJson<AgenceFiche>(`/agences/${id}`, 'PUT', a)
+export const supprimerAgence = (id: number) => agJson<{ ok: boolean }>(`/agences/${id}`, 'DELETE')
+export const ajouterContactAgence = (id: number, c: Partial<AgenceContact>) => agJson<{ ok: boolean; contact: AgenceContact }>(`/agences/${id}/contacts`, 'POST', c)
+export const majContactAgence = (cid: number, c: Partial<AgenceContact>) => agJson<{ ok: boolean; contact: AgenceContact }>(`/agences/contacts/${cid}`, 'PUT', c)
+export const retirerContactAgence = (cid: number) => agJson<{ ok: boolean }>(`/agences/contacts/${cid}`, 'DELETE')
+export const ajouterBien = (id: number, b: Partial<AgenceBien>) => agJson<{ ok: boolean; bien: AgenceBien }>(`/agences/${id}/biens`, 'POST', b)
+export const majBien = (bid: number, b: Partial<AgenceBien>) => agJson<{ ok: boolean; bien: AgenceBien }>(`/agences/biens/${bid}`, 'PUT', b)
+export const retirerBien = (bid: number) => agJson<{ ok: boolean }>(`/agences/biens/${bid}`, 'DELETE')
+export const ecrireAgence = (id: number, p: { contacts: number[]; objet: string; texte: string }) =>
+  agJson<{ ok: boolean; sent: number; failed: number; errors: { email: string; error: string }[]; sansEmail: string[]; fiche: AgenceFiche }>(`/agences/${id}/ecrire`, 'POST', p)
+export const agenceLue = (id: number) => agJson<{ ok: boolean }>(`/agences/${id}/lu`, 'POST', {})
+export const contactsAgencesNl = () => agJson<{ contacts: AgenceContactNl[] }>('/agences/contacts')
+
+/* ---- Développement → Étude de faisabilité (Scouting) : réglages ---- */
+export type ScoutingReglages = { google: { configure: boolean; langue: string; empreinte: string | null }; source: '' | 'crm' | 'bo' | 'env'; secteurs: number; zones: number }
+export const lireScoutingReglages = () => agJson<ScoutingReglages>('/scouting/reglages')
+export const majScoutingReglages = (googleKey: string) => agJson<ScoutingReglages>('/scouting/reglages', 'PUT', { googleKey })

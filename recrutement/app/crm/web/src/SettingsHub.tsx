@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -149,6 +149,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <GoogleBlock settings={settings} onSaved={onSaved} />
         <CockpitBlock />
         <TfbuddyBlock />
+        <ScoutingBlock />
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
@@ -1414,6 +1415,38 @@ function TfbuddyBlock() {
         {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture de TF Buddy…</span>}
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void relire()}>{busy ? 'Lecture…' : '↻ Relire TF Buddy'}</button>
       </div>
+    </Section>
+  )
+}
+
+/* ---------------- Étude de faisabilité (Scouting recopié du BO) ---------------- */
+function ScoutingBlock() {
+  const [r, setR] = useState<ScoutingReglages | null | undefined>(undefined)
+  const [cle, setCle] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  useEffect(() => { void lireScoutingReglages().then((x) => setR(x.d)) }, [])
+  const ecrire = async (k: string) => {
+    setBusy(true); setMsg(null)
+    const x = await majScoutingReglages(k)
+    setBusy(false)
+    if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
+    setR(x.d); setCle(''); setMsg({ ok: true, text: k ? 'Clé Google du CRM enregistrée.' : 'Clé du CRM retirée.' })
+  }
+  const SOURCE: Record<string, string> = { crm: 'clé du CRM', bo: 'clé reprise du BO consultant', env: 'clé du serveur', '': '' }
+  const etat = r === undefined ? null : !r ? { ok: false, text: 'Lecture impossible.' }
+    : r.google.configure ? { ok: true, text: `Google Places : ${SOURCE[r.source]} (${r.google.empreinte}) · ${r.secteurs}/9 secteurs OpenStreetMap en cache · ${r.zones} zone${r.zones > 1 ? 's' : ''} retenue${r.zones > 1 ? 's' : ''}` }
+    : { ok: false, text: 'Aucune clé Google : les notes et avis des concurrents ne se lisent pas.' }
+  return (
+    <Section icon="🔎" title="Étude de faisabilité (Scouting)" status={etat ? <Dot on={etat.ok} /> : undefined}
+      help={<>Le module Scouting du BO consultant, <b>recopié dans le CRM</b> (Développement → Étude de faisabilité) : mêmes données (zones retenues, notes, hypothèses, cache OpenStreetMap partagés). La <b>clé Google Places</b> sert aux notes et avis des concurrents ; sans clé propre au CRM, c’est celle du BO consultant qui est reprise — enregistrez-la ici pour que le CRM n’en dépende plus.</>}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+        <input value={cle} onChange={(e) => setCle(e.target.value)} placeholder={r?.source === 'crm' ? 'Nouvelle clé Google (remplace)' : 'Clé Google Places du CRM'} autoComplete="off"
+          style={{ flex: '1 1 260px', minWidth: 0, border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
+        <button style={{ ...primary, opacity: busy || !cle.trim() ? 0.6 : 1 }} disabled={busy || !cle.trim()} onClick={() => void ecrire(cle.trim())}>Enregistrer</button>
+        {r?.source === 'crm' && <button style={{ ...primary, background: '#F2F2F7', color: '#1D1D1F' }} disabled={busy} onClick={() => void ecrire('')}>Retirer la clé du CRM</button>}
+      </div>
+      <div style={{ marginTop: 10 }}>{msg ? <Saved msg={msg} /> : etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture…</span>}</div>
     </Section>
   )
 }

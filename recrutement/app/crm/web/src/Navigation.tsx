@@ -8,10 +8,23 @@
  * recherche seulement, les écrans dans une barre d'onglets EN BAS, comme une
  * application (`.crm-tabbar`) — les plus utilisés (`onglets`), le reste et le
  * compte dans « Plus » (`.crm-plus`).
+ *
+ * Deux MENUS (client, oct. 2026 : « le CRM devient un portail de recrutement
+ * et développement — dans le rail deux menus ») : RECRUTEMENT (les écrans
+ * d'avant, inchangés) et DÉVELOPPEMENT (Étude de faisabilité, Agences). Chaque
+ * groupe se replie par son titre (choix retenu sur le poste) ; replié, il
+ * garde la somme de ses pastilles, et le groupe de l'écran affiché reste
+ * ouvert. Au téléphone, la feuille « Plus » range ses écrans sous les mêmes
+ * titres.
  */
 import { useEffect, useState } from 'react'
 
 const ACCENT = '#8D1D2C'
+
+export type GroupeNav = { k: string; titre: string; entrees: EntreeNav[] }
+
+const CLE_REPLIES = 'atelierby.crm.navReplies'
+const lireReplies = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CLE_REPLIES) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
 
 export type EntreeNav = {
   k: string
@@ -42,8 +55,9 @@ function Entree({ e }: { e: EntreeNav }) {
   )
 }
 
-export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'] }: {
-  entrees: EntreeNav[]
+export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'] }: {
+  /** Les menus du rail : Recrutement, Développement. */
+  groupes: GroupeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
   bas: EntreeNav[]
   /** La recherche globale (champ + résultats), rendue par le parent. */
@@ -54,6 +68,13 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
   onglets?: string[]
 }) {
   const [plus, setPlus] = useState(false)
+  const [replies, setReplies] = useState<string[]>(lireReplies)
+  const basculer = (k: string) => setReplies((l) => {
+    const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]
+    try { localStorage.setItem(CLE_REPLIES, JSON.stringify(n)) } catch { /* poste sans stockage */ }
+    return n
+  })
+  const entrees = groupes.flatMap((g) => g.entrees)
   const tous = [...entrees, ...bas]
   const enBas = onglets.map((k) => tous.find((e) => e.k === k)).filter((e): e is EntreeNav => !!e)
   const autres = tous.filter((e) => !onglets.includes(e.k))
@@ -71,12 +92,27 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
       <div className="crm-nav-tete">
         <div className="crm-nav-marque">
           <img src="img/logo.png" alt="L'Atelier By" className="crm-nav-logo" />
-          <span className="crm-nav-sous">CRM · Recrutement</span>
+          <span className="crm-nav-sous">Recrutement & Développement</span>
         </div>
         <div className="crm-nav-cherche">{recherche}</div>
       </div>
       <nav className="crm-nav-liste">
-        {entrees.map((e) => <Entree key={e.k} e={e} />)}
+        {groupes.map((g) => {
+          const actif = g.entrees.some((e) => e.actif)
+          const ouvert = actif || !replies.includes(g.k)
+          const somme = g.entrees.reduce((n, e) => n + (e.badge || 0), 0)
+          return (
+            <div key={g.k} className="crm-nav-groupe">
+              <button type="button" className="crm-nav-gtitre" onClick={() => basculer(g.k)} aria-expanded={ouvert}
+                title={actif ? 'L’écran affiché est dans ce menu' : ouvert ? 'Replier' : 'Déplier'}>
+                <span>{g.titre}</span>
+                {!ouvert && somme > 0 && <span className="crm-nav-badge">{somme > 99 ? '99+' : somme}</span>}
+                <span className="crm-nav-gfl" aria-hidden>{ouvert ? '▾' : '▸'}</span>
+              </button>
+              {ouvert && g.entrees.map((e) => <Entree key={e.k} e={e} />)}
+            </div>
+          )
+        })}
         <span className="crm-nav-sep" aria-hidden />
         {bas.map((e) => <Entree key={e.k} e={e} />)}
       </nav>
@@ -110,14 +146,23 @@ export function NavLaterale({ entrees, bas, recherche, utilisateur, onDeconnexio
     {plus && (
       <div className="crm-plus" onClick={() => setPlus(false)}>
         <div className="crm-plus-feuille" onClick={(ev) => ev.stopPropagation()} role="dialog" aria-label="Tous les écrans">
-          <div className="crm-plus-grille">
-            {autres.map((e) => (
-              <button key={e.k} type="button" onClick={() => { setPlus(false); e.onClick() }} className={'crm-plus-it' + (e.actif ? ' crm-plus-on' : '')}>
-                <span className="crm-ong-ic"><Icone>{e.icone}</Icone>{!!e.badge && e.badge > 0 && <span className="crm-ong-badge">{e.badge > 99 ? '99+' : e.badge}</span>}</span>
-                <span>{e.label}</span>
-              </button>
-            ))}
-          </div>
+          {[...groupes.map((g) => ({ k: g.k, titre: g.titre, l: g.entrees })), { k: 'bas', titre: 'Outils', l: bas }].map((g) => {
+            const l = g.l.filter((e) => !onglets.includes(e.k))
+            if (!l.length) return null
+            return (
+              <div key={g.k}>
+                <div className="crm-plus-titre">{g.titre}</div>
+                <div className="crm-plus-grille">
+                  {l.map((e) => (
+                    <button key={e.k} type="button" onClick={() => { setPlus(false); e.onClick() }} className={'crm-plus-it' + (e.actif ? ' crm-plus-on' : '')}>
+                      <span className="crm-ong-ic"><Icone>{e.icone}</Icone>{!!e.badge && e.badge > 0 && <span className="crm-ong-badge">{e.badge > 99 ? '99+' : e.badge}</span>}</span>
+                      <span>{e.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
           <div className="crm-plus-pied">
             <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
             <span style={{ flex: 1, minWidth: 0 }}>

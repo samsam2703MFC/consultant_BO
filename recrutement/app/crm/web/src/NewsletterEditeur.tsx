@@ -18,6 +18,7 @@ import {
   apercuNl, majNlEdition, majNlType, testNl, envoyerNl, envoyerImageNl, envoyerDocNl, urlDocNl, magasinsCockpit, supprimerNlEdition, lireOpportunites,
   type Opportunity,
   type NlBloc, type NlBlocType, type NlEdition, type NlType, type NlApercu, type NlMagasins, type NlPublic, type NlIndicateur, type NlEnvoi,
+  contactsAgencesNl, type AgenceContactNl,
 } from './api'
 import { aSigne, FORMULES, type Candidate } from './data'
 import { TraductionsModele } from './Traductions'
@@ -38,7 +39,15 @@ export const PUBLICS: { k: NlPublic; label: string; titre: string }[] = [
   { k: 'signes', label: 'Franchisés', titre: 'Ceux qui ont signé (étape « Signature » validée) ou ouvert leur boutique' },
   { k: 'tous', label: 'Tous les dossiers ouverts', titre: 'Tous les dossiers ouverts, vivants ou dormants' },
   { k: 'leads', label: 'Tous les leads reçus', titre: 'Chaque lead reçu, dossiers arrêtés compris — sauf ceux que la liste de diffusion écarte (onglet Destinataires)' },
+  { k: 'agences', label: 'Agences immobilières', titre: 'Les contacts des agences et promoteurs (Développement → Agences) — sauf « Ne reçoit pas » et désinscrits' },
 ]
+
+/** Un contact d'agence, présenté comme une ligne de destinataire (marqué `agence`). */
+const contactEnLigne = (c: AgenceContactNl): Candidate => ({
+  name: `${[c.prenom, c.nom].filter(Boolean).join(' ') || c.email} — ${c.agence}`, email: c.email, lang: c.lang, nlStop: c.nlStop, nlChoix: c.nlChoix,
+  closed: false, zone: c.agenceVille, agence: true,
+} as unknown as Candidate)
+const estAgence = (c: Candidate) => (c as unknown as { agence?: boolean }).agence === true
 const PALETTE: { t: NlBlocType; icone: string; label: string }[] = [
   { t: 'titre', icone: 'T', label: 'Titre' },
   { t: 'texte', icone: '¶', label: 'Texte' },
@@ -642,7 +651,15 @@ function EnvoiNl(p: {
   // Lieu choisi à l'envoi (clé lieuDe) : restreint le public ; '' = tous les lieux.
   const [lieu, setLieu] = useState('')
   const lieuPub = lieu || lieuK
+  // Les contacts des agences (public « Agences immobilières ») : lus à la demande.
+  const [agences, setAgences] = useState<Candidate[]>([])
+  useEffect(() => {
+    if (!pour.includes('agences') || agences.length) return
+    void contactsAgencesNl().then((r) => setAgences((r.d?.contacts ?? []).map(contactEnLigne)))
+  }, [pour.join()])
   const dans = (k: NlPublic, c: Candidate, l: string | null = lieuPub): boolean => {
+    if (k === 'agences') return estAgence(c)
+    if (estAgence(c)) return false
     switch (k) {
       case 'lieu': return l != null && c.name !== ctx.candidat && p.lieuCle(c) === l
       case 'en_cours': return !c.closed && p.vivant(c)
@@ -657,17 +674,18 @@ function EnvoiNl(p: {
   const liste = useMemo(() => {
     const vus = new Set<string>()
     const out: Candidate[] = []
-    for (const c of p.candidats) {
+    for (const c of [...p.candidats, ...(pour.includes('agences') ? agences : [])]) {
       // Retiré de la liste de diffusion : n'apparaît plus nulle part.
       if (c.nlChoix === 'retire') continue
-      if (lieu && p.lieuCle(c) !== lieu) continue
+      // une agence n'appartient à aucun lieu : le filtre de lieu ne l'écarte pas
+      if (lieu && !estAgence(c) && p.lieuCle(c) !== lieu) continue
       if (!pour.some((k) => dans(k, c))) continue
       const k = adr(c) || 'nom:' + c.name
       if (vus.has(k)) continue
       vus.add(k); out.push(c)
     }
     return out.sort((a, b) => a.name.localeCompare(b.name, 'fr'))
-  }, [p.candidats, pour.join(), lieu])
+  }, [p.candidats, agences, pour.join(), lieu])
   // Les lieux proposés : tous ceux des fiches, chacun avec ce que le public y compte.
   const lieux = useMemo(() => {
     const m = new Map<string, { label: string; vus: Set<string> }>()

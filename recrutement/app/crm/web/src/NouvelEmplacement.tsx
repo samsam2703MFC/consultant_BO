@@ -35,15 +35,18 @@ const bloc: React.CSSProperties = { border: '1px solid #E5E5EA', borderRadius: 1
 
 type Kind = { value: OppKind; label: string; bg: string; fg: string }
 
-export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree }: {
+export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, initial }: {
   kinds: Kind[]; mapsKey: string; onClose: () => void
   /** L'emplacement est créé (la liste se recharge) ; l'assistant montre encore le bilan. */
   onCree: (id: number) => void
+  /** Préremplissage (un bien proposé par une agence : ville, CP, adresse, surface, position). */
+  initial?: Partial<Opportunity>
 }) {
   const [etape, setEtape] = useState(0)
   const [o, setO] = useState<Partial<Opportunity>>({
     position: 0, city: '', spot: '', postalCode: '', surface: '', revenue: '', investment: '', completion: '',
     status: 'Disponible', kind: 'avail', photo: null, archived: 0, lat: null, lng: null, onLanding: false,
+    ...(initial ?? {}),
   })
   const set = (p: Partial<Opportunity>) => setO((x) => ({ ...x, ...p }))
   const [photo, setPhoto] = useState<File | null>(null)
@@ -272,8 +275,8 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree }: {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0 10px' }}>
                   <span style={{ flex: 1, fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>Études de marché (PDF)</span>
                   <a href={scoutingUrl({ lat: o.lat, lng: o.lng, cp, lieu: nom })} target="_blank" rel="noopener noreferrer"
-                    title="Ouvre le Scouting du BO consultant dans un nouvel onglet : choisir le lieu sur sa carte, « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
-                    style={{ ...gris, padding: '7px 12px', fontSize: '12.5px', textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Générer dans le Scouting ↗</a>
+                    title="Ouvre l’Étude de faisabilité (Scouting) sur ce lieu dans un nouvel onglet : « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
+                    style={{ ...gris, padding: '7px 12px', fontSize: '12.5px', textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <Fichier titre="Pré-étude de marché" f={pre} onPick={setPre} />
