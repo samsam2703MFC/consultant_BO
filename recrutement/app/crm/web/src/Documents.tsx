@@ -185,7 +185,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
                   {!annexe && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <button onClick={() => (nAnn ? setDossier(t) : setGenerating(t))} title={nAnn ? `Le document et ses ${nAnn} annexes` : undefined}
+                  <button onClick={() => (nAnn || annexe ? setDossier(t) : setGenerating(t))} title={nAnn ? `Le document et ses ${nAnn} annexes` : undefined}
                     style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }}>{nAnn ? `Générer + ${nAnn} annexes` : 'Générer'}</button>
                 </div>
               </div>

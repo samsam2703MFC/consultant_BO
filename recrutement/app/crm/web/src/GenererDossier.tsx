@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, type DocItem, type DocTemplate } from './api'
-import { autoValue, applyLayout, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, type DocItem, type DocTemplate } from './api'
+import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
 /**
@@ -27,6 +27,26 @@ type VarDossier = DocVar & { docs: string[] }
 /** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
 export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
   t.id === principal.id ? (principal.code === 'dip' ? 'DIP' : 'Document') : `Annexe ${t.annexeNo ?? '?'}`
+
+/** Une date écrite à la française (« 1er décembre 2025 », « 26 déc. 2025 »,
+ *  « 26/12/2025 ») ; null si on ne la lit pas (« [-] »). */
+const MOIS = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sep', 'oct', 'nov', 'dec']
+export function dateFr(s?: string): Date | null {
+  const t = (s ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b1er\b/, '1')
+  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t)
+  if (m) return new Date(+m[3], +m[2] - 1, +m[1])
+  m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3])
+  m = /^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})$/.exec(t)
+  if (m) { const mot = m[2]; const i = MOIS.findIndex((p) => mot.startsWith(p)); if (i >= 0) return new Date(+m[3], i, +m[1]) }
+  return null
+}
+/** Un mois plus tard : le même jour du mois suivant (le dernier, s'il n'existe pas). */
+const plusUnMois = (d: Date) => {
+  const fin = new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()
+  return new Date(d.getFullYear(), d.getMonth() + 1, Math.min(d.getDate(), fin))
+}
+const jour = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Annexes d'un modèle, actives, dans l'ordre de leur numéro. */
 export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
@@ -62,6 +82,23 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [onglet, setOnglet] = useState(0)
   const [busy, setBusy] = useState(false)
   const [deja, setDeja] = useState<DocItem[]>([])
+  // Valeurs déjà saisies pour CE candidat (son DIP, son contrat) : elles
+  // reviennent telles quelles, les documents ne peuvent pas se contredire.
+  const [retenues, setRetenues] = useState<Record<string, string>>({})
+  useEffect(() => {
+    let vivant = true
+    const n = prospect.trim()
+    if (!n) { setRetenues({}); return }
+    void lireDocValeurs(n).then((v) => { if (vivant) setRetenues(v) })
+    return () => { vivant = false }
+  }, [prospect])
+  // Variables de condition (<section data-si>) : un choix dans une liste.
+  const choix = useMemo(() => {
+    const out: Record<string, string[]> = {}
+    for (const d of docs) for (const [k, l] of Object.entries(conditionsDe(d.body))) for (const v of l) { const x = (out[k] ??= []); if (!x.includes(v)) x.push(v) }
+    delete out.dans_dossier
+    return out
+  }, [docs])
 
   // Une variable par clé, quel que soit le nombre de documents qui la citent :
   // obligatoire dès qu'un document l'exige, valeur par défaut la première donnée.
@@ -85,12 +122,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const next: Record<string, string> = {}
       for (const v of vars) {
         const a = auto(v.source)
-        next[v.key] = (a !== null && a !== '') ? a : (prev[v.key] ?? v.defaultValue ?? '')
+        next[v.key] = (a !== null && a !== '') ? a : (retenues[v.key] ?? prev[v.key] ?? v.defaultValue ?? '')
       }
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars])
+  }, [candIdx, prospect, stageName, vars, retenues])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -114,10 +151,20 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
 
-  const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, values), values))
+  // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul, non.
+  const valeursRendu = useMemo(() => (docs.length > 1 ? { ...values, dans_dossier: 'oui' } : values), [values, docs.length])
+  const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu))
   const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, values, layout])
+    [docs, onglet, valeursRendu, layout])
   const manque = vars.filter((v) => v.required && !(values[v.key] ?? '').trim())
+  // Délai légal (art. X.27 CDE) : le contrat se conclut un mois au moins après la remise du DIP.
+  const delai = (() => {
+    const dip = dateFr(values.date_signature_dip), ctr = dateFr(values.date_contrat)
+    if (!dip || !ctr) return ''
+    const min = plusUnMois(dip)
+    return ctr < min ? `Délai légal (art. X.27 du Code de droit économique) : DIP signé le ${jour(dip)}, le contrat ne peut être daté qu’à partir du ${jour(min)}.` : ''
+  })()
+  const bloque = manque.length > 0 || !!delai
   const etude = cand && etudeDe ? etudeDe(cand) : null
 
   /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
@@ -137,8 +184,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
 
   const generer = async () => {
-    if (busy || manque.length || !prospect.trim()) return
+    if (busy || bloque || !prospect.trim()) return
     setBusy(true)
+    // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
+    const manuelles = Object.fromEntries(vars.filter((v) => v.source === 'manual').map((v) => [v.key, values[v.key] ?? '']))
+    await retenirDocValeurs(prospect, manuelles)
     const ids: number[] = []
     for (const d of docs) {
       const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: `${d.name} — ${prospect}`, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d)) })
@@ -205,8 +255,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                       <span style={{ flex: 1, minWidth: 0 }}>{v.label || v.key}{v.required && <span style={{ color: ACCENT }}> *</span>}</span>
                       {docs.length > 1 && <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
                     </label>
-                    <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
-                      value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />
+                    {choix[v.key]
+                      ? <select style={{ ...input, appearance: 'auto' }} value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))}>
+                          {!choix[v.key].includes(values[v.key] ?? '') && <option value={values[v.key] ?? ''}>{values[v.key] || '— choisir —'}</option>}
+                          {choix[v.key].map((o) => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      : <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                          value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />}
                   </div>
                 )
               })}
@@ -249,17 +304,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
           </div>
         </div>
-        {(manque.length > 0 || aFaire.length > 0) && (
+        {(manque.length > 0 || aFaire.length > 0 || delai) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
+            {delai && <div style={{ color: ACCENT, fontWeight: 600 }}>⚠ {delai}</div>}
             {manque.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manque.map((v) => v.label || v.key).join(' · ')}</div>}
             {aFaire.length > 0 && <div style={{ color: AMBRE }}>⚠ {aFaire.map((a) => `Annexe ${a.annexeNo} : ${etat(a).txt.replace('⚠ ', '')}`).join(' · ')}</div>}
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || manque.length > 0 || !prospect.trim()} title={manque.length ? 'Des variables obligatoires sont vides' : ''}
-            style={{ ...primary, flex: 1, opacity: (busy || manque.length > 0 || !prospect.trim()) ? 0.6 : 1, cursor: (busy || manque.length > 0) ? 'default' : 'pointer' }}>{libelleBouton}</button>
-          <button onClick={imprimerTout} disabled={manque.length > 0} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
-            style={{ ...btn, opacity: manque.length > 0 ? 0.6 : 1 }}>🖨 PDF</button>
+          <button onClick={generer} disabled={busy || bloque || !prospect.trim()} title={delai || (manque.length ? 'Des variables obligatoires sont vides' : '')}
+            style={{ ...primary, flex: 1, opacity: (busy || bloque || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque) ? 'default' : 'pointer' }}>{libelleBouton}</button>
+          <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
+            style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>
           <button onClick={onClose} style={btn}>Annuler</button>
         </div>
       </div>

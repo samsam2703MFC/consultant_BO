@@ -1947,6 +1947,23 @@ export async function retirerAnnexeEtape(id: number): Promise<{ ok: boolean; err
   } catch { return { ok: false, error: 'Connexion impossible.' } }
 }
 
+/** Valeurs des variables de documents retenues pour un candidat (DIP, contrat) :
+ *  ce qui a été saisi pour son DIP revient à la génération de son contrat. */
+export async function lireDocValeurs(prospect: string): Promise<Record<string, string>> {
+  try {
+    const r = await apiFetch(`/doc-valeurs?prospect=${encodeURIComponent(prospect)}`)
+    if (!r.ok) return {}
+    const d = await r.json().catch(() => null)
+    return d && d.valeurs && typeof d.valeurs === 'object' ? d.valeurs : {}
+  } catch { return {} }
+}
+export async function retenirDocValeurs(prospect: string, valeurs: Record<string, string>): Promise<boolean> {
+  try {
+    const r = await apiFetch('/doc-valeurs', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prospect, valeurs }) })
+    return r.ok
+  } catch { return false }
+}
+
 // Annexes attachées à un modèle de document (ex. annexes d'un DIP).
 export async function listTemplateFiles(templateId: number): Promise<TemplateFile[]> {
   try { const r = await apiFetch(`/template-files?templateId=${templateId}`); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.files) ? d.files : [] } catch { return [] }

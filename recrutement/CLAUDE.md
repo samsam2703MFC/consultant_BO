@@ -1901,28 +1901,62 @@
   automatique perdue) : elle est RÉTABLIE d'après la mise en forme (gras +
   petites capitales = article, gras = x.y, souligné = x.y.z) et vérifiée
   contre chaque renvoi du texte (3.2.6, 4.4.1, 8.3.4, 12.1.2, 26.4.1…).
-- **Variables** (une clé = une valeur pour TOUS les documents du dossier : le
-  DIP et le contrat ne peuvent plus se contredire) : `civilite`, `nom`,
-  `naissance`, `adresse_domicile`, `email`, `telephone` (nouvelle clé du
-  registre, `candidate.phone`), `zone`, `date`, `droit_entree` (défaut
-  15.000 € HT), `com_lancement` (SANS défaut : le DIP disait 2.000 €, le
-  contrat 6.000 €), `garantie_bancaire` (défaut 40.000 €), `associe`,
-  `droit_entree_cession`, `territoire` (défaut = la phrase de l'annexe 1),
-  `date_signature_dip` (facultative, « [-] » par défaut). Les blancs « [-] »
-  des conditions particulières du contrat (art. 20 à 25) restent : ils se
-  remplissent à la signature.
-- **Cohérence avec le contrat exemple du client** (« Contrat_Franchise_Exemple »,
-  déc. 2025 — le même texte que l'annexe 7, conditions particulières remplies) :
-  la date de signature du DIP écrite en dur (« 25 septembre 2025 », art. II.2.2)
-  et le blanc de l'art. 28 deviennent `{{date_signature_dip}}` ; l'annexe « ZONE
-  DE CHALANDISE » du contrat reprend `{{territoire}}`, la variable de l'annexe 1
-  du DIP. Base déjà reprise : `crm_dip_contrat_2026_10()` (drapeau
-  `dip_contrat_2026_10`, bilan `dip_contrat_2026_10_bilan`), seulement si le
-  contrat est encore exactement celui de la reprise (`DIP_A7_V1_SHA1`). Restent
-  à trancher par le client (montants et durées qui diffèrent entre le DIP, le
-  contrat type et l'exemple) : communication de lancement, garantie bancaire,
-  jours de formation pratique, redevances (5 % au DIP), communication
-  numérique.
+- **Variables** — une clé = une valeur pour TOUS les documents (client : « les
+  3 documents doivent être cohérents » : DIP, contrat type, contrat signé) :
+  candidat (`civilite`, `nom`, `naissance`, `adresse_domicile`, `email`,
+  `telephone` — clé du registre `candidate.phone` —, `zone`, `date`) ;
+  **termes, SANS valeur par défaut là où le DIP et le contrat se
+  contredisaient** (client : « tout ça doit être des variables ») :
+  `com_lancement`, `garantie_bancaire`, `formation_theorique`,
+  `formation_pratique`, `redevance_marque`, `redevance_assistance`,
+  `com_numerique`, `delai_mobilier` (art. 15.4) ; avec défaut :
+  `droit_entree`, `droit_entree_cession`, `redevance_marketing` (1,5 %),
+  `ref_territoire` (« l'annexe « Zone de chalandise » »), `territoire`,
+  `reseau_points_vente` (3) / `reseau_franchises` (2). **Parties du
+  contrat** — l'en-tête et les articles 20 à 23 lisent les MÊMES variables (le
+  contrat exemple nommait une société et un associé dans l'en-tête, d'autres
+  aux art. 20-21) : `franchise_statut` (« en formation » / « constituée »,
+  liste), `franchise_denomination`, `_forme`, `_capital`, `_bce`, `_siege`,
+  `_representant`, `associe`, `nationalite`, `situation_matrimoniale`,
+  `associe_parts`, `pdv_adresse`, `pdv_surface`, `pdv_surface_vente` (« [-] »
+  par défaut : le projet joint au DIP garde ses blancs) ; dates
+  `date_contrat` (aujourd'hui, modifiable), `date_signature_dip`, `date_effet`.
+- **Paragraphes conditionnels** : `<section data-si="clé=valeur">…</section>`
+  (`appliquerSi`, `conditionsDe`, `docmerge.ts`) — le bloc ne reste que si la
+  variable vaut cette valeur (casse et accents ignorés), appliqué par
+  `mergeDocStrict` (rendus finaux ; l'éditeur garde tout). La génération montre
+  une LISTE pour une variable de condition. Utilisés : article 20 et en-tête
+  (société en formation / constituée) ; titre « ANNEXE 7 : PROJET DE CONTRAT »
+  seulement `dans_dossier=oui` (posé par la génération du dossier : le contrat
+  généré seul à l'étape « Signature » s'ouvre sur « CONTRAT DE FRANCHISE »).
+- **Valeurs retenues par candidat** : `crm_doc_valeurs` (prospect = NOM, comme
+  `crm_documents` ; suit le renommage, part avec l'effacement RGPD), `GET|PUT
+  /doc-valeurs`. La génération reprend ce qui a été saisi (auto > retenu >
+  défaut) et retient les variables manuelles : le contrat généré à l'étape
+  « Signature » reprend les termes du DIP. Le contrat (annexe 7) est relié
+  AUSSI à l'étape dont le nom contient « signature » (`dip_lier_signature`) :
+  la fiche l'y montre seul (une annexe n'a pas de ligne à part seulement là où
+  son modèle principal est relié).
+- **Délai légal (art. X.27 CDE)** : quand `date_signature_dip` et
+  `date_contrat` se lisent (`dateFr` : « 1er décembre 2025 », « 26 déc.
+  2025 », « 26/12/2025 »), la génération refuse un contrat daté à moins d'un
+  mois du DIP (même jour du mois suivant) et le dit.
+- **Corrections du DIP demandées par le client** : « marché tunisien » →
+  « marché belge » ; « vingt jours » (droit français) → « un mois » (art.
+  X.27) aux deux endroits de la conclusion ; extrait de registre du
+  franchiseur en Annexe 5 (pas 1, le territoire) ; « testé depuis 2001 » ;
+  « Résiliés » (pas « Réalisés ») ; année 2023 ajoutée au tableau du réseau
+  (chiffres du DIP « Halle ») ; notes internes d'après la liste des annexes
+  retirées. Renvois « article 0 » du contrat exemple : propres au fichier Word,
+  le modèle du CRM porte 26.2.2 / 26.2.3.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (3) + `DIP_ANCIENS`
+  (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
+  par `templates_all`, après la reprise) pose la version de la lib là où le
+  texte est encore une version connue, remplace la liste des variables en
+  gardant une valeur par défaut posée par le client (sauf les anciens défauts
+  de la lib, `DIP_ANCIENS_DEFAUTS`), relie le contrat à « Signature » ; bilan
+  `dip_maj_bilan`. Changer la lib = augmenter la version ET ajouter les
+  empreintes de l'ancienne.
 - **Générer** = `GenererDossier.tsx` : UN formulaire pour le modèle et toutes
   ses annexes (variables fusionnées par clé, obligatoire dès qu'un document
   l'exige), aperçu par document (onglets DIP · Annexe 1…), état de chaque

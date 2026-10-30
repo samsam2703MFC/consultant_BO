@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemplateFile, deleteTemplateFile, listTemplateFiles, urlPiece, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings, type TemplateFile } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
-  DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml,
+  DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml, conditionsDe,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
@@ -37,6 +37,8 @@ const bodyKeyCounts = (body: string): { key: string; n: number }[] => {
     const k = m[1] ?? m[2]
     counts.set(k, (counts.get(k) ?? 0) + 1)
   }
+  // Variables de condition (<section data-si="clé=valeur">) : utilisées elles aussi.
+  for (const k of Object.keys(conditionsDe(body))) counts.set(k, (counts.get(k) ?? 0) + 1)
   return [...counts.entries()].map(([key, n]) => ({ key, n }))
 }
 

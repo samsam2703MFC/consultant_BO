@@ -2989,8 +2989,10 @@ export default function App() {
                  convention est quotidien, ça n'a pas à vivre dans un autre écran. */
               modeles={wst ? templates
                 .filter((t) => t.active !== false && tplStageLinks(t).some((l) => l.stageLabel === wst.name))
-                // Une annexe (du DIP…) se génère avec son modèle : pas de ligne à part.
-                .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false)))
+                // Une annexe (du DIP…) se génère avec son modèle quand il est relié à la
+                // même étape : pas de ligne à part. Seule à son étape (le contrat à
+                // « Signature »), elle a sa ligne.
+                .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false && tplStageLinks(p).some((l) => l.stageLabel === wst.name))))
                 .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
               onGenerer={(id, signer) => {

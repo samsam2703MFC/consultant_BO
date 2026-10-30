@@ -2038,7 +2038,7 @@ function templates_all(): array
     ensure_template_files_table();
     ensure_doc_templates_v2();
     crm_dip_2026_10();
-    crm_dip_contrat_2026_10();
+    crm_dip_maj();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
@@ -2158,53 +2158,140 @@ function template_joint_etude(int $tplId): bool
     } catch (Throwable $e) { return false; }
 }
 
-/** Empreinte du projet de contrat (annexe 7) tel que la PREMIÈRE reprise l'a posé. */
-const DIP_A7_V1_SHA1 = '6a1ec5847453f08e694da05d1a46277aaab31983';
+function doc_valeurs_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_doc_valeurs (
+            id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            prospect VARCHAR(160) NOT NULL,
+            var_key  VARCHAR(60)  NOT NULL,
+            valeur   TEXT NOT NULL,
+            par      VARCHAR(160) NOT NULL DEFAULT \'\',
+            maj_le   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_crm_doc_valeurs (prospect, var_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créée / droits */ }
+}
+
+/** Valeurs retenues pour un candidat (par son nom, comme ses documents). */
+function doc_valeurs_lire(string $prospect): array
+{
+    $prospect = trim($prospect);
+    if ($prospect === '') return [];
+    doc_valeurs_schema();
+    try {
+        $st = db()->prepare('SELECT var_key, valeur FROM crm_doc_valeurs WHERE prospect = ?');
+        $st->execute([$prospect]);
+        $out = [];
+        foreach ($st->fetchAll() as $r) $out[(string) $r['var_key']] = (string) $r['valeur'];
+        return $out;
+    } catch (Throwable $e) { return []; }
+}
+
+/** Retient les valeurs saisies à la génération ; une valeur vide est oubliée. */
+function doc_valeurs_ecrire(string $prospect, array $valeurs): int
+{
+    $prospect = mb_substr(trim($prospect), 0, 160);
+    if ($prospect === '') return 0;
+    doc_valeurs_schema();
+    $par = (string) (crm_current_user()['name'] ?? '');
+    $up = db()->prepare('INSERT INTO crm_doc_valeurs (prospect, var_key, valeur, par) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)');
+    $del = db()->prepare('DELETE FROM crm_doc_valeurs WHERE prospect = ? AND var_key = ?');
+    $n = 0;
+    foreach (array_slice($valeurs, 0, 120, true) as $k => $v) {
+        $k = (string) $k;
+        if (!preg_match('/^[\w.-]{1,60}$/', $k)) continue;
+        $v = mb_substr(trim((string) $v), 0, 4000);
+        if ($v === '') { $del->execute([$prospect, $k]); continue; }
+        $up->execute([$prospect, $k, $v, $par]);
+        $n++;
+    }
+    return $n;
+}
 
 /**
- * Correctif UNE fois, d'après le contrat exemple du client (déc. 2025) : dans
- * le projet de contrat (annexe 7), la date de signature du DIP écrite en dur
- * (« 25 septembre 2025 », art. II.2.2) et le blanc de l'art. 28 deviennent
- * {{date_signature_dip}}, et l'annexe « Zone de chalandise » reprend
- * {{territoire}} — la variable de l'annexe 1 du DIP. Seulement si le texte
- * est encore EXACTEMENT celui de la première reprise ; sinon rien (dit au bilan).
+ * Version des textes du DIP (lib/dip_2026_10.php). À AUGMENTER quand la lib
+ * change : crm_dip_maj() pose alors la nouvelle version sur la base, modèle
+ * par modèle, seulement là où le texte est encore une version connue
+ * (DIP_ANCIENS) — un texte retouché par le client n'est jamais écrasé.
+ * 3 : termes partagés DIP ↔ contrat en variables, parties et dates du contrat,
+ * corrections (marché belge, un mois, 2001, Résiliés, année 2023).
  */
-function crm_dip_contrat_2026_10(): void
+const DIP_LIB_VERSION = 3;
+const DIP_ANCIENS = [
+    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba'],
+    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8'],
+];
+/** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
+const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)']];
+
+/** Première étape dont le nom contient « signature » (production : « Signature du contract »). */
+function dip_etape_signature(): ?string
+{
+    foreach (db()->query('SELECT name FROM crm_stages ORDER BY position') as $s) {
+        if (stripos((string) $s['name'], 'signature') !== false) return (string) $s['name'];
+    }
+    return null;
+}
+
+/** Le contrat (annexe 7) se génère aussi seul à l'étape « Signature ». */
+function dip_lier_signature(int $tplId): void
+{
+    $etape = dip_etape_signature();
+    if ($etape === null || $tplId <= 0) return;
+    $st = db()->prepare('SELECT COUNT(*) FROM crm_doc_template_stages WHERE template_id = ? AND stage_label = ?');
+    $st->execute([$tplId, $etape]);
+    if ((int) $st->fetchColumn() > 0) return;
+    $pos = (int) db()->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_doc_template_stages WHERE template_id = ' . $tplId)->fetchColumn();
+    db()->prepare("INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?, ?, 1, 'manuel', ?)")->execute([$tplId, $etape, $pos]);
+}
+
+function crm_dip_maj(): void
 {
     static $vu = false;
     if ($vu) return;
     $vu = true;
     try {
-        if (setting('dip_contrat_2026_10') === '1') return;
-        if (setting('dip_2026_10') !== '1') return;   // la reprise posera directement la bonne version
+        if (setting('dip_2026_10') !== '1') return;   // la reprise pose directement la dernière version
+        if ((int) (setting('dip_lib_version') ?? 0) >= DIP_LIB_VERSION) return;
         $pdo = db();
-        $st = $pdo->prepare('SELECT id, body FROM crm_doc_templates WHERE code = ? LIMIT 1');
-        $st->execute(['dip-annexe-7']);
-        $t = $st->fetch();
-        $neuf = null;
-        foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) if ($m['code'] === 'dip-annexe-7') $neuf = $m;
-        $bilan = 'contrat absent';
-        if ($t && $neuf) {
+        $bilan = [];
+        foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) {
+            $st = $pdo->prepare('SELECT id, body FROM crm_doc_templates WHERE code = ? LIMIT 1');
+            $st->execute([$m['code']]);
+            $t = $st->fetch();
+            if (!$t) { $bilan[$m['code']] = 'absent'; continue; }
+            $id = (int) $t['id'];
+            if (!empty($m['etape2'])) dip_lier_signature($id);
             $h = sha1((string) $t['body']);
-            if ($h === sha1($neuf['body'])) $bilan = 'déjà à jour';
-            elseif ($h !== DIP_A7_V1_SHA1) $bilan = 'texte retouché depuis la reprise : non touché';
-            else {
-                $id = (int) $t['id'];
-                $pdo->prepare('UPDATE crm_doc_templates SET body = ? WHERE id = ?')->execute([$neuf['body'], $id]);
-                $have = $pdo->prepare('SELECT COUNT(*) FROM crm_doc_variables WHERE template_id = ? AND var_key = ?');
-                $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_doc_variables WHERE template_id = ' . $id)->fetchColumn();
-                $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
-                foreach ($neuf['vars'] as $v) {
-                    $have->execute([$id, $v['key']]);
-                    if ((int) $have->fetchColumn() > 0) continue;
-                    $ins->execute([$id, $v['key'], $v['label'], $v['source'], !empty($v['required']) ? 1 : 0, $pos++, ($v['defaultValue'] ?? '') !== '' ? $v['defaultValue'] : null]);
+            if ($h === sha1($m['body'])) { $bilan[$m['code']] = 'à jour'; continue; }
+            if (!in_array($h, DIP_ANCIENS[$m['code']] ?? [], true)) { $bilan[$m['code']] = 'retouché : non touché'; continue; }
+            $pdo->prepare('UPDATE crm_doc_templates SET body = ? WHERE id = ?')->execute([$m['body'], $id]);
+            // Variables : la liste de la lib ; une valeur par défaut posée par le client reste.
+            $avant = [];
+            $q = $pdo->prepare('SELECT var_key, default_value FROM crm_doc_variables WHERE template_id = ?');
+            $q->execute([$id]);
+            foreach ($q->fetchAll() as $r) $avant[(string) $r['var_key']] = $r['default_value'];
+            $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
+            $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
+            $pos = 0;
+            foreach ($m['vars'] as $v) {
+                $def = ($v['defaultValue'] ?? '') !== '' ? $v['defaultValue'] : null;
+                if (array_key_exists($v['key'], $avant)) {
+                    $a = $avant[$v['key']];
+                    $ancien = $a === null || $a === '' || in_array($a, DIP_ANCIENS_DEFAUTS[$v['key']] ?? [], true);
+                    if (!$ancien) $def = $a;
                 }
-                $bilan = 'mis à jour';
+                $ins->execute([$id, $v['key'], $v['label'], $v['source'], !empty($v['required']) ? 1 : 0, $pos++, $def]);
             }
+            $bilan[$m['code']] = 'mis à jour';
         }
-        setting_put('dip_contrat_2026_10', '1');
-        setting_put('dip_contrat_2026_10_bilan', $bilan);
-    } catch (Throwable $e) { error_log('dip_contrat_2026_10: ' . $e->getMessage()); }
+        setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
+        setting_put('dip_maj_bilan', json_encode(['version' => DIP_LIB_VERSION, 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('dip_maj: ' . $e->getMessage()); }
 }
 
 /**
@@ -2256,6 +2343,8 @@ function crm_dip_2026_10(): void
             $ids[$m['code']] = $id;
         }
         $pdo->commit();
+        foreach ($modeles as $m) if (!empty($m['etape2'])) dip_lier_signature((int) $ids[$m['code']]);
+        setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_2026_10', '1');
         setting_put('dip_2026_10_bilan', json_encode(['modeles' => $ids, 'etape' => $etape, 'type' => $type], JSON_UNESCAPED_UNICODE));
         audit_log('dip_2026_10', 'template', 'DIP', ['modeles' => count($ids), 'etape' => $etape]);
@@ -8155,6 +8244,7 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     if ($nomsSurs) {
         $nIn = $in($nomsSurs);
         $ajoute('Documents', 'crm_documents', "prospect IN ($nIn)", $nomsSurs);
+        $ajoute('Valeurs du DIP et du contrat', 'crm_doc_valeurs', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Rappels', 'crm_reminders', "candidate IN ($nIn)", $nomsSurs);
         $ajoute('Rendez-vous', 'crm_appointments', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Immersion (évaluations)', 'crm_immersion_evals', "day_id IN (SELECT id FROM crm_immersion_days WHERE candidate IN ($nIn))", $nomsSurs);
@@ -12175,7 +12265,7 @@ try {
             db()->prepare('UPDATE crm_candidates SET name = ?, first_name = ?, last_name = ? WHERE name = ?')
                 ->execute([$new, $first, $last, $old]);
             if ($new !== $old) {
-                foreach (['crm_appointments', 'crm_messages', 'crm_documents'] as $t) {
+                foreach (['crm_appointments', 'crm_messages', 'crm_documents', 'crm_doc_valeurs'] as $t) {
                     try { db()->prepare("UPDATE $t SET prospect = ? WHERE prospect = ?")->execute([$new, $old]); } catch (Throwable $e) { /* table absente */ }
                 }
                 // Les rappels aussi (colonne `candidate`) : restés sur l'ancien
@@ -13763,6 +13853,19 @@ try {
         db()->prepare('DELETE FROM crm_doc_templates WHERE id = ?')->execute([(int) $m[1]]);
         try { db()->prepare('UPDATE crm_doc_templates SET annexe_de = NULL, annexe_no = NULL WHERE annexe_de = ?')->execute([(int) $m[1]]); } catch (Throwable $e) { /* colonnes absentes */ }
         out(['ok' => true]);
+    }
+
+    /* --- Valeurs des variables de documents retenues pour un candidat : le
+     * droit d'entrée saisi pour son DIP est celui de son contrat, généré
+     * des semaines plus tard (client : « les 3 documents doivent être
+     * cohérents »). --- */
+    if ($method === 'GET' && $path === '/doc-valeurs') {
+        out(['valeurs' => doc_valeurs_lire((string) ($_GET['prospect'] ?? ''))]);
+    }
+    if ($method === 'PUT' && $path === '/doc-valeurs') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b) || !is_array($b['valeurs'] ?? null)) out(['error' => 'bad_body'], 422);
+        out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
     }
 
     /* --- Annexes attachées à un modèle (ex. annexes d'un DIP) --- */

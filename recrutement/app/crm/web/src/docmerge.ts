@@ -11,11 +11,28 @@ export const mergeDoc = (body: string, values: Record<string, string>): string =
     return k in values ? escapeHtml(values[k]) : m
   })
 
+/* ---- Paragraphes conditionnels : <section data-si="clé=valeur">…</section>
+ * Le bloc ne reste que si la variable vaut cette valeur (casse et accents
+ * ignorés) — ex. l'article 20 du contrat, « société constituée » ou « en
+ * formation ». Pas d'imbrication. L'éditeur (mergeDoc) garde tous les blocs. */
+const SI_RE = /<section data-si="([\w.-]+)=([^"]*)">([\s\S]*?)<\/section>/g
+const sansAccent = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+export const appliquerSi = (body: string, values: Record<string, string>): string =>
+  body.replace(SI_RE, (_m, k: string, v: string, inner: string) => (sansAccent(values[k] ?? '') === sansAccent(v) ? inner : ''))
+/** Valeurs possibles de chaque variable de condition, dans l'ordre du texte. */
+export const conditionsDe = (body: string): Record<string, string[]> => {
+  const out: Record<string, string[]> = {}
+  const re = new RegExp(SI_RE.source, 'g')
+  let m: RegExpExecArray | null
+  while ((m = re.exec(body))) { const l = (out[m[1]] ??= []); if (!l.includes(m[2])) l.push(m[2]) }
+  return out
+}
+
 /** Comme mergeDoc, mais une clé inconnue devient VIDE au lieu de rester en
  *  clair — pour les rendus finaux (panneau d'étape, génération). L'éditeur,
  *  lui, garde le placeholder visible et signale la variable comme inconnue. */
 export const mergeDocStrict = (body: string, values: Record<string, string>): string =>
-  body.replace(PLACEHOLDER_RE, (_m, k1: string, k2: string) => {
+  appliquerSi(body, values).replace(PLACEHOLDER_RE, (_m, k1: string, k2: string) => {
     const k = k1 ?? k2
     return k in values ? escapeHtml(values[k]) : ''
   })
