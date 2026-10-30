@@ -68,6 +68,9 @@ jobs:
           echo "— Modèles de documents : types, modèles, étapes reliées, annexes —"
           $SSH 'php -f /dev/stdin' < tools/diag-modeles-documents.php || echo "  (lecture impossible)"
           echo
+          echo "— TF Buddy : compte consultant du BO, référentiels de formation (lecture seule) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-tfbuddy.php || echo "  (lecture impossible)"
+          echo
           echo "— Dernières erreurs PHP —"
           $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
             || echo "  (journal illisible)"
