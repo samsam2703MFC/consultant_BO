@@ -16322,6 +16322,12 @@ function read_state(): array
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
+    // Textes du DIP et du contrat : la version de la lib posée au premier chargement
+    // du CRM après un déploiement (le cron de production ne tourne pas toujours) ;
+    // ensuite, une lecture de réglage.
+    try {
+        if ((int) (setting('dip_lib_version') ?? 0) < DIP_LIB_VERSION) { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); }
+    } catch (Throwable $e) { /* jamais bloquant */ }
     // Rebonds pas encore lus (relevés avant que la règle existe, ou par un
     // autre chemin) : rattachés AVANT la lecture des compteurs, la réponse
     // porte donc déjà leur effet.

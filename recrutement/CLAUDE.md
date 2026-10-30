@@ -2133,10 +2133,12 @@
   gardant une valeur par défaut posée par le client (sauf les anciens défauts
   de la lib, `DIP_ANCIENS_DEFAUTS`), relie le contrat à « Signature » ; bilan
   `dip_maj_bilan`. Changer la lib = augmenter la version ET ajouter les
-  empreintes de l'ancienne. `crm_dip_maj` passe AUSSI par `/cron/fetch`
-  (toutes les 5 min) : la nouvelle version est en base quelques minutes après
-  le déploiement, sans attendre qu'on ouvre Documents (en oct. 2026 la
-  production était restée en version 5 pendant trois mises à jour).
+  empreintes de l'ancienne. `crm_dip_maj` passe AUSSI par `read_state` (au
+  premier chargement du CRM, seulement si `dip_lib_version` est en retard) et
+  par `/cron/fetch` : la nouvelle version est en base sans attendre qu'on
+  ouvre Documents (en oct. 2026 la production était restée en version 5
+  pendant quatre mises à jour — et son cron n'avait JAMAIS tourné,
+  `cron_last_run` vide).
 - **Générer** = `GenererDossier.tsx` : UN formulaire pour le modèle et toutes
   ses annexes (variables fusionnées par clé, obligatoire dès qu'un document
   l'exige), aperçu par document (onglets DIP · Annexe 1…), état de chaque
