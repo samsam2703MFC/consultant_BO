@@ -59,6 +59,9 @@ jobs:
           echo "— Messages d'étape (e-mail, SMS, relance) et leurs traductions (NL / EN) —"
           $SSH 'php -f /dev/stdin' < tools/diag-modeles-textes.php || echo "  (lecture impossible)"
           echo
+          echo "— Étape 1 dans chaque langue : objet, e-mail, SMS, annexes, questionnaire —"
+          $SSH 'php -f /dev/stdin' < tools/diag-etape1-langues.php || echo "  (lecture impossible)"
+          echo
           echo "— Newsletters en préparation : textes et leurs traductions (NL / EN) —"
           $SSH 'php -f /dev/stdin' < tools/diag-newsletter-textes.php || echo "  (lecture impossible)"
           echo
