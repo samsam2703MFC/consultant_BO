@@ -2254,6 +2254,14 @@ function crm_dip_maj(): void
     static $vu = false;
     if ($vu) return;
     $vu = true;
+    // Un exemple de libellé (version 3) citait le nom d'un vrai candidat : remplacé.
+    try {
+        if (setting('dip_libelle_2026_10') !== '1') {
+            db()->prepare("UPDATE crm_doc_variables SET label = ? WHERE var_key = 'franchise_representant'")
+                ->execute(['Société du franchisé — représentant et qualité (ex. Monsieur Jean Dupont, en sa qualité de gérant)']);
+            setting_put('dip_libelle_2026_10', '1');
+        }
+    } catch (Throwable $e) { /* table absente */ }
     try {
         if (setting('dip_2026_10') !== '1') return;   // la reprise pose directement la dernière version
         if ((int) (setting('dip_lib_version') ?? 0) >= DIP_LIB_VERSION) return;
