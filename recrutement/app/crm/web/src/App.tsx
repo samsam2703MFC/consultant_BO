@@ -51,7 +51,7 @@ import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
-import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto } from './api'
+import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -506,6 +506,9 @@ export default function App() {
   /* Envoi groupé du 1er e-mail aux dossiers qui n'ont rien reçu (bandeau du
      Parcours) : la liste, figée à l'ouverture. */
   const [premierGroupe, setPremierGroupe] = useState<Candidate[] | null>(null)
+  /* « Renvoyer l'étape 1 » (e-mail + SMS) aux dossiers ouverts d'un lieu : la
+     clé du lieu choisi à l'ouverture ('' = tous) ; null = fermé. */
+  const [renvoiE1, setRenvoiE1] = useState<string | null>(null)
   // Barre de commande (Ctrl/⌘ + K) : atteindre une personne ou un écran, et
   // agir dessus, sans passer par les menus ni les filtres.
   const [cmdOpen, setCmdOpen] = useState(false)
@@ -1281,6 +1284,52 @@ export default function App() {
     if (!fait) return { etat: 'attente', fait, total, titre: `Pas encore rempli.\n${lignes.join('\n')}${sansMail}` }
     if (fait < total) return { etat: 'partiel', fait, total, titre: `${fait} questionnaire${fait > 1 ? 's' : ''} rempli${fait > 1 ? 's' : ''} sur ${total}.\n${lignes.join('\n')}` }
     return { etat: 'rempli', fait, total, titre: `Rempli.\n${lignes.join('\n')}` }
+  }
+
+  /**
+   * « Renvoyer l'étape 1 » : pourquoi un dossier n'est PAS coché d'office
+   * (client, oct. 2026 — règles validées : étape 1 seulement, questionnaire
+   * pas rempli, 7 jours de pause). null = coché.
+   */
+  const raisonRenvoiE1 = (c: Candidate): string | null => {
+    const i = clamp(c.stageIdx, s.stages.length)
+    if (i > 0) return `déjà à l'étape ${i + 1}`
+    const pm = c.premierMail
+    if (pm?.statut === 'revenu') return 'adresse revenue — à corriger'
+    const em = (c.email ?? '').trim().toLowerCase()
+    for (const m of stageModules) {
+      if (!m.enabled || m.moduleKey !== 'questionnaire' || m.stageIdx !== 0) continue
+      const r = answeredForms.get(`${em}|${Number((m.config as { formId?: number } | null)?.formId ?? 0)}`)
+      if (r) return `questionnaire rempli le ${jjmm(r.at)}`
+    }
+    const der = quandMs(pm?.dernier)
+    if (Number.isFinite(der) && horloge - der < 7 * 86400000) return `e-mail parti le ${jjmm(pm?.dernier)}`
+    return null
+  }
+  /** Après un envoi groupé du 1er e-mail ou un renvoi de l'étape 1 : la colonne
+   *  suit tout de suite ; la relecture (l'API franchise a fait avancer
+   *  `state_seen`) donne la vérité du serveur. */
+  const apresPremierMail = (res: PremierMailEnvoi[], renvoi: boolean) => {
+    const at = nowDb()
+    const parAdr = new Map(res.map((r) => [r.email, r]))
+    set((st) => ({
+      candidates: st.candidates.map((c) => {
+        const r = parAdr.get((c.email ?? '').trim().toLowerCase())
+        if (!r) return c
+        const pm = c.premierMail
+        if (r.statut === 'envoye' && pm && (pm.statut === 'parti' || pm.statut === 'recu' || pm.statut === 'revenu'))
+          return { ...c, premierMail: { ...pm, statut: pm.statut === 'revenu' ? 'parti' as const : pm.statut, n: (pm.n ?? 1) + 1, dernier: at } }
+        if (r.statut === 'envoye') return { ...c, premierMailAt: (c.premierMailAt ?? '').trim() ? c.premierMailAt : at, premierMail: { statut: 'parti' as const, at, par: user?.name ?? '', sujet: r.sujet, n: 1, dernier: at } }
+        if (r.statut === 'echec' && (!pm || pm.statut === 'jamais' || pm.statut === 'echec')) return { ...c, premierMail: { statut: 'echec' as const, at, n: (pm?.n ?? 0) + 1, motif: r.erreur ?? '' } }
+        return c
+      }),
+    }))
+    const n = res.filter((r) => r.statut === 'envoye').length
+    const nSms = res.filter((r) => r.sms?.statut === 'envoye').length
+    if (n) showFlash(true, renvoi
+      ? `Étape 1 renvoyée à ${n} candidat${n > 1 ? 's' : ''}${nSms ? ` · ${nSms} SMS` : ''}.`
+      : `${n} premier${n > 1 ? 's' : ''} e-mail${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}${nSms ? ` · ${nSms} SMS` : ''}.`)
+    rafraichirATraiter()
   }
 
   // Changer de fiche, c'est repartir à blanc : la fenêtre d'arrêt et celle de
@@ -3170,6 +3219,7 @@ export default function App() {
                 etapeFiltre={etapeFiltre} onEtape={setEtapeFiltre}
                 onNouveau={() => setAddOpen(true)}
                 onEcrire={(fiches) => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU && fiches.length ? lieuDe(fiches[0]).label : 'la sélection', fiches })}
+                onRenvoyerEtape1={() => setRenvoiE1(lieuFiltre)}
                 onTableau={() => { fermerParcours(); setVueTableau(true) }}
                 bandeau={portee !== 'nouveaux' && (rien.length || revenus) ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 barreNouveaux={portee === 'nouveaux' ? { envoyer: rien.length, onEnvoyer: () => setPremierGroupe(rien) } : null}
@@ -3272,6 +3322,7 @@ export default function App() {
               cherche={chercheLieu} onCherche={setChercheLieu}
               onOuvrirCandidat={(i) => ouvrirParcours(i)}
               onEcrire={(titre, fiches) => setGroupe({ titre, fiches })}
+              onRenvoyerEtape1={(k) => setRenvoiE1(k)}
               onCarte={() => aller('locations')}
               onGerer={() => aller('emplacements')}
               onImplantation={(id) => { if (id) setImplFocus(id); aller('implantations') }}
@@ -4226,25 +4277,12 @@ export default function App() {
       )}
       {premierGroupe && (
         <PremierMailGroupe fiches={premierGroupe} smsPret={!!settings?.smsConfigured} onClose={() => setPremierGroupe(null)}
-          onTermine={(res) => {
-            // La colonne suit tout de suite ; la relecture (l'API franchise a
-            // fait avancer `state_seen`) donne la vérité du serveur.
-            const at = nowDb()
-            const parAdr = new Map(res.map((r) => [r.email, r]))
-            set((st) => ({
-              candidates: st.candidates.map((c) => {
-                const r = parAdr.get((c.email ?? '').trim().toLowerCase())
-                if (!r) return c
-                if (r.statut === 'envoye') return { ...c, premierMailAt: (c.premierMailAt ?? '').trim() ? c.premierMailAt : at, premierMail: { statut: 'parti' as const, at, par: user?.name ?? '', sujet: r.sujet, n: 1, dernier: at } }
-                if (r.statut === 'echec') return { ...c, premierMail: { statut: 'echec' as const, at, n: (c.premierMail?.n ?? 0) + 1, motif: r.erreur ?? '' } }
-                return c
-              }),
-            }))
-            const n = res.filter((r) => r.statut === 'envoye').length
-            const nSms = res.filter((r) => r.sms?.statut === 'envoye').length
-            if (n) showFlash(true, `${n} premier${n > 1 ? 's' : ''} e-mail${n > 1 ? 's' : ''} envoyé${n > 1 ? 's' : ''}${nSms ? ` · ${nSms} SMS` : ''}.`)
-            rafraichirATraiter()
-          }} />
+          onTermine={(res) => apresPremierMail(res, false)} />
+      )}
+      {renvoiE1 !== null && (
+        <PremierMailGroupe fiches={[]} smsPret={!!settings?.smsConfigured} onClose={() => setRenvoiE1(null)}
+          renvoi={{ tous: s.candidates.filter((c) => !c.closed && !c.autoArchived), lieuDe, lieu: renvoiE1, raison: raisonRenvoiE1 }}
+          onTermine={(res) => apresPremierMail(res, true)} />
       )}
 
       {/* PRINT DOSSIER */}
@@ -4930,6 +4968,7 @@ export default function App() {
             }
             case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-nouveaux': allerNouveaux(); break
+            case 'renvoi-etape1': setRenvoiE1(s.view === 'parcours' ? lieuFiltre : ''); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-fichiers': set({ view: 'fichiers', openIdx: null, openCand: null }); break
             case 'goto-newsletters': set({ view: 'newsletters', openIdx: null, openCand: null }); break

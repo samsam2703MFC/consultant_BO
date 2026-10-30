@@ -57,6 +57,8 @@ export function VueCandidats(p: {
   etapeFiltre: number | null; onEtape: (i: number | null) => void
   onNouveau: () => void
   onEcrire: (fiches: Candidate[]) => void
+  /** « Renvoyer l'étape 1 » (e-mail + SMS) aux dossiers ouverts du lieu choisi. */
+  onRenvoyerEtape1?: () => void
   onTableau: () => void
   /** Bandeau du 1er e-mail (dossiers de la 1re étape sans rien reçu, e-mails revenus). */
   bandeau: { rien: number; revenus: number; onVoir: () => void; onEnvoyer: () => void } | null
@@ -132,6 +134,7 @@ export function VueCandidats(p: {
               {p.lieux.map((l) => <option key={l.k} value={l.k}>{l.label} ({l.n})</option>)}
             </select>
             {p.lignes.length > 0 && <button type="button" style={icone} onClick={() => p.onEcrire(p.lignes.map((l) => l.c))} title={`Écrire (e-mail ou SMS) aux ${p.lignes.length} de la liste affichée — les sans-adresse sont nommés avant l'envoi`} aria-label={`Écrire aux ${p.lignes.length}`}>✉</button>}
+            {p.onRenvoyerEtape1 && <button type="button" style={icone} onClick={p.onRenvoyerEtape1} title="Renvoyer l'étape 1 (e-mail + SMS) aux dossiers ouverts de ce lieu — aperçu d'abord" aria-label="Renvoyer l'étape 1">↻</button>}
             <button type="button" style={icone} onClick={p.onTableau} title="Vue tableau : l'ancienne liste avec toutes ses colonnes" aria-label="Vue tableau">⊞</button>
           </div>
           {(p.etapeFiltre != null || p.filtreMail) && (

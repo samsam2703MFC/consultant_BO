@@ -1866,15 +1866,17 @@ export async function mailsEtapes(): Promise<Map<string, { tags: string[]; at: s
 /** Résultat de l'envoi du 1er e-mail à UN candidat (fl_premier_mail, API franchise). */
 export type PremierMailEnvoi = {
   email: string; nom?: string
-  statut: 'envoye' | 'echec' | 'deja' | 'non_traduit' | 'arrete' | 'introuvable' | 'sans_smtp' | 'adresse_invalide'
+  /** `recent` : « Renvoyer l'étape 1 » — un e-mail lui est déjà parti il y a moins de 24 h. */
+  statut: 'envoye' | 'echec' | 'deja' | 'recent' | 'non_traduit' | 'arrete' | 'introuvable' | 'sans_smtp' | 'adresse_invalide'
   erreur?: string | null; lang?: string; sujet?: string
   /** Le SMS qui a suivi l'e-mail (case « + SMS » cochée, e-mail parti). */
   sms?: { statut: SmsPremier['statut']; to?: string; erreur?: string }
 }
-/** Envoi groupé du 1er e-mail (« Dossier reçu ») : dix adresses au plus par appel. `sms` : la case « + SMS ». */
-export async function envoyerPremierMail(emails: string[], sms = false): Promise<{ ok: boolean; error?: string; resultats?: PremierMailEnvoi[] }> {
+/** Envoi groupé du 1er e-mail (« Dossier reçu ») : dix adresses au plus par appel. `sms` : la case « + SMS ».
+ *  `renvoi` : « Renvoyer l'étape 1 » — aussi à qui l'a déjà reçu (le serveur n'arrête qu'un envoi de moins de 24 h). */
+export async function envoyerPremierMail(emails: string[], sms = false, renvoi = false): Promise<{ ok: boolean; error?: string; resultats?: PremierMailEnvoi[] }> {
   try {
-    const r = await apiFetch('/premier-mail/envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails, ...(sms ? { sms: true } : {}) }) })
+    const r = await apiFetch('/premier-mail/envoyer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails, ...(sms ? { sms: true } : {}), ...(renvoi ? { renvoi: true } : {}) }) })
     const d = await r.json().catch(() => null)
     return d && typeof d === 'object' ? d : { ok: false, error: `Réponse illisible (HTTP ${r.status}).` }
   } catch { return { ok: false, error: 'Le serveur ne répond pas.' } }

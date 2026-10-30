@@ -52,6 +52,8 @@ export function VueLieux(p: {
   cherche: string; onCherche: (t: string) => void
   onOuvrirCandidat: (idx: number) => void
   onEcrire: (titre: string, fiches: Candidate[]) => void
+  /** « Renvoyer l'étape 1 » (e-mail + SMS) aux dossiers ouverts du lieu. */
+  onRenvoyerEtape1?: (k: string) => void
   onCarte: () => void
   onGerer: () => void
   onImplantation: (id: string) => void
@@ -172,6 +174,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
           </div>
         </div>
         {L.ouverts.length > 0 && <button type="button" onClick={() => p.onEcrire(L.label, L.ouverts.map((l) => l.c))} style={bouton}>✉ Écrire aux {L.ouverts.length}</button>}
+        {L.ouverts.length > 0 && p.onRenvoyerEtape1 && <button type="button" onClick={() => p.onRenvoyerEtape1!(L.k)} style={bouton} title="E-mail de l'étape 1 + SMS, aperçu d'abord">↻ Renvoyer l'étape 1</button>}
         {o && p.onFichiers && <button type="button" onClick={() => p.onFichiers!(o.id)} style={bouton} title="Business plans, plans d'implantation, études, devis, photos de ce lieu">📁 Fichiers</button>}
         {o && <button type="button" onClick={p.onCarte} style={bouton}>🗺 Carte</button>}
       </div>

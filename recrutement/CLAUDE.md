@@ -1481,6 +1481,25 @@
   l'envoi échoue. Un envoi fait avancer `state_seen` ; le CRM met la colonne
   à jour tout de suite puis relit (`marquerMailParti` en fait autant pour un
   e-mail envoyé depuis la fiche, « Revenu » compris).
+- **« Renvoyer l'étape 1 »** (client, oct. 2026 : « renvoyer l'étape 1 à tous
+  les candidats d'une localisation — e-mail + SMS fonctionne beaucoup mieux » ;
+  règles validées) : la MÊME fenêtre (`PremierMailGroupe`, prop `renvoi`) et le
+  MÊME e-mail + SMS, pour les dossiers OUVERTS d'un lieu — liste « 📍 » en tête
+  de la fenêtre (clé `lieuDe`, « Tous les lieux » possible), y compris ceux qui
+  l'ont déjà reçu. Cochés d'office (`raisonRenvoiE1`, `App.tsx`) : encore à
+  l'étape 1, questionnaire de l'étape 1 pas rempli, adresse pas revenue, aucun
+  e-mail depuis 7 jours (`premierMail.dernier`) ; les autres restent dans la
+  liste, décochés, leur raison à la place de l'adresse (« déjà à l'étape 3 »,
+  « questionnaire rempli le … », « e-mail parti le … ») ; « Les proposés »
+  remet la règle. Colonne d'état : 📝 Reçu · ✓ jj/mm (dernier e-mail) · ↩
+  Revenu · ✉ Jamais. Serveur : `renvoi` (`POST /premier-mail/envoyer` →
+  `/accuse/envoyer` → `fl_premier_mail(…, $renvoi)`) — « déjà parti » ne vaut
+  plus que pour un e-mail parti à l'adresse depuis moins de 24 h (statut
+  `recent`, « Parti < 24 h » : double clic, autre onglet) ; étiquette « Renvoi
+  groupé » au fil, audit `premier_mail_renvoi`. Entrées : Candidats → bouton
+  « ↻ » (lieu choisi dans « 📍 Lieu »), Localisations → le lieu → « ↻ Renvoyer
+  l'étape 1 », barre de commande « Renvoyer l'étape 1 ». Au téléphone la ligne
+  se replie (`.crm-pmg-*` : nom et raison, puis SMS et état).
 - **Volet de droite de l'envoi groupé ET de l'aperçu d'e-mail d'étape**
   (client, oct. 2026 : « rajouter à droite un visualiseur de pièces jointes et
   un visualiseur de questionnaire, dans la bonne langue », puis « faire pareil

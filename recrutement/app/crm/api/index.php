@@ -14938,10 +14938,13 @@ try {
         $u = crm_current_user();
         // `sms` : la case « + SMS » (le SMS « je viens de vous envoyer un e-mail »
         // suit chaque e-mail parti, signé du prénom du consultant).
+        // `renvoi` : « Renvoyer l'étape 1 » — le même e-mail à qui l'a déjà
+        // reçu ; seul un envoi de moins de 24 h l'arrête (`recent`).
+        $renvoi = !empty($b['renvoi']);
         $r = meta_appel_franchise('/accuse/envoyer', ['emails' => array_slice($emails, 0, 10), 'par' => (string) ($u['name'] ?? '')]
-            + (!empty($b['sms']) ? ['sms' => true, 'moi' => sms_moi_consultant()] : []));
+            + (!empty($b['sms']) ? ['sms' => true, 'moi' => sms_moi_consultant()] : []) + ($renvoi ? ['renvoi' => true] : []));
         $n = count(array_filter((array) ($r['resultats'] ?? []), fn ($x) => ($x['statut'] ?? '') === 'envoye'));
-        if ($n > 0) audit_log('premier_mail_groupe', 'candidate', '', ['envoyes' => $n]);
+        if ($n > 0) audit_log($renvoi ? 'premier_mail_renvoi' : 'premier_mail_groupe', 'candidate', '', ['envoyes' => $n]);
         out($r);
     }
     // Les e-mails d'étape PARTIS, sans leur corps (prospect, étiquettes, date) :

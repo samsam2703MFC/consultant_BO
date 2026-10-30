@@ -676,3 +676,12 @@ button, input, select, textarea { font-family: inherit; }
   .crm-lead-grille .crm-lead-r { margin-bottom: 8px; }
   .crm-lead-grille .crm-lead-r:last-child { margin-bottom: 0; }
 }
+
+/* Envoi groupé du 1er e-mail / « Renvoyer l'étape 1 », au téléphone : le nom
+   (et la raison d'un dossier non coché) sur toute la première ligne, le SMS et
+   l'état dessous — les colonnes fixes gardent leur largeur. */
+@media (max-width: 760px) {
+  .crm-pmg-ligne { flex-wrap: wrap; row-gap: 6px; }
+  .crm-pmg-nom { flex: 1 1 calc(100% - 70px) !important; }
+  .crm-pmg-sms { margin-left: 24px; }
+}

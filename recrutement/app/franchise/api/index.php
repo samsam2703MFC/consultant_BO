@@ -320,8 +320,14 @@ function fl_compte_creer(PDO $pdo, string $first, string $last, string $email, s
  * Statuts : envoye · echec · deja (un e-mail est déjà parti à cette adresse —
  * double clic, autre onglet) · non_traduit (pas de français en silence) ·
  * arrete · introuvable · sans_smtp.
+ *
+ * $renvoi (client, oct. 2026 : « renvoyer l'étape 1 à tous les candidats d'une
+ * localisation, e-mail + SMS fonctionne beaucoup mieux ») : le MÊME e-mail, à
+ * quelqu'un qui en a déjà reçu un. « deja » ne vaut alors que pour un e-mail
+ * parti à cette adresse depuis moins de 24 h (`recent` : double clic, autre
+ * onglet, renvoi déjà fait) ; étiquette « Renvoi groupé » au fil.
  */
-function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?string $smsMoi = null): array
+function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?string $smsMoi = null, bool $renvoi = false): array
 {
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) return ['email' => $email, 'statut' => 'adresse_invalide'];
@@ -337,9 +343,10 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
     if (!$apercu) {
         try {
             $st = $pdo->prepare("SELECT 1 FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
-                                    AND (LOWER(TRIM(to_addr)) = ? OR ((to_addr IS NULL OR to_addr = '') AND prospect = ?)) LIMIT 1");
+                                    AND (LOWER(TRIM(to_addr)) = ? OR ((to_addr IS NULL OR to_addr = '') AND prospect = ?))"
+                                . ($renvoi ? ' AND created_at > (NOW() - INTERVAL 24 HOUR)' : '') . ' LIMIT 1');
             $st->execute([$email, $nom]);
-            if ($st->fetchColumn()) return $res + ['statut' => 'deja'];
+            if ($st->fetchColumn()) return $res + ['statut' => $renvoi ? 'recent' : 'deja'];
         } catch (Throwable $e) { return $res + ['statut' => 'echec', 'erreur' => 'messagerie illisible']; }
         if (!smtp_configured()) return $res + ['statut' => 'sans_smtp'];
     }
@@ -377,7 +384,7 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
         'prospect' => $nom, 'direction' => 'sortant', 'to' => $email,
         'from' => setting('smtp_from'), 'subject' => $c['subject'], 'body' => fl_accuse_journal($c, $v),
         'status' => $ok ? 'envoye' : 'echec', 'error' => $ok ? null : ($err ?: 'échec SMTP'),
-        'tags' => array_filter([$stage0 ? (string) ($pdo->query('SELECT name FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn() ?: '') : '', 'Envoi groupé']),
+        'tags' => array_filter([$stage0 ? (string) ($pdo->query('SELECT name FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn() ?: '') : '', $renvoi ? 'Renvoi groupé' : 'Envoi groupé']),
         'par' => $par !== '' ? $par : 'CRM',
     ]);
     if (!$ok && $cree) {
@@ -2498,9 +2505,11 @@ if ($method === 'POST' && $path === '/accuse/envoyer') {
     $par = mb_substr(trim((string) ($b['par'] ?? '')), 0, 120);
     // Case « + SMS » de l'envoi groupé : {moi} = le prénom du consultant.
     $smsMoi = !empty($b['sms']) ? mb_substr(trim((string) ($b['moi'] ?? '')), 0, 40) : null;
+    // « Renvoyer l'étape 1 » : à ceux qui l'ont déjà reçue (garde de 24 h).
+    $renvoi = !empty($b['renvoi']);
     $res = [];
     foreach (array_slice(array_values(array_unique(array_map(fn ($e) => mb_strtolower(trim((string) $e)), (array) ($b['emails'] ?? [])))), 0, 10) as $e) {
-        $r = fl_premier_mail(db(), $e, $par, false, $smsMoi);
+        $r = fl_premier_mail(db(), $e, $par, false, $smsMoi, $renvoi);
         $res[] = $r;
         if ($r['statut'] === 'sans_smtp') break;
     }
