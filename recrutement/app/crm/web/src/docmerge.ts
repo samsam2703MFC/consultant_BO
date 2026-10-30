@@ -104,9 +104,8 @@ body.doc-desk{ background:var(--bg); margin:0; padding:24px 0; display:flex; fle
 .doc-foot__mark{ width:18mm; height:calc(18mm * .2); background:var(--logo) right bottom/contain no-repeat; opacity:.45; flex:0 0 auto; }
 .doc-muted{ color:var(--text2); } .doc-accent{ color:var(--primary); }
 @media print{
-  @page{ size:A4; margin:10mm 0; @bottom-right{ content:counter(page) " / " counter(pages); font:7.5pt -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; color:#8A847C; margin-right:22mm; } }
   body.doc-desk{ background:none; padding:0; display:block; }
-  .doc-page{ height:auto; min-height:277mm; padding-top:8mm; padding-bottom:6mm; box-shadow:none; break-after:page; }
+  .doc-page{ height:auto; box-shadow:none; break-after:page; }
   .doc-page:last-child{ break-after:auto; }
   *{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   li,tr,.doc-note,.doc-sign{ break-inside:avoid; }
@@ -136,6 +135,15 @@ const PRINT_PAGES = '<style id="doc-pages">@media print{'
   + 'thead{display:table-header-group}'
   + '}</style>'
 
+/** N° de page « n / N » en bas à droite, pour une mise en page de la charte (marges en
+ *  variables --doc-pad-*, la nôtre et celle enregistrée en production) : 10 mm de marge de
+ *  papier en haut et en bas, retirés du padding de la page (rien ne bouge), et une page
+ *  d'une feuille reste d'une feuille (min-height). Glissé APRÈS les styles de la mise en page. */
+const PRINT_NUMEROS = '<style id="doc-numeros">@media print{'
+  + '@page{margin:10mm 0;@bottom-right{content:counter(page) " / " counter(pages);font:7.5pt -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#8A847C;margin-right:22mm}}'
+  + '.doc-page{padding-top:max(0mm,calc(var(--doc-pad-top) - 10mm));padding-bottom:max(0mm,calc(var(--doc-pad-bottom) - 10mm));min-height:277mm}'
+  + '}</style>'
+
 /** URL absolue du logo (résout img/logo.png selon le contexte). */
 const logoUrl = (): string => {
   try { return new URL('img/logo.png', document.baseURI).href } catch { return 'img/logo.png' }
@@ -147,6 +155,7 @@ export const applyLayout = (layout: string | null | undefined, content: string):
   if (/^\s*(<!doctype|<html)/i.test(content)) return content
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
   l = /<head(\s[^>]*)?>/i.test(l) ? l.replace(/<head(\s[^>]*)?>/i, (h) => h + PRINT_PAGES) : PRINT_PAGES + l
+  if (/var\(--doc-pad-top\)/.test(l) && !/@(bottom|top)-/.test(l) && /<\/head>/i.test(l)) l = l.replace(/<\/head>/i, (h) => PRINT_NUMEROS + h)
   return /\{\{?\s*contenu\s*\}?\}/.test(l) ? l.replace(/\{\{?\s*contenu\s*\}?\}/, () => content) : (l + '\n' + content)
 }
 

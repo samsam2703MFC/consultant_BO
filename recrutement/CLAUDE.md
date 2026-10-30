@@ -1982,9 +1982,12 @@
   mise en page) : `.doc-page` répète ses marges sur chaque feuille
   (`box-decoration-break: clone`), orphelines/veuves 3, titres et phrase
   suivie d'une liste/d'un tableau gardés avec la suite, `thead` répété ;
-  · mise en page par défaut, à l'impression : `@page` 10 mm haut/bas + n° de
-  page « n / N » en bas à droite (`@bottom-right`), padding réduit d'autant,
-  `min-height: 277mm` (une lettre d'une page tient sur une page) ;
+  · `PRINT_NUMEROS` (glissé APRÈS les styles de la mise en page, seulement si
+  elle règle ses marges par les variables `--doc-pad-*` — la nôtre ET celle
+  enregistrée en production, `doc_layout`, copie de l'ancienne par défaut — et
+  n'a pas déjà ses propres `@bottom-…`) : `@page` 10 mm haut/bas + n° de page
+  « n / N » en bas à droite, padding réduit d'autant, `min-height: 277mm` (une
+  page d'une feuille reste d'une feuille) ;
   · textes du DIP (`STYLE` de la lib) : longues lignes de tableau coupées
   proprement (`tr` sans `break-inside: avoid`, cellules à orphelines/veuves),
   ligne d'en-tête → `<thead>`, `p.dip-intro` = courte phrase finissant par
