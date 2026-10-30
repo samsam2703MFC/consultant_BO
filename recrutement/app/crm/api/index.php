@@ -1700,6 +1700,109 @@ function crm_opp_noms_2026_10(): void
 }
 
 /** Insert (id null) or update an opportunity; returns its id. */
+/**
+ * Zone de chalandise d'un emplacement (client, oct. 2026 : « récupérer du back-office
+ * marque la zone de chalandise sur carte, en formes géométriques sur les codes postaux,
+ * dans l'édition de chaque localisation » — maquette validée « ok code ») : la liste de
+ * ses codes postaux. UN code postal n'appartient qu'à UNE zone (clé primaire `cp`) :
+ * un code déjà pris par un autre emplacement est refusé et nommé.
+ */
+const ZONE_ORIGINES = ['cercle', 'forme', 'commune', 'province', 'manuel'];
+
+function opp_zone_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    try {
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_opp_zone_cp (
+            cp      VARCHAR(5)   NOT NULL PRIMARY KEY,
+            opp_id  INT UNSIGNED NOT NULL,
+            origine VARCHAR(12)  NOT NULL DEFAULT \'manuel\',
+            par     VARCHAR(160) NOT NULL DEFAULT \'\',
+            maj_le  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY ix_crm_opp_zone_cp_opp (opp_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_opp_zone (
+            opp_id   INT UNSIGNED NOT NULL PRIMARY KEY,
+            exclusif TINYINT(1)   NOT NULL DEFAULT 1,
+            par      VARCHAR(160) NOT NULL DEFAULT \'\',
+            maj_le   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    } catch (Throwable $e) { /* déjà créées / droits */ }
+}
+
+/** Toutes les zones : [{oppId, lieu, exclusif, cps: [{cp, origine}]}] (les autres lieux servent aux conflits). */
+function opp_zones_toutes(): array
+{
+    opp_zone_schema();
+    $z = [];
+    try {
+        foreach (db()->query('SELECT z.cp, z.opp_id, z.origine FROM crm_opp_zone_cp z ORDER BY z.opp_id, z.cp') as $r) {
+            $id = (int) $r['opp_id'];
+            $z[$id] ??= ['oppId' => $id, 'lieu' => '', 'exclusif' => true, 'cps' => []];
+            $z[$id]['cps'][] = ['cp' => (string) $r['cp'], 'origine' => (string) $r['origine']];
+        }
+        foreach (db()->query('SELECT opp_id, exclusif FROM crm_opp_zone') as $r) {
+            $id = (int) $r['opp_id'];
+            $z[$id] ??= ['oppId' => $id, 'lieu' => '', 'exclusif' => true, 'cps' => []];
+            $z[$id]['exclusif'] = (bool) $r['exclusif'];
+        }
+        if ($z) {
+            $in = implode(',', array_map('intval', array_keys($z)));
+            foreach (db()->query("SELECT id, city, spot FROM cd_opportunities WHERE id IN ($in)") as $o) {
+                $z[(int) $o['id']]['lieu'] = trim(implode(' — ', array_filter([trim((string) $o['city']), trim((string) $o['spot'])], 'strlen')));
+            }
+        }
+    } catch (Throwable $e) { /* tables absentes */ }
+    return array_values($z);
+}
+
+/** Remplace la zone d'un emplacement. Un code d'une autre zone → rien n'est écrit, les conflits sont rendus. */
+function opp_zone_ecrire(int $oppId, array $cps, bool $exclusif): array
+{
+    opp_zone_schema();
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id FROM cd_opportunities WHERE id = ?');
+    $st->execute([$oppId]);
+    if (!$st->fetchColumn()) return ['error' => 'introuvable'];
+    $propres = [];
+    foreach (array_slice($cps, 0, 600) as $c) {
+        $cp = preg_replace('/\D/', '', (string) (is_array($c) ? ($c['cp'] ?? '') : $c));
+        if (!preg_match('/^\d{4}$/', $cp)) continue;
+        $o = is_array($c) ? (string) ($c['origine'] ?? 'manuel') : 'manuel';
+        $propres[$cp] = in_array($o, ZONE_ORIGINES, true) ? $o : 'manuel';
+    }
+    $par = (string) (crm_current_user()['name'] ?? '');
+    try {
+        $pdo->beginTransaction();
+        $conflits = [];
+        if ($propres) {
+            $marks = implode(',', array_fill(0, count($propres), '?'));
+            $q = $pdo->prepare("SELECT z.cp, z.opp_id, o.city, o.spot FROM crm_opp_zone_cp z LEFT JOIN cd_opportunities o ON o.id = z.opp_id
+                                WHERE z.cp IN ($marks) AND z.opp_id <> ? FOR UPDATE");
+            $q->execute([...array_map('strval', array_keys($propres)), $oppId]);
+            foreach ($q->fetchAll() as $r) {
+                $conflits[] = ['cp' => (string) $r['cp'], 'oppId' => (int) $r['opp_id'],
+                    'lieu' => trim(implode(' — ', array_filter([trim((string) $r['city']), trim((string) $r['spot'])], 'strlen'))) ?: ('Emplacement ' . $r['opp_id'])];
+            }
+        }
+        if ($conflits) { $pdo->rollBack(); return ['error' => 'conflit', 'conflits' => $conflits]; }
+        $pdo->prepare('DELETE FROM crm_opp_zone_cp WHERE opp_id = ?')->execute([$oppId]);
+        $ins = $pdo->prepare('INSERT INTO crm_opp_zone_cp (cp, opp_id, origine, par) VALUES (?,?,?,?)');
+        foreach ($propres as $cp => $o) $ins->execute([(string) $cp, $oppId, $o, $par]);
+        $pdo->prepare('INSERT INTO crm_opp_zone (opp_id, exclusif, par) VALUES (?,?,?) ON DUPLICATE KEY UPDATE exclusif = VALUES(exclusif), par = VALUES(par)')
+            ->execute([$oppId, $exclusif ? 1 : 0, $par]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        try { if ($pdo->inTransaction()) $pdo->rollBack(); } catch (Throwable $x) {}
+        error_log('opp_zone_ecrire: ' . $e->getMessage());
+        return ['error' => 'ecriture'];
+    }
+    audit_log('opp_zone', 'opportunity', (string) $oppId, ['cps' => count($propres), 'exclusif' => $exclusif]);
+    return ['ok' => true, 'n' => count($propres)];
+}
+
 function opp_save(?int $id, array $b): int
 {
     opp_ensure_market_columns();                    // crée postal_code au besoin
@@ -13858,7 +13961,20 @@ try {
         db()->prepare('UPDATE cd_opportunities SET archived = ? WHERE id = ?')->execute([$arch, (int) $m[1]]);
         out(['ok' => true]);
     }
+    /* --- Zones de chalandise (codes postaux par emplacement) --- */
+    if ($method === 'GET' && $path === '/opportunities/zones') {
+        out(['zones' => opp_zones_toutes()]);
+    }
+    if ($method === 'PUT' && preg_match('#^/opportunities/(\d+)/zone$#', $path, $m)) {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b) || !is_array($b['cps'] ?? null)) out(['error' => 'bad_body'], 422);
+        $r = opp_zone_ecrire((int) $m[1], $b['cps'], !array_key_exists('exclusif', $b) || !empty($b['exclusif']));
+        out($r + (isset($r['ok']) ? ['zones' => opp_zones_toutes()] : []), isset($r['ok']) ? 200 : ($r['error'] === 'conflit' ? 409 : ($r['error'] === 'introuvable' ? 404 : 500)));
+    }
     if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)$#', $path, $m)) {
+        // Sa zone de chalandise part avec lui : ses codes redeviennent libres.
+        opp_zone_schema();
+        try { db()->prepare('DELETE FROM crm_opp_zone_cp WHERE opp_id = ?')->execute([(int) $m[1]]); db()->prepare('DELETE FROM crm_opp_zone WHERE opp_id = ?')->execute([(int) $m[1]]); } catch (Throwable $e) {}
         db()->prepare('DELETE FROM cd_opportunities WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }

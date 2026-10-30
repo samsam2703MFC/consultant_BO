@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, getImplantation, localiserLieu, type Opportunity, type OppKind, type ImplListItem, type Implantation,
+  getSettings, listImplantations, getImplantation, localiserLieu, listZones, ecrireZone,
+  type Opportunity, type OppKind, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
 } from './api'
+import ZoneChalandise from './ZoneChalandise'
 import AddressAutocomplete from './AddressAutocomplete'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import { calculerDossier } from './implref'
@@ -66,6 +68,18 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   const [locMsg, setLocMsg] = useState<{ ok: boolean; t: string } | null>(null)
   const [locBusy, setLocBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  // Zone de chalandise de l'emplacement édité ; celles des autres refusent leurs codes.
+  const [zones, setZones] = useState<ZoneLieu[]>([])
+  const [zoneEd, setZoneEd] = useState<{ cps: ZoneCp[]; exclusif: boolean; modifiee: boolean } | null>(null)
+  const [zoneKo, setZoneKo] = useState(false)
+  const chargerZone = async (id: number | undefined) => {
+    setZoneEd(null); setZoneKo(false)
+    const z = await listZones()
+    if (!z) { setZones([]); setZoneKo(true); return }
+    setZones(z)
+    const sienne = id ? z.find((x) => x.oppId === id) : undefined
+    setZoneEd({ cps: sienne?.cps ?? [], exclusif: sienne?.exclusif ?? true, modifiee: false })
+  }
 
   // Les deux listes se rechargent ENSEMBLE : après une création, la fiche
   // d'implantation vient de naître côté serveur et doit apparaître tout de
@@ -83,9 +97,9 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
 
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
-  const openNew = () => { setEditing(emptyOpp()); resetFiles(); setLocMsg(null) }
-  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null) }
-  const close = () => { setEditing(null); resetFiles() }
+  const openNew = () => { setEditing(emptyOpp()); resetFiles(); setLocMsg(null); void chargerZone(undefined) }
+  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); void chargerZone(o.id) }
+  const close = () => { setEditing(null); resetFiles(); setZoneEd(null) }
 
   const save = async () => {
     if (!editing || busy) return
@@ -98,9 +112,17 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
     const echecs: string[] = []
     if (id != null && preFile) { const r = await uploadOpportunityMarketFile(id, 'pre', preFile); if (!r.ok) echecs.push(`Pré-étude « ${preFile.name} » : ${r.error}`) }
     if (id != null && fullFile) { const r = await uploadOpportunityMarketFile(id, 'full', fullFile); if (!r.ok) echecs.push(`Étude « ${fullFile.name} » : ${r.error}`) }
+    // La zone de chalandise part avec le même « Enregistrer ».
+    if (id != null && zoneEd?.modifiee) {
+      const r = await ecrireZone(id, zoneEd.cps, zoneEd.exclusif)
+      if (!r.ok) echecs.push(r.conflits?.length
+        ? `Zone de chalandise : ${r.conflits.map((c) => `${c.cp} est déjà dans la zone de « ${c.lieu} »`).join(' · ')}`
+        : `Zone de chalandise non enregistrée (${r.error ?? 'erreur'})`)
+      else setZoneEd((z) => z && { ...z, modifiee: false })
+    }
     setBusy(false)
     if (echecs.length) {
-      alert("L'emplacement est enregistré, mais une étude n'a PAS été reçue :\n\n" + echecs.join('\n') + '\n\nRéessayez avec un PDF plus léger.')
+      alert("L'emplacement est enregistré, mais pas tout :\n\n" + echecs.join('\n') + (echecs.some((e) => !e.startsWith('Zone')) ? '\n\nRéessayez avec un PDF plus léger.' : ''))
       await load()
       const fresh = (await listOpportunities()).find((o) => o.id === id)
       if (fresh) { setEditing({ ...fresh }); setPhotoFile(null); if (!echecs.some((e) => e.startsWith('Pré-étude'))) setPreFile(null); if (!echecs.some((e) => e.startsWith('Étude'))) setFullFile(null) }
@@ -223,12 +245,14 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
       {editing && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 120, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '40px 16px' }}>
           <div onClick={close} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
-          <div style={{ position: 'relative', width: '100%', maxWidth: 560, background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: 1240, background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 26, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
               <div style={{ fontSize: '19px', fontWeight: 600 }}>{editing.id ? 'Éditer l’emplacement' : 'Nouvel emplacement'}</div>
               <button onClick={close} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
             </div>
 
+            <div className="crm-empl-cols">
+            <div>
             <div style={{ display: 'flex', gap: 14, marginBottom: 16 }}>
               <div style={{ width: 96, height: 96, flex: '0 0 auto', borderRadius: 12, border: '1px solid rgba(60,60,67,.12)', background: previewUrl ? `center/cover no-repeat url("${previewUrl}")` : '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#AEAEB2', fontSize: '11px' }}>{previewUrl ? '' : 'aperçu'}</div>
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 8 }}>
@@ -327,6 +351,15 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                 <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
                 <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />
               </div>
+            </div>
+            </div>
+            {zoneEd
+              ? <ZoneChalandise nom={(editing.city ?? '').trim()} centre={editing.lat != null && editing.lng != null ? [editing.lat, editing.lng] : null}
+                  cps={zoneEd.cps} exclusif={zoneEd.exclusif} autres={zones.filter((z) => z.oppId !== editing.id)}
+                  onChange={(cps, exclusif) => setZoneEd({ cps, exclusif, modifiee: true })} />
+              : <div style={{ border: '1px solid #E5E5EA', borderRadius: 14, padding: 16, fontSize: '12.5px', color: zoneKo ? '#9B2C2C' : '#86868B' }}>
+                  {zoneKo ? <>⚠ La zone de chalandise n’a pas pu être lue. <button onClick={() => void chargerZone(editing.id)} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Réessayer</button></> : 'Zone de chalandise…'}
+                </div>}
             </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>

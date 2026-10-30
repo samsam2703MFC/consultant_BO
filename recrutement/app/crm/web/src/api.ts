@@ -1957,6 +1957,28 @@ export async function lireDocValeurs(prospect: string): Promise<Record<string, s
     return d && d.valeurs && typeof d.valeurs === 'object' ? d.valeurs : {}
   } catch { return {} }
 }
+/** Zone de chalandise d'un emplacement : ses codes postaux (un code = une seule zone). */
+export type ZoneOrigine = 'cercle' | 'forme' | 'commune' | 'province' | 'manuel'
+export type ZoneCp = { cp: string; origine: ZoneOrigine }
+export type ZoneLieu = { oppId: number; lieu: string; exclusif: boolean; cps: ZoneCp[] }
+/** null = lecture impossible (jamais confondue avec « aucune zone »). */
+export async function listZones(): Promise<ZoneLieu[] | null> {
+  try {
+    const r = await apiFetch('/opportunities/zones')
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && Array.isArray(d.zones) ? d.zones : null
+  } catch { return null }
+}
+export async function ecrireZone(oppId: number, cps: ZoneCp[], exclusif: boolean): Promise<{ ok: true } | { ok: false; conflits?: { cp: string; lieu: string }[]; error?: string }> {
+  try {
+    const r = await apiFetch(`/opportunities/${oppId}/zone`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cps, exclusif }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true }
+    return { ok: false, conflits: d?.conflits, error: d?.error ?? `HTTP ${r.status}` }
+  } catch { return { ok: false, error: 'reseau' } }
+}
+
 /** Conditions du contrat : valeurs du RÉSEAU (tous les DIP) et, au besoin, adaptées pour un
  *  emplacement (clé = son id). null = lecture impossible. */
 export type DocTermes = { reseau: Record<string, string>; lieux: Record<string, Record<string, string>> }

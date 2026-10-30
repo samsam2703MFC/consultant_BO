@@ -715,6 +715,39 @@
   née de l'emplacement (`crm_loc_ville`, « L'Atelier By — <ville> ») suivent ;
   `state_rev` avancé sous le verrou de `write_state` ; bilan dans
   `opp_noms_2026_10_bilan` (diagnostic des données).
+- **Zone de chalandise d'un emplacement** (client, oct. 2026 : « récupérer dans
+  back_office_ws_franchisor la possibilité de générer une zone de chalandise
+  sur map avec des formes géométriques sur les codes postaux, à intégrer dans
+  l'édition de chaque localisation » ; maquette validée « ok code ») :
+  « Éditer l'emplacement » s'élargit en DEUX colonnes (`.crm-empl-cols`,
+  empilées sous 1100 px) — à gauche l'édition d'avant, à droite
+  **`ZoneChalandise.tsx`** : carte Leaflet (OSM, rendu canvas) des contours
+  des codes postaux — les MÊMES que le back-office marque
+  (`public/geo/codes_postaux.geojson`, polygones de Voronoï autour de chaque
+  code, chargé à la demande ; dessinés dans un rayon de 45 km autour du lieu +
+  la zone) ; communes/provinces = la table bpost (`cpBelgique`). Outils :
+  **◯ Cercle** (5 · 8 · 10 · 15 km autour du lieu, centre des codes dans le
+  cercle — exige lat/lng, sinon « 📍 Localiser par le code postal ») ·
+  **⬠ Forme libre** (clic = un sommet, double-clic ou « Fermer la forme »,
+  centre du code dans la forme) · **🏘 Commune · province** (recherche sans
+  accents : une commune = tous ses codes, une province, un code) · clic sur un
+  contour = l'ajouter / le retirer. Aperçu violet en pointillés avant
+  « Ajouter les N ». Tableau à colonnes fixes (CP · commune · localités ·
+  province · origine ◯/⬠/🏘/🗺/✎ · distance · ✕), « Territoire exclusif »
+  (interrupteur). **UN code postal n'appartient qu'à UNE zone** : un code de
+  la zone d'un autre emplacement (gris, nommé sur la carte) est refusé et
+  nommé (« ⚠ N codes non ajoutés — déjà dans une autre zone : « Halle » (…) »).
+  Serveur : `crm_opp_zone_cp` (`cp` clé primaire, `opp_id`, `origine`) +
+  `crm_opp_zone` (`exclusif`), `GET /opportunities/zones`,
+  `PUT /opportunities/{id}/zone` {cps, exclusif} (remplace ; conflit = 409 et
+  RIEN n'est écrit, `opp_zone_ecrire` sous `FOR UPDATE`) ; supprimer
+  l'emplacement libère ses codes. Enregistrée par le MÊME « Enregistrer » que
+  la fiche (échec dit, fenêtre gardée ouverte). **DIP** : la variable
+  `territoire` (annexe 1, contrat) est proposée depuis la zone de
+  l'emplacement du candidat (« Le territoire concédé couvre les codes postaux
+  suivants : 1420 (Braine-l'Alleud), … — soit N codes postaux. », source
+  « 🗺 zone ») — après la valeur retenue du candidat et la condition du lieu,
+  avant le réseau.
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas
@@ -1951,9 +1984,10 @@
   `GET|PUT /doc-termes` (`doc_termes_lire/_ecrire`, valeur vide = retour au
   réseau / au défaut, audit `doc_termes`). **Ordre à la génération**
   (`GenererDossier`) : source auto → valeur déjà retenue pour le candidat (son
-  DIP : `crm_doc_valeurs`) → son emplacement (`oppId`) → le réseau → défaut du
-  modèle ; l'origine est dite à côté du libellé (« ce candidat », « 📍 lieu »,
-  « réseau »). Changer une condition du réseau ne touche pas un candidat dont
+  DIP : `crm_doc_valeurs`) → son emplacement (`oppId`) → (pour `territoire`,
+  la zone de chalandise de l'emplacement) → le réseau → défaut du modèle ;
+  l'origine est dite à côté du libellé (« ce candidat », « 📍 lieu »,
+  « 🗺 zone », « réseau »). Changer une condition du réseau ne touche pas un candidat dont
   le DIP est déjà généré : son contrat reprend SES valeurs.
 - **Délai légal (art. X.27 CDE)** : quand `date_signature_dip` et
   `date_contrat` se lisent (`dateFr` : « 1er décembre 2025 », « 26 déc.

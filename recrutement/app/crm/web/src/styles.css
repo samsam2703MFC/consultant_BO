@@ -688,3 +688,17 @@ button, input, select, textarea { font-family: inherit; }
   .crm-pmg-sms { margin-left: 24px; }
   .crm-pmg-meta { flex-wrap: wrap; row-gap: 5px; }
 }
+
+/* Zone de chalandise (Éditer l'emplacement, ZoneChalandise.tsx) */
+.leaflet-tooltip.crm-zone-cpl { background: transparent; border: none; box-shadow: none; padding: 0; font: 600 10.5px ui-monospace, Menlo, monospace; color: #6E1422; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff; }
+.leaflet-tooltip.crm-zone-lab { background: transparent; border: none; box-shadow: none; padding: 0; font: 600 12px 'Inter', system-ui, sans-serif; color: #5A5A5F; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.leaflet-tooltip.crm-zone-lieu { color: #8D1D2C; }
+.leaflet-tooltip.crm-zone-cpl::before, .leaflet-tooltip.crm-zone-lab::before { display: none; }
+.crm-zone-sug:hover:not(:disabled) { background: #F2F2F7 !important; }
+.crm-empl-cols { display: grid; grid-template-columns: minmax(0, 372px) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .crm-empl-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .crm-zone-pr, .crm-zone-or { display: none !important; }
+  .crm-zone-carte { height: 320px !important; }
+  .crm-zone { padding: 12px !important; }
+}
