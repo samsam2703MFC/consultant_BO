@@ -24,7 +24,7 @@ export const GROUPES: { titre: string; cles: string[] }[] = [
   { titre: 'Convention de prêt', cles: ['pret_taux'] },
   { titre: 'Pacte d’actionnaires', cles: ['pacte_part_franchiseur', 'pacte_part_franchise', 'pacte_seuil_impaye', 'pacte_multiple_ebe', 'pacte_duree'] },
   { titre: 'Réseau', cles: ['reseau_points_vente', 'reseau_franchises'] },
-  { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'] },
+  { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente'] },
 ]
 
 /** Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat. */

@@ -93,7 +93,7 @@ export type ModeleDoc = { id: number; nom: string; auto: boolean; annexes?: numb
 type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
-  c, stages, fil, docs, forms, modeles = [], busy,
+  c, stages, fil, docs, forms, modeles = [], generes, busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo,
 }: {
@@ -125,6 +125,8 @@ export function FicheCandidat({
   forms: Questionnaire[]
   /** Modèles de document reliés à l'étape en cours. */
   modeles?: ModeleDoc[]
+  /** Les documents déjà générés pour ce candidat (lire, PDF) — sous les modèles de l'onglet Documents. */
+  generes?: React.ReactNode
   busy?: boolean
   onEncore: () => void
   /** Ramener le dossier à une étape antérieure (index) — confirmation et note au fil côté parent. */
@@ -611,7 +613,7 @@ export function FicheCandidat({
 
               {onglet === 'docs' && (
                 docs.length === 0
-                  ? <><Vide texte={`Aucun document attendu à l'étape « ${etape?.name ?? ''} ».`} /><BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} /></>
+                  ? <><Vide texte={`Aucun document attendu à l'étape « ${etape?.name ?? ''} ».`} /><BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} />{generes && <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>{generes}</div>}</>
                   : (
                     <>
                       {docs.map((d, i) => (
@@ -645,6 +647,7 @@ export function FicheCandidat({
                         </div>
                       ))}
                       <BlocModeles modeles={modeles} onGenerer={onGenerer} busy={busy} />
+                      {generes && <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>{generes}</div>}
                     </>
                   )
               )}

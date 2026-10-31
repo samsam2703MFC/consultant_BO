@@ -31,6 +31,7 @@ import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from 
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
+import { DocumentsGeneres } from './DocumentsGeneres'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
 export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean }
@@ -597,6 +598,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
             {c && vue === 0 && (<>
               {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
+              <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip']} titre="Généré" maj={suivi} />
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (
@@ -721,6 +723,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     </div>
                   ))}
                 </div>
+                <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip-annexe-7', 'contrat-associe', 'convention-pret', 'pacte-actionnaires']} titre="Générés" maj={suivi} />
                 {pied(<button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
                   title={delaiPasse ? 'La fenêtre Générer reprend les données saisies ici ; les autres variables (fiduciaire, apport…) s’y complètent' : `Le délai de ${DELAI_DIP_JOURS} jours n’est pas écoulé`}
                   onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig, avec, ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>
@@ -754,6 +757,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <button type="button" disabled={!aContrat} style={btn(false, aContrat)} title={aContrat ? 'Modifier un ou plusieurs articles du contrat' : 'Pas encore de contrat pour ce candidat'}
                   onClick={() => onAvenant(c.name)}>＋ Nouvel avenant</button>
               </div>
+              <DocumentsGeneres prospect={c.name} templates={templates} codes={['avenant-contrat']} titre="Avenants générés" maj={suivi} />
               {pied(<button type="button" onClick={() => setEtape(5)} style={btn(true)}>Countdown et PIN →</button>)}
             </>)}
 

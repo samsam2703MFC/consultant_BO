@@ -33,7 +33,12 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation }: { onOpenImplantation?: (implId: string) => void }) {
+export default function Emplacements({ onOpenImplantation, editer, onEditerLu }: {
+  onOpenImplantation?: (implId: string) => void
+  /** Emplacement à ouvrir en édition à l'arrivée (Générer → « CA à maturité » d'un lieu sans dossier d'implantation). */
+  editer?: number | null
+  onEditerLu?: () => void
+}) {
   const [items, setItems] = useState<Opportunity[]>([])
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
   // chiffres au lieu de les ressaisir — zéro donnée redondante.
@@ -99,6 +104,14 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
   const openNew = () => setAssistant(true)
   const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); void chargerZone(o.id) }
   const close = () => { setEditing(null); resetFiles(); setZoneEd(null) }
+  // Ouvert depuis Générer : l'emplacement visé s'ouvre en édition dès la première lecture.
+  useEffect(() => {
+    if (!editer || !lu) return
+    const o = items.find((x) => x.id === editer)
+    if (o) openEdit(o)
+    onEditerLu?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editer, lu, items])
 
   const save = async () => {
     if (!editing || busy) return

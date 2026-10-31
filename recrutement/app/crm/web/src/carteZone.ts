@@ -17,9 +17,13 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 export const MARQUE_CARTE = /<div data-carte="zone"><\/div>/g
 
+/** Rayon du cadre d'une carte sans zone (l'emplacement et ses environs), en km. */
+const RAYON_LIEU_KM = 9
+
 export function carteZoneHtml(o: {
   cps: ZoneCp[]
-  exclusif: boolean
+  /** null = inconnu (codes lus dans le texte du territoire) : bord plein, rien n'est dit. */
+  exclusif: boolean | null
   lieu: string
   centre: [number, number] | null
   contours: Contour[]
@@ -27,9 +31,11 @@ export function carteZoneHtml(o: {
 }): string {
   const parCp = new Map(o.contours.map((c) => [c.cp, c]))
   const zone = o.cps.map((z) => parCp.get(z.cp)).filter((c): c is Contour => !!c)
-  if (!zone.length) return ''
+  // Sans zone (pas encore tracée) : la carte de l'emplacement et des codes postaux voisins.
+  if (!zone.length && !o.centre) return ''
 
-  // Cadre : les polygones de la zone (et l'emplacement), 15 % de marge, proportions tenues.
+  // Cadre : les polygones de la zone (et l'emplacement), 30 % de marge, proportions tenues ;
+  // sans zone, l'emplacement au centre et RAYON_LIEU_KM autour.
   let minLat = 90, maxLat = -90, minLng = 180, maxLng = -180
   const etendre = (lat: number, lng: number) => { minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat); minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng) }
   const anneaux = (c: Contour): number[][][] => {
@@ -38,9 +44,14 @@ export function carteZoneHtml(o: {
   }
   for (const c of zone) for (const r of anneaux(c)) for (const p of r) etendre(p[1], p[0])
   if (o.centre) etendre(o.centre[0], o.centre[1])
+  if (!zone.length && o.centre) {
+    const dl = RAYON_LIEU_KM / 111.32, dg = dl / Math.cos((o.centre[0] * Math.PI) / 180)
+    etendre(o.centre[0] - dl, o.centre[1] - dg); etendre(o.centre[0] + dl, o.centre[1] + dg)
+  }
   const lat0 = (minLat + maxLat) / 2
   const kx = Math.cos((lat0 * Math.PI) / 180)
-  let dLat = (maxLat - minLat) * 1.3 || 0.05, dLng = (maxLng - minLng) * 1.3 || 0.05
+  const marge = zone.length ? 1.3 : 1
+  let dLat = (maxLat - minLat) * marge || 0.05, dLng = (maxLng - minLng) * marge || 0.05
   const cLat = (minLat + maxLat) / 2, cLng = (minLng + maxLng) / 2
   // Hauteur / largeur entre 0,55 et 0,85 (une demi-page A4).
   const ratio = dLat / (dLng * kx)
@@ -67,11 +78,11 @@ export function carteZoneHtml(o: {
   const t = (x: string, y: string, txt: string, taille: number, couleur: string, gras = false) =>
     `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${taille}" font-weight="${gras ? 600 : 400}" fill="${couleur}" stroke="#fff" stroke-width="${gras ? 4 : 3}" paint-order="stroke" style="font-family:inherit">${esc(txt)}</text>`
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:150mm;background:#FBFBFD;border:.3mm solid rgba(35,34,32,.24)" role="img" aria-label="Carte du territoire concédé">`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:150mm;background:#FBFBFD;border:.3mm solid rgba(35,34,32,.24)" role="img" aria-label="${zone.length ? 'Carte du territoire concédé' : 'Carte de l’emplacement'}">`
     + `<clipPath id="cadre-zone"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#cadre-zone)">`
     + voisins.map((c) => `<path d="${chemin(c)}" fill="#F2F2F7" stroke="#C7C7CC" stroke-width="1"/>`).join('')
     + zone.map((c) => `<path d="${chemin(c)}" fill="rgba(141,29,44,.16)" stroke="rgba(141,29,44,.55)" stroke-width="1"/>`).join('')
-    + `<path d="${bord}" fill="none" stroke="${RUBIS}" stroke-width="3.5" stroke-linecap="round"${o.exclusif ? '' : ' stroke-dasharray="10 7"'}/>`
+    + (bord ? `<path d="${bord}" fill="none" stroke="${RUBIS}" stroke-width="3.5" stroke-linecap="round"${o.exclusif === false ? ' stroke-dasharray="10 7"' : ''}/>` : '')
     + voisins.filter((c) => dedans(c.lat, c.lng)).map((c) => t(X(c.lng), Y(c.lat), c.cp, 12, '#8E8E93')).join('')
     + zone.map((c) => t(X(c.lng), Y(c.lat), c.cp, 17, '#6E1622', true)).join('')
     + (o.centre
@@ -85,18 +96,41 @@ export function carteZoneHtml(o: {
     + `<g transform="translate(${W - 34},40)"><path d="M0,-22L9,6L0,0L-9,6Z" fill="#1D1D1F"/><text x="0" y="22" text-anchor="middle" font-size="15" font-weight="600" fill="#1D1D1F" style="font-family:inherit">N</text></g>`
     + `</svg>`
 
-  const lignes = [...o.cps].sort((a, b) => a.cp.localeCompare(b.cp)).map((z) => {
+  if (!zone.length) {
+    // L'emplacement seul : sa zone de chalandise n'est pas encore tracée.
+    return `<h4>Carte de l’emplacement</h4>`
+      + `<figure style="margin:0 0 4mm;break-inside:avoid">${svg}`
+      + `<figcaption style="font-size:9pt;color:#5A5A5F;margin-top:1.5mm;text-align:left">`
+      + `<span style="display:inline-block;width:3mm;height:3mm;border-radius:50%;background:${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>${esc(o.lieu || 'Emplacement')}`
+      + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>Codes postaux des environs (${RAYON_LIEU_KM} km)`
+      + `</figcaption></figure>`
+  }
+  const lignes = [...o.cps].sort((a, b) => a.cp.localeCompare(b.cp)).filter((z) => parCp.has(z.cp)).map((z) => {
     const i = o.table?.get(z.cp)
     return `<tr><td style="width:24mm">${esc(z.cp)}</td><td>${esc(i?.commune ?? '')}</td><td>${esc((i?.localites ?? []).filter((l) => l !== i?.commune).join(', '))}</td><td style="width:34mm">${esc(i?.province ?? '')}</td></tr>`
   }).join('')
-  const n = o.cps.length
+  const n = zone.length
   return `<h4>Carte du territoire concédé</h4>`
     + `<figure style="margin:0 0 4mm;break-inside:avoid">${svg}`
     + `<figcaption style="font-size:9pt;color:#5A5A5F;margin-top:1.5mm;text-align:left">`
-    + `<span style="display:inline-block;width:9mm;height:3mm;background:rgba(141,29,44,.16);border:.5mm ${o.exclusif ? 'solid' : 'dashed'} ${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>Territoire concédé${o.exclusif ? ' (exclusif)' : ' (non exclusif)'} : ${n} code${n > 1 ? 's' : ''} postal${n > 1 ? 'aux' : ''}`
+    + `<span style="display:inline-block;width:9mm;height:3mm;background:rgba(141,29,44,.16);border:.5mm ${o.exclusif === false ? 'dashed' : 'solid'} ${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>Territoire concédé${o.exclusif === true ? ' (exclusif)' : o.exclusif === false ? ' (non exclusif)' : ''} : ${n} code${n > 1 ? 's' : ''} postal${n > 1 ? 'aux' : ''}`
     + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>Codes postaux voisins`
     + (o.centre ? `<span style="display:inline-block;width:3mm;height:3mm;border-radius:50%;background:${RUBIS};vertical-align:middle;margin:0 1.5mm 0 5mm"></span>${esc(o.lieu)}` : '')
     + `</figcaption></figure>`
     + `<p class="dip-intro">Codes postaux du territoire :</p>`
     + `<table><thead><tr><td><strong>Code postal</strong></td><td><strong>Commune</strong></td><td><strong>Localités</strong></td><td><strong>Province</strong></td></tr></thead>${lignes}</table>`
+}
+
+/** Les codes postaux belges cités dans un texte (« 1480 (Tubize), 1490… ») et connus des contours. */
+export function codesDuTexte(txt: string, contours: Contour[]): ZoneCp[] {
+  const connus = new Set(contours.map((c) => c.cp))
+  const vus = new Set<string>()
+  for (const m of (txt || '').matchAll(/(?<![\d.,])([1-9]\d{3})(?![\d.,]\d)/g)) if (connus.has(m[1])) vus.add(m[1])
+  return [...vus].map((cp) => ({ cp, origine: 'manuel' as ZoneCp['origine'] }))
+}
+
+/** Le centre d'un code postal (contour), pour situer un emplacement sans coordonnées. */
+export function centreDuCp(cp: string | undefined, contours: Contour[]): [number, number] | null {
+  const c = cp ? contours.find((x) => x.cp === cp.trim()) : undefined
+  return c ? [c.lat, c.lng] : null
 }

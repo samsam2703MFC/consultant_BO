@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useState } from 'react'
+import { getDocument, listDocuments, type DocItem, type DocTemplate } from './api'
+import { FitPreview, printAsPdf } from './Documents'
+
+/* Les documents GÉNÉRÉS pour un candidat, à lire et imprimer là où on les fabrique
+ * (client, 31 oct. 2026 : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se
+ * lisait que dans l'écran Documents). Un DIP généré, ce sont 14 documents (le DIP et ses
+ * annexes) : ils se regroupent en UN dossier — le document principal et ses annexes classés
+ * à la même étape dans les dix minutes —, lu par onglets et imprimé d'un seul PDF.
+ * Utilisé par la fiche (onglet Documents) et l'assistant franchisé. */
+
+const ACCENT = '#8D1D2C'
+const MUT = '#86868B'
+const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const bouton = (plein = false): React.CSSProperties => ({ border: '1px solid transparent', borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F', flex: '0 0 auto' })
+
+export type DossierGenere = { principal: DocItem; annexes: DocItem[]; tpl: DocTemplate | null; /** n° d'annexe de chaque document (id → n°). */ nos: Record<number, number> }
+
+const temps = (s: string) => new Date(s.replace(' ', 'T')).getTime()
+const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+
+/** Regroupe les documents générés : chaque document principal avec les annexes de son modèle
+ *  générées avec lui (même étape, dix minutes) ; le plus récent d'abord. */
+export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGenere[] {
+  const tpl = new Map(templates.map((t) => [t.id, t]))
+  const generes = docs.filter((d) => d.sourceKind !== 'televerse' && !d.fileUrl)
+  const parent = (d: DocItem) => (d.templateId != null ? tpl.get(d.templateId)?.annexeDe ?? null : null)
+  const principaux = generes.filter((d) => !parent(d))
+  const dossiers = new Map<number, DossierGenere>(principaux.map((p) => [p.id, { principal: p, annexes: [], tpl: p.templateId != null ? tpl.get(p.templateId) ?? null : null, nos: {} }]))
+  const seules: DocItem[] = []
+  // Chaque annexe rejoint le document principal de son modèle généré JUSTE AVANT elle (même
+  // étape, dix minutes au plus) : deux DIP générés coup sur coup gardent chacun les leurs.
+  for (const a of generes) {
+    const pid = parent(a)
+    if (!pid) continue
+    const ta = temps(a.createdAt)
+    const cands = principaux.filter((p) => p.templateId === pid && (p.stageLabel ?? '') === (a.stageLabel ?? '') && Math.abs(ta - temps(p.createdAt)) <= 600_000)
+    const avant = cands.filter((p) => temps(p.createdAt) <= ta + 1000).sort((x, y) => temps(y.createdAt) - temps(x.createdAt) || y.id - x.id)[0]
+    const proche = avant ?? cands.sort((x, y) => Math.abs(ta - temps(x.createdAt)) - Math.abs(ta - temps(y.createdAt)))[0]
+    const d = proche ? dossiers.get(proche.id) : undefined
+    // Une même annexe deux fois pour un même DIP : la seconde reste à part (rien n'est caché).
+    if (d && !d.annexes.some((x) => x.templateId === a.templateId)) { d.annexes.push(a); const n = tpl.get(a.templateId!)?.annexeNo; if (n != null) d.nos[a.id] = n }
+    else seules.push(a)
+  }
+  for (const d of dossiers.values()) d.annexes.sort((a, b) => (tpl.get(a.templateId!)?.annexeNo ?? 99) - (tpl.get(b.templateId!)?.annexeNo ?? 99))
+  // Une annexe générée seule (le contrat de franchise = l'annexe 7) est un document à part.
+  const out = [...dossiers.values(), ...seules.map((d) => ({ principal: d, annexes: [], tpl: d.templateId != null ? tpl.get(d.templateId) ?? null : null, nos: {} }))]
+  return out.sort((a, b) => temps(b.principal.createdAt) - temps(a.principal.createdAt) || b.principal.id - a.principal.id)
+}
+
+const nomDossier = (d: DossierGenere) => {
+  const t = d.tpl
+  const nom = t?.code === 'dip' ? 'DIP' : d.principal.name.replace(/\s+—\s+[^—]+$/, '')
+  return d.annexes.length ? `${nom} + ${d.annexes.length} annexe${d.annexes.length > 1 ? 's' : ''}` : nom
+}
+
+/** Plusieurs documents enregistrés (chacun avec sa mise en page) en UN fichier à imprimer :
+ *  l'en-tête du premier, le corps de chacun, un saut de page entre eux, un seul pied
+ *  « Paraphe des parties » (celui du premier — il se répète sur chaque feuille). */
+export function fusionnerDocs(corps: string[]): string {
+  if (corps.length <= 1) return corps[0] ?? ''
+  const tete = /<head[^>]*>[\s\S]*?<\/head>/i.exec(corps[0])?.[0] ?? ''
+  const dedans = (h: string) => /<body[^>]*>([\s\S]*)<\/body>/i.exec(h)?.[1] ?? h.replace(/<head[^>]*>[\s\S]*?<\/head>/i, '').replace(/<\/?(html|!doctype)[^>]*>/gi, '')
+  let n = 0
+  const parties = corps.map(dedans).map((c) => c.replace(/<div class="doc-paraphe"[^>]*>[\s\S]*?<\/table>\s*<\/div>/g, (m) => (n++ ? '' : m)))
+  const saut = '<div style="break-before:page;page-break-before:always"></div>'
+  return `<!doctype html><html lang="fr">${tete || '<head><meta charset="utf-8"></head>'}<body>${parties.join(saut)}</body></html>`
+}
+
+/** La fenêtre de lecture d'un dossier généré : un onglet par document, l'aperçu A4, le PDF. */
+export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { dossier: DossierGenere; prospect: string; zIndex?: number; onClose: () => void }) {
+  const docs = useMemo(() => [dossier.principal, ...dossier.annexes], [dossier])
+  const [corps, setCorps] = useState<Record<number, string>>({})
+  const [onglet, setOnglet] = useState(0)
+  const [erreur, setErreur] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    void Promise.all(docs.map((d) => getDocument(d.id))).then((l) => {
+      if (!vivant) return
+      const m: Record<number, string> = {}
+      l.forEach((f, i) => { if (f) m[docs[i].id] = f.body })
+      setCorps(m)
+      setErreur(l.some((f) => !f))
+    })
+    return () => { vivant = false }
+  }, [docs])
+  // Échap ferme cette fenêtre seule (la fiche ou l'assistant restent dessous).
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; e.stopImmediatePropagation(); e.preventDefault(); onClose() }
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  }, [onClose])
+  const pret = docs.every((d) => corps[d.id] != null)
+  const titre = (d: DocItem, i: number) => (i === 0 ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
+  const courant = docs[Math.min(onglet, docs.length - 1)]
+  const nom = `${nomDossier(dossier)} — ${prospect}`
+  return (
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
+      <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <div style={{ fontSize: 17, fontWeight: 600 }}>{nomDossier(dossier)} · {prospect}</div>
+            <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{[`généré le ${dateCourte(dossier.principal.createdAt)}`, dossier.principal.stageLabel, dossier.principal.createdBy].filter(Boolean).join(' · ')}</div>
+          </div>
+          {docs.length > 1 && (
+            <button disabled={!pret} onClick={() => printAsPdf(nom, fusionnerDocs(docs.map((d) => corps[d.id] ?? '')))} style={{ ...bouton(true), opacity: pret ? 1 : .55 }}
+              title="Le dossier entier en un PDF (« Enregistrer au format PDF » dans la boîte d'impression)">🖨 PDF du dossier ({docs.length})</button>
+          )}
+          <button disabled={corps[courant.id] == null} onClick={() => printAsPdf(`${courant.name}`, corps[courant.id] ?? '')} style={{ ...bouton(docs.length === 1), opacity: corps[courant.id] != null ? 1 : .55 }}>
+            🖨 {docs.length > 1 ? 'Ce document' : 'PDF'}
+          </button>
+          <button onClick={onClose} aria-label="Fermer" style={{ ...bouton(), padding: '6px 11px', fontSize: 15 }}>✕</button>
+        </div>
+        {docs.length > 1 && (
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
+            {docs.map((d, i) => (
+              <button key={d.id} onClick={() => setOnglet(i)} title={d.name}
+                style={{ border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#F2F2F7', color: onglet === i ? '#fff' : '#1D1D1F' }}>
+                {titre(d, i)}
+              </button>
+            ))}
+          </div>
+        )}
+        {erreur && <div style={{ fontSize: 12, color: ACCENT, marginBottom: 6 }}>⚠ Un document n’a pas pu être lu.</div>}
+        <div style={{ flex: '1 1 auto', minHeight: 0 }}>
+          {corps[courant.id] != null ? <FitPreview html={corps[courant.id]} /> : <div style={{ fontSize: 13, color: MUT, padding: 20 }}>Lecture…</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** La liste des documents générés d'un candidat (filtrée par codes de modèle), avec « Lire » et « PDF ».
+ *  `maj` relit la liste (après une génération). */
+export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zIndex, vide }: {
+  prospect: string; templates: DocTemplate[]; codes?: string[]; titre?: string; maj?: unknown; zIndex?: number; vide?: string
+}) {
+  const [docs, setDocs] = useState<DocItem[] | null>(null)
+  const [lu, setLu] = useState<DossierGenere | null>(null)
+  const [tout, setTout] = useState(false)
+  useEffect(() => {
+    let vivant = true
+    if (!prospect.trim()) { setDocs([]); return }
+    void listDocuments({ prospect }).then((l) => { if (vivant) setDocs(l) })
+    return () => { vivant = false }
+  }, [prospect, maj])
+  const dossiers = useMemo(() => {
+    const l = dossiersDe(docs ?? [], templates)
+    return codes ? l.filter((d) => d.tpl?.code && codes.includes(d.tpl.code)) : l
+  }, [docs, templates, codes])
+  if (docs === null) return null
+  if (!dossiers.length) return vide ? <div style={{ fontSize: 12.5, color: MUT }}>{vide}</div> : null
+  const montres = tout ? dossiers : dossiers.slice(0, 4)
+  return (
+    <div>
+      {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 8 }}>{titre}</div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {montres.map((d) => {
+          const pieces = [d.principal, ...d.annexes]
+          return (
+            <div key={d.principal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 13 }}>
+              <span aria-hidden style={{ flex: '0 0 auto' }}>📄</span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ fontWeight: 600 }}>{nomDossier(d)}</span>
+                <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{[`généré le ${dateCourte(d.principal.createdAt)}`, d.principal.stageLabel].filter(Boolean).join(' · ')}</span>
+              </span>
+              <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>
+              <button onClick={async () => {
+                const l = await Promise.all(pieces.map((x) => getDocument(x.id)))
+                printAsPdf(`${nomDossier(d)} — ${prospect}`, fusionnerDocs(l.map((f) => f?.body ?? '')))
+              }} style={bouton()} title={pieces.length > 1 ? 'Le dossier entier en un PDF' : 'Imprimer en PDF'}>🖨 PDF</button>
+            </div>
+          )
+        })}
+        {dossiers.length > 4 && (
+          <button onClick={() => setTout((x) => !x)} style={{ ...bouton(), alignSelf: 'flex-start', background: 'none', color: MUT, padding: '2px 0' }}>
+            {tout ? 'Moins' : `+ ${dossiers.length - 4} autres`}
+          </button>
+        )}
+      </div>
+      {lu && <LectureDossier dossier={lu} prospect={prospect} zIndex={zIndex} onClose={() => setLu(null)} />}
+    </div>
+  )
+}

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, type BoutiquesReseau, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
-import { carteZoneHtml, MARQUE_CARTE } from './carteZone'
+import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, nombreFr, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
@@ -35,6 +35,9 @@ type VarDossier = DocVar & { docs: string[] }
  *  lues dans Légal → Contrats → Conditions du contrat, JAMAIS saisies ici. Le groupe
  *  « Le lieu » (territoire = la zone de chalandise, point de vente, CA) reste propre au
  *  dossier. */
+/** Clé d'un lieu saisi (« Tubize — », « tubize ») et nom complet d'un emplacement : la lecture de `zoneKey` / `oppName` (App). */
+const cleLieu = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
+const nomOpp = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city).trim()
 const CLES_DU_LIEU = new Set(['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'])
 export const CLES_CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles).filter((k) => !CLES_DU_LIEU.has(k)))
 /** Comptées par l'API (boutiques actives du Cockpit), la condition du réseau à défaut. */
@@ -145,7 +148,7 @@ function ZoneDip({ opp, zones, zIndex, onClose, onSaved }: {
   )
 }
 
-export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone, onConditions, onFiche }: {
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
   tous: DocTemplate[]
@@ -174,6 +177,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   onConditions?: (cle: string, portee: string) => void
   /** Téléphone ou civilité tapés ici quand la fiche ne les avait pas : ils y retournent. */
   onFiche?: (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) => void
+  /** Le CA de l'emplacement manque ou se corrige : ouvrir son dossier d'implantation, sinon l'emplacement. */
+  onEmplacement?: (oppId: number, implId: string | null) => void
 }) {
   const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
   const docs = useMemo(() => [modele, ...annexes, ...(avec ?? []).filter((t) => t.id !== modele.id)], [modele, annexes, avec])
@@ -199,7 +204,6 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // candidat, sinon celles du réseau — les mêmes pour tous les DIP.
   const [termes, setTermes] = useState<DocTermes | null>(null)
   useEffect(() => { void lireDocTermes().then(setTermes) }, [])
-  const duLieu = (cand?.oppId && termes?.lieux[String(cand.oppId)]) || {}
   const duReseau = termes?.reseau ?? {}
   // Territoire concédé (annexe 1) : la zone de chalandise de son emplacement, quand elle existe.
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
@@ -209,9 +213,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Budget indicatif (annexe 11) : le CA à maturité = le CA de son emplacement (Emplacements → le lieu → CA,
   // celui de l'étude de faisabilité), quand le lieu n'a pas sa propre condition.
   const aBudget = docs.some((d) => d.body.includes('data-budget'))
-  const aTerritoire = docs.some((d) => /\{\{\s*territoire\s*\}\}/.test(d.body))
+  // Les emplacements : celui du candidat porte ses conditions, sa zone, son CA.
   const [opps, setOpps] = useState<Opportunity[] | null>(null)
-  useEffect(() => { if (aBudget || aTerritoire) void lireOpportunites().then(setOpps) }, [aBudget, aTerritoire])
+  useEffect(() => { void lireOpportunites().then(setOpps) }, [])
+  // Le dossier d'implantation de l'emplacement : son « CA plan » est le CA de l'emplacement
+  // (Emplacements → Éditer le lit là quand le dossier existe).
+  const [impls, setImpls] = useState<ImplListItem[] | null>(null)
+  useEffect(() => { if (aBudget) void listImplantations().then(setImpls).catch(() => setImpls([])) }, [aBudget])
   // Points de vente du réseau (DIP) : les boutiques actives du Cockpit.
   const aCockpit = docs.some((d) => /\{\{\s*reseau_(points_vente|franchises)\s*\}\}/.test(d.body))
   const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
@@ -221,26 +229,50 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Zone de chalandise de l'emplacement du candidat (annexe 1) : éditée d'ici.
   const [zoneOuverte, setZoneOuverte] = useState(false)
   const [zoneEditee, setZoneEditee] = useState(false)
-  const oppCand = cand?.oppId ? opps?.find((x) => x.id === cand.oppId) ?? null : null
+  // L'emplacement du candidat : son rattachement, sinon son lieu saisi (libellé complet, puis
+  // ville) — la même lecture que le filtre Lieu (`oppDe`, App) : beaucoup de fiches d'avant ne
+  // portent que « Tubize ».
+  const oppCand: Opportunity | null = (() => {
+    if (!cand || !opps) return null
+    if (cand.oppId) return opps.find((x) => x.id === cand.oppId) ?? null
+    const k = cleLieu(cand.zone)
+    if (!k) return null
+    return opps.find((o) => cleLieu(nomOpp(o)) === k) ?? opps.find((o) => cleLieu(o.city) === k) ?? null
+  })()
+  const oppId: number | null = oppCand?.id ?? cand?.oppId ?? null
+  const duLieu = (oppId && termes?.lieux[String(oppId)]) || {}
+  const zoneOpp = oppId ? zones?.find((x) => x.oppId === oppId) : undefined
   // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
   const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
   const [contours, setContours] = useState<Contour[] | null>(null)
   useEffect(() => { if (aCarte) void chargerContours().then(setContours).catch(() => setContours([])) }, [aCarte])
-  const carte = useMemo(() => {
-    const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
-    if (!z?.cps.length || !contours?.length) return ''
+  // La carte : la zone de chalandise de l'emplacement ; à défaut les codes postaux cités dans le
+  // texte du territoire ; à défaut l'emplacement et ses environs (zone pas encore tracée).
+  const territoireTxt = values.territoire ?? ''
+  const carteDe = useMemo(() => {
+    if (!contours?.length) return null
+    const cps = zoneOpp?.cps.length ? zoneOpp.cps : codesDuTexte(territoireTxt, contours)
+    const centre: [number, number] | null = oppCand?.lat != null && oppCand?.lng != null ? [oppCand.lat, oppCand.lng]
+      : oppCand ? centreDuCp(oppCand.postalCode, contours) : null
     const lieu = oppCand ? (oppCand.city ?? '').trim() : (cand?.zone ?? '')
-    return carteZoneHtml({ cps: z.cps, exclusif: z.exclusif, lieu, centre: oppCand?.lat != null && oppCand?.lng != null ? [oppCand.lat, oppCand.lng] : null, contours, table: tableCp })
-  }, [cand?.oppId, cand?.zone, zones, contours, oppCand, tableCp])
+    const html = carteZoneHtml({ cps, exclusif: zoneOpp?.cps.length ? zoneOpp.exclusif : null, lieu, centre, contours, table: tableCp })
+    return { html, n: cps.length, deZone: !!zoneOpp?.cps.length }
+  }, [zoneOpp, territoireTxt, contours, oppCand, cand?.zone, tableCp])
+  const carte = carteDe?.html ?? ''
   const deLaZoneBase: Record<string, string> = (() => {
-    const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
-    if (!z?.cps.length) return {} as Record<string, string>
-    return { territoire: texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) }
+    if (!zoneOpp?.cps.length) return {} as Record<string, string>
+    return { territoire: texteTerritoire(zoneOpp.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) }
   })()
-  // « 640 k€ », « 1,2 M€ », « 640 000 € » : le CA saisi sur l'emplacement.
+  // CA à maturité (annexe 11) = le CA de l'emplacement : le « CA plan » de son dossier
+  // d'implantation, sinon le CA saisi sur l'emplacement (« 640 k€ », « 1,2 M€ », « 640 000 € »).
   const montant = (txt?: string) => { const t = (txt ?? '').toLowerCase(); const n = nombreFr(t); return /\d\s*k/.test(t) ? n * 1000 : /\d\s*(m€|m\b|million)/.test(t) ? n * 1e6 : n }
-  const caLieu = (() => { const o = cand?.oppId ? opps?.find((x) => x.id === cand.oppId) : undefined; const n = montant(o?.revenue); return n > 0 ? String(Math.round(n)) : '' })()
-  const deLaZone: Record<string, string> = caLieu ? { ...deLaZoneBase, ca_maturite: caLieu } : deLaZoneBase
+  const implCand = oppId ? impls?.find((x) => x.oppId === oppId) : undefined
+  const caEmpl: { val: string; quoi: string } | null = (() => {
+    if (implCand?.caPlan && implCand.caPlan > 0) return { val: String(Math.round(implCand.caPlan)), quoi: `CA plan du dossier d’implantation ${implCand.code}` }
+    const n = montant(oppCand?.revenue)
+    return n > 0 ? { val: String(Math.round(n)), quoi: `CA saisi sur l’emplacement (${(oppCand?.revenue ?? '').trim()})` } : null
+  })()
+  const deLaZone = deLaZoneBase
   // N° du DIP proposé : DIP-AAAA-MMJJ-INITIALES (retenu ensuite pour le candidat, repris par le contrat).
   const numeroDip = (() => {
     const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
@@ -258,6 +290,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (a !== null && a !== '') return { val: a, src: '' }
     if (initiales?.[k]) return { val: initiales[k], src: '' }
     if (deLaFiche(k)) return { val: deLaFiche(k), src: 'fiche' }
+    // Le CA à maturité vient de l'emplacement, jamais d'une saisie ici.
+    if (k === 'ca_maturite') {
+      if (caEmpl) return { val: caEmpl.val, src: 'emplacement' }
+      if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
+      return { val: '', src: '' }
+    }
     if (CLES_CONDITIONS.has(k)) {
       if (!estDip && retenues[k] && !CLES_COCKPIT[k]) return { val: retenues[k], src: 'ce candidat' }
       if (duCockpit[k]) return { val: duCockpit[k], src: 'Cockpit' }
@@ -269,7 +307,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (k === 'territoire' && (estDip || zoneEditee) && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
     if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
-    if (deLaZone[k]) return { val: deLaZone[k], src: k === 'ca_maturite' ? 'emplacement' : 'zone' }
+    if (deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
     if (prev) return { val: prev, src: '' }
     if (k === 'dip_numero') return { val: numeroDip, src: '' }
@@ -308,7 +346,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, boutiques, zoneEditee])
+  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, impls, boutiques, zoneEditee])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -346,9 +384,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
   const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
   const manqueCond = manque.filter((v) => CLES_CONDITIONS.has(v.key))
-  const manqueSaisie = manque.filter((v) => !CLES_CONDITIONS.has(v.key))
+  const manqueSaisie = manque.filter((v) => !CLES_CONDITIONS.has(v.key) && v.key !== 'ca_maturite')
+  const manqueEmpl = manque.some((v) => v.key === 'ca_maturite')
   /** Ouvrir les Conditions du contrat sur cette clé, à la portée d'où vient sa valeur. */
-  const versConditions = (k: string) => onConditions?.(k, source(k) === 'lieu' && cand?.oppId ? `opp:${cand.oppId}` : 'reseau')
+  const versConditions = (k: string) => onConditions?.(k, source(k) === 'lieu' && oppId ? `opp:${oppId}` : 'reseau')
+  /** Le CA de l'emplacement se corrige sur l'emplacement (son dossier d'implantation s'il en a un). */
+  const versEmplacement = () => { if (oppId && onEmplacement) onEmplacement(oppId, implCand?.id ?? null) }
   // Délai légal (art. X.27 CDE) : le contrat se conclut 31 jours au moins après la remise du DIP.
   // Seulement pour un contrat (pas pour le DIP lui-même, ni un avenant : le contrat est déjà signé).
   const estContrat = docs.some((d) => d.code === 'dip-annexe-7' || d.code === 'contrat-associe') && !annexes.length
@@ -373,15 +414,17 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     }
     if (d.body.includes('data-carte="zone"')) {
       if (!cand) return { txt: '🗺 carte du lieu', ton: 'neutre' }
-      if (!cand.oppId) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement : la carte de son territoire ne peut pas être dessinée.' }
-      const n = zones?.find((x) => x.oppId === cand.oppId)?.cps.length ?? 0
-      if (!n) return { txt: '⚠ zone à tracer', ton: 'ko', titre: 'Son emplacement n’a pas de zone de chalandise : « 🗺 Zone de chalandise · codes postaux » sous « Territoire concédé ».' }
-      return carte ? { txt: `🗺 carte · ${n} codes`, ton: 'ok', titre: 'La carte de la zone et la liste de ses codes postaux' } : { txt: '🗺 carte…', ton: 'neutre' }
+      if (!carteDe) return { txt: '🗺 carte…', ton: 'neutre' }
+      if (carteDe.deZone) return { txt: `🗺 carte · ${carteDe.n} codes`, ton: 'ok', titre: 'La carte de la zone de chalandise et la liste de ses codes postaux' }
+      if (carteDe.n) return { txt: `🗺 carte · ${carteDe.n} codes`, ton: 'ok', titre: 'Codes postaux lus dans le texte du territoire. Tracez la zone de l’emplacement pour la garder (« 🗺 Zone de chalandise » sous « Territoire concédé »).' }
+      if (carte) return { txt: '⚠ zone à tracer', ton: 'ko', titre: 'La carte montre l’emplacement et ses environs : sa zone de chalandise n’est pas tracée (« 🗺 Zone de chalandise · codes postaux » sous « Territoire concédé »).' }
+      if (!oppCand) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement et le territoire ne cite aucun code postal : pas de carte.' }
+      return { txt: '⚠ lieu à situer', ton: 'ko', titre: 'L’emplacement n’a ni zone, ni coordonnées, ni code postal : Emplacements → Éditer → « 📍 Localiser par le code postal ».' }
     }
     if (d.body.includes('data-budget')) {
       if (bud === undefined) return { txt: 'référentiel…', ton: 'neutre' }
       if (!bud) return { txt: '⚠ référentiel', ton: 'ko', titre: 'Le compte de résultat du référentiel n’a pas pu être lu (Implantations → Référentiel).' }
-      if (!(nombreFr(values.ca_maturite) > 0)) return { txt: '⚠ CA à saisir', ton: 'ko', titre: 'Chiffre d’affaires à maturité (5e année) à saisir — ou le CA de son emplacement.' }
+      if (!(nombreFr(values.ca_maturite) > 0)) return { txt: '⚠ CA de l’emplacement', ton: 'ko', titre: 'Le CA à maturité vient de l’emplacement : renseignez le CA plan de son dossier d’implantation (ou le CA prévu de l’emplacement).' }
       return { txt: '📊 budget 5 ans', ton: 'ok', titre: `CA de la 5e année : ${values.ca_maturite} € HT, ${values.croissance_ca || '7,5'} % par an` }
     }
     if (d.body.includes('data-tfbuddy')) {
@@ -485,13 +528,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                   'ce candidat': ['ce candidat', 'Valeur déjà retenue pour ce candidat (son DIP)'],
                   lieu: ['📍 lieu', 'Condition adaptée pour son emplacement (Légal → Contrats → Conditions du contrat)'],
                   zone: ['🗺 zone', 'Zone de chalandise de son emplacement'],
-                  emplacement: ['📍 emplacement', 'CA de son emplacement (Emplacements → le lieu → CA)'],
+                  emplacement: ['📍 emplacement', caEmpl?.quoi ?? 'CA de son emplacement'],
                   'réseau': ['réseau', 'Condition du réseau (Légal → Contrats → Conditions du contrat)'],
                   'défaut': ['défaut', 'Valeur par défaut du modèle : elle se fixe dans Légal → Contrats → Conditions du contrat'],
                   Cockpit: ['Cockpit', `${boutiques?.pointsVente ?? 0} boutiques actives (Cockpit) : ${(boutiques?.boutiques ?? []).map((b) => b.nom + (b.franchise ? ' · franchise' : '')).join(', ')}${boutiques?.lu ? ' — lu le ' + dateCourte(boutiques.lu) : ''}`],
                 }
                 const o = src ? ORIG[src] : undefined
-                const zoneN = k === 'territoire' && cand?.oppId ? (zones?.find((x) => x.oppId === cand.oppId)?.cps.length ?? 0) : 0
+                const zoneN = k === 'territoire' ? (zoneOpp?.cps.length ?? 0) : 0
                 const cockpitKo = !!CLES_COCKPIT[k] && aCockpit && boutiques != null && !duCockpit[k]
                 return (
                   <div key={k}>
@@ -510,6 +553,15 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                           </span>
                           {deux ? 'Oui — deux personnes' : 'Non — une seule personne'}
                         </button>
+                      : k === 'ca_maturite'
+                        ? <button type="button" onClick={versEmplacement} disabled={!oppId || !onEmplacement}
+                            title={!oppCand ? undefined : caEmpl ? caEmpl.quoi + (onEmplacement ? ' — modifier sur l’emplacement' : '') : 'À renseigner sur l’emplacement : le CA plan de son dossier d’implantation'}
+                            style={{ ...input, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', background: '#F8F8FA', cursor: oppId && onEmplacement ? 'pointer' : 'default', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.1)' }}>
+                            <span style={{ flex: 1, minWidth: 0, color: vide ? ACCENT : '#1D1D1F', fontWeight: vide ? 600 : 400 }}>
+                              {val ? `${Math.round(nombreFr(val)).toLocaleString('fr-BE')} € HT par an` : !oppCand ? 'Candidat sans emplacement : rattachez-le d’abord' : 'À renseigner sur l’emplacement →'}
+                            </span>
+                            {oppId && onEmplacement && !vide && <span aria-hidden style={{ flex: '0 0 auto', width: 18, textAlign: 'center', color: '#86868B' }}>✎</span>}
+                          </button>
                       : cond
                         ? <button type="button" onClick={() => versConditions(k)} disabled={!onConditions}
                             title={!onConditions ? undefined : vide ? 'À fixer dans Légal → Contrats → Conditions du contrat' : 'Modifier dans Légal → Contrats → Conditions du contrat'}
@@ -539,8 +591,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                           style={{ ...btn, padding: '6px 12px', fontSize: '12px', opacity: oppCand ? 1 : .55, cursor: oppCand ? 'pointer' : 'default' }}>
                           🗺 Zone de chalandise · codes postaux{zoneN ? ` (${zoneN})` : ''}
                         </button>
-                        {cand && !cand.oppId && <span style={{ fontSize: '11.5px', color: AMBRE }}>⚠ Candidat sans emplacement : rattachez-le d’abord (fiche → Profil → Emplacement visé).</span>}
-                        {cand?.oppId && opps && !oppCand && <span style={{ fontSize: '11.5px', color: AMBRE }}>⚠ Emplacement introuvable.</span>}
+                        {cand && opps && !oppCand && <span style={{ fontSize: '11.5px', color: AMBRE }}>{cand.oppId ? '⚠ Emplacement introuvable.' : '⚠ Candidat sans emplacement : rattachez-le d’abord (fiche → Profil → Emplacement visé).'}</span>}
                       </div>
                     )}
                   </div>
@@ -589,6 +640,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
             {delai && <div style={{ color: ACCENT, fontWeight: 600 }}>⚠ {delai}</div>}
             {manqueSaisie.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manqueSaisie.map((v) => v.label || v.key).join(' · ')}</div>}
+            {manqueEmpl && (
+              <div style={{ color: ACCENT }}>À renseigner sur l’emplacement : {oppId && onEmplacement
+                ? <button type="button" onClick={versEmplacement} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>CA à maturité ({implCand ? 'CA plan de son dossier d’implantation' : 'CA prévu de l’emplacement'})</button>
+                : 'CA à maturité — rattachez d’abord le candidat à un emplacement'}</div>
+            )}
             {manqueCond.length > 0 && (
               <div style={{ color: ACCENT }}>À fixer dans les Conditions du contrat : {manqueCond.map((v, i) => (
                 <span key={v.key}>{i > 0 && ' · '}{onConditions

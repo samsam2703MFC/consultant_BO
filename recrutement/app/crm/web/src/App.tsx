@@ -73,6 +73,7 @@ import EcrireGroupe, { coutSms } from './EcrireGroupe'
 import Fichiers from './Fichiers'
 import Newsletters from './Newsletters'
 import EffacerCandidat from './EffacerCandidat'
+import { DocumentsGeneres } from './DocumentsGeneres'
 import RemiseDip, { debutRemise } from './RemiseDip'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
@@ -523,6 +524,8 @@ export default function App() {
   // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
   // à sélectionner en arrivant sur l'écran Implantations.
   const [implFocus, setImplFocus] = useState<string | null>(null)
+  /** Emplacement à ouvrir en édition (Générer → CA à maturité d'un lieu sans dossier d'implantation). */
+  const [emplEditer, setEmplEditer] = useState<number | null>(null)
   /* Informer tout un emplacement : la tuile porte le bouton, le composeur
      est le même que celui du Répertoire (un seul texte, deux canaux). */
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[]; pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null } } | null>(null)
@@ -2817,6 +2820,14 @@ export default function App() {
   /** Une génération demandée par Contrats, Franchisés ou l'assistant : LA fenêtre Générer. */
   /** Une condition du contrat manque ou se modifie (fenêtre Générer) : Légal → Contrats →
    *  Conditions du contrat, sur cette clé et à la portée d'où vient sa valeur. */
+  /** Le CA d'un emplacement (annexe 11 du DIP) se corrige LÀ : son dossier d'implantation
+   *  (CA plan) s'il en a un, sinon la fiche de l'emplacement (CA prévu). */
+  const allerEmplacement = (oppId: number, implId: string | null) => {
+    setGenDossier(null)
+    fermerParcours()
+    if (implId) { setImplFocus(implId); aller('implantations') }
+    else { setEmplEditer(oppId); aller('emplacements') }
+  }
   const allerConditions = (cle: string, portee: string) => {
     setGenDossier(null)
     fermerParcours()
@@ -3192,6 +3203,7 @@ export default function App() {
                 .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false && tplStageLinks(p).some((l) => l.stageLabel === wst.name))))
                 .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
+              generes={<DocumentsGeneres prospect={w.name} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`} />}
               onGenerer={(id, signer) => {
                 const t = templates.find((x) => x.id === id)
                 if (!t || !wst) return
@@ -3866,9 +3878,9 @@ export default function App() {
             </div>
           )}
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
-          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
+          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} editer={emplEditer} onEditerLu={() => setEmplEditer(null)} />}
 
-          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} />}
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} onEmplacement={allerEmplacement} />}
 
           {s.view === 'rendezvous' && (
             <Appointments
@@ -4578,6 +4590,7 @@ export default function App() {
             onClose={() => setGenDossier(null)}
             onConditions={allerConditions}
             onFiche={completerFiche}
+            onEmplacement={allerEmplacement}
             onDone={async (ids) => {
               const signer = genDossier.signer
               setGenDossier(null)

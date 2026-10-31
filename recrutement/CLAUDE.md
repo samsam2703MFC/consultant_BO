@@ -2634,9 +2634,30 @@
   l'impression, lisible hors ligne) : la zone en bordeaux (bord plein = exclusif,
   pointillés = non exclusif), les codes voisins en gris, l'emplacement, l'échelle,
   le nord ; légende ; puis « Codes postaux du territoire » (code · commune ·
-  localités · province, table bpost). Pas de zone = pas de carte ; la colonne de
-  l'annexe dit « 🗺 carte · N codes » / « ⚠ zone à tracer » / « ⚠ sans
-  emplacement ».
+  localités · province, table bpost). **La carte est TOUJOURS là dès qu'on peut
+  situer quelque chose** (client, 31 oct. 2026 : « annexe 1 ne montre pas la
+  carte » — en production aucun emplacement n'avait encore de zone tracée) : la
+  zone de l'emplacement ; à défaut les codes postaux CITÉS dans le texte du
+  territoire (`codesDuTexte`, « 4280 (Hannut), 4287… », bord plein, exclusivité non
+  dite) ; à défaut « Carte de l'emplacement » — l'emplacement (lat/lng, sinon le
+  centre de son code postal, `centreDuCp`) et les codes voisins dans un rayon de
+  9 km, sans tableau. Colonne de l'annexe : « 🗺 carte · N codes » / « ⚠ zone à
+  tracer » (carte du lieu seul) / « ⚠ sans emplacement » / « ⚠ lieu à situer ».
+- **L'emplacement du candidat** dans Générer = `opp_id`, sinon son lieu saisi
+  (libellé complet, puis ville — la lecture d'`oppDe`, App) : beaucoup de fiches
+  d'avant ne portent que « Hannut ». Il porte les conditions du lieu, la zone, la
+  carte et le CA.
+- **CA à maturité (annexe 11) = le CA de l'emplacement, jamais saisi dans
+  Générer** (client, 31 oct. 2026 : « vient des données de l'emplacement ») : le
+  « CA plan » de son dossier d'implantation (`GET /implantations` → `caPlan`, ce
+  qu'« Éditer l'emplacement » montre quand le dossier existe), sinon le « CA
+  prévu » saisi sur l'emplacement (« 640 k€ » lu ×1000) ; une ancienne condition
+  « 📍 lieu » `ca_maturite` en dernier recours. Case grise « 615 000 € HT par
+  an » + « 📍 emplacement » (info-bulle : d'où) ; vide = « À renseigner sur
+  l'emplacement → » ; un clic (`onEmplacement` → `allerEmplacement`, App) ferme
+  Générer et la fiche et ouvre le dossier d'implantation (`implFocus`), sinon
+  Emplacements → Éditer de ce lieu (prop `editer` d'`Emplacements`). Retiré du
+  groupe « Le lieu » des Conditions du contrat (un réglage, un seul endroit).
 - **Deuxième personne** (lib v16) : `deuxieme_personne` (oui / non, défaut non —
   un interrupteur dans Générer) et `civilite_2`, `nom_2`, `naissance_2`,
   `adresse_domicile_2`, `email_2`, `telephone_2` (montrés et requis seulement
@@ -2650,6 +2671,24 @@
   « Remettre au DIP » reconnaissent le projet de contrat du dossier à un DIP classé
   à la MÊME étape dans les dix minutes ; seule, l'annexe 7 est le contrat (avant,
   générer le DIP marquait « Contrat de franchise ✓ » dans l'assistant et le suivi).
+
+## Lire un document généré (31 oct. 2026)
+
+- Client : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se lisait
+  que dans l'écran Documents. **`DocumentsGeneres.tsx`** : la liste des documents
+  générés d'un candidat avec « 👁 Lire » et « 🖨 PDF », dans la fiche (onglet
+  Documents, « Générés pour ce candidat », prop `generes` de `FicheCandidat`) et
+  l'assistant franchisé (étape 1 : le DIP ; étape 4 : contrat, associé,
+  convention, pacte ; étape 5 : avenants — prop `codes`).
+- **Un dossier = le document principal + les annexes de son modèle**
+  (`dossiersDe`) : chaque annexe rejoint le principal généré JUSTE AVANT elle (même
+  étape, dix minutes) — deux DIP générés coup sur coup gardent chacun les leurs ;
+  une annexe générée seule (le contrat = l'annexe 7) est un document à part. Le
+  plus récent d'abord, quatre affichés (« + N autres »).
+- `LectureDossier` (z-index 256, Échap = elle seule) : un onglet par document
+  (« DIP · Annexe 1… »), l'aperçu A4 (`FitPreview`), « 🖨 PDF du dossier (N) » =
+  `fusionnerDocs` (l'en-tête du premier, le corps de chacun, un saut de page entre
+  eux, un seul pied « Paraphe des parties »), « 🖨 Ce document ».
 
 ## TF Buddy — référentiel de formation (annexe 9 du DIP)
 
