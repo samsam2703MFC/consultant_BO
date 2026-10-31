@@ -3470,6 +3470,12 @@
   avancé d'abord (la prochaine action), puis le nom. Le nom ouvre la fiche, la
   ligne (« Ouvrir › ») l'assistant ; « ＋ Ouvrir un dossier » = l'assistant sans
   candidat.
+  · **« ⛔ Arrêter »** (client, 31 oct. 2026 : « ici je dois pouvoir arrêter le
+  process ») : colonne FIXE de 92 px avant « Ouvrir › », sur chaque dossier non
+  arrêté (`onArreter`) — la fiche s'ouvre sur LA fenêtre d'arrêt
+  (`ouvrirParcours` + `ouvrirArret('stop')` : motif, note, « Arrêter sans
+  e-mail » ou « E-mail au candidat → ») ; pas de second chemin d'arrêt. La grille
+  défile à l'horizontale jusqu'à 1400 px.
   · **Countdown et tâches** : tuiles (en cours, points en retard, à faire dans
   les 7 jours, à dater, app installée / PIN pas envoyé), puis une carte par
   countdown non archivé : J-n, avancement, en retard, à dater, app

@@ -802,10 +802,11 @@ button, input, select, textarea { font-family: inherit; }
 
 /* Suivi Candidat Franchisé → Franchisés (VueFranchises.tsx) : sept colonnes FIXES au
    bureau ; la grille défile à l'horizontale entre 761 et 1300 px ; au téléphone chaque
-   ligne devient une carte, chaque case garde son libellé (data-l). */
-@media (max-width: 1300px) and (min-width: 761px) {
+   ligne devient une carte, chaque case garde son libellé (data-l). Grille défilante jusqu'à
+   1400 px depuis la colonne « ⛔ Arrêter ». */
+@media (max-width: 1400px) and (min-width: 761px) {
   .crm-fr-grille { overflow-x: auto !important; }
-  .crm-fr-tete, .crm-fr-ligne { min-width: 1180px; }
+  .crm-fr-tete, .crm-fr-ligne { min-width: 1280px; }
 }
 @media (max-width: 760px) {
   .crm-fr-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }

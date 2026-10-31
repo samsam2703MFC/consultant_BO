@@ -51,11 +51,13 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
   onOuvrir: (idx: number) => void
+  /** « ⛔ Arrêter » d'une ligne : la fiche s'ouvre sur LA fenêtre d'arrêt (motif, note, e-mail facultatif). */
+  onArreter?: (idx: number) => void
   onGenerer: (d: DemandeGeneration) => void
   onCountdown: (id: number) => void
   onFlash: (ok: boolean, m: string) => void
@@ -246,6 +248,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
             <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
             {COLONNES.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
             <span style={{ flex: '1 1 200px', minWidth: 0 }}>Prochaine action</span>
+            {onArreter && <span style={COLA} />}
             <span style={COLF} />
           </div>
           {(suivi === null || cdns === null) && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture des dossiers…</div>}
@@ -268,6 +271,14 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
                 <span style={{ display: 'block', fontWeight: 500, color: l.arrete ? MUT : '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={l.action}>{l.action}</span>
                 {l.quand && <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.quand}</span>}
               </span>
+              {onArreter && (
+                <span className="crm-fr-arret" style={COLA}>
+                  {!l.arrete && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onArreter(l.idx) }} title="Arrêter le parcours : motif, note, e-mail au candidat facultatif"
+                      style={{ border: 'none', background: '#F2F2F7', color: ROUGE, borderRadius: 6, padding: '4px 9px', fontSize: 12, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>⛔ Arrêter</button>
+                  )}
+                </span>
+              )}
               <span style={COLF}>
                 <span style={{ display: 'inline-block', background: '#F2F2F7', borderRadius: 6, padding: '4px 9px', fontSize: 12, fontWeight: 500 }}>Ouvrir ›</span>
               </span>
@@ -375,6 +386,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
 
 const COL: React.CSSProperties = { width: 92, flex: '0 0 auto' }
 const COLF: React.CSSProperties = { width: 72, flex: '0 0 auto', textAlign: 'right' }
+const COLA: React.CSSProperties = { width: 92, flex: '0 0 auto', textAlign: 'right' }
 
 /** Une case de la grille : badge de largeur fixe (fait vert, en cours bordeaux pâle, ⚠ ambre), petite ligne dessous. */
 function Case({ x, libelle }: { x: Cel; libelle: string }) {
