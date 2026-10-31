@@ -198,7 +198,7 @@ export async function getState(): Promise<CrmState | null | typeof STATE_UNCHANG
 }
 
 // Les opportunités vivent hors de /state : elles appartiennent au portail
-// (cd_opportunities) et se mettent à jour une par une.
+// (crm_cd_opportunities) et se mettent à jour une par une.
 export async function getOpportunities(): Promise<Opportunity[]> {
   try {
     const r = await fetch(`${BASE}/opportunities`, { credentials: 'include' })
@@ -429,7 +429,7 @@ export async function listAnsweredForms(): Promise<Map<string, ReponseForm>> {
   } catch { return new Map() }
 }
 
-// ---- Vidéothèque de l'espace candidat (cd_videos) ----
+// ---- Vidéothèque de l'espace candidat (crm_cd_videos) ----
 export type PortalVideo = { id: number; position: number; title: string; duration: string; url: string; requiresN2: boolean }
 export async function listPortalVideos(): Promise<PortalVideo[]> {
   try { const r = await apiFetch('/portal-videos'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.videos) ? d.videos : [] } catch { return [] }
@@ -787,7 +787,7 @@ export async function listAudit(opts?: { limit?: number; user?: number; candidat
   } catch { return [] }
 }
 
-// ---- Carrousel « En images » de la page franchise (fl_photos) ----
+// ---- Carrousel « En images » de la page franchise (crm_fl_photos) ----
 export type SitePhoto = {
   id: number; position: number; src: string; tint: string | null; imgW: string | null
   titleFr: string; subFr: string | null; titleNl: string | null; subNl: string | null
@@ -826,7 +826,7 @@ export async function uploadSitePhotoImage(id: number, file: File): Promise<stri
   } catch { return null }
 }
 
-// ---- Carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ----
+// ---- Carrousel « En vidéo » de la page franchise (crm_fl_videos, 1 à 5) ----
 export type SiteVideo = {
   id: number; position: number; url: string
   titleFr: string; subFr: string | null; titleNl: string | null; subNl: string | null
@@ -860,7 +860,7 @@ export async function deleteSiteVideo(id: number): Promise<{ ok: boolean; error?
   } catch { return { ok: false, error: 'réseau' } }
 }
 
-// ---- Emplacements / opportunités (cd_opportunities) ----
+// ---- Emplacements / opportunités (crm_cd_opportunities) ----
 /** Bilan de `POST /opportunities/geocode` : emplacements situés (et enregistrés), introuvables, restants. */
 export type GeocodeBilan = { ok: boolean; trouves: { id: number; name: string; lat: number; lng: number }[]; introuvables: string[]; pending: number; error?: string }
 /** Situe les emplacements sans coordonnées (OpenStreetMap, sans clé) et les enregistre. */
@@ -1181,7 +1181,7 @@ export type Implantation = {
   reseau: ImplReseau
   overrides: Record<string, ImplOverride>
   files: ImplFile[]
-  /** Photo de présentation de l'emplacement (cd_opportunities.photo), pour la couverture du dossier. */
+  /** Photo de présentation de l'emplacement (crm_cd_opportunities.photo), pour la couverture du dossier. */
   oppPhoto?: string | null
   /** Études de marché de l'emplacement (PDF, onglet Emplacements) : annexes du dossier complet. */
   oppMarket?: { pre: string | null; full: string | null }
@@ -1399,7 +1399,7 @@ export type AiSettings = {
   metaCronOuvert?: string | null
   /** Première connexion réussie (« Connecter et tester ») ; vide = jamais. */
   metaConnecteLe?: string
-  /** Connexion partagée avec Social & Ads (table meta_connexion) — jamais un secret. */
+  /** Connexion partagée avec Social & Ads (table crm_meta_connexion) — jamais un secret. */
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
     /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */
@@ -2374,7 +2374,7 @@ export async function metaRefresh(): Promise<MetaBilan> {
     return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
-/** Réglage d'un formulaire : '' = la langue déclarée chez Meta ; oppId = emplacement (cd_opportunities). */
+/** Réglage d'un formulaire : '' = la langue déclarée chez Meta ; oppId = emplacement (crm_cd_opportunities). */
 export type MetaFormCfg = { lang: '' | 'fr' | 'nl' | 'en'; oppId: number | null }
 /** Un formulaire de prospects de la Page, tel que Meta le décrit, avec son réglage. */
 export type MetaForm = {

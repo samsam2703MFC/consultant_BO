@@ -200,7 +200,7 @@ function meta_lead_coord(array $flat): array
 /**
  * Toutes les réponses d'un lead, dans l'ordre du formulaire, libellées en
  * clair — coordonnées comprises (c'est ce que la personne a écrit) — puis les
- * cases de consentement. Gardées au journal (fl_meta_leads.reponses) : c'est
+ * cases de consentement. Gardées au journal (crm_fl_meta_leads.reponses) : c'est
  * là qu'on les relit pour CHAQUE lead, y compris celui qui n'a pas de fiche.
  *
  * @param array $lead objet lead de la Graph API (field_data,

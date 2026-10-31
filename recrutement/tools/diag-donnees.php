@@ -41,7 +41,7 @@ $compteurs = [
     'étapes du parcours'    => 'SELECT COUNT(*) FROM crm_stages',
     'notes'                 => 'SELECT COUNT(*) FROM crm_notes',
     'messages'              => 'SELECT COUNT(*) FROM crm_messages',
-    'emplacements actifs'   => 'SELECT COUNT(*) FROM cd_opportunities WHERE archived = 0',
+    'emplacements actifs'   => 'SELECT COUNT(*) FROM crm_cd_opportunities WHERE archived = 0',
     'implantations'         => 'SELECT COUNT(*) FROM crm_loc',
     'comptes consultants'   => 'SELECT COUNT(*) FROM crm_users',
 ];
@@ -222,10 +222,10 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
-echo "\n— Emplacements (cd_opportunities), tels que l'API les lit —\n";
+echo "\n— Emplacements (crm_cd_opportunities), tels que l'API les lit —\n";
 try {
     foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.kind, o.archived, o.assigned_candidate_id, c.name AS assigned_name, o.photo, o.market_pre_file, o.market_full_file
-                          FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id") as $r) {
+                          FROM crm_cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id") as $r) {
         printf("  #%-3s %-14s %-24s %-9s %s %s\n    photo=%s pré=%s étude=%s\n", $r['id'], mb_substr((string) $r['city'], 0, 14), mb_substr((string) $r['spot'], 0, 24), $r['kind'],
             $r['archived'] ? 'ARCHIVÉ' : 'actif  ', $r['assigned_candidate_id'] ? '★ ' . $r['assigned_name'] : '',
             $r['photo'] ? 'oui' : 'non', $r['market_pre_file'] ? 'oui' : 'non', $r['market_full_file'] ? 'oui' : 'non');
@@ -236,14 +236,14 @@ try {
     echo '  noms remis en forme : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
 } catch (Throwable $e) {}
 foreach (['assigned_candidate_id', 'assigned_at', 'market_pre_file', 'postal_code', 'on_landing', 'lat'] as $col) {
-    try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
+    try { $ok = (bool) $pdo->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE " . $pdo->quote($col))->fetch(); printf("  colonne %-22s : %s\n", $col, $ok ? 'présente' : 'MANQUANTE'); } catch (Throwable $e) {}
 }
 
 // La liste des emplacements arrive-t-elle à l'écran ? Un octet hors UTF-8
 // dans un seul champ faisait échouer tout json_encode : liste VIDE à l'écran.
 echo "\n— Réponse de GET /opportunities : encodable en JSON ? —\n";
 try {
-    $rows = $pdo->query("SELECT o.*, c.name AS assigned_name FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id")->fetchAll(PDO::FETCH_ASSOC);
+    $rows = $pdo->query("SELECT o.*, c.name AS assigned_name FROM crm_cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id")->fetchAll(PDO::FETCH_ASSOC);
     $j = json_encode($rows, JSON_UNESCAPED_UNICODE);
     echo $j === false
         ? '  ÉCHEC : ' . json_last_error_msg() . " — la liste des emplacements arrive VIDE à l'écran\n"
@@ -258,7 +258,7 @@ try {
 
 echo "\n— Fichiers des emplacements (études) : présents sur le disque ? —\n";
 try {
-    foreach ($pdo->query("SELECT id, city, photo, market_pre_file, market_full_file FROM cd_opportunities") as $r) {
+    foreach ($pdo->query("SELECT id, city, photo, market_pre_file, market_full_file FROM crm_cd_opportunities") as $r) {
         foreach (['photo', 'market_pre_file', 'market_full_file'] as $col) {
             if (empty($r[$col])) continue;
             $abs = '/var/www/crm/public' . preg_replace('#^/crm#', '', (string) $r[$col]);
@@ -290,7 +290,7 @@ foreach (glob('/etc/php/*/apache2/conf.d/*.ini') as $ini) {
 echo "\n— Emplacements ↔ fiches d'implantation —\n";
 try {
     foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.archived, l.crm_loc_code
-                          FROM cd_opportunities o LEFT JOIN crm_loc l ON l.crm_loc_opp_id = o.id
+                          FROM crm_cd_opportunities o LEFT JOIN crm_loc l ON l.crm_loc_opp_id = o.id
                           ORDER BY o.id DESC LIMIT 12") as $r) {
         printf("  opp #%-4s %-22s %-28s %s  → %s\n", $r['id'], mb_substr((string) $r['city'], 0, 22),
             mb_substr((string) $r['spot'], 0, 28), $r['archived'] ? 'archivé' : 'actif  ',
@@ -298,7 +298,7 @@ try {
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 try {
-    foreach ($pdo->query("SELECT crm_loc_code, crm_loc_opp_id, crm_loc_ville FROM crm_loc WHERE crm_loc_opp_id IS NULL OR crm_loc_opp_id NOT IN (SELECT id FROM cd_opportunities)") as $r) {
+    foreach ($pdo->query("SELECT crm_loc_code, crm_loc_opp_id, crm_loc_ville FROM crm_loc WHERE crm_loc_opp_id IS NULL OR crm_loc_opp_id NOT IN (SELECT id FROM crm_cd_opportunities)") as $r) {
         printf("  fiche orpheline : %s (opp %s, %s)\n", $r['crm_loc_code'], $r['crm_loc_opp_id'] ?? 'null', $r['crm_loc_ville']);
     }
 } catch (Throwable $e) { /* sans importance */ }
@@ -351,14 +351,14 @@ try {
     $forms = json_decode((string) $s->fetchColumn(), true);
     $forms = is_array($forms) ? $forms : [];
     printf("  formulaires validés (meta_forms) : %d\n", count($forms));
-    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
-        foreach ($pdo->query("SELECT status, COUNT(*) AS n FROM fl_meta_leads GROUP BY status ORDER BY n DESC") as $r) {
+    if ($pdo->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) {
+        foreach ($pdo->query("SELECT status, COUNT(*) AS n FROM crm_fl_meta_leads GROUP BY status ORDER BY n DESC") as $r) {
             printf("  journal — %-12s : %d\n", $r['status'], $r['n']);
         }
         // Par formulaire : validé ou non, leads reçus, en attente, dernier lead.
         foreach ($pdo->query("SELECT form_id, MAX(form_name) AS nom, COUNT(*) AS n, SUM(status = 'attente') AS att,
                                      MAX(COALESCE(created_time, received_at)) AS der
-                                FROM fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> ''
+                                FROM crm_fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> ''
                                GROUP BY form_id ORDER BY der DESC LIMIT 30") as $r) {
             printf("  %-18s %-10s %4d lead(s), %3d en attente, dernier %s — %s\n", $r['form_id'],
                 isset($forms[(string) $r['form_id']]) ? 'validé' : 'NON validé', $r['n'], (int) $r['att'], $r['der'], mb_substr((string) $r['nom'], 0, 50));
@@ -368,10 +368,10 @@ try {
     $s->execute(['arret_b2b_halle_2026_10_bilan']);
     $b = (string) $s->fetchColumn();
     echo '  arrêt B2B Halle : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
-    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+    if ($pdo->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) {
         $r = $pdo->query("SELECT SUM(c.closed = 0) AS ouverts, SUM(c.closed = 1) AS arretes, SUM(c.closed = 0 AND c.stage_idx > 0) AS avances
                             FROM crm_candidates c
-                           WHERE LOWER(TRIM(c.email)) IN (SELECT LOWER(TRIM(email)) FROM fl_meta_leads WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL)")->fetch();
+                           WHERE LOWER(TRIM(c.email)) IN (SELECT LOWER(TRIM(email)) FROM crm_fl_meta_leads WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL)")->fetch();
         printf("  fiches B2B Halle : %d ouverte(s) (dont %d avancée(s)), %d arrêtée(s)\n", $r['ouverts'], $r['avances'], $r['arretes']);
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
@@ -383,9 +383,9 @@ echo "\n— Questions des formulaires et répartition des réponses (comptes seu
 try {
     $ouverts = (int) $pdo->query('SELECT COUNT(*) FROM crm_candidates WHERE closed = 0')->fetchColumn();
     printf("  fiches ouvertes : %d · dont avec e-mail : %d\n", $ouverts, (int) $pdo->query("SELECT COUNT(*) FROM crm_candidates WHERE closed = 0 AND email <> ''")->fetchColumn());
-    if ($pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+    if ($pdo->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) {
         $parForm = [];
-        foreach ($pdo->query("SELECT form_name, reponses FROM fl_meta_leads WHERE reponses IS NOT NULL AND reponses <> '[]' AND status <> 'efface'") as $r) {
+        foreach ($pdo->query("SELECT form_name, reponses FROM crm_fl_meta_leads WHERE reponses IS NOT NULL AND reponses <> '[]' AND status <> 'efface'") as $r) {
             $f = mb_substr((string) $r['form_name'], 0, 50);
             $parForm[$f]['n'] = ($parForm[$f]['n'] ?? 0) + 1;
             foreach ((array) json_decode((string) $r['reponses'], true) as $q) {
@@ -419,4 +419,15 @@ try {
             printf("    · %s : %s\n", mb_substr((string) $ch['label'], 0, 70), implode(' | ', array_map(fn ($v, $k) => "$v ($k)", array_keys($vals), $vals)));
         }
     }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n=== Tables regroupées sous crm_ (prefixe_crm.php) ===\n";
+try {
+    $v = $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'prefixe_crm_2026_10'")->fetchColumn();
+    echo '  Reprise : ' . ($v ?: 'pas encore faite (elle se fait à la première requête après la mise en ligne)') . "\n";
+    $types = [];
+    foreach ($pdo->query("SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME REGEXP '^(crm_)?(cd|fl)_' OR TABLE_NAME LIKE '%meta_connexion')") as $r) $types[$r['TABLE_TYPE']][] = $r['TABLE_NAME'];
+    foreach ($types as $t => $noms) printf("  %s : %d — %s\n", $t, count($noms), implode(', ', $noms));
+    $droits = implode(' ; ', array_map(fn ($r) => (string) reset($r), $pdo->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_NUM)));
+    echo '  Droit CREATE VIEW : ' . (preg_match('/ALL PRIVILEGES|CREATE VIEW/i', $droits) ? 'oui' : 'NON — les anciens noms n’ont pas de vue') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }

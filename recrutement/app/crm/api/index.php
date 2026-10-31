@@ -141,7 +141,7 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
-/* ---- Vidéothèque de l'espace candidat (cd_videos) -------------------------
+/* ---- Vidéothèque de l'espace candidat (crm_cd_videos) -------------------------
  * Gérée depuis Paramètres → Vidéothèque. La colonne video_url (lien YouTube/
  * Vimeo/mp4) s'ajoute toute seule : sans lien, la vidéo reste « à cocher vu ». */
 function ensure_portal_videos_schema(): void
@@ -150,8 +150,8 @@ function ensure_portal_videos_schema(): void
     if ($done) return;
     $done = true;
     try {
-        $has = (bool) db()->query("SHOW COLUMNS FROM cd_videos LIKE 'video_url'")->fetch();
-        if (!$has) db()->exec('ALTER TABLE cd_videos ADD COLUMN video_url VARCHAR(500) NULL');
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_videos LIKE 'video_url'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_cd_videos ADD COLUMN video_url VARCHAR(500) NULL');
     } catch (Throwable $e) { /* table absente : les routes renverront vide */ }
 }
 
@@ -165,7 +165,7 @@ function portal_video_row(array $r): array
     ];
 }
 
-/** « Mes documents » de l'espace candidat (cd_documents) — gérés depuis les
+/** « Mes documents » de l'espace candidat (crm_cd_documents) — gérés depuis les
  *  paramètres du CRM. La table vient du schéma portail ; on la crée si le
  *  serveur n'a jamais importé ce schéma. */
 function ensure_portal_docs_schema(): void
@@ -175,7 +175,7 @@ function ensure_portal_docs_schema(): void
     $done = true;
     try {
         db()->exec(
-            "CREATE TABLE IF NOT EXISTS cd_documents (
+            "CREATE TABLE IF NOT EXISTS crm_cd_documents (
                id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                position    TINYINT UNSIGNED NOT NULL,
                title       VARCHAR(160) NOT NULL,
@@ -1062,7 +1062,7 @@ function crm_ensure_portal_resets(): void
     if ($done) return;
     $done = true;
     try {
-        db()->exec('CREATE TABLE IF NOT EXISTS cd_password_resets (
+        db()->exec('CREATE TABLE IF NOT EXISTS crm_cd_password_resets (
                id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                candidate_id INT UNSIGNED NOT NULL,
                code_hash    CHAR(64)     NOT NULL,
@@ -1076,8 +1076,8 @@ function crm_ensure_portal_resets(): void
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
     try {
-        $has = db()->query("SHOW COLUMNS FROM cd_password_resets LIKE 'kind'")->fetch();
-        if (!$has) db()->exec("ALTER TABLE cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
+        $has = db()->query("SHOW COLUMNS FROM crm_cd_password_resets LIKE 'kind'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
     } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
 }
 
@@ -1285,7 +1285,7 @@ function crm_user_row(array $r): array
     ];
 }
 
-/* ---- emplacements / opportunités (cd_opportunities) ---- */
+/* ---- emplacements / opportunités (crm_cd_opportunities) ---- */
 function opp_row(array $r): array
 {
     return [
@@ -1328,23 +1328,23 @@ function opp_ensure_market_columns(): void
     if ($done) return;
     $done = true;
     try {
-        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'market_pre_file'")->fetch();
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'market_pre_file'")->fetch();
         if (!$has) {
-            db()->exec('ALTER TABLE cd_opportunities ADD COLUMN market_pre_file VARCHAR(255) NULL, ADD COLUMN market_full_file VARCHAR(255) NULL');
+            db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN market_pre_file VARCHAR(255) NULL, ADD COLUMN market_full_file VARCHAR(255) NULL');
         }
         // Code postal de l'emplacement (formulaire Emplacements + carte du portail).
-        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'postal_code'")->fetch();
-        if (!$has) db()->exec("ALTER TABLE cd_opportunities ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''");
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'postal_code'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_cd_opportunities ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''");
         // Candidat retenu : l'emplacement lui est attribué (et archivé : plus
         // proposé à personne). Séparé de `archived` pour distinguer « fermé
         // parce que pris » de « fermé parce que plus disponible ».
-        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'assigned_candidate_id'")->fetch();
-        if (!$has) db()->exec('ALTER TABLE cd_opportunities ADD COLUMN assigned_candidate_id INT NULL, ADD COLUMN assigned_at DATETIME NULL');
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'assigned_candidate_id'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN assigned_candidate_id INT NULL, ADD COLUMN assigned_at DATETIME NULL');
         // Coordonnées (cartes du CRM et de la page franchise) : la migration
         // landing-map.sql n'a pas toujours été passée — sans elles, la carte de
         // « Candidats par emplacement » ne peut rien placer.
-        $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'lat'")->fetch();
-        if (!$has) db()->exec('ALTER TABLE cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'lat'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
@@ -1428,7 +1428,7 @@ function crm_ensure_stage_appt_date(): void
 function opps_all(): array
 {
     opp_ensure_market_columns();
-    $rows = db()->query('SELECT o.*, c.name AS assigned_name FROM cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id')->fetchAll();
+    $rows = db()->query('SELECT o.*, c.name AS assigned_name FROM crm_cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id')->fetchAll();
     return array_map('opp_row', $rows);
 }
 
@@ -1440,7 +1440,7 @@ function opps_all(): array
 function opp_retenir(int $oppId, string $candidateName): array
 {
     opp_ensure_market_columns();
-    $o = db()->prepare('SELECT * FROM cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
+    $o = db()->prepare('SELECT * FROM crm_cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
     if (!$opp) out(['error' => 'not_found'], 404);
     $c = db()->prepare('SELECT id, name, closed FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1'); $c->execute([$candidateName]); $cand = $c->fetch();
     if (!$cand) out(['error' => 'candidate_not_found'], 404);
@@ -1448,7 +1448,7 @@ function opp_retenir(int $oppId, string $candidateName): array
     if ($opp['assigned_candidate_id'] !== null && (int) $opp['assigned_candidate_id'] !== (int) $cand['id']) {
         out(['error' => 'already_assigned', 'message' => 'Cet emplacement est déjà attribué — libérez-le d’abord.'], 409);
     }
-    db()->prepare('UPDATE cd_opportunities SET archived = 1, assigned_candidate_id = ?, assigned_at = NOW() WHERE id = ?')->execute([(int) $cand['id'], $oppId]);
+    db()->prepare('UPDATE crm_cd_opportunities SET archived = 1, assigned_candidate_id = ?, assigned_at = NOW() WHERE id = ?')->execute([(int) $cand['id'], $oppId]);
     try { db()->prepare('UPDATE crm_candidates SET opp_id = ? WHERE id = ?')->execute([$oppId, (int) $cand['id']]); } catch (Throwable $e) { /* colonne absente : le libellé zone suffit */ }
     audit_log('opportunity_assigned', 'opportunity', trim($opp['city'] . ' — ' . $opp['spot']), ['candidate' => $cand['name'], 'opp_id' => $oppId]);
     return ['ok' => true, 'candidateId' => (int) $cand['id']];
@@ -1460,9 +1460,9 @@ function opp_retenir(int $oppId, string $candidateName): array
 function opp_liberer(int $oppId): array
 {
     opp_ensure_market_columns();
-    $o = db()->prepare('SELECT * FROM cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
+    $o = db()->prepare('SELECT * FROM crm_cd_opportunities WHERE id = ?'); $o->execute([$oppId]); $opp = $o->fetch();
     if (!$opp) out(['error' => 'not_found'], 404);
-    db()->prepare('UPDATE cd_opportunities SET archived = 0, assigned_candidate_id = NULL, assigned_at = NULL WHERE id = ?')->execute([$oppId]);
+    db()->prepare('UPDATE crm_cd_opportunities SET archived = 0, assigned_candidate_id = NULL, assigned_at = NULL WHERE id = ?')->execute([$oppId]);
     audit_log('opportunity_released', 'opportunity', trim($opp['city'] . ' — ' . $opp['spot']), ['was' => $opp['assigned_candidate_id']]);
     return ['ok' => true];
 }
@@ -1498,7 +1498,7 @@ function opp_market_file(int $id, string $slot): array
     $name = $id . '-' . $slot . '-' . bin2hex(random_bytes(4)) . '.pdf';
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
     $web = '/crm/uploads/opportunities/' . $name;
-    db()->prepare("UPDATE cd_opportunities SET $col = ? WHERE id = ?")->execute([$web, $id]);
+    db()->prepare("UPDATE crm_cd_opportunities SET $col = ? WHERE id = ?")->execute([$web, $id]);
     return ['ok' => true, 'file' => $web, 'slot' => $slot];
 }
 
@@ -1507,7 +1507,7 @@ function opp_market_clear(int $id, string $slot): array
 {
     opp_ensure_market_columns();
     $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
-    db()->prepare("UPDATE cd_opportunities SET $col = NULL WHERE id = ?")->execute([$id]);
+    db()->prepare("UPDATE crm_cd_opportunities SET $col = NULL WHERE id = ?")->execute([$id]);
     return ['ok' => true, 'slot' => $slot];
 }
 
@@ -1577,7 +1577,7 @@ function opp_has_landing_flag(): bool
     static $has = null;
     if ($has === null) {
         try {
-            $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'on_landing'")->fetch();
+            $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'on_landing'")->fetch();
         } catch (Throwable $e) {
             $has = false;
         }
@@ -1591,7 +1591,7 @@ function opp_has_map_columns(): bool
     opp_ensure_market_columns();                    // les crée au besoin
     static $has = null;
     if ($has === null) {
-        try { $has = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'lat'")->fetch(); }
+        try { $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'lat'")->fetch(); }
         catch (Throwable $e) { $has = false; }
     }
     return $has;
@@ -1656,7 +1656,7 @@ function crm_opp_noms_2026_10(): void
         $cle = fn (string $z): string => mb_strtolower((string) preg_replace('/\s*[—–-]\s*$/u', '', trim($z)), 'UTF-8');
         $nom = fn (string $c, string $sp): string => trim($sp) !== '' ? trim($c) . ' — ' . trim($sp) : trim($c);
         $renomme = [];
-        foreach ($pdo->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) {
+        foreach ($pdo->query('SELECT id, city, spot FROM crm_cd_opportunities')->fetchAll() as $o) {
             $c = (string) $o['city']; $sp = (string) ($o['spot'] ?? '');
             $c2 = opp_nom_propre($c); $sp2 = opp_nom_propre($sp);
             if ($c2 === trim($c) && $sp2 === trim($sp)) continue;
@@ -1668,7 +1668,7 @@ function crm_opp_noms_2026_10(): void
             try {
                 $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
                 $lock->execute(['state_rev']);
-                $majOpp = $pdo->prepare('UPDATE cd_opportunities SET city = ?, spot = ? WHERE id = ?');
+                $majOpp = $pdo->prepare('UPDATE crm_cd_opportunities SET city = ?, spot = ? WHERE id = ?');
                 $zones = $pdo->query("SELECT id, zone FROM crm_candidates WHERE zone IS NOT NULL AND zone <> ''")->fetchAll();
                 $majZone = $pdo->prepare('UPDATE crm_candidates SET zone = ? WHERE id = ?');
                 foreach ($renomme as $r) {
@@ -1750,7 +1750,7 @@ function opp_zones_toutes(): array
         }
         if ($z) {
             $in = implode(',', array_map('intval', array_keys($z)));
-            foreach (db()->query("SELECT id, city, spot FROM cd_opportunities WHERE id IN ($in)") as $o) {
+            foreach (db()->query("SELECT id, city, spot FROM crm_cd_opportunities WHERE id IN ($in)") as $o) {
                 $z[(int) $o['id']]['lieu'] = trim(implode(' — ', array_filter([trim((string) $o['city']), trim((string) $o['spot'])], 'strlen')));
             }
         }
@@ -1763,7 +1763,7 @@ function opp_zone_ecrire(int $oppId, array $cps, bool $exclusif): array
 {
     opp_zone_schema();
     $pdo = db();
-    $st = $pdo->prepare('SELECT id FROM cd_opportunities WHERE id = ?');
+    $st = $pdo->prepare('SELECT id FROM crm_cd_opportunities WHERE id = ?');
     $st->execute([$oppId]);
     if (!$st->fetchColumn()) return ['error' => 'introuvable'];
     $propres = [];
@@ -1779,7 +1779,7 @@ function opp_zone_ecrire(int $oppId, array $cps, bool $exclusif): array
         $conflits = [];
         if ($propres) {
             $marks = implode(',', array_fill(0, count($propres), '?'));
-            $q = $pdo->prepare("SELECT z.cp, z.opp_id, o.city, o.spot FROM crm_opp_zone_cp z LEFT JOIN cd_opportunities o ON o.id = z.opp_id
+            $q = $pdo->prepare("SELECT z.cp, z.opp_id, o.city, o.spot FROM crm_opp_zone_cp z LEFT JOIN crm_cd_opportunities o ON o.id = z.opp_id
                                 WHERE z.cp IN ($marks) AND z.opp_id <> ? FOR UPDATE");
             $q->execute([...array_map('strval', array_keys($propres)), $oppId]);
             foreach ($q->fetchAll() as $r) {
@@ -1834,11 +1834,11 @@ function opp_save(?int $id, array $b): int
     if ($id === null) {
         $cols = implode(',', array_keys($f));
         $ph = implode(',', array_fill(0, count($f), '?'));
-        db()->prepare("INSERT INTO cd_opportunities ($cols) VALUES ($ph)")->execute(array_values($f));
+        db()->prepare("INSERT INTO crm_cd_opportunities ($cols) VALUES ($ph)")->execute(array_values($f));
         return (int) db()->lastInsertId();
     }
     $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
-    db()->prepare("UPDATE cd_opportunities SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    db()->prepare("UPDATE crm_cd_opportunities SET $set WHERE id = ?")->execute([...array_values($f), $id]);
     return $id;
 }
 
@@ -1857,18 +1857,18 @@ function opp_photo(int $id): array
     $name = $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
     $web = '/crm/uploads/opportunities/' . $name;
-    db()->prepare('UPDATE cd_opportunities SET photo = ? WHERE id = ?')->execute([$web, $id]);
+    db()->prepare('UPDATE crm_cd_opportunities SET photo = ? WHERE id = ?')->execute([$web, $id]);
     return ['ok' => true, 'photo' => $web];
 }
 
-/* ---- carrousel « En images » de la page franchise (fl_photos) ---- */
+/* ---- carrousel « En images » de la page franchise (crm_fl_photos) ---- */
 
-/** La table fl_photos existe-t-elle ? (migration landing-photos.sql passée) */
+/** La table crm_fl_photos existe-t-elle ? (migration landing-photos.sql passée) */
 function photos_ready(): bool
 {
     static $has = null;
     if ($has === null) {
-        try { $has = (bool) db()->query("SHOW TABLES LIKE 'fl_photos'")->fetch(); }
+        try { $has = (bool) db()->query("SHOW TABLES LIKE 'crm_fl_photos'")->fetch(); }
         catch (Throwable $e) { $has = false; }
     }
     return $has;
@@ -1878,7 +1878,7 @@ function photos_ready(): bool
 function photos_all(): array
 {
     if (!photos_ready()) return [];
-    $rows = db()->query('SELECT * FROM fl_photos ORDER BY position, id')->fetchAll();
+    $rows = db()->query('SELECT * FROM crm_fl_photos ORDER BY position, id')->fetchAll();
     return array_map(fn($r) => [
         'id' => (int) $r['id'], 'position' => (int) $r['position'],
         'src' => $r['src'], 'tint' => $r['tint'], 'imgW' => $r['img_w'],
@@ -1907,11 +1907,11 @@ function photo_save(?int $id, array $b): int
         if ($f['src'] === '') $f['src'] = 'img/croissant.png';
         $cols = implode(',', array_keys($f));
         $ph = implode(',', array_fill(0, count($f), '?'));
-        db()->prepare("INSERT INTO fl_photos ($cols) VALUES ($ph)")->execute(array_values($f));
+        db()->prepare("INSERT INTO crm_fl_photos ($cols) VALUES ($ph)")->execute(array_values($f));
         return (int) db()->lastInsertId();
     }
     $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
-    db()->prepare("UPDATE fl_photos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    db()->prepare("UPDATE crm_fl_photos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
     return $id;
 }
 
@@ -1930,7 +1930,7 @@ function photo_image(int $id): array
     $name = $id . '-' . bin2hex(random_bytes(4)) . '.' . $ext;
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
     $web = '/crm/uploads/site/' . $name;
-    db()->prepare('UPDATE fl_photos SET src = ?, img_w = NULL WHERE id = ?')->execute([$web, $id]);
+    db()->prepare('UPDATE crm_fl_photos SET src = ?, img_w = NULL WHERE id = ?')->execute([$web, $id]);
     return ['ok' => true, 'src' => $web];
 }
 
@@ -1952,7 +1952,7 @@ function team_photo(): array
     return ['ok' => true, 'url' => '/crm/uploads/site/' . $name];
 }
 
-/* ---- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) ---- */
+/* ---- carrousel « En vidéo » de la page franchise (crm_fl_videos, 1 à 5) ---- */
 
 /**
  * La table du carrousel se crée toute seule, comme le reste du schéma.
@@ -1968,7 +1968,7 @@ function videos_ready(): bool
     if ($has !== null) return $has;
     try {
         db()->exec(
-            'CREATE TABLE IF NOT EXISTS fl_videos (
+            'CREATE TABLE IF NOT EXISTS crm_fl_videos (
                id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
                position INT UNSIGNED NOT NULL DEFAULT 0,
                url      VARCHAR(500) NULL,
@@ -1981,8 +1981,8 @@ function videos_ready(): bool
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
         );
         // Table créée avant l'ajout de « portrait » : on la rattrape.
-        $hasCol = (bool) db()->query("SHOW COLUMNS FROM fl_videos LIKE 'portrait'")->fetch();
-        if (!$hasCol) db()->exec('ALTER TABLE fl_videos ADD COLUMN portrait TINYINT(1) NOT NULL DEFAULT 0');
+        $hasCol = (bool) db()->query("SHOW COLUMNS FROM crm_fl_videos LIKE 'portrait'")->fetch();
+        if (!$hasCol) db()->exec('ALTER TABLE crm_fl_videos ADD COLUMN portrait TINYINT(1) NOT NULL DEFAULT 0');
         $has = true;
     } catch (Throwable $e) { $has = false; }
     return $has;
@@ -1991,7 +1991,7 @@ function videos_ready(): bool
 function videos_all(): array
 {
     if (!videos_ready()) return [];
-    $rows = db()->query('SELECT * FROM fl_videos ORDER BY position, id')->fetchAll();
+    $rows = db()->query('SELECT * FROM crm_fl_videos ORDER BY position, id')->fetchAll();
     return array_map(fn($r) => [
         'id' => (int) $r['id'], 'position' => (int) $r['position'],
         'url' => (string) ($r['url'] ?? ''),
@@ -2016,7 +2016,7 @@ function videos_portrait_ready(): bool
 {
     static $has = null;
     if ($has === null) {
-        try { $has = (bool) db()->query("SHOW COLUMNS FROM fl_videos LIKE 'portrait'")->fetch(); }
+        try { $has = (bool) db()->query("SHOW COLUMNS FROM crm_fl_videos LIKE 'portrait'")->fetch(); }
         catch (Throwable $e) { $has = false; }
     }
     return $has;
@@ -2040,23 +2040,23 @@ function video_save(?int $id, array $b): int
     if ($f['title_fr'] === '') out(['error' => 'title_required'], 422);
     $pdo = db();
     if ($id === null) {
-        if ((int) $pdo->query('SELECT COUNT(*) FROM fl_videos')->fetchColumn() >= 5) {
+        if ((int) $pdo->query('SELECT COUNT(*) FROM crm_fl_videos')->fetchColumn() >= 5) {
             out(['error' => 'max_five', 'message' => 'Le carrousel accepte 5 vidéos au maximum.'], 422);
         }
         $cols = implode(',', array_keys($f));
         $ph = implode(',', array_fill(0, count($f), '?'));
-        $pdo->prepare("INSERT INTO fl_videos ($cols) VALUES ($ph)")->execute(array_values($f));
+        $pdo->prepare("INSERT INTO crm_fl_videos ($cols) VALUES ($ph)")->execute(array_values($f));
         return (int) $pdo->lastInsertId();
     }
     if (!$f['active']) {
-        $st = $pdo->prepare('SELECT COUNT(*) FROM fl_videos WHERE active = 1 AND id <> ?');
+        $st = $pdo->prepare('SELECT COUNT(*) FROM crm_fl_videos WHERE active = 1 AND id <> ?');
         $st->execute([$id]);
         if ((int) $st->fetchColumn() === 0) {
             out(['error' => 'min_one', 'message' => 'Le carrousel garde toujours au moins une vidéo visible.'], 422);
         }
     }
     $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($f)));
-    $pdo->prepare("UPDATE fl_videos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
+    $pdo->prepare("UPDATE crm_fl_videos SET $set WHERE id = ?")->execute([...array_values($f), $id]);
     return $id;
 }
 
@@ -2237,7 +2237,7 @@ function etude_par_opp(int $opp): array
 {
     try {
         opp_ensure_market_columns();
-        $st = db()->prepare('SELECT city, market_full_file FROM cd_opportunities WHERE id = ?');
+        $st = db()->prepare('SELECT city, market_full_file FROM crm_cd_opportunities WHERE id = ?');
         $st->execute([$opp]);
         $o = $st->fetch();
     } catch (Throwable $e) { return []; }
@@ -3412,7 +3412,7 @@ function settings_public(): array
         // (null) ; première connexion réussie, d'où il partira de lui-même.
         'metaCronOuvert'   => meta_cron_ouvert(),
         'metaConnecteLe'   => (string) setting('meta_connecte_le'),
-        // Connexion partagée avec Social & Ads (table meta_connexion).
+        // Connexion partagée avec Social & Ads (table crm_meta_connexion).
         'metaPartage'      => meta_connexion_etat(),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
@@ -3478,11 +3478,11 @@ function meta_callback_refus(string $cb): ?string
     return null;
 }
 
-/* ---- Connexion Meta partagée (table meta_connexion) ----
+/* ---- Connexion Meta partagée (table crm_meta_connexion) ----
  * Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
  * (ou les mettre dans une table spécifique de la base) » — choix : une table
  * commune, la MÊME application Meta, les webhooks relayés. Le CRM, la page
- * franchise, le BO et Social & Ads partagent atelierby_db : `meta_connexion`
+ * franchise, le BO et Social & Ads partagent atelierby_db : `crm_meta_connexion`
  * est leur point de rencontre (une ligne par clé). Le CRM y PUBLIE sa
  * connexion à chaque enregistrement du bloc Meta et à chaque « Connecter et
  * tester » — jeton de l'utilisateur système compris, qu'il ne gardait pas (il
@@ -3500,7 +3500,7 @@ function meta_connexion_schema(): bool
     static $ok = null;
     if ($ok !== null) return $ok;
     try {
-        db()->exec("CREATE TABLE IF NOT EXISTS meta_connexion (
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_meta_connexion (
             cle VARCHAR(48) NOT NULL PRIMARY KEY,
             valeur TEXT NOT NULL,
             secret TINYINT(1) NOT NULL DEFAULT 0,
@@ -3509,7 +3509,7 @@ function meta_connexion_schema(): bool
             par VARCHAR(120) NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
         return $ok = true;
-    } catch (Throwable $e) { error_log('meta_connexion: ' . $e->getMessage()); return $ok = false; }
+    } catch (Throwable $e) { error_log('crm_meta_connexion: ' . $e->getMessage()); return $ok = false; }
 }
 /** Écrit une clé de la connexion partagée ; date et auteur ne bougent que si la valeur change. */
 function meta_connexion_put(string $cle, string $valeur, bool $secret = false): void
@@ -3520,19 +3520,19 @@ function meta_connexion_put(string $cle, string $valeur, bool $secret = false): 
     try {
         // MySQL applique les affectations dans l'ordre : date et auteur sont
         // comparés à l'ANCIENNE valeur, avant qu'elle ne soit remplacée.
-        db()->prepare("INSERT INTO meta_connexion (cle, valeur, secret, source, maj_le, par) VALUES (?, ?, ?, 'crm', NOW(), ?)
+        db()->prepare("INSERT INTO crm_meta_connexion (cle, valeur, secret, source, maj_le, par) VALUES (?, ?, ?, 'crm', NOW(), ?)
             ON DUPLICATE KEY UPDATE maj_le = IF(valeur <=> VALUES(valeur), maj_le, VALUES(maj_le)),
                 par = IF(valeur <=> VALUES(valeur), par, VALUES(par)),
                 valeur = VALUES(valeur), secret = VALUES(secret), source = VALUES(source)")
             ->execute([$cle, $valeur, $secret ? 1 : 0, $par !== '' ? mb_substr($par, 0, 120) : null]);
-    } catch (Throwable $e) { error_log("meta_connexion $cle: " . $e->getMessage()); }
+    } catch (Throwable $e) { error_log("crm_meta_connexion $cle: " . $e->getMessage()); }
 }
 /** Une ligne de la connexion partagée (valeur, date), ou null. */
 function meta_connexion_get(string $cle): ?array
 {
     if (!meta_connexion_schema()) return null;
     try {
-        $st = db()->prepare('SELECT valeur, maj_le, source FROM meta_connexion WHERE cle = ?');
+        $st = db()->prepare('SELECT valeur, maj_le, source FROM crm_meta_connexion WHERE cle = ?');
         $st->execute([$cle]);
         $r = $st->fetch();
         return $r ?: null;
@@ -3702,10 +3702,10 @@ function leads_reponses(): array
 {
     $out = [];
     try {
-        if (db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
+        if (db()->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) {
             meta_journal_colonnes();
             $st = db()->query("SELECT LOWER(TRIM(email)) AS e, form_name, COALESCE(created_time, received_at) AS at, reponses
-                                 FROM fl_meta_leads
+                                 FROM crm_fl_meta_leads
                                 WHERE email IS NOT NULL AND email <> '' AND reponses IS NOT NULL AND reponses <> '[]' AND status <> 'efface'
                                 ORDER BY COALESCE(created_time, received_at) ASC");
             foreach ($st as $r) {
@@ -3752,11 +3752,11 @@ function meta_journal_colonnes(): void
     if ($fait) return;
     $fait = true;
     try {
-        if (!db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) return;
+        if (!db()->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) return;
         foreach (['reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL'] as $col => $def) {
-            if (!db()->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) db()->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
+            if (!db()->query("SHOW COLUMNS FROM crm_fl_meta_leads LIKE '$col'")->fetch()) db()->exec("ALTER TABLE crm_fl_meta_leads ADD COLUMN $col $def");
         }
-    } catch (Throwable $e) { error_log('fl_meta_leads colonnes: ' . $e->getMessage()); }
+    } catch (Throwable $e) { error_log('crm_fl_meta_leads colonnes: ' . $e->getMessage()); }
 }
 /**
  * Leads à relire chez Meta (réponses jamais gardées, ou « sans e-mail » lu
@@ -3768,9 +3768,9 @@ function meta_a_relire(): int
     meta_journal_colonnes();
     $base = "(reponses IS NULL AND status IN ('sans_email', 'ok', 'existant'))";
     try {
-        return (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE ($base OR (status = 'sans_email' AND COALESCE(lecteur_v, 0) < " . (int) META_LECTEUR_V . '))')->fetchColumn();
+        return (int) db()->query("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE ($base OR (status = 'sans_email' AND COALESCE(lecteur_v, 0) < " . (int) META_LECTEUR_V . '))')->fetchColumn();
     } catch (Throwable $e) {
-        try { return (int) db()->query("SELECT COUNT(*) FROM fl_meta_leads WHERE $base")->fetchColumn(); } catch (Throwable $e2) { return 0; }
+        try { return (int) db()->query("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE $base")->fetchColumn(); } catch (Throwable $e2) { return 0; }
     }
 }
 /**
@@ -3782,9 +3782,9 @@ function meta_a_relire(): int
 function meta_en_attente(): array
 {
     try {
-        if (!db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) return [];
+        if (!db()->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) return [];
         $out = [];
-        foreach (db()->query("SELECT form_id, COUNT(*) AS n, MAX(form_name) AS nom FROM fl_meta_leads
+        foreach (db()->query("SELECT form_id, COUNT(*) AS n, MAX(form_name) AS nom FROM crm_fl_meta_leads
                                WHERE status = 'attente' AND form_id IS NOT NULL AND form_id <> '' GROUP BY form_id")->fetchAll() as $r) {
             $out[(string) $r['form_id']] = ['n' => (int) $r['n'], 'nom' => (string) ($r['nom'] ?? '')];
         }
@@ -4146,8 +4146,8 @@ function meta_diagnostic(): array
     // 3. Les leads sans e-mail et en erreur, relus un par un.
     $lignes = [];
     try {
-        $lignes = db()->query("(SELECT leadgen_id, status, name, form_id, form_name, error FROM fl_meta_leads WHERE status = 'sans_email' ORDER BY COALESCE(created_time, received_at) DESC LIMIT 8)
-            UNION ALL (SELECT leadgen_id, status, name, form_id, form_name, error FROM fl_meta_leads WHERE status = 'erreur' ORDER BY received_at DESC LIMIT 4)")->fetchAll();
+        $lignes = db()->query("(SELECT leadgen_id, status, name, form_id, form_name, error FROM crm_fl_meta_leads WHERE status = 'sans_email' ORDER BY COALESCE(created_time, received_at) DESC LIMIT 8)
+            UNION ALL (SELECT leadgen_id, status, name, form_id, form_name, error FROM crm_fl_meta_leads WHERE status = 'erreur' ORDER BY received_at DESC LIMIT 4)")->fetchAll();
     } catch (Throwable $e) { /* journal absent */ }
     $leads = [];
     $causes = [];
@@ -4264,7 +4264,7 @@ function meta_forms_emplacements(): array
 {
     opp_ensure_market_columns();
     $out = [];
-    foreach (db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position, id')->fetchAll() as $o) {
+    foreach (db()->query('SELECT * FROM crm_cd_opportunities WHERE archived = 0 ORDER BY position, id')->fetchAll() as $o) {
         $out[] = [
             'id' => (int) $o['id'],
             'label' => trim(trim((string) ($o['city'] ?? '')) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —'),
@@ -4360,8 +4360,8 @@ function meta_forms_liste(): array
         // validables — sinon un lead en attente ne deviendrait jamais une fiche.
         $connus = [];
         try {
-            if (db()->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) {
-                foreach (db()->query("SELECT form_id, MAX(form_name) AS nom FROM fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> '' GROUP BY form_id")->fetchAll() as $x) {
+            if (db()->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) {
+                foreach (db()->query("SELECT form_id, MAX(form_name) AS nom FROM crm_fl_meta_leads WHERE form_id IS NOT NULL AND form_id <> '' GROUP BY form_id")->fetchAll() as $x) {
                     $connus[(string) $x['form_id']] = (string) ($x['nom'] ?? '');
                 }
             }
@@ -4391,7 +4391,7 @@ function meta_forms_liste(): array
         // l'ignore désormais. On le dit au lieu de l'effacer en silence.
         $perdu = null;
         if ($opp !== null && !isset($actifs[$opp])) {
-            $st = db()->prepare('SELECT city, spot FROM cd_opportunities WHERE id = ?');
+            $st = db()->prepare('SELECT city, spot FROM crm_cd_opportunities WHERE id = ?');
             $st->execute([$opp]);
             $o = $st->fetch();
             $perdu = $o ? trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —') : "n° $opp (supprimé)";
@@ -5938,15 +5938,15 @@ function followup_portal_password(string $email, array $c): string
     if ($first === '' && $last === '') return '';
     $pw = crm_temp_password();
     try {
-        $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+        $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
         $st->execute([$email]);
         $pid = $st->fetchColumn();
         if ($pid) {
-            db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+            db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
                 ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
         } else {
             db()->prepare(
-                'INSERT INTO cd_candidates
+                'INSERT INTO crm_cd_candidates
                    (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
                  VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
             )->execute([
@@ -6479,7 +6479,7 @@ function crm_loc_seed_ref(): void
 function crm_loc_seed_from_opportunities(): void
 {
     try {
-        $opps = db()->query('SELECT id, city, spot, surface, postal_code FROM cd_opportunities WHERE archived = 0')->fetchAll();
+        $opps = db()->query('SELECT id, city, spot, surface, postal_code FROM crm_cd_opportunities WHERE archived = 0')->fetchAll();
     } catch (Throwable $e) { return; }
     if (!$opps) return;
     $known = db()->query('SELECT crm_loc_opp_id FROM crm_loc WHERE crm_loc_opp_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN);
@@ -6688,7 +6688,7 @@ function crm_loc_simuler(array $r): array
 
 /** Croisement Implantations → Emplacements : le dossier est la SOURCE des
  *  chiffres (surface, CA plan, investissement publié, ouverture cible) ; à
- *  chaque sauvegarde/publication, l'emplacement public (cd_opportunities,
+ *  chaque sauvegarde/publication, l'emplacement public (crm_cd_opportunities,
  *  page franchise) est réécrit au format d'affichage — plus de double saisie. */
 function crm_loc_sync_opp(string $locId): void
 {
@@ -6712,7 +6712,7 @@ function crm_loc_sync_opp(string $locId): void
         if ($ouv !== '' && preg_match('/^(\d{4})-(\d{2})/', $ouv, $m)) { $sets[] = 'completion = ?'; $vals[] = 'T' . (int) ceil(((int) $m[2]) / 3) . ' ' . $m[1]; }
         if (!$sets) return;
         $vals[] = (int) $r['crm_loc_opp_id'];
-        db()->prepare('UPDATE cd_opportunities SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+        db()->prepare('UPDATE crm_cd_opportunities SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
     } catch (Throwable $e) { /* la synchro n'empêche jamais la sauvegarde */ }
 }
 
@@ -8446,7 +8446,7 @@ function opp_index(): array
     // échouer la création d'un candidat — qui n'en dépendait pas avant.
     try {
         opp_ensure_market_columns();
-        $opps = db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities')->fetchAll();
+        $opps = db()->query('SELECT id, city, spot, postal_code FROM crm_cd_opportunities')->fetchAll();
     } catch (Throwable $e) {
         return ['nom' => [], 'ville' => [], 'cp' => [], 'libelle' => []];
     }
@@ -8510,7 +8510,7 @@ function opp_id_for_zone(string $zone, ?array $idx = null): ?int
  *  · un NOM porté aussi par une autre fiche n'efface rien de ce qui n'est
  *    rattaché qu'au nom (rappels, rendez-vous, documents…) : c'est dit ;
  *  · pierres tombales là où un importeur recréerait la donnée : la ligne
- *    fl_meta_leads passe au statut terminal « efface » (sinon le rattrapage
+ *    crm_fl_meta_leads passe au statut terminal « efface » (sinon le rattrapage
  *    Meta réimporte le lead) et les e-mails relevés par IMAP sont vidés mais
  *    gardés (sinon la relève des 30 derniers jours les réimporte) ;
  *  · tout se fait dans UNE transaction qui verrouille puis avance state_rev :
@@ -8558,7 +8558,7 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     $pids = [];
     if ($emails) {
         try {
-            $st = $pdo->prepare('SELECT id, first_name, last_name FROM cd_candidates WHERE LOWER(TRIM(email)) IN (' . $in($emails) . ')');
+            $st = $pdo->prepare('SELECT id, first_name, last_name FROM crm_cd_candidates WHERE LOWER(TRIM(email)) IN (' . $in($emails) . ')');
             $st->execute($emails);
             foreach ($st->fetchAll() as $c) {
                 $pids[] = (int) $c['id'];
@@ -8579,8 +8579,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
 
     // 2. Blocage : un emplacement attribué à ce candidat.
     $blocages = [];
-    if ($aCol('cd_opportunities', 'assigned_candidate_id')) {
-        $st = $pdo->prepare('SELECT id, city, spot FROM cd_opportunities WHERE assigned_candidate_id IN (' . $in($ids) . ')');
+    if ($aCol('crm_cd_opportunities', 'assigned_candidate_id')) {
+        $st = $pdo->prepare('SELECT id, city, spot FROM crm_cd_opportunities WHERE assigned_candidate_id IN (' . $in($ids) . ')');
         $st->execute($ids);
         foreach ($st->fetchAll() as $o) {
             $lieu = trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
@@ -8638,22 +8638,22 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         $ajoute('Liens de questionnaire', 'crm_form_tokens', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Questionnaires en attente de score', 'crm_form_score_queue', "LOWER(TRIM(email)) IN ($eIn)", $emails);
         $ajoute('Conversation de l\'espace candidat', 'crm_chat_messages', "LOWER(TRIM(chat_email)) IN ($eIn)", $emails);
-        $ajoute('Demandes de la page franchise', 'fl_leads', "LOWER(TRIM(email)) IN ($eIn)", $emails);
-        $ajoute('Journal des leads Facebook (gardé contre la réimportation)', 'fl_meta_leads', "LOWER(TRIM(email)) IN ($eIn) AND status <> 'efface'", $emails, 'redact',
-            "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('fl_meta_leads', 'phone') ? ', phone = NULL' : '')
-            . ($aCol('fl_meta_leads', 'reponses') ? ', reponses = NULL' : '')
-            . ($aCol('fl_meta_leads', 'brut') ? ', brut = NULL' : ''));
+        $ajoute('Demandes de la page franchise', 'crm_fl_leads', "LOWER(TRIM(email)) IN ($eIn)", $emails);
+        $ajoute('Journal des leads Facebook (gardé contre la réimportation)', 'crm_fl_meta_leads', "LOWER(TRIM(email)) IN ($eIn) AND status <> 'efface'", $emails, 'redact',
+            "status = 'efface', name = NULL, email = NULL, error = NULL" . ($aCol('crm_fl_meta_leads', 'phone') ? ', phone = NULL' : '')
+            . ($aCol('crm_fl_meta_leads', 'reponses') ? ', reponses = NULL' : '')
+            . ($aCol('crm_fl_meta_leads', 'brut') ? ', brut = NULL' : ''));
     }
     if ($pids) {
         $pIn = $in($pids);
-        foreach (['cd_candidate_steps', 'cd_candidate_badges', 'cd_video_progress', 'cd_appointments', 'cd_applications', 'cd_password_resets'] as $t) {
+        foreach (['crm_cd_candidate_steps', 'crm_cd_candidate_badges', 'crm_cd_video_progress', 'crm_cd_appointments', 'crm_cd_applications', 'crm_cd_password_resets'] as $t) {
             $ajoute('Espace candidat (' . str_replace(['cd_candidate_', 'cd_'], '', $t) . ')', $t, "candidate_id IN ($pIn)", $pids);
         }
-        $ajoute('Compte de l\'espace candidat', 'cd_candidates', "id IN ($pIn)", $pids);
+        $ajoute('Compte de l\'espace candidat', 'crm_cd_candidates', "id IN ($pIn)", $pids);
     }
-    if ($cles && $aCol('cd_agenda_slots', 'booked_by')) {
+    if ($cles && $aCol('crm_cd_agenda_slots', 'booked_by')) {
         // Le créneau reste pris (il n'est pas proposé à nouveau) ; seul le nom part.
-        $ajoute('Créneaux réservés (nom retiré)', 'cd_agenda_slots', 'booked_by IN (' . $in($cles) . ')', $cles, 'redact', "booked_by = ''");
+        $ajoute('Créneaux réservés (nom retiré)', 'crm_cd_agenda_slots', 'booked_by IN (' . $in($cles) . ')', $cles, 'redact', "booked_by = ''");
     }
     if ($cles) {
         $ajoute("Journal d'activité (pseudonymisé)", 'crm_audit_log', 'entity_ref IN (' . $in($cles) . ')', $cles, 'redact', "entity_ref = 'candidat effacé', detail = NULL");
@@ -8953,7 +8953,7 @@ function ensure_slots_schema(): void
     if ($done) return;
     $done = true;
     db()->exec(
-        'CREATE TABLE IF NOT EXISTS cd_agenda_slots (
+        'CREATE TABLE IF NOT EXISTS crm_cd_agenda_slots (
            id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
            day_label  VARCHAR(40) NOT NULL,
            time_label VARCHAR(12) NOT NULL,
@@ -8969,8 +8969,8 @@ function ensure_slots_schema(): void
         'booked_by'    => "ADD COLUMN booked_by VARCHAR(190) NOT NULL DEFAULT ''",
     ] as $col => $ddl) {
         try {
-            $has = db()->query("SHOW COLUMNS FROM cd_agenda_slots LIKE " . db()->quote($col))->fetch();
-            if (!$has) db()->exec("ALTER TABLE cd_agenda_slots $ddl");
+            $has = db()->query("SHOW COLUMNS FROM crm_cd_agenda_slots LIKE " . db()->quote($col))->fetch();
+            if (!$has) db()->exec("ALTER TABLE crm_cd_agenda_slots $ddl");
         } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
     }
 }
@@ -10093,7 +10093,7 @@ function campaigns_absorb_ad(): void
         if (!is_array($ads) || !$ads) { setting_put('ad_campaigns_merged', '1'); return; }
         $norm = static fn(string $x): string => mb_strtolower(trim(preg_replace('/\s*[—–-]\s*$/u', '', trim($x))));
         $lieux = [];
-        foreach (db()->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) {
+        foreach (db()->query('SELECT id, city, spot FROM crm_cd_opportunities')->fetchAll() as $o) {
             $city = trim((string) $o['city']); $spot = trim((string) ($o['spot'] ?? ''));
             $lieux[$norm($spot !== '' ? "$city — $spot" : $city)] ??= (int) $o['id'];
             $lieux[$norm($city)] ??= (int) $o['id'];
@@ -10126,7 +10126,7 @@ function campaigns_absorb_ad(): void
     } catch (Throwable $e) { /* on retentera au passage suivant */ }
 }
 
-/** Remplace les emplacements d'une campagne (ids validés contre cd_opportunities). */
+/** Remplace les emplacements d'une campagne (ids validés contre crm_cd_opportunities). */
 function campaign_set_emplacements(int $campaignId, array $ids): void
 {
     $clean = [];
@@ -10141,14 +10141,14 @@ function campaign_set_emplacements(int $campaignId, array $ids): void
     } catch (Throwable $e) { /* best-effort */ }
 }
 
-/** Id d'emplacement validé (existe dans cd_opportunities), sinon null. */
+/** Id d'emplacement validé (existe dans crm_cd_opportunities), sinon null. */
 function campaign_emplacement_or_null($v): ?int
 {
     if ($v === null || $v === '' ) return null;
     $id = (int) $v;
     if ($id <= 0) return null;
     try {
-        $ok = db()->query('SELECT id FROM cd_opportunities WHERE id = ' . $id)->fetchColumn();
+        $ok = db()->query('SELECT id FROM crm_cd_opportunities WHERE id = ' . $id)->fetchColumn();
         return $ok ? $id : null;
     } catch (Throwable $e) { return null; }
 }
@@ -10236,7 +10236,7 @@ function campaign_active_emplacement_ids(int $campaignId): array
 {
     try {
         $st = db()->prepare('SELECT o.id FROM crm_campaign_emplacements ce
-                               JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                               JOIN crm_cd_opportunities o ON o.id = ce.emplacement_id
                               WHERE ce.campaign_id = ? AND o.archived = 0 ORDER BY o.id');
         $st->execute([$campaignId]);
         return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
@@ -10272,7 +10272,7 @@ function campaign_wish_designates(string $souhait, string $libelle): bool
  *  · arrivées d'elles-mêmes (lead_at, pas is_manual) — une fiche encodée par
  *    l'équipe « à décider à l'appel » l'a été exprès ;
  *  · ouvertes, sans opp_id, encore « En attente » ou sans localisation ;
- *  · dont aucun souhait (fl_leads.zone_wish : réponse au formulaire ou ville
+ *  · dont aucun souhait (crm_fl_leads.zone_wish : réponse au formulaire ou ville
  *    du profil) ne désigne un AUTRE lieu sans désigner celui-ci. « Namur »
  *    répondu à une campagne de Waterloo reste « à trancher » : la règle de
  *    fl_meta_traiter, jamais contre ce que la personne a dit. Sans savoir si
@@ -10289,7 +10289,7 @@ function campaign_route_leads(int $campaignId, ?array $seulement = null): array
     if ($seulement === []) return $vide;
     try {
         $st = db()->prepare('SELECT o.id, o.city, o.spot FROM crm_campaign_emplacements ce
-                               JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                               JOIN crm_cd_opportunities o ON o.id = ce.emplacement_id
                               WHERE ce.campaign_id = ? AND o.archived = 0');
         $st->execute([$campaignId]);
         $opps = $st->fetchAll();
@@ -10306,7 +10306,7 @@ function campaign_route_leads(int $campaignId, ?array $seulement = null): array
         // actifs, publiés ou non, et les implantations « prospect » que la
         // page franchise propose aussi (landing_zones).
         $autres = [];
-        foreach (db()->query('SELECT id, city, spot FROM cd_opportunities WHERE archived = 0')->fetchAll() as $o) {
+        foreach (db()->query('SELECT id, city, spot FROM crm_cd_opportunities WHERE archived = 0')->fetchAll() as $o) {
             if ((int) $o['id'] !== $oppId) $autres[] = $libelle((string) $o['city'], (string) $o['spot']);
         }
         try {
@@ -10329,10 +10329,10 @@ function campaign_route_leads(int $campaignId, ?array $seulement = null): array
         $fiches = $st->fetchAll();
         if (!$fiches) return ['emplacement' => $label] + $vide;
 
-        $souhaits = db()->prepare("SELECT zone_wish FROM fl_leads WHERE email = ? AND zone_wish IS NOT NULL AND TRIM(zone_wish) <> ''");
+        $souhaits = db()->prepare("SELECT zone_wish FROM crm_fl_leads WHERE email = ? AND zone_wish IS NOT NULL AND TRIM(zone_wish) <> ''");
         $maj = db()->prepare('UPDATE crm_candidates SET opp_id = ?, zone = ? WHERE id = ? AND opp_id IS NULL');
         // Le portail affiche aussi la localisation : même libellé, s'il attendait encore.
-        $portail = db()->prepare("UPDATE cd_candidates SET zone = ? WHERE email = ? AND zone = 'En attente'");
+        $portail = db()->prepare("UPDATE crm_cd_candidates SET zone = ? WHERE email = ? AND zone = 'En attente'");
         // Note en tête du fil (position 0, les autres descendent d'un cran) :
         // l'emplacement de la fiche change, elle dit pourquoi.
         $decale = db()->prepare('UPDATE crm_notes SET position = position + 1 WHERE candidate_id = ?');
@@ -10747,10 +10747,10 @@ function crm_arret_b2b_halle_2026_10(): void
     try {
         if (setting('arret_b2b_halle_2026_10') === '1') return;
         $pdo = db();
-        if (!$pdo->query("SHOW TABLES LIKE 'fl_meta_leads'")->fetch()) { setting_put('arret_b2b_halle_2026_10', '1'); return; }
+        if (!$pdo->query("SHOW TABLES LIKE 'crm_fl_meta_leads'")->fetch()) { setting_put('arret_b2b_halle_2026_10', '1'); return; }
         $valides = json_decode((string) (setting('meta_forms') ?? ''), true);
         $valides = is_array($valides) ? $valides : [];
-        $leads = $pdo->query("SELECT form_id, form_name, LOWER(TRIM(email)) AS em FROM fl_meta_leads
+        $leads = $pdo->query("SELECT form_id, form_name, LOWER(TRIM(email)) AS em FROM crm_fl_meta_leads
                                WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL AND TRIM(email) <> ''")->fetchAll();
         $emails = [];
         $formsVises = [];
@@ -10769,10 +10769,10 @@ function crm_arret_b2b_halle_2026_10(): void
             // Autre chemin = la page franchise, ou un AUTRE formulaire Meta validé
             // (ou sans n° : traité avant la règle). Un second formulaire de
             // recrutement, non validé lui non plus, n'en fait pas un candidat.
-            $autresMeta = $pdo->prepare("SELECT COALESCE(form_id, '') FROM fl_meta_leads WHERE LOWER(TRIM(email)) = ? AND UPPER(COALESCE(form_name, '')) NOT LIKE 'RECRUTEMENT B2B HALLE%' AND status <> 'efface'");
-            $page = $pdo->prepare("SELECT COUNT(*) FROM fl_leads WHERE LOWER(TRIM(email)) = ? AND source = 'franchise-landing'");
+            $autresMeta = $pdo->prepare("SELECT COALESCE(form_id, '') FROM crm_fl_meta_leads WHERE LOWER(TRIM(email)) = ? AND UPPER(COALESCE(form_name, '')) NOT LIKE 'RECRUTEMENT B2B HALLE%' AND status <> 'efface'");
+            $page = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_leads WHERE LOWER(TRIM(email)) = ? AND source = 'franchise-landing'");
             $fiches = $pdo->prepare('SELECT id, name, stage_idx, closed, auto_archived FROM crm_candidates WHERE LOWER(TRIM(email)) = ?');
-            $retenu = $pdo->prepare('SELECT COUNT(*) FROM cd_opportunities WHERE assigned_candidate_id = ?');
+            $retenu = $pdo->prepare('SELECT COUNT(*) FROM crm_cd_opportunities WHERE assigned_candidate_id = ?');
             $pdo->beginTransaction();
             try {
                 $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
@@ -10908,7 +10908,7 @@ function geo_en_cache(string $q): bool
 function opp_geocoder(int $budget = 8): array
 {
     if (!opp_has_map_columns()) return ['ok' => false, 'error' => 'no_columns', 'trouves' => [], 'introuvables' => [], 'pending' => 0];
-    $rows = db()->query('SELECT id, city, spot, postal_code FROM cd_opportunities WHERE (lat IS NULL OR lng IS NULL) AND (archived = 0 OR assigned_candidate_id IS NOT NULL) ORDER BY id')->fetchAll();
+    $rows = db()->query('SELECT id, city, spot, postal_code FROM crm_cd_opportunities WHERE (lat IS NULL OR lng IS NULL) AND (archived = 0 OR assigned_candidate_id IS NOT NULL) ORDER BY id')->fetchAll();
     $trouves = []; $introuvables = []; $pending = 0; $pannes = 0;
     foreach ($rows as $o) {
         $nom = trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . $o['spot'] : ''));
@@ -10916,7 +10916,7 @@ function opp_geocoder(int $budget = 8): array
         $pos = opp_geo_trouver((string) $o['city'], (string) ($o['postal_code'] ?? ''), (string) $o['spot'], $budget, $complet, $panne);
         if ($panne) { $pannes++; break; }               // le service ne répond pas : on s'arrête là
         if ($pos) {
-            db()->prepare('UPDATE cd_opportunities SET lat = ?, lng = ? WHERE id = ? AND (lat IS NULL OR lng IS NULL)')
+            db()->prepare('UPDATE crm_cd_opportunities SET lat = ?, lng = ? WHERE id = ? AND (lat IS NULL OR lng IS NULL)')
                 ->execute([round($pos['lat'], 6), round($pos['lng'], 6), (int) $o['id']]);
             $trouves[] = ['id' => (int) $o['id'], 'name' => $nom, 'lat' => $pos['lat'], 'lng' => $pos['lng']];
         } elseif (!$complet) {
@@ -12079,7 +12079,7 @@ try {
         try {
             if (!empty($r['crm_loc_opp_id'])) {
                 opp_ensure_market_columns();
-                $ph = db()->prepare('SELECT photo, market_pre_file, market_full_file FROM cd_opportunities WHERE id = ?'); $ph->execute([(int) $r['crm_loc_opp_id']]);
+                $ph = db()->prepare('SELECT photo, market_pre_file, market_full_file FROM crm_cd_opportunities WHERE id = ?'); $ph->execute([(int) $r['crm_loc_opp_id']]);
                 if ($op = $ph->fetch()) {
                     $o['oppPhoto'] = !empty($op['photo']) ? (string) $op['photo'] : null;
                     $o['oppMarket'] = ['pre' => !empty($op['market_pre_file']) ? (string) $op['market_pre_file'] : null, 'full' => !empty($op['market_full_file']) ? (string) $op['market_full_file'] : null];
@@ -12158,7 +12158,7 @@ try {
         proj_schema(db());
         $comptes = [];
         $ids = [0];
-        try { $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM cd_opportunities')->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
+        try { $ids = array_merge($ids, array_map('intval', db()->query('SELECT id FROM crm_cd_opportunities')->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
         foreach ($ids as $id) {
             $par = array_fill_keys(PROJ_DOSSIERS, 0); $dernierBp = '';
             foreach (proj_entrees(db(), $id, proj_uploads()) as $e) {
@@ -12190,7 +12190,7 @@ try {
         proj_schema(db());
         $opp = (int) $m[1];
         if ($opp > 0) {
-            $st = db()->prepare('SELECT COUNT(*) FROM cd_opportunities WHERE id = ?'); $st->execute([$opp]);
+            $st = db()->prepare('SELECT COUNT(*) FROM crm_cd_opportunities WHERE id = ?'); $st->execute([$opp]);
             if ((int) $st->fetchColumn() === 0) out(['error' => 'not_found', 'message' => 'Emplacement introuvable.'], 404);
         }
         $id = (string) ($_POST['id'] ?? '');
@@ -12270,7 +12270,7 @@ try {
         } elseif (preg_match('/^lf:(\d+)$/', $ref, $mm)) {
             db()->prepare('DELETE FROM crm_loc_files WHERE crm_loc_file_id = ?')->execute([(int) $mm[1]]);
         } elseif (preg_match('/^om:\d+:(pre|full|photo)$/', $ref, $mm)) {
-            if ($mm[1] === 'photo') db()->prepare('UPDATE cd_opportunities SET photo = NULL WHERE id = ?')->execute([$opp]);
+            if ($mm[1] === 'photo') db()->prepare('UPDATE crm_cd_opportunities SET photo = NULL WHERE id = ?')->execute([$opp]);
             else opp_market_clear($opp, $mm[1]);
         }
         if ($e['_disque'] !== null) @unlink((string) $e['_disque']);
@@ -12662,7 +12662,7 @@ try {
      * à l'arrivée. C'est ce qui permet de mettre le lien dans un e-mail d'étape
      * sans casser l'accès de quelqu'un qui s'était déjà organisé.
      *
-     * Le jeton n'est stocké que haché (cd_password_resets, kind='link'), avec
+     * Le jeton n'est stocké que haché (crm_cd_password_resets, kind='link'), avec
      * la même mécanique d'expiration que les codes du portail. --- */
     if ($method === 'POST' && $path === '/candidates/direct-link') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
@@ -12686,7 +12686,7 @@ try {
         }
         try {
             crm_ensure_portal_resets();
-            $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
             $st->execute([$email]);
             $pid = (int) ($st->fetchColumn() ?: 0);
             if ($pid <= 0) {
@@ -12695,7 +12695,7 @@ try {
                 // première visite. Un mot de passe aléatoire qu'il ne connaît
                 // pas ne servirait qu'à lui bloquer la porte plus tard.
                 db()->prepare(
-                    'INSERT INTO cd_candidates
+                    'INSERT INTO crm_cd_candidates
                        (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
                      VALUES (?,?,?,\'\',?,1,1,20,CURDATE(),?)'
                 )->execute([
@@ -12706,7 +12706,7 @@ try {
                 $pid = (int) db()->lastInsertId();
             }
             $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-            db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
+            db()->prepare('INSERT INTO crm_cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
                            VALUES (?,?,(NOW() + INTERVAL ? DAY),?,\'link\')')
                 ->execute([$pid, crm_link_hash($tok), $days, $_SERVER['REMOTE_ADDR'] ?? null]);
         } catch (Throwable $e) {
@@ -12743,16 +12743,16 @@ try {
         $pw = crm_temp_password();
         $u = crm_current_user();
         try {
-            $st = db()->prepare('SELECT id FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
             $st->execute([$email]);
             $pid = $st->fetchColumn();
             if ($pid) {
-                db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+                db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
                     ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
                 $created = false;
             } else {
                 db()->prepare(
-                    'INSERT INTO cd_candidates
+                    'INSERT INTO crm_cd_candidates
                        (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
                      VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
                 )->execute([
@@ -13034,7 +13034,7 @@ try {
     if ($method === 'GET' && $path === '/portal-videos') {
         ensure_portal_videos_schema();
         try {
-            $rows = db()->query('SELECT * FROM cd_videos ORDER BY position, id')->fetchAll();
+            $rows = db()->query('SELECT * FROM crm_cd_videos ORDER BY position, id')->fetchAll();
             out(['videos' => array_map('portal_video_row', $rows)]);
         } catch (Throwable $e) { out(['videos' => []]); }
     }
@@ -13044,8 +13044,8 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 140);
         if ($title === '') out(['error' => 'title_required'], 422);
-        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM cd_videos')->fetchColumn();
-        db()->prepare('INSERT INTO cd_videos (position, title, duration, thumb, requires_n2, video_url) VALUES (?,?,?,?,?,?)')
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_cd_videos')->fetchColumn();
+        db()->prepare('INSERT INTO crm_cd_videos (position, title, duration, thumb, requires_n2, video_url) VALUES (?,?,?,?,?,?)')
             ->execute([
                 $pos, $title,
                 mb_substr(trim((string) ($b['duration'] ?? '')), 0, 12) ?: '—',
@@ -13054,7 +13054,7 @@ try {
                 trim((string) ($b['url'] ?? '')) !== '' ? mb_substr(trim((string) $b['url']), 0, 500) : null,
             ]);
         audit_log('portal_video_added', 'video', $title);
-        $r = db()->query('SELECT * FROM cd_videos WHERE id = ' . (int) db()->lastInsertId())->fetch();
+        $r = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . (int) db()->lastInsertId())->fetch();
         out(['video' => portal_video_row($r)]);
     }
     if ($method === 'PUT' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
@@ -13062,22 +13062,22 @@ try {
         $vid = (int) $vm[1];
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $cur = db()->query('SELECT * FROM cd_videos WHERE id = ' . $vid)->fetch();
+        $cur = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
         if (!$cur) out(['error' => 'not_found'], 404);
         // Déplacement : échange de position avec la voisine.
         if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
             $dir = $b['move'] === 'up' ? '<' : '>';
             $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
-            $st = db()->prepare("SELECT id, position FROM cd_videos WHERE position $dir ? ORDER BY position $ord LIMIT 1");
+            $st = db()->prepare("SELECT id, position FROM crm_cd_videos WHERE position $dir ? ORDER BY position $ord LIMIT 1");
             $st->execute([(int) $cur['position']]);
             if ($n = $st->fetch()) {
-                db()->prepare('UPDATE cd_videos SET position = ? WHERE id = ?')->execute([(int) $n['position'], $vid]);
-                db()->prepare('UPDATE cd_videos SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
+                db()->prepare('UPDATE crm_cd_videos SET position = ? WHERE id = ?')->execute([(int) $n['position'], $vid]);
+                db()->prepare('UPDATE crm_cd_videos SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
             }
         } else {
             $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 140) : (string) $cur['title'];
             if ($title === '') out(['error' => 'title_required'], 422);
-            db()->prepare('UPDATE cd_videos SET title = ?, duration = ?, requires_n2 = ?, video_url = ? WHERE id = ?')
+            db()->prepare('UPDATE crm_cd_videos SET title = ?, duration = ?, requires_n2 = ?, video_url = ? WHERE id = ?')
                 ->execute([
                     $title,
                     array_key_exists('duration', $b) ? (mb_substr(trim((string) $b['duration']), 0, 12) ?: '—') : (string) $cur['duration'],
@@ -13087,25 +13087,25 @@ try {
                 ]);
             audit_log('portal_video_updated', 'video', $title);
         }
-        $r = db()->query('SELECT * FROM cd_videos WHERE id = ' . $vid)->fetch();
+        $r = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
         out(['video' => portal_video_row($r)]);
     }
     if ($method === 'DELETE' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
         ensure_portal_videos_schema();
         $vid = (int) $vm[1];
-        $cur = db()->query('SELECT title FROM cd_videos WHERE id = ' . $vid)->fetch();
+        $cur = db()->query('SELECT title FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
         if (!$cur) out(['error' => 'not_found'], 404);
-        try { db()->prepare('DELETE FROM cd_video_progress WHERE video_id = ?')->execute([$vid]); } catch (Throwable $e) { /* fk cascade */ }
-        db()->prepare('DELETE FROM cd_videos WHERE id = ?')->execute([$vid]);
+        try { db()->prepare('DELETE FROM crm_cd_video_progress WHERE video_id = ?')->execute([$vid]); } catch (Throwable $e) { /* fk cascade */ }
+        db()->prepare('DELETE FROM crm_cd_videos WHERE id = ?')->execute([$vid]);
         audit_log('portal_video_deleted', 'video', (string) $cur['title']);
         out(['ok' => true]);
     }
 
-    /* --- « Mes documents » de l'espace candidat (cd_documents) --- */
+    /* --- « Mes documents » de l'espace candidat (crm_cd_documents) --- */
     if ($method === 'GET' && $path === '/portal-docs') {
         ensure_portal_docs_schema();
         try {
-            $rows = db()->query('SELECT * FROM cd_documents ORDER BY position, id')->fetchAll();
+            $rows = db()->query('SELECT * FROM crm_cd_documents ORDER BY position, id')->fetchAll();
             out(['docs' => array_map('portal_doc_row', $rows)]);
         } catch (Throwable $e) { out(['docs' => []]); }
     }
@@ -13115,8 +13115,8 @@ try {
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 160);
         if ($title === '') out(['error' => 'title_required'], 422);
-        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM cd_documents')->fetchColumn();
-        db()->prepare('INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES (?,?,?,?,?,?,?)')
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_cd_documents')->fetchColumn();
+        db()->prepare('INSERT INTO crm_cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES (?,?,?,?,?,?,?)')
             ->execute([
                 $pos, $title,
                 mb_substr(trim((string) ($b['meta'] ?? '')), 0, 160),
@@ -13125,7 +13125,7 @@ try {
                 trim((string) ($b['legalNote'] ?? '')) !== '' ? mb_substr(trim((string) $b['legalNote']), 0, 255) : null,
             ]);
         audit_log('portal_doc_added', 'document', $title);
-        $r = db()->query('SELECT * FROM cd_documents WHERE id = ' . (int) db()->lastInsertId())->fetch();
+        $r = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . (int) db()->lastInsertId())->fetch();
         out(['doc' => portal_doc_row($r)]);
     }
     if ($method === 'PUT' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
@@ -13133,22 +13133,22 @@ try {
         $did = (int) $dm[1];
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $cur = db()->query('SELECT * FROM cd_documents WHERE id = ' . $did)->fetch();
+        $cur = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . $did)->fetch();
         if (!$cur) out(['error' => 'not_found'], 404);
         // Déplacement : échange de position avec le voisin.
         if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
             $dir = $b['move'] === 'up' ? '<' : '>';
             $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
-            $st = db()->prepare("SELECT id, position FROM cd_documents WHERE position $dir ? ORDER BY position $ord LIMIT 1");
+            $st = db()->prepare("SELECT id, position FROM crm_cd_documents WHERE position $dir ? ORDER BY position $ord LIMIT 1");
             $st->execute([(int) $cur['position']]);
             if ($n = $st->fetch()) {
-                db()->prepare('UPDATE cd_documents SET position = ? WHERE id = ?')->execute([(int) $n['position'], $did]);
-                db()->prepare('UPDATE cd_documents SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
+                db()->prepare('UPDATE crm_cd_documents SET position = ? WHERE id = ?')->execute([(int) $n['position'], $did]);
+                db()->prepare('UPDATE crm_cd_documents SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
             }
         } else {
             $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 160) : (string) $cur['title'];
             if ($title === '') out(['error' => 'title_required'], 422);
-            db()->prepare('UPDATE cd_documents SET title = ?, meta = ?, requires_n2 = ?, legal_note = ? WHERE id = ?')
+            db()->prepare('UPDATE crm_cd_documents SET title = ?, meta = ?, requires_n2 = ?, legal_note = ? WHERE id = ?')
                 ->execute([
                     $title,
                     array_key_exists('meta', $b) ? mb_substr(trim((string) $b['meta']), 0, 160) : (string) $cur['meta'],
@@ -13158,15 +13158,15 @@ try {
                 ]);
             audit_log('portal_doc_updated', 'document', $title);
         }
-        $r = db()->query('SELECT * FROM cd_documents WHERE id = ' . $did)->fetch();
+        $r = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . $did)->fetch();
         out(['doc' => portal_doc_row($r)]);
     }
     if ($method === 'DELETE' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
         ensure_portal_docs_schema();
         $did = (int) $dm[1];
-        $cur = db()->query('SELECT title FROM cd_documents WHERE id = ' . $did)->fetch();
+        $cur = db()->query('SELECT title FROM crm_cd_documents WHERE id = ' . $did)->fetch();
         if (!$cur) out(['error' => 'not_found'], 404);
-        db()->prepare('DELETE FROM cd_documents WHERE id = ?')->execute([$did]);
+        db()->prepare('DELETE FROM crm_cd_documents WHERE id = ?')->execute([$did]);
         audit_log('portal_doc_deleted', 'document', (string) $cur['title']);
         out(['ok' => true]);
     }
@@ -13416,7 +13416,7 @@ try {
         // Magasins = les emplacements rattachés à la campagne (un ou plusieurs).
         $stores = [];
         foreach (campaign_emplacement_ids($cid) as $eid) {
-            $o = db()->query('SELECT * FROM cd_opportunities WHERE id = ' . (int) $eid)->fetch();
+            $o = db()->query('SELECT * FROM crm_cd_opportunities WHERE id = ' . (int) $eid)->fetch();
             if (!$o) continue;
             $zip = (string) ($o['postal_code'] ?? '');
             $lat = isset($o['lat']) && $o['lat'] !== null ? (float) $o['lat'] : null;
@@ -13645,7 +13645,7 @@ try {
             // Les créneaux passés n'intéressent plus personne, sauf s'ils sont
             // pris : on garde ceux-là pour que la fiche reste lisible.
             $rows = db()->query(
-                'SELECT * FROM cd_agenda_slots
+                'SELECT * FROM crm_cd_agenda_slots
                   WHERE starts_at IS NULL OR starts_at > (NOW() - INTERVAL 1 DAY) OR is_booked = 1
                   ORDER BY starts_at IS NULL, starts_at, day_order, time_label'
             )->fetchAll();
@@ -13671,10 +13671,10 @@ try {
         if (($t1 - $t0) > 370 * 86400) out(['error' => 'bad_range', 'message' => 'Période trop longue (un an au maximum).'], 422);
 
         $ins = db()->prepare(
-            'INSERT INTO cd_agenda_slots (day_label, time_label, day_order, is_booked, starts_at, duration_min, location, active)
+            'INSERT INTO crm_cd_agenda_slots (day_label, time_label, day_order, is_booked, starts_at, duration_min, location, active)
              VALUES (?,?,?,0,?,?,?,1)'
         );
-        $seen = db()->prepare('SELECT id FROM cd_agenda_slots WHERE starts_at = ? LIMIT 1');
+        $seen = db()->prepare('SELECT id FROM crm_cd_agenda_slots WHERE starts_at = ? LIMIT 1');
         $made = 0; $skipped = 0; $order = 0;
         for ($d = $t0; $d <= $t1; $d += 86400) {
             if (!in_array((int) date('N', $d), $days, true)) continue;
@@ -13697,7 +13697,7 @@ try {
     if ($method === 'DELETE' && preg_match('#^/agenda-slots/(\d+)$#', $path, $m)) {
         ensure_slots_schema();
         $id = (int) $m[1];
-        $st = db()->prepare('SELECT * FROM cd_agenda_slots WHERE id = ?');
+        $st = db()->prepare('SELECT * FROM crm_cd_agenda_slots WHERE id = ?');
         $st->execute([$id]);
         $slot = $st->fetch();
         if (!$slot) out(['error' => 'not_found'], 404);
@@ -13706,7 +13706,7 @@ try {
         if ((int) $slot['is_booked'] === 1) {
             out(['error' => 'booked', 'message' => 'Ce créneau est réservé par ' . ((string) $slot['booked_by'] ?: 'un candidat') . '. Annulez le rendez-vous avant de le retirer.'], 409);
         }
-        db()->prepare('DELETE FROM cd_agenda_slots WHERE id = ?')->execute([$id]);
+        db()->prepare('DELETE FROM crm_cd_agenda_slots WHERE id = ?')->execute([$id]);
         audit_log('slot_deleted', 'agenda', (string) $slot['starts_at']);
         out(['ok' => true]);
     }
@@ -13988,7 +13988,7 @@ try {
         out(['ok' => true, 'rescheduled' => false, 'reminders' => reminders_open()]);
     }
 
-    /* --- carrousel « En images » de la page franchise (fl_photos) --- */
+    /* --- carrousel « En images » de la page franchise (crm_fl_photos) --- */
     if ($method === 'GET' && $path === '/site-photos') {
         out(['ready' => photos_ready(), 'photos' => photos_all()]);
     }
@@ -14006,7 +14006,7 @@ try {
     }
     if ($method === 'DELETE' && preg_match('#^/site-photos/(\d+)$#', $path, $m)) {
         if (!photos_ready()) out(['error' => 'not_ready'], 409);
-        db()->prepare('DELETE FROM fl_photos WHERE id = ?')->execute([(int) $m[1]]);
+        db()->prepare('DELETE FROM crm_fl_photos WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
     if ($method === 'POST' && preg_match('#^/site-photos/(\d+)/image$#', $path, $m)) {
@@ -14014,7 +14014,7 @@ try {
         out(photo_image((int) $m[1]));
     }
 
-    /* --- carrousel « En vidéo » de la page franchise (fl_videos, 1 à 5) --- */
+    /* --- carrousel « En vidéo » de la page franchise (crm_fl_videos, 1 à 5) --- */
     if ($method === 'GET' && $path === '/site-videos') {
         out(['ready' => videos_ready(), 'portraitReady' => videos_portrait_ready(), 'videos' => videos_all()]);
     }
@@ -14032,20 +14032,20 @@ try {
     }
     if ($method === 'DELETE' && preg_match('#^/site-videos/(\d+)$#', $path, $m)) {
         if (!videos_ready()) out(['error' => 'not_ready'], 409);
-        if ((int) db()->query('SELECT COUNT(*) FROM fl_videos')->fetchColumn() <= 1) {
+        if ((int) db()->query('SELECT COUNT(*) FROM crm_fl_videos')->fetchColumn() <= 1) {
             out(['error' => 'min_one', 'message' => 'Le carrousel garde toujours au moins une vidéo.'], 422);
         }
-        $st = db()->prepare('SELECT url FROM fl_videos WHERE id = ?');
+        $st = db()->prepare('SELECT url FROM crm_fl_videos WHERE id = ?');
         $st->execute([(int) $m[1]]);
         video_unlink_upload((string) ($st->fetchColumn() ?: ''));
-        db()->prepare('DELETE FROM fl_videos WHERE id = ?')->execute([(int) $m[1]]);
+        db()->prepare('DELETE FROM crm_fl_videos WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
     if ($method === 'POST' && $path === '/site-team-photo') {
         out(team_photo());
     }
 
-    /* --- emplacements / opportunités d'ouverture (cd_opportunities) --- */
+    /* --- emplacements / opportunités d'ouverture (crm_cd_opportunities) --- */
     // Situer les emplacements sans coordonnées (carte « Candidats par
     // emplacement ») — et une adresse précise pour le bouton « 📍 Localiser ».
     if ($method === 'POST' && $path === '/opportunities/geocode') {
@@ -14092,7 +14092,7 @@ try {
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/archive$#', $path, $m)) {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         $arch = (is_array($b) && !empty($b['archived'])) ? 1 : 0;
-        db()->prepare('UPDATE cd_opportunities SET archived = ? WHERE id = ?')->execute([$arch, (int) $m[1]]);
+        db()->prepare('UPDATE crm_cd_opportunities SET archived = ? WHERE id = ?')->execute([$arch, (int) $m[1]]);
         out(['ok' => true]);
     }
     /* --- Zones de chalandise (codes postaux par emplacement) --- */
@@ -14109,7 +14109,7 @@ try {
         // Sa zone de chalandise part avec lui : ses codes redeviennent libres.
         opp_zone_schema();
         try { db()->prepare('DELETE FROM crm_opp_zone_cp WHERE opp_id = ?')->execute([(int) $m[1]]); db()->prepare('DELETE FROM crm_opp_zone WHERE opp_id = ?')->execute([(int) $m[1]]); } catch (Throwable $e) {}
-        db()->prepare('DELETE FROM cd_opportunities WHERE id = ?')->execute([(int) $m[1]]);
+        db()->prepare('DELETE FROM crm_cd_opportunities WHERE id = ?')->execute([(int) $m[1]]);
         out(['ok' => true]);
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/photo$#', $path, $m)) {
@@ -14757,7 +14757,7 @@ try {
         // franchise les ajoute d'elle-même) — une base plus ancienne
         // s'affiche quand même, sans elles.
         try {
-            $rows = db()->query('SELECT * FROM fl_meta_leads ORDER BY COALESCE(created_time, received_at) DESC, received_at DESC LIMIT 200')->fetchAll();
+            $rows = db()->query('SELECT * FROM crm_fl_meta_leads ORDER BY COALESCE(created_time, received_at) DESC, received_at DESC LIMIT 200')->fetchAll();
         } catch (Throwable $e) { $rows = []; }
         // Leads dont les réponses n'ont jamais été gardées (arrivés avant) :
         // l'écran propose de les récupérer.
@@ -14815,7 +14815,7 @@ try {
         // Effacé à la demande de la personne (RGPD) : on ne va pas relire chez
         // Meta ce que le CRM a promis d'oublier.
         try {
-            $st = db()->prepare('SELECT status FROM fl_meta_leads WHERE leadgen_id = ?');
+            $st = db()->prepare('SELECT status FROM crm_fl_meta_leads WHERE leadgen_id = ?');
             $st->execute([$id]);
             if ((string) $st->fetchColumn() === 'efface') out(['ok' => false, 'error' => 'Lead effacé à la demande de la personne (RGPD).']);
         } catch (Throwable $e) { /* journal absent : la lecture chez Meta décide */ }
@@ -14840,7 +14840,7 @@ try {
         try {
             // `error` AVANT `status` : MySQL évalue les affectations dans
             // l'ordre, la seconde lirait le statut déjà changé.
-            $st = db()->prepare("UPDATE fl_meta_leads
+            $st = db()->prepare("UPDATE crm_fl_meta_leads
                                     SET email = ?,
                                         error = IF(status = 'sans_email', NULL, error),
                                         status = IF(status = 'sans_email', 'ok', status)
@@ -16333,7 +16333,7 @@ function crm_search(string $q): array
     } catch (Throwable $e) { /* table absente : ignore */ }
     // Emplacements (page franchise) et implantations (back-office).
     try {
-        $st = db()->prepare('SELECT id, city, spot, status FROM cd_opportunities WHERE archived = 0 AND (city LIKE ? OR spot LIKE ? OR status LIKE ? OR postal_code LIKE ?) ORDER BY position LIMIT 6');
+        $st = db()->prepare('SELECT id, city, spot, status FROM crm_cd_opportunities WHERE archived = 0 AND (city LIKE ? OR spot LIKE ? OR status LIKE ? OR postal_code LIKE ?) ORDER BY position LIMIT 6');
         $st->execute([$like, $like, $like, $like]);
         foreach ($st->fetchAll() as $r) $out[] = ['type' => 'emplacement', 'title' => trim((string) $r['city'] . ' — ' . (string) $r['spot'], ' —'), 'sub' => 'Emplacement' . ($r['status'] ? ' · ' . $r['status'] : ''), 'ref' => (string) $r['id']];
     } catch (Throwable $e) { /* table absente : ignore */ }
@@ -16456,7 +16456,7 @@ function read_state(): array
             $docsByCand[$d['candidate_id']][$d['stage_idx'] . '|' . $d['doc_name']] = ['received' => (bool) $d['received'], 'file' => $d['file_name']];
         }
     } catch (Throwable $e) { /* sans état de dépôt */ }
-    // Profil rempli dans le portail candidat (cd_candidates + cd_applications),
+    // Profil rempli dans le portail candidat (crm_cd_candidates + crm_cd_applications),
     // rattaché par e-mail. Lecture seule et tolérante (tables portail absentes -> ignoré).
     $portalByEmail = [];
     try {
@@ -16464,8 +16464,8 @@ function read_state(): array
             'SELECT cc.email, cc.age, cc.level, cc.completion, cc.applied_on,
                     app.parcours, app.exp_boul, app.dispo, app.zone AS app_zone,
                     app.apport, app.need_bank, app.need_subord, app.motivation
-               FROM cd_candidates cc
-               JOIN cd_applications app ON app.candidate_id = cc.id
+               FROM crm_cd_candidates cc
+               JOIN crm_cd_applications app ON app.candidate_id = cc.id
               ORDER BY app.id ASC'
         )->fetchAll();
         foreach ($rows as $r) {

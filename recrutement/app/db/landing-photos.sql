@@ -1,12 +1,12 @@
 -- Carrousel « En images » de la page franchise : les diapositives vivent en
--- base (fl_photos), gérées depuis les paramètres du CRM — rien en dur.
+-- base (crm_fl_photos), gérées depuis les paramètres du CRM — rien en dur.
 --
 -- Compatible MySQL et MariaDB, rejouable sans erreur.
 -- phpMyAdmin : sélectionner atelierby_db → onglet Importer → ce fichier.
 
 USE atelierby_db;
 
-CREATE TABLE IF NOT EXISTS fl_photos (
+CREATE TABLE IF NOT EXISTS crm_fl_photos (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position INT UNSIGNED NOT NULL DEFAULT 0,
   src      VARCHAR(255) NOT NULL,            -- 'img/…' (visuel livré) ou '/crm/uploads/site/…' (photo téléversée)
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS fl_photos (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Diapositives de départ — uniquement si la table est vide.
-INSERT INTO fl_photos (position, src, tint, img_w, title_fr, sub_fr, title_nl, sub_nl, active)
+INSERT INTO crm_fl_photos (position, src, tint, img_w, title_fr, sub_fr, title_nl, sub_nl, active)
 SELECT * FROM (
   SELECT 0, 'img/sandwiches.png',   '#F1E3D0', '72%', 'La boutique de Wavre', 'Cœur du Brabant wallon · depuis 2022', 'De winkel in Waver', 'hart van Waals-Brabant · sinds 2022', 1 UNION ALL
   SELECT 1, 'img/croissant.png',    '#F6E7D6', '54%', 'Viennoiseries ProdAtelier', 'livrées chaque matin', 'Viennoiserie van ProdAtelier', 'elke ochtend geleverd', 1 UNION ALL
@@ -29,4 +29,4 @@ SELECT * FROM (
   SELECT 4, 'img/cupcake.png',      '#F6E7D6', '46%', 'Créations de saison', 'éditions limitées', 'Seizoenscreaties', 'limited editions', 1 UNION ALL
   SELECT 5, 'img/bread-1.png',      '#F1E3D0', '58%', 'Boulangerie au levain', 'cuite du jour', 'Zuurdesembrood', 'vers gebakken', 1
 ) AS seed
-WHERE NOT EXISTS (SELECT 1 FROM fl_photos);
+WHERE NOT EXISTS (SELECT 1 FROM crm_fl_photos);

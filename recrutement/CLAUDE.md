@@ -133,7 +133,7 @@
 ## Emplacement d'un candidat (socle du wizard)
 
 - Un candidat ne vise **qu'un seul** emplacement (décision client) : une colonne
-  `crm_candidates.opp_id` → `cd_opportunities.id`, pas de table de liaison.
+  `crm_candidates.opp_id` → `crm_cd_opportunities.id`, pas de table de liaison.
 - `crm_candidates.zone` reste le **libellé affiché** et l'historique ; il ne peut
   pas servir de clé (« Namur », « namur » et « Namur — Centre » y sont trois
   endroits différents). Toute question du type « qui travaille sur X ? » doit
@@ -996,7 +996,7 @@
 - **Carte des emplacements = une VUE seule** (`LieuxVues.tsx`, `VueCarte` ;
   client : « pas d'édition de candidat, seulement une vue de la carte avec
   badges distribués, emplacement filtre ») : aucun candidat ni geste dessus.
-  Leaflet + OSM, une pastille par lieu (`cd_opportunities.lat/lng`, emplacements
+  Leaflet + OSM, une pastille par lieu (`crm_cd_opportunities.lat/lng`, emplacements
   actifs + attribués) — chiffre = parcours **en cours** au sens du Parcours
   (ni clos, ni auto-archivé, `estVivant`), couleur = phase du plus avancé, nom
   et répartition au survol. Au-dessus, filtre en **badges en grille** (comme le
@@ -1205,7 +1205,7 @@
   réponse immédiate puis traitement). Le webhook ne porte que `leadgen_id` :
   `fl_meta_traiter()` lit le lead par la Graph API (`meta_graph.php`, **v25.0**,
   jeton `meta_page_token`) puis le formulaire (`name`, `locale` → langue).
-- **Une seule création par lead** : table `fl_meta_leads` (clé = id du lead,
+- **Une seule création par lead** : table `crm_fl_meta_leads` (clé = id du lead,
   verrou `recu/erreur → encours`), journal affiché dans le CRM. Statuts : `ok`
   (fiche créée) · `existant` (déjà suivi : une NOTE, pas une seconde fiche) ·
   `erreur` (raison en clair, retenté au rattrapage). Sans e-mail valide, pas de
@@ -1318,7 +1318,7 @@
   candidat ») : « validé » = une entrée dans `meta_forms` (même « Langue de
   Meta, aucun »). `fl_meta_traiter` (API franchise), APRÈS la lecture du lead
   et le contrôle RGPD, AVANT tout le reste : formulaire absent de
-  `meta_forms` → statut **`attente`** au journal (`fl_meta_leads`, réponses
+  `meta_forms` → statut **`attente`** au journal (`crm_fl_meta_leads`, réponses
   gardées + **`brut`** = le lead tel que lu, `form_name`, `form_locale`,
   `pub`) — pas de fiche, pas d'accusé, pas d'alerte « sans e-mail », pas de
   note sur une fiche déjà suivie. Tous les chemins y passent (webhook,
@@ -1407,7 +1407,7 @@
   de la campagne) seulement à défaut ; jamais présélectionnées.
   · **E-mail et réponses de CHAQUE lead** (demande client : « récupérer le
   mail et les réponses aux questions pour chaque lead ») : `fl_meta_traiter`
-  garde TOUTES les réponses au journal (`fl_meta_leads.reponses`, JSON
+  garde TOUTES les réponses au journal (`crm_fl_meta_leads.reponses`, JSON
   `[{label, valeur}]`, `meta_lead_reponses()` dans `meta_graph.php`,
   coordonnées et cases de consentement comprises), fiche ou pas. La ligne
   dépliée les montre en grille (la note d'arrivée de la fiche en dessous,
@@ -1433,7 +1433,7 @@
   et posé dans le formulaire « Créer le candidat », en rouge, à corriger.
   **`META_LECTEUR_V`** (`meta_graph.php`) : version de cette lecture, à
   AUGMENTER quand elle apprend quelque chose ; colonne
-  `fl_meta_leads.lecteur_v`. Un `sans_email` lu par une version plus ancienne
+  `crm_fl_meta_leads.lecteur_v`. Un `sans_email` lu par une version plus ancienne
   est « à relire » (`fl_meta_a_relire` / `meta_a_relire`, même règle des deux
   côtés) : bandeau de l'écran Leads ET un passage silencieux par heure dans
   `/cron/fetch` (`meta_relire_last`) — une adresse retrouvée devient une
@@ -1563,14 +1563,14 @@
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
 
-## Connexion Meta partagée avec Social & Ads (table `meta_connexion`)
+## Connexion Meta partagée avec Social & Ads (table `crm_meta_connexion`)
 
 - Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
   (ou les mettre dans une table spécifique de la base) » ; choix : **table
   commune**, la **MÊME application Meta**, les webhooks **relayés**. Le CRM,
   la page franchise, le BO consultant et Social & Ads (dépôt `social`,
   `/social`, dossier `/var/www/social`) partagent `atelierby_db`.
-- **`meta_connexion`** (une ligne par clé : `cle`, `valeur`, `secret`,
+- **`crm_meta_connexion`** (une ligne par clé : `cle`, `valeur`, `secret`,
   `source`, `maj_le`, `par`) est créée et tenue par le CRM
   (`meta_connexion_schema`, `_put`, `_get`, `_publier`, `_etat`). Clés :
   `app_id`, `app_secret`*, `system_token`*, `system_token_type`,
@@ -1915,7 +1915,7 @@
 - **Page franchise** : FR/NL/EN (détection navigateur, choix retenu dans
   `localStorage` `atelierby.lang`, partagé avec le portail) ; la langue part
   avec la demande (`POST /lead` : `lang`, `langExplicit`) et s'écrit sur
-  `fl_leads`, `crm_candidates`, `cd_candidates`. Une fiche CRM existante ne
+  `crm_fl_leads`, `crm_candidates`, `crm_cd_candidates`. Une fiche CRM existante ne
   change de langue que sur un choix EXPLICITE. Contenus éditables : les
   champs NL saisis dans le CRM l'emportent ; EN = traduction du français.
 - **Questionnaire (page `#q=` et espace candidat) : TOUT dans la langue
@@ -2567,7 +2567,7 @@
   imprimer un PDF embarqué et une fusion côté serveur exigerait une librairie
   PDF entière. Prix assumé : le texte des devis n'est plus sélectionnable dans
   le PDF final ; le dossier lui-même (pages 1-7) reste du vrai texte.
-- **Les études de marché de l'emplacement** (`cd_opportunities.market_pre_file`
+- **Les études de marché de l'emplacement** (`crm_cd_opportunities.market_pre_file`
   / `market_full_file`, onglet Emplacements) ouvrent les annexes du dossier
   complet — pré-étude puis étude, avant les devis. Renvoyées par GET
   `/implantations/{id}` en `oppMarket`, injectées comme pièces virtuelles
@@ -2595,7 +2595,7 @@
   Mesuré : 1123 px, exactement une feuille — toute ligne ajoutée à la
   couverture doit être re-mesurée.
 - **Couverture du dossier complet** (page 1, `nue` : ni en-tête ni pied) : logo,
-  la **photo de présentation de l'emplacement** (`cd_opportunities.photo`,
+  la **photo de présentation de l'emplacement** (`crm_cd_opportunities.photo`,
   renvoyée par GET `/implantations/{id}` en `oppPhoto`, sinon la première photo
   du dossier, sinon cadre vide) dans un grand cadre, nom du projet, adresse,
   date d'édition et statut. Style « éditorial » **choisi par le client** parmi
@@ -2663,12 +2663,12 @@
   l'adresse), rappels, rendez-vous (+ événements Google, puis réécriture des
   « ⏰ rappels » du jour), questionnaires (réponses, liens, file de score),
   conversation portail, immersion, suivi automatique, couleur d'agenda, compte
-  espace candidat et ses tables, `fl_leads`.
-- **Pierres tombales** — sinon un importeur recrée la donnée : `fl_meta_leads`
+  espace candidat et ses tables, `crm_fl_leads`.
+- **Pierres tombales** — sinon un importeur recrée la donnée : `crm_fl_meta_leads`
   passe au statut terminal `efface` (nom/e-mail/téléphone vidés ; le
   rattrapage Meta ne reprend que `recu`/`erreur`) ; les e-mails relevés par
   IMAP (`ext_uid`) sont vidés et masqués mais gardés (la relève de 30 jours
-  les réimporterait) ; `cd_agenda_slots.booked_by` vidé, créneau gardé pris.
+  les réimporterait) ; `crm_cd_agenda_slots.booked_by` vidé, créneau gardé pris.
 - **Une transaction** qui verrouille `state_rev` (`FOR UPDATE`) puis l'avance :
   un onglet resté ouvert reçoit 409 au lieu de ressusciter la fiche
   (`write_state` ré-insère une fiche absente). Le client adopte la révision
@@ -2685,7 +2685,7 @@
   retenu, **un seul geste** fait tout : bouton « ★ Retenir pour <lieu> » sur
   la fiche (barre du bas, à côté de « Arrêter le parcours »), modale
   `RetenirCandidat.tsx`. Rien ne part avant le clic final.
-- **L'emplacement est attribué ET archivé** (`cd_opportunities.assigned_candidate_id`,
+- **L'emplacement est attribué ET archivé** (`crm_cd_opportunities.assigned_candidate_id`,
   `assigned_at`, `archived = 1`) : plus proposé à personne — ni à l'espace
   candidat, ni à la page franchise. Il reste sur la Carte des emplacements et
   dans « Gérer les emplacements » avec le badge « ★ Attribué à … » ; **« Libérer »** le
@@ -2719,7 +2719,7 @@
   ressembler à un drive » ; « pour les plans, rien aux candidats franchisés avant
   leur signature ». Maquette validée (3 écrans). Ne PAS ranger le Google Drive
   du client (fait puis annulé à sa demande, tout remis en place).
-- **Un projet = un emplacement** (`cd_opportunities.id` ; `0` = « Réseau » :
+- **Un projet = un emplacement** (`crm_cd_opportunities.id` ; `0` = « Réseau » :
   modèles, dossier type — toujours « Équipe seulement »). **Six dossiers FIXES**
   (`PROJ_DOSSIERS`) : Business plans · Plans d'implantation 🔒 · Études de marché
   · Devis & factures · Photos · Autres pièces. Écran `Fichiers.tsx` (vue
@@ -2974,6 +2974,37 @@
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`
   (workflow_dispatch sur `main`).
+
+## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
+
+- Client : « grouper toutes les tables qui ne travaillent pas avec l'API
+  atelierby.tfbuddy.com sous un même préfixe » ; choix : « tout sous crm_ ».
+  Les tables de ce dépôt (CRM, espace candidat, page franchise, pwa_rec_own)
+  s'appellent TOUTES `crm_…` : `cd_*` → **`crm_cd_*`** (espace candidat,
+  emplacements : `crm_cd_opportunities`, `crm_cd_candidates`…), `fl_*` →
+  **`crm_fl_*`** (page franchise : `crm_fl_meta_leads`, `crm_fl_leads`…),
+  `meta_connexion` → **`crm_meta_connexion`**. Les `ceo_*` (BO consultant,
+  côté TF Buddy — dont `ceo_scouting_*` et `ceo_app_setting`) NE bougent pas.
+  Une nouvelle table de ce dépôt commence par `crm_`.
+- **`prefixe_crm.php`** (copie IDENTIQUE dans `app/crm/api`, `app/api`,
+  `app/franchise/api`, `app/pwa_rec_own/api` — `tools/check-traduction.sh`),
+  appelé par `db()` (`db.php`, trois copies identiques, et pwa_rec_own) AVANT
+  toute requête : `prefixe_crm_2026_10()` renomme d'un coup (RENAME TABLE,
+  atomique) sous le verrou `GET_LOCK('prefixe_crm_2026_10')` les anciennes
+  tables encore « vraies », puis crée une **VUE à chaque ancien nom**
+  (`cd_candidates` = `SELECT * FROM crm_cd_candidates`, lecture ET écriture :
+  insertion, ON DUPLICATE KEY UPDATE, REPLACE, mise à jour, suppression testés)
+  — Social & Ads lit et écrit toujours `meta_connexion`, le BO consultant lit
+  `crm_settings` (inchangée), un code pas encore déployé continue de marcher.
+  Une ancienne table restée vraie sans sa nouvelle (droits RENAME / ALTER /
+  DROP manquants) = 503 `db_migration_failed` : jamais de tables neuves vides
+  à côté des anciennes. Marque `sys_get_temp_dir()/atelierby-prefixe-crm-2026-10-<base>.ok`
+  (plus aucune requête ensuite) ; bilan dans le réglage `prefixe_crm_2026_10`
+  (date, vues créées, erreurs). Diagnostic des données : état des tables, des
+  vues et du droit CREATE VIEW. Ne pas supprimer les vues : d'autres produits
+  lisent par ces noms.
+- Les fichiers SQL (`app/db/*.sql`, `app/crm/db`, `app/franchise/db`,
+  `app/deploy/atelierby_db.sql`) portent les nouveaux noms (installation neuve).
 
 ## Liens directs : #/page/section/id (oct. 2026)
 

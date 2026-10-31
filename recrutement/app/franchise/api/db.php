@@ -30,5 +30,17 @@ function db(): PDO
         exit;
     }
 
+    // Tables cd_* / fl_* / meta_connexion regroupées sous crm_ (prefixe_crm.php) : fait une fois, avant toute requête.
+    require_once __DIR__ . '/prefixe_crm.php';
+    try {
+        prefixe_crm_2026_10($pdo);
+    } catch (Throwable $e) {
+        error_log('db prefixe: ' . $e->getMessage());
+        http_response_code(503);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'db_migration_failed']);
+        exit;
+    }
+
     return $pdo;
 }

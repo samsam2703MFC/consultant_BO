@@ -3,8 +3,8 @@
  * Franchise Landing — API.
  *   GET  /zones : emplacements disponibles publiés par le CRM (liste déroulante).
  *   POST /lead  : contact form. Creates, in ONE transaction:
- *     1. a raw lead      -> fl_leads
- *     2. a portal account -> cd_candidates (Niveau 1, e-mail + mot de passe)
+ *     1. a raw lead      -> crm_fl_leads
+ *     2. a portal account -> crm_cd_candidates (Niveau 1, e-mail + mot de passe)
  *     3. a CRM candidate  -> crm_candidates (étape « Dossier reçu »)
  *   All three share the e-mail, so the same person flows landing → CRM → portail.
  *   Sans emplacement choisi, la localisation est notée « En attente » côté CRM.
@@ -105,7 +105,7 @@ function fl_lang_ensure(PDO $pdo): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    foreach (['crm_candidates', 'cd_candidates', 'fl_leads'] as $t) {
+    foreach (['crm_candidates', 'crm_cd_candidates', 'crm_fl_leads'] as $t) {
         try {
             if (!$pdo->query("SHOW COLUMNS FROM `$t` LIKE 'lang'")->fetch()) {
                 $pdo->exec("ALTER TABLE `$t` ADD COLUMN lang CHAR(2) NOT NULL DEFAULT 'fr'");
@@ -297,7 +297,7 @@ function fl_compte_creer(PDO $pdo, string $first, string $last, string $email, s
 {
     $password = gen_password();
     $pdo->prepare(
-        'INSERT INTO cd_candidates
+        'INSERT INTO crm_cd_candidates
            (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
          VALUES (?,?,?,?,?,1,2,20,CURDATE(),?)'
     )->execute([$first, $last, $email, password_hash($password, PASSWORD_BCRYPT), $zone, 'Pierre Boseret']);
@@ -364,7 +364,7 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
     $cree = false;
     if ($stage0 && preg_match('/\{(acces_portail|mdp)\}/', $stage0['body'])) {
         try {
-            $st = $pdo->prepare('SELECT 1 FROM cd_candidates WHERE email = ? LIMIT 1');
+            $st = $pdo->prepare('SELECT 1 FROM crm_cd_candidates WHERE email = ? LIMIT 1');
             $st->execute([$email]);
             if (!$st->fetchColumn()) {
                 $v['accountCreated'] = true;
@@ -388,7 +388,7 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
         'par' => $par !== '' ? $par : 'CRM',
     ]);
     if (!$ok && $cree) {
-        try { $pdo->prepare('DELETE FROM cd_candidates WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* compte gardé */ }
+        try { $pdo->prepare('DELETE FROM crm_cd_candidates WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* compte gardé */ }
     }
     $sms = $ok && $smsMoi !== null ? sms_premier_envoyer($pdo, $f, $smsMoi, $par !== '' ? $par : 'CRM') : null;
     return $res + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'lang' => $lang,
@@ -771,7 +771,7 @@ function out($d, int $c = 200): void { http_response_code($c); echo json_encode(
 
 /**
  * Opportunités disponibles cochées « proposé sur la page franchise » dans le CRM.
- * Source : cd_opportunities, la table qui liste déjà les emplacements et leur statut.
+ * Source : crm_cd_opportunities, la table qui liste déjà les emplacements et leur statut.
  * Retourne [] si la colonne n'existe pas encore — la landing garde sa liste de secours.
  */
 /**
@@ -788,7 +788,7 @@ function fl_geo_ensure(PDO $pdo): void
     if ($fait) return;
     $fait = true;
     try {
-        $pdo->exec('CREATE TABLE IF NOT EXISTS fl_geo_cache (
+        $pdo->exec('CREATE TABLE IF NOT EXISTS crm_fl_geo_cache (
             id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             query      VARCHAR(190) NOT NULL,
             lat        DECIMAL(9,6) NULL,
@@ -844,7 +844,7 @@ function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
     fl_geo_ensure($pdo);
     $aRetenter = false;
     try {
-        $st = $pdo->prepare('SELECT lat, lng, ok, created_at FROM fl_geo_cache WHERE query = ?');
+        $st = $pdo->prepare('SELECT lat, lng, ok, created_at FROM crm_fl_geo_cache WHERE query = ?');
         $st->execute([$q]);
         if ($r = $st->fetch()) {
             if ((int) $r['ok'] === 1 && $r['lat'] !== null) return ['lat' => (float) $r['lat'], 'lng' => (float) $r['lng']];
@@ -870,10 +870,10 @@ function fl_geo_lookup(PDO $pdo, string $q, int &$budget): ?array
     } catch (Throwable $e) { /* réseau : on mémorise l'échec */ }
     try {
         if ($aRetenter) {
-            $pdo->prepare('UPDATE fl_geo_cache SET lat = ?, lng = ?, ok = ?, created_at = NOW() WHERE query = ?')
+            $pdo->prepare('UPDATE crm_fl_geo_cache SET lat = ?, lng = ?, ok = ?, created_at = NOW() WHERE query = ?')
                 ->execute([$lat, $lng, $ok, $q]);
         } else {
-            $pdo->prepare('INSERT IGNORE INTO fl_geo_cache (query, lat, lng, ok) VALUES (?,?,?,?)')->execute([$q, $lat, $lng, $ok]);
+            $pdo->prepare('INSERT IGNORE INTO crm_fl_geo_cache (query, lat, lng, ok) VALUES (?,?,?,?)')->execute([$q, $lat, $lng, $ok]);
         }
     } catch (Throwable $e) { /* cache best-effort */ }
     return $ok ? ['lat' => $lat, 'lng' => $lng] : null;
@@ -1016,7 +1016,7 @@ function landing_implantations(PDO $pdo, int &$budget): array
 }
 
 /**
- * Libellé « Ville — lieu » d'un emplacement (cd_opportunities) : celui de la
+ * Libellé « Ville — lieu » d'un emplacement (crm_cd_opportunities) : celui de la
  * liste publiée ET celui que reçoit la fiche (crm_candidates.zone). Une seule
  * fabrique — un lead de campagne et un lead de la page doivent porter le
  * même libellé pour le même endroit.
@@ -1031,12 +1031,12 @@ function fl_opp_nom(array $o): string
  * liste déroulante du formulaire.
  *
  * Deux sources, comme la carte : les opportunités publiées depuis l'écran
- * « Emplacements » (cd_opportunities) et les implantations en prospection
+ * « Emplacements » (crm_cd_opportunities) et les implantations en prospection
  * (crm_loc, statut `prospect`). La liste ne lisait que la première — la carte
  * montrait donc des punaises bordeaux qu'on ne retrouvait ni dans la liste ni
  * dans le menu déroulant, et le visiteur ne pouvait pas les demander.
  *
- * $avecOpp : ajoute `oppId` (cd_opportunities.id de l'emplacement, null s'il
+ * $avecOpp : ajoute `oppId` (crm_cd_opportunities.id de l'emplacement, null s'il
  * n'y en a pas) — usage interne, pour rattacher une fiche par identifiant
  * (crm_candidates.opp_id). GET /zones, public, ne l'expose pas.
  */
@@ -1047,7 +1047,7 @@ function landing_zones(PDO $pdo, bool $avecOpp = false): array
     $vusNom = [];
     try {
         $rows = $pdo->query(
-            "SELECT * FROM cd_opportunities
+            "SELECT * FROM crm_cd_opportunities
               WHERE kind = 'avail' AND on_landing = 1 AND archived = 0 ORDER BY position"
         )->fetchAll();
         foreach ($rows as $o) {
@@ -1096,7 +1096,7 @@ function landing_zones(PDO $pdo, bool $avecOpp = false): array
 }
 
 /**
- * Diapositives du carrousel « En images » (fl_photos, gérées depuis le CRM).
+ * Diapositives du carrousel « En images » (crm_fl_photos, gérées depuis le CRM).
  * Retourne [] si la table n'existe pas encore — la landing garde sa liste de secours.
  */
 /** La table du carrousel existe-t-elle (migration importée) ? */
@@ -1115,7 +1115,7 @@ function landing_photos(PDO $pdo): array
     try {
         $rows = $pdo->query(
             'SELECT src, tint, img_w, title_fr, sub_fr, title_nl, sub_nl
-               FROM fl_photos WHERE active = 1 ORDER BY position, id'
+               FROM crm_fl_photos WHERE active = 1 ORDER BY position, id'
         )->fetchAll();
     } catch (Throwable $e) {
         return [];
@@ -1128,7 +1128,7 @@ function landing_photos(PDO $pdo): array
 }
 
 /**
- * Vidéos du carrousel « En vidéo » (fl_videos, gérées depuis le CRM, 5 max).
+ * Vidéos du carrousel « En vidéo » (crm_fl_videos, gérées depuis le CRM, 5 max).
  * Retourne [] si la table n'existe pas encore — la landing garde sa liste de secours.
  */
 function landing_videos(PDO $pdo): array
@@ -1137,7 +1137,7 @@ function landing_videos(PDO $pdo): array
         // SELECT * : la colonne « portrait » peut manquer tant que la
         // migration landing-videos-portrait.sql n'est pas importée.
         $rows = $pdo->query(
-            'SELECT * FROM fl_videos WHERE active = 1 ORDER BY position, id LIMIT 5'
+            'SELECT * FROM crm_fl_videos WHERE active = 1 ORDER BY position, id LIMIT 5'
         )->fetchAll();
     } catch (Throwable $e) {
         return [];
@@ -1208,13 +1208,13 @@ function landing_map_diag(PDO $pdo): array
 
     try {
         $d['cache_geo'] = [
-            'total' => (int) $pdo->query('SELECT COUNT(*) FROM fl_geo_cache')->fetchColumn(),
-            'resolus' => (int) $pdo->query('SELECT COUNT(*) FROM fl_geo_cache WHERE ok = 1')->fetchColumn(),
+            'total' => (int) $pdo->query('SELECT COUNT(*) FROM crm_fl_geo_cache')->fetchColumn(),
+            'resolus' => (int) $pdo->query('SELECT COUNT(*) FROM crm_fl_geo_cache WHERE ok = 1')->fetchColumn(),
         ];
     } catch (Throwable $e) { $d['cache_geo'] = 'cache absent'; }
 
     try {
-        $d['emplacements_publies'] = (int) $pdo->query('SELECT COUNT(*) FROM cd_opportunities WHERE on_landing = 1 AND archived = 0')->fetchColumn();
+        $d['emplacements_publies'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_cd_opportunities WHERE on_landing = 1 AND archived = 0')->fetchColumn();
     } catch (Throwable $e) { $d['emplacements_publies'] = 'colonne absente'; }
     return $d;
 }
@@ -1226,7 +1226,7 @@ if ($method === 'GET' && $path === '/map') {
     try {
         $rows = db()->query(
             "SELECT id, city, spot, surface, completion, kind, lat, lng
-               FROM cd_opportunities
+               FROM crm_cd_opportunities
               WHERE on_landing = 1 AND archived = 0
                 AND lat IS NOT NULL AND lng IS NOT NULL
               ORDER BY city, position"
@@ -1287,12 +1287,12 @@ if ($method === 'GET' && $path === '/photos') {
     // le site garde alors ses visuels de secours au lieu d'une section vide.
     $lg = fl_req_lang();
     $photos = array_map(fn ($ph) => fl_fill_lang($ph, [['fr', 'nl', 'en'], ['sfr', 'snl', 'sen']], $lg), landing_photos(db()));
-    out(['photos' => $photos, 'ready' => landing_table_ready('fl_photos')]);
+    out(['photos' => $photos, 'ready' => landing_table_ready('crm_fl_photos')]);
 }
 if ($method === 'GET' && $path === '/videos') {
     $lg = fl_req_lang();
     $videos = array_map(fn ($v) => fl_fill_lang($v, [['fr', 'nl', 'en'], ['sfr', 'snl', 'sen']], $lg), landing_videos(db()));
-    out(['videos' => $videos, 'ready' => landing_table_ready('fl_videos')]);
+    out(['videos' => $videos, 'ready' => landing_table_ready('crm_fl_videos')]);
 }
 if ($method === 'GET' && $path === '/content') {
     // offre / chiffres clés / équipe édités dans le CRM (crm_settings, JSON) ;
@@ -1344,7 +1344,7 @@ if ($method === 'GET' && $path === '/content') {
  * Garde-fous :
  *  · signature X-Hub-Signature-256 vérifiée avec le secret de l'application
  *    — un POST qui ne vient pas de Meta est refusé ;
- *  · un lead n'est créé qu'UNE fois (fl_meta_leads, clé = id du lead), même
+ *  · un lead n'est créé qu'UNE fois (crm_fl_meta_leads, clé = id du lead), même
  *    si Meta renvoie le webhook ou si le rattrapage le revoit ;
  *  · rattrapage (POST /meta/sync, jeton du cron du CRM) : relit les leads des
  *    derniers jours, au cas où un webhook se serait perdu ;
@@ -1391,14 +1391,14 @@ function fl_setting_put(PDO $pdo, string $k, string $v): void
 }
 
 /* ---- Connexion Meta partagée avec Social & Ads ----
- * La table `meta_connexion` (créée et tenue par le CRM, voir
+ * La table `crm_meta_connexion` (créée et tenue par le CRM, voir
  * meta_connexion_schema) est le point de rencontre : Social & Ads y inscrit
  * l'adresse de son webhook (`relais_social`), l'API franchise y note le
  * résultat du dernier relais (`relais_dernier`, affiché dans le CRM). */
 function fl_meta_connexion(PDO $pdo, string $cle): string
 {
     try {
-        $st = $pdo->prepare('SELECT valeur FROM meta_connexion WHERE cle = ?');
+        $st = $pdo->prepare('SELECT valeur FROM crm_meta_connexion WHERE cle = ?');
         $st->execute([$cle]);
         return trim((string) ($st->fetchColumn() ?: ''));
     } catch (Throwable $e) { return ''; }
@@ -1453,7 +1453,7 @@ function fl_meta_relayer(PDO $pdo, string $brut, string $sig): void
         : ($code === 401 || $code === 403 ? 'signature refusée — la clé secrète gardée par Social & Ads diffère de celle du CRM' : "HTTP $code " . trim($rep)));
     if (!$ok) error_log("meta relais social ($url): $erreur");
     try {
-        $pdo->prepare("INSERT INTO meta_connexion (cle, valeur, secret, source, maj_le) VALUES ('relais_dernier', ?, 0, 'franchise', NOW())
+        $pdo->prepare("INSERT INTO crm_meta_connexion (cle, valeur, secret, source, maj_le) VALUES ('relais_dernier', ?, 0, 'franchise', NOW())
             ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), source = VALUES(source), maj_le = VALUES(maj_le)")
             ->execute([(string) json_encode(['at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'code' => $code, 'erreur' => $erreur], JSON_UNESCAPED_UNICODE)]);
     } catch (Throwable $e) { /* le journal du serveur garde la trace */ }
@@ -1478,7 +1478,7 @@ function fl_meta_ensure(PDO $pdo): void
     if ($fait) return;
     $fait = true;
     try {
-        $pdo->exec('CREATE TABLE IF NOT EXISTS fl_meta_leads (
+        $pdo->exec('CREATE TABLE IF NOT EXISTS crm_fl_meta_leads (
             leadgen_id    VARCHAR(40)  NOT NULL PRIMARY KEY,
             status        VARCHAR(20)  NOT NULL DEFAULT \'recu\',
             via           VARCHAR(10)  NOT NULL DEFAULT \'webhook\',
@@ -1497,7 +1497,7 @@ function fl_meta_ensure(PDO $pdo): void
             processed_at  DATETIME     NULL,
             INDEX idx_fl_meta_received (received_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    } catch (Throwable $e) { error_log('fl_meta_leads: ' . $e->getMessage()); }
+    } catch (Throwable $e) { error_log('crm_fl_meta_leads: ' . $e->getMessage()); }
     // Colonnes venues après la première mise en service :
     //  · phone : un lead SANS e-mail ne devient pas une fiche ; son téléphone
     //    est alors la seule façon de le rappeler — il doit se lire au journal ;
@@ -1516,10 +1516,10 @@ function fl_meta_ensure(PDO $pdo): void
     //    Vidé dès qu'il est traité.
     foreach (['phone' => 'VARCHAR(40) NULL', 'locked_at' => 'DATETIME NULL', 'reponses' => 'MEDIUMTEXT NULL', 'lecteur_v' => 'TINYINT UNSIGNED NULL', 'brut' => 'MEDIUMTEXT NULL'] as $col => $def) {
         try {
-            if (!$pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE '$col'")->fetch()) {
-                $pdo->exec("ALTER TABLE fl_meta_leads ADD COLUMN $col $def");
+            if (!$pdo->query("SHOW COLUMNS FROM crm_fl_meta_leads LIKE '$col'")->fetch()) {
+                $pdo->exec("ALTER TABLE crm_fl_meta_leads ADD COLUMN $col $def");
             }
-        } catch (Throwable $e) { error_log("fl_meta_leads.$col: " . $e->getMessage()); }
+        } catch (Throwable $e) { error_log("crm_fl_meta_leads.$col: " . $e->getMessage()); }
     }
     // Reprise unique : la source d'une fiche Meta valait « Facebook — <nom du
     // formulaire> ». L'Analyse groupe la provenance par libellé EXACT : chaque
@@ -1602,7 +1602,7 @@ function fl_meta_campagne_lieux(PDO $pdo, ?int $campId): array
         try {
             $st = $pdo->prepare("SELECT o.id, o.city, o.spot, o.archived$attrib
                                    FROM crm_campaign_emplacements ce
-                                   JOIN cd_opportunities o ON o.id = ce.emplacement_id
+                                   JOIN crm_cd_opportunities o ON o.id = ce.emplacement_id
                                   WHERE ce.campaign_id = ?
                                   ORDER BY o.position, o.id");
             $st->execute([$campId]);
@@ -1739,7 +1739,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     $leadId = preg_replace('/[^0-9]/', '', $leadId);
     if ($leadId === '') return 'erreur';
     try {
-        $pdo->prepare('INSERT IGNORE INTO fl_meta_leads (leadgen_id, status, via) VALUES (?, \'recu\', ?)')->execute([$leadId, $via]);
+        $pdo->prepare('INSERT IGNORE INTO crm_fl_meta_leads (leadgen_id, status, via) VALUES (?, \'recu\', ?)')->execute([$leadId, $via]);
         // Verrou : seul l'appel qui fait passer le lead à « en cours » le traite
         // (Meta peut envoyer deux fois le même webhook, à quelques ms d'écart).
         // locked_at = NOW() change TOUJOURS la ligne, donc rowCount dit vrai
@@ -1748,7 +1748,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
         // interrompu se compte depuis la prise du verrou, pas depuis la
         // réception — sinon un lead reçu il y a trois jours était « périmé »
         // dès sa prise par le rattrapage. « sans_email » n'est jamais repris.
-        $st = $pdo->prepare('UPDATE fl_meta_leads SET status = \'encours\', via = ?, locked_at = NOW()
+        $st = $pdo->prepare('UPDATE crm_fl_meta_leads SET status = \'encours\', via = ?, locked_at = NOW()
                               WHERE leadgen_id = ?
                                 AND (status IN (\'recu\', \'erreur\')
                                      OR (status = \'encours\' AND COALESCE(locked_at, received_at) < NOW() - INTERVAL 10 MINUTE))');
@@ -1760,7 +1760,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
         $cols = ['status' => $status, 'processed_at' => date('Y-m-d H:i:s')] + $f;
         $ecrire = function (array $cols) use ($pdo, $leadId): void {
             $set = implode(', ', array_map(fn ($k) => "$k = ?", array_keys($cols)));
-            $pdo->prepare("UPDATE fl_meta_leads SET $set WHERE leadgen_id = ?")->execute([...array_values($cols), $leadId]);
+            $pdo->prepare("UPDATE crm_fl_meta_leads SET $set WHERE leadgen_id = ?")->execute([...array_values($cols), $leadId]);
         };
         try { $ecrire($cols); }
         catch (Throwable $e) {
@@ -1828,7 +1828,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     $avisFormulaire = '';
     if (is_numeric($reglage['oppId'] ?? null) && (int) $reglage['oppId'] > 0) {
         try {
-            $st = $pdo->prepare('SELECT id, city, spot, archived FROM cd_opportunities WHERE id = ?');
+            $st = $pdo->prepare('SELECT id, city, spot, archived FROM crm_cd_opportunities WHERE id = ?');
             $st->execute([(int) $reglage['oppId']]);
             $o = $st->fetch();
             $nomLieu = $o ? fl_opp_nom($o) : '';
@@ -1913,7 +1913,7 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
     if (!$valide) {
         $premier = true;
         try {
-            $st = $pdo->prepare("SELECT COUNT(*) FROM fl_meta_leads WHERE form_id = ? AND status = 'attente' AND leadgen_id <> ?");
+            $st = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE form_id = ? AND status = 'attente' AND leadgen_id <> ?");
             $st->execute([$formId, $leadId]);
             $premier = (int) $st->fetchColumn() === 0;
         } catch (Throwable $e) { /* compté comme premier : au pire une alerte de plus */ }
@@ -2190,7 +2190,7 @@ function fl_meta_a_relire(PDO $pdo): string
 {
     $base = "(reponses IS NULL AND status IN ('sans_email', 'ok', 'existant'))";
     try {
-        if ($pdo->query("SHOW COLUMNS FROM fl_meta_leads LIKE 'lecteur_v'")->fetch()) {
+        if ($pdo->query("SHOW COLUMNS FROM crm_fl_meta_leads LIKE 'lecteur_v'")->fetch()) {
             return "($base OR (status = 'sans_email' AND COALESCE(lecteur_v, 0) < " . (int) META_LECTEUR_V . '))';
         }
     } catch (Throwable $e) { /* colonne absente */ }
@@ -2205,7 +2205,7 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
     if ($jeton === '') return ['ok' => false, 'error' => 'Jeton de la Page absent (CRM → Paramètres → Intégrations → Facebook).'] + $bilan;
     $ou = fl_meta_a_relire($pdo);
     try {
-        $ids = $pdo->query("SELECT leadgen_id, status FROM fl_meta_leads WHERE $ou ORDER BY COALESCE(created_time, received_at) DESC LIMIT " . max(1, min(100, $max)))->fetchAll();
+        $ids = $pdo->query("SELECT leadgen_id, status FROM crm_fl_meta_leads WHERE $ou ORDER BY COALESCE(created_time, received_at) DESC LIMIT " . max(1, min(100, $max)))->fetchAll();
     } catch (Throwable $e) { return ['ok' => false, 'error' => 'Journal illisible : ' . $e->getMessage()] + $bilan; }
     foreach ($ids as $row) {
         $id = (string) $row['leadgen_id'];
@@ -2216,9 +2216,9 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
             // chaque passage le relirait sans fin) ; l'erreur est dite.
             $bilan['illisibles']++;
             if ($bilan['error'] === null) $bilan['error'] = mb_substr((string) $r['error'], 0, 300);
-            try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = COALESCE(reponses, '[]'), lecteur_v = ? WHERE leadgen_id = ?")->execute([META_LECTEUR_V, $id]); }
+            try { $pdo->prepare("UPDATE crm_fl_meta_leads SET reponses = COALESCE(reponses, '[]'), lecteur_v = ? WHERE leadgen_id = ?")->execute([META_LECTEUR_V, $id]); }
             catch (Throwable $e) {
-                try { $pdo->prepare("UPDATE fl_meta_leads SET reponses = COALESCE(reponses, '[]') WHERE leadgen_id = ?")->execute([$id]); } catch (Throwable $e2) { /* compté */ }
+                try { $pdo->prepare("UPDATE crm_fl_meta_leads SET reponses = COALESCE(reponses, '[]') WHERE leadgen_id = ?")->execute([$id]); } catch (Throwable $e2) { /* compté */ }
             }
             continue;
         }
@@ -2228,7 +2228,7 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
         if ($row['status'] === 'sans_email' && $co['email'] !== '') {
             // L'adresse était là, sous une question à lui : le lead repasse
             // par le chemin commun (le verrou ne prend que « recu »/« erreur »).
-            try { $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'sans_email'")->execute([$id]); }
+            try { $pdo->prepare("UPDATE crm_fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'sans_email'")->execute([$id]); }
             catch (Throwable $e) { $bilan['illisibles']++; continue; }
             $res = fl_meta_traiter($pdo, $id, 'relecture', $silencieux);
             $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail', 'attente' => 'enAttente'][$res] ?? 'illisibles']++;
@@ -2243,16 +2243,16 @@ function fl_meta_relire(PDO $pdo, bool $silencieux = true, int $max = 40): array
         try {
             $tel = $co['phone'] !== '' ? mb_substr($co['phone'], 0, 40) : null;
             try {
-                $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?), lecteur_v = ?, error = COALESCE(?, error) WHERE leadgen_id = ?')
+                $pdo->prepare('UPDATE crm_fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?), lecteur_v = ?, error = COALESCE(?, error) WHERE leadgen_id = ?')
                     ->execute([$reponses, $tel, META_LECTEUR_V, $raison, $id]);
             } catch (Throwable $e) {
-                $pdo->prepare('UPDATE fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE leadgen_id = ?')->execute([$reponses, $tel, $id]);
+                $pdo->prepare('UPDATE crm_fl_meta_leads SET reponses = ?, phone = COALESCE(NULLIF(phone, \'\'), ?) WHERE leadgen_id = ?')->execute([$reponses, $tel, $id]);
             }
             $bilan['reponses']++;
             if ($row['status'] === 'sans_email') $bilan['sansEmail']++;
         } catch (Throwable $e) { $bilan['illisibles']++; }
     }
-    try { $bilan['restants'] = (int) $pdo->query("SELECT COUNT(*) FROM fl_meta_leads WHERE $ou")->fetchColumn(); } catch (Throwable $e) { /* 0 */ }
+    try { $bilan['restants'] = (int) $pdo->query("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE $ou")->fetchColumn(); } catch (Throwable $e) { /* 0 */ }
     return $bilan;
 }
 
@@ -2333,7 +2333,7 @@ function fl_meta_attente(PDO $pdo, int $joursAccuse = 0, int $max = 40): array
     if (!$valides) return $bilan;
     $in = implode(',', array_fill(0, count($valides), '?'));
     try {
-        $st = $pdo->prepare("SELECT leadgen_id, brut, COALESCE(created_time, received_at) AS quand FROM fl_meta_leads
+        $st = $pdo->prepare("SELECT leadgen_id, brut, COALESCE(created_time, received_at) AS quand FROM crm_fl_meta_leads
                               WHERE status = 'attente' AND form_id IN ($in) ORDER BY COALESCE(created_time, received_at) ASC LIMIT " . max(1, min(100, $max)));
         $st->execute($valides);
         $rows = $st->fetchAll();
@@ -2343,7 +2343,7 @@ function fl_meta_attente(PDO $pdo, int $joursAccuse = 0, int $max = 40): array
         $id = (string) $row['leadgen_id'];
         // Repris une seule fois : le verrou de fl_meta_traiter ne prend que « recu »/« erreur ».
         try {
-            $up = $pdo->prepare("UPDATE fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'attente'");
+            $up = $pdo->prepare("UPDATE crm_fl_meta_leads SET status = 'recu', error = NULL WHERE leadgen_id = ? AND status = 'attente'");
             $up->execute([$id]);
             if ($up->rowCount() === 0) continue;
         } catch (Throwable $e) { $bilan['erreurs']++; continue; }
@@ -2355,18 +2355,18 @@ function fl_meta_attente(PDO $pdo, int $joursAccuse = 0, int $max = 40): array
         $bilan[['ok' => 'crees', 'existant' => 'existants', 'sans_email' => 'sansEmail'][$res] ?? 'erreurs']++;
         if ($res === 'erreur' && $bilan['error'] === null) {
             try {
-                $e = $pdo->prepare('SELECT error FROM fl_meta_leads WHERE leadgen_id = ?');
+                $e = $pdo->prepare('SELECT error FROM crm_fl_meta_leads WHERE leadgen_id = ?');
                 $e->execute([$id]);
                 $bilan['error'] = mb_substr((string) $e->fetchColumn(), 0, 300);
             } catch (Throwable $e2) { /* compté */ }
         }
         // Traité : le lead brut n'a plus de raison d'être gardé.
         if ($res !== 'attente') {
-            try { $pdo->prepare("UPDATE fl_meta_leads SET brut = NULL WHERE leadgen_id = ? AND status <> 'attente'")->execute([$id]); } catch (Throwable $e) { /* colonne absente */ }
+            try { $pdo->prepare("UPDATE crm_fl_meta_leads SET brut = NULL WHERE leadgen_id = ? AND status <> 'attente'")->execute([$id]); } catch (Throwable $e) { /* colonne absente */ }
         }
     }
     try {
-        $st = $pdo->prepare("SELECT COUNT(*) FROM fl_meta_leads WHERE status = 'attente' AND form_id IN ($in)");
+        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE status = 'attente' AND form_id IN ($in)");
         $st->execute($valides);
         $bilan['restants'] = (int) $st->fetchColumn();
     } catch (Throwable $e) { /* 0 */ }
@@ -2601,8 +2601,8 @@ out([
  * Enregistre une candidature — LE chemin de toute arrivée de lead : la page
  * franchise (POST /lead) comme les formulaires Facebook / Instagram
  * (POST /meta/leads). Crée, dans UNE transaction :
- *   1. le lead brut          -> fl_leads
- *   2. le compte portail     -> cd_candidates (idempotent sur l'e-mail)
+ *   1. le lead brut          -> crm_fl_leads
+ *   2. le compte portail     -> crm_cd_candidates (idempotent sur l'e-mail)
  *   3. la fiche CRM          -> crm_candidates, étape 0 (sauf si déjà suivie),
  *      complète : colonnes de la source, note, langue
  * puis, pour un dossier déjà suivi, pose la note et la date d'activité, et
@@ -2610,7 +2610,7 @@ out([
  * transaction : un incident d'envoi ne fait jamais perdre une candidature.
  *
  * $l : first, last, email, phone, message, zone (choix), zoneWish, lang,
- *      langExplicit, source (fl_leads.source) ; facultatifs : note (posée sur
+ *      langExplicit, source (crm_fl_leads.source) ; facultatifs : note (posée sur
  *      la fiche, nouvelle ou non), noteNouvelle (remplace `note` sur une fiche
  *      NOUVELLE : elle seule dit comment le lead a été routé), auteur (de la
  *      note), crm (colonnes de la
@@ -2660,7 +2660,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     $forcee = is_array($l['zoneForcee'] ?? null) ? $l['zoneForcee'] : [];
     if ((int) ($forcee['oppId'] ?? 0) > 0) {
         try {
-            $st = $pdo->prepare('SELECT id, city, spot FROM cd_opportunities WHERE id = ? AND archived = 0');
+            $st = $pdo->prepare('SELECT id, city, spot FROM crm_cd_opportunities WHERE id = ? AND archived = 0');
             $st->execute([(int) $forcee['oppId']]);
             $o = $st->fetch();
             $nom = $o ? (fl_opp_nom($o) ?: trim((string) ($forcee['name'] ?? ''))) : '';
@@ -2680,11 +2680,11 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     $pdo->beginTransaction();
     try {
         // 1. raw lead
-        $pdo->prepare('INSERT INTO fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, NOW()))')
+        $pdo->prepare('INSERT INTO crm_fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, NOW()))')
             ->execute([$first, $last, $email, $phone, $message, $zone, $zoneWish !== '' ? $zoneWish : null, (string) ($l['source'] ?? 'franchise-landing'), $arrivee]);
 
         // 2. portal account (idempotent on e-mail)
-        $st = $pdo->prepare('SELECT id FROM cd_candidates WHERE email = ?');
+        $st = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE email = ?');
         $st->execute([$email]);
         $existing = $st->fetchColumn();
         $account = ['email' => $email, 'created' => false, 'password' => null];
@@ -2765,7 +2765,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     // perdre une candidature. Une fiche qui existait déjà ne change de langue que
     // sur un choix explicite — sinon une simple détection du navigateur, ou la
     // langue d'une campagne Meta, écraserait un réglage fait par l'équipe.
-    try { $pdo->prepare('UPDATE fl_leads SET lang = ? WHERE email = ? ORDER BY id DESC LIMIT 1')->execute([$lang, $email]); }
+    try { $pdo->prepare('UPDATE crm_fl_leads SET lang = ? WHERE email = ? ORDER BY id DESC LIMIT 1')->execute([$lang, $email]); }
     catch (Throwable $e) { /* colonne absente : la demande reste enregistrée */ }
 
     $suivi = null;
@@ -2836,7 +2836,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     // compte ouvert pour un dossier suivi suit ce dossier), sinon celle de la
     // demande.
     if ($account['created'] || $langExplicit) {
-        try { $pdo->prepare('UPDATE cd_candidates SET lang = ? WHERE email = ?')->execute([$suivi['lang'] ?? $lang, $email]); }
+        try { $pdo->prepare('UPDATE crm_cd_candidates SET lang = ? WHERE email = ?')->execute([$suivi['lang'] ?? $lang, $email]); }
         catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
     }
 
@@ -2863,12 +2863,12 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     // Le mot de passe n'existant nulle part ailleurs que dans cet e-mail, un envoi
     // qui échoue laisserait un espace candidat auquel personne ne peut se connecter.
     // Dans ce cas on retire le compte tout juste créé : la candidature reste
-    // enregistrée (fl_leads + fiche CRM) et l'équipe voit l'échec dans la
+    // enregistrée (crm_fl_leads + fiche CRM) et l'équipe voit l'échec dans la
     // Messagerie. Le compte sera recréé au prochain envoi réussi.
     $status = $account['created'] ? 'created' : 'existing';
     if ($account['created'] && !$mails['candidate']) {
         try {
-            $pdo->prepare('DELETE FROM cd_candidates WHERE email = ?')->execute([$email]);
+            $pdo->prepare('DELETE FROM crm_cd_candidates WHERE email = ?')->execute([$email]);
             $status = 'pending';
         } catch (Throwable $e) { /* on garde le compte plutôt que de perdre la trace */ }
     }

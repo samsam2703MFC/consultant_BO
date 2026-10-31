@@ -7,7 +7,7 @@
 -- L'API applique ce schéma toute seule au premier appel (ensure_crm_loc_schema) :
 -- création des tables, seed des défauts réseau (food cost 37 %, crédit 4,9 % / 84 mois,
 -- plafond d'endettement 8 %…), des 13 postes, des 12 ouvrages au m² et des 10 corps
--- de métier, puis création d'une fiche par emplacement actif (cd_opportunities).
+-- de métier, puis création d'une fiche par emplacement actif (crm_cd_opportunities).
 -- Ce fichier documente le schéma ; le détail des colonnes, formules et règles
 -- d'héritage vit dans la livraison « livraison-implantations.zip »
 -- (documentation-implantations.txt, §2 à §11).

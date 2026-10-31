@@ -126,6 +126,14 @@ jobs:
           BASE=/var/www
           DEST="$SSH_USER@$SSH_HOST:$BASE"
 
+          # Tables cd_* / fl_* / meta_connexion regroupées sous crm_ (prefixe_crm.php,
+          # à la première requête) : sauvegardées AVANT, une seule fois (le script
+          # ne fait rien une fois le renommage fait). Échec = la mise en ligne s'arrête.
+          if [ -z "$DRY" ]; then
+            echo "== Sauvegarde avant regroupement des tables sous crm_ =="
+            $SSH "$SSH_USER@$SSH_HOST" 'php -f /dev/stdin' < tools/sauvegarde-avant-prefixe.php
+          fi
+
           # SPA bundles (generated) → prune stale assets, but never the api/ dir
           # or uploads/ (user-uploaded photos live in crm/public/uploads).
           spa() { rsync -az --delete --exclude 'api/' --exclude 'uploads/' $DRY -e "$SSH" "$1" "$DEST/$2"; }

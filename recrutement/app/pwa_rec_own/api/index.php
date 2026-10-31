@@ -68,6 +68,9 @@ function db(): PDO
             $c['pass'],
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
         );
+        // Tables cd_* / fl_* regroupées sous crm_ (prefixe_crm.php, la même copie que les autres API).
+        require_once __DIR__ . '/prefixe_crm.php';
+        prefixe_crm_2026_10($pdo);
     }
     return $pdo;
 }
@@ -129,13 +132,13 @@ function bilan_mois(PDO $pdo, string $m): array
 {
     $leads = ['count' => 0, 'byZone' => [], 'last' => []];
     try {
-        $st = $pdo->prepare("SELECT COUNT(*) FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
+        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
         $st->execute([$m]);
         $leads['count'] = (int) $st->fetchColumn();
-        $st = $pdo->prepare("SELECT zone, COUNT(*) n FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY zone ORDER BY n DESC");
+        $st = $pdo->prepare("SELECT zone, COUNT(*) n FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY zone ORDER BY n DESC");
         $st->execute([$m]);
         foreach ($st->fetchAll() as $r) $leads['byZone'][] = ['label' => (string) $r['zone'], 'count' => (int) $r['n']];
-        $st = $pdo->prepare("SELECT first_name, last_name, zone, created_at FROM fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? ORDER BY created_at DESC, id DESC LIMIT 8");
+        $st = $pdo->prepare("SELECT first_name, last_name, zone, created_at FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? ORDER BY created_at DESC, id DESC LIMIT 8");
         $st->execute([$m]);
         $leads['last'] = array_map(
             fn ($r) => ['name' => trim($r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.'), 'zone' => $r['zone'], 'at' => $r['created_at']],
@@ -348,15 +351,15 @@ try {
         arsort($byZone);
         arsort($byReason);
 
-        // Demandes du formulaire franchise (fl_leads).
+        // Demandes du formulaire franchise (crm_fl_leads).
         $leads = ['d7' => 0, 'd30' => 0, 'total' => 0, 'last' => []];
         try {
-            $leads['d7'] = (int) $pdo->query('SELECT COUNT(*) FROM fl_leads WHERE created_at >= NOW() - INTERVAL 7 DAY')->fetchColumn();
-            $leads['d30'] = (int) $pdo->query('SELECT COUNT(*) FROM fl_leads WHERE created_at >= NOW() - INTERVAL 30 DAY')->fetchColumn();
-            $leads['total'] = (int) $pdo->query('SELECT COUNT(*) FROM fl_leads')->fetchColumn();
+            $leads['d7'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_fl_leads WHERE created_at >= NOW() - INTERVAL 7 DAY')->fetchColumn();
+            $leads['d30'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_fl_leads WHERE created_at >= NOW() - INTERVAL 30 DAY')->fetchColumn();
+            $leads['total'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_fl_leads')->fetchColumn();
             $leads['last'] = array_map(
                 fn ($r) => ['name' => trim($r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.'), 'zone' => $r['zone'], 'at' => $r['created_at']],
-                $pdo->query('SELECT first_name, last_name, zone, created_at FROM fl_leads ORDER BY created_at DESC, id DESC LIMIT 5')->fetchAll()
+                $pdo->query('SELECT first_name, last_name, zone, created_at FROM crm_fl_leads ORDER BY created_at DESC, id DESC LIMIT 5')->fetchAll()
             );
         } catch (Throwable $e) {
             // table absente : le bloc « demandes » restera à zéro
@@ -365,8 +368,8 @@ try {
         // Espace candidat : comptes ouverts + badges gagnés.
         $portal = ['accounts' => 0, 'badges' => 0];
         try {
-            $portal['accounts'] = (int) $pdo->query('SELECT COUNT(*) FROM cd_candidates')->fetchColumn();
-            $portal['badges'] = (int) $pdo->query('SELECT COUNT(*) FROM cd_candidate_badges')->fetchColumn();
+            $portal['accounts'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_cd_candidates')->fetchColumn();
+            $portal['badges'] = (int) $pdo->query('SELECT COUNT(*) FROM crm_cd_candidate_badges')->fetchColumn();
         } catch (Throwable $e) {
         }
 

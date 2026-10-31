@@ -9,7 +9,7 @@ const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid tra
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 /**
- * Vidéothèque de l'espace candidat (cd_videos), pilotée depuis le CRM :
+ * Vidéothèque de l'espace candidat (crm_cd_videos), pilotée depuis le CRM :
  * titre, lien (YouTube, Vimeo ou fichier), durée affichée, réservation au
  * Niveau 2, ordre. Sans lien, la vidéo reste une carte que le candidat marque
  * comme vue.

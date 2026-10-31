@@ -2796,7 +2796,7 @@ export default function App() {
     }),
   }))
   // Localisations proposées dans la fiche candidat : emplacements réels
-  // (cd_opportunities) et zones du CRM. « En attente » couvre les candidats
+  // (crm_cd_opportunities) et zones du CRM. « En attente » couvre les candidats
   // venus du formulaire sans emplacement choisi.
   // UNIQUEMENT les emplacements actifs (onglet Emplacements, non archivés).
   // La valeur actuelle du candidat est normalisée vers le libellé canonique

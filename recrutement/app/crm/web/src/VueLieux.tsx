@@ -8,7 +8,7 @@
  * photo, page franchise, carte, campagne, dossier d'implantation).
  *
  * Tout est DÉDUIT des données existantes (fiches, motifs « À traiter »,
- * cd_opportunities, campagnes, implantations) : rien de nouveau à saisir.
+ * crm_cd_opportunities, campagnes, implantations) : rien de nouveau à saisir.
  * Un candidat s'ouvre dans sa fiche, par-dessus : on revient au lieu après.
  */
 import type { Campaign, ImplListItem, Opportunity } from './api'
@@ -25,7 +25,7 @@ const VERT = '#1A6629'
 export type LieuVue = {
   k: string
   label: string
-  /** L'emplacement du CRM (cd_opportunities) ; null = libellé saisi, ou « Sans lieu ». */
+  /** L'emplacement du CRM (crm_cd_opportunities) ; null = libellé saisi, ou « Sans lieu ». */
   opp: Opportunity | null
   sansLieu: boolean
   /** Dossiers ouverts, le plus avancé d'abord. */

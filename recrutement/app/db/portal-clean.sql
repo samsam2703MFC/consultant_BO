@@ -15,17 +15,17 @@ USE atelierby_db;
 
 -- Candidat de démonstration — les tables liées suivent par clés étrangères
 -- (étapes personnalisées, badges gagnés, progression vidéo, RDV, candidature).
-DELETE FROM cd_candidates WHERE email = 'thomas.lambert@example.be';
+DELETE FROM crm_cd_candidates WHERE email = 'thomas.lambert@example.be';
 
 -- Créneaux d'agenda fictifs (« Mardi 8 juillet »…) ; les RDV pris dessus
 -- disparaissent avec eux. L'écran Agenda affiche « aucun créneau proposé ».
-DELETE FROM cd_agenda_slots;
+DELETE FROM crm_cd_agenda_slots;
 
 -- Investisseurs anonymisés fictifs (A, B, C).
-DELETE FROM cd_investors;
+DELETE FROM crm_cd_investors;
 
 -- Le sous-titre daté de la démo sur la première étape du parcours.
-UPDATE cd_journey_steps SET subtitle = 'Reçu' WHERE position = 1 AND subtitle = '14 juin';
+UPDATE crm_cd_journey_steps SET subtitle = 'Reçu' WHERE position = 1 AND subtitle = '14 juin';
 
 -- Les documents repartent « à lire » : aucun statut pré-coché.
-UPDATE cd_documents SET status = 'a_lire' WHERE status <> 'a_lire';
+UPDATE crm_cd_documents SET status = 'a_lire' WHERE status <> 'a_lire';

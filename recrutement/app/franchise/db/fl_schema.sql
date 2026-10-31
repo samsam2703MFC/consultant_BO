@@ -5,7 +5,7 @@
 --   mysql --default-character-set=utf8mb4 -u sam -p atelierby_db < fl_schema.sql
 USE atelierby_db;
 
-CREATE TABLE IF NOT EXISTS fl_leads (
+CREATE TABLE IF NOT EXISTS crm_fl_leads (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   first_name VARCHAR(120) NOT NULL,
   last_name  VARCHAR(120) NOT NULL,
@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS fl_leads (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Carrousel « En images » de la page franchise (géré depuis le CRM).
-CREATE TABLE IF NOT EXISTS fl_photos (
+CREATE TABLE IF NOT EXISTS crm_fl_photos (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position INT UNSIGNED NOT NULL DEFAULT 0,
   src      VARCHAR(255) NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS fl_photos (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Carrousel « En vidéo » de la page franchise (géré depuis le CRM, 1 à 5 vidéos).
-CREATE TABLE IF NOT EXISTS fl_videos (
+CREATE TABLE IF NOT EXISTS crm_fl_videos (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position INT UNSIGNED NOT NULL DEFAULT 0,
   url      VARCHAR(500) NULL,

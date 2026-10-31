@@ -59,7 +59,7 @@ const sel: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, co
 const pill = (w: number, bg: string, fg: string): React.CSSProperties => ({ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: bg, color: fg, borderRadius: 6, padding: '3px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 const vide = (w: number): React.CSSProperties => ({ flex: '0 0 auto', width: w, textAlign: 'center', color: '#D1D1D6', fontSize: '12px' })
 
-/** Statut d'un lead au journal (table fl_meta_leads de l'API franchise). */
+/** Statut d'un lead au journal (table crm_fl_meta_leads de l'API franchise). */
 const META_STATUT: Record<string, [string, string, string]> = {
   ok: ['✓ fiche créée', '#E7F2EA', '#1A6629'],
   existant: ['déjà suivi', '#F2F2F7', '#5A5A5F'],

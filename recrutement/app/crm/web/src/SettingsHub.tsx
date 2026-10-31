@@ -826,7 +826,7 @@ function SitePhotosBlock() {
   const thumb = (src: string) => (/^(https?:)?\//.test(src) ? src : '/franchise-landing/' + src)
   return (
     <Section icon="🖼️" title="Carrousel photos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
-      help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
+      help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>crm_fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5A5A5F' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-photos.sql</code> dans phpMyAdmin pour activer la gestion du carrousel.
@@ -920,7 +920,7 @@ function SiteVideosBlock() {
   }
   return (
     <Section icon="🎬" title="Carrousel vidéos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
-      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic (l'habillage interne dépend du fournisseur ; YouTube donne le rendu le plus propre). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
+      help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>crm_fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic (l'habillage interne dépend du fournisseur ; YouTube donne le rendu le plus propre). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5A5A5F' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
@@ -2134,7 +2134,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             title="Page franchise, Facebook et Instagram : un e-mail avec le lien direct vers la fiche. Les mêmes adresses reçoivent les alertes de l’espace candidat (chatbox, micro-module validé)." />,
           'Plusieurs adresses séparées par des virgules.')}
       </div>
-      {/* Connexion partagée avec Social & Ads (table meta_connexion, même
+      {/* Connexion partagée avec Social & Ads (table crm_meta_connexion, même
           application Meta) : ce qu'il peut reprendre, et le dernier relais
           de webhook — un état et son remède, pas un mode d'emploi. */}
       {/* Social & Ads a sa propre application Meta (oct. 2026 : elle marchait
@@ -2162,7 +2162,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
       {partage && settings.metaConfigured && (
         <div style={{ fontSize: '12.5px', lineHeight: 1.6, marginBottom: 12 }}>
           {partage.systemToken
-            ? <div style={{ color: '#1A6629' }} title={`Table meta_connexion de la base partagée : Social & Ads la lit quand ses propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
+            ? <div style={{ color: '#1A6629' }} title={`Table crm_meta_connexion de la base partagée : Social & Ads la lit quand ses propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
                 ✓ Partagée avec Social & Ads — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}
               </div>
             : <div style={{ color: '#9A5B00', fontWeight: 600 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}

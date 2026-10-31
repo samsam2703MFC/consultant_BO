@@ -9,7 +9,7 @@ const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid tra
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 /**
- * « Mes documents » de l'espace candidat (cd_documents), piloté depuis le CRM :
+ * « Mes documents » de l'espace candidat (crm_cd_documents), piloté depuis le CRM :
  * titre, sous-titre (format, poids…), réservation au Niveau 2, mention légale
  * éventuelle, ordre d'affichage.
  */

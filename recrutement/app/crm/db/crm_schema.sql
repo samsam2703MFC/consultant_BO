@@ -403,7 +403,7 @@ INSERT INTO crm_stage_docs (stage_id, position, name, required) VALUES
  ((SELECT id FROM crm_stages WHERE position=7),2,'Enregistrement AFSCA',1);
 
 -- Zones : aucun seed. Les emplacements réels sont créés depuis le CRM
--- (onglet « Emplacements », table cd_opportunities).
+-- (onglet « Emplacements », table crm_cd_opportunities).
 
 -- No demo candidates / notes / documents — the CRM starts empty and is filled
 -- with real candidates through the app.

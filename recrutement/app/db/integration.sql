@@ -21,7 +21,7 @@ SET @sql := IF(
   'DO 0');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- Portal accounts are matched by email (already UNIQUE on cd_candidates.email).
+-- Portal accounts are matched by email (already UNIQUE on crm_cd_candidates.email).
 -- Landing leads already carry email. Nothing else to change.
 
 -- Give the demo CRM candidates plausible e-mails (so they, too, could link).

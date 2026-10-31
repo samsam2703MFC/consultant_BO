@@ -63,7 +63,7 @@ function setting(string $key): ?string
 /* ---- Langue du candidat ---------------------------------------------------
  * Tout ce que l'espace candidat lui montre ou lui envoie part dans SA langue
  * (fr, nl, en). La source de vérité est crm_candidates.lang : c'est elle que le
- * CRM lit pour ses e-mails d'étape. cd_candidates.lang n'en est qu'une copie,
+ * CRM lit pour ses e-mails d'étape. crm_cd_candidates.lang n'en est qu'une copie,
  * pour le compte portail dont la fiche CRM aurait disparu. */
 
 /** Pose les colonnes `lang` si la migration du CRM n'est pas encore passée. */
@@ -72,7 +72,7 @@ function lang_ensure(): void
     static $done = false;
     if ($done) return;
     $done = true;
-    foreach (['crm_candidates', 'cd_candidates'] as $t) {
+    foreach (['crm_candidates', 'crm_cd_candidates'] as $t) {
         try {
             if (!db()->query("SHOW COLUMNS FROM `$t` LIKE 'lang'")->fetch()) {
                 db()->exec("ALTER TABLE `$t` ADD COLUMN lang CHAR(2) NOT NULL DEFAULT 'fr'");
@@ -90,7 +90,7 @@ function lang_for_email(string $email, bool $fresh = false): string
     if (!$fresh && isset($memo[$email])) return $memo[$email];
     lang_ensure();
     foreach (['SELECT lang FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1',
-              'SELECT lang FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1'] as $sql) {
+              'SELECT lang FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1'] as $sql) {
         try {
             $st = db()->prepare($sql);
             $st->execute([$email]);
@@ -120,7 +120,7 @@ function lang_save(string $email, string $lang): void
         $st->execute([$lang, $email]);
         $changed = $st->rowCount();
     } catch (Throwable $e) { error_log('lang crm: ' . $e->getMessage()); }
-    try { db()->prepare('UPDATE cd_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?')->execute([$lang, $email]); }
+    try { db()->prepare('UPDATE crm_cd_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?')->execute([$lang, $email]); }
     catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
     if ($changed > 0) {
         try { db()->exec("UPDATE crm_settings SET svalue = svalue + 1 WHERE skey = 'state_rev'"); } catch (Throwable $e) { /* sans gravité */ }
@@ -461,7 +461,7 @@ function rdv_free_slots(): array
     try {
         $rows = db()->query(
             "SELECT id, day_label, time_label, starts_at, duration_min, location
-               FROM cd_agenda_slots
+               FROM crm_cd_agenda_slots
               WHERE is_booked = 0 AND active = 1 AND starts_at IS NOT NULL AND starts_at > NOW()
               ORDER BY starts_at LIMIT 60"
         )->fetchAll();
@@ -498,7 +498,7 @@ function rdv_book(int $slotId, string $email, string $name): ?array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $st = $pdo->prepare('SELECT * FROM cd_agenda_slots WHERE id = ? FOR UPDATE');
+        $st = $pdo->prepare('SELECT * FROM crm_cd_agenda_slots WHERE id = ? FOR UPDATE');
         $st->execute([$slotId]);
         $slot = $st->fetch();
         if (!$slot) { $pdo->rollBack(); json_out(['error' => 'slot_not_found', 'message' => pl_t('slot_gone')], 404); }
@@ -506,17 +506,17 @@ function rdv_book(int $slotId, string $email, string $name): ?array
             $pdo->rollBack();
             json_out(['error' => 'slot_taken', 'message' => pl_t('slot_taken')], 409);
         }
-        $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 1, booked_by = ? WHERE id = ?')
+        $pdo->prepare('UPDATE crm_cd_agenda_slots SET is_booked = 1, booked_by = ? WHERE id = ?')
             ->execute([mb_substr($name !== '' ? $name : $email, 0, 190), $slotId]);
         // Rattachement à l'espace candidat quand il en a un : son agenda doit
         // montrer le même rendez-vous que la fiche du consultant.
         try {
-            $q = $pdo->prepare('SELECT id FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+            $q = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
             $q->execute([$email]);
             $cid = (int) ($q->fetchColumn() ?: 0);
             if ($cid > 0) {
-                $pdo->prepare('DELETE FROM cd_appointments WHERE candidate_id = ?')->execute([$cid]);
-                $pdo->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
+                $pdo->prepare('DELETE FROM crm_cd_appointments WHERE candidate_id = ?')->execute([$cid]);
+                $pdo->prepare('INSERT INTO crm_cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
             }
         } catch (Throwable $e) { /* pas de compte portail : le créneau reste réservé */ }
         $pdo->commit();
@@ -574,7 +574,7 @@ function rdv_record(array $slot, string $email, string $name, string $formName):
 /**
  * Le téléphone du candidat, lu sur sa fiche CRM.
  *
- * `cd_candidates` (l'espace candidat) n'en porte pas : sans cette lecture, le
+ * `crm_cd_candidates` (l'espace candidat) n'en porte pas : sans cette lecture, le
  * SMS de confirmation ne partirait jamais depuis l'espace candidat.
  */
 function rdv_phone(string $email): string
@@ -1153,18 +1153,18 @@ try {
         $done = ['ok' => true, 'message' => pl_t('forgot_done', [], (string) ($b['lang'] ?? 'fr'))];
         usleep(300000);                                   // même temps de réponse dans tous les cas
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out($done);
-        $st = db()->prepare('SELECT id, first_name FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st = db()->prepare('SELECT id, first_name FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
         $st->execute([$email]);
         $c = $st->fetch();
         if (!$c) json_out($done);
         $cid2 = (int) $c['id'];
         try {
-            $st = db()->prepare('SELECT COUNT(*) FROM cd_password_resets WHERE candidate_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)');
+            $st = db()->prepare('SELECT COUNT(*) FROM crm_cd_password_resets WHERE candidate_id = ? AND created_at > (NOW() - INTERVAL 1 HOUR)');
             $st->execute([$cid2]);
             if ((int) $st->fetchColumn() >= 3) json_out($done);
-            db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
+            db()->prepare('UPDATE crm_cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
             $code = cd_reset_code();
-            db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip) VALUES (?,?,(NOW() + INTERVAL 30 MINUTE),?)')
+            db()->prepare('INSERT INTO crm_cd_password_resets (candidate_id, code_hash, expires_at, request_ip) VALUES (?,?,(NOW() + INTERVAL 30 MINUTE),?)')
                 ->execute([$cid2, cd_reset_hash($code), $_SERVER['REMOTE_ADDR'] ?? null]);
         } catch (Throwable $e) { json_out($done); }
         if (smtp_configured()) {
@@ -1200,7 +1200,7 @@ try {
         $bad = ['error' => 'bad_link', 'message' => pl_t('bad_link', [], (string) ($b['lang'] ?? 'fr'))];
         if ($tok === '') json_out($bad, 400);
         try {
-            $st = db()->prepare("SELECT r.id, r.candidate_id FROM cd_password_resets r
+            $st = db()->prepare("SELECT r.id, r.candidate_id FROM crm_cd_password_resets r
                                   WHERE r.code_hash = ? AND r.kind = 'link' AND r.expires_at > NOW()
                                   ORDER BY r.id DESC LIMIT 1");
             $st->execute([cd_link_hash($tok)]);
@@ -1209,7 +1209,7 @@ try {
         if (!$row) json_out($bad, 400);
         $cid2 = (int) $row['candidate_id'];
         // Le candidat existe-t-il encore, et a-t-il déjà un mot de passe ?
-        $st = db()->prepare('SELECT password_hash FROM cd_candidates WHERE id = ? LIMIT 1');
+        $st = db()->prepare('SELECT password_hash FROM crm_cd_candidates WHERE id = ? LIMIT 1');
         $st->execute([$cid2]);
         $cc = $st->fetch();
         if (!$cc) json_out($bad, 400);
@@ -1230,16 +1230,16 @@ try {
         $cidNow = (int) ($_SESSION['candidate_id'] ?? 0);
         if ($cidNow <= 0) json_out(['error' => 'not_authenticated'], 401);
         try {
-            $stL = db()->prepare('SELECT email FROM cd_candidates WHERE id = ? LIMIT 1');
+            $stL = db()->prepare('SELECT email FROM crm_cd_candidates WHERE id = ? LIMIT 1');
             $stL->execute([$cidNow]);
             $GLOBALS['portal_lang'] = lang_for_email((string) ($stL->fetchColumn() ?: ''));
         } catch (Throwable $e) { /* message en français */ }
         if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => pl_t('weak_password')], 422);
-        $st = db()->prepare('SELECT password_hash FROM cd_candidates WHERE id = ? LIMIT 1');
+        $st = db()->prepare('SELECT password_hash FROM crm_cd_candidates WHERE id = ? LIMIT 1');
         $st->execute([$cidNow]);
         $cur = (string) ($st->fetchColumn() ?: '');
         if (trim($cur) !== '') json_out(['error' => 'already_set', 'message' => pl_t('pw_exists')], 409);
-        db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+        db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_BCRYPT), $cidNow]);
         json_out(['ok' => true]);
     }
@@ -1252,27 +1252,27 @@ try {
         $pw = (string) ($b['password'] ?? '');
         if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => pl_t('weak_password', [], (string) ($b['lang'] ?? 'fr'))], 422);
         usleep(300000);
-        $st = db()->prepare('SELECT id FROM cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
         $st->execute([$email]);
         $c = $st->fetch();
         $reject = function () { json_out(['error' => 'bad_code'], 400); };
         if (!$c || $code === '') $reject();
         $cid2 = (int) $c['id'];
-        $st = db()->prepare('SELECT id, attempts, code_hash FROM cd_password_resets WHERE candidate_id = ? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
+        $st = db()->prepare('SELECT id, attempts, code_hash FROM crm_cd_password_resets WHERE candidate_id = ? AND used_at IS NULL AND expires_at > NOW() ORDER BY id DESC LIMIT 1');
         $st->execute([$cid2]);
         $row = $st->fetch();
         if (!$row) $reject();
         if ((int) $row['attempts'] >= 5) {
-            db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);
+            db()->prepare('UPDATE crm_cd_password_resets SET used_at = NOW() WHERE id = ?')->execute([(int) $row['id']]);
             $reject();
         }
         if (!hash_equals((string) $row['code_hash'], cd_reset_hash($code))) {
-            db()->prepare('UPDATE cd_password_resets SET attempts = attempts + 1 WHERE id = ?')->execute([(int) $row['id']]);
+            db()->prepare('UPDATE crm_cd_password_resets SET attempts = attempts + 1 WHERE id = ?')->execute([(int) $row['id']]);
             $reject();
         }
-        db()->prepare('UPDATE cd_candidates SET password_hash = ? WHERE id = ?')
+        db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
             ->execute([password_hash($pw, PASSWORD_BCRYPT), $cid2]);
-        db()->prepare('UPDATE cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
+        db()->prepare('UPDATE crm_cd_password_resets SET used_at = NOW() WHERE candidate_id = ? AND used_at IS NULL')->execute([$cid2]);
         session_regenerate_id(true);
         $_SESSION['candidate_id'] = $cid2;
         json_out(['ok' => true, 'candidate' => candidate_payload($cid2)]);
@@ -1493,7 +1493,7 @@ try {
         if ($opp <= 0 || $stopped) json_out(['projet' => null, 'fichiers' => [], 'verrous' => (object) []]);
         $nomProjet = '';
         try {
-            $st = db()->prepare('SELECT city, spot FROM cd_opportunities WHERE id = ?'); $st->execute([$opp]);
+            $st = db()->prepare('SELECT city, spot FROM crm_cd_opportunities WHERE id = ?'); $st->execute([$opp]);
             $o = $st->fetch();
             if ($o) $nomProjet = trim((string) $o['city'] . ((string) ($o['spot'] ?? '') !== '' ? ' — ' . $o['spot'] : ''));
         } catch (Throwable $e) {}
@@ -1680,7 +1680,7 @@ try {
 
 function candidate_row(int $cid): array
 {
-    $st = db()->prepare('SELECT * FROM cd_candidates WHERE id = ?');
+    $st = db()->prepare('SELECT * FROM crm_cd_candidates WHERE id = ?');
     $st->execute([$cid]);
     $c = $st->fetch();
     if (!$c) {
@@ -1690,7 +1690,7 @@ function candidate_row(int $cid): array
 }
 
 /** Authenticate a candidate by e-mail + password → set the session. */
-/** Codes « mot de passe oublié » du portail (cd_password_resets). */
+/** Codes « mot de passe oublié » du portail (crm_cd_password_resets). */
 function cd_ensure_password_resets(): void
 {
     static $done = false;
@@ -1698,7 +1698,7 @@ function cd_ensure_password_resets(): void
     $done = true;
     try {
         db()->exec(
-            'CREATE TABLE IF NOT EXISTS cd_password_resets (
+            'CREATE TABLE IF NOT EXISTS crm_cd_password_resets (
                id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                candidate_id INT UNSIGNED NOT NULL,
                code_hash    CHAR(64)     NOT NULL,
@@ -1719,8 +1719,8 @@ function cd_ensure_password_resets(): void
     //             expiration : un candidat qui reclique son e-mail ne doit pas
     //             tomber sur « lien déjà utilisé ».
     try {
-        $has = db()->query("SHOW COLUMNS FROM cd_password_resets LIKE 'kind'")->fetch();
-        if (!$has) db()->exec("ALTER TABLE cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
+        $has = db()->query("SHOW COLUMNS FROM crm_cd_password_resets LIKE 'kind'")->fetch();
+        if (!$has) db()->exec("ALTER TABLE crm_cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
     } catch (Throwable $e) { /* colonne déjà là / droits : sans gravité */ }
 }
 
@@ -1770,7 +1770,7 @@ function cd_make_login_link(int $candidateId, int $days = 14): string
     cd_ensure_password_resets();
     $tok = cd_link_token();
     try {
-        db()->prepare('INSERT INTO cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
+        db()->prepare('INSERT INTO crm_cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
                        VALUES (?,?,(NOW() + INTERVAL ? DAY),?,\'link\')')
             ->execute([$candidateId, cd_link_hash($tok), max(1, $days), $_SERVER['REMOTE_ADDR'] ?? null]);
     } catch (Throwable $e) { return ''; }
@@ -1794,7 +1794,7 @@ function login_candidate(array $b): array
 {
     $email = strtolower(trim((string) ($b['email'] ?? '')));
     $pw = (string) ($b['password'] ?? '');
-    $st = db()->prepare('SELECT id, password_hash FROM cd_candidates WHERE email = ?');
+    $st = db()->prepare('SELECT id, password_hash FROM crm_cd_candidates WHERE email = ?');
     $st->execute([$email]);
     $r = $st->fetch();
     if (!$r || !password_verify($pw, (string) $r['password_hash'])) {
@@ -1811,7 +1811,7 @@ function login_candidate(array $b): array
  * Effective portal state — a candidate created from the landing starts at
  * Niveau 1; once staff advance the linked CRM candidate (same e-mail) past
  * "Dossier reçu", the portal opens to Niveau 2. Falls back to the stored
- * cd_candidates values (and never downgrades a form-validated level 2).
+ * crm_cd_candidates values (and never downgrades a form-validated level 2).
  */
 function derived_state(array $c): array
 {
@@ -1843,7 +1843,7 @@ function derived_state(array $c): array
             }
             // Progression RÉELLE du dossier : étapes terminées / total du
             // parcours CRM — la même jauge que « x/14 terminées ». Le champ
-            // completion de cd_candidates est une valeur d'amorçage jamais mise
+            // completion de crm_cd_candidates est une valeur d'amorçage jamais mise
             // à jour (« 65 % » alors que le parcours affiche 0/14) : dès que le
             // parcours existe, il fait foi — fiche CRM introuvable = 0 étape
             // terminée, exactement comme l'affichage du parcours.
@@ -1903,7 +1903,7 @@ function candidate_payload(int $cid): array
 
 function application_exists(int $cid): bool
 {
-    $st = db()->prepare('SELECT 1 FROM cd_applications WHERE candidate_id = ? LIMIT 1');
+    $st = db()->prepare('SELECT 1 FROM crm_cd_applications WHERE candidate_id = ? LIMIT 1');
     $st->execute([$cid]);
     return (bool) $st->fetchColumn();
 }
@@ -1913,7 +1913,7 @@ function next_appointment_label(int $cid): ?string
 {
     $st = db()->prepare(
         'SELECT s.day_label, s.time_label
-           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
+           FROM crm_cd_appointments a JOIN crm_cd_agenda_slots s ON s.id = a.slot_id
           WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
     );
     $st->execute([$cid]);
@@ -1929,8 +1929,8 @@ function journey(int $cid): array
     $active = $d['step']; // 1-indexed active step
     $sql = 'SELECT s.id, s.position, s.name, s.subtitle, s.is_final,
                    cs.subtitle AS override_subtitle
-              FROM cd_journey_steps s
-              LEFT JOIN cd_candidate_steps cs
+              FROM crm_cd_journey_steps s
+              LEFT JOIN crm_cd_candidate_steps cs
                      ON cs.step_id = s.id AND cs.candidate_id = ?
              ORDER BY s.position';
     $st = db()->prepare($sql);
@@ -2087,8 +2087,8 @@ function badges(int $cid): array
     $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     $st = db()->prepare(
         'SELECT b.*, cb.earned_label
-           FROM cd_badges b
-           LEFT JOIN cd_candidate_badges cb
+           FROM crm_cd_badges b
+           LEFT JOIN crm_cd_candidate_badges cb
                   ON cb.badge_id = b.id AND cb.candidate_id = ?
           ORDER BY b.position'
     );
@@ -2114,8 +2114,8 @@ function videos(int $cid): array
     $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
     $st = db()->prepare(
         'SELECT v.*, COALESCE(vp.progress, 0) AS progress
-           FROM cd_videos v
-           LEFT JOIN cd_video_progress vp
+           FROM crm_cd_videos v
+           LEFT JOIN crm_cd_video_progress vp
                   ON vp.video_id = v.id AND vp.candidate_id = ?
           ORDER BY v.position'
     );
@@ -2215,7 +2215,7 @@ function portail_fiche_crm(int $cid): ?array
 function documents(int $cid): array
 {
     $level = candidate_level($cid); // niveau effectif (parcours CRM + clôture)
-    $rows = db()->query('SELECT * FROM cd_documents ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM crm_cd_documents ORDER BY position')->fetchAll();
     $out = [];
     foreach ($rows as $r) {
         $out[] = [
@@ -2233,7 +2233,7 @@ function documents(int $cid): array
 
 function locations(): array
 {
-    $rows = db()->query('SELECT * FROM cd_locations ORDER BY id')->fetchAll();
+    $rows = db()->query('SELECT * FROM crm_cd_locations ORDER BY id')->fetchAll();
     return array_map(function ($r) {
         return [
             'name'      => $r['name'],
@@ -2256,12 +2256,12 @@ function opportunities(int $cid = 0): array
     /* Un emplacement attribué est archivé (plus proposé à personne) — sauf pour
        le candidat retenu, qui doit continuer à voir SA boutique. */
     $assignedCol = false;
-    try { $assignedCol = (bool) db()->query("SHOW COLUMNS FROM cd_opportunities LIKE 'assigned_candidate_id'")->fetch(); } catch (Throwable $e) {}
+    try { $assignedCol = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'assigned_candidate_id'")->fetch(); } catch (Throwable $e) {}
     if ($assignedCol && $cid > 0) {
-        $st = db()->prepare('SELECT * FROM cd_opportunities WHERE archived = 0 OR assigned_candidate_id = ? ORDER BY position');
+        $st = db()->prepare('SELECT * FROM crm_cd_opportunities WHERE archived = 0 OR assigned_candidate_id = ? ORDER BY position');
         $st->execute([$cid]); $rows = $st->fetchAll();
     } else {
-        $rows = db()->query('SELECT * FROM cd_opportunities WHERE archived = 0 ORDER BY position')->fetchAll();
+        $rows = db()->query('SELECT * FROM crm_cd_opportunities WHERE archived = 0 ORDER BY position')->fetchAll();
     }
     return array_map(function ($r) use ($cid) {
         return [
@@ -2282,7 +2282,7 @@ function opportunities(int $cid = 0): array
 
 function investors(): array
 {
-    $rows = db()->query('SELECT * FROM cd_investors ORDER BY position')->fetchAll();
+    $rows = db()->query('SELECT * FROM crm_cd_investors ORDER BY position')->fetchAll();
     return array_map(function ($r) {
         return [
             'letter' => $r['letter'],
@@ -2299,7 +2299,7 @@ function agenda(int $cid): array
     // visible dans la liste quand il veut en changer).
     $st = db()->prepare(
         'SELECT a.slot_id, s.day_label, s.time_label
-           FROM cd_appointments a JOIN cd_agenda_slots s ON s.id = a.slot_id
+           FROM crm_cd_appointments a JOIN crm_cd_agenda_slots s ON s.id = a.slot_id
           WHERE a.candidate_id = ? ORDER BY a.id DESC LIMIT 1'
     );
     $st->execute([$cid]);
@@ -2308,7 +2308,7 @@ function agenda(int $cid): array
 
     // Un créneau réservé par quelqu'un d'autre n'est plus proposé : sans ce
     // filtre, deux candidats pouvaient « réserver » la même plage.
-    $rs = db()->prepare('SELECT * FROM cd_agenda_slots WHERE is_booked = 0 OR id = ? ORDER BY day_order, time_label');
+    $rs = db()->prepare('SELECT * FROM crm_cd_agenda_slots WHERE is_booked = 0 OR id = ? ORDER BY day_order, time_label');
     $rs->execute([$ownSlot]);
     $days = [];
     foreach ($rs->fetchAll() as $r) {
@@ -2388,7 +2388,7 @@ function bootstrap(int $cid): array
         'documents'     => section_on('documents') ? documents_display(documents($cid)) : [],
         'locations'     => section_on('map') ? locations() : [],
         // Emplacements : même source que l'onglet Localisation du CRM
-        // (cd_opportunities) et que la page franchise publique — pas de
+        // (crm_cd_opportunities) et que la page franchise publique — pas de
         // niveau requis, le candidat y choisit son emplacement dès le début.
         'opportunities' => section_on('map') ? opportunities_display(opportunities($cid)) : [],
         'investors'     => (section_on('investors') && $n2) ? investors_display(investors()) : [],
@@ -2415,7 +2415,7 @@ function submit_application(int $cid, array $b): array
     $pdo->beginTransaction();
     try {
         $st = $pdo->prepare(
-            'INSERT INTO cd_applications
+            'INSERT INTO crm_cd_applications
                (candidate_id, parcours, exp_boul, dispo, zone, apport, need_bank, need_subord, motivation)
              VALUES (?,?,?,?,?,?,?,?,?)'
         );
@@ -2435,7 +2435,7 @@ function submit_application(int $cid, array $b): array
         // Niveau 2 ne s'ouvre PAS ici : remplir soi-même un formulaire ne peut
         // pas donner accès aux emplacements et aux investisseurs. C'est
         // l'avancement du parcours dans le CRM qui l'ouvre (voir derived_state).
-        $pdo->prepare('UPDATE cd_candidates SET current_step = 3, completion = 90 WHERE id = ?')
+        $pdo->prepare('UPDATE crm_cd_candidates SET current_step = 3, completion = 90 WHERE id = ?')
             ->execute([$cid]);
 
         award_badge($cid, 'valide', 'Débloqué · ' . date('j') . ' ' . fr_month((int) date('n')));
@@ -2461,7 +2461,7 @@ function choose_location(int $cid, array $b): array
     // arbitraire injectée depuis le navigateur.
     $known = false;
     try {
-        foreach (db()->query("SELECT city, spot FROM cd_opportunities WHERE archived = 0")->fetchAll() as $o) {
+        foreach (db()->query("SELECT city, spot FROM crm_cd_opportunities WHERE archived = 0")->fetchAll() as $o) {
             $label = trim((string) $o['city'] . ((string) $o['spot'] !== '' ? ' — ' . (string) $o['spot'] : ''));
             if ($label === $zone || (string) $o['city'] === $zone) { $known = true; $zone = $label; break; }
         }
@@ -2469,7 +2469,7 @@ function choose_location(int $cid, array $b): array
     if (!$known) json_out(['error' => 'zone_unknown'], 422);
 
     $c = candidate_row($cid);
-    db()->prepare('UPDATE cd_candidates SET zone = ? WHERE id = ?')->execute([$zone, $cid]);
+    db()->prepare('UPDATE crm_cd_candidates SET zone = ? WHERE id = ?')->execute([$zone, $cid]);
     // Répercussion sur la fiche CRM + annotation pour l'équipe.
     try {
         $email = strtolower(trim((string) ($c['email'] ?? '')));
@@ -2508,7 +2508,7 @@ function video_progress(int $cid, array $b): array
 {
     $vid = (int) ($b['id'] ?? 0);
     $prog = max(0, min(100, (int) ($b['progress'] ?? 0)));
-    $st = db()->prepare('SELECT requires_n2 FROM cd_videos WHERE id = ?');
+    $st = db()->prepare('SELECT requires_n2 FROM crm_cd_videos WHERE id = ?');
     $st->execute([$vid]);
     $row = $st->fetch();
     if (!$row) {
@@ -2519,12 +2519,12 @@ function video_progress(int $cid, array $b): array
         json_out(['error' => 'locked'], 403);
     }
     db()->prepare(
-        'INSERT INTO cd_video_progress (candidate_id, video_id, progress)
+        'INSERT INTO crm_cd_video_progress (candidate_id, video_id, progress)
          VALUES (?,?,?)
          ON DUPLICATE KEY UPDATE progress = GREATEST(progress, VALUES(progress))'
     )->execute([$cid, $vid, $prog]);
 
-    $st = db()->prepare('SELECT COUNT(*) FROM cd_video_progress WHERE candidate_id = ? AND progress >= 100');
+    $st = db()->prepare('SELECT COUNT(*) FROM crm_cd_video_progress WHERE candidate_id = ? AND progress >= 100');
     $st->execute([$cid]);
     $seen = (int) $st->fetchColumn();
     if ($seen >= 3) {
@@ -2535,14 +2535,14 @@ function video_progress(int $cid, array $b): array
 
 function award_badge(int $cid, string $code, string $label): void
 {
-    $st = db()->prepare('SELECT id FROM cd_badges WHERE code = ?');
+    $st = db()->prepare('SELECT id FROM crm_cd_badges WHERE code = ?');
     $st->execute([$code]);
     $bid = $st->fetchColumn();
     if (!$bid) {
         return;
     }
     db()->prepare(
-        'INSERT INTO cd_candidate_badges (candidate_id, badge_id, earned_label)
+        'INSERT INTO crm_cd_candidate_badges (candidate_id, badge_id, earned_label)
          VALUES (?,?,?)
          ON DUPLICATE KEY UPDATE earned_label = VALUES(earned_label)'
     )->execute([$cid, $bid, $label]);
@@ -2562,14 +2562,14 @@ function book_appointment(int $cid, array $b): array
     $pdo = db();
     $pdo->beginTransaction();
     try {
-        $st = $pdo->prepare('SELECT * FROM cd_agenda_slots WHERE id = ? FOR UPDATE');
+        $st = $pdo->prepare('SELECT * FROM crm_cd_agenda_slots WHERE id = ? FOR UPDATE');
         $st->execute([$slotId]);
         $slot = $st->fetch();
         if (!$slot) {
             $pdo->rollBack();
             json_out(['error' => 'slot_not_found'], 404);
         }
-        $own = $pdo->prepare('SELECT slot_id FROM cd_appointments WHERE candidate_id = ?');
+        $own = $pdo->prepare('SELECT slot_id FROM crm_cd_appointments WHERE candidate_id = ?');
         $own->execute([$cid]);
         $ownSlots = array_map('intval', $own->fetchAll(PDO::FETCH_COLUMN));
         if ((int) $slot['is_booked'] === 1 && !in_array($slotId, $ownSlots, true)) {
@@ -2577,11 +2577,11 @@ function book_appointment(int $cid, array $b): array
             json_out(['error' => 'slot_taken'], 409);
         }
         foreach ($ownSlots as $s) {
-            if ($s !== $slotId) $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 0 WHERE id = ?')->execute([$s]);
+            if ($s !== $slotId) $pdo->prepare('UPDATE crm_cd_agenda_slots SET is_booked = 0 WHERE id = ?')->execute([$s]);
         }
-        $pdo->prepare('DELETE FROM cd_appointments WHERE candidate_id = ?')->execute([$cid]);
-        $pdo->prepare('INSERT INTO cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
-        $pdo->prepare('UPDATE cd_agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
+        $pdo->prepare('DELETE FROM crm_cd_appointments WHERE candidate_id = ?')->execute([$cid]);
+        $pdo->prepare('INSERT INTO crm_cd_appointments (candidate_id, slot_id) VALUES (?,?)')->execute([$cid, $slotId]);
+        $pdo->prepare('UPDATE crm_cd_agenda_slots SET is_booked = 1 WHERE id = ?')->execute([$slotId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) $pdo->rollBack();

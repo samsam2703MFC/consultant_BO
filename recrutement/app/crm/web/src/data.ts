@@ -113,7 +113,7 @@ export type PortalProfile = {
 export type Candidate = {
   // email : clé de liaison avec le lead de la landing et le compte portail.
   name: string; email?: string; zone: string; stageIdx: number; waiting: boolean; updated: string
-  /** Emplacement visé, par identifiant (`cd_opportunities.id`). `zone` n'est que
+  /** Emplacement visé, par identifiant (`crm_cd_opportunities.id`). `zone` n'est que
    *  le libellé affiché : trois orthographes d'une ville y sont trois endroits.
    *  Absent = le serveur conserve le rattachement existant ; null = on l'efface. */
   oppId?: number | null
@@ -402,7 +402,7 @@ export const STAGES: Stage[] = [
 ]
 
 // Aucune zone de démonstration : les emplacements réels sont créés depuis
-// l'onglet « Emplacements » du CRM (cd_opportunities).
+// l'onglet « Emplacements » du CRM (crm_cd_opportunities).
 export const ZONES: Zone[] = []
 
 // No demo candidates — the CRM loads real candidates from the API.

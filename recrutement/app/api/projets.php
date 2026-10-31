@@ -9,7 +9,7 @@
  * candidat) — tools/check-traduction.sh échoue si elles divergent. Les deux
  * lisent la même règle : qui voit quoi, et quand un candidat « a signé ».
  *
- * Un projet = un emplacement (cd_opportunities.id) ; 0 = « Réseau » (modèles,
+ * Un projet = un emplacement (crm_cd_opportunities.id) ; 0 = « Réseau » (modèles,
  * dossier type — jamais montré à un candidat). Six dossiers FIXES. Trois
  * sortes de fichiers, une seule liste :
  *   · `pf:<id>`  déposé ici (crm_proj_files, rangé hors du site public) ;
@@ -189,7 +189,7 @@ function proj_entrees(PDO $pdo, int $oppId, string $crmUploads): array
         } catch (Throwable $e) { /* écran Implantations jamais ouvert : pas de table */ }
         // 3. Études de marché et photo de l'emplacement.
         try {
-            $st = $pdo->prepare('SELECT * FROM cd_opportunities WHERE id = ?');
+            $st = $pdo->prepare('SELECT * FROM crm_cd_opportunities WHERE id = ?');
             $st->execute([$oppId]);
             $o = $st->fetch();
             if ($o) {

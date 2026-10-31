@@ -565,7 +565,7 @@ function nl_evenements(string $event): array
     $pdo = db();
     $opps = [];
     try {
-        foreach ($pdo->query('SELECT id, city, spot FROM cd_opportunities')->fetchAll() as $o) $opps[(int) $o['id']] = $o;
+        foreach ($pdo->query('SELECT id, city, spot FROM crm_cd_opportunities')->fetchAll() as $o) $opps[(int) $o['id']] = $o;
     } catch (Throwable $e) { /* sans emplacements : le libellé saisi */ }
     $out = [];
     $cands = $pdo->query('SELECT id, name, zone, opp_id, stage_idx, stage_dates, stage_changed_at, closed, closed_date, closure_reason FROM crm_candidates')->fetchAll();
@@ -1327,7 +1327,7 @@ function nl_rendre(array $ed, string $lang, array $dest, array &$manques, bool $
             case 'emplacements':
                 $libres = [];
                 try {
-                    $libres = $pdo->query('SELECT id, city, spot FROM cd_opportunities WHERE archived = 0 AND assigned_candidate_id IS NULL AND on_landing = 1 ORDER BY position, id LIMIT 12')->fetchAll();
+                    $libres = $pdo->query('SELECT id, city, spot FROM crm_cd_opportunities WHERE archived = 0 AND assigned_candidate_id IS NULL AND on_landing = 1 ORDER BY position, id LIMIT 12')->fetchAll();
                 } catch (Throwable $e) { $libres = []; }
                 if (!empty($ctx['oppId'])) $libres = array_values(array_filter($libres, static fn($o) => (int) $o['id'] !== (int) $ctx['oppId']));
                 if (!$libres) { $html .= $alerte('📍 Aucun emplacement publié sur la page franchise'); break; }
@@ -1466,7 +1466,7 @@ function nl_interet_lire(PDO $pdo, string $email, int $edId, string $blocId, str
     $oppId = $bloc['oppId'] ?: (int) ($ctx['oppId'] ?? 0);
     if ($oppId > 0) {
         try {
-            $o = $pdo->prepare('SELECT id, city, spot, archived, assigned_candidate_id FROM cd_opportunities WHERE id = ?');
+            $o = $pdo->prepare('SELECT id, city, spot, archived, assigned_candidate_id FROM crm_cd_opportunities WHERE id = ?');
             $o->execute([$oppId]);
             $opp = $o->fetch() ?: null;
         } catch (Throwable $e) { /* pas d'emplacements : on n'en pose pas */ }

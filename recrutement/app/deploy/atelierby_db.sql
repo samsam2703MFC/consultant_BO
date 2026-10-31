@@ -16,26 +16,26 @@
 USE atelierby_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS cd_candidate_badges;
-DROP TABLE IF EXISTS cd_video_progress;
-DROP TABLE IF EXISTS cd_candidate_steps;
-DROP TABLE IF EXISTS cd_appointments;
-DROP TABLE IF EXISTS cd_applications;
-DROP TABLE IF EXISTS cd_agenda_slots;
-DROP TABLE IF EXISTS cd_opportunities;
-DROP TABLE IF EXISTS cd_locations;
-DROP TABLE IF EXISTS cd_investors;
-DROP TABLE IF EXISTS cd_documents;
-DROP TABLE IF EXISTS cd_videos;
-DROP TABLE IF EXISTS cd_badges;
-DROP TABLE IF EXISTS cd_journey_steps;
-DROP TABLE IF EXISTS cd_candidates;
+DROP TABLE IF EXISTS crm_cd_candidate_badges;
+DROP TABLE IF EXISTS crm_cd_video_progress;
+DROP TABLE IF EXISTS crm_cd_candidate_steps;
+DROP TABLE IF EXISTS crm_cd_appointments;
+DROP TABLE IF EXISTS crm_cd_applications;
+DROP TABLE IF EXISTS crm_cd_agenda_slots;
+DROP TABLE IF EXISTS crm_cd_opportunities;
+DROP TABLE IF EXISTS crm_cd_locations;
+DROP TABLE IF EXISTS crm_cd_investors;
+DROP TABLE IF EXISTS crm_cd_documents;
+DROP TABLE IF EXISTS crm_cd_videos;
+DROP TABLE IF EXISTS crm_cd_badges;
+DROP TABLE IF EXISTS crm_cd_journey_steps;
+DROP TABLE IF EXISTS crm_cd_candidates;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------------------------------------------------------------------
 --  Candidates  (level 1 = "Découverte", level 2 = "Candidat validé")
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_candidates (
+CREATE TABLE crm_cd_candidates (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   first_name    VARCHAR(80)  NOT NULL,
   last_name     VARCHAR(80)  NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE cd_candidates (
 -- ---------------------------------------------------------------------
 --  Journey — the 8 signature steps
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_journey_steps (
+CREATE TABLE crm_cd_journey_steps (
   id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position   TINYINT UNSIGNED NOT NULL,     -- 1..N
   name       VARCHAR(80)  NOT NULL,
@@ -63,19 +63,19 @@ CREATE TABLE cd_journey_steps (
 ) ENGINE=InnoDB;
 
 -- Per-candidate override for a step subtitle (e.g. planned date once validated)
-CREATE TABLE cd_candidate_steps (
+CREATE TABLE crm_cd_candidate_steps (
   candidate_id INT UNSIGNED NOT NULL,
   step_id      INT UNSIGNED NOT NULL,
   subtitle     VARCHAR(80) NULL,            -- overrides journey_steps.subtitle when set
   PRIMARY KEY (candidate_id, step_id),
-  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (step_id)      REFERENCES cd_journey_steps(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES crm_cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (step_id)      REFERENCES crm_cd_journey_steps(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Badges (9-piece collection)
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_badges (
+CREATE TABLE crm_cd_badges (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   code        VARCHAR(40)  NOT NULL UNIQUE,   -- premier-pas, curieux, ...
   name        VARCHAR(80)  NOT NULL,
@@ -85,20 +85,20 @@ CREATE TABLE cd_badges (
   requires_n2 TINYINT(1)   NOT NULL DEFAULT 0 -- only obtainable at level 2
 ) ENGINE=InnoDB;
 
-CREATE TABLE cd_candidate_badges (
+CREATE TABLE crm_cd_candidate_badges (
   candidate_id INT UNSIGNED NOT NULL,
   badge_id     INT UNSIGNED NOT NULL,
   earned_label VARCHAR(80) NOT NULL,          -- "Débloqué · 14 juin" / "Quiz réussi · 88 %"
   earned_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (candidate_id, badge_id),
-  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (badge_id)     REFERENCES cd_badges(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES crm_cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (badge_id)     REFERENCES crm_cd_badges(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Vidéothèque
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_videos (
+CREATE TABLE crm_cd_videos (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position    TINYINT UNSIGNED NOT NULL,
   title       VARCHAR(140) NOT NULL,
@@ -107,19 +107,19 @@ CREATE TABLE cd_videos (
   requires_n2 TINYINT(1)   NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
-CREATE TABLE cd_video_progress (
+CREATE TABLE crm_cd_video_progress (
   candidate_id INT UNSIGNED NOT NULL,
   video_id     INT UNSIGNED NOT NULL,
   progress     TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- 0..100
   PRIMARY KEY (candidate_id, video_id),
-  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (video_id)     REFERENCES cd_videos(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES crm_cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (video_id)     REFERENCES crm_cd_videos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Documents
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_documents (
+CREATE TABLE crm_cd_documents (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position    TINYINT UNSIGNED NOT NULL,
   title       VARCHAR(160) NOT NULL,
@@ -134,7 +134,7 @@ CREATE TABLE cd_documents (
 --  Carte des emplacements — pins
 --  type: shop | available | target
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_locations (
+CREATE TABLE crm_cd_locations (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   name      VARCHAR(120) NOT NULL,
   type      ENUM('shop','available','target') NOT NULL,
@@ -153,7 +153,7 @@ CREATE TABLE cd_locations (
 --  Opportunités d'ouverture (carrousel)
 --  kind: avail | signed | works | prospect
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_opportunities (
+CREATE TABLE crm_cd_opportunities (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position  TINYINT UNSIGNED NOT NULL,
   city      VARCHAR(80)  NOT NULL,
@@ -174,7 +174,7 @@ CREATE TABLE cd_opportunities (
 -- ---------------------------------------------------------------------
 --  Investisseurs (anonymised partners)
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_investors (
+CREATE TABLE crm_cd_investors (
   id       INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   position TINYINT UNSIGNED NOT NULL,
   letter   CHAR(1) NOT NULL,
@@ -186,7 +186,7 @@ CREATE TABLE cd_investors (
 -- ---------------------------------------------------------------------
 --  Agenda — bookable slots + booked appointments
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_agenda_slots (
+CREATE TABLE crm_cd_agenda_slots (
   id        INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   day_label VARCHAR(40) NOT NULL,             -- "Mardi 8 juillet"
   time_label VARCHAR(12) NOT NULL,            -- "10h00"
@@ -194,19 +194,19 @@ CREATE TABLE cd_agenda_slots (
   is_booked TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
-CREATE TABLE cd_appointments (
+CREATE TABLE crm_cd_appointments (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   candidate_id INT UNSIGNED NOT NULL,
   slot_id      INT UNSIGNED NOT NULL,
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE,
-  FOREIGN KEY (slot_id)      REFERENCES cd_agenda_slots(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES crm_cd_candidates(id) ON DELETE CASCADE,
+  FOREIGN KEY (slot_id)      REFERENCES crm_cd_agenda_slots(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
 --  Candidature form submissions
 -- ---------------------------------------------------------------------
-CREATE TABLE cd_applications (
+CREATE TABLE crm_cd_applications (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   candidate_id INT UNSIGNED NOT NULL,
   parcours     VARCHAR(255) NULL,
@@ -218,7 +218,7 @@ CREATE TABLE cd_applications (
   need_subord  ENUM('Oui','Non') NULL,
   motivation   TEXT NULL,
   submitted_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (candidate_id) REFERENCES cd_candidates(id) ON DELETE CASCADE
+  FOREIGN KEY (candidate_id) REFERENCES crm_cd_candidates(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- =====================================================================
@@ -227,7 +227,7 @@ CREATE TABLE cd_applications (
 --  Les candidats arrivent par le formulaire de la page franchise.
 -- =====================================================================
 
-INSERT INTO cd_journey_steps (position, name, subtitle, is_final) VALUES
+INSERT INTO crm_cd_journey_steps (position, name, subtitle, is_final) VALUES
   (1, 'Dossier envoyé',   'Reçu',         0),
   (2, 'Dossier validé',   'En analyse',   0),
   (3, 'Entretien',        'À planifier',  0),
@@ -237,7 +237,7 @@ INSERT INTO cd_journey_steps (position, name, subtitle, is_final) VALUES
   (7, 'Manager',          '6 mois',       0),
   (8, 'Ouverture',        'boutique',     1);
 
-INSERT INTO cd_badges (code, name, icon, position, locked_hint, requires_n2) VALUES
+INSERT INTO crm_cd_badges (code, name, icon, position, locked_hint, requires_n2) VALUES
   ('premier-pas',   'Premier Pas',           'baguette', 1, 'Envoyez votre dossier',                 0),
   ('curieux',       'Curieux',               'eye',      2, 'Regardez 3 vidéos',                     0),
   ('connaisseur',   'Connaisseur',           'book',     3, 'Réussissez le quiz concept',            0),
@@ -248,7 +248,7 @@ INSERT INTO cd_badges (code, name, icon, position, locked_hint, requires_n2) VAL
   ('signataire',    'Signataire',            'quill',    8, 'À la signature du contrat',             0),
   ('franchise',     'Franchisé L''Atelier By','key',     9, 'Le jour de l''ouverture',               0);
 
-INSERT INTO cd_videos (position, title, duration, thumb, requires_n2) VALUES
+INSERT INTO crm_cd_videos (position, title, duration, thumb, requires_n2) VALUES
   (1, 'Le concept L''Atelier By',                    '2:45', 'croissant.png',   0),
   (2, 'La production centralisée à Wrocław',         '3:30', 'bread-1.png',     0),
   (3, 'Une journée en boutique',                     '3:10', 'savoury-tart.png',0),
@@ -257,7 +257,7 @@ INSERT INTO cd_videos (position, title, duration, thumb, requires_n2) VALUES
   (6, 'Votre parcours de formation en 12 mois',      '2:50', 'bread-3.png',     0),
   (7, 'Franchise Buddy : vous n''êtes jamais seul',  '2:20', 'sandwiches.png',  0);
 
-INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES
+INSERT INTO crm_cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES
   (1, 'Brochure franchise',                                  'PDF · 3,2 Mo',                       'a_lire', 'file',    0, NULL),
   (2, 'FAQ candidat',                                        'Les 20 questions les plus fréquentes','a_lire', 'help',    0, NULL),
   (3, 'Document d''Information Précontractuelle (DIP)',      'À lire attentivement avant la signature','a_lire','file-lines',1,
@@ -270,4 +270,4 @@ INSERT INTO cd_documents (position, title, meta, status, icon, requires_n2, lega
 -- publiés sur la page franchise et la carte du réseau.
 
 -- Pas d'investisseurs ni de créneaux d'agenda en seed : ces contenus se
--- gèrent en base (cd_investors, cd_agenda_slots) quand ils deviennent réels.
+-- gèrent en base (crm_cd_investors, crm_cd_agenda_slots) quand ils deviennent réels.

@@ -42,7 +42,7 @@ const SHOPS = [
 ] as const
 
 // Diapositives du carrousel « En images » — servies par GET /photos (table
-// fl_photos, gérée depuis les paramètres du CRM). La liste ci-dessous ne sert
+// crm_fl_photos, gérée depuis les paramètres du CRM). La liste ci-dessous ne sert
 // que si l'API est injoignable (aperçu statique). Une src en 'img/…' est un
 // visuel détouré sur fond teinté ; une src en '/…' est une photo plein cadre.
 type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl: string; snl: string; en?: string; sen?: string }
@@ -50,7 +50,7 @@ type Photo = { src: string; tint: string; w: string; fr: string; sfr: string; nl
 // réellement téléversées depuis le CRM (GET /photos).
 const FALLBACK_PHOTOS: Photo[] = []
 
-// Vidéos du carrousel « En vidéo » — servies par GET /videos (table fl_videos,
+// Vidéos du carrousel « En vidéo » — servies par GET /videos (table crm_fl_videos,
 // 1 à 5 vidéos gérées depuis le CRM). Liste de secours pour l'aperçu hors ligne.
 type Video = { url: string; fr: string; sfr: string; nl: string; snl: string; en?: string; sen?: string; portrait?: boolean }
 // Aucune vidéo de démonstration : seules les vidéos configurées dans le CRM
