@@ -45,7 +45,7 @@ try {
 } catch (Throwable $e) { echo '  crm_doc_templates illisible : ' . $e->getMessage() . "\n"; }
 
 try {
-    foreach ($pdo->query("SELECT skey, svalue FROM crm_settings WHERE skey IN ('dip_2026_10', 'dip_2026_10_bilan', 'dip_lib_version', 'dip_maj_bilan')") as $r) {
+    foreach ($pdo->query("SELECT skey, svalue FROM crm_settings WHERE skey IN ('dip_2026_10', 'dip_2026_10_bilan', 'dip_lib_version', 'dip_maj_bilan', 'pacte_associe_retire_2026_10_bilan')") as $r) {
         echo '  Reprise ' . $r['skey'] . ' : ' . $r['svalue'] . "\n";
     }
 } catch (Throwable $e) { /* réglages illisibles */ }

@@ -2142,6 +2142,7 @@ function templates_all(): array
     ensure_doc_templates_v2();
     crm_dip_2026_10();
     crm_dip_maj();
+    crm_pacte_associe_retire_2026_10();
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
@@ -10572,6 +10573,32 @@ function crm_delai_signature_31j_2026_10(): void
     } catch (Throwable $e) { error_log('delai_signature_31j_2026_10: ' . $e->getMessage()); }
 }
 
+/**
+ * L'ancien modèle « Pacte d'associé » (code pacte-d-associe, créé à la main avant que le
+ * « Pacte d'actionnaires » de l'avocat n'entre dans la lib) est DÉSACTIVÉ une fois
+ * (client, 31 oct. 2026 : « l'ancien modèle Pacte d'associé, take off ») : il disparaît
+ * de la fiche et de la génération ; rien n'est effacé (texte, variables, documents déjà
+ * générés), il se réactive dans Paramètres → Documents. Bilan :
+ * pacte_associe_retire_2026_10_bilan.
+ */
+function crm_pacte_associe_retire_2026_10(): void
+{
+    try {
+        if (setting('pacte_associe_retire_2026_10') === '1') return;
+        $q = db()->query("SELECT t.id, t.name, t.active, (SELECT COUNT(*) FROM crm_documents d WHERE d.template_id = t.id) n FROM crm_doc_templates t WHERE t.code = 'pacte-d-associe'");
+        $bilan = [];
+        foreach ($q->fetchAll() as $r) {
+            if ((int) $r['active'] === 1) {
+                db()->prepare('UPDATE crm_doc_templates SET active = 0 WHERE id = ?')->execute([(int) $r['id']]);
+                audit_log('modele_desactive', 'template', (string) $r['name'], ['raison' => 'remplacé par « Pacte d’actionnaires »']);
+            }
+            $bilan[] = ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'etait_actif' => (int) $r['active'] === 1, 'documents' => (int) $r['n']];
+        }
+        setting_put('pacte_associe_retire_2026_10_bilan', json_encode(['le' => date('c'), 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
+        setting_put('pacte_associe_retire_2026_10', '1');
+    } catch (Throwable $e) { error_log('pacte_associe_retire_2026_10: ' . $e->getMessage()); }
+}
+
 function crm_jalons_correctif_2026_10(): void
 {
     try {
@@ -16307,6 +16334,7 @@ function read_state(): array
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
+    crm_pacte_associe_retire_2026_10();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement
     // du CRM après un déploiement (le cron de production ne tourne pas toujours) ;
     // ensuite, une lecture de réglage.

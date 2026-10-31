@@ -2521,6 +2521,12 @@
   Aucune donnée du Word (sociétés, personnes, BCE) dans le modèle.
   `defsConditions` (`ConditionsContrat.tsx`) lit aussi `convention-pret` et
   `pacte-actionnaires` : le groupe « Convention de prêt » restait caché.
+  L'ancien modèle « Pacte d'associé » (`pacte-d-associe`, créé à la main en
+  production, 0 document généré) est DÉSACTIVÉ une fois (client : « take
+  off ») par `crm_pacte_associe_retire_2026_10()` (drapeau du même nom,
+  `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
+  données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
+  réactive dans Paramètres → Documents.
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (15) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
