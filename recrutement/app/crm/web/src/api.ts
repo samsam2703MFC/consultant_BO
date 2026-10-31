@@ -2777,7 +2777,14 @@ export type CdnPoint = {
   note: string; description: string; sous: CdnSous[]; liens: CdnLien[]; modeleId: number | null
 }
 export type CdnModelePoint = { id: number; n: number; ligne: CdnLigne; titre: string; type: CdnType; jAvant: number | null; recJ: number[]; resp: CdnResp; note: string; description: string; sous: CdnSous[]; liens: CdnLien[] }
-export type CdnProjetLigne = { id: number; prospect: string; oppId: number | null; nom: string; ouverture: string | null; archive: boolean; total: number; faits: number; retard: number; adater: number; prochain: { date: string; titre: string } | null; acces: boolean }
+/** Un point proche d'un countdown (vue Franchisés) : en retard, ou dans les 14 jours. */
+export type CdnTache = { id: number; titre: string; resp: CdnResp; type: CdnType; statut: CdnStatut; date: string; retard: boolean }
+export type CdnProjetLigne = {
+  id: number; prospect: string; oppId: number | null; nom: string; ouverture: string | null; archive: boolean; total: number; faits: number; retard: number; adater: number
+  prochain: { date: string; titre: string } | null; acces: boolean
+  /** Appareils connectés ; dernier envoi de l'accès PARTI depuis le PIN en cours ; création ; points dus dans les 7 jours ; tâches proches. */
+  appareils?: number; accesEnvoye?: string | null; creeLe?: string; sept?: number; taches?: CdnTache[]
+}
 export type CdnAcces = { id: number; appareil: string; le: string; vu: string }
 export type CdnEvent = { point: number | null; qui: string; quoi: string; le: string }
 export type CdnProjet = {
@@ -2785,6 +2792,9 @@ export type CdnProjet = {
   points: CdnPoint[]; pieces: Record<string, CdnPiece[]>; lignes: Record<CdnLigne, string>; acces: CdnAcces[]; events: CdnEvent[]; push: number
   /** Code PIN de l'app (6 chiffres) et l'adresse de l'app, la même pour tous les dossiers. */
   pin: string; pinLe: string | null; appUrl: string
+  /** Ce que « Envoyer l'accès » écrira au franchisé, dans sa langue (fixe, relu) ; le dernier envoi parti depuis le PIN en cours. */
+  envoi?: { lang: string; email: string; tel: string; objet: string; corps: string; sms: string }
+  accesEnvoye?: string | null
 }
 export const lireCountdowns = () => agJson<{ projets: CdnProjetLigne[]; modele: number; retard: number; lignes: Record<CdnLigne, string> }>('/countdown')
 export const creerCountdown = (prospect: string) => agJson<{ ok: boolean; id: number; deja?: boolean }>('/countdown/projets', 'POST', { prospect })

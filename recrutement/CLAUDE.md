@@ -611,8 +611,9 @@
 - **Rail** (`NavLaterale`, prop `groupes`, `Navigation.tsx`) : RECRUTEMENT (les
   écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences,
   Biens proposés, Emplacements, Implantations) · LÉGAL (Contrats, Registre
-  légal — voir « Légal ») · SUIVI CANDIDAT FRANCHISÉ (Countdown ; client, 31 oct.
-  2026 : « Countdown doit être dans un nouveau menu (Suivi Candidat Franchisé) ») ;
+  légal — voir « Légal ») · SUIVI CANDIDAT FRANCHISÉ (Franchisés, Countdown ; client,
+  31 oct. 2026 : « Countdown doit être dans un nouveau menu (Suivi Candidat
+  Franchisé) » — voir « Franchisés et assistant franchisé ») ;
   chaque titre replie son groupe (choix du poste, `localStorage`
   `atelierby.crm.navReplies`), un groupe replié garde la somme de ses pastilles,
   celui de l'écran affiché reste ouvert ; tablette : titres en séparateurs sur
@@ -741,7 +742,10 @@
   (gris `#EDEDF2`, « Fiche ↗ » en colonne fixe de 64 px l'ouvre, double-clic
   aussi) ; colonnes FIXES « Associé » 92 (contrat d'associé généré) et
   « Avenants » 70 (leur nombre, `COUNT(DISTINCT name)` : un avenant régénéré
-  garde son nom « Avenant n° N — … »). **« ✍ Assistant DIP → contrat »**
+  garde son nom « Avenant n° N — … »). **« ✍ Assistant franchisé »** (il
+  s'appelait « Assistant DIP → contrat » ; six étapes depuis le 31 oct. 2026 —
+  voir « Franchisés et assistant franchisé » ; ce qui suit décrit les cinq
+  étapes d'avant, toujours vraies pour le DIP, la remise et les 31 jours)
   (`AssistantContrat.tsx`, z-index 230 — la fenêtre Générer s'ouvre au-dessus) :
   candidat (liste des dossiers ouverts) puis cinq étapes au rail numéroté —
   1. le DIP : les VARIABLES GÉNÉRALES qui s'appliqueront (conditions `GROUPES`,
@@ -849,7 +853,7 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Countdown** ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown** ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -3291,6 +3295,85 @@
 - Essais locaux : le routeur du serveur PHP doit servir `public/app/index.html`
   pour `/app/` (Apache le fait avec DirectoryIndex).
 
+## Franchisés et assistant franchisé (31 oct. 2026)
+
+- Client : « un assistant par franchisé (DIP → contrat + associé, prêt, pacte →
+  countdown et PIN) et une vue où l'on voit où en est chaque franchisé » ;
+  maquette validée (vue A, « construis la vue Franchisés et l'assistant »).
+- **Franchisés** (vue `franchises`, `VueFranchises.tsx`, `#/franchises`, menu
+  SUIVI CANDIDAT FRANCHISÉ avant Countdown, barre de commande « Franchisés »),
+  bascule **« Étapes du dossier ↔ Countdown et tâches »** (choix du poste,
+  `localStorage` `atelierby.crm.franchisesVue`) :
+  · **Étapes du dossier** : une ligne par candidat arrivé à l'étape « DIP » (ou
+  qui a un DIP, un contrat, un envoi DocuSign ou un countdown), sept colonnes
+  FIXES de 92 px (badge de 84) — DIP · Remise · 31 jours · Contrat · Signé ·
+  Countdown · Ouverture — chacune **✓ date** (vert, fait), **en cours** (bordeaux
+  pâle : « à faire », « J-12 », « à signer », « à créer ») ou **⚠** (ambre :
+  DocuSign du DIP pas envoyé, prêt 1/2, ouverture à dater, PIN pas envoyé,
+  points du countdown en retard), une petite ligne dessous ; puis la
+  **prochaine action** et sa date. Une étape DÉPASSÉE (DIP → signé) est cochée
+  même sans trace dans le CRM (dossier d'avant). TOUT est déduit : dates
+  d'étape, `GET /legal/suivi` (documents, DocuSign, remise, prêt) et
+  `GET /countdown` — rien ne se saisit. Tuiles (un clic filtre) : DIP à générer
+  ou remettre · Délai légal en cours · Contrats à générer ou signer · Countdown
+  à lancer · Ouvertures à venir ; puces En cours · Ouverts · Tous (arrêtés
+  compris), liste « Tous les lieux » (`lieuDe`), recherche. Ordre : le moins
+  avancé d'abord (la prochaine action), puis le nom. Le nom ouvre la fiche, la
+  ligne (« Ouvrir › ») l'assistant ; « ＋ Ouvrir un dossier » = l'assistant sans
+  candidat.
+  · **Countdown et tâches** : tuiles (en cours, points en retard, à faire dans
+  les 7 jours, à dater, app installée / PIN pas envoyé), puis une carte par
+  countdown non archivé : J-n, avancement, en retard, à dater, app
+  (« ⚠ PIN pas envoyé » / « PIN envoyé » / « App · N appareils »), « Assistant »,
+  « Countdown › » (`#/countdown/<id>`) ; ses **tâches à faire** — en retard,
+  puis les 14 prochains jours (8 affichées, « + N autres ») — à cocher d'ici
+  (`PUT /countdown/points/{id}` statut fait : la même coche que l'écran
+  Countdown et l'app).
+  · Serveur : `cdn_projets()` rend en plus `appareils`, `accesEnvoye` (dernier
+  envoi PARTI — événement « Accès de l'app envoyé par… » — depuis le PIN en
+  cours : un nouveau PIN le rend caduc), `creeLe`, `sept`, `taches` (30 au
+  plus) ; `cdn_projet_out()` rend `envoi` (adresse, téléphone, objet, texte et
+  SMS de l'accès dans la langue du franchisé, `cdn_textes`) et `accesEnvoye`.
+- **Assistant franchisé** (`AssistantContrat.tsx`, ouvert par Franchisés ET
+  Légal → Contrats ; z-index 230, plein écran au téléphone) : en-tête (nom,
+  « Dossier franchisé · L'Atelier By … », 📍 lieu, formule, « ✓ Signé le … »,
+  liste des candidats), **rail vertical** des six étapes avec où il en est,
+  l'étape au milieu, **Récapitulatif** à droite (DIP n°, remise, DocuSign,
+  signature possible, conditions adaptées, associé, prêt, ouverture ; masqué
+  sous 1100 px) :
+  1. DIP et annexes · 2. Remise et DocuSign · 3. Délai de 31 jours — comme
+  avant (voir « Légal ») ;
+  4. **Contrat** : « La société du franchisé » En formation | Constituée
+  (`franchise_statut`, l'en-tête et l'art. 20) et ses champs (dénomination,
+  forme, capital, BCE si constituée, siège, représentant) ; **« Contrat
+  d'associé »** (interrupteur, clé `associe_contrat` oui/non, oui par défaut :
+  le contrat d'associé est généré avec le contrat) et ses champs (associé,
+  nationalité, situation matrimoniale, parts) ; **« Prêt de la marque »**
+  (`pacte_pret`) et ses champs (prêteur, montant, objet, taux, actions du
+  Franchiseur, actionnaires garants). Chaque champ est **retenu pour le
+  candidat** (`crm_doc_valeurs`) dès qu'on le quitte : la fenêtre Générer le
+  reprend (retenu > lieu > réseau > défaut). Liste des documents (✓ date / à
+  générer / ⚠ modèle absent) et « Générer les N documents » (contrat + associé
+  + convention + pacte selon les interrupteurs), grisé tant que les 31 jours
+  courent ;
+  5. **Signature** : envoi DocuSign du contrat, signé = étape « Signature »
+  validée (`aSigne`) — **la validation reste sur la fiche** (« Valider sur la
+  fiche ↗ » : le countdown s'y crée) ; puis les **avenants** (« ＋ Nouvel
+  avenant ») ;
+  6. **Countdown et PIN** : sans countdown, « Ouverture prévue » + « Créer le
+  countdown » (grisé tant que le contrat n'est pas signé ; `POST
+  /countdown/projets` puis la date) ; avec : 1 · date d'ouverture (les points se
+  datent), 2 · code PIN (⧉ Copier adresse + PIN, ↻ Nouveau PIN : confirmation,
+  appareils déconnectés), 3 · envoyer l'accès — cases E-mail (adresse de la
+  fiche) et SMS (mobile ; grisé sans numéro ou fixe), le texte qui partira
+  (`envoi`), « ✓ Déjà envoyé le … » —, les prochains points (date, J-, titre,
+  responsable), « Ouvrir le countdown › » et « Envoyer l'accès par e-mail et
+  SMS » (`POST /countdown/projets/{id}/acces`, le même envoi que l'écran
+  Countdown).
+  L'étape affichée d'office = la première à faire (une étape dépassée compte
+  comme faite). Rien ne se génère ici : chaque document passe par LA fenêtre
+  Générer (`demanderGeneration`, App).
+
 ## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
 
 - Client, oct. 2026 (capture de l'onglet Questionnaires, questionnaires « en
@@ -3411,7 +3494,7 @@
   ex. o:5> · fichiers/<opp> · leads (reponses-et-tri) · rendez-vous ·
   messagerie · newsletters (types · envoyees · destinataires) · documents ·
   analyse (la tuile garde `#analyse/<tuile>`) · etude-de-faisabilite ·
-  agences/<id> · biens-proposes · countdown/<id> (`modele` = le modèle) ·
+  agences/<id> · biens-proposes · franchises · countdown/<id> (`modele` = le modèle) ·
   emplacements (carte) · implantations ·
   contrats (conditions) · registre-legal · parametres/<onglet>/<bloc>.
 - **Blocs des Paramètres** : chaque `Section` de `SettingsHub` porte

@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -63,6 +63,9 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   onGenerer: (d: DemandeGeneration) => void
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
+  /** Assistant, étape Countdown et PIN : ouvrir le countdown, dire le résultat d'un envoi. */
+  onCountdown?: (id: number) => void
+  onFlash?: (ok: boolean, m: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -157,7 +160,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           return (
             <div className="crm-ct-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
               <button type="button" onClick={() => setAssistant(choisi ?? '')} style={btn(true, true)}
-                title="Le DIP et ses variables générales, sa remise, les 31 jours de blocage, puis le contrat, le contrat d’associé et, avec un prêt de la marque, la convention de prêt et le pacte d’actionnaires">✍ Assistant DIP → contrat</button>
+                title="Le DIP et ses variables générales, sa remise, les 31 jours de blocage, le contrat (associé, prêt de la marque), la signature, puis le countdown et l’accès à l’app">✍ Assistant franchisé</button>
               <button type="button" disabled={sansContrat} style={btn(!sansContrat, false)}
                 title={!l ? 'Choisissez d’abord une ligne' : sansContrat ? 'Pas encore de contrat pour ce candidat' : `Un avenant au contrat de ${l.c.name}`}
                 onClick={() => { if (l && !sansContrat) onGenerer(demandeAvenant(l)) }}>＋ Avenant</button>
@@ -189,7 +192,8 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
       {assistant !== null && (
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
-          onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)} />
+          onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
+          onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash} />
       )}
     </div>
   )

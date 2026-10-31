@@ -481,6 +481,18 @@ function cdn_projet_out(int $id, bool $app = false): ?array
         $push = $pdo->prepare('SELECT COUNT(*) FROM crm_cdn_push WHERE projet_id = ?');
         $push->execute([$id]);
         $out['push'] = (int) $push->fetchColumn();
+        // Ce que l'envoi de l'accès écrira au franchisé (assistant franchisé), dans sa langue.
+        $c = $pdo->prepare('SELECT name, email, phone, lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+        $c->execute([(string) $pr['prospect']]);
+        $cand = $c->fetch() ?: [];
+        $lang = in_array($cand['lang'] ?? 'fr', ['fr', 'nl', 'en'], true) ? (string) $cand['lang'] : 'fr';
+        $tx = cdn_textes($lang);
+        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $out['appUrl'], '{pin}' => $out['pin']];
+        $out['envoi'] = ['lang' => $lang, 'email' => (string) ($cand['email'] ?? ''), 'tel' => (string) ($cand['phone'] ?? ''),
+            'objet' => strtr($tx['objet'], $vars), 'corps' => strtr($tx['corps'], $vars), 'sms' => strtr($tx['sms'], $vars)];
+        $ev = $pdo->prepare("SELECT MAX(created_at) FROM crm_cdn_events WHERE projet_id = ? AND point_id IS NULL AND quoi LIKE 'Accès de l''app envoyé par%' AND (? IS NULL OR created_at >= ?)");
+        $ev->execute([$id, $pr['pin_le'] ?: null, $pr['pin_le'] ?: null]);
+        $out['accesEnvoye'] = $ev->fetchColumn() ?: null;
     }
     return $out;
 }
@@ -496,23 +508,35 @@ function cdn_projets(): array
     foreach ($pdo->query('SELECT * FROM crm_cdn_projets ORDER BY archive, ouverture IS NULL, ouverture, id DESC')->fetchAll() as $pr) {
         $q = $pdo->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ?');
         $q->execute([(int) $pr['id']]);
-        $tot = 0; $faits = 0; $retard = 0; $adater = 0; $prochain = null;
+        $tot = 0; $faits = 0; $retard = 0; $adater = 0; $prochain = null; $sept = 0; $taches = [];
+        $dans7 = cdn_plus($auj, 7); $dans14 = cdn_plus($auj, 14);
         foreach ($q->fetchAll() as $p) {
             $o = cdn_point_out($p, $pr['ouverture'] ?: null);
             $tot++;
             if ($o['statut'] === 'done') { $faits++; continue; }
             $dates = $o['rec'] ?: ($o['date'] ? [$o['date']] : []);
             if (!$dates) { $adater++; continue; }
-            if (max($dates) < $auj) { $retard++; continue; }
+            // Tâches à faire (vue Franchisés) : en retard, puis les 14 prochains jours.
+            $t = ['id' => (int) $o['id'], 'titre' => $o['titre'], 'resp' => $o['resp'], 'type' => $o['type'], 'statut' => $o['statut']];
+            if (max($dates) < $auj) { $retard++; $taches[] = $t + ['date' => max($dates), 'retard' => true]; continue; }
             $proch = min(array_filter($dates, fn ($d) => $d >= $auj) ?: [max($dates)]);
+            if ($proch <= $dans7) $sept++;
+            if ($proch <= $dans14) $taches[] = $t + ['date' => $proch, 'retard' => false];
             if ($prochain === null || $proch < $prochain['date']) $prochain = ['date' => $proch, 'titre' => $o['titre']];
         }
+        usort($taches, fn ($a, $b) => [$a['retard'] ? 0 : 1, $a['date']] <=> [$b['retard'] ? 0 : 1, $b['date']]);
         if (!(int) $pr['archive']) $retardTotal += $retard;
         $a = $pdo->prepare('SELECT COUNT(*) FROM crm_cdn_acces WHERE projet_id = ? AND revoque = 0');
         $a->execute([(int) $pr['id']]);
+        $appareils = (int) $a->fetchColumn();
+        // Accès envoyé : le dernier envoi parti (e-mail ou SMS) APRÈS le PIN en cours — un nouveau PIN le rend caduc.
+        $e = $pdo->prepare("SELECT MAX(created_at) FROM crm_cdn_events WHERE projet_id = ? AND point_id IS NULL AND quoi LIKE 'Accès de l''app envoyé par%' AND (? IS NULL OR created_at >= ?)");
+        $e->execute([(int) $pr['id'], $pr['pin_le'] ?: null, $pr['pin_le'] ?: null]);
         $out[] = ['id' => (int) $pr['id'], 'prospect' => (string) $pr['prospect'], 'oppId' => $pr['opp_id'] === null ? null : (int) $pr['opp_id'],
             'nom' => (string) $pr['nom'], 'ouverture' => $pr['ouverture'] ?: null, 'archive' => (bool) (int) $pr['archive'],
-            'total' => $tot, 'faits' => $faits, 'retard' => $retard, 'adater' => $adater, 'prochain' => $prochain, 'acces' => (int) $a->fetchColumn() > 0];
+            'total' => $tot, 'faits' => $faits, 'retard' => $retard, 'adater' => $adater, 'prochain' => $prochain, 'acces' => $appareils > 0,
+            'appareils' => $appareils, 'accesEnvoye' => $e->fetchColumn() ?: null, 'creeLe' => (string) $pr['created_at'],
+            'sept' => $sept, 'taches' => array_slice($taches, 0, 30)];
     }
     $nm = (int) $pdo->query('SELECT COUNT(*) FROM crm_cdn_modele')->fetchColumn();
     return ['projets' => $out, 'modele' => $nm, 'retard' => $retardTotal, 'lignes' => CDN_LIGNES];

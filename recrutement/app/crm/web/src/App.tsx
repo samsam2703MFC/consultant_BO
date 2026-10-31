@@ -54,6 +54,8 @@ import VueBiens from './VueBiens'
 import VueCountdown from './VueCountdown'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
+import VueFranchises from './VueFranchises'
+import type { DemandeGeneration } from './AssistantContrat'
 import VueMarque, { type OngletRegistre } from './VueMarque'
 import type { CibleScouting } from './VueScouting'
 // le Scouting (6 000 lignes recopiées du BO) ne se charge qu'à l'ouverture de l'écran
@@ -95,7 +97,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'countdown' | 'contrats' | 'marque'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'countdown' | 'franchises' | 'contrats' | 'marque'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -2804,6 +2806,16 @@ export default function App() {
   /** Les écrans en trois volets (menu · liste · détail) prennent toute la hauteur. */
   const volets = (s.view === 'parcours' && !vueTableau) || s.view === 'lieux' || s.view === 'scouting' || s.view === 'agences'
   const aller = (v: View) => set({ view: v, openIdx: null, openCand: null })
+  /** Ouvre l'écran Countdown sur un projet (vue Franchisés, assistant franchisé). */
+  const allerCountdown = (id: number) => { setCdnSel(id); aller('countdown') }
+  /** Une génération demandée par Contrats, Franchisés ou l'assistant : LA fenêtre Générer. */
+  const demanderGeneration = (d: DemandeGeneration) => {
+    const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
+    const t = parCode(d.code)
+    if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents & mise en page).`); return }
+    const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
+    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja })
+  }
   /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
   const etapeSignature = useMemo(() => {
     const i = s.stages.findIndex((st) => /\bsignature\b/.test(st.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
@@ -2878,6 +2890,9 @@ export default function App() {
        nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
        rebours de chaque ouverture et l'app du franchisé. */
     { k: 'suivi', titre: 'Suivi Candidat Franchisé', entrees: [
+      { k: 'franchises', label: 'Franchisés', actif: s.view === 'franchises', onClick: () => aller('franchises'),
+        titre: 'Où en est chaque franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
+        icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
       { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
         titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
         icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
@@ -3467,13 +3482,13 @@ export default function App() {
           {s.view === 'contrats' && (
             <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
               onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev}
-              onGenerer={(d) => {
-                const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
-                const t = parCode(d.code)
-                if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents & mise en page).`); return }
-                const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
-                setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja })
-              }} />
+              onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} />
+          )}
+          {/* ---- SUIVI CANDIDAT FRANCHISÉ : où en est chaque franchisé (grille ↔ countdown et tâches) ---- */}
+          {s.view === 'franchises' && (
+            <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev}
+              onOuvrir={ouvrirParcours} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash}
+              lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
             templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
@@ -5205,6 +5220,7 @@ export default function App() {
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
+            case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
             case 'copier-lien': void navigator.clipboard?.writeText(window.location.href).then(() => showFlash(true, `Lien copié : ${window.location.hash || '#/'}`), () => showFlash(false, window.location.href)); break
@@ -6799,6 +6815,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   biens: 1640,
   countdown: 1560,
+  franchises: 1640,
   contrats: 1320,
   marque: 1460,
   leads: 1680,

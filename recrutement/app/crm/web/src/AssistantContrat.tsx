@@ -1,26 +1,36 @@
 /**
- * Assistant DIP → contrat (client, oct. 2026 : « faire un assistant : créer un DIP avec les
- * variables générales, ensuite une fois le DIP signé nous allons au contrat et ses
- * variables qui s'appliquent ; on a la période de 31 jours de blocage »).
+ * Assistant franchisé (client, oct. 2026 : « un assistant par franchisé : DIP → contrat
+ * (+ associé, prêt, pacte) → countdown et PIN » ; maquette validée, « construis la vue
+ * Franchisés et l'assistant »). Il a commencé comme l'assistant DIP → contrat (« créer un
+ * DIP avec les variables générales, une fois le DIP signé le contrat et ses variables ;
+ * la période de 31 jours de blocage »).
  *
- * Cinq étapes pour UN candidat : 1. le DIP (les conditions du réseau / de son lieu qui
- * s'appliqueront, puis Générer) · 2. remise et signature du DIP (n°, date de remise —
- * retenue pour le candidat, le contrat la cite à l'article 28 —, envoi DocuSign) · 3. les
- * 31 jours de blocage · 4. le contrat de franchise et le contrat d'associé (grisés tant que
- * le délai court) · 5. les avenants. Rien ne se génère ici : chaque bouton ouvre LA
- * fenêtre Générer (GenererDossier, par App), avec ses variables, son aperçu et son PDF.
- *
- * « Prêt de la marque » (client, 31 oct. 2026 : « s'il y a un prêt de la marque, un toggle
- * qui ouvre alors le pacte et la convention de prêt » ; « le prêt est après les jours ») :
- * interrupteur en tête de l'étape 4 (Contrat, après les 31 jours), retenu pour le candidat
- * sous la clé `pacte_pret` (la condition du pacte d'actionnaires). Activé, l'étape 4 génère
- * AUSSI la convention de prêt et le pacte d'actionnaires, avec le contrat.
+ * Six étapes pour UN candidat, au rail vertical (titre + où il en est) :
+ *  1. le DIP — les conditions du réseau / de son lieu qui s'appliqueront, puis Générer ;
+ *  2. remise et DocuSign — n° du DIP, date de remise (retenue pour le candidat : le contrat
+ *     la cite, art. 28 ; les 31 jours en partent), envoi pour signature sous trois jours ;
+ *  3. les 31 jours de blocage (art. X.27) ;
+ *  4. le contrat — la société du franchisé (en formation / constituée) et ses données,
+ *     « Contrat d'associé » (interrupteur, `associe_contrat`) et « Prêt de la marque »
+ *     (`pacte_pret` : la convention de prêt et le pacte d'actionnaires suivent le contrat ;
+ *     client : « le prêt est après les jours ») ; chaque champ est RETENU pour le candidat
+ *     (crm_doc_valeurs) dès qu'on le quitte : la fenêtre Générer le reprend ;
+ *  5. la signature — envoi DocuSign du contrat, signé (étape « Signature » validée sur la
+ *     fiche), puis les avenants ;
+ *  6. countdown et PIN — date d'ouverture, création depuis le modèle, code PIN de l'app,
+ *     envoi de l'accès (e-mail et SMS, textes fixes dans sa langue), premiers points.
+ * Rien ne se génère ici : chaque document passe par LA fenêtre Générer (GenererDossier,
+ * par App) ; la validation d'une étape du parcours reste sur la fiche.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { lireDocTermes, lireDocValeurs, retenirDocValeurs, type DocTemplate, type DocTermes, type LegalSuivi } from './api'
-import { clamp, dateEtape, type Candidate, type Stage } from './data'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  creerCountdown, envoyerAccesApp, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, majCountdown, nouveauPinApp, retenirDocValeurs,
+  type CdnProjet, type CdnProjetLigne, type CdnResp, type DocTemplate, type DocTermes, type LegalSuivi,
+} from './api'
+import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { annexesDe, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
+import { smsMobile } from './PremierMailGroupe'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
 export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean }
@@ -29,19 +39,40 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A4520F'
 const MUT = '#86868B'
+const SEC = '#5A5A5F'
 const LIGNE = 'rgba(60,60,67,.1)'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 const btn = (plein: boolean, actif = true): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 9, padding: '9px 15px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F' })
 const input: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, fontSize: 13, color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '7px 10px' }
+const surtitre: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }
+const carte: React.CSSProperties = { border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
 
 const jourLong = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 const court = (d: Date | null) => (d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
+const jm = (d: Date | null) => (d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : '')
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const deIso = (s?: string | null): Date | null => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null }
+const ecart = (de: Date, a: Date) => Math.round((a.getTime() - de.getTime()) / 86400000)
+const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? '').join('')
+const RESP: Record<CdnResp, string> = { franchise: 'Franchisé', atelier: "L'Atelier By", ensemble: 'Ensemble' }
 
-const ETAPES = ['Le DIP', 'Remise du DIP', `${DELAI_DIP_JOURS} jours`, 'Contrat', 'Avenants'] as const
+const ETAPES = ['DIP et annexes', 'Remise et DocuSign', `Délai de ${DELAI_DIP_JOURS} jours`, 'Contrat', 'Signature', 'Countdown et PIN'] as const
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj }: {
+/** Données des parties du contrat : retenues pour le candidat, reprises par Générer. */
+const SOCIETE: { k: string; l: string; constituee?: boolean }[] = [
+  { k: 'franchise_denomination', l: 'Dénomination' }, { k: 'franchise_forme', l: 'Forme' }, { k: 'franchise_capital', l: 'Capital' },
+  { k: 'franchise_bce', l: 'N° BCE', constituee: true }, { k: 'franchise_siege', l: 'Siège social' }, { k: 'franchise_representant', l: 'Représentant et qualité' },
+]
+const ASSOCIE: { k: string; l: string }[] = [
+  { k: 'associe', l: 'Associé' }, { k: 'nationalite', l: 'Nationalité' }, { k: 'situation_matrimoniale', l: 'Situation matrimoniale' }, { k: 'associe_parts', l: 'Parts du capital' },
+]
+const PRET: { k: string; l: string; long?: boolean }[] = [
+  { k: 'preteur_texte', l: 'Prêteur', long: true }, { k: 'pret_montant', l: 'Montant' }, { k: 'pret_objet', l: 'Ce que le prêt finance' },
+  { k: 'pret_taux', l: 'Taux annuel' }, { k: 'pret_actions_franchiseur', l: 'Actions du Franchiseur' }, { k: 'pret_actionnaires', l: 'Actionnaires garants' },
+]
+const vide = (v?: string) => !v || /^\[.*\]$/.test(v.trim())
+
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -50,11 +81,14 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   onAvenant: (nom: string) => void
   onOuvrir: (idx: number) => void
   onClose: () => void
-  /** Un réglage retenu pour le candidat a changé (prêt de la marque) : le suivi se relit. */
+  /** Un réglage retenu pour le candidat ou son countdown a changé : le suivi se relit. */
   onMaj?: () => void
+  /** Ouvre l'écran Countdown sur ce projet. */
+  onCountdown?: (id: number) => void
+  onFlash?: (ok: boolean, m: string) => void
 }) {
-  const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial)
-    .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial])
+  const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
+    .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
   const [nom, setNom] = useState(initial)
   const sel = ouverts.find((x) => x.c.name === nom) ?? null
   const c = sel?.c ?? null
@@ -62,6 +96,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const [termes, setTermes] = useState<DocTermes | null>(null)
   useEffect(() => { void lireDocTermes().then(setTermes) }, [])
   useEffect(() => { let v = true; if (!nom) { setVals({}); return } void lireDocValeurs(nom).then((x) => { if (v) setVals(x) }); return () => { v = false } }, [nom, suivi])
+  const flash = (ok: boolean, m: string) => onFlash?.(ok, m)
+
+  // Le countdown du candidat (s'il existe) : la liste pour l'état, le détail pour l'étape 6.
+  const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
+  const [cdnTick, setCdnTick] = useState(0)
+  useEffect(() => { void lireCountdowns().then((r) => setCdns(r.d?.projets ?? [])) }, [cdnTick])
+  const cdn = (c && cdns?.find((p) => p.prospect === c.name)) || null
+  const [proj, setProj] = useState<CdnProjet | null>(null)
+  useEffect(() => { setProj(null); if (cdn) void lireCountdown(cdn.id).then((r) => { if (r.d) setProj(r.d) }) }, [cdn?.id])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const docs = (c && suivi?.docs[c.name]) || {}
   const ds = (c && suivi?.docusign[c.name]) || []
@@ -72,15 +115,26 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const fin = remise ? finDelaiDip(remise) : null
   const auj = new Date(); auj.setHours(0, 0, 0, 0)
   const delaiPasse = !!fin && fin.getTime() <= auj.getTime()
-  const aContrat = !!docs.contrat || (sigIdx >= 0 && i > sigIdx)
-  // Prêt de la marque : retenu pour le candidat (pacte_pret), lu aussi par le suivi.
+  const estSigne = !!c && aSigne(c, sigIdx >= 0 ? sigIdx : null)
+  const signeLe = estSigne && c && sigIdx >= 0 ? deIso(dateEtape(c, sigIdx)) : null
+  const aContrat = !!docs.contrat || estSigne
+  // Prêt de la marque et contrat d'associé : retenus pour le candidat.
   const pret = (vals.pacte_pret ?? '').trim().toLowerCase() === 'oui'
+  const associeOui = (vals.associe_contrat ?? 'oui').trim().toLowerCase() !== 'non'
   const docsPret = !pret || (!!docs.pret && !!docs.pacte)
+  const dsDip = ds.filter((x) => /\bdip\b|pr[ée]contractuel/i.test(x.doc))
+  const dsContrat = ds.filter((x) => /contrat/i.test(x.doc) && !/associ/i.test(x.doc))
+  const dernier = <T,>(l: T[]) => l[l.length - 1]
 
-  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && !!docs.associe && docsPret, (docs.avenants ?? 0) > 0]
+  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && (!associeOui || !!docs.associe) && docsPret, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye]
+  // Une étape dépassée (DIP → signature) est faite, même sans trace dans le CRM (dossier d'avant).
+  for (let n = 0; n < 4; n++) if (!faits[n] && faits.slice(n + 1, 5).some(Boolean)) faits[n] = true
   const premierAFaire = Math.max(0, faits.findIndex((f) => !f))
   const [etape, setEtape] = useState<number | null>(null)
-  const vue = etape ?? (c ? (faits.slice(0, 4).every(Boolean) ? 4 : premierAFaire) : 0)
+  const vue = etape ?? (c ? (faits.every(Boolean) ? 5 : premierAFaire) : 0)
+  // Au téléphone le rail est une ligne qui défile : l'étape affichée reste visible.
+  const rail = useRef<HTMLOListElement>(null)
+  useEffect(() => { rail.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [vue, nom])
 
   // Échap ferme l'assistant (la fenêtre Générer, au-dessus, garde le sien).
   useEffect(() => {
@@ -93,6 +147,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const nbAnnexes = dip ? annexesDe(dip, templates).length : 0
   const etapeDip = dipIdx >= 0 ? stages[dipIdx].name : (c ? stages[i]?.name ?? '' : '')
   const etapeSig = sigIdx >= 0 ? stages[sigIdx].name : (c ? stages[i]?.name ?? '' : '')
+  const convention = templates.find((t) => t.code === 'convention-pret' && t.active !== false)
+  const pacte = templates.find((t) => t.code === 'pacte-actionnaires' && t.active !== false)
+  const contratAssocie = templates.find((t) => t.code === 'contrat-associe' && t.active !== false)
 
   // Variables générales : les conditions du réseau, adaptées par son lieu.
   const defs = useMemo(() => defsConditions(templates), [templates])
@@ -103,185 +160,477 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     const v = duLieu[k] ? { val: duLieu[k], src: '📍 lieu' } : reseau[k] ? { val: reseau[k], src: 'réseau' } : d.defaut ? { val: d.defaut, src: 'défaut' } : { val: '', src: 'à saisir' }
     return { k, label: d.label, groupe: g.titre, ...v }
   }))
+  // Libellés complets et valeurs par défaut des variables du contrat (info-bulles, exemples).
+  const varsContrat = useMemo(() => {
+    const m = new Map<string, { label: string; defaut: string }>()
+    for (const t of templates) {
+      if (!/^(dip-annexe-7|contrat-associe|convention-pret|pacte-actionnaires)$/.test(t.code ?? '')) continue
+      for (const v of t.variables) if (!m.has(v.key)) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })
+    }
+    return m
+  }, [templates])
+
+  // Saisie des parties : retenue pour le candidat dès qu'on quitte le champ.
+  const [saisie, setSaisie] = useState<Record<string, string>>({})
+  useEffect(() => { setSaisie({}) }, [nom])
+  const [etatSaisie, setEtatSaisie] = useState('')
+  const valeur = (k: string) => saisie[k] ?? (vide(vals[k]) ? '' : vals[k] ?? '')
+  const retenir = async (champs: Record<string, string>, quoi?: string) => {
+    if (!c) return false
+    setEtatSaisie('…')
+    const ok = await retenirDocValeurs(c.name, champs)
+    if (ok) { setVals((x) => ({ ...x, ...champs })); setEtatSaisie(quoi ? `✓ ${quoi}` : '✓ Enregistré'); onMaj?.() } else setEtatSaisie('⚠ Échec de l’enregistrement')
+    return ok
+  }
+  const quitter = (k: string) => {
+    const v = (saisie[k] ?? '').trim()
+    if (saisie[k] === undefined || v === (vide(vals[k]) ? '' : (vals[k] ?? '').trim())) return
+    void retenir({ [k]: v })
+  }
+  const champ = (f: { k: string; l: string; long?: boolean }) => {
+    const d = varsContrat.get(f.k)
+    const ex = d?.defaut && !vide(d.defaut) ? d.defaut : ''
+    const props = { value: valeur(f.k), placeholder: ex, 'aria-label': f.l,
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const v = e.target.value; setSaisie((s) => ({ ...s, [f.k]: v })) },
+      onBlur: () => quitter(f.k), style: { ...input, width: '100%' } }
+    return (
+      <label key={f.k} className={f.long ? 'crm-af-plein' : undefined} title={d?.label} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: SEC, gridColumn: f.long ? '1 / -1' : undefined }}>
+        {f.l}
+        {f.long ? <textarea rows={2} {...props} style={{ ...props.style, resize: 'vertical' }} /> : <input {...props} />}
+      </label>
+    )
+  }
+  const statut = (vals.franchise_statut ?? '').trim().toLowerCase().startsWith('constitu') ? 'constituée' : 'en formation'
 
   // Remise du DIP : date saisie ici, retenue pour le candidat (le contrat la cite, art. 28).
   const [dateSaisie, setDateSaisie] = useState('')
   useEffect(() => { setDateSaisie(remise ? iso(remise) : '') }, [nom, vals.date_signature_dip])   // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [busyPret, setBusyPret] = useState(false)
-  const [msgPret, setMsgPret] = useState('')
-  useEffect(() => { setMsgPret('') }, [nom])
-  const basculerPret = async () => {
-    if (!c || busyPret) return
-    const v = pret ? 'non' : 'oui'
-    setBusyPret(true); setMsgPret('')
-    const ok = await retenirDocValeurs(c.name, { pacte_pret: v })
-    setBusyPret(false)
-    if (ok) { setVals((x) => ({ ...x, pacte_pret: v })); onMaj?.() } else setMsgPret('⚠ Échec de l’enregistrement')
-  }
-  const convention = templates.find((t) => t.code === 'convention-pret' && t.active !== false)
-  const pacte = templates.find((t) => t.code === 'pacte-actionnaires' && t.active !== false)
   const enregistrerRemise = async () => {
     const d = deIso(dateSaisie)
     if (!c || !d || busy) return
     setBusy(true); setMsg('')
     const ok = await retenirDocValeurs(c.name, { date_signature_dip: jourLong(d) })
     setBusy(false)
-    if (ok) { setVals((x) => ({ ...x, date_signature_dip: jourLong(d) })); setMsg('✓ Date de remise enregistrée') } else setMsg('⚠ Échec de l’enregistrement')
+    if (ok) { setVals((x) => ({ ...x, date_signature_dip: jourLong(d) })); setMsg('✓ Date de remise enregistrée'); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement')
   }
 
-  const pastille = (n: number) => {
+  // Interrupteurs du contrat.
+  const [busyInter, setBusyInter] = useState('')
+  const basculer = async (cle: 'pacte_pret' | 'associe_contrat', oui: boolean) => {
+    if (!c || busyInter) return
+    setBusyInter(cle)
+    await retenir({ [cle]: oui ? 'non' : 'oui' }, cle === 'pacte_pret' ? `Prêt de la marque : ${oui ? 'non' : 'oui'}` : `Contrat d’associé : ${oui ? 'non' : 'oui'}`)
+    setBusyInter('')
+  }
+
+  // Étape 6 : countdown, PIN, accès.
+  const [ouverture, setOuverture] = useState('')
+  useEffect(() => { setOuverture(cdn?.ouverture ?? '') }, [cdn?.id, cdn?.ouverture])
+  const [busyCdn, setBusyCdn] = useState('')
+  const [parMail, setParMail] = useState(true)
+  const [parSms, setParSms] = useState(true)
+  const tel = proj?.envoi?.tel || c?.phone || ''
+  const smsOk = !!tel && smsMobile(tel)
+  const mailOk = !!(proj?.envoi?.email || c?.email)
+  useEffect(() => { setParMail(mailOk); setParSms(smsOk) }, [nom, mailOk, smsOk])
+  const relireCdn = () => { setCdnTick((n) => n + 1); onMaj?.() }
+  const creer = async () => {
+    if (!c || busyCdn) return
+    setBusyCdn('creer')
+    const r = await creerCountdown(c.name)
+    if (r.d?.id && ouverture) await majCountdown(r.d.id, { ouverture })
+    setBusyCdn('')
+    if (!r.d) { flash(false, `Countdown non créé : ${r.erreur}`); return }
+    flash(true, r.d.deja ? 'Ce dossier avait déjà son countdown.' : `Countdown créé depuis le modèle${ouverture ? ' et daté' : ''}.`)
+    relireCdn()
+  }
+  const dater = async () => {
+    if (!cdn || busyCdn || ouverture === (cdn.ouverture ?? '')) return
+    setBusyCdn('dater')
+    const r = await majCountdown(cdn.id, { ouverture: ouverture || null })
+    setBusyCdn('')
+    if (r.d) { setProj(r.d); flash(true, ouverture ? `Ouverture le ${court(deIso(ouverture))} : les points du countdown sont datés.` : 'Date d’ouverture retirée.'); relireCdn() } else flash(false, `Date non enregistrée : ${r.erreur}`)
+  }
+  const nouveauPin = async () => {
+    if (!proj || busyCdn) return
+    if (!window.confirm(`Donner un nouveau code PIN à « ${proj.projet.nom} » ? L'ancien ne marchera plus et les ${proj.acces.length || ''} appareil(s) connecté(s) devront saisir le nouveau.`)) return
+    setBusyCdn('pin')
+    const r = await nouveauPinApp(proj.projet.id)
+    setBusyCdn('')
+    if (r.d) { setProj(r.d); flash(true, `Nouveau PIN : ${r.d.pin.slice(0, 3)} ${r.d.pin.slice(3)}`); relireCdn() } else flash(false, r.erreur)
+  }
+  const envoyerAcces = async () => {
+    if (!proj || busyCdn || (!parMail && !parSms)) return
+    setBusyCdn('acces')
+    const r = await envoyerAccesApp(proj.projet.id, { mail: parMail, sms: parSms })
+    setBusyCdn('')
+    if (!r.d) { flash(false, `Accès non envoyé : ${r.erreur}`); return }
+    setProj(r.d)
+    const bits: string[] = []
+    if (r.d.mail) bits.push(r.d.mail === 'ok' ? 'e-mail parti' : `e-mail non parti (${r.d.mail})`)
+    if (r.d.sms) bits.push(r.d.sms === 'ok' ? 'SMS parti' : `SMS non parti (${r.d.sms})`)
+    if (r.d.avertissement) bits.push(r.d.avertissement)
+    flash((!r.d.mail || r.d.mail === 'ok') && (!r.d.sms || r.d.sms === 'ok'), `Accès de l'app — ${bits.join(' · ') || 'rien envoyé'}`)
+    relireCdn()
+  }
+  const copier = (t: string, m: string) => void navigator.clipboard?.writeText(t).then(() => flash(true, m))
+
+  /* ---------- Rail : une ligne par étape, titre + où il en est ---------- */
+  const dateGen = (s?: string) => court(deIso(s))
+  const sousEtape = (n: number): string => {
+    if (!c) return ''
+    switch (n) {
+      case 0: return docs.dip ? `Généré le ${jm(deIso(docs.dip))}${nbAnnexes ? ` · ${nbAnnexes} annexes` : ''}` : 'à générer'
+      case 1: return remise ? `Remis le ${jm(remise)} · DocuSign ${dsDip.length ? '✓' : 'à envoyer'}` : 'date de remise à enregistrer'
+      case 2: return !fin ? 'part de la remise' : delaiPasse ? `Écoulé le ${jm(fin)}` : `J-${ecart(auj, fin)} · le ${jm(fin)}`
+      case 3: return docs.contrat ? `Généré le ${jm(deIso(docs.contrat))}` : `Contrat${associeOui ? ' + associé' : ''}${pret ? ' + prêt' : ''}`
+      case 4: return estSigne ? (signeLe ? `Signé le ${jm(signeLe)}` : 'Signé') : dsContrat.length ? `DocuSign le ${jm(deIso(dernier(dsContrat).le))}` : 'DocuSign, puis signé'
+      default: return !cdn ? 'à créer à la signature' : cdn.ouverture ? `Ouverture le ${court(deIso(cdn.ouverture))}` : 'date d’ouverture à poser'
+    }
+  }
+  const pas = (n: number) => {
     const fait = c ? faits[n] : false
     const actif = vue === n
     return (
-      <button key={n} type="button" onClick={() => c && setEtape(n)} disabled={!c} className="crm-ac-pas"
-        style={{ display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: actif ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '7px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left', flex: '1 1 0', minWidth: 0 }}>
-        <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
-          background: fait ? VERT : actif ? ACCENT : '#F2F2F7', color: fait || actif ? '#fff' : '#5A5A5F' }}>{fait ? '✓' : n + 1}</span>
-        <span style={{ fontSize: 12.5, fontWeight: actif ? 600 : 500, color: '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ETAPES[n]}</span>
-      </button>
+      <li key={n}>
+        <button type="button" onClick={() => c && setEtape(n)} disabled={!c} className="crm-af-pas" aria-current={actif ? 'step' : undefined}
+          style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 10, border: 'none', background: actif ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '9px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
+          <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+            background: fait ? '#E7F2EA' : actif ? ACCENT : '#F2F2F7', color: fait ? VERT : actif ? '#fff' : SEC }}>{fait ? '✓' : n + 1}</span>
+          <span style={{ minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 600 : 500, color: '#1D1D1F' }}>{ETAPES[n]}</span>
+            <span className="crm-af-sous" style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{sousEtape(n)}</span>
+          </span>
+        </button>
+      </li>
     )
   }
-  const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 600, color: ok ? VERT : AMBRE, marginBottom: 12 }}>{ok ? '✓ ' : ''}{txt}</div>
-  const dateGen = (s?: string) => court(deIso(s))
+  const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 600, color: ok ? VERT : AMBRE }}>{ok ? '✓ ' : ''}{txt}</div>
+  const tete = (n: number, titre: string, sous?: React.ReactNode) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span style={surtitre}>Étape {n + 1} sur {ETAPES.length}</span>
+      <h2 style={{ margin: 0, fontSize: 21, fontWeight: 600 }}>{titre}</h2>
+      {sous}
+    </div>
+  )
+  const interrupteur = (oui: boolean, cle: 'pacte_pret' | 'associe_contrat', libelle: string) => (
+    <button type="button" role="switch" aria-checked={oui} aria-label={libelle} onClick={() => void basculer(cle, oui)} disabled={!!busyInter}
+      style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyInter ? 'default' : 'pointer', background: oui ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyInter === cle ? .6 : 1 }}>
+      <span style={{ position: 'absolute', top: 3, left: oui ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+    </button>
+  )
+  const precedente = vue > 0 && <button type="button" onClick={() => setEtape(vue - 1)} style={btn(false)}>↩ Étape précédente</button>
+  const pied = (droite: React.ReactNode) => (
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 'auto', paddingTop: 8 }}>
+      {precedente}
+      <span style={{ flex: 1 }} />
+      {droite}
+    </div>
+  )
+
+  const f = c ? formuleDe(c.formule) : null
+  const nbAdaptees = Object.values(duLieu).filter((v) => (v ?? '').trim()).length
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
-      <div className="crm-modal-card" style={{ position: 'relative', width: 'min(980px, 96vw)', maxHeight: '92vh', overflowY: 'auto', boxSizing: 'border-box', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT, color: '#1D1D1F' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-          <div style={{ fontSize: 18, fontWeight: 600, flex: '1 1 auto' }}>Assistant DIP → contrat</div>
-          <select value={nom} onChange={(e) => { setNom(e.target.value); setEtape(null); setMsg('') }} aria-label="Candidat"
-            style={{ ...input, appearance: 'auto', width: 300, maxWidth: '100%' }}>
-            <option value="">— Choisir un candidat —</option>
+      <div className="crm-modal-card crm-af" style={{ position: 'relative', width: 'min(1240px, 96vw)', height: 'min(860px, 92vh)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT, color: '#1D1D1F', overflow: 'hidden' }}>
+        <header className="crm-af-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', borderBottom: `1px solid ${LIGNE}`, flexWrap: 'wrap' }}>
+          <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#F2F2F7', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
+          <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 220px', minWidth: 0 }}>
+            <span style={{ fontSize: 17, fontWeight: 600 }} title="Le DIP, le contrat, la signature, puis le countdown d’ouverture et l’app du franchisé">{c ? c.name : 'Assistant franchisé'}</span>
+            <span style={{ fontSize: 12.5, color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c ? `Dossier franchisé${cdn ? ` · ${cdn.nom}` : c.zone ? ` · ${c.zone}` : ''}` : 'DIP → contrat → countdown'}</span>
+          </span>
+          {c?.zone && <span style={{ borderRadius: 5, background: '#F2F2F7', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
+          {f && <span style={{ borderRadius: 5, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
+          {estSigne && <span style={{ borderRadius: 5, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
+          <select value={nom} onChange={(e) => { setNom(e.target.value); setEtape(null); setMsg(''); setEtatSaisie('') }} aria-label="Candidat"
+            style={{ ...input, appearance: 'auto', width: c ? 190 : 300, maxWidth: '100%' }}>
+            <option value="">Choisir un candidat</option>
             {ouverts.map(({ c: x }) => <option key={x.name} value={x.name}>{x.name}{x.zone ? ` · ${x.zone}` : ''} — étape {clamp(x.stageIdx, N) + 1}/{N}</option>)}
           </select>
-          <button type="button" onClick={onClose} aria-label="Fermer" style={{ ...btn(false), padding: '6px 11px', fontSize: 15 }}>✕</button>
-        </div>
-        <div className="crm-ac-rail" style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${LIGNE}`, paddingBottom: 10, marginBottom: 16 }}>
-          {ETAPES.map((_, n) => pastille(n))}
-        </div>
+          <button type="button" onClick={onClose} aria-label="Fermer l’assistant" style={{ width: 32, height: 32, border: 'none', borderRadius: 6, background: '#F2F2F7', cursor: 'pointer', fontSize: 14 }}>✕</button>
+        </header>
 
-        {!c && <div style={{ fontSize: 13, color: MUT, padding: '18px 0' }}>Aucun candidat choisi.</div>}
+        <div className="crm-af-corps" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0 }}>
+          <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
+            {ETAPES.map((_, n) => pas(n))}
+          </ol>
 
-        {c && vue === 0 && (
-          <div>
-            {etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré')}
-            <div style={{ fontSize: 11, letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 6 }}
-              title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
-            <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden', marginBottom: 14 }}>
-              {conditions.map((x, n) => (
-                <div key={x.k} className="crm-ac-cond" style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
-                  <span style={{ flex: '1 1 auto', minWidth: 0, color: '#5A5A5F' }}>{x.label}</span>
-                  <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1D1D1F' : ACCENT }}>{x.val || '—'}</span>
-                  <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à saisir' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
-                </div>
-              ))}
-            </div>
-            <button type="button" disabled={!dip} style={btn(true, !!dip)} title={dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
-              onClick={() => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip })}>
-              {docs.dip ? 'Régénérer' : 'Générer'} le DIP{nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →</button>
-          </div>
-        )}
+          <section className="crm-af-centre" style={{ flex: '1 1 auto', minWidth: 0, padding: '22px 26px', display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', boxSizing: 'border-box' }}>
+            {!c && <div style={{ fontSize: 13, color: MUT, padding: '18px 0' }}>Aucun candidat choisi.</div>}
 
-        {c && vue === 1 && (
-          <div>
-            {etat(!!remise, remise ? `DIP remis le ${jourLong(remise)}` : 'Date de remise du DIP à enregistrer')}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 14 }}>
-              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>
-                <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Numéro du DIP</div>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{vals.dip_numero && vals.dip_numero !== '[-]' ? vals.dip_numero : <span style={{ color: AMBRE }}>donné à la génération du DIP</span>}</div>
-              </div>
-              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>
-                <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Date de l’accusé de réception (annexe 13) : les 31 jours partent d’elle, le contrat la cite (article 28)">Date de remise / signature du DIP</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <input type="date" value={dateSaisie} onChange={(e) => setDateSaisie(e.target.value)} style={input} aria-label="Date de remise du DIP" />
-                  <button type="button" onClick={() => void enregistrerRemise()} disabled={!dateSaisie || busy} style={btn(false, !!dateSaisie && !busy)}>{busy ? '…' : 'Enregistrer'}</button>
-                </div>
-                {dipRemis && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>Étape « {stages[dipIdx]?.name} » validée le {court(dipRemis)}</div>}
-                {msg && <div style={{ fontSize: 12, marginTop: 6, color: msg.startsWith('✓') ? VERT : ACCENT }}>{msg}</div>}
-              </div>
-              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>
-                <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Signature électronique (DocuSign)</div>
-                {ds.length
-                  ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✍ « {ds[ds.length - 1].doc} » envoyé le {court(deIso(ds[ds.length - 1].le))}</div>
-                  : <div style={{ fontSize: 13, color: AMBRE }}>{remise ? `⚠ Pas encore envoyé — à faire au plus tard le ${court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}` : 'Pas encore envoyé'}</div>}
-                <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {c && vue === 2 && (
-          <div>
-            {!remise ? etat(false, 'Le délai part de la remise du DIP : enregistrez d’abord sa date (étape 2)')
-              : etat(delaiPasse, delaiPasse ? `Signature possible depuis le ${jourLong(fin!)}` : `Signature possible à partir du ${jourLong(fin!)}`)}
-            {remise && fin && (() => {
-              const total = DELAI_DIP_JOURS
-              const ecoules = Math.max(0, Math.min(total, Math.round((auj.getTime() - remise.getTime()) / 86400000)))
-              return (
-                <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: MUT, marginBottom: 8 }}>
-                    <span>Remis le {court(remise)}</span>
-                    <span style={{ fontWeight: 600, color: delaiPasse ? VERT : AMBRE }}>{delaiPasse ? '✓ délai écoulé' : `J-${Math.round((fin.getTime() - auj.getTime()) / 86400000)}`}</span>
-                    <span>Fin le {court(fin)}</span>
-                  </div>
-                  <div style={{ height: 10, background: '#F2F2F7', borderRadius: 5, overflow: 'hidden' }}>
-                    <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 5 }} />
-                  </div>
-                  <div style={{ fontSize: 12, color: MUT, marginTop: 8 }} title="Article X.27 du Code de droit économique : un mois au moins entre la remise du DIP et la conclusion du contrat">{ecoules} / {total} jours</div>
-                </div>
-              )
-            })()}
-          </div>
-        )}
-
-        {c && vue === 3 && (() => {
-          const liste: [string, string | undefined][] = [['Contrat de franchise', docs.contrat], ['Contrat d’associé', docs.associe],
-            ...(pret ? [['Convention de prêt', docs.pret], ['Pacte d’actionnaires', docs.pacte]] as [string, string | undefined][] : [])]
-          const tous = aContrat && liste.every(([, d]) => !!d)
-          return (
-            <div>
-              {etat(tous, tous ? (pret ? 'Contrat, contrat d’associé, convention de prêt et pacte générés' : `Contrat généré le ${dateGen(docs.contrat)} · contrat d’associé le ${dateGen(docs.associe)}`) : docs.contrat ? 'Documents du contrat à compléter' : 'Le contrat n’est pas encore généré')}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: `1px solid ${pret ? ACCENT : LIGNE}`, borderRadius: 12, padding: '10px 14px', marginBottom: 12 }}>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="La marque prête au franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat">Prêt de la marque</span>
-                  <span style={{ display: 'block', fontSize: 12.5, color: pret ? ACCENT : MUT }}>{pret ? 'Oui · convention de prêt et pacte d’actionnaires' : 'Non'}</span>
-                  {pret && (!convention || !pacte) && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</span>}
-                  {msgPret && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>{msgPret}</span>}
-                </span>
-                <button type="button" role="switch" aria-checked={pret} aria-label="Prêt de la marque" onClick={() => void basculerPret()} disabled={busyPret}
-                  style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyPret ? 'default' : 'pointer', background: pret ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyPret ? .6 : 1 }}>
-                  <span style={{ position: 'absolute', top: 3, left: pret ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
-                </button>
-              </div>
-              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
-                {liste.map(([nom, d], n) => (
-                  <div key={nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
-                    <span style={{ flex: '1 1 auto', minWidth: 0 }}>{nom}</span>
-                    <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: d ? 600 : 500, color: d ? VERT : AMBRE }}>{d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
+            {c && vue === 0 && (<>
+              {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
+              <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
+              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
+                {conditions.map((x, n) => (
+                  <div key={x.k} className="crm-ac-cond" style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
+                    <span style={{ flex: '1 1 auto', minWidth: 0, color: SEC }}>{x.label}</span>
+                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1D1D1F' : ACCENT }}>{x.val || '—'}</span>
+                    <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à saisir' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
                   </div>
                 ))}
               </div>
-              {!delaiPasse && <div style={{ fontSize: 13, color: ACCENT, marginBottom: 12 }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>}
-              <button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
-                title={delaiPasse ? 'Avec les variables des parties (société, BCE, fiduciaire, apport…)' + (pret ? ', du prêt (prêteur, montant, objet) et du pacte (actions, parts)' : '') : 'Le délai de 31 jours n’est pas écoulé'}
-                onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig,
-                  avec: pret ? ['contrat-associe', 'convention-pret', 'pacte-actionnaires'] : ['contrat-associe'],
-                  ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>
-                {docs.contrat ? 'Régénérer' : 'Générer'} {pret ? 'le contrat, le contrat d’associé, la convention de prêt et le pacte' : 'le contrat et le contrat d’associé'} →</button>
-            </div>
-          )
-        })()}
+              {pied(<button type="button" disabled={!dip} style={btn(true, !!dip)} title={dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
+                onClick={() => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip })}>
+                {docs.dip ? 'Régénérer' : 'Générer'} le DIP{nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →</button>)}
+            </>)}
 
-        {c && vue === 4 && (
-          <div>
-            {etat((docs.avenants ?? 0) > 0, docs.avenants ? `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''} — le dernier le ${dateGen(docs.avenantLe)}` : 'Aucun avenant')}
-            <button type="button" disabled={!aContrat} style={btn(true, aContrat)} title={aContrat ? 'Modifier un ou plusieurs articles du contrat signé' : 'Pas encore de contrat pour ce candidat'}
-              onClick={() => onAvenant(c.name)}>＋ Nouvel avenant →</button>
-          </div>
-        )}
+            {c && vue === 1 && (<>
+              {tete(1, 'Remise du DIP et DocuSign', etat(!!remise, remise ? `DIP remis le ${jourLong(remise)}` : 'Date de remise du DIP à enregistrer'))}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
+                <div style={carte}>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Numéro du DIP</div>
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{!vide(vals.dip_numero) ? vals.dip_numero : <span style={{ color: AMBRE }}>donné à la génération du DIP</span>}</div>
+                </div>
+                <div style={carte}>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Date de l’accusé de réception (annexe 13) : les 31 jours partent d’elle, le contrat la cite (article 28)">Date de remise du DIP</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <input type="date" value={dateSaisie} onChange={(e) => setDateSaisie(e.target.value)} style={input} aria-label="Date de remise du DIP" />
+                    <button type="button" onClick={() => void enregistrerRemise()} disabled={!dateSaisie || busy} style={btn(false, !!dateSaisie && !busy)}>{busy ? '…' : 'Enregistrer'}</button>
+                  </div>
+                  {dipRemis && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>Étape « {stages[dipIdx]?.name} » validée le {court(dipRemis)}</div>}
+                  {msg && <div style={{ fontSize: 12, marginTop: 6, color: msg.startsWith('✓') ? VERT : ACCENT }}>{msg}</div>}
+                </div>
+                <div style={carte}>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Signature électronique (DocuSign)</div>
+                  {dsDip.length
+                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✍ « {dernier(dsDip).doc} » envoyé le {court(deIso(dernier(dsDip).le))}</div>
+                    : <div style={{ fontSize: 13, color: AMBRE }}>{remise ? `⚠ Pas encore envoyé — au plus tard le ${court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}` : 'Pas encore envoyé'}</div>}
+                  <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
+                </div>
+              </div>
+            </>)}
+
+            {c && vue === 2 && (<>
+              {tete(2, `Délai de ${DELAI_DIP_JOURS} jours`, !remise ? etat(false, 'Le délai part de la remise du DIP : enregistrez d’abord sa date (étape 2)')
+                : etat(delaiPasse, delaiPasse ? `Signature possible depuis le ${jourLong(fin!)}` : `Signature possible à partir du ${jourLong(fin!)}`))}
+              {remise && fin && (() => {
+                const total = DELAI_DIP_JOURS
+                const ecoules = Math.max(0, Math.min(total, ecart(remise, auj)))
+                return (
+                  <div style={carte}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: MUT, marginBottom: 8 }}>
+                      <span>Remis le {court(remise)}</span>
+                      <span style={{ fontWeight: 600, color: delaiPasse ? VERT : AMBRE }}>{delaiPasse ? '✓ délai écoulé' : `J-${ecart(auj, fin)}`}</span>
+                      <span>Fin le {court(fin)}</span>
+                    </div>
+                    <div style={{ height: 10, background: '#F2F2F7', borderRadius: 5, overflow: 'hidden' }}>
+                      <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 5 }} />
+                    </div>
+                    <div style={{ fontSize: 12, color: MUT, marginTop: 8 }} title="Article X.27 du Code de droit économique : un mois au moins entre la remise du DIP et la conclusion du contrat">{ecoules} / {total} jours</div>
+                  </div>
+                )
+              })()}
+            </>)}
+
+            {c && vue === 3 && (() => {
+              const liste: [string, string | undefined, boolean][] = [['Contrat de franchise', docs.contrat, true]]
+              if (associeOui) liste.push(['Contrat d’associé', docs.associe, !!contratAssocie])
+              if (pret) liste.push(['Convention de prêt avec garantie', docs.pret, !!convention], ['Pacte d’actionnaires', docs.pacte, !!pacte])
+              const avec = [...(associeOui ? ['contrat-associe'] : []), ...(pret ? ['convention-pret', 'pacte-actionnaires'] : [])]
+              return (<>
+                {tete(3, 'Contrat de franchise', delaiPasse
+                  ? <div style={{ fontSize: 13, color: VERT, fontWeight: 500 }}>✓ {DELAI_DIP_JOURS} jours écoulés depuis le DIP ({jm(fin)})</div>
+                  : <div style={{ fontSize: 13, color: ACCENT }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>)}
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 13, fontWeight: 500 }} title="L’en-tête et l’article 20 du contrat changent selon que la société est en formation ou déjà constituée">La société du franchisé</span>
+                  <div role="radiogroup" aria-label="La société du franchisé" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2 }}>
+                    {(['en formation', 'constituée'] as const).map((s) => (
+                      <button key={s} type="button" role="radio" aria-checked={statut === s} onClick={() => { if (statut !== s) void retenir({ franchise_statut: s }, `Société ${s}`) }}
+                        style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 13, fontFamily: FONT, cursor: 'pointer', background: statut === s ? '#fff' : 'transparent', fontWeight: statut === s ? 500 : 400, color: '#1D1D1F' }}>
+                        {s === 'en formation' ? 'En formation' : 'Constituée'}</button>
+                    ))}
+                  </div>
+                  {etatSaisie && <span style={{ fontSize: 12, color: etatSaisie.startsWith('⚠') ? ACCENT : etatSaisie === '…' ? MUT : VERT }}>{etatSaisie}</span>}
+                </div>
+                <div className="crm-af-champs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                  {SOCIETE.filter((x) => !x.constituee || statut === 'constituée').map(champ)}
+                </div>
+
+                <div style={{ ...carte, borderColor: associeOui ? 'rgba(141,29,44,.35)' : LIGNE, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="Un associé de la société s’engage personnellement aux côtés du franchisé (solidarité, art. 21) : le contrat d’associé est généré avec le contrat">Contrat d’associé</span>
+                      <span style={{ display: 'block', fontSize: 12.5, color: associeOui ? ACCENT : MUT }}>{associeOui ? 'Oui' : 'Non'}</span>
+                      {associeOui && !contratAssocie && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle « Contrat d’associé » introuvable (Paramètres → Documents)</span>}
+                    </span>
+                    {interrupteur(associeOui, 'associe_contrat', 'Contrat d’associé')}
+                  </div>
+                  {associeOui && <div className="crm-af-champs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>{ASSOCIE.map(champ)}</div>}
+                </div>
+
+                <div style={{ ...carte, borderColor: pret ? 'rgba(141,29,44,.35)' : LIGNE, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="La marque prête à la société du franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat">Prêt de la marque</span>
+                      <span style={{ display: 'block', fontSize: 12.5, color: pret ? ACCENT : MUT }}>{pret ? 'Oui · convention de prêt et pacte d’actionnaires' : 'Non'}</span>
+                      {pret && (!convention || !pacte) && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</span>}
+                    </span>
+                    {interrupteur(pret, 'pacte_pret', 'Prêt de la marque')}
+                  </div>
+                  {pret && <div className="crm-af-champs" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>{PRET.map(champ)}</div>}
+                </div>
+
+                <div style={surtitre}>Documents</div>
+                <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
+                  {liste.map(([n, d, existe], k) => (
+                    <div key={n} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderTop: k ? `1px solid ${LIGNE}` : 'none', fontSize: 13 }}>
+                      <span style={{ flex: '1 1 auto', minWidth: 0 }}>{n}</span>
+                      <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: 600, color: !existe ? ACCENT : d ? VERT : AMBRE }}>{!existe ? '⚠ modèle absent' : d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
+                    </div>
+                  ))}
+                </div>
+                {pied(<button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
+                  title={delaiPasse ? 'La fenêtre Générer reprend les données saisies ici ; les autres variables (fiduciaire, apport…) s’y complètent' : `Le délai de ${DELAI_DIP_JOURS} jours n’est pas écoulé`}
+                  onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig, avec, ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>
+                  {docs.contrat ? 'Régénérer' : 'Générer'} {liste.length > 1 ? `les ${liste.length} documents` : 'le contrat'} →</button>)}
+              </>)
+            })()}
+
+            {c && vue === 4 && (<>
+              {tete(4, 'Signature du contrat', etat(estSigne, estSigne ? `Contrat signé${signeLe ? ` le ${jourLong(signeLe)}` : ''}` : aContrat ? 'Contrat généré, à faire signer' : 'Le contrat n’est pas encore généré (étape 4)'))}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+                <div style={carte}>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Envoi pour signature (DocuSign)</div>
+                  {dsContrat.length
+                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✍ « {dernier(dsContrat).doc} » envoyé le {court(deIso(dernier(dsContrat).le))}</div>
+                    : <div style={{ fontSize: 13, color: aContrat ? AMBRE : MUT }}>Pas encore envoyé</div>}
+                  <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
+                </div>
+                <div style={carte}>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Contrat signé</div>
+                  {estSigne
+                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✓ {sigIdx >= 0 ? `« ${stages[sigIdx].name} » validée` : 'Parcours abouti'}{signeLe ? ` le ${court(signeLe)}` : ''}</div>
+                    : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
+                  {!estSigne && <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
+                </div>
+              </div>
+              <div style={{ ...carte, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>Avenants</span>
+                  <span style={{ display: 'block', fontSize: 12.5, color: MUT }}>{docs.avenants ? `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''} — le dernier le ${dateGen(docs.avenantLe)}` : 'Aucun'}</span>
+                </span>
+                <button type="button" disabled={!aContrat} style={btn(false, aContrat)} title={aContrat ? 'Modifier un ou plusieurs articles du contrat' : 'Pas encore de contrat pour ce candidat'}
+                  onClick={() => onAvenant(c.name)}>＋ Nouvel avenant</button>
+              </div>
+              {pied(<button type="button" onClick={() => setEtape(5)} style={btn(true)}>Countdown et PIN →</button>)}
+            </>)}
+
+            {c && vue === 5 && (() => {
+              const ouv = deIso(cdn?.ouverture)
+              const pts = (proj?.points ?? []).filter((p) => p.statut !== 'done' && p.date && p.type !== 'J').sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : 0)).slice(0, 4)
+              const pin = proj?.pin ? `${proj.pin.slice(0, 3)} ${proj.pin.slice(3)}` : '—'
+              const canaux = [parMail && 'e-mail', parSms && 'SMS'].filter(Boolean) as string[]
+              return (<>
+                {tete(5, 'Countdown et accès à l’app', !cdn
+                  ? etat(false, estSigne ? 'Pas encore de countdown pour ce dossier' : 'Le countdown se crée à la signature du contrat')
+                  : etat(!!cdn.ouverture && !!cdn.accesEnvoye, !cdn.ouverture ? 'Date d’ouverture à poser' : !cdn.accesEnvoye ? 'Accès à l’app pas encore envoyé' : `Accès envoyé le ${court(deIso(cdn.accesEnvoye))} · ${cdn.appareils ? `${cdn.appareils} appareil${cdn.appareils > 1 ? 's' : ''} connecté${cdn.appareils > 1 ? 's' : ''}` : 'app pas encore ouverte'}`))}
+                {!cdn && (
+                  <div style={{ ...carte, display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12.5, color: SEC }}>Ouverture prévue
+                      <input type="date" value={ouverture} onChange={(e) => setOuverture(e.target.value)} style={input} />
+                    </label>
+                    <button type="button" onClick={() => void creer()} disabled={!estSigne || !!busyCdn} style={btn(true, estSigne && !busyCdn)}
+                      title={estSigne ? 'Depuis le modèle (Suivi Candidat Franchisé → Countdown → Modèle par défaut)' : 'Le contrat n’est pas encore signé'}>{busyCdn === 'creer' ? '…' : 'Créer le countdown'}</button>
+                  </div>
+                )}
+                {cdn && (<>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+                    <div style={{ ...carte, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      <span style={surtitre}>1 · Date d’ouverture</span>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <input type="date" value={ouverture} onChange={(e) => setOuverture(e.target.value)} style={input} aria-label="Ouverture prévue" />
+                        <button type="button" onClick={() => void dater()} disabled={ouverture === (cdn.ouverture ?? '') || !!busyCdn} style={btn(false, ouverture !== (cdn.ouverture ?? '') && !busyCdn)}>{busyCdn === 'dater' ? '…' : 'Enregistrer'}</button>
+                      </div>
+                      <span style={{ fontSize: 13 }}>{ouv ? `${ecart(auj, ouv) >= 0 ? `J-${ecart(auj, ouv)}` : `ouvert depuis ${-ecart(auj, ouv)} j`} · ${cdn.total - cdn.adater} points datés sur ${cdn.total}` : `${cdn.total} points, datés dès que l’ouverture est posée`}</span>
+                      {cdn.retard > 0 && <span style={{ fontSize: 12.5, color: '#9B2C2C', fontWeight: 600 }}>{cdn.retard} point{cdn.retard > 1 ? 's' : ''} en retard</span>}
+                    </div>
+                    <div style={{ ...carte, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      <span style={surtitre} title="Une seule adresse pour tous les franchisés : c’est le code PIN qui ouvre ce dossier">2 · Code PIN du dossier</span>
+                      <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: '.14em', fontVariantNumeric: 'tabular-nums' }}>{pin}</span>
+                      <span style={{ fontSize: 12.5, color: SEC, wordBreak: 'break-all' }}>{proj?.appUrl ?? '…'} · {proj ? (proj.acces.length ? `${proj.acces.length} appareil${proj.acces.length > 1 ? 's' : ''} connecté${proj.acces.length > 1 ? 's' : ''}` : 'aucun appareil connecté') : ''}</span>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button type="button" disabled={!proj?.pin} onClick={() => proj && copier(`${proj.appUrl} · PIN ${proj.pin}`, 'Adresse et PIN copiés')} style={{ ...btn(false, !!proj?.pin), padding: '6px 11px', fontSize: 12.5 }}>⧉ Copier</button>
+                        <button type="button" disabled={!proj || !!busyCdn} onClick={() => void nouveauPin()} style={{ ...btn(false, !!proj && !busyCdn), padding: '6px 11px', fontSize: 12.5 }} title="L’ancien PIN ne marchera plus, les appareils connectés sont déconnectés">↻ Nouveau PIN</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ ...carte, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <span style={surtitre}>3 · Envoyer l’accès au franchisé</span>
+                    <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: mailOk ? 'pointer' : 'default', color: mailOk ? '#1D1D1F' : MUT }}>
+                        <input type="checkbox" checked={parMail && mailOk} disabled={!mailOk} onChange={(e) => setParMail(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+                        E-mail · {proj?.envoi?.email || c.email || 'pas d’adresse sur la fiche'}
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: smsOk ? 'pointer' : 'default', color: smsOk ? '#1D1D1F' : MUT }}>
+                        <input type="checkbox" checked={parSms && smsOk} disabled={!smsOk} onChange={(e) => setParSms(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+                        SMS · {tel ? (smsOk ? tel : `${tel} (fixe)`) : 'pas de numéro sur la fiche'}
+                      </label>
+                    </div>
+                    {proj?.envoi && (parMail || parSms) && (
+                      <div style={{ background: '#F8F8FA', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {parSms && smsOk && <span><b style={{ fontWeight: 600 }}>SMS</b> · {proj.envoi.sms}</span>}
+                        {parMail && mailOk && <span><b style={{ fontWeight: 600 }}>E-mail</b> · {proj.envoi.objet}</span>}
+                      </div>
+                    )}
+                    {cdn.accesEnvoye && <span style={{ fontSize: 12.5, color: VERT }}>✓ Déjà envoyé le {court(deIso(cdn.accesEnvoye))}</span>}
+                  </div>
+
+                  {pts.length > 0 && (<>
+                    <div style={surtitre}>Les prochains points du countdown</div>
+                    <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
+                      {pts.map((p, k) => {
+                        const d = deIso(p.date)
+                        return (
+                          <div key={p.id} className="crm-af-point" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', borderTop: k ? `1px solid ${LIGNE}` : 'none', fontSize: 13 }}>
+                            <span style={{ width: 52, flex: '0 0 auto', color: SEC }}>{jm(d)}</span>
+                            <span style={{ width: 56, flex: '0 0 auto', fontWeight: 600, color: d && d < auj ? '#9B2C2C' : '#1D1D1F' }}>{d && ouv ? `J-${ecart(d, ouv)}` : ''}</span>
+                            <span style={{ flex: '1 1 auto', minWidth: 0 }}>{p.titre}</span>
+                            <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, background: '#F2F2F7', fontSize: 11.5, padding: '3px 0' }}>{RESP[p.resp]}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </>)}
+                </>)}
+                {pied(<>
+                  {cdn && onCountdown && <button type="button" onClick={() => onCountdown(cdn.id)} style={btn(false)}>Ouvrir le countdown ›</button>}
+                  {cdn && <button type="button" onClick={() => void envoyerAcces()} disabled={!proj || !!busyCdn || !canaux.length} style={btn(true, !!proj && !busyCdn && !!canaux.length)}>
+                    {busyCdn === 'acces' ? 'Envoi…' : canaux.length ? `Envoyer l’accès par ${canaux.join(' et ')}` : 'Choisir un canal'}</button>}
+                </>)}
+              </>)
+            })()}
+          </section>
+
+          {c && (
+            <aside aria-label="Récapitulatif" className="crm-af-recap" style={{ width: 250, flex: '0 0 auto', boxSizing: 'border-box', borderLeft: `1px solid ${LIGNE}`, padding: '20px 18px', overflowY: 'auto', background: '#FBFBFD' }}>
+              <div style={{ ...surtitre, marginBottom: 12 }}>Récapitulatif</div>
+              <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10, rowGap: 9, fontSize: 12.5 }}>
+                {([
+                  ['DIP n°', !vide(vals.dip_numero) ? vals.dip_numero : '—'],
+                  ['Remis le', remise ? court(remise) : '—'],
+                  ['DocuSign', dsDip.length ? `✓ le ${jm(deIso(dernier(dsDip).le))}` : remise ? '⚠ pas envoyé' : '—'],
+                  ['Signature', estSigne ? `✓ ${signeLe ? court(signeLe) : 'signé'}` : fin ? (delaiPasse ? `possible depuis le ${jm(fin)}` : `possible le ${jm(fin)}`) : '—'],
+                  ['Conditions', nbAdaptees ? `📍 lieu : ${nbAdaptees} adaptée${nbAdaptees > 1 ? 's' : ''}` : 'du réseau'],
+                  ['Associé', associeOui ? (valeur('associe') || 'à nommer') : 'non'],
+                  ['Prêt', pret ? 'oui' : 'non'],
+                  ['Ouverture', cdn?.ouverture ? court(deIso(cdn.ouverture)) : '—'],
+                ] as [string, string][]).map(([k, v]) => (
+                  <div key={k} style={{ display: 'contents' }}>
+                    <dt style={{ color: MUT }}>{k}</dt>
+                    <dd style={{ margin: 0, fontWeight: 500, color: v.startsWith('⚠') ? AMBRE : v.startsWith('✓') ? VERT : '#1D1D1F', minWidth: 0, overflowWrap: 'anywhere' }}>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   )

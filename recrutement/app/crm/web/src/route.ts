@@ -16,7 +16,7 @@
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
-  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', countdown: 'countdown',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', countdown: 'countdown', franchises: 'franchises',
   emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
   contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
 }

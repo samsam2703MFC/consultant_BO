@@ -1,0 +1,392 @@
+/**
+ * Suivi Candidat Franchisé → Franchisés (client, oct. 2026 : « une vue où l'on voit où en
+ * est chaque franchisé » ; maquette validée, vue A : « une grille avec une bascule Étapes
+ * du dossier ↔ Countdown et tâches »).
+ *
+ * « Étapes du dossier » : une ligne par candidat arrivé au DIP (ou qui a un DIP, un
+ * contrat, un envoi DocuSign ou un countdown), sept colonnes FIXES — DIP · Remise ·
+ * 31 jours · Contrat · Signé · Countdown · Ouverture — chacune ✓ date (fait), en cours
+ * (« J-12 », « à faire ») ou ⚠ (DocuSign pas envoyé, PIN pas envoyé, points en retard),
+ * puis la PROCHAINE ACTION et sa date. Tout est DÉDUIT (dates d'étape, documents générés,
+ * envois DocuSign — GET /legal/suivi —, countdowns — GET /countdown) : rien ne se saisit
+ * ici. « Ouvrir › » ouvre l'assistant franchisé (AssistantContrat) sur le dossier, le nom
+ * ouvre la fiche.
+ *
+ * « Countdown et tâches » : une carte par countdown (J-n, avancement, retards, à dater,
+ * app installée ou PIN pas envoyé) et ses tâches proches — en retard, puis les 14
+ * prochains jours — à cocher d'ici (la même coche que l'écran Countdown et l'app).
+ */
+import { useEffect, useMemo, useState } from 'react'
+import { lireCountdowns, lireLegalSuivi, majCdnPoint, type CdnProjetLigne, type CdnResp, type DocTemplate, type LegalSuivi } from './api'
+import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
+import { BadgeEtape } from './VueCandidats'
+import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
+import { annexesDe, dateFr, finDelaiDip } from './GenererDossier'
+
+const ACCENT = '#8D1D2C'
+const VERT = '#1A6629'
+const AMBRE = '#A4520F'
+const ROUGE = '#9B2C2C'
+const MUT = '#86868B'
+const SEC = '#5A5A5F'
+const LIGNE = 'rgba(60,60,67,.1)'
+const RESP: Record<CdnResp, string> = { franchise: 'Franchisé', atelier: "L'Atelier By", ensemble: 'Ensemble' }
+const COLONNES = ['DIP', 'Remise', '31 jours', 'Contrat', 'Signé', 'Countdown', 'Ouverture'] as const
+
+const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const jour = (s?: string | null): Date | null => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null }
+const jm = (d: Date | null) => (d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : '')
+const court = (d: Date | null) => (d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
+const ecart = (de: Date, a: Date) => Math.round((a.getTime() - de.getTime()) / 86400000)
+const plus = (d: Date, j: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + j)
+const initiales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase() ?? '').join('')
+
+/** Une case de la grille : f = fait, c = en cours, a = à surveiller, '' = pas encore. */
+type Cel = { k: 'f' | 'c' | 'a' | ''; txt: string; sous?: string; tip?: string }
+type Ligne = {
+  c: Candidate; idx: number; i: number; cels: Cel[]; prochain: number
+  action: string; quand: string; ouvert: boolean; arrete: boolean; cdn: CdnProjetLigne | null
+  pret: boolean; dsAttente: boolean; fin: Date | null
+}
+type Mode = 'etapes' | 'countdown'
+type Perimetre = 'encours' | 'ouverts' | 'tous'
+
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel }: {
+  candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
+  /** Avance après chaque génération : le suivi se relit. */
+  rev: number
+  onOuvrir: (idx: number) => void
+  onGenerer: (d: DemandeGeneration) => void
+  onCountdown: (id: number) => void
+  onFlash: (ok: boolean, m: string) => void
+  lieuCle: (c: Candidate) => string
+  lieuLabel: (c: Candidate) => string
+}) {
+  const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
+  const [erreur, setErreur] = useState('')
+  const [cdns, setCdns] = useState<CdnProjetLigne[] | null>(null)
+  const [relire, setRelire] = useState(0)
+  useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
+  useEffect(() => { void lireCountdowns().then((r) => { setCdns(r.d?.projets ?? []); if (!r.d) setErreur((e) => e || r.erreur) }) }, [rev, relire])
+
+  const [mode, setMode] = useState<Mode>(() => { try { return localStorage.getItem('atelierby.crm.franchisesVue') === 'countdown' ? 'countdown' : 'etapes' } catch { return 'etapes' } })
+  const choisirMode = (m: Mode) => { setMode(m); try { localStorage.setItem('atelierby.crm.franchisesVue', m) } catch { /* poste sans stockage */ } }
+  const [perimetre, setPerimetre] = useState<Perimetre>('encours')
+  const [palier, setPalier] = useState<string | null>(null)
+  const [lieu, setLieu] = useState('')
+  const [cherche, setCherche] = useState('')
+  const [assistant, setAssistant] = useState<string | null>(null)
+
+  const N = stages.length
+  const dipIdx = useMemo(() => stages.findIndex((s) => /\bdip\b/.test(sansAccent(s.name))), [stages])
+  const sigIdx = useMemo(() => stages.findIndex((s) => /\bsignature\b/.test(sansAccent(s.name))), [stages])
+  const auj = new Date(); auj.setHours(0, 0, 0, 0)
+  const dip = templates.find((t) => t.code === 'dip' && t.active !== false)
+  const nbAnnexes = dip ? annexesDe(dip, templates).length : 0
+
+  const lignes = useMemo<Ligne[]>(() => {
+    const out: Ligne[] = []
+    candidates.forEach((c, idx) => {
+      const docs = suivi?.docs[c.name] ?? {}
+      const ds = suivi?.docusign[c.name] ?? []
+      const cdn = cdns?.find((p) => p.prospect === c.name) ?? null
+      const i = clamp(c.closed ? (c.closedStageIdx ?? c.stageIdx) : c.stageIdx, N)
+      const auDip = dipIdx >= 0 && i >= dipIdx
+      if (!auDip && !docs.dip && !docs.contrat && !ds.length && !cdn) return
+      const dipGenere = jour(docs.dip)
+      const remise = (dipIdx >= 0 && i > dipIdx ? jour(dateEtape(c, dipIdx)) : null) ?? dateFr(suivi?.remise?.[c.name])
+      const estSigne = aSigne(c, sigIdx >= 0 ? sigIdx : null)
+      const signe = estSigne && sigIdx >= 0 ? jour(dateEtape(c, sigIdx)) : null
+      let fin: Date | null = null
+      if (sigIdx >= 0 && stages[sigIdx]) fin = delaiEtape(stages[sigIdx], c, sigIdx)?.des ?? null
+      if (!fin && remise) fin = finDelaiDip(remise)
+      const dsDip = ds.filter((x) => /\bdip\b|pr[ée]contractuel/i.test(x.doc))
+      const dsContrat = ds.filter((x) => /contrat/i.test(x.doc) && !/associ/i.test(x.doc))
+      const pret = !!suivi?.pretMarque?.[c.name]
+      const contrat = jour(docs.contrat)
+      const pretFaits = [docs.pret, docs.pacte].filter(Boolean).length
+      const ouv = jour(cdn?.ouverture)
+      const ouvert = (!!ouv && ouv.getTime() <= auj.getTime()) || (!!c.closed && estSigne)
+      const arrete = !!c.closed && !estSigne
+
+      const cels: Cel[] = []
+      // 1. DIP
+      cels.push(dipGenere ? { k: 'f', txt: jm(dipGenere), tip: `DIP généré le ${court(dipGenere)}` } : remise ? { k: 'f', txt: '✓', tip: 'DIP remis (généré hors du CRM)' }
+        : auDip && !c.closed ? { k: 'c', txt: 'à faire', sous: `${nbAnnexes ? `+ ${nbAnnexes} annexes` : ''}` } : { k: '', txt: '' })
+      // 2. Remise et DocuSign (envoi pour signature sous trois jours)
+      const dsAttente = !!remise && !dsDip.length && !contrat && !estSigne
+      cels.push(remise ? (dsAttente ? { k: 'a', txt: jm(remise), sous: 'DocuSign', tip: `DIP remis le ${court(remise)} · DocuSign pas encore envoyé (au plus tard le ${court(plus(remise, 3))})` }
+        : { k: 'f', txt: jm(remise), sous: dsDip.length ? 'DocuSign ✓' : undefined, tip: `DIP remis le ${court(remise)}` })
+        : dipGenere && !c.closed ? { k: 'c', txt: 'à remettre' } : { k: '', txt: '' })
+      // 3. 31 jours
+      const delaiPasse = !!fin && fin.getTime() <= auj.getTime()
+      cels.push(estSigne ? { k: 'f', txt: fin ? jm(fin) : '✓' } : fin ? (delaiPasse ? { k: 'f', txt: jm(fin), sous: 'écoulé', tip: `Signature possible depuis le ${court(fin)}` }
+        : { k: 'c', txt: `J-${ecart(auj, fin)}`, sous: `le ${jm(fin)}`, tip: `Le contrat ne peut pas être signé avant le ${court(fin)}` }) : { k: '', txt: '' })
+      // 4. Contrat (+ associé, + prêt de la marque)
+      const plusTxt = [docs.associe ? '+ associé' : '', pret ? '+ prêt' : ''].filter(Boolean).join(' ')
+      cels.push(contrat ? (pret && pretFaits < 2 ? { k: 'a', txt: jm(contrat), sous: `prêt ${pretFaits}/2`, tip: 'Prêt de la marque : convention de prêt et pacte d’actionnaires à générer' }
+        : { k: 'f', txt: jm(contrat), sous: plusTxt || undefined, tip: `Contrat généré le ${court(contrat)}` })
+        : estSigne ? { k: 'f', txt: '✓' } : delaiPasse && !c.closed ? { k: 'c', txt: 'à faire', sous: pret ? '+ prêt' : undefined } : { k: '', txt: '' })
+      // 5. Signé
+      cels.push(estSigne ? { k: 'f', txt: signe ? jm(signe) : '✓', tip: signe ? `Signé le ${court(signe)}` : 'Parcours abouti' }
+        : contrat && !c.closed ? { k: 'c', txt: 'à signer', sous: dsContrat.length ? `DocuSign ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : undefined } : { k: '', txt: '' })
+      // 6. Countdown (date d'ouverture, accès à l'app envoyé)
+      cels.push(cdn ? (!cdn.ouverture ? { k: 'a', txt: 'Ouverture', sous: 'à dater', tip: 'Countdown créé, date d’ouverture à poser' }
+        : !cdn.accesEnvoye ? { k: 'a', txt: 'PIN', sous: 'pas envoyé', tip: 'L’accès à l’app (adresse et code PIN) n’a pas encore été envoyé au franchisé' }
+        : { k: 'f', txt: jm(jour(cdn.creeLe)) || '✓', sous: cdn.appareils ? `app · ${cdn.appareils}` : 'PIN envoyé', tip: `Accès envoyé le ${court(jour(cdn.accesEnvoye))}` })
+        : estSigne && !ouvert ? { k: 'c', txt: 'à créer' } : { k: '', txt: '' })
+      // 7. Ouverture
+      cels.push(ouvert ? { k: 'f', txt: ouv ? jm(ouv) : '✓', tip: ouv ? `Ouvert le ${court(ouv)}` : 'Parcours abouti' }
+        : ouv ? (cdn && cdn.retard > 0 ? { k: 'a', txt: `J-${ecart(auj, ouv)}`, sous: `${cdn.retard} en retard`, tip: `Ouverture le ${court(ouv)} · ${cdn.retard} point(s) du countdown en retard` }
+          : { k: 'c', txt: `J-${ecart(auj, ouv)}`, sous: jm(ouv), tip: `Ouverture le ${court(ouv)}` }) : { k: '', txt: '' })
+
+      // Une étape dépassée (DIP → signé) est faite, même sans trace dans le CRM (dossier d'avant).
+      for (let n = 0; n < 5; n++) if (cels[n].k !== 'f' && cels.slice(n + 1, 5).some((x) => x.k === 'f')) cels[n] = { k: 'f', txt: '✓', tip: 'Étape dépassée (sans trace dans le CRM)' }
+      const prochain = cels.findIndex((x) => x.k !== 'f')
+      let action = ''; let quand = ''
+      switch (prochain) {
+        case 0: action = `Générer le DIP${nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''}`; quand = `étape ${i + 1}/${N}`; break
+        case 1: action = remise ? 'Envoyer le DIP par DocuSign' : 'Remettre le DIP'; quand = remise ? `au plus tard le ${jm(plus(remise, 3))}` : dipGenere ? `DIP généré le ${jm(dipGenere)}` : ''; break
+        case 2: action = 'Délai légal en cours'; quand = fin ? `signature possible le ${jm(fin)} · J-${ecart(auj, fin)}` : 'date de remise à enregistrer'; break
+        case 3: action = contrat ? 'Générer la convention de prêt et le pacte' : `Générer le contrat${pret ? ' + prêt' : ''}`; quand = fin ? `signature possible depuis le ${jm(fin)}` : ''; break
+        case 4: action = 'Faire signer le contrat'; quand = dsContrat.length ? `DocuSign envoyé le ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : contrat ? `contrat généré le ${jm(contrat)}` : ''; break
+        case 5: action = !cdn ? 'Créer le countdown' : !cdn.ouverture ? 'Poser la date d’ouverture' : 'Envoyer l’accès à l’app (PIN)'; quand = !cdn ? (signe ? `signé le ${jm(signe)}` : '') : cdn.ouverture ? `ouverture le ${jm(ouv)}` : `countdown créé le ${jm(jour(cdn.creeLe))}`; break
+        case 6: action = cdn && cdn.retard > 0 ? `${cdn.retard} point${cdn.retard > 1 ? 's' : ''} du countdown en retard` : cdn?.prochain ? cdn.prochain.titre : 'Ouverture à venir'
+          quand = cdn?.prochain && !(cdn.retard > 0) ? `le ${jm(jour(cdn.prochain.date))}` : ouv ? `ouverture le ${jm(ouv)} · J-${ecart(auj, ouv)}` : ''; break
+        default: action = 'Boutique ouverte'; quand = ouv ? `depuis le ${court(ouv)}` : ''
+      }
+      if (arrete) { action = `Parcours arrêté${c.closureReason ? ` — ${c.closureReason}` : ''}`; quand = '' }
+      out.push({ c, idx, i, cels, prochain: prochain < 0 ? 7 : prochain, action, quand, ouvert, arrete, cdn, pret, dsAttente, fin })
+    })
+    return out.sort((a, b) => a.prochain - b.prochain || a.c.name.localeCompare(b.c.name, 'fr'))
+  }, [candidates, suivi, cdns, stages, dipIdx, sigIdx, N, nbAnnexes])   // eslint-disable-line react-hooks/exhaustive-deps
+
+  const dansPerimetre = (l: Ligne, p: Perimetre) => p === 'tous' ? true : p === 'ouverts' ? l.ouvert : !l.ouvert && !l.arrete
+  const t = sansAccent(cherche.trim())
+  const lieux = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const l of lignes) m.set(lieuCle(l.c), lieuLabel(l.c))
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'))
+  }, [lignes, lieuCle, lieuLabel])
+  const filtre = (l: Ligne) => (!lieu || lieuCle(l.c) === lieu) && (!t || sansAccent(`${l.c.name} ${l.c.zone ?? ''} ${l.cdn?.nom ?? ''}`).includes(t))
+  const base = lignes.filter((l) => dansPerimetre(l, perimetre) && filtre(l))
+
+  // Tuiles : où en sont les dossiers en cours (un clic filtre la grille).
+  const enCours = lignes.filter((l) => dansPerimetre(l, 'encours') && filtre(l))
+  const prochaines = (ps: number[]) => enCours.filter((l) => ps.includes(l.prochain))
+  const PALIERS: { k: string; l: string; ps: number[]; detail: (ls: Ligne[]) => string }[] = [
+    { k: 'dip', l: 'DIP à générer ou remettre', ps: [0, 1], detail: (ls) => { const n = ls.filter((x) => x.dsAttente).length; return n ? `dont ${n} DocuSign en attente` : '' } },
+    { k: 'delai', l: 'Délai légal en cours', ps: [2], detail: (ls) => { const d = ls.map((x) => x.fin).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]; return d ? `prochaine signature le ${jm(d)}` : '' } },
+    { k: 'contrat', l: 'Contrats à générer ou signer', ps: [3, 4], detail: (ls) => { const n = ls.filter((x) => x.pret).length; return n ? `${n} avec prêt de la marque` : '' } },
+    { k: 'cdn', l: 'Countdown à lancer', ps: [5], detail: (ls) => { const n = ls.filter((x) => x.cdn && x.cdn.ouverture && !x.cdn.accesEnvoye).length; return n ? `${n} PIN pas envoyé` : '' } },
+    { k: 'ouv', l: 'Ouvertures à venir', ps: [6], detail: (ls) => { const d = ls.map((x) => jour(x.cdn?.ouverture)).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]; return d ? `la prochaine le ${jm(d)}` : '' } },
+  ]
+  const palierActif = PALIERS.find((p) => p.k === palier) ?? null
+  const vues = palierActif ? prochaines(palierActif.ps) : base
+
+  // Countdown et tâches.
+  const projets = (cdns ?? []).filter((p) => !p.archive).map((p) => ({ p, l: lignes.find((x) => x.c.name === p.prospect) ?? null }))
+    .filter(({ p, l }) => (!lieu || (l && lieuCle(l.c) === lieu)) && (!t || sansAccent(`${p.prospect} ${p.nom}`).includes(t)))
+    .sort((a, b) => (a.p.ouverture ?? '9999') < (b.p.ouverture ?? '9999') ? -1 : 1)
+  const [cochant, setCochant] = useState<number | null>(null)
+  const cocher = async (id: number, titre: string) => {
+    setCochant(id)
+    const r = await majCdnPoint(id, { statut: 'done' })
+    setCochant(null)
+    if (r.d) { onFlash(true, `« ${titre} » marqué fait.`); setRelire((n) => n + 1) } else onFlash(false, `Non enregistré : ${r.erreur}`)
+  }
+
+  const puce = (actif: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: actif ? ACCENT : '#F2F2F7', color: actif ? '#fff' : '#1D1D1F', borderRadius: 6, padding: '5px 11px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' })
+  const tuile = (k: string, libelle: string, n: React.ReactNode, detail: string, actif: boolean, onClick?: () => void, couleur = '#1D1D1F') => (
+    <button key={k} type="button" onClick={onClick} disabled={!onClick} aria-pressed={onClick ? actif : undefined}
+      style={{ textAlign: 'left', background: '#fff', border: `1px solid ${actif ? ACCENT : LIGNE}`, borderRadius: 14, padding: '11px 14px', cursor: onClick ? 'pointer' : 'default', fontFamily: 'inherit', color: '#1D1D1F' }}>
+      <div style={{ fontSize: 12, color: SEC, fontWeight: 500 }}>{libelle}</div>
+      <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.2, color: couleur }}>{n}</div>
+      <div style={{ fontSize: 11.5, color: MUT, minHeight: 15 }}>{detail}</div>
+    </button>
+  )
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, flex: '1 1 auto' }} title="Chaque franchisé, du DIP à l’ouverture de sa boutique">Franchisés</h1>
+        <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2 }}>
+          {([['etapes', 'Étapes du dossier'], ['countdown', 'Countdown et tâches']] as const).map(([k, l]) => (
+            <button key={k} type="button" aria-pressed={mode === k} onClick={() => choisirMode(k)}
+              style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? '#fff' : 'transparent', fontWeight: mode === k ? 500 : 400, color: '#1D1D1F' }}>{l}</button>
+          ))}
+        </div>
+        <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un franchisé"
+          style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
+        <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 9, padding: '8px 14px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
+          title="L’assistant franchisé : DIP, remise, 31 jours, contrat, signature, countdown et PIN">＋ Ouvrir un dossier</button>
+      </div>
+      {erreur && <div style={{ fontSize: 13, color: ROUGE, marginBottom: 10 }}>⚠ Une partie du suivi n'a pas pu être lue ({erreur}).</div>}
+
+      {mode === 'etapes' && (<>
+        <div className="crm-fr-tuiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
+          {PALIERS.map((p) => { const ls = prochaines(p.ps); return tuile(p.k, p.l, ls.length, p.detail(ls), palier === p.k, () => setPalier(palier === p.k ? null : p.k)) })}
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+          {([['encours', 'En cours'], ['ouverts', 'Ouverts'], ['tous', 'Tous']] as const).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => { setPerimetre(k); setPalier(null) }} aria-pressed={perimetre === k && !palier} style={puce(perimetre === k && !palier)}
+              title={k === 'tous' ? 'Arrêtés compris' : undefined}>{l} <span style={{ opacity: .75, marginLeft: 3 }}>{lignes.filter((x) => dansPerimetre(x, k) && filtre(x)).length}</span></button>
+          ))}
+          {palierActif && <button type="button" onClick={() => setPalier(null)} style={puce(true)}>{palierActif.l} ✕</button>}
+          <span style={{ flex: 1 }} />
+          <select value={lieu} onChange={(e) => setLieu(e.target.value)} aria-label="Lieu" style={{ border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', maxWidth: 240 }}>
+            <option value="">Tous les lieux</option>
+            {lieux.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </div>
+        <div className="crm-fr-grille" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
+          <div className="crm-fr-tete" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
+            <span style={{ flex: '1 1 180px', minWidth: 0 }}>Franchisé · lieu</span>
+            <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
+            {COLONNES.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
+            <span style={{ flex: '1 1 200px', minWidth: 0 }}>Prochaine action</span>
+            <span style={COLF} />
+          </div>
+          {(suivi === null || cdns === null) && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture des dossiers…</div>}
+          {suivi !== null && cdns !== null && vues.length === 0 && <div style={{ padding: 16, fontSize: 13, color: MUT }}>{lignes.length ? 'Aucun dossier ne correspond.' : 'Aucun candidat n’est encore arrivé au DIP.'}</div>}
+          {vues.map((l) => (
+            <div key={l.idx} role="button" tabIndex={0} className="crm-fr-ligne" onClick={() => setAssistant(l.c.name)}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAssistant(l.c.name) } }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', borderTop: `1px solid ${LIGNE}`, cursor: 'pointer', fontSize: 12.5, background: '#fff' }}>
+              <span className="crm-fr-nom" style={{ flex: '1 1 180px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
+                <span aria-hidden="true" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: '#F2F2F7', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600 }}>{initiales(l.c.name)}</span>
+                <span style={{ minWidth: 0 }}>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onOuvrir(l.idx) }} title="Ouvrir la fiche"
+                    style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: '#1D1D1F', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</button>
+                  <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.zone || '—'}</span>
+                </span>
+              </span>
+              <BadgeEtape i={l.i} N={N} phases={phases} gris={l.arrete} />
+              {l.cels.map((x, n) => <Case key={n} x={x} libelle={COLONNES[n]} />)}
+              <span className="crm-fr-action" style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <span style={{ display: 'block', fontWeight: 500, color: l.arrete ? MUT : '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={l.action}>{l.action}</span>
+                {l.quand && <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.quand}</span>}
+              </span>
+              <span style={COLF}>
+                <span style={{ display: 'inline-block', background: '#F2F2F7', borderRadius: 6, padding: '4px 9px', fontSize: 12, fontWeight: 500 }}>Ouvrir ›</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </>)}
+
+      {mode === 'countdown' && (() => {
+        const actifs = projets.filter(({ p }) => !p.ouverture || (jour(p.ouverture)?.getTime() ?? 0) >= auj.getTime())
+        const ret = projets.reduce((s, { p }) => s + p.retard, 0)
+        const parLieu = projets.filter(({ p }) => p.retard > 0).sort((a, b) => b.p.retard - a.p.retard).slice(0, 2).map(({ p }) => `${p.retard} à ${p.nom.replace(/^L'Atelier By\s*(—\s*)?/i, '')}`).join(' · ')
+        const sept = projets.reduce((s, { p }) => s + (p.sept ?? 0), 0)
+        const adater = projets.reduce((s, { p }) => s + p.adater, 0)
+        const installes = projets.filter(({ p }) => (p.appareils ?? 0) > 0).length
+        const sansPin = projets.filter(({ p }) => !p.accesEnvoye).length
+        const prochaine = actifs.map(({ p }) => jour(p.ouverture)).filter((x): x is Date => !!x).sort((a, b) => a.getTime() - b.getTime())[0]
+        return (<>
+          <div className="crm-fr-tuiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
+            {tuile('cours', 'Countdowns en cours', actifs.length, prochaine ? `la prochaine ouverture le ${jm(prochaine)}` : '', false)}
+            {tuile('retard', 'Points en retard', ret, parLieu, false, undefined, ret ? ROUGE : '#1D1D1F')}
+            {tuile('sept', 'À faire dans les 7 jours', sept, 'tous franchisés', false)}
+            {tuile('adater', 'Points à dater', adater, adater ? 'sans date d’ouverture ou à dater' : '', false)}
+            {tuile('app', 'App installée', `${installes} / ${projets.length}`, sansPin ? `${sansPin} PIN pas envoyé` : '', false)}
+          </div>
+          {cdns === null && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture des countdowns…</div>}
+          {cdns !== null && projets.length === 0 && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Aucun countdown{lieu || t ? ' ne correspond' : ' : il se crée à la signature du contrat'}.</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {projets.map(({ p, l }) => {
+              const ouv = jour(p.ouverture)
+              const pct = p.total ? Math.round((p.faits / p.total) * 100) : 0
+              const j = ouv ? ecart(auj, ouv) : null
+              return (
+                <article key={p.id} style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
+                  <div className="crm-fr-cdn" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 220px', minWidth: 0 }}>
+                      <span aria-hidden="true" style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: '50%', background: '#F2F2F7', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{initiales(p.prospect)}</span>
+                      <span style={{ minWidth: 0 }}>
+                        <button type="button" onClick={() => l && onOuvrir(l.idx)} disabled={!l} title={l ? 'Ouvrir la fiche' : undefined}
+                          style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: '#1D1D1F', cursor: l ? 'pointer' : 'default', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.prospect}</button>
+                        <span style={{ display: 'block', fontSize: 12, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nom}{ouv ? ` · ouverture le ${court(ouv)}` : ' · date d’ouverture à poser'}</span>
+                      </span>
+                    </span>
+                    <span style={{ width: 70, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: 12, fontWeight: 600, background: j === null ? '#FBF1DE' : '#F2F2F7', color: j === null ? '#8A5A12' : j < 0 ? VERT : '#1D1D1F' }}>
+                      {j === null ? 'à dater' : j < 0 ? 'ouvert' : j === 0 ? 'J0' : `J-${j}`}</span>
+                    <span style={{ width: 170, flex: '0 0 auto' }} title={`${p.faits} points faits sur ${p.total}`}>
+                      <span style={{ display: 'block', fontSize: 12, color: SEC, marginBottom: 4 }}>{p.faits} / {p.total} faits · {pct} %</span>
+                      <span style={{ display: 'block', height: 6, background: '#F2F2F7', borderRadius: 3, overflow: 'hidden' }}><span style={{ display: 'block', width: `${pct}%`, height: '100%', background: VERT }} /></span>
+                    </span>
+                    <span style={{ width: 92, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: 12, fontWeight: 600, border: `1px solid ${p.retard ? ROUGE : 'transparent'}`, color: p.retard ? ROUGE : MUT, background: p.retard ? '#FDF5F5' : '#F2F2F7' }}>{p.retard} en retard</span>
+                    <span style={{ width: 80, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: 12, fontWeight: 500, color: p.adater ? '#8A5A12' : MUT, background: p.adater ? '#FBF1DE' : '#F2F2F7' }}>{p.adater} à dater</span>
+                    <span style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: 12, fontWeight: 500, color: !p.accesEnvoye ? AMBRE : SEC, background: !p.accesEnvoye ? '#FBF1DE' : '#F2F2F7' }}
+                      title={p.accesEnvoye ? `Accès envoyé le ${court(jour(p.accesEnvoye))}` : 'L’adresse et le code PIN n’ont pas encore été envoyés'}>
+                      {!p.accesEnvoye ? '⚠ PIN pas envoyé' : p.appareils ? `App · ${p.appareils} appareil${(p.appareils ?? 0) > 1 ? 's' : ''}` : 'PIN envoyé'}</span>
+                    <span style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
+                      {l && <button type="button" onClick={() => setAssistant(p.prospect)} style={{ border: 'none', background: '#F2F2F7', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }} title="L’assistant franchisé, étape Countdown et PIN">Assistant</button>}
+                      <button type="button" onClick={() => onCountdown(p.id)} style={{ border: 'none', background: '#F2F2F7', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Countdown ›</button>
+                    </span>
+                  </div>
+                  <div style={{ borderTop: `1px solid ${LIGNE}`, padding: '8px 16px 10px', background: '#FBFBFD' }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '2px 0 6px' }}>Tâches à faire</div>
+                    {!(p.taches ?? []).length && <div style={{ fontSize: 12.5, color: MUT, padding: '2px 0 4px' }}>{ouv ? 'Rien dans les 14 prochains jours.' : 'Les tâches se datent dès que l’ouverture est posée.'}</div>}
+                    {(p.taches ?? []).slice(0, 8).map((x) => {
+                      const d = jour(x.date)
+                      const dans = d ? ecart(auj, d) : null
+                      return (
+                        <div key={x.id} className="crm-fr-tache" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', fontSize: 12.5 }}>
+                          <input type="checkbox" checked={false} disabled={cochant === x.id} onChange={() => void cocher(x.id, x.titre)} aria-label={`Marquer « ${x.titre} » comme fait`} style={{ width: 16, height: 16, flex: '0 0 auto', accentColor: ACCENT, cursor: 'pointer' }} />
+                          <span style={{ width: 78, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: 11.5, fontWeight: 600, border: `1px solid ${x.retard ? ROUGE : 'transparent'}`, color: x.retard ? ROUGE : SEC, background: x.retard ? '#FDF5F5' : '#F2F2F7' }}>
+                            {x.retard ? 'en retard' : dans === 0 ? 'aujourd’hui' : `dans ${dans} j`}</span>
+                          <span style={{ width: 44, flex: '0 0 auto', color: SEC }}>{jm(d)}</span>
+                          <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={x.titre}>{x.titre}</span>
+                          <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, background: '#F2F2F7', fontSize: 11.5, padding: '2px 0' }}>{RESP[x.resp]}</span>
+                        </div>
+                      )
+                    })}
+                    {(p.taches ?? []).length > 8 && (
+                      <button type="button" onClick={() => onCountdown(p.id)} style={{ border: 'none', background: 'none', padding: '4px 0 0', fontFamily: 'inherit', fontSize: 12.5, color: ACCENT, cursor: 'pointer' }}>
+                        + {(p.taches ?? []).length - 8} autre{(p.taches ?? []).length - 8 > 1 ? 's' : ''} dans le countdown ›</button>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </>)
+      })()}
+
+      {assistant !== null && (
+        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
+          dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
+          onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash}
+          onAvenant={(nom) => {
+            const docs = suivi?.docs[nom] ?? {}
+            const c = candidates.find((x) => x.name === nom)
+            const signe = c && sigIdx >= 0 && aSigne(c, sigIdx) ? jour(dateEtape(c, sigIdx)) : null
+            const dateCtr = signe ?? jour(docs.contrat)
+            onGenerer({ code: 'avenant-contrat', cand: nom, etape: sigIdx >= 0 ? stages[sigIdx].name : '', sansDeja: true,
+              initiales: { avenant_no: String((docs.avenants ?? 0) + 1), ...(dateCtr ? { date_contrat: dateCtr.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) } : {}) } })
+          }} />
+      )}
+    </div>
+  )
+}
+
+const COL: React.CSSProperties = { width: 92, flex: '0 0 auto' }
+const COLF: React.CSSProperties = { width: 72, flex: '0 0 auto', textAlign: 'right' }
+
+/** Une case de la grille : badge de largeur fixe (fait vert, en cours bordeaux pâle, ⚠ ambre), petite ligne dessous. */
+function Case({ x, libelle }: { x: Cel; libelle: string }) {
+  const style: React.CSSProperties = x.k === 'f' ? { background: '#E7F2EA', color: VERT }
+    : x.k === 'c' ? { background: '#F9EEF0', color: ACCENT }
+    : x.k === 'a' ? { background: '#FBF1DE', color: '#8A5A12' } : {}
+  return (
+    <span className="crm-fr-c" data-l={libelle} style={{ ...COL, display: 'flex', flexDirection: 'column', gap: 2 }} title={x.tip}>
+      {x.k
+        ? <span style={{ ...style, display: 'block', width: 84, boxSizing: 'border-box', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {x.k === 'f' && x.txt !== '✓' ? '✓ ' : x.k === 'a' ? '⚠ ' : ''}{x.txt}</span>
+        : <span style={{ display: 'block', width: 84, height: 3, borderRadius: 2, background: '#F2F2F7', margin: '8px 0' }} />}
+      {x.sous && <span style={{ fontSize: 10.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: 88 }}>{x.sous}</span>}
+    </span>
+  )
+}
