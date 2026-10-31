@@ -36,6 +36,9 @@ jobs:
           echo
           $SSH 'php -f /dev/stdin' < tools/diag-donnees.php
           echo
+          echo "— Moteurs PDF du serveur (documents générés) : rendu d'une page de test —"
+          $SSH 'php -f /dev/stdin' < tools/diag-pdf.php || echo "  (diagnostic PDF impossible)"
+          echo
           echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
           $SSH 'php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
           echo
