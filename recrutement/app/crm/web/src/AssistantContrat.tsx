@@ -10,11 +10,11 @@
  * le délai court) · 5. les avenants. Rien ne se génère ici : chaque bouton ouvre LA
  * fenêtre Générer (GenererDossier, par App), avec ses variables, son aperçu et son PDF.
  *
- * « Prêt de la marque » (client, 31 oct. 2026 : « à la validation du DIP, s'il y a un prêt
- * de la marque, un toggle qui ouvre alors le pacte et la convention de prêt ») : interrupteur
- * à l'étape 2, retenu pour le candidat sous la clé `pacte_pret` (la condition du pacte
- * d'actionnaires). Activé, l'étape 4 génère AUSSI la convention de prêt et le pacte
- * d'actionnaires, avec le contrat.
+ * « Prêt de la marque » (client, 31 oct. 2026 : « s'il y a un prêt de la marque, un toggle
+ * qui ouvre alors le pacte et la convention de prêt » ; « le prêt est après les jours ») :
+ * interrupteur en tête de l'étape 4 (Contrat, après les 31 jours), retenu pour le candidat
+ * sous la clé `pacte_pret` (la condition du pacte d'actionnaires). Activé, l'étape 4 génère
+ * AUSSI la convention de prêt et le pacte d'actionnaires, avec le contrat.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { lireDocTermes, lireDocValeurs, retenirDocValeurs, type DocTemplate, type DocTermes, type LegalSuivi } from './api'
@@ -110,13 +110,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [busyPret, setBusyPret] = useState(false)
+  const [msgPret, setMsgPret] = useState('')
+  useEffect(() => { setMsgPret('') }, [nom])
   const basculerPret = async () => {
     if (!c || busyPret) return
     const v = pret ? 'non' : 'oui'
-    setBusyPret(true); setMsg('')
+    setBusyPret(true); setMsgPret('')
     const ok = await retenirDocValeurs(c.name, { pacte_pret: v })
     setBusyPret(false)
-    if (ok) { setVals((x) => ({ ...x, pacte_pret: v })); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement du prêt de la marque')
+    if (ok) { setVals((x) => ({ ...x, pacte_pret: v })); onMaj?.() } else setMsgPret('⚠ Échec de l’enregistrement')
   }
   const convention = templates.find((t) => t.code === 'convention-pret' && t.active !== false)
   const pacte = templates.find((t) => t.code === 'pacte-actionnaires' && t.active !== false)
@@ -207,18 +209,6 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   : <div style={{ fontSize: 13, color: AMBRE }}>{remise ? `⚠ Pas encore envoyé — à faire au plus tard le ${court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}` : 'Pas encore envoyé'}</div>}
                 <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
               </div>
-              <div style={{ border: `1px solid ${pret ? ACCENT : LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ flex: '1 1 auto', fontSize: 12, color: MUT }} title="La marque prête au franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat (étape 4)">Prêt de la marque</span>
-                  <button type="button" role="switch" aria-checked={pret} aria-label="Prêt de la marque" onClick={() => void basculerPret()} disabled={busyPret}
-                    style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyPret ? 'default' : 'pointer', background: pret ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyPret ? .6 : 1 }}>
-                    <span style={{ position: 'absolute', top: 3, left: pret ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
-                  </button>
-                </div>
-                <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6, color: pret ? ACCENT : '#1D1D1F' }}>{pret ? 'Oui' : 'Non'}</div>
-                {pret && <div style={{ fontSize: 12.5, color: '#5A5A5F', marginTop: 4 }}>Convention de prêt · pacte d’actionnaires</div>}
-                {pret && (!convention || !pacte) && <div style={{ fontSize: 12, color: ACCENT, marginTop: 4 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</div>}
-              </div>
             </div>
           </div>
         )}
@@ -254,6 +244,18 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           return (
             <div>
               {etat(tous, tous ? (pret ? 'Contrat, contrat d’associé, convention de prêt et pacte générés' : `Contrat généré le ${dateGen(docs.contrat)} · contrat d’associé le ${dateGen(docs.associe)}`) : docs.contrat ? 'Documents du contrat à compléter' : 'Le contrat n’est pas encore généré')}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: `1px solid ${pret ? ACCENT : LIGNE}`, borderRadius: 12, padding: '10px 14px', marginBottom: 12 }}>
+                <span style={{ flex: '1 1 auto', minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="La marque prête au franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat">Prêt de la marque</span>
+                  <span style={{ display: 'block', fontSize: 12.5, color: pret ? ACCENT : MUT }}>{pret ? 'Oui · convention de prêt et pacte d’actionnaires' : 'Non'}</span>
+                  {pret && (!convention || !pacte) && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</span>}
+                  {msgPret && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>{msgPret}</span>}
+                </span>
+                <button type="button" role="switch" aria-checked={pret} aria-label="Prêt de la marque" onClick={() => void basculerPret()} disabled={busyPret}
+                  style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyPret ? 'default' : 'pointer', background: pret ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyPret ? .6 : 1 }}>
+                  <span style={{ position: 'absolute', top: 3, left: pret ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+                </button>
+              </div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
                 {liste.map(([nom, d], n) => (
                   <div key={nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
@@ -261,9 +263,6 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: d ? 600 : 500, color: d ? VERT : AMBRE }}>{d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
                   </div>
                 ))}
-              </div>
-              <div style={{ fontSize: 12.5, color: pret ? ACCENT : MUT, marginBottom: 12 }}>
-                Prêt de la marque : {pret ? 'oui' : 'non'} <button type="button" onClick={() => setEtape(1)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, textDecoration: 'underline' }}>changer</button>
               </div>
               {!delaiPasse && <div style={{ fontSize: 13, color: ACCENT, marginBottom: 12 }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>}
               <button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}

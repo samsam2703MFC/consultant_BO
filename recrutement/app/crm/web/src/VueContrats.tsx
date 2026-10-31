@@ -20,8 +20,8 @@
  * (AssistantContrat) et « ＋ Avenant » agissent sur elle. La génération passe par LA
  * fenêtre Générer (GenererDossier, ouverte par App via onGenerer).
  *
- * Colonne « Prêt » (client, 31 oct. 2026) : le prêt de la marque posé à la remise du DIP
- * (assistant, étape 2) — « — » sans prêt ; avec, la convention de prêt et le pacte
+ * Colonne « Prêt » (client, 31 oct. 2026) : le prêt de la marque, posé après les 31 jours
+ * (assistant, étape Contrat) — « — » sans prêt ; avec, la convention de prêt et le pacte
  * d'actionnaires à générer avec le contrat (« à générer », « 1/2 », « ✓ date »).
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -157,7 +157,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           return (
             <div className="crm-ct-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
               <button type="button" onClick={() => setAssistant(choisi ?? '')} style={btn(true, true)}
-                title="Le DIP et ses variables générales, sa remise (et le prêt de la marque), les 31 jours de blocage, puis le contrat, le contrat d’associé et, avec un prêt, la convention de prêt et le pacte d’actionnaires">✍ Assistant DIP → contrat</button>
+                title="Le DIP et ses variables générales, sa remise, les 31 jours de blocage, puis le contrat, le contrat d’associé et, avec un prêt de la marque, la convention de prêt et le pacte d’actionnaires">✍ Assistant DIP → contrat</button>
               <button type="button" disabled={sansContrat} style={btn(!sansContrat, false)}
                 title={!l ? 'Choisissez d’abord une ligne' : sansContrat ? 'Pas encore de contrat pour ce candidat' : `Un avenant au contrat de ${l.c.name}`}
                 onClick={() => { if (l && !sansContrat) onGenerer(demandeAvenant(l)) }}>＋ Avenant</button>
@@ -174,7 +174,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
             <span style={COLL} title="Le délai réglé sur l’étape « Signature », sinon un mois après le DIP (art. X.27 CDE)">Signature possible</span>
             <span style={COL}>Contrat généré</span>
             <span style={COL} title="Contrat d’associé généré">Associé</span>
-            <span style={COL} title="Prêt de la marque (posé à la remise du DIP) : convention de prêt et pacte d’actionnaires">Prêt</span>
+            <span style={COL} title="Prêt de la marque (posé après les 31 jours, assistant → Contrat) : convention de prêt et pacte d’actionnaires">Prêt</span>
             <span style={COLA} title="Avenants au contrat générés">Avenants</span>
             <span style={COL} title="Dernier envoi pour signature électronique">DocuSign</span>
             <span style={COL}>Signé</span>

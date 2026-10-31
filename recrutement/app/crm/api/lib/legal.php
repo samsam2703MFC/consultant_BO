@@ -378,8 +378,8 @@ function legal_suivi(): array
         }
     } catch (Throwable $e) { /* pas de messages */ }
     // Date de remise du DIP retenue pour le candidat (assistant DIP → contrat, Générer) : les 31 jours en partent.
-    // « Prêt de la marque » (pacte_pret, posé à la remise du DIP dans l'assistant ou à la
-    // génération du pacte) : avec lui, la convention de prêt et le pacte d'actionnaires
+    // « Prêt de la marque » (pacte_pret, posé après les 31 jours dans l'assistant, étape
+    // Contrat, ou à la génération du pacte) : avec lui, la convention de prêt et le pacte d'actionnaires
     // accompagnent le contrat.
     $remise = [];
     $pret = [];

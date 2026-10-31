@@ -742,6 +742,20 @@
   `GenererDossier` (prop `avec` : documents générés ensemble ; `initiales` ;
   les champs `avenant_*` ne sont jamais retenus pour le candidat ; une
   variable `…_texte` = zone de texte, sauts de ligne gardés `pre-line`).
+  · **Prêt de la marque** (client, 31 oct. 2026 : « s'il y a un prêt de la
+  marque (toggle), qui ouvre alors le pacte et la convention de prêt » ; « le
+  prêt est après les jours ») : interrupteur (46 × 27) en tête de l'étape 4 de
+  l'assistant (Contrat, APRÈS les 31 jours — pas à la remise du DIP), retenu
+  pour le candidat dans `crm_doc_valeurs` sous la clé **`pacte_pret`** (`oui` /
+  `non`) — la MÊME clé que la condition du pacte d'actionnaires : le pacte
+  généré ailleurs (fiche) la reprend. Activé, l'étape 4 liste et génère AUSSI
+  la convention de prêt et le pacte (`avec` : `contrat-associe`,
+  `convention-pret`, `pacte-actionnaires`, `initiales` `{pacte_pret: 'oui'}` →
+  « Générer les 4 documents ») ; l'étape n'est faite qu'avec les quatre. Ligne
+  du suivi : colonne FIXE « Prêt » de 92 px après « Associé » (`CelPret` :
+  « — » sans prêt · « Prêt · à faire » / « Prêt · 1/2 » ambre · « ✓ jj/mm/aa »
+  vert) ; `legal_suivi` rend `pret` / `pacte` (dates des générés) et
+  `pretMarque` (par candidat). Basculer relit le suivi (`onMaj`).
 - **Registre légal** (vue `marque`, `VueMarque.tsx` ; barre de commande
   « Registre légal ») = `crm_legal_docs` (`lib/legal.php`, `legal_schema`,
   drapeau `legal_schema_v`) : catégorie (`LEGAL_CATEGORIES` : marque,
