@@ -482,9 +482,10 @@
   `emplacementIds` —, dossier d'implantation — `listImplantations`, `oppId`).
   Libellés de statut = ceux de « Gérer les emplacements » (`KINDS`). Sous
   1000 px le détail remplace la liste (« ‹ Toutes les localisations »).
-- Ce qui a changé de place : Emplacements (carte et gestion) en bas du menu et
-  depuis Localisations (« 🗺 Carte », « ✎ Gérer ») ; Implantations, Paramètres,
-  Aide et Déconnexion dans le menu (plus de menu du compte).
+- Ce qui a changé de place : Emplacements (carte et gestion) et Implantations
+  dans le menu DÉVELOPPEMENT (voir « Portail Recrutement & Développement ») et
+  depuis Localisations (« 🗺 Carte », « ✎ Gérer ») ; Paramètres, Aide et
+  Déconnexion en bas du menu (plus de menu du compte).
 - **L'entonnoir DANS une étape** (client : « l'entonnoir dans chaque étape ») :
   cliquer le séparateur d'une étape dans la liste filtre la liste ET ouvre à droite
   `VueEtape.tsx` — les paliers sont les **cases « À cocher » de l'étape**
@@ -579,12 +580,14 @@
   dans le rail deux menus, Recrutement et Développement ; les sous-menus de
   Recrutement restent les mêmes ».
 - **Rail** (`NavLaterale`, prop `groupes`, `Navigation.tsx`) : RECRUTEMENT (les
-  écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences) ;
+  écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences,
+  Biens proposés, Emplacements, Implantations) · LÉGAL (Contrats, Registre
+  légal — voir « Légal ») ;
   chaque titre replie son groupe (choix du poste, `localStorage`
   `atelierby.crm.navReplies`), un groupe replié garde la somme de ses pastilles,
   celui de l'écran affiché reste ouvert ; tablette : titres en séparateurs sur
   la ligne qui défile ; téléphone : la feuille « Plus » range ses écrans sous
-  Recrutement · Développement · Outils. Sous-titre du logo « Recrutement &
+  Recrutement · Développement · Légal · Outils. Sous-titre du logo « Recrutement &
   Développement ».
 - **Étude de faisabilité = le Scouting du BO consultant, RECOPIÉ** (vue
   `scouting`, `VueScouting.tsx`, chargé à la demande) : le code du BO tel quel —
@@ -650,6 +653,16 @@
   lui) · « ＋ Emplacement » (l'assistant `NouvelEmplacement`, prop `initial` :
   ville, CP, adresse, surface, position ; à la création le bien passe
   « Retenu » avec son `oppId`).
+  · **Biens proposés** (vue `biens`, `VueBiens.tsx`, menu Développement ;
+  client, oct. 2026 : proposition validée « fais 1, 2 et 3 ») : TOUS les biens
+  de toutes les agences (`GET /agences/biens`, agence et type compris) en
+  colonnes Proposé · À étudier · Visité · Retenu (« Refusés N » les ajoute) ;
+  glisser une carte change son statut (au téléphone : la liste du statut sur la
+  carte, colonnes empilées ; deux colonnes sous 1100 px). Sur chaque carte les
+  MÊMES gestes que la fiche d'agence : « 🔎 Étudier » (`etudierBien`, exporté
+  de `VueAgences.tsx`), « ＋ Emplacement » (l'assistant prérempli, le bien
+  passe « Retenu »), le nom de l'agence ouvre sa fiche (prop `ouvrir` de
+  `VueAgences`). Recherche (adresse, ville, agence) et filtre par agence.
   · « ✉ Écrire » : un e-mail par contact coché (`{prenom}` `{nom}`
   `{agence}`), tracé dans `crm_messages` (`prospect` NULL, étiquettes
   « Agence,<nom> ») — il apparaît dans la fiche de l'agence.
@@ -666,12 +679,64 @@
   bouton ; NL / EN fournis (« ia », à relire). « ✉ Newsletter » en tête de
   l'écran Agences ouvre les Newsletters.
 
+## Légal : suivi des contrats et registre légal (oct. 2026)
+
+- Client : « une section légal, contrat et autres » ; propositions validées
+  (« fais 1, 2 et 3 ») : un menu LÉGAL avec le suivi DIP → signature, le
+  registre des documents de la marque et les Conditions du contrat ;
+  Emplacements et Implantations rangés sous Développement ; tableau des biens
+  proposés (voir « Agences »).
+- **Contrats** (vue `contrats`, `VueContrats.tsx`, deux onglets ; prop
+  `onglet`, état `contratsOnglet` d'`App.tsx`) :
+  · « Suivi des contrats » = chaque candidat arrivé à l'étape dont le nom
+  contient « DIP » (ou qui a un DIP / contrat généré / un envoi DocuSign), une
+  ligne aux colonnes FIXES : candidat · étape 44 · DIP généré 92 · DIP remis
+  92 (validation de l'étape DIP, `dateEtape`) · **Signature possible** 132 (le
+  délai réglé sur l'étape « Signature », `delaiEtape`, sinon un mois après le
+  DIP — art. X.27 ; « le jj/mm · J-n » ambre, « ✓ depuis le … » vert) ·
+  contrat généré 92 · DocuSign 92 · signé 92 (`aSigne`, la règle des
+  Fichiers). TOUT est déduit : dates d'étape de l'état, documents générés
+  (modèles `dip` / `dip-annexe-7`) et notes « Signature demandée — … »
+  (étiquette DocuSign) lus par `GET /legal/suivi` (`legal_suivi`). Trois
+  tuiles (Délai légal en cours · Signature possible · Signés), puces En cours
+  · Tous (arrêtés compris), recherche ; un clic ouvre la fiche — on agit là
+  (générer, valider l'étape). Sans étape « DIP » / « Signature » : dit en
+  rouge. Au téléphone : cartes, chaque date avec son libellé (`data-l`).
+  · « Conditions du contrat » = `ConditionsContrat` (voir « DIP »).
+- **Registre légal** (vue `marque`, `VueMarque.tsx` ; barre de commande
+  « Registre légal ») = `crm_legal_docs` (`lib/legal.php`, `legal_schema`,
+  drapeau `legal_schema_v`) : catégorie (`LEGAL_CATEGORIES` : marque,
+  société, finances, marché, assurances, RGPD, contrats, autre), nom, fichier
+  EN BASE (PDF, JPEG, PNG, DOCX reconnus au contenu, 8 Mo), date du document,
+  **expiration** et rappel N jours avant (30 par défaut), notes. États
+  (`legal_etat`) : À déposer · À jour · ⚠ À renouveler (dans le rappel) ·
+  Expiré ; pastille du menu = à renouveler + expirés (`aRenouveler`, lue au
+  chargement du CRM). Sept documents attendus posés UNE fois sans fichier
+  (`LEGAL_ATTENDUS`, drapeau `legal_docs_2026_10`). Colonnes FIXES état 112 ·
+  date 80 · expire le 84 · annexe du DIP 136 · actions 150 ; puces Tous · À
+  renouveler · À déposer · À jour, séparateurs par catégorie.
+  · **Annexe du DIP** : un document peut alimenter une annexe à pièce exigée
+  (`dip-annexe-N`, `legal_annexes` — certificats → 2, état du marché → 3,
+  bilans et BCE → 5) : `legal_joindre` COPIE le fichier dans les pièces
+  jointes du modèle de l'annexe (`crm_template_files`, en base, au nom du
+  document) — « 📎 joint » ; chaque nouvelle version déposée remplace la
+  pièce (le registre reste LA source des pièces de la marque) ; changer
+  d'annexe ou la retirer détache l'ancienne (`legal_detacher`, seulement une
+  pièce en base). Générer le DIP voit alors « 📎 N pièces » au lieu de
+  « ⚠ fichier à déposer ».
+  · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
+  /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
+  `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
+  /legal/docs/{id}/annexe`, `POST /legal/docs/{id}/detacher`,
+  `GET /legal/suivi` ; audit `legal_doc`.
+
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences** ; en bas : Emplacements, Implantations, **Pilotage de marque ↗**,
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
+  LÉGAL : **Contrats · Registre légal** ; en bas : **Pilotage de marque ↗**,
   Paramètres, Aide, puis le compte et la déconnexion. « Pilotage de marque »
   (client, oct. 2026 : « rajouter dans le rail un lien vers le back office de
   pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`data.ts`,
@@ -2118,8 +2183,9 @@
 - **Conditions du contrat — réseau, adaptées par lieu** (client, oct. 2026 :
   « les variables des contrats sont les mêmes pour tous les DIP, avec
   possibilité de varier ou adapter pour chaque localisation si nécessaire ») :
-  Paramètres → Documents & mise en page → **« 📜 Conditions du contrat »**
-  (`ConditionsContrat.tsx`) — liste « Tout le réseau — tous les DIP » ou
+  **Légal → Contrats → « Conditions du contrat »** (`ConditionsContrat.tsx` ;
+  il vivait dans Paramètres → Documents & mise en page, qui n'en garde qu'un
+  lien « Ouvrir Légal → Conditions du contrat → », `onConditions`) — liste « Tout le réseau — tous les DIP » ou
   « 📍 <emplacement> — N adaptées » ; une ligne par condition (montants,
   redevances, formation, contrat, réseau, le lieu : `GROUPES`, libellés et
   défauts lus dans les modèles `dip*`), colonnes fixes (valeur · source

@@ -10,7 +10,6 @@ import SlotsBlock from './SlotsBlock'
 import VideothequeBlock from './VideothequeBlock'
 import PortalDocsBlock from './PortalDocsBlock'
 import DocTemplatesTab from './DocSettings'
-import ConditionsContrat from './ConditionsContrat'
 import type { ProspectLite } from './Documents'
 
 const ACCENT = '#8D1D2C'
@@ -100,11 +99,13 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
 export type SettingsHubTab = 'formulaires' | 'portail' | 'documents' | 'general' | 'integrations'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads }: {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, onConditions }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
   candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
   /** Ouvre l'onglet Leads (formulaires à valider, journal, import). */
   onVoirLeads?: () => void
+  /** Ouvre Légal → Contrats → Conditions du contrat (elles y vivent désormais). */
+  onConditions?: () => void
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -113,7 +114,11 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
           candidat voit hors e-mail (portail, page franchise, vidéos). */}
       {tab === 'documents' && (<>
         <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />
-        <ConditionsContrat />
+        {/* Les Conditions du contrat vivent dans Légal → Contrats (un réglage, un seul endroit). */}
+        <Section icon="📜" title="Conditions du contrat"
+          help={<>Montants, redevances, formation, durée du contrat : les conditions du réseau et celles adaptées par emplacement, reprises par chaque DIP et chaque contrat. Elles se règlent dans <b>Légal → Contrats</b>.</>}>
+          <div style={{ marginTop: 10 }}><button type="button" style={primary} onClick={onConditions}>Ouvrir Légal → Conditions du contrat →</button></div>
+        </Section>
         <DocLayoutBlock settings={settings} onSaved={onSaved} />
         <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}

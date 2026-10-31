@@ -735,3 +735,21 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ag-tel { order: 6; }
   .crm-ag-actions { flex: 1 1 100% !important; flex-wrap: wrap; }
 }
+
+/* --- Développement → Biens proposés, Légal → Contrats et Documents de la marque ---
+   Bureau : colonnes fixes (règle des badges alignés). Tablette : deux colonnes
+   de biens. Téléphone : une colonne ; les lignes des tableaux deviennent des
+   cartes, chaque date garde son libellé (data-l). */
+@media (max-width: 1100px) { .crm-bn-cols { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } }
+@media (max-width: 760px) {
+  .crm-bn-cols { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-ct-tete, .crm-lg-tete { display: none !important; }
+  .crm-ct-ligne, .crm-lg-ligne { flex-wrap: wrap; row-gap: 5px; }
+  .crm-ct-nom, .crm-lg-nom { flex: 1 1 calc(100% - 140px) !important; }
+  .crm-ct-c, .crm-lg-c { width: auto !important; flex: 0 0 auto !important; font-size: 11.5px; }
+  .crm-ct-c::before, .crm-lg-c::before { content: attr(data-l) " "; color: #86868B; font-weight: 400; }
+  .crm-ct-c { flex-basis: calc(50% - 6px) !important; }
+  .crm-lg-annexe { width: auto !important; }
+  .crm-lg-annexe select { width: 116px !important; }
+  .crm-lg-actions { width: auto !important; flex: 1 1 100% !important; justify-content: flex-start !important; }
+}

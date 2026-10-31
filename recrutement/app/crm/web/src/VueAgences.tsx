@@ -54,6 +54,22 @@ const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + 
 const dateCourte = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
 const nomContact = (c: Pick<AgenceContact, 'prenom' | 'nom' | 'email'>) => [c.prenom, c.nom].filter(Boolean).join(' ') || c.email
 
+/** « 🔎 Étudier » un bien (fiche d'agence, tableau des biens) : le situe par son
+ *  adresse / CP s'il n'a pas de position, le passe « à étudier » s'il était
+ *  « proposé », et rend le point à ouvrir dans l'Étude de faisabilité. */
+export async function etudierBien(b: AgenceBien, villeAgence = ''): Promise<{ lat: number; lng: number; bien?: AgenceBien } | null> {
+  let { lat, lng } = b
+  const maj: Partial<AgenceBien> = {}
+  if (lat == null || lng == null) {
+    const p = await localiserLieu({ city: b.ville || villeAgence, postalCode: b.cp, spot: b.adresse })
+    if (!p) return null
+    lat = p.lat; lng = p.lng; maj.lat = lat; maj.lng = lng
+  }
+  if (b.statut === 'propose') maj.statut = 'a_etudier'
+  const r = Object.keys(maj).length ? await majBien(b.id, maj) : null
+  return { lat, lng, bien: r?.d?.bien }
+}
+
 /** Ce qu'un e-mail d'agence dit d'un bien : adresse, CP, ville, surface, loyer, prix, lien. */
 export function bienDepuisMail(objet: string, texte: string): Partial<AgenceBien> {
   const t = (objet + '\n' + texte).replace(/ /g, ' ')
@@ -71,8 +87,10 @@ export function bienDepuisMail(objet: string, texte: string): Partial<AgenceBien
   }
 }
 
-export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMobile, onDetailMobile }: {
+export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMobile, onDetailMobile, ouvrir }: {
   mapsKey: string
+  /** Une agence à ouvrir d'office (depuis le tableau des biens) ; `n` change à chaque demande. */
+  ouvrir?: { id: number; n: number } | null
   /** Ouvre l'Étude de faisabilité sur ce point. */
   onEtudier: (lat: number, lng: number) => void
   /** Ouvre l'écran Newsletters (le type « Nos nouvelles localisations »). */
@@ -97,6 +115,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
     setErreur(''); setListe(r.d.agences); setARattacher(r.d.aRattacher)
   }
   useEffect(() => { void recharger() }, [])
+  useEffect(() => { if (ouvrir) { setNouvelle(null); setSel(ouvrir.id); onDetailMobile(true) } }, [ouvrir])
   useEffect(() => {
     if (sel == null) { setFiche(null); return }
     let vivant = true
@@ -333,20 +352,12 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
 
   const majUnBien = (b: AgenceBien) => onMaj({ ...f, biens: f.biens.map((x) => (x.id === b.id ? b : x)) })
   const etudier = async (b: AgenceBien) => {
-    let { lat, lng } = b
-    if (lat == null || lng == null) {
-      setOccupe('etude' + b.id)
-      const p = await localiserLieu({ city: b.ville || a.ville, postalCode: b.cp, spot: b.adresse })
-      setOccupe('')
-      if (!p) { onFlash(''); window.alert('Ce bien n’a pas pu être situé : ajoutez son code postal ou sa ville.'); return }
-      lat = p.lat; lng = p.lng
-      const r = await majBien(b.id, { lat, lng, ...(b.statut === 'propose' ? { statut: 'a_etudier' as BienStatut } : {}) })
-      if (r.d) majUnBien(r.d.bien)
-    } else if (b.statut === 'propose') {
-      const r = await majBien(b.id, { statut: 'a_etudier' })
-      if (r.d) majUnBien(r.d.bien)
-    }
-    onEtudier(lat, lng)
+    setOccupe('etude' + b.id)
+    const r = await etudierBien(b, a.ville)
+    setOccupe('')
+    if (!r) { window.alert('Ce bien n’a pas pu être situé : ajoutez son code postal ou sa ville.'); return }
+    if (r.bien) majUnBien(r.bien)
+    onEtudier(r.lat, r.lng)
   }
 
   return (

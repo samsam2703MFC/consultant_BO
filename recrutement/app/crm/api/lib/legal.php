@@ -1,0 +1,304 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Légal (client, oct. 2026 : « une section légal, contrat et autres » ;
+ * proposition validée : suivi DIP → signature par candidat, documents de la
+ * marque à tenir à jour avec leur expiration, Conditions du contrat rangées
+ * là).
+ *
+ *  - GET /legal/suivi : ce que le serveur sait des contrats de chaque
+ *    candidat — DIP et contrat GÉNÉRÉS (crm_documents des modèles `dip` et
+ *    `dip-annexe-7`) et envois DocuSign (notes « Signature demandée — … » du
+ *    fil). Les dates d'étape (DIP remis, signé) et le délai légal se lisent
+ *    dans l'état du CRM, côté écran.
+ *  - crm_legal_docs : le registre des documents de la marque (catégorie, nom,
+ *    fichier EN BASE, date du document, expiration, rappel N jours avant,
+ *    annexe du DIP qu'il alimente). « Joindre à l'annexe N » COPIE le fichier
+ *    dans les pièces jointes du modèle de l'annexe (crm_template_files) et le
+ *    remplace à chaque nouvelle version déposée : le registre reste la seule
+ *    source des pièces de la marque.
+ */
+
+const LEGAL_CATEGORIES = ['marque', 'societe', 'finances', 'marche', 'assurances', 'rgpd', 'contrats', 'autre'];
+const LEGAL_MAX_OCTETS = 8 * 1024 * 1024;
+
+/** Les documents attendus, posés UNE fois (sans fichier : « à déposer »). */
+const LEGAL_ATTENDUS = [
+    ['marque', "Certificats d'enregistrement de la marque", 'dip-annexe-2'],
+    ['marche', 'État général du marché', 'dip-annexe-3'],
+    ['finances', 'Bilans et comptes de résultat — trois derniers exercices', 'dip-annexe-5'],
+    ['societe', 'Extrait de la Banque-Carrefour des Entreprises', 'dip-annexe-5'],
+    ['societe', 'Statuts de la société', ''],
+    ['assurances', 'Assurance responsabilité civile professionnelle', ''],
+    ['rgpd', 'Politique de confidentialité et registre des traitements', ''],
+];
+
+function legal_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    if (setting('legal_schema_v') !== '1') {
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_legal_docs (
+            id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+            categorie VARCHAR(16) NOT NULL DEFAULT 'autre',
+            nom VARCHAR(190) NOT NULL,
+            fichier_nom VARCHAR(190) NULL, mime VARCHAR(100) NULL, taille INT UNSIGNED NULL,
+            data LONGBLOB NULL,
+            date_doc DATE NULL, expire_le DATE NULL,
+            rappel_jours SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+            annexe_code VARCHAR(40) NULL, template_file_id INT UNSIGNED NULL,
+            notes TEXT NULL,
+            par VARCHAR(160) NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        setting_put('legal_schema_v', '1');
+    }
+    if (setting('legal_docs_2026_10') === null) {
+        try {
+            if (!(int) db()->query('SELECT COUNT(*) FROM crm_legal_docs')->fetchColumn()) {
+                $st = db()->prepare('INSERT INTO crm_legal_docs (categorie, nom, annexe_code, par) VALUES (?,?,?,?)');
+                foreach (LEGAL_ATTENDUS as [$cat, $nom, $code]) $st->execute([$cat, $nom, $code !== '' ? $code : null, 'CRM']);
+            }
+            setting_put('legal_docs_2026_10', date('c'));
+        } catch (Throwable $e) { error_log('legal_docs_2026_10 : ' . $e->getMessage()); }
+    }
+}
+
+/** L'état d'un document : a_deposer · expire · bientot · ok. */
+function legal_etat(array $r): string
+{
+    if (empty($r['taille'])) return 'a_deposer';
+    if (!empty($r['expire_le'])) {
+        $j = (int) floor((strtotime((string) $r['expire_le']) - strtotime(date('Y-m-d'))) / 86400);
+        if ($j < 0) return 'expire';
+        if ($j <= (int) $r['rappel_jours']) return 'bientot';
+    }
+    return 'ok';
+}
+
+function legal_json(array $r, array $annexes): array
+{
+    $code = (string) ($r['annexe_code'] ?? '');
+    return ['id' => (int) $r['id'], 'categorie' => (string) $r['categorie'], 'nom' => (string) $r['nom'],
+        'fichier' => (string) ($r['fichier_nom'] ?? ''), 'mime' => (string) ($r['mime'] ?? ''), 'taille' => (int) ($r['taille'] ?? 0),
+        'dateDoc' => (string) ($r['date_doc'] ?? ''), 'expireLe' => (string) ($r['expire_le'] ?? ''), 'rappelJours' => (int) $r['rappel_jours'],
+        'annexe' => $code, 'annexeNom' => $annexes[$code]['nom'] ?? '', 'jointAuDip' => !empty($r['template_file_id']),
+        'notes' => (string) ($r['notes'] ?? ''), 'par' => (string) ($r['par'] ?? ''), 'majLe' => (string) $r['updated_at'],
+        'etat' => legal_etat($r)];
+}
+
+/** Les annexes du DIP qui exigent une pièce jointe (modèles `dip-annexe-N`). */
+function legal_annexes(): array
+{
+    $out = [];
+    try {
+        foreach (db()->query("SELECT id, code, name, piece_exigee FROM crm_doc_templates WHERE code LIKE 'dip-annexe-%' ORDER BY id")->fetchAll() as $t) {
+            $out[(string) $t['code']] = ['id' => (int) $t['id'], 'code' => (string) $t['code'], 'nom' => (string) $t['name'], 'piece' => !empty($t['piece_exigee'])];
+        }
+    } catch (Throwable $e) { /* modèles absents ou colonne piece_exigee manquante */
+        try {
+            foreach (db()->query("SELECT id, code, name FROM crm_doc_templates WHERE code LIKE 'dip-annexe-%' ORDER BY id")->fetchAll() as $t) {
+                $out[(string) $t['code']] = ['id' => (int) $t['id'], 'code' => (string) $t['code'], 'nom' => (string) $t['name'], 'piece' => false];
+            }
+        } catch (Throwable $e2) { /* pas de modèles */ }
+    }
+    return $out;
+}
+
+function legal_docs(): array
+{
+    legal_schema();
+    $annexes = legal_annexes();
+    $rows = db()->query('SELECT id, categorie, nom, fichier_nom, mime, taille, date_doc, expire_le, rappel_jours, annexe_code, template_file_id, notes, par, updated_at FROM crm_legal_docs ORDER BY FIELD(categorie, ' . implode(',', array_map(fn ($c) => "'$c'", LEGAL_CATEGORIES)) . '), nom')->fetchAll();
+    $docs = array_map(fn ($r) => legal_json($r, $annexes), $rows);
+    return ['docs' => $docs, 'annexes' => array_values($annexes),
+        'aRenouveler' => count(array_filter($docs, fn ($d) => in_array($d['etat'], ['expire', 'bientot'], true)))];
+}
+
+/** POST /legal/docs (création) et PUT /legal/docs/{id} : les champs présents. */
+function legal_doc_enregistrer(?int $id, array $b): array
+{
+    legal_schema();
+    $set = [];
+    if (array_key_exists('nom', $b)) $set['nom'] = mb_substr(trim((string) $b['nom']), 0, 190);
+    if (array_key_exists('categorie', $b)) $set['categorie'] = in_array($b['categorie'], LEGAL_CATEGORIES, true) ? $b['categorie'] : 'autre';
+    foreach (['dateDoc' => 'date_doc', 'expireLe' => 'expire_le'] as $k => $col) {
+        if (array_key_exists($k, $b)) $set[$col] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $b[$k]) ? (string) $b[$k] : null;
+    }
+    if (array_key_exists('rappelJours', $b)) $set['rappel_jours'] = max(0, min(365, (int) $b['rappelJours']));
+    if (array_key_exists('notes', $b)) $set['notes'] = trim((string) $b['notes']) !== '' ? mb_substr(trim((string) $b['notes']), 0, 4000) : null;
+    if (array_key_exists('annexe', $b)) $set['annexe_code'] = preg_match('/^dip-annexe-\d{1,2}$/', (string) $b['annexe']) ? (string) $b['annexe'] : null;
+    if (isset($set['nom']) && $set['nom'] === '') return ['error' => 'nom', 'message' => 'Le nom du document est requis.', 'code' => 422];
+    if ($id === null) {
+        if (!isset($set['nom'])) return ['error' => 'nom', 'message' => 'Le nom du document est requis.', 'code' => 422];
+        $set['par'] = (string) (crm_current_user()['name'] ?? '');
+        $cols = array_keys($set);
+        db()->prepare('INSERT INTO crm_legal_docs (' . implode(',', $cols) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute(array_values($set));
+        $id = (int) db()->lastInsertId();
+        audit_log('legal_doc', 'legal', (string) $set['nom'], 'ajouté');
+    } elseif ($set) {
+        // une autre annexe : la pièce jointe à l'ancienne lui est retirée
+        if (array_key_exists('annexe_code', $set)) legal_detacher($id);
+        $val = array_values($set); $val[] = $id;
+        db()->prepare('UPDATE crm_legal_docs SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($set))) . ', updated_at = NOW() WHERE id = ?')->execute($val);
+    }
+    return ['ok' => true] + legal_docs();
+}
+
+/** Retire la pièce que ce document avait posée sur une annexe du DIP. */
+function legal_detacher(int $id): void
+{
+    $st = db()->prepare('SELECT template_file_id FROM crm_legal_docs WHERE id = ?');
+    $st->execute([$id]);
+    $tf = (int) ($st->fetchColumn() ?: 0);
+    if ($tf) {
+        try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tf]); } catch (Throwable $e) { /* déjà retirée */ }
+        db()->prepare('UPDATE crm_legal_docs SET template_file_id = NULL WHERE id = ?')->execute([$id]);
+    }
+}
+
+/**
+ * Pose (ou remplace) le fichier du document sur l'annexe du DIP qu'il
+ * alimente : une pièce jointe du modèle, en base (`data`), au nom du
+ * document. Rend '' ou l'erreur.
+ */
+function legal_joindre(int $id): string
+{
+    $st = db()->prepare('SELECT nom, fichier_nom, mime, data, annexe_code, template_file_id FROM crm_legal_docs WHERE id = ?');
+    $st->execute([$id]);
+    $d = $st->fetch();
+    if (!$d) return 'Document introuvable.';
+    if ($d['data'] === null || $d['data'] === '') return 'Déposez d’abord le fichier.';
+    $annexes = legal_annexes();
+    $a = $annexes[(string) ($d['annexe_code'] ?? '')] ?? null;
+    if (!$a) return 'Choisissez l’annexe du DIP.';
+    ensure_template_files_table();
+    if (!upload_data_col('crm_template_files')) return 'Les pièces jointes des modèles ne peuvent pas être gardées en base (privilège ALTER manquant).';
+    $ext = strtolower(pathinfo((string) $d['fichier_nom'], PATHINFO_EXTENSION));
+    $label = mb_substr((string) $d['nom'], 0, 190) . ($ext !== '' ? '.' . $ext : '');
+    $tf = (int) ($d['template_file_id'] ?? 0);
+    $existe = false;
+    if ($tf) {
+        $q = db()->prepare('SELECT template_id FROM crm_template_files WHERE id = ?');
+        $q->execute([$tf]);
+        $existe = (int) $q->fetchColumn() === $a['id'];
+    }
+    if ($existe) {
+        db()->prepare("UPDATE crm_template_files SET name = ?, file_path = '', mime = ?, data = ? WHERE id = ?")->execute([$label, $d['mime'], $d['data'], $tf]);
+    } else {
+        if ($tf) legal_detacher($id);
+        $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $a['id'])->fetchColumn() ?: 0);
+        db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
+            ->execute([$a['id'], $label, '', $d['mime'], $pos, $d['data']]);
+        db()->prepare('UPDATE crm_legal_docs SET template_file_id = ? WHERE id = ?')->execute([(int) db()->lastInsertId(), $id]);
+    }
+    audit_log('legal_doc', 'legal', (string) $d['nom'], 'joint à ' . $a['nom']);
+    return '';
+}
+
+/** POST /legal/docs/{id}/fichier (multipart `file`) : la nouvelle version du document. */
+function legal_deposer(int $id): array
+{
+    legal_schema();
+    $f = $_FILES['file'] ?? null;
+    if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
+        return ['error' => 'upload', 'message' => 'Fichier non reçu (8 Mo au plus).', 'code' => 422];
+    }
+    if ((int) $f['size'] > LEGAL_MAX_OCTETS) return ['error' => 'trop_lourd', 'message' => 'Fichier trop lourd (8 Mo au plus).', 'code' => 422];
+    $data = (string) file_get_contents((string) $f['tmp_name']);
+    $mime = str_starts_with($data, '%PDF-') ? 'application/pdf' : (str_starts_with($data, "\xFF\xD8\xFF") ? 'image/jpeg'
+        : (str_starts_with($data, "\x89PNG") ? 'image/png' : (str_starts_with($data, "PK\x03\x04") && preg_match('/\.docx$/i', (string) $f['name']) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '')));
+    if ($mime === '') return ['error' => 'type', 'message' => 'PDF, JPEG, PNG ou DOCX seulement.', 'code' => 422];
+    $nom = mb_substr(trim((string) ($f['name'] ?? 'document')), 0, 190) ?: 'document';
+    $st = db()->prepare('UPDATE crm_legal_docs SET fichier_nom = ?, mime = ?, taille = ?, data = ?, date_doc = COALESCE(date_doc, CURDATE()), par = ?, updated_at = NOW() WHERE id = ?');
+    $st->execute([$nom, $mime, strlen($data), $data, (string) (crm_current_user()['name'] ?? ''), $id]);
+    if (!$st->rowCount()) return ['error' => 'not_found', 'code' => 404];
+    $q = db()->prepare('SELECT nom, template_file_id FROM crm_legal_docs WHERE id = ?');
+    $q->execute([$id]);
+    $d = $q->fetch();
+    audit_log('legal_doc', 'legal', (string) $d['nom'], 'nouvelle version');
+    // une pièce déjà jointe au DIP suit la nouvelle version
+    $err = !empty($d['template_file_id']) ? legal_joindre($id) : '';
+    return ['ok' => true, 'avertissement' => $err] + legal_docs();
+}
+
+function legal_servir(int $id, bool $dl): void
+{
+    legal_schema();
+    $st = db()->prepare('SELECT fichier_nom, mime, data FROM crm_legal_docs WHERE id = ?');
+    $st->execute([$id]);
+    $d = $st->fetch();
+    if (!$d || $d['data'] === null) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Fichier absent.'; exit; }
+    header('Content-Type: ' . ($d['mime'] ?: 'application/octet-stream'));
+    header('Content-Length: ' . strlen((string) $d['data']));
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Disposition: ' . ($dl ? 'attachment' : 'inline') . '; filename="' . rawurlencode((string) $d['fichier_nom']) . '"');
+    echo $d['data'];
+    exit;
+}
+
+/** GET /legal/suivi : DIP et contrat générés, envois DocuSign, par candidat (nom). */
+function legal_suivi(): array
+{
+    $docs = [];
+    try {
+        $q = db()->query("SELECT d.prospect, t.code, MAX(d.created_at) le FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id
+                           WHERE t.code IN ('dip', 'dip-annexe-7') AND d.prospect IS NOT NULL AND d.prospect <> '' GROUP BY d.prospect, t.code");
+        foreach ($q->fetchAll() as $r) $docs[(string) $r['prospect']][$r['code'] === 'dip' ? 'dip' : 'contrat'] = (string) $r['le'];
+    } catch (Throwable $e) { /* pas de modèles DIP */ }
+    $signatures = [];
+    try {
+        $q = db()->query("SELECT prospect, subject, created_at FROM crm_messages WHERE tags LIKE '%DocuSign%' AND prospect IS NOT NULL ORDER BY created_at");
+        foreach ($q->fetchAll() as $r) {
+            $signatures[(string) $r['prospect']][] = ['le' => (string) $r['created_at'], 'doc' => preg_replace('/^Signature demandée — /u', '', (string) $r['subject'])];
+        }
+    } catch (Throwable $e) { /* pas de messages */ }
+    return ['docs' => (object) $docs, 'docusign' => (object) $signatures];
+}
+
+function legal_route(string $method, string $path): ?array
+{
+    $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
+    if ($method === 'GET' && $path === '/legal/suivi') return legal_suivi();
+    if ($path === '/legal/docs') {
+        if ($method === 'GET') return legal_docs();
+        if ($method === 'POST') return $code(legal_doc_enregistrer(null, body()));
+        return null;
+    }
+    if (preg_match('#^/legal/docs/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        if ($method === 'PUT') return $code(legal_doc_enregistrer($id, body()));
+        if ($method === 'DELETE') {
+            legal_schema();
+            legal_detacher($id);
+            $st = db()->prepare('SELECT nom FROM crm_legal_docs WHERE id = ?'); $st->execute([$id]);
+            $nom = (string) ($st->fetchColumn() ?: '');
+            db()->prepare('DELETE FROM crm_legal_docs WHERE id = ?')->execute([$id]);
+            if ($nom !== '') audit_log('legal_doc', 'legal', $nom, 'retiré');
+            return ['ok' => true] + legal_docs();
+        }
+        return null;
+    }
+    if (preg_match('#^/legal/docs/(\d+)/fichier$#', $path, $m)) {
+        if ($method === 'POST') return $code(legal_deposer((int) $m[1]));
+        if ($method === 'GET') legal_servir((int) $m[1], !empty($_GET['dl']));
+        return null;
+    }
+    if ($method === 'POST' && preg_match('#^/legal/docs/(\d+)/annexe$#', $path, $m)) {
+        legal_schema();
+        $b = body();
+        if (array_key_exists('annexe', $b)) legal_doc_enregistrer((int) $m[1], ['annexe' => $b['annexe']]);
+        $err = legal_joindre((int) $m[1]);
+        if ($err !== '') { http_response_code(422); return ['error' => 'annexe', 'message' => $err]; }
+        return ['ok' => true] + legal_docs();
+    }
+    if ($method === 'POST' && preg_match('#^/legal/docs/(\d+)/detacher$#', $path, $m)) {
+        legal_schema();
+        legal_detacher((int) $m[1]);
+        return ['ok' => true] + legal_docs();
+    }
+    return null;
+}

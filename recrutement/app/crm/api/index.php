@@ -14239,6 +14239,13 @@ try {
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
     }
 
+    /* --- Légal : suivi des contrats, documents de la marque --- */
+    if (str_starts_with($path, '/legal/')) {
+        require_once __DIR__ . '/lib/legal.php';
+        $r = legal_route($method, $path);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
     /* --- Développement → Agences : agences immobilières et promoteurs --- */
     if (str_starts_with($path, '/agences')) {
         require_once __DIR__ . '/lib/agences.php';

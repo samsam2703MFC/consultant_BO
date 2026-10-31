@@ -451,6 +451,11 @@ function agences_route(string $method, string $path): ?array
         if ($w !== '0') db()->prepare("UPDATE crm_messages SET read_at = NOW() WHERE direction = 'entrant' AND read_at IS NULL AND channel = 'email' AND $w")->execute($val);
         return ['ok' => true];
     }
+    if ($method === 'GET' && $path === '/agences/biens') {
+        // le tableau de tous les biens proposés, toutes agences confondues
+        $q = db()->query('SELECT b.*, a.nom AS agence, a.type AS agence_type FROM crm_agence_biens b JOIN crm_agences a ON a.id = b.agence_id ORDER BY b.updated_at DESC');
+        return ['biens' => array_map(fn ($r) => ag_bien_json($r) + ['agence' => (string) $r['agence'], 'agenceType' => (string) $r['agence_type']], $q->fetchAll())];
+    }
     if ($method === 'GET' && $path === '/agences/contacts') {
         // pour la newsletter « nouvelles localisations » : chaque contact avec son agence
         $q = db()->query('SELECT c.*, a.nom AS agence, a.type AS agence_type, a.statut AS agence_statut, a.ville AS agence_ville FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id ORDER BY a.nom, c.nom');

@@ -2730,3 +2730,31 @@ export const contactsAgencesNl = () => agJson<{ contacts: AgenceContactNl[] }>('
 export type ScoutingReglages = { google: { configure: boolean; langue: string; empreinte: string | null }; source: '' | 'crm' | 'bo' | 'env'; secteurs: number; zones: number }
 export const lireScoutingReglages = () => agJson<ScoutingReglages>('/scouting/reglages')
 export const majScoutingReglages = (googleKey: string) => agJson<ScoutingReglages>('/scouting/reglages', 'PUT', { googleKey })
+
+/* ---- Légal : suivi des contrats, documents de la marque ---- */
+export type LegalCategorie = 'marque' | 'societe' | 'finances' | 'marche' | 'assurances' | 'rgpd' | 'contrats' | 'autre'
+export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
+export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
+export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
+export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; aRenouveler: number }
+export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string }>; docusign: Record<string, { le: string; doc: string }[]> }
+export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
+export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
+export const creerLegalDoc = (d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>('/legal/docs', 'POST', d)
+export const majLegalDoc = (id: number, d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'PUT', d)
+export const retirerLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'DELETE')
+export const joindreLegalDoc = (id: number, annexe?: string) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/annexe`, 'POST', annexe ? { annexe } : {})
+export const detacherLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/detacher`, 'POST', {})
+export const urlLegalDoc = (id: number, dl = false) => `${BASE}/legal/docs/${id}/fichier${dl ? '?dl=1' : ''}`
+export async function deposerLegalDoc(id: number, f: File): Promise<{ d: (LegalDocs & { ok: boolean; avertissement?: string }) | null; erreur: string }> {
+  const fd = new FormData(); fd.append('file', f)
+  try {
+    const r = await apiFetch(`/legal/docs/${id}/fichier`, { method: 'POST', body: fd })
+    const d = await r.json().catch(() => null)
+    return r.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `HTTP ${r.status}` }
+  } catch { return { d: null, erreur: 'connexion impossible' } }
+}
+
+/* ---- Développement → Biens proposés (toutes agences) ---- */
+export type BienLigne = AgenceBien & { agence: string; agenceType: AgenceType }
+export const listBiens = () => agJson<{ biens: BienLigne[] }>('/agences/biens')

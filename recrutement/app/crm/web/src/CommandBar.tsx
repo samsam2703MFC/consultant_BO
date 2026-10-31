@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-agences'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-agences' | 'goto-biens' | 'goto-contrats' | 'goto-marque'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -75,6 +75,9 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-newsletters', label: 'Newsletters', icon: '📰', hint: 'Types, calendrier de l’année, éditions à préparer' },
     { kind: 'goto-scouting', label: 'Étude de faisabilité', icon: '🔎', hint: 'Scouting : où ouvrir, ménages, concurrence, CA estimé, dossier PDF' },
     { kind: 'goto-agences', label: 'Agences', icon: '🏢', hint: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails' },
+    { kind: 'goto-biens', label: 'Biens proposés', icon: '🏬', hint: 'Tous les locaux des agences : proposé, à étudier, visité, retenu' },
+    { kind: 'goto-contrats', label: 'Contrats', icon: '✍️', hint: 'DIP remis, délai légal, contrat généré, envoyé, signé — conditions du contrat' },
+    { kind: 'goto-marque', label: 'Registre légal', icon: '🛡️', hint: 'Documents de la marque : certificats, société, bilans, assurances, RGPD — expirations' },
     { kind: 'goto-leads', label: 'Leads', icon: '📣', hint: 'Facebook / Instagram : rafraîchir, formulaires à valider, derniers leads' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },

@@ -26,7 +26,7 @@ import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -49,6 +49,9 @@ import PremierMailGroupe from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
 import VueAgences from './VueAgences'
+import VueBiens from './VueBiens'
+import VueContrats from './VueContrats'
+import VueMarque from './VueMarque'
 import type { CibleScouting } from './VueScouting'
 // le Scouting (6 000 lignes recopiées du BO) ne se charge qu'à l'ouverture de l'écran
 const VueScouting = lazy(() => import('./VueScouting'))
@@ -88,7 +91,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'contrats' | 'marque'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -709,6 +712,8 @@ export default function App() {
     if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, s.candidates])
+
+  useEffect(() => { if (user) void lireLegalDocs().then((r) => { if (r.d) setLegalRenouveler(r.d.aRenouveler) }) }, [user])
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
   // sur ce point — ouvert en nouvel onglet depuis l'assistant d'un emplacement.
@@ -2363,6 +2368,11 @@ export default function App() {
   const [lieuSel, setLieuSel] = useState<string | null>(null)
   const [lieuDetailMobile, setLieuDetailMobile] = useState(false)
   const [agDetailMobile, setAgDetailMobile] = useState(false)
+  /** Une agence à ouvrir (depuis le tableau des biens). */
+  const [agenceOuvrir, setAgenceOuvrir] = useState<{ id: number; n: number } | null>(null)
+  const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>('suivi')
+  /** Documents de la marque expirés ou à renouveler (pastille du menu Légal). */
+  const [legalRenouveler, setLegalRenouveler] = useState(0)
   /** Le point que l'Étude de faisabilité doit étudier en s'ouvrant (bien d'agence, lien `#scouting=`). */
   const [cibleScouting, setCibleScouting] = useState<CibleScouting | null>(null)
   const etudierPoint = (lat: number, lng: number) => { setCibleScouting({ lat, lng, n: Date.now() }); set({ view: 'scouting', openIdx: null, openCand: null }) }
@@ -2762,12 +2772,28 @@ export default function App() {
       { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
         titre: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails, newsletter des nouvelles localisations',
         icone: <><path d="M3 21h18" /><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M15 9h3a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3" /></> },
+      { k: 'biens', label: 'Biens proposés', actif: s.view === 'biens', onClick: () => aller('biens'),
+        titre: 'Tous les locaux proposés par les agences, par statut : proposé, à étudier, visité, retenu',
+        icone: <><path d="M3 10.5 12 4l9 6.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></> },
+      // Emplacements et Implantations rejoignent Développement (client, oct. 2026) :
+      // agence → bien → étude → emplacement → implantation.
+      { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
+        titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
+      { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
+    ] },
+    /* Légal (client, oct. 2026 : « une section légal, contrat et autres ») :
+       le suivi DIP → signature et les Conditions du contrat ; le registre des
+       documents de la marque (pastille = expirés ou à renouveler). */
+    { k: 'legal', titre: 'Légal', entrees: [
+      { k: 'contrats', label: 'Contrats', actif: s.view === 'contrats', onClick: () => { setContratsOnglet('suivi'); aller('contrats') },
+        titre: 'DIP remis, délai légal, contrat généré, envoyé, signé — et les conditions du contrat',
+        icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 17c1.5-2 2.5-2 3.5 0s2 2 3.5 0" /></> },
+      { k: 'marque', label: 'Registre légal', actif: s.view === 'marque', onClick: () => aller('marque'), badge: legalRenouveler,
+        titre: 'Certificats de marque, société, bilans, assurances, RGPD — avec leur expiration',
+        icone: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></> },
     ] },
   ]
   const navBas: EntreeNav[] = [
-    { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
-      titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
-    { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
     // Le back office de pilotage de marque (consultant_BO, le Cockpit des boutiques) :
     // un autre outil, il s'ouvre dans un nouvel onglet (client, oct. 2026).
     { k: 'pilotage', label: 'Pilotage de marque ↗', actif: false, onClick: () => { window.open(PILOTAGE_MARQUE_URL, '_blank', 'noopener') },
@@ -3337,8 +3363,18 @@ export default function App() {
           )}
           {s.view === 'agences' && (
             <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
-              detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} />
+              detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} ouvrir={agenceOuvrir} />
           )}
+          {s.view === 'biens' && (
+            <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint}
+              onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
+          )}
+          {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
+          {s.view === 'contrats' && (
+            <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
+              onglet={contratsOnglet} onOnglet={setContratsOnglet} />
+          )}
+          {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} />}
           {s.view === 'fichiers' && (
             <Fichiers
               opportunities={s.opportunities} oppName={oppName}
@@ -3847,7 +3883,8 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#86868B' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads} />
+                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
+                  onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }} />
               )}
             </div>
           )}
@@ -5064,6 +5101,9 @@ export default function App() {
             case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
+            case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
+            case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
+            case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
           }
         }} />
 
@@ -6650,6 +6690,9 @@ const LARGEUR_PARCOURS = 1240
  *  faits de phrases et de champs, restent plus étroits pour se lire. */
 const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
+  biens: 1640,
+  contrats: 1320,
+  marque: 1240,
   leads: 1680,
   fichiers: 1640,
   newsletters: 1480,
