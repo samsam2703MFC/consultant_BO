@@ -6,6 +6,8 @@
  * jour (pastille du menu = expirés + à renouveler). « Annexe du DIP » : le
  * fichier devient la pièce jointe de l'annexe choisie (2 certificats, 3 état
  * du marché, 5 bilans…) et la suit à chaque nouvelle version déposée.
+ * « Annexe du contrat » : de la même façon, le fichier devient l'annexe N du
+ * contrat de franchise (pièce jointe du modèle, « Annexe N — <document> »).
  */
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -52,6 +54,8 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
   const vues = docs.filter((x) => dans(x, filtre))
   const annexesPiece = (d?.annexes ?? []).filter((a) => a.piece)
   const annexeLabel = (code: string) => { const m = /dip-annexe-(\d+)/.exec(code); return m ? `Annexe ${m[1]}` : code }
+  const numerosContrat = Array.from({ length: d?.contratMax ?? 20 }, (_, i) => i + 1)
+  const contratNom = d?.contrat?.nom ?? 'Contrat de franchise'
 
   const deposer = async (f: File) => {
     const id = pour.current
@@ -60,7 +64,15 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
     setOccupe(0)
     if (!r.d) { setFlash({ ok: false, t: r.erreur }); return }
     poser(r.d)
-    setFlash(r.d.avertissement ? { ok: false, t: `Fichier enregistré, mais la pièce du DIP n’a pas suivi : ${r.d.avertissement}` } : { ok: true, t: `« ${f.name} » enregistré.` })
+    setFlash(r.d.avertissement ? { ok: false, t: `Fichier enregistré, mais la pièce jointe n’a pas suivi : ${r.d.avertissement}` } : { ok: true, t: `« ${f.name} » enregistré.` })
+  }
+  const changerContrat = async (x: LegalDoc, n: number) => {
+    const r = await majLegalDoc(x.id, { contratAnnexe: n || null })
+    if (!r.d) { setFlash({ ok: false, t: r.erreur }); return }
+    poser(r.d)
+    if (r.d.avertissement) setFlash({ ok: false, t: r.d.avertissement })
+    else if (n && x.taille) setFlash({ ok: true, t: `« ${x.nom} » est l’annexe ${n} du contrat.` })
+    else if (n) setFlash({ ok: true, t: `Annexe ${n} du contrat — le fichier y sera joint dès son dépôt.` })
   }
   const changerAnnexe = async (x: LegalDoc, code: string) => {
     if (!code) {
@@ -99,7 +111,7 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
         {chip('a_deposer', 'À déposer', docs.filter((x) => x.etat === 'a_deposer').length)}
         {chip('ok', 'À jour', docs.filter((x) => x.etat === 'ok').length)}
       </div>
-      {edit && !edit.id && <FormDoc init={edit} annexes={annexesPiece} onAnnuler={() => setEdit(null)} onEnregistrer={async (x) => {
+      {edit && !edit.id && <FormDoc init={edit} annexes={annexesPiece} numeros={d?.contrat ? numerosContrat : []} onAnnuler={() => setEdit(null)} onEnregistrer={async (x) => {
         const r = await creerLegalDoc(x); if (!r.d) return r.erreur
         poser(r.d); setEdit(null); setFlash({ ok: true, t: `« ${x.nom} » ajouté au registre — déposez son fichier.` }); return ''
       }} />}
@@ -109,7 +121,8 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
           <span style={{ width: 112, flex: '0 0 auto' }}>État</span>
           <span style={{ width: 80, flex: '0 0 auto' }} title="Date du document">Date</span>
           <span style={{ width: 84, flex: '0 0 auto' }}>Expire le</span>
-          <span style={{ width: 136, flex: '0 0 auto' }} title="Le fichier devient la pièce jointe de cette annexe du DIP">Annexe du DIP</span>
+          <span style={{ width: 166, flex: '0 0 auto' }} title="Le fichier devient la pièce jointe de cette annexe du DIP">Annexe du DIP</span>
+          <span style={{ width: 166, flex: '0 0 auto' }} title={`Le fichier devient cette annexe du contrat (${contratNom}) et part avec lui`}>Annexe du contrat</span>
           <span style={{ width: 150, flex: '0 0 auto' }} />
         </div>
         {d === null && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture du registre…</div>}
@@ -132,10 +145,10 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
                   title={x.etat === 'bientot' ? `Expire le ${court(x.expireLe)} — rappel ${x.rappelJours} j avant` : undefined}>{et.label}</span>
                 <span className="crm-lg-c" data-l="Date" style={{ width: 80, flex: '0 0 auto', color: x.dateDoc ? '#1D1D1F' : '#C7C7CC' }}>{x.dateDoc ? court(x.dateDoc) : '—'}</span>
                 <span className="crm-lg-c" data-l="Expire le" style={{ width: 84, flex: '0 0 auto', color: x.etat === 'expire' ? '#9B2C2C' : x.expireLe ? '#1D1D1F' : '#C7C7CC', fontWeight: x.etat === 'expire' ? 600 : 400 }}>{x.expireLe ? court(x.expireLe) : '—'}</span>
-                <span className="crm-lg-annexe" style={{ width: 136, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 4 }}>
+                <span className="crm-lg-annexe" data-l="DIP" style={{ width: 166, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <select value={x.annexe} onChange={(e) => void changerAnnexe(x, e.target.value)} aria-label="Annexe du DIP"
                     title={x.annexeNom || 'Aucune annexe'}
-                    style={{ ...champ, padding: '3px 4px', fontSize: 11.5, width: 82, flex: '0 0 auto' }}>
+                    style={{ ...champ, padding: '3px 4px', fontSize: 11.5, width: 110, flex: '0 0 auto' }}>
                     <option value="">—</option>
                     {annexesPiece.map((a) => <option key={a.code} value={a.code}>{annexeLabel(a.code)}</option>)}
                     {x.annexe && !annexesPiece.some((a) => a.code === x.annexe) && <option value={x.annexe}>{annexeLabel(x.annexe)}</option>}
@@ -143,6 +156,21 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
                   <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>
                     {x.jointAuDip && <span title={`Pièce jointe de ${x.annexeNom}`} style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
                     {x.annexe && !x.jointAuDip && x.taille > 0 && <button type="button" style={{ ...bouton, padding: '3px 5px' }} title={`Joindre à ${x.annexeNom}`} onClick={() => void changerAnnexe(x, x.annexe)}>📎</button>}
+                  </span>
+                </span>
+                <span className="crm-lg-annexe" data-l="Contrat" style={{ width: 166, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <select value={x.contratAnnexe ?? 0} onChange={(e) => void changerContrat(x, Number(e.target.value))} aria-label="Annexe du contrat"
+                    disabled={!d?.contrat} title={d?.contrat ? (x.contratAnnexe ? `Annexe ${x.contratAnnexe} — ${contratNom}` : 'Pas une annexe du contrat') : 'Le modèle du contrat de franchise est introuvable (Paramètres → Documents)'}
+                    style={{ ...champ, padding: '3px 4px', fontSize: 11.5, width: 110, flex: '0 0 auto' }}>
+                    <option value={0}>—</option>
+                    {numerosContrat.map((n) => {
+                      const autre = docs.find((y) => y.id !== x.id && y.contratAnnexe === n)
+                      return <option key={n} value={n}>{`Annexe ${n}${autre ? ' · prise' : ''}`}</option>
+                    })}
+                  </select>
+                  <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>
+                    {x.jointAuContrat && <span title={`Annexe ${x.contratAnnexe} — ${contratNom}`} style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
+                    {x.contratAnnexe && !x.jointAuContrat && x.taille > 0 && <button type="button" style={{ ...bouton, padding: '3px 5px' }} title={`Joindre au contrat comme annexe ${x.contratAnnexe}`} onClick={() => void changerContrat(x, x.contratAnnexe ?? 0)}>📎</button>}
                   </span>
                 </span>
                 <span className="crm-lg-actions" style={{ width: 150, flex: '0 0 auto', display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
@@ -156,7 +184,8 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
                 <div style={{ padding: '0 14px 12px' }}>
                   <FormDoc init={edit} annexes={annexesPiece} onAnnuler={() => setEdit(null)}
                     onRetirer={async () => {
-                      if (!window.confirm(`Retirer « ${x.nom} » du registre${x.jointAuDip ? ' (et sa pièce jointe du DIP)' : ''} ?`)) return
+                      const pieces = [x.jointAuDip ? 'du DIP' : '', x.jointAuContrat ? 'du contrat' : ''].filter(Boolean).join(' et ')
+                      if (!window.confirm(`Retirer « ${x.nom} » du registre${pieces ? ` (et sa pièce jointe ${pieces})` : ''} ?`)) return
                       const r = await retirerLegalDoc(x.id); if (r.d) { poser(r.d); setEdit(null) }
                     }}
                     onEnregistrer={async (v) => {
@@ -174,8 +203,8 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
   )
 }
 
-function FormDoc({ init, annexes, onEnregistrer, onAnnuler, onRetirer }: {
-  init: Partial<LegalDoc>; annexes: { code: string; nom: string }[]
+function FormDoc({ init, annexes, numeros = [], onEnregistrer, onAnnuler, onRetirer }: {
+  init: Partial<LegalDoc>; annexes: { code: string; nom: string }[]; numeros?: number[]
   onEnregistrer: (d: Partial<LegalDoc>) => Promise<string>; onAnnuler: () => void; onRetirer?: () => void
 }) {
   const [v, setV] = useState<Partial<LegalDoc>>(init)
@@ -196,6 +225,14 @@ function FormDoc({ init, annexes, onEnregistrer, onAnnuler, onRetirer }: {
             <select value={v.annexe ?? ''} onChange={(e) => set({ annexe: e.target.value })} style={champ}>
               <option value="">—</option>
               {annexes.map((a) => <option key={a.code} value={a.code}>{a.nom}</option>)}
+            </select>
+          </label>
+        )}
+        {!init.id && numeros.length > 0 && (
+          <label style={{ flex: '1 1 130px' }}>{lab('Annexe du contrat', 'Le fichier deviendra cette annexe du contrat de franchise')}
+            <select value={v.contratAnnexe ?? 0} onChange={(e) => set({ contratAnnexe: Number(e.target.value) || null })} style={champ}>
+              <option value={0}>—</option>
+              {numeros.map((n) => <option key={n} value={n}>Annexe {n}</option>)}
             </select>
           </label>
         )}

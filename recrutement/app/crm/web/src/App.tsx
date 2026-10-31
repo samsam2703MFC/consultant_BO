@@ -6692,7 +6692,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   biens: 1640,
   contrats: 1320,
-  marque: 1240,
+  marque: 1460,
   leads: 1680,
   fichiers: 1640,
   newsletters: 1480,

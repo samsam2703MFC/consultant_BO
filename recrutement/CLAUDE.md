@@ -713,7 +713,7 @@
   Expiré ; pastille du menu = à renouveler + expirés (`aRenouveler`, lue au
   chargement du CRM). Sept documents attendus posés UNE fois sans fichier
   (`LEGAL_ATTENDUS`, drapeau `legal_docs_2026_10`). Colonnes FIXES état 112 ·
-  date 80 · expire le 84 · annexe du DIP 136 · actions 150 ; puces Tous · À
+  date 80 · expire le 84 · annexe du DIP 166 · annexe du contrat 166 · actions 150 ; puces Tous · À
   renouveler · À déposer · À jour, séparateurs par catégorie.
   · **Annexe du DIP** : un document peut alimenter une annexe à pièce exigée
   (`dip-annexe-N`, `legal_annexes` — certificats → 2, état du marché → 3,
@@ -724,11 +724,28 @@
   d'annexe ou la retirer détache l'ancienne (`legal_detacher`, seulement une
   pièce en base). Générer le DIP voit alors « 📎 N pièces » au lieu de
   « ⚠ fichier à déposer ».
+  · **Annexe du contrat** (client, oct. 2026 : « mettre aussi annexe du
+  contrat, de la même façon que celui du DIP ») : colonne FIXE de 166 px à
+  côté, numéro 1 à 20 (`LEGAL_CONTRAT_MAX`, « · prise » quand un autre
+  document l'a) → `legal_joindre_contrat` COPIE le fichier dans les pièces
+  jointes du modèle du contrat de franchise (`dip-annexe-7`,
+  `legal_contrat_modele`), nommée « Annexe N — <document> », rangée à son
+  numéro (`position` 1000 + N) ; renuméroter la renomme, « — » la retire
+  (`legal_detacher_contrat`), une nouvelle version la remplace, un numéro
+  choisi avant le dépôt reçoit le fichier au dépôt. Colonnes
+  `crm_legal_docs.contrat_annexe` / `contrat_tf_id` (`legal_schema_v` = 2).
+  Un même document peut être annexe du DIP ET du contrat : il part avec le
+  contrat (étape Signature) et avec le dossier du DIP (le projet de contrat,
+  annexe 7) — `stage_document_attachments` ne joint qu'UNE fois un même
+  fichier (empreinte du contenu). Attendu posé UNE fois : « Modèle de
+  pratique comptable » = annexe 5 du contrat (l'article qui la cite ;
+  drapeau `legal_contrat_2026_10`).
   · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
   /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
   `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
   /legal/docs/{id}/annexe`, `POST /legal/docs/{id}/detacher`,
-  `GET /legal/suivi` ; audit `legal_doc`.
+  `GET /legal/suivi` ; audit `legal_doc`. `PUT /legal/docs/{id}`
+  `{contratAnnexe: n | null}` pose / retire l'annexe du contrat.
 
 ## Écrans (après la simplification d'octobre 2026)
 
@@ -2154,6 +2171,13 @@
   `formation_pratique`, `redevance_marque`, `redevance_assistance`,
   `com_numerique`, `delai_mobilier` (art. 15.4) ; avec défaut :
   `droit_entree`, `droit_entree_cession`, `redevance_marketing` (1,5 %),
+  **`redevance_caisse`** (« 350 € HT … par mois », système de caisse, webshop
+  et annexes — contrat art. 8.2.4 / 26.2.4) et **`redevance_cashdro`**
+  (« 150 € HT … par mois », monnayeur CashDro OBLIGATOIRE — art. 8.2.5 /
+  26.2.5 ; client, oct. 2026 : « dans Redevances, ajouter système de caisse et
+  webshop et annexe 350 euros + CashDro 150 euros » ; aussi dans les deux
+  listes des redevances mensuelles du DIP ; groupe « Redevances » des
+  Conditions du contrat ; lib version 10),
   `ref_territoire` (« l'annexe « Zone de chalandise » »), `territoire`,
   `reseau_points_vente` (3) / `reseau_franchises` (2). **Parties du
   contrat** — l'en-tête et les articles 20 à 23 lisent les MÊMES variables (le
@@ -2286,7 +2310,7 @@
   en bas de page ; seules pages courtes = les annexes courtes (chacune sur sa
   page) et la fin du tableau de l'annexe 8. Un document déjà généré
   garde son ancienne mise en page : le régénérer.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (9) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (10) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

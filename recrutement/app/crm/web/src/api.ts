@@ -2734,9 +2734,9 @@ export const majScoutingReglages = (googleKey: string) => agJson<ScoutingReglage
 /* ---- Légal : suivi des contrats, documents de la marque ---- */
 export type LegalCategorie = 'marque' | 'societe' | 'finances' | 'marche' | 'assurances' | 'rgpd' | 'contrats' | 'autre'
 export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
-export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
+export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
-export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; aRenouveler: number }
+export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; aRenouveler: number; avertissement?: string }
 export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string }>; docusign: Record<string, { le: string; doc: string }[]> }
 export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
 export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
