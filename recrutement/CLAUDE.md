@@ -3277,6 +3277,15 @@
   (date, vues créées, erreurs). Diagnostic des données : état des tables, des
   vues et du droit CREATE VIEW. Ne pas supprimer les vues : d'autres produits
   lisent par ces noms.
+- **Tables orphelines effacées** (client, 31 oct. 2026 : « tables cd_ : efface
+  si pas nécessaire ») : `cd_application_questions`, `cd_checklist`,
+  `cd_financing_segments`, `cd_readings` étaient restées de vraies tables (le
+  regroupement ne les connaissait pas) et aucun code ne les lit (ce dépôt, BO
+  consultant, Social & Ads, back-offices). `tools/effacer-tables-orphelines.php`
+  (deploy.yml, après la sauvegarde) les SAUVEGARDE dans `~/sauvegardes/`
+  (`tables-orphelines-cd-*.sql.gz`, relue avant d'effacer) puis les efface ;
+  une table citée par une vue ou une clé étrangère est gardée ; sauvegarde
+  ratée = rien effacé ; n'arrête jamais la mise en ligne ; ensuite « rien à faire ».
 - Les fichiers SQL (`app/db/*.sql`, `app/crm/db`, `app/franchise/db`,
   `app/deploy/atelierby_db.sql`) portent les nouveaux noms (installation neuve).
 

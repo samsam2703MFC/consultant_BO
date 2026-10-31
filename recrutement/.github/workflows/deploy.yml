@@ -142,6 +142,10 @@ jobs:
           if [ -z "$DRY" ]; then
             echo "== Sauvegarde avant regroupement des tables sous crm_ =="
             $SSH "$SSH_USER@$SSH_HOST" 'php -f /dev/stdin' < tools/sauvegarde-avant-prefixe.php
+            # Quatre anciennes tables cd_* que plus aucun code ne lit : sauvegardées
+            # dans ~/sauvegardes/ puis effacées (une fois ; n'arrête jamais la mise en ligne).
+            echo "== Tables orphelines cd_* =="
+            $SSH "$SSH_USER@$SSH_HOST" 'php -f /dev/stdin' < tools/effacer-tables-orphelines.php || true
           fi
 
           # SPA bundles (generated) → prune stale assets, but never the api/ dir
