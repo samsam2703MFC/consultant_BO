@@ -2264,7 +2264,7 @@
   il vivait dans Paramètres → Documents & mise en page, qui n'en garde qu'un
   lien « Ouvrir Légal → Conditions du contrat → », `onConditions`) — liste « Tout le réseau — tous les DIP » ou
   « 📍 <emplacement> — N adaptées » ; une ligne par condition (montants,
-  redevances, formation, contrat, réseau, le lieu : `GROUPES`, libellés et
+  redevances, formation, contrat, bail commercial, réseau, le lieu : `GROUPES`, libellés et
   défauts lus dans les modèles `dip*`), colonnes fixes (valeur · source
   « 📍 adaptée » / « = réseau » / « défaut » · ↺). Les données du candidat et
   des parties n'y sont PAS (elles restent par candidat). Table
@@ -2408,7 +2408,31 @@
   plus pour le DIP ni l'avenant —, l'assistant et le suivi) ; l'étape
   « Signature » réglée « 1 mois » passe UNE fois à 31 jours
   (`crm_delai_signature_31j_2026_10`, drapeau du même nom, `state_rev`).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (11) + `DIP_ANCIENS`
+- **Version 12 : l'annexe 10 devient le « Cadre de bail commercial et exemple
+  de bail »** (client, oct. 2026 : son « Cadre de bail L'Atelier By — v3 » +
+  « vérifier le socio-économique », clauses à ajouter, « réadapte le fichier, le
+  générer et le mettre en annexe pour le DIP ») : 1. le cadre (durée et sortie,
+  loyer, puis les SEPT clauses que le BAILLEUR signe dans le bail — caractère
+  accessoire, lié et subordonné au contrat ; substitution et cession libre,
+  reprise gratuite par le franchiseur ou un tiers désigné ; sous-location ;
+  droit de préemption sur l'immeuble ; clause suspensive de financement, bail
+  nul, loyers dus jusqu'à la rupture payés ; permis socio-économique ; fin du
+  bail —, puis « 1.4 À vérifier avant de signer » : permis socio-économique
+  (implantation commerciale, en général au-delà de 400 m² nets), urbanisme,
+  environnement, commerce alimentaire, validation par le franchiseur) ; le
+  rappel DIP → un mois (31 jours) → contrat, le bail JOINT au contrat ; 2. les
+  notions obligatoires (loi de 1951) ; 3. un bail type conforme au cadre (le
+  franchiseur intervient pour les articles 3, 11, 12 et 16). Variables du
+  groupe « Bail commercial » des Conditions du contrat (adaptables par lieu) :
+  `bail_preavis`, `bail_paliers`, `bail_deduction`, `bail_preemption_delai`,
+  `bail_financement_delai`, `bail_permis_delai`. Le DIP (§ 4, liste des
+  annexes), le contrat (art. 23) et l'accusé (annexe 13) le citent ; nom de
+  l'annexe changé par `DIP_ANCIENS_NOMS`. **Aucun tiret long (— ni –) dans les
+  annexes du bail** (client : « retirer les tirets longs ») : virgules, deux-points,
+  parenthèses ; « Article 1 : Objet ». Le même cadre en PDF (2 pages, charte de la
+  marque) : `lib/cadre-bail-v4.pdf`, joint au point « Bail commercial » du
+  countdown (voir « Countdown »).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (12) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -3088,6 +3112,18 @@
   connectés) · `pin_essais` · `push` · `notifs` · `events` (qui a coché quoi).
   Modèle semé UNE fois (`CDN_MODELE_SOMBREFFE`, drapeau `cdn_modele_2026_10`).
   « En retard » / « à dater » sont DÉDUITS de la date, jamais saisis.
+  **Bail commercial** (client, oct. 2026 : « le mettre aussi dans le countdown,
+  concernant le bail commercial avec le propriétaire des lieux ») : deux points
+  d'Administration en tête, ajoutés UNE fois au modèle ET aux countdowns ouverts
+  (`cdn_bail_2026_10`, `CDN_POINTS_BAIL_2026_10`, appelée par
+  `cdn_modele_semer`) — « Bail commercial avec le propriétaire des lieux » (J-120,
+  Ensemble ; une sous-tâche par clause du cadre, validé, signé et joint au
+  contrat, enregistré, état des lieux ; le PDF du cadre v4 joint au point du
+  modèle) et « Permis socio-économique, urbanisme et environnement » (J-90,
+  Franchisé ; requis ou non, urbanisme, environnement, réponses de la commune,
+  demandes, obtenus dans le délai du bail, copies). NL / EN fournis (« ia », à
+  relire). Un point ajouté à un countdown déjà passé ne déclenche pas l'e-mail
+  « en retard » (ligne `notifs` posée d'avance) ; bilan `cdn_bail_2026_10_bilan`.
 - **CRM** : Développement → **Countdown** (`VueCountdown.tsx`, vue `countdown`,
   `#/countdown/<id>`, `#/countdown/modele`, barre de commande « Countdown »,
   pastille = points en retard de tous les dossiers). Liste des projets (J-n,

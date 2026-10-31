@@ -162,7 +162,7 @@ function cdn_schema(): void
 function cdn_modele_semer(): void
 {
     cdn_schema();
-    if (setting('cdn_modele_2026_10') === '1') return;
+    if (setting('cdn_modele_2026_10') === '1') { cdn_bail_2026_10(); return; }
     $pdo = db();
     if ((int) $pdo->query('SELECT COUNT(*) FROM crm_cdn_modele')->fetchColumn() === 0) {
         $ins = $pdo->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?)');
@@ -176,6 +176,141 @@ function cdn_modele_semer(): void
         }
     }
     setting_put('cdn_modele_2026_10', '1');
+    cdn_bail_2026_10();
+}
+
+/**
+ * Bail commercial (client, oct. 2026 : « rajouter vérifier le socio-économique —
+ * le mettre aussi dans le countdown, concernant le bail commercial avec le
+ * propriétaire des lieux ») : deux points ajoutés UNE fois au modèle et aux
+ * countdowns ouverts (cdn_bail_2026_10). Chaque entrée : [n°, intitulé, ligne,
+ * type, J-, responsable, note, sous-tâches [t, info]] ; textes en [fr, nl, en]
+ * (NL / EN fournis, origine « ia » : à relire). Le cadre de bail v4 (PDF) est
+ * joint au point du bail du modèle : il se voit sur chaque countdown.
+ */
+const CDN_POINTS_BAIL_2026_10 = [
+    [53, ['Bail commercial avec le propriétaire des lieux', 'Handelshuurovereenkomst met de eigenaar van het pand', 'Commercial lease with the property owner'], 'D', 'T', -120, 'ensemble',
+        ['Conforme au cadre de bail · joint au contrat de franchise', 'Conform het huurkader · gevoegd bij de franchiseovereenkomst', 'In line with the lease framework · attached to the franchise agreement'],
+        ['Tout bail d’un point de vente L’Atelier By respecte le cadre de bail commercial (annexe 10 du DIP) et est validé par le franchiseur avant sa signature. Les clauses ci-dessous sont écrites dans le bail et signées par le propriétaire des lieux : un engagement du seul franchisé ne suffit pas. Le bail signé est joint au contrat de franchise.',
+         'Elke huurovereenkomst van een L’Atelier By-verkooppunt volgt het kader voor de handelshuur (bijlage 10 van het DIP) en wordt vóór ondertekening door de franchisegever goedgekeurd. De onderstaande clausules staan in de huurovereenkomst en worden door de eigenaar van het pand ondertekend: een verbintenis van alleen de franchisenemer volstaat niet. De ondertekende huurovereenkomst wordt bij de franchiseovereenkomst gevoegd.',
+         'Every lease for a L’Atelier By store follows the commercial lease framework (appendix 10 of the DIP) and is approved by the franchisor before signing. The clauses below are written into the lease and signed by the property owner: a commitment from the franchisee alone is not enough. The signed lease is attached to the franchise agreement.'],
+        [
+            [['Projet de bail contrôlé clause par clause', 'Ontwerp van huurovereenkomst clausule per clausule nagekeken', 'Draft lease checked clause by clause'],
+             ['Cadre de bail commercial joint à ce point (annexe 10 du DIP).', 'Kader voor de handelshuur bij dit punt gevoegd (bijlage 10 van het DIP).', 'Commercial lease framework attached to this item (appendix 10 of the DIP).']],
+            [['Caractère accessoire : lié au contrat de franchise et subordonné à celui-ci', 'Bijkomstig karakter: verbonden met en ondergeschikt aan de franchiseovereenkomst', 'Ancillary nature: linked to and subordinate to the franchise agreement'], null],
+            [['Substitution et cession libre au franchiseur ou à une société désignée', 'Indeplaatsstelling en vrije overdracht aan de franchisegever of een aangewezen vennootschap', 'Substitution and free assignment to the franchisor or a designated company'],
+             ['Reprise gratuite du bail, sans indemnité ni droit d’entrée, pour garantir la continuité de l’exploitation.', 'Kosteloze overname van de huurovereenkomst, zonder vergoeding of instapgeld, om de continuïteit van de uitbating te verzekeren.', 'Free takeover of the lease, with no compensation or entry fee, to ensure continuity of operations.']],
+            [['Sous-location autorisée d’avance', 'Onderverhuring vooraf toegestaan', 'Subletting authorised in advance'],
+             ['Au franchiseur, à une société désignée ou à un franchisé du réseau.', 'Aan de franchisegever, een aangewezen vennootschap of een franchisenemer van het netwerk.', 'To the franchisor, a designated company or a franchisee of the network.']],
+            [['Droit de préemption sur l’immeuble', 'Voorkooprecht op het gebouw', 'Right of pre-emption on the building'],
+             ['En cas de vente à un tiers, priorité d’achat au franchiseur : 60 jours pour acquérir aux mêmes conditions.', 'Bij verkoop aan een derde heeft de franchisegever voorrang: 60 dagen om tegen dezelfde voorwaarden te kopen.', 'If sold to a third party, the franchisor has priority: 60 days to buy on the same terms.']],
+            [['Clause suspensive de financement', 'Opschortende voorwaarde van financiering', 'Financing condition precedent'],
+             ['Crédits d’investissement non obtenus dans les 90 jours (deux refus bancaires écrits) : bail nul, loyers dus jusqu’à la rupture payés.', 'Investeringskredieten niet verkregen binnen 90 dagen (twee schriftelijke weigeringen van de bank): huurovereenkomst nietig, de huur tot de beëindiging wordt betaald.', 'Investment loans not obtained within 90 days (two written bank refusals): lease void, rent due until termination is paid.']],
+            [['Permis socio-économique : fin sans indemnité si un permis est refusé', 'Sociaal-economische vergunning: einde zonder vergoeding als een vergunning wordt geweigerd', 'Socio-economic permit: termination without compensation if a permit is refused'],
+             ['Implantation commerciale, urbanisme, environnement : non obtenu dans les 6 mois.', 'Handelsvestiging, stedenbouw, milieu: niet verkregen binnen 6 maanden.', 'Retail establishment, planning, environment: not obtained within 6 months.']],
+            [['Fin du bail : dépose de l’enseigne et des éléments de marque', 'Einde van de huur: verwijdering van het uithangbord en de merkelementen', 'End of lease: removal of the sign and brand elements'], null],
+            [['Bail validé par le franchiseur avant signature', 'Huurovereenkomst vóór ondertekening goedgekeurd door de franchisegever', 'Lease approved by the franchisor before signing'], null],
+            [['Bail signé et joint au contrat de franchise', 'Huurovereenkomst ondertekend en bij de franchiseovereenkomst gevoegd', 'Lease signed and attached to the franchise agreement'], null],
+            [['Bail enregistré, copie remise au franchiseur', 'Huurovereenkomst geregistreerd, kopie aan de franchisegever bezorgd', 'Lease registered, copy given to the franchisor'],
+             ['Enregistrement au SPF Finances dans le délai légal.', 'Registratie bij de FOD Financiën binnen de wettelijke termijn.', 'Registration with the FPS Finance within the legal deadline.']],
+            [['État des lieux d’entrée avant les travaux', 'Plaatsbeschrijving bij intrek vóór de werken', 'Check-in inventory before the works'],
+             ['Établi contradictoirement, photos à l’appui.', 'Tegensprekelijk opgesteld, met foto’s.', 'Drawn up jointly, with photos.']],
+        ]],
+    [54, ['Permis socio-économique, urbanisme et environnement', 'Sociaal-economische vergunning, stedenbouw en milieu', 'Socio-economic permit, planning and environment'], 'D', 'T', -90, 'franchise',
+        ['À vérifier auprès de la commune avant de signer le bail', 'Na te gaan bij de gemeente vóór de ondertekening van de huurovereenkomst', 'To check with the municipality before signing the lease'],
+        ['Avant de signer le bail, vérifier auprès de la commune que le local peut accueillir le point de vente ; ensuite, obtenir les permis requis dans le délai prévu par le bail (6 mois par défaut). Si un permis est refusé ou n’est pas obtenu dans ce délai, le bail prend fin sans indemnité.',
+         'Ga vóór de ondertekening van de huurovereenkomst bij de gemeente na of het pand het verkooppunt kan huisvesten; vraag daarna de vereiste vergunningen aan binnen de termijn van de huurovereenkomst (standaard 6 maanden). Wordt een vergunning geweigerd of niet binnen die termijn verkregen, dan eindigt de huurovereenkomst zonder vergoeding.',
+         'Before signing the lease, check with the municipality that the premises can host the store; then obtain the required permits within the period set in the lease (6 months by default). If a permit is refused or not obtained within that period, the lease ends without compensation.'],
+        [
+            [['Permis socio-économique : requis ou non ?', 'Sociaal-economische vergunning: vereist of niet?', 'Socio-economic permit: required or not?'],
+             ['En règle générale au-delà de 400 m² de surface commerciale nette, ou dans un ensemble commercial. Wallonie : permis d’implantation commerciale · Bruxelles : permis socio-économique · Flandre : omgevingsvergunning voor kleinhandelsactiviteiten.',
+              'In de regel boven 400 m² netto handelsoppervlakte, of in een handelsgeheel. Wallonië: vergunning voor handelsvestiging · Brussel: sociaal-economische vergunning · Vlaanderen: omgevingsvergunning voor kleinhandelsactiviteiten.',
+              'As a rule above 400 m² of net retail floor area, or within a retail complex. Wallonia: retail establishment permit · Brussels: socio-economic permit · Flanders: omgevingsvergunning voor kleinhandelsactiviteiten.']],
+            [['Urbanisme : affectation commerciale du bien', 'Stedenbouw: handelsbestemming van het pand', 'Planning: commercial use of the premises'],
+             ['Permis pour le changement d’affectation, la façade, l’enseigne, l’extraction.', 'Vergunning voor de bestemmingswijziging, de gevel, het uithangbord, de afzuiging.', 'Permit for change of use, shopfront, sign, extraction.']],
+            [['Environnement : déclaration ou permis selon les installations', 'Milieu: melding of vergunning volgens de installaties', 'Environment: declaration or permit depending on the equipment'],
+             ['Fours, froid, extraction.', 'Ovens, koeling, afzuiging.', 'Ovens, refrigeration, extraction.']],
+            [['Réponses de la commune transmises au franchiseur avec le projet de bail', 'Antwoorden van de gemeente samen met het ontwerp van huurovereenkomst aan de franchisegever bezorgd', 'Municipality’s answers sent to the franchisor with the draft lease'], null],
+            [['Demandes de permis déposées', 'Vergunningsaanvragen ingediend', 'Permit applications filed'], null],
+            [['Permis obtenus dans le délai du bail', 'Vergunningen verkregen binnen de termijn van de huurovereenkomst', 'Permits obtained within the lease deadline'],
+             ['Sinon, la clause du bail permet d’y mettre fin sans indemnité.', 'Zo niet, dan laat de clausule in de huurovereenkomst toe ze zonder vergoeding te beëindigen.', 'Otherwise, the lease clause allows it to be ended without compensation.']],
+            [['Copie des permis remise au franchiseur', 'Kopie van de vergunningen aan de franchisegever bezorgd', 'Copy of the permits given to the franchisor'], null],
+        ]],
+];
+const CDN_CADRE_BAIL_PDF = 'Cadre de bail commercial L’Atelier By v4.pdf';
+
+function cdn_bail_2026_10(): void
+{
+    if (setting('cdn_bail_2026_10') !== null) return;
+    $pdo = db();
+    $bilan = ['modele' => [], 'projets' => 0, 'pdf' => false, 'traductions' => 0];
+    try {
+        $pdo->beginTransaction();
+        $min = (int) ($pdo->query('SELECT COALESCE(MIN(position), 0) FROM crm_cdn_modele')->fetchColumn());
+        $cherche = $pdo->prepare('SELECT id FROM crm_cdn_modele WHERE titre = ? LIMIT 1');
+        $ins = $pdo->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,?,?,?,?,?,NULL,?,?,?,?,NULL,NOW(),?)');
+        $nouveaux = [];
+        foreach (CDN_POINTS_BAIL_2026_10 as $i => [$n, $titre, $ligne, $type, $j, $resp, $note, $desc, $sous]) {
+            $cherche->execute([$titre[0]]);
+            if ($cherche->fetchColumn()) { $bilan['modele'][$titre[0]] = 'déjà là'; continue; }
+            $pos = $min - count(CDN_POINTS_BAIL_2026_10) + $i;   // en tête de l'Administration, dans cet ordre
+            $ins->execute([$pos, $n, $ligne, $titre[0], $type, $j, $resp, $note[0], $desc[0],
+                json_encode(array_map(fn ($s) => ['t' => $s[0][0], 'info' => $s[1][0] ?? ''], $sous), JSON_UNESCAPED_UNICODE), 'Cadre de bail v4']);
+            $nouveaux[] = ['id' => (int) $pdo->lastInsertId(), 'pos' => $i];
+            $bilan['modele'][$titre[0]] = 'ajouté';
+        }
+        // Le cadre de bail v4 sur le point du bail du modèle (il se voit sur chaque countdown).
+        $pdf = __DIR__ . '/cadre-bail-v4.pdf';
+        if ($nouveaux && $nouveaux[0]['pos'] === 0 && is_file($pdf) && ($data = (string) file_get_contents($pdf)) !== '' && str_starts_with($data, '%PDF-')) {
+            $pdo->prepare("INSERT INTO crm_cdn_pieces (cible, cible_id, nom, mime, taille, data, created_by) VALUES ('modele', ?, ?, 'application/pdf', ?, ?, 'Cadre de bail v4')")
+                ->execute([$nouveaux[0]['id'], CDN_CADRE_BAIL_PDF, strlen($data), $data]);
+            $bilan['pdf'] = true;
+        }
+        // Les countdowns ouverts reçoivent les points nouveaux, datés d'après leur ouverture.
+        if ($nouveaux) {
+            $modele = $pdo->prepare('SELECT * FROM crm_cdn_modele WHERE id = ?');
+            $insP = $pdo->prepare('INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+            foreach ($pdo->query('SELECT id, ouverture FROM crm_cdn_projets WHERE archive = 0')->fetchAll() as $pr) {
+                $pid = (int) $pr['id'];
+                $q = $pdo->prepare('SELECT COALESCE(MIN(position), 0) FROM crm_cdn_points WHERE projet_id = ?');
+                $q->execute([$pid]);
+                $minP = (int) $q->fetchColumn();
+                foreach ($nouveaux as $nv) {
+                    $modele->execute([$nv['id']]);
+                    $m = $modele->fetch();
+                    [$d] = cdn_dater($pr['ouverture'] ?: null, (int) $m['j_avant'], null, (string) $m['type']);
+                    $insP->execute([$pid, $minP - count(CDN_POINTS_BAIL_2026_10) + $nv['pos'], (int) $m['n'], $m['ligne'], $m['titre'], $m['type'], $d,
+                        (int) $m['j_avant'], null, $m['resp'], $m['note'], $m['description'], $m['sous'], null, $nv['id']]);
+                    // Déjà passé à l'ajout : affiché « en retard » à cocher, mais pas d'e-mail « en retard » à l'équipe.
+                    if ($d && $d < cdn_auj()) $pdo->prepare("INSERT IGNORE INTO crm_cdn_notifs (projet_id, point_id, kind, jour, texte) VALUES (?,?,'retard',?,?)")
+                        ->execute([$pid, (int) $pdo->lastInsertId(), $d, 'Ajouté après coup · ' . mb_substr((string) $m['titre'], 0, 200)]);
+                }
+                cdn_evt($pid, null, 'Cadre de bail v4', 'Points « Bail commercial » et « Permis socio-économique » ajoutés depuis le modèle');
+                $bilan['projets']++;
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        error_log('cdn_bail_2026_10: ' . $e->getMessage());
+        return;   // retenté au passage suivant
+    }
+    // Néerlandais et anglais fournis (jamais par-dessus une traduction existante).
+    if (function_exists('tr_lookup')) {
+        foreach (CDN_POINTS_BAIL_2026_10 as [, $titre, , , , , $note, $desc, $sous]) {
+            $textes = [$titre, $note, $desc];
+            foreach ($sous as $s) { $textes[] = $s[0]; if ($s[1]) $textes[] = $s[1]; }
+            foreach ($textes as [$fr, $nl, $en]) {
+                foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                    if (tr_lookup($pdo, $fr, $l)) continue;
+                    tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (oct. 2026)');
+                    $bilan['traductions']++;
+                }
+            }
+        }
+    }
+    setting_put('cdn_bail_2026_10', date('c'));
+    setting_put('cdn_bail_2026_10_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
 }
 
 function cdn_json(?string $s): array { $d = $s ? json_decode($s, true) : null; return is_array($d) ? $d : []; }

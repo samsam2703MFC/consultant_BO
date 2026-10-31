@@ -2521,22 +2521,30 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * 13 (accusé de réception, dernière feuille : n° du DIP `dip_numero`, aussi à l'art. 28,
  * lieu et mode de remise, envoi DocuSign sous 3 jours) ; deux modèles autonomes (« seul ») :
  * Contrat d'associé (étape Signature) et Avenant.
+ * 12 (client, oct. 2026, « Cadre de bail L'Atelier By — v3 » + « vérifier le
+ * socio-économique ») : l'annexe 10 devient « Cadre de bail commercial et exemple de
+ * bail » — clauses signées par le bailleur (caractère accessoire, substitution et
+ * cession libre, sous-location, préemption, clause suspensive de financement, permis
+ * socio-économique, fin du bail), vérifications avant de signer, rappel DIP → un mois →
+ * contrat avec le bail joint ; variables `bail_*` ; DIP § 4 et contrat art. 23 la citent.
  */
-const DIP_LIB_VERSION = 11;
+const DIP_LIB_VERSION = 12;
 const DIP_ANCIENS = [
-    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
+    'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
-    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6'],
+    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
+    'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
-const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise']];
+const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)']];
 

@@ -677,7 +677,7 @@ return [
 <p>A cette occasion, il a pu ou pourra prendre connaissance de l’ensemble des normes et caractéristiques graphiques du Réseau permettant l’identification visuelle de la Marque, du Point de Vente et de tout site Internet relatif aux Produits, aux Services et/ou à la Marque.</p>
 <p class="dip-intro"><strong><u>4 - Recherche du local en vue de l’exploitation du Point de Vente</u></strong></p>
 <p>Le Franchiseur a indiqué ou indiquera au Candidat les spécificités du local compatibles avec le Savoir-Faire et le maintien de l’image de la Marque, que ce soit en termes de typologie d’emplacement ou de caractéristiques techniques d’emplacement.</p>
-<p>Un exemple de bail commercial et les notions obligatoires du bail commercial en Belgique figurent en <strong>Annexe 10</strong>.</p>
+<p>Le cadre de bail commercial du Réseau (les clauses que le bailleur signe dans le bail et les permis à vérifier avant de s’engager), les notions obligatoires du bail commercial en Belgique et un exemple de bail figurent en <strong>Annexe 10</strong>. Tout bail d’un Point de Vente respecte ce cadre et est validé par le Franchiseur avant sa signature ; il est joint au Contrat lors de la signature de celui-ci. Sans bail conforme, le Contrat n’est pas conclu.</p>
 <p><strong>L’attention du Candidat est attiré sur le fait que cette indication ne saurait être comprise comme impliquant un conseil que le Franchiseur devrait au Candidat au regard du choix du local, pas plus qu’une validation des qualités de celui-ci et notamment du flux de chalands, du taux de captation de ces chalands, de la visibilité du local, de la vitrine ou de l’enseigne, de son adéquation au commerce envisagé ou de chiffres qui pourraient y être réalisés, ce que reconnaît et accepte expressément le Candidat.</strong></p>
 <p><strong>Le Candidat a approuvé le choix du local pour l’implantation du Point de Vente et assume en conséquence seul les risques afférents à son choix, ce qu’il reconnaît et accepte sans réserve.</strong></p>
 <p><strong>Le Candidat déclare s’être renseigné sur les travaux de ville en cours ou envisagés pouvant affecter à terme l’exploitation du Point de Vente.</strong></p>
@@ -697,7 +697,7 @@ return [
 <p><strong>ANNEXE 7</strong> : PROJET DE CONTRAT DE FRANCHISE</p>
 <p><strong>ANNEXE 8</strong> : LISTE DES FRAIS D'AMÉNAGEMENT ET AMEUBLEMENT</p>
 <p><strong>ANNEXE 9</strong> : PROGRAMME DE FORMATION ET COMPÉTENCES À ACQUÉRIR</p>
-<p><strong>ANNEXE 10</strong> : EXEMPLE DE BAIL COMMERCIAL ET NOTIONS OBLIGATOIRES</p>
+<p><strong>ANNEXE 10</strong> : CADRE DE BAIL COMMERCIAL ET EXEMPLE DE BAIL</p>
 <p><strong>ANNEXE 11</strong> : BUDGET INDICATIF SUR CINQ ANS</p>
 <p><strong>ANNEXE 12</strong> : RECHERCHE DE SUBSIDES ET D’AIDES PUBLIQUES</p>
 <p><strong>ANNEXE 13</strong> : ACCUSÉ DE RÉCEPTION DU DIP</p>
@@ -1539,6 +1539,7 @@ DIPHTML,
 <h3>23 DESIGNATION DU POINT DE VENTE</h3>
 <p>Le Point de Vente désigne le local situé à l’adresse suivante : {{ pdv_adresse }}, d’une superficie totale de {{ pdv_surface }} m² et d’une surface de vente de {{ pdv_surface_vente }} m².</p>
 <p>Le Point de Vente sera exploité en vertu d’un bail commercial ou professionnel à signer par le Franchisé, soumis aux dispositions en vigueur sur le Territoire, à moins que celui-ci ne soit propriétaire des locaux concernés.</p>
+<p>Le bail respecte le cadre de bail commercial du Réseau remis au Franchisé avec le DIP (annexe 10 du DIP) : il est validé par le Franchiseur avant sa signature et comporte notamment les clauses, signées par le bailleur, de caractère accessoire au Contrat, de substitution et cession libre au profit du Franchiseur, de sous-location, de droit de préemption sur l’immeuble, de financement et de permis. Il est joint au Contrat lors de la signature de celui-ci.</p>
 <p>Le Franchisé s’engage à remettre une copie de chaque bail au Franchiseur dès la signature de celui-ci, ou le cas échéant le titre de propriété concernant les locaux en question.</p>
 <h3>24 DATE D’OUVERTURE DU POINT DE VENTE – DELAI D’EXECUTION DES TRAVAUX</h3>
 <p>Les Parties conviennent que la date d’ouverture du Point de Vente est celle de la fin du délai d’exécution des travaux définis à l’article 4.3.2 (a) du Contrat, les travaux devant être exécutés dans un délai de quatre (4) mois à compter de la date de signature du Contrat.</p>
@@ -1780,66 +1781,114 @@ DIPHTML,
     [
         'code' => 'dip-annexe-10',
         'n' => 10,
-        'nom' => 'DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires',
-        'desc' => 'Les règles impératives du bail commercial en Belgique et un exemple de bail à adapter.',
-        'vars' => [['key' => 'pdv_adresse', 'label' => 'Point de vente — adresse, art. 23', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pdv_surface', 'label' => 'Point de vente — superficie totale (m²)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]']],
+        'nom' => 'DIP · Annexe 10 — Cadre de bail commercial et exemple de bail',
+        'desc' => 'Le cadre de bail du réseau (clauses signées par le bailleur, permis socio-économique à vérifier, bail joint au contrat), les règles impératives du bail commercial en Belgique et un exemple de bail à adapter.',
+        'vars' => [['key' => 'pdv_adresse', 'label' => 'Point de vente — adresse, art. 23', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pdv_surface', 'label' => 'Point de vente — superficie totale (m²)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'bail_preavis', 'label' => 'Bail — préavis de sortie des deux premières années', 'source' => 'manual', 'required' => false, 'defaultValue' => 'trois (3) mois'], ['key' => 'bail_paliers', 'label' => 'Bail — loyer progressif par paliers sur les…', 'source' => 'manual', 'required' => false, 'defaultValue' => 'trois (3) premières années'], ['key' => 'bail_deduction', 'label' => 'Bail — part des investissements du preneur déduite du loyer', 'source' => 'manual', 'required' => false, 'defaultValue' => '50 % (cinquante pour cent)'], ['key' => 'bail_preemption_delai', 'label' => 'Bail — délai du droit de préemption sur l’immeuble', 'source' => 'manual', 'required' => false, 'defaultValue' => 'soixante (60) jours'], ['key' => 'bail_financement_delai', 'label' => 'Bail — délai d’obtention du crédit (clause suspensive)', 'source' => 'manual', 'required' => false, 'defaultValue' => 'nonante (90) jours'], ['key' => 'bail_permis_delai', 'label' => 'Bail — délai d’obtention des permis', 'source' => 'manual', 'required' => false, 'defaultValue' => 'six (6) mois']],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>ANNEXE 10 : EXEMPLE DE BAIL COMMERCIAL ET NOTIONS OBLIGATOIRES</h1>
-<p>Le Point de Vente sera exploité en vertu d’un bail commercial à signer par le Franchisé (article 23 du Contrat). La présente annexe rappelle les règles impératives du bail commercial en Belgique et propose un exemple de bail. Elle est fournie à titre d’information : le Candidat fait relire son bail par son conseil avant de le signer.</p>
-<h2>1. Notions obligatoires</h2>
+<h1>ANNEXE 10 : CADRE DE BAIL COMMERCIAL ET EXEMPLE DE BAIL</h1>
+<p><strong>Tout bail d’un Point de Vente L’ATELIER BY en Belgique respecte le présent cadre et est validé par le Franchiseur avant sa signature. Sans bail conforme, pas de contrat de franchise.</strong></p>
+<p>Le Point de Vente sera exploité en vertu d’un bail commercial à signer par le Franchisé (article 23 du Contrat). Le Candidat reçoit d’abord le présent DIP : le Contrat ne peut être signé qu’après un délai de réflexion d’un mois, soit trente et un (31) jours, à compter de sa remise (article X.27 du Code de droit économique). Le bail, conforme au présent cadre, est joint au Contrat lors de la signature de celui-ci.</p>
+<p>La présente annexe est fournie à titre d’information : le Candidat fait relire son bail par son conseil avant de le signer.</p>
+<h2>1. Cadre de bail commercial</h2>
+<h3>1.1 Durée et sortie</h3>
+<ul>
+<li>Bail de neuf (9) ans, aux mêmes dates et aux mêmes échéances que le contrat de franchise.</li>
+<li>Renouvellement pour neuf (9) ans, à demander entre le dix-huitième et le quinzième mois avant l’échéance ; le Franchiseur suit ce calendrier.</li>
+<li>Sortie simple les deux premières années : le preneur peut mettre fin au bail à tout moment, moyennant un préavis de {{ bail_preavis }}, sans indemnité.</li>
+<li>Ensuite, sortie légale à l’expiration de chaque triennat. L’indemnité éventuelle est réglée par le contrat de franchise.</li>
+<li>Destination large : boulangerie, pâtisserie, petite restauration, vente à emporter.</li>
+</ul>
+<h3>1.2 Loyer</h3>
+<ul>
+<li>Loyer progressif, par paliers sur les {{ bail_paliers }}.</li>
+<li>Par défaut, {{ bail_deduction }} des investissements du preneur dans l’immeuble sont déduits du loyer, répartis sur les douze (12) premiers mois, dix-huit (18) au plus, sur factures.</li>
+</ul>
+<h3>1.3 Clauses signées par le bailleur dans le bail</h3>
+<p class="dip-intro">Ce sont des conditions sans lesquelles le Franchiseur ne contracte pas. Un engagement du seul Franchisé ne suffit pas : chacune est écrite dans le bail et signée par le bailleur.</p>
+<table><thead><tr><td style="width:46mm"><strong>Clause</strong></td><td><strong>Ce que le bail prévoit</strong></td></tr></thead>
+<tr><td><strong>1. Caractère accessoire</strong></td><td>Le bail est l’accessoire du contrat de franchise L’ATELIER BY : il y est directement lié et lui est subordonné, ce que le bailleur reconnaît. Les lieux servent uniquement à un Point de Vente sous l’Enseigne.</td></tr>
+<tr><td><strong>2. Substitution et cession libre</strong></td><td>À la fin du contrat de franchise, quelle qu’en soit la cause, le Franchiseur ou tout tiers qu’il désigne peut reprendre le bail gratuitement, sans indemnité ni droit d’entrée, pour garantir la continuité de l’exploitation. Le preneur peut céder librement le bail au Franchiseur ou à la société désignée par lui. Le bailleur renonce d’avance à s’y opposer.</td></tr>
+<tr><td><strong>3. Sous-location</strong></td><td>Autorisée d’avance, en tout ou en partie, au Franchiseur, à toute société qu’il désigne ou à un franchisé du Réseau, sans nouvel accord ni majoration de loyer.</td></tr>
+<tr><td><strong>4. Droit de préemption sur l’immeuble</strong></td><td>En cas de vente de l’immeuble à un tiers, le Franchiseur a la priorité d’achat : le bailleur lui notifie le prix et les conditions par lettre recommandée, et le Franchiseur dispose de {{ bail_preemption_delai }} pour acquérir aux mêmes conditions, lui-même ou par une société qu’il désigne.</td></tr>
+<tr><td><strong>5. Clause suspensive de financement</strong></td><td>Le bail est conclu sous la condition de l’obtention, par le preneur, des crédits d’investissement dans les {{ bail_financement_delai }} de sa signature. À défaut, établi par deux refus bancaires écrits, le bail est considéré comme nul, sans indemnité : seuls les loyers dus jusqu’à la rupture sont payés.</td></tr>
+<tr><td><strong>6. Permis socio-économique et aptitude des lieux</strong></td><td>Le bailleur garantit que les lieux peuvent accueillir un commerce alimentaire. Si un permis requis (implantation commerciale, dit permis « socio-économique », urbanisme ou environnement) est refusé ou n’est pas obtenu dans les {{ bail_permis_delai }} de la signature, le bail prend fin sans indemnité.</td></tr>
+<tr><td><strong>7. Fin du bail</strong></td><td>Dépose de l’enseigne et des éléments de marque, sauf reprise du bail par le Franchiseur. Le sort des aménagements et du matériel est réglé par le contrat de franchise.</td></tr>
+</table>
+<h3>1.4 À vérifier avant de signer le bail</h3>
+<p class="dip-intro">Avant de s’engager, le Candidat vérifie auprès de la commune que le local peut accueillir le Point de Vente, et transmet ses réponses au Franchiseur avec le projet de bail :</p>
+<table><thead><tr><td style="width:46mm"><strong>Vérification</strong></td><td><strong>Ce qui est vérifié</strong></td><td style="width:42mm"><strong>Auprès de</strong></td></tr></thead>
+<tr><td><strong>Permis socio-économique</strong> (implantation commerciale)</td><td>Si un permis d’implantation commerciale est requis : en règle générale au-delà de 400 m² de surface commerciale nette, ou dans un ensemble commercial. Wallonie : permis d’implantation commerciale ; Bruxelles : permis socio-économique ; Flandre : omgevingsvergunning voor kleinhandelsactiviteiten.</td><td>La commune (urbanisme ou développement économique)</td></tr>
+<tr><td><strong>Urbanisme</strong></td><td>L’affectation commerciale du bien (permis d’urbanisme, situation de droit) ; si le changement d’affectation, les travaux de façade, l’enseigne et l’extraction exigent un permis.</td><td>La commune (urbanisme)</td></tr>
+<tr><td><strong>Environnement</strong></td><td>La déclaration ou le permis d’environnement qu’exigent les installations (fours, froid, extraction).</td><td>La commune (environnement)</td></tr>
+<tr><td><strong>Commerce alimentaire</strong></td><td>L’aptitude du local : évacuations, ventilation et extraction, sanitaires du personnel, raccordements (électricité, eau, gaz) ; l’enregistrement ou l’autorisation de l’AFSCA.</td><td>Le bailleur, l’architecte, l’AFSCA</td></tr>
+<tr><td><strong>Validation</strong></td><td>Le projet de bail, contrôlé clause par clause au regard du point 1.3, et les réponses de la commune.</td><td>Le Franchiseur, avant la signature du bail</td></tr>
+</table>
+<h2>2. Notions obligatoires du bail commercial</h2>
 <p>En Belgique, le bail commercial est régi par la loi du 30 avril 1951 sur les baux commerciaux, applicable dans les trois Régions sous réserve de leurs modifications. Ses règles principales sont impératives : une clause qui les écarte au détriment du preneur est sans effet.</p>
 <table><thead><tr><td><strong>Notion</strong></td><td><strong>Règle</strong></td><td><strong>Ce que le Candidat vérifie</strong></td></tr></thead>
 <tr><td>Champ d’application</td><td>Bail d’un immeuble affecté principalement, par le preneur, au commerce de détail ou à l’activité d’un artisan directement en contact avec le public.</td><td>La destination « boulangerie-pâtisserie, petite restauration, vente à emporter » est écrite dans le bail.</td></tr>
-<tr><td>Durée</td><td>Neuf ans au moins (article 3), même si le bail prévoit une durée plus courte. Un bail d’un an au plus (bail commercial de courte durée) échappe à ces règles : il ne convient pas à l’exploitation d’un Point de Vente sous l’Enseigne.</td><td>La date de prise de cours, compatible avec l’ouverture prévue (article 24 du Contrat).</td></tr>
+<tr><td>Durée</td><td>Neuf ans au moins (article 3), même si le bail prévoit une durée plus courte. Un bail d’un an au plus (bail commercial de courte durée) échappe à ces règles : il ne convient pas à l’exploitation d’un Point de Vente sous l’Enseigne.</td><td>La date de prise de cours et les échéances, alignées sur celles du Contrat et compatibles avec l’ouverture prévue (article 24 du Contrat).</td></tr>
 <tr><td>Résiliation par le preneur</td><td>À l’expiration de chaque triennat, moyennant un préavis de six mois, par exploit d’huissier ou lettre recommandée.</td><td>Les dates des triennats et le délai de préavis.</td></tr>
 <tr><td>Résiliation par le bailleur</td><td>À l’expiration de chaque triennat, moyennant un préavis d’un an, seulement pour exercer lui-même un commerce dans les lieux (ou le faire exercer par les proches que la loi désigne), et seulement si le bail le prévoit.</td><td>Que cette faculté n’est pas prévue, ou pas élargie.</td></tr>
 <tr><td>Renouvellement</td><td>Le preneur peut obtenir le renouvellement de son bail à trois reprises, pour neuf ans chaque fois (article 13). La demande se fait entre le dix-huitième et le quinzième mois avant l’expiration du bail, par exploit d’huissier ou lettre recommandée, en précisant les conditions proposées ; le silence du bailleur pendant trois mois vaut accord (article 14).</td><td>La fenêtre de la demande, notée dès la signature.</td></tr>
 <tr><td>Révision du loyer</td><td>À l’expiration de chaque triennat, chaque partie peut demander au juge de paix la révision du loyer si la valeur locative normale s’écarte d’au moins 15 % du loyer en vigueur, en raison de circonstances nouvelles (article 6).</td><td>Le loyer de départ au regard des loyers du quartier.</td></tr>
 <tr><td>Indexation</td><td>Une fois par an, à la date anniversaire de l’entrée en vigueur, si le bail la prévoit.</td><td>La formule et l’indice de départ.</td></tr>
-<tr><td>Cession et sous-location</td><td>Le preneur peut céder son bail ou sous-louer avec la cession de son fonds de commerce ; le bailleur ne peut s’y opposer que pour de justes motifs (article 10).</td><td>Que le bail autorise la cession au Franchiseur, ou au repreneur agréé par lui, en fin de Contrat.</td></tr>
+<tr><td>Cession et sous-location</td><td>Le preneur peut céder son bail ou sous-louer avec la cession de son fonds de commerce ; le bailleur ne peut s’y opposer que pour de justes motifs (article 10).</td><td>Que le bail contient les clauses 2 et 3 du cadre (point 1.3) : reprise et cession libre au profit du Franchiseur, sous-location autorisée d’avance.</td></tr>
 <tr><td>Transformations</td><td>Le preneur peut effectuer les transformations utiles à son activité, dans les limites et selon la procédure de la loi (article 7).</td><td>Que les travaux d’aménagement à la Charte Architecturale sont autorisés par écrit.</td></tr>
 <tr><td>État des lieux</td><td>Un état des lieux d’entrée détaillé, établi contradictoirement, fixe l’état du bien et protège le preneur à sa sortie.</td><td>Qu’il est établi avant les travaux, photos à l’appui.</td></tr>
 <tr><td>Enregistrement</td><td>Le bail écrit est enregistré auprès du SPF Finances dans le délai légal.</td><td>La preuve de l’enregistrement, remise au Franchiseur avec la copie du bail (article 23 du Contrat).</td></tr>
 <tr><td>Garantie locative</td><td>Montant et forme libres pour un bail commercial (compte bloqué, garantie bancaire).</td><td>Le montant et les conditions de sa libération.</td></tr>
 <tr><td>Charges, taxes et assurances</td><td>Le précompte immobilier, les charges communes et les assurances sont répartis par le bail.</td><td>La liste complète de ce qui est à charge du preneur.</td></tr>
 </table>
-<h2>2. Exemple de bail commercial</h2>
-<p class="dip-intro">Exemple à adapter : les mentions entre crochets sont à compléter ou à négocier.</p>
+<h2>3. Exemple de bail commercial</h2>
+<p class="dip-intro">Exemple conforme au cadre (point 1) : les mentions entre crochets sont à compléter ou à négocier.</p>
 <p style="text-align:center"><strong>BAIL COMMERCIAL</strong></p>
 <p><strong>Entre :</strong> [nom ou dénomination, adresse ou siège social, n° d’entreprise du bailleur], ci-après « le Bailleur » ;</p>
-<p><strong>Et :</strong> [dénomination, forme, siège social, n° d’entreprise du preneur], représenté par [nom et qualité], ci-après « le Preneur ».</p>
-<p class="dip-l3">Article 1 – Objet</p>
+<p><strong>Et :</strong> [dénomination, forme, siège social, n° d’entreprise du preneur], représenté par [nom et qualité], ci-après « le Preneur » ;</p>
+<p><strong>En présence de :</strong> la srl ASIMA, franchiseur du réseau « L’ATELIER BY », ci-après « le Franchiseur », qui intervient pour accepter le bénéfice des articles 3, 11, 12 et 16.</p>
+<p class="dip-l3">Article 1 : Objet</p>
 <p>Le Bailleur donne à bail au Preneur, qui accepte, le bien situé {{ pdv_adresse }}, d’une superficie d’environ {{ pdv_surface }} m², comprenant [description : surface de vente, laboratoire, réserve, sanitaires, cave], tel qu’il est décrit dans l’état des lieux d’entrée.</p>
-<p class="dip-l3">Article 2 – Destination</p>
-<p>Le bien est destiné à l’exploitation d’un commerce de boulangerie-pâtisserie, de petite restauration et de vente à emporter, sous l’enseigne « L’ATELIER BY », dans le cadre d’un contrat de franchise. Le Preneur peut y exercer toute activité connexe.</p>
-<p class="dip-l3">Article 3 – Durée</p>
-<p>Le bail est consenti pour neuf années consécutives prenant cours le [date]. Le Preneur peut y mettre fin à l’expiration de chaque triennat, moyennant un préavis de six mois, par exploit d’huissier ou lettre recommandée. [Clause facultative, à négocier : le Bailleur peut y mettre fin à l’expiration de chaque triennat, moyennant un préavis d’un an, pour exercer lui-même un commerce dans les lieux.]</p>
-<p class="dip-l3">Article 4 – Renouvellement</p>
-<p>Le Preneur bénéficie du droit au renouvellement prévu par la loi sur les baux commerciaux.</p>
-<p class="dip-l3">Article 5 – Loyer</p>
-<p>Le loyer mensuel est de [montant] €, hors charges [hors TVA / TVA comprise], payable par anticipation le [premier] jour de chaque mois sur le compte [IBAN] du Bailleur. [Franchise de loyer de [nombre] mois pendant les travaux d’aménagement.]</p>
-<p class="dip-l3">Article 6 – Indexation</p>
+<p class="dip-l3">Article 2 : Destination</p>
+<p>Le bien est destiné à l’exploitation d’un commerce de boulangerie, de pâtisserie, de petite restauration et de vente à emporter, sous l’enseigne « L’ATELIER BY ». Les lieux servent uniquement à un point de vente sous cette enseigne ; le Preneur peut y exercer toute activité connexe.</p>
+<p class="dip-l3">Article 3 : Caractère accessoire</p>
+<p>Le présent bail est conclu en considération du contrat de franchise « L’ATELIER BY » signé par le Preneur avec le Franchiseur. Il en est l’accessoire : il y est directement lié et lui est subordonné, ce que le Bailleur reconnaît.</p>
+<p class="dip-l3">Article 4 : Durée et sortie</p>
+<p>Le bail est consenti pour neuf années consécutives prenant cours le [date], aux mêmes dates et aux mêmes échéances que le contrat de franchise. Pendant les deux premières années, le Preneur peut y mettre fin à tout moment, moyennant un préavis de {{ bail_preavis }}, sans indemnité. Ensuite, il peut y mettre fin à l’expiration de chaque triennat, moyennant un préavis de six mois, par exploit d’huissier ou lettre recommandée.</p>
+<p class="dip-l3">Article 5 : Renouvellement</p>
+<p>Le Preneur bénéficie du droit au renouvellement prévu par la loi sur les baux commerciaux : trois renouvellements de neuf ans, à demander entre le dix-huitième et le quinzième mois avant l’expiration du bail. Le Preneur en informe le Franchiseur, qui suit ce calendrier.</p>
+<p class="dip-l3">Article 6 : Loyer</p>
+<p>Le loyer progresse par paliers sur les {{ bail_paliers }} : [montant] € par mois la première année, [montant] € la deuxième année, [montant] € la troisième année, puis [montant] € par mois, hors charges [hors TVA / TVA comprise], payable par anticipation le [premier] jour de chaque mois sur le compte [IBAN] du Bailleur.</p>
+<p>{{ bail_deduction }} des investissements réalisés par le Preneur dans l’immeuble sont déduits du loyer, sur présentation des factures, répartis sur les douze (12) premiers mois du bail, dix-huit (18) au plus.</p>
+<p class="dip-l3">Article 7 : Indexation</p>
 <p>Le loyer est indexé une fois par an, à la date anniversaire de la prise de cours du bail, selon la formule : loyer de base × nouvel indice ÷ indice de départ (indice santé du mois qui précède la signature du bail).</p>
-<p class="dip-l3">Article 7 – Charges, taxes et assurances</p>
+<p class="dip-l3">Article 8 : Charges, taxes et assurances</p>
 <p>Sont à charge du Preneur : [consommations privatives, quote-part des charges communes, taxes liées à l’exploitation]. Le précompte immobilier est à charge du [Bailleur / Preneur]. Chaque partie assure ses biens ; le Preneur assure sa responsabilité locative [avec abandon de recours réciproque].</p>
-<p class="dip-l3">Article 8 – Travaux et aménagements</p>
-<p>Le Bailleur autorise dès à présent les travaux d’aménagement conformes à la charte architecturale de l’enseigne « L’ATELIER BY », sur plans remis préalablement. En fin de bail, les aménagements [restent acquis au Bailleur sans indemnité / sont retirés par le Preneur], au choix convenu entre les parties.</p>
-<p class="dip-l3">Article 9 – Garantie</p>
+<p class="dip-l3">Article 9 : Travaux et aménagements</p>
+<p>Le Bailleur autorise dès à présent les travaux d’aménagement conformes à la charte architecturale de l’enseigne « L’ATELIER BY », sur plans remis préalablement.</p>
+<p class="dip-l3">Article 10 : Garantie</p>
 <p>Le Preneur constitue une garantie égale à [nombre] mois de loyer, sous la forme [d’un compte bloqué à son nom / d’une garantie bancaire].</p>
-<p class="dip-l3">Article 10 – Cession et sous-location</p>
-<p>Le Preneur peut céder son bail ou sous-louer tout ou partie du bien avec la cession de son fonds de commerce, conformément à la loi. Le Bailleur accepte dès à présent la cession du bail au franchiseur de l’enseigne « L’ATELIER BY », ou au franchisé désigné par lui, en cas de fin du contrat de franchise.</p>
-<p class="dip-l3">Article 11 – Enseigne</p>
+<p class="dip-l3">Article 11 : Substitution, cession et sous-location</p>
+<p>À la fin du contrat de franchise, quelle qu’en soit la cause, le Franchiseur ou tout tiers qu’il désigne peut reprendre le présent bail, à titre gratuit, sans indemnité ni droit d’entrée, aux mêmes conditions, pour garantir la continuité de l’exploitation. Le Preneur peut céder librement le bail au Franchiseur ou à la société désignée par lui, et sous-louer tout ou partie du bien au Franchiseur, à toute société qu’il désigne ou à un franchisé du réseau « L’ATELIER BY », sans nouvel accord ni majoration de loyer. Le Bailleur y consent dès à présent et renonce à s’y opposer. Pour le surplus, la cession et la sous-location suivent la loi sur les baux commerciaux.</p>
+<p class="dip-l3">Article 12 : Droit de préemption</p>
+<p>En cas de vente de l’immeuble à un tiers, le Bailleur notifie au Franchiseur, par lettre recommandée, le prix et les conditions de la vente envisagée. Le Franchiseur dispose de {{ bail_preemption_delai }} à compter de la réception pour acquérir l’immeuble aux mêmes conditions, lui-même ou par une société qu’il désigne. Sans réponse dans ce délai, le Bailleur est libre de vendre au tiers, aux conditions notifiées.</p>
+<p class="dip-l3">Article 13 : Clause suspensive de financement</p>
+<p>Le présent bail est conclu sous la condition de l’obtention, par le Preneur, des crédits d’investissement nécessaires à l’aménagement et à l’exploitation du bien, dans les {{ bail_financement_delai }} de sa signature. Si ces crédits ne sont pas obtenus dans ce délai, ce qu’établissent deux refus bancaires écrits, le bail est considéré comme nul, sans indemnité de part et d’autre ; seuls les loyers dus jusqu’à la rupture sont payés.</p>
+<p class="dip-l3">Article 14 : Permis et aptitude des lieux</p>
+<p>Le Bailleur garantit que le bien peut accueillir un commerce alimentaire et prête son concours aux demandes de permis. Le Preneur sollicite sans délai les permis requis pour son exploitation : implantation commerciale (permis dit « socio-économique »), urbanisme, environnement. Si l’un d’eux est refusé ou n’est pas obtenu dans les {{ bail_permis_delai }} de la signature du bail, le bail prend fin sans indemnité de part et d’autre.</p>
+<p class="dip-l3">Article 15 : Enseigne</p>
 <p>Le Preneur peut apposer l’enseigne et la signalétique de la franchise en façade, dans le respect des règles d’urbanisme.</p>
-<p class="dip-l3">Article 12 – État des lieux</p>
-<p>Un état des lieux d’entrée détaillé est établi contradictoirement avant l’entrée dans les lieux, à frais partagés.</p>
-<p class="dip-l3">Article 13 – Enregistrement</p>
-<p>Le bail est enregistré dans le délai légal, à l’initiative et aux frais du [Preneur / Bailleur].</p>
-<p class="dip-l3">Article 14 – Droit applicable</p>
+<p class="dip-l3">Article 16 : Fin du bail</p>
+<p>À la fin du bail, le Preneur dépose l’enseigne et les éléments de marque « L’ATELIER BY », sauf reprise du bail par le Franchiseur. Le sort des aménagements et du matériel est réglé par le contrat de franchise ; à défaut, ils [restent acquis au Bailleur sans indemnité / sont retirés par le Preneur].</p>
+<p class="dip-l3">Article 17 : État des lieux</p>
+<p>Un état des lieux d’entrée détaillé est établi contradictoirement avant l’entrée dans les lieux et avant les travaux, photos à l’appui, à frais partagés.</p>
+<p class="dip-l3">Article 18 : Enregistrement</p>
+<p>Le bail est enregistré dans le délai légal, à l’initiative et aux frais du [Preneur / Bailleur]. Une copie du bail enregistré est remise au Franchiseur.</p>
+<p class="dip-l3">Article 19 : Droit applicable</p>
 <p>Le bail est soumis au droit belge et à la loi sur les baux commerciaux. Le juge de paix du lieu du bien est compétent.</p>
-<p>Fait à ………………………, le ……………, en [trois] exemplaires originaux, dont un pour l’enregistrement.</p>
-<table><thead><tr><td><strong>Le Bailleur</strong></td><td><strong>Le Preneur</strong></td></tr></thead><tr><td><br><br><br></td><td><br><br><br></td></tr></table>
+<p>Fait à ………………………, le ……………, en [quatre] exemplaires originaux, dont un pour l’enregistrement et un pour le Franchiseur.</p>
+<table><thead><tr><td style="width:33%"><strong>Le Bailleur</strong></td><td style="width:33%"><strong>Le Preneur</strong></td><td><strong>Le Franchiseur</strong><br>pour acceptation des articles 3, 11, 12 et 16</td></tr></thead><tr><td><br><br><br></td><td><br><br><br></td><td><br><br><br></td></tr></table>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -1943,7 +1992,7 @@ DIPHTML,
 <tr><td style="width:8mm">☐</td><td>Annexe 7</td><td>Projet de contrat de franchise</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 8</td><td>Liste des frais d’aménagement et ameublement</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 9</td><td>Programme de formation et compétences à acquérir</td></tr>
-<tr><td style="width:8mm">☐</td><td>Annexe 10</td><td>Exemple de bail commercial et notions obligatoires</td></tr>
+<tr><td style="width:8mm">☐</td><td>Annexe 10</td><td>Cadre de bail commercial et exemple de bail</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 11</td><td>Budget indicatif sur cinq ans</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 12</td><td>Recherche de subsides et d’aides publiques</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 13</td><td>Le présent accusé de réception</td></tr>
