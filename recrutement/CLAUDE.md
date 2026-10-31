@@ -623,14 +623,22 @@
 - **Étude de faisabilité = le Scouting du BO consultant, RECOPIÉ** (vue
   `scouting`, `VueScouting.tsx`, chargé à la demande) : le code du BO tel quel —
   écran `web/src/scouting/scouting.js` + `scouting-tpl.js` + `scouting-bo.css`
-  (une instance par session, la carte gardée d'un affichage à l'autre),
+  + `scouting-plan-i18n.js` (une instance par session, la carte gardée d'un
+  affichage à l'autre),
   serveur `api/lib/scouting/{osm,google_api,dossier,pdf,routes}.php` (routes
-  `/scouting/*` du BO, sous l'API du CRM). **Ne pas les éditer à la main** :
-  `tools/scouting-recopie.py <consultant_bo>` les réécrit depuis le BO
-  (adaptations : API du CRM, Leaflet du CRM sur `window.L`, grille de
-  population `public/geo/population_grid_2021.json`, neutres froids et graisses
-  du style A, `setting()` → `sc_reglage()`). Les adaptations écrites à la main
-  vivent dans **`lib/scouting/socle.php`** (classe `Db` sur la connexion du CRM,
+  `/scouting/*` du BO, sous l'API du CRM). **Le BO a retiré l'écran le
+  31/10/2026** : ces fichiers sont désormais la SEULE version, on les modifie
+  ici. La copie suit la version EN PRODUCTION du BO (sa branche livrée,
+  `claude/deploiement-application-serveur-lmz1bm`), pas sa branche `main`, qui
+  était en retard : dossier d'implantation et plan d'expansion en français OU
+  en néerlandais (sélecteur FR | NL `.sc-seg`, `scouting-plan-i18n.js`,
+  `scoutingPlanLib` dans `dossier.php`, pied de PDF `genereLib`). L'ancien script de
+  recopie (`tools/scouting-recopie.py`) est retiré — il relisait des sources du
+  BO qui n'existent plus, et le relancer contre un BO ancien écraserait le
+  CRM. Adaptations faites à la copie : API du CRM, Leaflet du CRM sur
+  `window.L`, grille de population `public/geo/population_grid_2021.json`,
+  neutres froids et graisses du style A, `setting()` → `sc_reglage()`. Les
+  adaptations écrites à la main vivent dans **`lib/scouting/socle.php`** (classe `Db` sur la connexion du CRM,
   `sc_reglage` = `ceo_app_setting` JSON, `journalAdd` → audit du CRM,
   `magasinConnu`, `sc_schema` qui crée les tables si la base ne les a pas,
   routeur `scouting_route`) et `scouting.css` (jetons `--color-*`/`--font-*`
@@ -638,9 +646,26 @@
   · **Mêmes données que le BO** : tables `ceo_scouting_*` (tuiles OSM des 9
   secteurs, concurrents et leurs notes, zones retenues, études locales,
   populations StatBel) et réglages `scoutingParams` / `scoutingReferences` /
-  `scoutingReseau` / `scoutingMagasins` de `ceo_app_setting` — base commune :
-  ce qu'on fait dans l'un se voit dans l'autre tant que le BO existe ; le CRM
-  crée les tables s'il est seul.
+  `scoutingReseau` / `scoutingMagasins` de `ceo_app_setting` — base commune
+  avec le BO, qui ne garde que deux lectures pour ses écrans Développement
+  commercial et Prospection (`GET /scouting/reseau` — les positions pointées
+  ICI —, `GET /scouting/demarchage`) ; le CRM crée les tables s'il est seul.
+  · **Relecture OpenStreetMap** (le cache `ceo_scouting_tile` : 9 secteurs de
+  commerces 0–8, zoning d'activité 100–108) : venue du BO avec l'écran (son
+  cron `/etc/cron.d/cockpit-scouting`, retiré). Workflow **« Scouting —
+  relecture OpenStreetMap »** (`.github/workflows/scouting-relecture.yml`) :
+  chaque dimanche 2 h 15 UTC, et à la main (Run workflow : tout / commerces /
+  zoning, forcer, secteurs). Il envoie `tools/scouting-relecture.php` par SSH
+  sur stdin (rien n'est déposé) ; le script charge le CRM déployé
+  (`/var/www/crm/public/api` : `db.php` + `lib/scouting/socle.php`), ne relit
+  que les secteurs absents ou vieux de plus de six jours (`FRAICHEUR_S`) sauf
+  `--force`, commerces puis zoning, verrou MySQL `GET_LOCK('crm_scouting_relecture')`
+  — une à trois minutes par secteur ; code de sortie ≠ 0 au moindre échec (ou
+  base injoignable : `db()` sort par un `exit` muet). L'écran, lui, ne relit
+  qu'un secteur absent ou sur « Recharger les données ».
+  · **Grille de population** : `tools/scouting-grille.py` (venu du BO) la
+  reconstruit depuis le recensement Eurostat/GISCO — étapes dans son en-tête ;
+  à rejouer seulement pour une nouvelle édition du recensement.
   · **CA réel des magasins** (`/scouting/reseau`, le calage) : le Cockpit
   (`/stores`, `/stores/perf`, `nl_cockpit_get` — l'API des newsletters), douze
   derniers mois clos ; position pointée sur la carte, sinon la fiche Google de
