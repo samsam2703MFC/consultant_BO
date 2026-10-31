@@ -2536,8 +2536,13 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * Contrat), facultatif à l'étape « Signature » ; variables `pacte_*`, l'associé, la
  * société du franchisé et `pret_actions_franchiseur` reprises des clés existantes ;
  * `pacte_pret` (oui / non) garde ou retire ce qui parle de la convention de prêt.
+ * 15 (réponses du client, 31 oct. 2026) : l'Actionnaire Franchiseur est ASIMA (siège,
+ * BCE et représentant en conditions du réseau `franchiseur_*`) ; le Prêteur est partie
+ * (4) quand une convention de prêt accompagne le pacte (signature, paraphe) ; compte
+ * de tiers de l'avocat au lieu du compte CARPA ; les clauses « à confirmer » par
+ * l'avocat (6.2.4, prêt considéré comme remboursé, paiement sous 45 jours) en rouge.
  */
-const DIP_LIB_VERSION = 14;
+const DIP_LIB_VERSION = 15;
 const DIP_ANCIENS = [
     'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
@@ -2551,6 +2556,7 @@ const DIP_ANCIENS = [
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
     'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06'],
+    'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];

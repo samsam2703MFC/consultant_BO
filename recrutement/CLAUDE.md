@@ -2461,16 +2461,22 @@
   la société du Word (dénomination, siège, BCE) dans le modèle. Carte et
   « 🖨 Imprimer en PDF » dans Registre légal → DIP et contrat (badge « Prêt »
   des générés).
-- **Version 14 : « Pacte d'actionnaires »** (client, 31 oct. 2026 : son Word
-  « Pacte » rédigé par l'avocat, l'annexe 4 de la convention de prêt) : modèle
-  AUTONOME `pacte-actionnaires` (type Contrat, `'seul'`, facultatif à l'étape
-  « Signature », comme la convention). Parties : (1) l'Actionnaire Franchiseur
-  (`pacte_franchiseur_texte`, zone de texte : forme, dénomination, siège, BCE,
-  représentant ; `pacte_franchiseur_nom` = son nom court), (2) l'Actionnaire
-  Franchisé (`associe`, `adresse_domicile`), en présence de (3) la Société (les
-  clés `franchise_*` du contrat, `franchise_representant` compris) ;
-  `date_contrat`, `pacte_date` (aujourd'hui). Actionnariat : `pacte_actions_franchise`
-  et `pret_actions_franchiseur` (la MÊME clé que la convention), parts
+- **Versions 14 et 15 : « Pacte d'actionnaires »** (client, 31 oct. 2026 : son
+  Word « Pacte » rédigé par l'avocat, l'annexe 4 de la convention de prêt ; puis
+  ses réponses aux notes de l'avocat) : modèle AUTONOME `pacte-actionnaires`
+  (type Contrat, `'seul'`, facultatif à l'étape « Signature », comme la
+  convention). Parties : (1) **ASIMA**, l'Actionnaire Franchiseur (client :
+  « Asima » — c'est aussi le franchiseur du contrat, la note de l'avocat sur la
+  licence de marque tombe), siège, BCE et représentant en conditions du réseau
+  (`franchiseur_siege`, `franchiseur_bce`, `franchiseur_representant` = « Monsieur
+  Sam Verheyden » ; groupe « Le franchiseur (ASIMA) ») ; (2) l'Actionnaire
+  Franchisé (`associe`, `adresse_domicile`) ; en présence de (3) la Société (les
+  clés `franchise_*` du contrat, `franchise_representant` compris) et, quand une
+  convention de prêt l'accompagne, de (4) **le Prêteur** (`preteur_texte`, la clé
+  de la convention ; client : « oui » à la question de l'avocat) — il signe et
+  paraphe (quatre cases), « Les Parties sub (1) à (4) ». `date_contrat`,
+  `pacte_date` (aujourd'hui). Actionnariat : `pacte_actions_franchise` et
+  `pret_actions_franchiseur` (la MÊME clé que la convention), parts
   `pacte_part_franchise` / `pacte_part_franchiseur` (95 % / 5 %). Groupe
   « Pacte d'actionnaires » des Conditions du contrat (réseau, adaptable par
   lieu) : les deux parts, `pacte_seuil_impaye` (10.000,00 euros, art. 4.1 et
@@ -2478,25 +2484,30 @@
   6.3.1 : note de l'avocat « adopter la meilleure formule »), `pacte_duree`
   (« neuf (9) » : l'avocat recommande la durée du contrat de franchise).
   `pacte_pret` (oui / non, liste à la génération) garde ou retire tout ce qui
-  parle de la convention de prêt : cas (g) de l'art. 6.1.1, paiement par
-  transfert de la créance du prêt (6.3.1), annexe 3. Annexe 2 « Acte
-  d'adhésion » reproduite (nouvelle page ; date du pacte et Société remplies,
-  le reste en pointillés). Corrigé par rapport au Word (forme seulement) :
-  renvoi cassé « Erreur ! Source du renvoi introuvable » → Annexe 2 ;
-  « Offrant » défini à l'art. 7.2.1 (pas 7.1.1) ; la Notification de Cession
-  est faite par l'Actionnaire Cédant (7.3.1, pas « l'Actionnaire Offrant ») ;
-  « à la Centrale » → « à l'Actionnaire Franchiseur » (6.3.1) ; titres
-  renumérotés I à V (deux « TITRE III ») ; « Action d'adhésion » → « Acte » ;
-  annexe de la convention = 3 (le Word disait 2 sur sa page) ; « de de »,
-  accents, accords ; « (15) jours ouvrés » → « quinze (15) » ; parties
-  numérotées (1) à (3) (le texte les cite « sub (1) à (3) »). Sans tiret long.
-  Gardé tel quel et signalé au client : compte « CARPA » et « Caisse des
-  Dépôts » (6.2.2 e, termes français), notes de l'avocat sur la société
-  franchiseur titulaire de la marque (licence) et sur le prêteur partie au
-  pacte. Aucune donnée du Word (sociétés, personnes, BCE) dans le modèle.
+  parle du prêt : le Prêteur partie (4), cas (g) de l'art. 6.1.1, paiement par
+  transfert de la créance du prêt (6.3.1), annexe 3. **En ROUGE
+  (`color:#B42318`) les clauses que l'avocat doit confirmer** (client : « à
+  confirmer, mettre en rouge ») : 6.2.4 (créance transférée = remboursée), la
+  phrase ajoutée d'après sa note « si le Prêteur n'est pas l'Actionnaire
+  Franchiseur, le prêt est considéré comme remboursé à due concurrence », et le
+  paiement du prix sous 45 jours (6.3.1). Une fois confirmées : retirer le
+  rouge (Paramètres → Documents, ou nouvelle version de la lib). Compte
+  « CARPA » (français) → « compte de tiers (compte qualité) de l'avocat »
+  (client : « oui »). Annexe 2 « Acte d'adhésion » reproduite (nouvelle page ;
+  date du pacte et Société remplies, le reste en pointillés). Corrigé par
+  rapport au Word (forme seulement) : renvoi cassé « Erreur ! Source du renvoi
+  introuvable » → Annexe 2 ; « Offrant » défini à l'art. 7.2.1 (pas 7.1.1) ;
+  la Notification de Cession est faite par l'Actionnaire Cédant (7.3.1, pas
+  « l'Actionnaire Offrant ») ; « à la Centrale » → « à l'Actionnaire
+  Franchiseur » (6.3.1) ; titres renumérotés I à V (deux « TITRE III ») ;
+  « Action d'adhésion » → « Acte » ; annexe de la convention = 3 (le Word disait
+  2 sur sa page) ; « de de », accents, accords ; « (15) jours ouvrés » →
+  « quinze (15) » ; parties numérotées. Liste des annexes, puis « Fait à » et
+  signatures, chacun d'un seul tenant (`break-inside: avoid`). Sans tiret long.
+  Aucune donnée du Word (sociétés, personnes, BCE) dans le modèle.
   `defsConditions` (`ConditionsContrat.tsx`) lit aussi `convention-pret` et
   `pacte-actionnaires` : le groupe « Convention de prêt » restait caché.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (14) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (15) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
