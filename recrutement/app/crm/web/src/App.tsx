@@ -52,7 +52,7 @@ import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
 import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
 import VueContrats from './VueContrats'
-import VueMarque from './VueMarque'
+import VueMarque, { type OngletRegistre } from './VueMarque'
 import type { CibleScouting } from './VueScouting'
 // le Scouting (6 000 lignes recopiées du BO) ne se charge qu'à l'ouverture de l'écran
 const VueScouting = lazy(() => import('./VueScouting'))
@@ -2392,6 +2392,7 @@ export default function App() {
   /** L'agence affichée (l'adresse la suit). */
   const [agenceSel, setAgenceSel] = useState<number | null>(null)
   const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>(() => (routeSection('contrats') || 'suivi') as 'suivi' | 'conditions')
+  const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || 'docs') as OngletRegistre)
   /** Documents de la marque expirés ou à renouveler (pastille du menu Légal). */
   const [legalRenouveler, setLegalRenouveler] = useState(0)
 
@@ -2402,6 +2403,7 @@ export default function App() {
     if (v === 'parcours') { if (portee === 'nouveaux') page = 'nouveaux'; else section = portee }
     if (v === 'locations' || v === 'emplacements') section = v
     if (v === 'contrats') section = contratsOnglet
+    if (v === 'marque') section = registreOnglet
     if (v === 'leads') section = leadsOnglet
     if (v === 'newsletters') section = nlOnglet
     if (v === 'settings') { section = settingsTab; if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a }
@@ -2428,7 +2430,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, s.openCand, s.candidates])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, s.openCand, s.candidates, registreOnglet])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2453,6 +2455,7 @@ export default function App() {
     if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
     if (v === 'settings') { setSettingsTab((r.section || 'etapes') as SettingsTab); setReglagesAncre({ tab: r.section || 'etapes', a: r.id }) }
     if (v === 'contrats') setContratsOnglet((r.section || 'suivi') as 'suivi' | 'conditions')
+    if (v === 'marque') setRegistreOnglet((r.section || 'docs') as OngletRegistre)
     if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
     if (v === 'newsletters') setNlOnglet((r.section || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
     if (v === 'lieux') setLieuSel(r.id || null)
@@ -3468,7 +3471,10 @@ export default function App() {
             <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
               onglet={contratsOnglet} onOnglet={setContratsOnglet} />
           )}
-          {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} />}
+          {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
+            templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
+            onOuvrir={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `« ${nom} » n’est plus dans les fiches.`) }}
+            onReglages={() => allerReglages('documents')} onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }} />}
           {s.view === 'fichiers' && (
             <Fichiers
               opportunities={s.opportunities} oppName={oppName}

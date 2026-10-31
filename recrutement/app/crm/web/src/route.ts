@@ -26,6 +26,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   candidats: { vivants: '', atraiter: 'a-traiter', dormants: 'dormants', tous: 'tous', arretes: 'arretes' },
   emplacements: { emplacements: '', locations: 'carte' },
   contrats: { suivi: '', conditions: 'conditions' },
+  'registre-legal': { docs: '', modeles: 'dip-et-contrat' },
   leads: { journal: '', tri: 'reponses-et-tri' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
   parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', consultants: 'consultants' },

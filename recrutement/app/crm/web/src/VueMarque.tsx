@@ -10,9 +10,10 @@
  * contrat de franchise (pièce jointe du modèle, « Annexe N — <document> »).
  */
 import { useEffect, useRef, useState } from 'react'
+import ModelesLegaux from './ModelesLegaux'
 import {
   lireLegalDocs, creerLegalDoc, majLegalDoc, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc,
-  type LegalDoc, type LegalDocs, type LegalCategorie, type LegalEtat,
+  type LegalDoc, type LegalDocs, type LegalCategorie, type LegalEtat, type DocTemplate,
 } from './api'
 
 const MUT = '#86868B'
@@ -35,7 +36,18 @@ const bouton: React.CSSProperties = { border: '0.5px solid transparent', backgro
 const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
 type Filtre = 'tous' | 'renouveler' | 'a_deposer' | 'ok'
 
-export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void }) {
+export type OngletRegistre = 'docs' | 'modeles'
+export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], layout, onOuvrir, onReglages, onConditions }: {
+  onCompte?: (n: number) => void
+  /** « Documents de la marque » · « DIP et contrat » (#/registre-legal/dip-et-contrat). */
+  onglet?: OngletRegistre
+  onOnglet?: (o: OngletRegistre) => void
+  templates?: DocTemplate[]
+  layout?: string
+  onOuvrir?: (nom: string) => void
+  onReglages?: () => void
+  onConditions?: () => void
+}) {
   const [d, setD] = useState<LegalDocs | null>(null)
   const [erreur, setErreur] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('tous')
@@ -98,11 +110,21 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
       <input ref={fichier} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" style={{ display: 'none' }}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void deposer(f) }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }} title="Les documents de la marque à tenir à jour : marque, société, finances, assurances, RGPD — avec leur expiration">Registre légal</h1>
-        <span style={{ fontSize: 13, color: MUT }}>{docs.length}</span>
-        <button type="button" onClick={() => setEdit({ categorie: 'autre', rappelJours: 30 })}
-          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Document</button>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>
+        {onglet === 'docs' && <span style={{ fontSize: 13, color: MUT }}>{docs.length}</span>}
+        {onglet === 'docs' && <button type="button" onClick={() => setEdit({ categorie: 'autre', rappelJours: 30 })}
+          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Document</button>}
       </div>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+        {([['docs', 'Documents de la marque'], ['modeles', 'DIP et contrat']] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => onOnglet?.(k)} aria-pressed={onglet === k}
+            style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#F2F2F7', color: onglet === k ? '#fff' : '#1D1D1F', borderRadius: 9, padding: '7px 14px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+        ))}
+      </div>
+      {onglet === 'modeles' ? (
+        <ModelesLegaux templates={templates} docsRegistre={docs} layout={layout}
+          onOuvrir={(n) => onOuvrir?.(n)} onReglages={() => onReglages?.()} onConditions={() => onConditions?.()} />
+      ) : <>
       {flash && <div style={{ fontSize: 12.5, fontWeight: 500, marginBottom: 10, color: flash.ok ? '#1A6629' : '#9B2C2C' }}>{flash.ok ? '✓ ' : '⚠ '}{flash.t}</div>}
       {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Le registre n'a pas pu être lu ({erreur}).</div>}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -199,6 +221,7 @@ export default function VueMarque({ onCompte }: { onCompte?: (n: number) => void
           )
         })}
       </div>
+      </>}
     </div>
   )
 }

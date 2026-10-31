@@ -740,6 +740,22 @@
   fichier (empreinte du contenu). Attendu posé UNE fois : « Modèle de
   pratique comptable » = annexe 5 du contrat (l'article qui la cite ;
   drapeau `legal_contrat_2026_10`).
+  · **Onglet « DIP et contrat »** (client, oct. 2026 : « dans le registre légal
+  je dois avoir le DIP et le contrat de franchise, avec les variables et ce qui
+  a été fait précédemment » ; `ModelesLegaux.tsx`, `#/registre-legal/dip-et-contrat`,
+  état `registreOnglet`) — une LECTURE, rien ne s'y saisit : les deux modèles
+  (`dip`, `dip-annexe-7` : mise à jour, étapes, nombre de variables, d'annexes,
+  de générés ; « 👁 Aperçu » = le texte avec les valeurs du réseau et les
+  défauts posés, conditions appliquées, données du candidat SURLIGNÉES ;
+  « ✎ Modifier le texte » → Paramètres → Documents ; « Conditions du
+  contrat → ») ; annexes du DIP (contenu : texte · 📎 N pièces · ⚠ fichier à
+  déposer · étude de marché ; document du registre qui l'alimente) ; annexes
+  du contrat (registre + zone de chalandise) ; TOUTES les variables en colonnes
+  fixes (clé · libellé · DIP · Contrat · source Condition / Fiche / À la
+  génération · valeur du réseau, sinon défaut, sinon « à saisir ») ; « Déjà
+  générés » = chaque DIP / contrat de `crm_documents` (candidat → sa fiche,
+  étape, statut, date, auteur). Données déjà chargées : `listTemplates`,
+  `lireDocTermes`, `listDocuments`.
   · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
   /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
   `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
