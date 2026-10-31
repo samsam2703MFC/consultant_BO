@@ -872,6 +872,61 @@
   `GET /legal/suivi` ; audit `legal_doc`. `PUT /legal/docs/{id}`
   `{contratAnnexe: n | null}` pose / retire l'annexe du contrat.
 
+## Chaîne des contrats (Registre légal → DIP et contrat, 31 oct. 2026)
+
+- Client : « une liste drag and drop avec les conditions et déclencheurs pour la
+  suite des contrats, et en toggle un tableau avec les données communes et pour
+  chaque contrat » ; maquette validée (« ok code la maquette »). L'onglet « DIP et
+  contrat » (`ModelesLegaux.tsx`) a deux présentations (bascule, `localStorage`
+  `atelierby.crm.registreVue`) — les cartes de modèles ont disparu, leurs gestes
+  (👁 Aperçu, 🖨 PDF, ✎ Modifier le texte) sont dans le détail de chaque maillon :
+  · **⇅ Chaîne des contrats** : la liste ORDONNÉE des modèles de contrat (glisser
+  par la poignée ⋮⋮, souris ou doigt — copie flottante, emplacement en pointillés ;
+  flèches ↑ ↓ au clavier), colonnes FIXES : n° · contrat · **déclencheur** 250 (une
+  étape « Étape n · … » · « Avec « X » » = dans le même geste qu'un autre maillon ·
+  « À la demande, après la signature ») · **condition** 200 (`CONDS_CHAINE` : toujours,
+  si prêt de la marque `pacte_pret`, si contrat d'associé `associe_contrat`, si société
+  constituée / en formation `franchise_statut`, si deuxième personne, si le contrat
+  est signé) · **obligatoire** 96 (interrupteur) · « Pour ce dossier » 118 · ›. Entre
+  deux maillons, ce qui les relie (le délai de l'étape en bordeaux : « 31 jours de
+  blocage depuis « Remise du DIP » »). « ⚠ ordre » : un maillon placé avant celui
+  avec lequel il se génère, ou dont l'étape vient avant celle d'un maillon précédent.
+  Barre **Dossier** : « Dossier simulé » (interrupteurs) ou un vrai candidat arrivé au
+  DIP (ses valeurs retenues, `lireDocValeurs`, et ses documents : « ✓ jj/mm ») — les
+  maillons dont la condition n'est pas remplie s'éteignent (« Pas pour ce dossier »).
+  « ＋ Ajouter un modèle à la chaîne » (modèle actif qui a un code, pas une annexe —
+  sauf le contrat), « ✕ Retirer de la chaîne » dans le détail. Rien n'est écrit avant
+  **« Enregistrer la chaîne »** (« Annuler »). Dessous : annexes du DIP, annexes du
+  contrat, déjà générés (comme avant).
+  · **▦ Données** : une ligne par variable des modèles de la chaîne (le DIP avec ses
+  annexes qui ne sont pas des maillons), une colonne FIXE de 74 px par maillon (● =
+  utilisée ; un clic sur l'en-tête = seulement ses données), « N » ; source
+  (`sourceDe` : Fiche · Conditions · Emplacement · Cockpit · Assistant · remise /
+  contrat · À la génération · Date du jour) ; valeur = celle du dossier choisi (retenue,
+  fiche), sinon réseau / défaut. Puces Toutes · Communes (≥ 2 contrats, trait bordeaux)
+  · Propres à un contrat, recherche, groupes (`GROUPES_DONNEES`).
+- **Serveur** : `lib/chaine.php`, réglage `contrats_chaine` (JSON `[{code, dec:
+  etape|avec|demande, avec?, cond, oblig}]`), `GET /contrats/chaine` (`chaine`,
+  `enregistree`, `defaut` = l'ancien comportement en dur : DIP · contrat · associé
+  avec le contrat si associé · convention avec le contrat si prêt · pacte avec la
+  convention si prêt · avenant à la demande si signé), `PUT /contrats/chaine`
+  (`chaine_nettoyer` : codes connus et uniques, `avec` vers un autre maillon, boucles
+  rompues ; une étape inconnue = 422 `etape` + le code, RIEN n'est écrit ; audit
+  `contrats_chaine`). **L'étape d'un maillon n'est pas stockée** : c'est le lien du
+  modèle à l'étape (`crm_doc_template_stages`) — `etape` n'est envoyé qu'au PUT, qui
+  relie chaque modèle à l'étape de son déclencheur (la sienne, ou celle du maillon
+  racine pour un « avec »), retire ses autres liens SAUF ceux de son modèle principal
+  (l'annexe 7 part avec le DIP), garde le déclencheur manuel / automatique, reporte
+  « obligatoire » ; « à la demande » ne touche à rien. Un renommage d'étape ne laisse
+  donc rien de périmé.
+- **Assistant franchisé** : l'étape « Contrat », sa frise et son sous-titre lisent la
+  chaîne (`chaine.ts` : `geste`, `racine`, `condRemplie`, `dossierDe`,
+  `CHAINE_DEFAUT` tant qu'elle n'est pas lue) — générés avec le contrat = les maillons
+  « avec » le contrat (transitivement) dont la condition est remplie, dans l'ordre de la
+  chaîne (`avec` de la fenêtre Générer) ; l'étape est faite quand les OBLIGATOIRES sont
+  générés ; un maillon relié à une autre étape s'affiche « à l'étape « … » » (il se
+  génère depuis la fiche) ; frise : « si prêt », « si associé »… (`siCond`).
+
 ## Écrans (après la simplification d'octobre 2026)
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux

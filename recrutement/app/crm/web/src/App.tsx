@@ -3564,7 +3564,8 @@ export default function App() {
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
             templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
             onOuvrir={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `« ${nom} » n’est plus dans les fiches.`) }}
-            onReglages={() => allerReglages('documents')} onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }} />}
+            onReglages={() => allerReglages('documents')} onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
+            stages={s.stages} candidates={s.candidates} onModeles={() => { void listTemplates().then(setTemplates) }} />}
           {s.view === 'fichiers' && (
             <Fichiers
               opportunities={s.opportunities} oppName={oppName}

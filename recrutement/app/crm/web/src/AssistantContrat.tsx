@@ -24,9 +24,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  creerCountdown, deposerPieceLegale, envoyerAccesApp, lireBoutiquesReseau, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, listDocuments, majCountdown, nouveauPinApp, retenirDocValeurs, telechargerPdf,
+  creerCountdown, deposerPieceLegale, envoyerAccesApp, lireBoutiquesReseau, lireChaine, type MaillonChaine, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, listDocuments, majCountdown, nouveauPinApp, retenirDocValeurs, telechargerPdf,
   type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocItem, type DocTemplate, type DocTermes, type LegalSuivi, type PieceLegaleCle,
 } from './api'
+import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
@@ -148,7 +149,6 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Prêt de la marque et contrat d'associé : retenus pour le candidat.
   const pret = (vals.pacte_pret ?? '').trim().toLowerCase() === 'oui'
   const associeOui = (vals.associe_contrat ?? 'oui').trim().toLowerCase() !== 'non'
-  const docsPret = !pret || (!!docs.pret && !!docs.pacte)
   const dsDip = ds.filter((x) => /\bdip\b|pr[ée]contractuel/i.test(x.doc))
   const dsContrat = ds.filter((x) => /contrat/i.test(x.doc) && !/associ/i.test(x.doc))
   const dernier = <T,>(l: T[]) => l[l.length - 1]
@@ -158,6 +158,28 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const [docsCand, setDocsCand] = useState<DocItem[]>([])
   useEffect(() => { setDocsCand([]); if (c) void listDocuments({ prospect: c.name }).then(setDocsCand) }, [c?.name, suivi])   // eslint-disable-line react-hooks/exhaustive-deps
   const dossierDip = dossiersDe(docsCand, templates).find((d) => d.tpl?.code === 'dip') ?? null
+  // La chaîne des contrats (Registre légal) : ce qui se génère avec le contrat, à quelle condition.
+  const [chaine, setChaine] = useState<MaillonChaine[] | null>(null)
+  useEffect(() => { void lireChaine().then((d) => setChaine(d?.chaine ?? null)) }, [])
+  const ch = chaine ?? CHAINE_DEFAUT
+  const dossier = dossierDe(vals, estSigne)
+  /** Date de génération d'un maillon pour ce candidat (le suivi légal pour les connus, sinon ses documents). */
+  const dateDocCode = (code: string): string | undefined => {
+    if (code === 'dip-annexe-7') return docs.contrat
+    if (code === 'contrat-associe') return docs.associe
+    if (code === 'convention-pret') return docs.pret
+    if (code === 'pacte-actionnaires') return docs.pacte
+    const t = templates.find((x) => x.code === code)
+    return t ? docsCand.filter((d) => d.templateId === t.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.createdAt : undefined
+  }
+  // Générés AVEC le contrat (dans l'ordre de la chaîne) ; ceux dont la condition est remplie partent avec lui.
+  const avecContrat = geste(ch, 'dip-annexe-7').filter((m) => m.code !== 'dip-annexe-7')
+  const avecApplic = avecContrat.filter((m) => condRemplie(m.cond, dossier))
+  // Les autres maillons de ce dossier, à une autre étape (convention de prêt déplacée au bail…).
+  const autresEtapes = ch.filter((m) => m.code !== 'dip' && m.code !== 'dip-annexe-7' && !avecContrat.some((x) => x.code === m.code)
+    && racine(ch, m.code)?.dec === 'etape' && condRemplie(m.cond, dossier))
+    .map((m) => ({ m, etape: etapeDuModele(templates.find((t) => t.code === racine(ch, m.code)?.code), templates) }))
+  const docsChaine = avecApplic.filter((m) => m.oblig).every((m) => !!dateDocCode(m.code) || (m.code === 'contrat-associe' && estSigne))
   const [depot, setDepot] = useState<{ cle: PieceLegaleCle | 'pdf'; msg?: string } | null>(null)
   const deposer = async (cle: PieceLegaleCle, f: File | undefined) => {
     if (!c || !f) return
@@ -192,7 +214,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     )
   }
 
-  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && (!associeOui || !!docs.associe) && docsPret, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye]
+  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && docsChaine, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye]
   // Une étape dépassée (DIP → signature) est faite, même sans trace dans le CRM (dossier d'avant).
   for (let n = 0; n < 4; n++) if (!faits[n] && faits.slice(n + 1, 5).some(Boolean)) faits[n] = true
   const premierAFaire = Math.max(0, faits.findIndex((f) => !f))
@@ -362,7 +384,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       case 0: return docs.dip ? `Généré le ${jm(deIso(docs.dip))}${nbAnnexes ? ` · ${nbAnnexes} annexes` : ''}` : 'à générer'
       case 1: return remise ? `Remis le ${jm(remise)} · DocuSign ${dsDip.length ? '✓' : 'à déposer'}` : 'date de remise à enregistrer'
       case 2: return !fin ? 'part de la remise' : delaiPasse ? `Écoulé le ${jm(fin)}` : `J-${ecart(auj, fin)} · le ${jm(fin)}`
-      case 3: return docs.contrat ? `Généré le ${jm(deIso(docs.contrat))}` : `Contrat${associeOui ? ' + associé' : ''}${pret ? ' + prêt' : ''}`
+      case 3: return docs.contrat ? `Généré le ${jm(deIso(docs.contrat))}` : ['Contrat', ...avecApplic.map((m) => nomCourt(m.code).toLowerCase())].join(' + ')
       case 4: return estSigne ? (signeLe ? `Signé le ${jm(signeLe)}` : 'Signé') : dsContrat.length ? `DocuSign le ${jm(deIso(dernier(dsContrat).le))}` : 'DocuSign, puis signé'
       default: return !cdn ? 'à créer à la signature' : cdn.ouverture ? `Ouverture le ${court(deIso(cdn.ouverture))}` : 'date d’ouverture à poser'
     }
@@ -422,10 +444,13 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     etape(3, dCtr, docs.contrat ? `généré le ${jm(dCtr)}` : cur === 3 ? 'à générer maintenant' : 'après les 31 jours')
     docStd(3, dCtr, 'Contrat de franchise', ctrFait)
     docStd(3, dCtr, 'Déclaration d’apport (annexe)', ctrFait)
-    if (associeOui) docStd(3, deIso(docs.associe), 'Contrat d’associé', !!docs.associe || estSigne)
-    else doc(3, null, 'Contrat d’associé', 's', 'si associé')
-    if (pret) { docStd(3, deIso(docs.pret), 'Convention de prêt', !!docs.pret); docStd(3, deIso(docs.pacte), 'Pacte d’actionnaires', !!docs.pacte) }
-    else { doc(3, null, 'Convention de prêt', 's', 'si prêt'); doc(3, null, 'Pacte d’actionnaires', 's', 'si prêt') }
+    // les documents générés avec le contrat, dans l'ordre de la chaîne (Registre légal)
+    for (const m of avecContrat) {
+      const t = templates.find((x) => x.code === m.code)
+      if (!condRemplie(m.cond, dossier)) { doc(3, null, nomMaillon(m.code, t), 's', siCond[m.cond] || 'si besoin'); continue }
+      const d = dateDocCode(m.code)
+      docStd(3, deIso(d), nomMaillon(m.code, t), !!d || (m.code === 'contrat-associe' && estSigne))
+    }
     // 5. Signature (+ avenants)
     const dDsC = dsContrat.length ? deIso(dernier(dsContrat).le) : null
     etape(4, signeLe, estSigne ? (signeLe ? `signé le ${jm(signeLe)}` : 'signé') : fin && !delaiPasse ? `au plus tôt le ${jm(fin)}` : 'à faire signer')
@@ -479,7 +504,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       avecMois.push(l)
     }
     return avecMois
-  }, [c, docs, ds, remise, fin, delaiPasse, estSigne, signeLe, associeOui, pret, cdn, proj, cur, nbAnnexes])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [c, docs, ds, remise, fin, delaiPasse, estSigne, signeLe, associeOui, pret, cdn, proj, cur, nbAnnexes, chaine, vals, docsCand])   // eslint-disable-line react-hooks/exhaustive-deps
   // Et ensuite : les trois prochains documents après l'étape en cours.
   const ensuite = frise.filter((l): l is Extract<LigneFrise, { t: 'doc' }> => l.t === 'doc' && l.n > cur && l.ton !== 'f' && l.ton !== 's').slice(0, 3)
   const ligneFrise = (l: LigneFrise, k: number, avant: boolean, montrerDate = true) => {
@@ -718,10 +743,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             </>)}
 
             {c && vue === 3 && (() => {
-              const liste: [string, string | undefined, boolean][] = [['Contrat de franchise', docs.contrat, true]]
-              if (associeOui) liste.push(['Contrat d’associé', docs.associe, !!contratAssocie])
-              if (pret) liste.push(['Convention de prêt avec garantie', docs.pret, !!convention], ['Pacte d’actionnaires', docs.pacte, !!pacte])
-              const avec = [...(associeOui ? ['contrat-associe'] : []), ...(pret ? ['convention-pret', 'pacte-actionnaires'] : [])]
+              // la chaîne des contrats : ce qui part avec le contrat pour CE dossier, dans son ordre
+              const liste: [string, string | undefined, boolean][] = [['Contrat de franchise', docs.contrat, true],
+                ...avecApplic.map((m): [string, string | undefined, boolean] => { const t = templates.find((x) => x.code === m.code && x.active !== false); return [nomMaillon(m.code, t), dateDocCode(m.code), !!t] })]
+              const avec = avecApplic.map((m) => m.code)
               return (<>
                 {tete(3, 'Contrat de franchise', delaiPasse
                   ? <div style={{ fontSize: 13, color: VERT, fontWeight: 500 }}>✓ {DELAI_DIP_JOURS} jours écoulés depuis le DIP ({jm(fin)})</div>
@@ -774,8 +799,18 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                       <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: 600, color: !existe ? ACCENT : d ? VERT : AMBRE }}>{!existe ? '⚠ modèle absent' : d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
                     </div>
                   ))}
+                  {autresEtapes.map(({ m, etape }) => {
+                    const d = dateDocCode(m.code)
+                    return (
+                      <div key={m.code} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderTop: `1px solid ${LIGNE}`, fontSize: 13, color: SEC }}
+                        title="Chaîne des contrats (Registre légal) : il se génère à cette étape, depuis la fiche">
+                        <span style={{ flex: '1 1 auto', minWidth: 0 }}>{nomMaillon(m.code, templates.find((x) => x.code === m.code))}</span>
+                        <span style={{ width: 200, flex: '0 0 auto', textAlign: 'right', fontWeight: 600, color: d ? VERT : MUT }}>{d ? `✓ ${dateGen(d)}` : `à l’étape « ${etape} »`}</span>
+                      </div>
+                    )
+                  })}
                 </div>
-                <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip-annexe-7', 'contrat-associe', 'convention-pret', 'pacte-actionnaires']} titre="Générés" maj={suivi} />
+                <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip-annexe-7', ...avecContrat.map((m) => m.code), ...autresEtapes.map((x) => x.m.code)]} titre="Générés" maj={suivi} />
                 {pied(<button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
                   title={delaiPasse ? 'La fenêtre Générer reprend les données saisies ici ; les autres variables (fiduciaire, apport…) s’y complètent' : `Le délai de ${DELAI_DIP_JOURS} jours n’est pas écoulé`}
                   onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig, avec, ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>

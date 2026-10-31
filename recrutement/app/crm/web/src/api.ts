@@ -2046,6 +2046,30 @@ export async function lireDocTermes(): Promise<DocTermes | null> {
     return d && typeof d === 'object' ? { reseau: d.reseau ?? {}, lieux: d.lieux ?? {} } : null
   } catch { return null }
 }
+/** Chaîne des contrats (Registre légal) : l'ordre des modèles de contrat, leur
+ *  déclencheur (`etape` : l'étape où le modèle est relié · `avec` : dans le même geste
+ *  qu'un autre maillon · `demande` : à la demande, après la signature), leur condition
+ *  et s'ils sont obligatoires. `etape` n'est envoyé qu'à l'enregistrement (le serveur
+ *  relie alors le modèle à cette étape). */
+export type CondChaine = 'toujours' | 'pret' | 'associe' | 'constituee' | 'formation' | 'deux' | 'signe'
+export type MaillonChaine = { code: string; dec: 'etape' | 'avec' | 'demande'; avec?: string; cond: CondChaine; oblig: boolean; etape?: string }
+export type ChaineContrats = { chaine: MaillonChaine[]; enregistree: boolean; defaut: MaillonChaine[] }
+export async function lireChaine(): Promise<ChaineContrats | null> {
+  try {
+    const r = await apiFetch('/contrats/chaine')
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && Array.isArray(d.chaine) ? { chaine: d.chaine, enregistree: !!d.enregistree, defaut: Array.isArray(d.defaut) ? d.defaut : [] } : null
+  } catch { return null }
+}
+export async function ecrireChaine(chaine: MaillonChaine[]): Promise<{ ok: true; d: ChaineContrats } | { ok: false; error: string; code?: string }> {
+  try {
+    const r = await apiFetch('/contrats/chaine', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chaine }) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { ok: true, d: { chaine: d.chaine, enregistree: true, defaut: d.defaut ?? [] } }
+    return { ok: false, error: d?.error ?? `HTTP ${r.status}`, code: d?.code }
+  } catch { return { ok: false, error: 'reseau' } }
+}
 /** portee = 'reseau' ou 'opp:<id>' ; une valeur vide revient au réseau (ou au défaut du modèle). */
 export async function ecrireDocTermes(portee: string, valeurs: Record<string, string>): Promise<DocTermes | null> {
   try {

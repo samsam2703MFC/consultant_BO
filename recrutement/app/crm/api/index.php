@@ -23,6 +23,7 @@ require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
 require_once __DIR__ . '/lib/newsletters.php';
 require_once __DIR__ . '/lib/docpdf.php';
+require_once __DIR__ . '/lib/chaine.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -14484,6 +14485,18 @@ try {
     /* --- TF Buddy : référentiel de formation (annexe 9 du DIP) --- */
     if ($method === 'GET' && $path === '/tfbuddy') {
         out(tfb_referentiel(!empty($_GET['force'])));
+    }
+
+    /* --- Chaîne des contrats (Registre légal) : ordre, déclencheurs, conditions --- */
+    if ($method === 'GET' && $path === '/contrats/chaine') {
+        out(chaine_lire());
+    }
+    if ($method === 'PUT' && $path === '/contrats/chaine') {
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b) || !is_array($b['chaine'] ?? null)) out(['error' => 'bad_body'], 422);
+        $r = chaine_ecrire($b['chaine'], crm_current_user() ?? []);
+        if (!$r['ok']) out($r, $r['error'] === 'base' ? 500 : 422);
+        out(['ok' => true] + chaine_lire());
     }
 
     /* --- Conditions du contrat : réseau, et adaptées par emplacement --- */

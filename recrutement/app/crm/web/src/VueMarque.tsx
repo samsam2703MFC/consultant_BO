@@ -11,6 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import ModelesLegaux from './ModelesLegaux'
+import type { Candidate, Stage } from './data'
 import {
   lireLegalDocs, creerLegalDoc, majLegalDoc, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc,
   type LegalDoc, type LegalDocs, type LegalCategorie, type LegalEtat, type DocTemplate,
@@ -37,7 +38,9 @@ const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); ret
 type Filtre = 'tous' | 'renouveler' | 'a_deposer' | 'ok'
 
 export type OngletRegistre = 'docs' | 'modeles'
-export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], layout, onOuvrir, onReglages, onConditions }: {
+export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], layout, onOuvrir, onReglages, onConditions, stages, candidates, onModeles }: {
+  /** Chaîne des contrats : étapes (déclencheurs), candidats (dossier simulé), relire les modèles après enregistrement. */
+  stages?: Stage[]; candidates?: Candidate[]; onModeles?: () => void
   onCompte?: (n: number) => void
   /** « Documents de la marque » · « DIP et contrat » (#/registre-legal/dip-et-contrat). */
   onglet?: OngletRegistre
@@ -123,7 +126,8 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
       </div>
       {onglet === 'modeles' ? (
         <ModelesLegaux templates={templates} docsRegistre={docs} layout={layout}
-          onOuvrir={(n) => onOuvrir?.(n)} onReglages={() => onReglages?.()} onConditions={() => onConditions?.()} />
+          onOuvrir={(n) => onOuvrir?.(n)} onReglages={() => onReglages?.()} onConditions={() => onConditions?.()}
+          stages={stages} candidates={candidates} onModeles={onModeles} />
       ) : <>
       {flash && <div style={{ fontSize: 12.5, fontWeight: 500, marginBottom: 10, color: flash.ok ? '#1A6629' : '#9B2C2C' }}>{flash.ok ? '✓ ' : '⚠ '}{flash.t}</div>}
       {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Le registre n'a pas pu être lu ({erreur}).</div>}
