@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { deposerFichierProjet, listFichiersProjet, majFichierProjet, urlFichierProjet, type FichierProjet, type VueProjet } from './api'
-import { PRES_MAX_PAR_VUE, VUES_PHOTO, type VuePhoto } from './presentation'
+import { PRES_MAX_PAR_VUE, premierePagePdf, VUES_PHOTO, type VuePhoto } from './presentation'
 import RecadrerPhoto from './RecadrerPhoto'
 
 const ACCENT = '#8D1D2C'
@@ -32,12 +32,25 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
 
   // Une photo choisie passe d'abord par le recadrage (format, puis 1600 px au plus) ; plusieurs : une à une.
   const [aRecadrer, setARecadrer] = useState<{ vue: VuePhoto; files: File[]; i: number } | null>(null)
+  // Un plan livré en PDF : sa première page devient une image, puis passe au recadrage comme une photo.
+  const preparer = async (fl: FileList | null, vue: VuePhoto) => {
+    if (!fl?.length) return
+    setErreur('')
+    const files: File[] = []
+    for (const f of Array.from(fl)) {
+      if (!/pdf$/i.test(f.type) && !/\.pdf$/i.test(f.name)) { files.push(f); continue }
+      setOccupe(vue)
+      try { files.push(await premierePagePdf(f)) } catch { setErreur(`« ${f.name} » : PDF illisible (protégé par mot de passe ?).`) }
+      setOccupe('')
+    }
+    if (files.length) setARecadrer({ vue, files, i: 0 })
+  }
   const deposer = async (files: FileList | File[] | null, vue: VueProjet) => {
     if (!files?.length) return
     setErreur('')
     for (const f of Array.from(files)) {
       setOccupe(vue)
-      const r = await deposerFichierProjet(oppId, f, vue === 'preplan' ? 'plans' : 'photos', undefined, vue)
+      const r = await deposerFichierProjet(oppId, f, vue === 'preplan' || vue === 'plan' ? 'plans' : 'photos', undefined, vue)
       if (!r.ok) { setErreur(`« ${f.name} » non déposé : ${r.error ?? 'erreur'}`); break }
       if (r.fichiers) setFichiers(r.fichiers.map((x) => x))
     }
@@ -62,7 +75,7 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
       {VUES_PHOTO.map(({ v, l }) => {
         const ps = fichiers.filter((f) => f.vue === v && estImage(f)).sort((a, b) => a.at.localeCompare(b.at))
         return <LigneVue key={v} oppId={oppId} vue={v} libelle={l} photos={ps} libres={photosLibres} occupe={occupe === v}
-          onDeposer={(fl) => { if (fl?.length) setARecadrer({ vue: v, files: Array.from(fl), i: 0 }) }} onRetirer={(ref) => void poserVue(ref, '')} onChoisir={(ref) => void poserVue(ref, v)} />
+          onDeposer={(fl) => void preparer(fl, v)} onRetirer={(ref) => void poserVue(ref, '')} onChoisir={(ref) => void poserVue(ref, v)} />
       })}
 
       <span style={{ fontSize: '12px', color: SEC, fontWeight: 600, marginTop: 6 }}
@@ -85,7 +98,7 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
       {erreur && <div style={{ fontSize: '12px', color: '#9B2C2C' }}>⚠ {erreur}</div>}
       {aRecadrer && (
         <RecadrerPhoto key={`${aRecadrer.vue}-${aRecadrer.i}`} fichier={aRecadrer.files[aRecadrer.i]} titre={VUES_PHOTO.find((x) => x.v === aRecadrer.vue)?.l ?? ''}
-          format={aRecadrer.vue === 'situation' ? '4:3' : '3:2'} position={aRecadrer.files.length > 1 ? `Photo ${aRecadrer.i + 1} sur ${aRecadrer.files.length}` : undefined}
+          format={aRecadrer.vue === 'plan' ? 'libre' : aRecadrer.vue === 'situation' ? '4:3' : '3:2'} coteMax={aRecadrer.vue === 'plan' ? 2000 : 1600} position={aRecadrer.files.length > 1 ? `Photo ${aRecadrer.i + 1} sur ${aRecadrer.files.length}` : undefined}
           onAnnuler={() => setARecadrer(null)}
           onValider={(f) => {
             const { vue, files, i } = aRecadrer
@@ -123,7 +136,7 @@ function LigneVue({ oppId, vue, libelle, photos, libres, occupe, onDeposer, onRe
             {libres.map((f) => <option key={f.ref} value={f.ref}>{f.nom}</option>)}
           </select>
         )}
-        <Depot accept="image/jpeg,image/png,image/webp" multiple occupe={occupe} onFichiers={onDeposer} libelle="＋ Ajouter" desactive={plein} titre={plein ? `${PRES_MAX_PAR_VUE} photos au plus par vue dans le DIP` : undefined} />
+        <Depot accept={vue === 'plan' ? 'image/jpeg,image/png,image/webp,.pdf,application/pdf' : 'image/jpeg,image/png,image/webp'} multiple occupe={occupe} onFichiers={onDeposer} libelle="＋ Ajouter" desactive={plein} titre={plein ? `${PRES_MAX_PAR_VUE} photos au plus par vue dans le DIP` : undefined} />
       </span>
     </div>
   )

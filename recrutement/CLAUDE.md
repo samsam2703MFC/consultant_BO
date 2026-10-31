@@ -2806,6 +2806,13 @@
   la rend (`vue`), le dépôt (`vue` au dernier morceau) et `PUT /projets/{opp}/fichiers`
   la posent, la suppression la retire. L'assistant de création ne l'a pas : la fiche
   doit exister (« Éditer » ensuite).
+- **Plan d'implantation** (client : « et plan d'implantation aussi ») : quatrième vue
+  de la page (`plan`), pleine largeur, un plan par ligne (190 mm de haut au plus, 115 à
+  deux), lu à 1600 px dans le DIP (les photos : 1000). Rangé dans 📁 Fichiers → Plans
+  d'implantation (« Après signature » pour l'ENVOI depuis Fichiers — dans le DIP, c'est
+  le client qui l'a demandé). Un plan en PDF : sa première page devient une image
+  (`premierePagePdf`, pdf.js, 2400 px) puis passe au recadrage, « Format d'origine »
+  d'office (rien n'est coupé), sortie 2000 px.
 - **Pré-plan d'architecte** (client : « rajouter le pré-plan d'architecte dans les
   documents liés à l'emplacement ») : même bloc — « ＋ Déposer le pré-plan » (PDF,
   image, DWG/DXF) → 📁 Fichiers → **Plans d'implantation** (vue `preplan`, visibilité

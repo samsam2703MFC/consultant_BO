@@ -15,14 +15,16 @@
  */
 import { urlFichierProjet, type FichierProjet } from './api'
 
-export type VuePhoto = 'exterieur' | 'situation' | 'interieur'
+export type VuePhoto = 'exterieur' | 'situation' | 'interieur' | 'plan'
 export const VUES_PHOTO: { v: VuePhoto; l: string }[] = [
   { v: 'exterieur', l: 'Visualisation extérieure' },
   { v: 'situation', l: 'Situation' },
   { v: 'interieur', l: 'Visualisation intérieure' },
+  // client : « et plan d'implantation aussi » — rangé dans Plans d'implantation, imprimé pleine largeur
+  { v: 'plan', l: 'Plan d’implantation' },
 ]
 export const PRES_MAX_PAR_VUE = 2
-export const PRES_MAX = 6
+export const PRES_MAX = 8
 export type PhotoPres = { vue: VuePhoto; src: string; w: number; h: number; legende: string }
 export const MARQUE_PRESENTATION = /<section data-presentation="magasin"[^>]*>[\s\S]*?<\/section>/g
 
@@ -47,26 +49,26 @@ export function photosDePresentation(fichiers: FichierProjet[]): { vue: VuePhoto
   return out.slice(0, PRES_MAX)
 }
 
-/** Une photo du projet, réduite (1000 px au plus, JPEG) en data: — null si illisible. */
-async function reduire(opp: number, f: FichierProjet): Promise<{ src: string; w: number; h: number } | null> {
+/** Une photo du projet, réduite (1000 px au plus — 1600 pour un plan, qui doit rester lisible — JPEG) en data: ; null si illisible. */
+async function reduire(opp: number, f: FichierProjet, cote = 1000): Promise<{ src: string; w: number; h: number } | null> {
   try {
     const r = await fetch(urlFichierProjet(opp, f.ref), { credentials: 'include' })
     if (!r.ok) return null
     const bmp = await createImageBitmap(await r.blob())
-    const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height))
+    const k = Math.min(1, cote / Math.max(bmp.width, bmp.height))
     const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k)
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h
     const ctx = cv.getContext('2d'); if (!ctx) return null
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
     ctx.drawImage(bmp, 0, 0, w, h)
     bmp.close?.()
-    return { src: cv.toDataURL('image/jpeg', 0.72), w, h }
+    return { src: cv.toDataURL('image/jpeg', cote > 1000 ? 0.8 : 0.72), w, h }
   } catch { return null }
 }
 
 export async function chargerPhotosPresentation(opp: number, fichiers: FichierProjet[]): Promise<PhotoPres[]> {
   const choix = photosDePresentation(fichiers)
-  const lues = await Promise.all(choix.map(async ({ vue, f }) => { const x = await reduire(opp, f); return x ? { vue, ...x, legende: legendeDe(f.nom) } : null }))
+  const lues = await Promise.all(choix.map(async ({ vue, f }) => { const x = await reduire(opp, f, vue === 'plan' ? 1600 : 1000); return x ? { vue, ...x, legende: legendeDe(f.nom) } : null }))
   return lues.filter((x): x is PhotoPres => !!x)
 }
 
@@ -82,6 +84,26 @@ const largeur = (p: { w: number; h: number }, case_mm: number, hmax: number) => 
  * des « — » et des cadres vides, pour valider la mise en page. Ni information ni
  * photo : la page est retirée.
  */
+/** Un PDF (plan d'architecte…) → l'image de sa première page (2400 px), à recadrer ensuite. */
+export async function premierePagePdf(f: File): Promise<File> {
+  const pdfjs = await import('pdfjs-dist')
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise
+  try {
+    const page = await doc.getPage(1)
+    const base = page.getViewport({ scale: 1 })
+    const vp = page.getViewport({ scale: 2400 / Math.max(base.width, base.height) })
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height)
+    const ctx = cv.getContext('2d', { alpha: false })
+    if (!ctx) throw new Error('canvas')
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height)
+    await page.render({ canvasContext: ctx, viewport: vp }).promise
+    const blob = await new Promise<Blob | null>((ok) => cv.toBlob(ok, 'image/jpeg', 0.92))
+    if (!blob) throw new Error('image')
+    return new File([blob], f.name.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' })
+  } finally { void doc.destroy() }
+}
+
 export const INFOS_APERCU: [string, string][] = [['Adresse', '—'], ['Localité', '—'], ['Statut de l’emplacement', '—'], ['Surface', '—'],
   ['CA cible à maturité (5e année)', '—'], ['Investissement estimé', '—'], ['Ouverture visée', '—'], ['Zone de chalandise', '—']]
 export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu', infos: [string, string][] = []): string {
@@ -102,7 +124,10 @@ export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu'
     const ps = parVue(v)
     if (photos === 'apercu') return `<div style="page-break-inside:avoid;break-inside:avoid;margin:0 0 14px">${titre(l)}${cadre(l)}</div>`
     if (!ps.length) return ''
-    const rangee = ps.length === 1
+    // un plan : pleine largeur, un par ligne, plus haut (il doit se lire)
+    const rangee = v === 'plan'
+      ? ps.map((p) => `<tr><td style="padding:0 0 6px;text-align:center">${cellule(p, 165, ps.length > 1 ? 115 : 190)}</td></tr>`).join('')
+      : ps.length === 1
       ? `<tr><td style="padding:0 0 6px;text-align:center">${cellule(ps[0], 165, 105)}</td></tr>`
       : `<tr>${ps.map((p) => `<td style="width:50%;vertical-align:top;padding:0 3mm 6px;text-align:center">${cellule(p, 80, 80)}</td>`).join('')}</tr>`
     return `<div style="page-break-inside:avoid;break-inside:avoid;margin:0 0 14px">${titre(l)}<table style="width:100%;border-collapse:collapse;table-layout:fixed">${rangee}</table></div>`

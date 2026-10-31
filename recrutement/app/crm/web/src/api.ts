@@ -2628,7 +2628,7 @@ export type FichierProjet = {
   /** Sa vue (`crm_proj_vues`) : photo de la présentation du point de vente (DIP) ou pré-plan d'architecte ; '' = aucune. */
   vue?: VueProjet | ''
 }
-export type VueProjet = 'exterieur' | 'situation' | 'interieur' | 'preplan'
+export type VueProjet = 'exterieur' | 'situation' | 'interieur' | 'plan' | 'preplan'
 export type ComptesProjets = {
   comptes: Record<string, { total: number; parDossier: Record<DossierProjet, number>; dernierBp: string }>
   /** L'étape « Signature » du parcours (index), qui ouvre les plans aux candidats ; null = aucune. */

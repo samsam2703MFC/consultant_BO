@@ -14,17 +14,19 @@ import { createPortal } from 'react-dom'
 const ACCENT = '#8D1D2C'
 const MUT = '#86868B'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-export type FormatPhoto = '3:2' | '4:3' | '1:1' | '3:4'
+export type FormatPhoto = '3:2' | '4:3' | '1:1' | '3:4' | 'libre'
 const FORMATS: { k: FormatPhoto; r: number; l: string }[] = [
   { k: '3:2', r: 3 / 2, l: 'Paysage 3:2' },
   { k: '4:3', r: 4 / 3, l: '4:3' },
   { k: '1:1', r: 1, l: 'Carré' },
   { k: '3:4', r: 3 / 4, l: 'Portrait 3:4' },
+  // un plan : rien n'est coupé d'office (le zoom recadre si besoin)
+  { k: 'libre', r: 0, l: 'Format d’origine' },
 ]
 const COTE_MAX = 1600
 const Z_MAX = 4
 
-export default function RecadrerPhoto({ fichier, titre, format: formatInitial = '3:2', position, onValider, onAnnuler, zIndex = 270 }: {
+export default function RecadrerPhoto({ fichier, titre, format: formatInitial = '3:2', position, onValider, onAnnuler, zIndex = 270, coteMax = COTE_MAX }: {
   fichier: File
   titre: string
   format?: FormatPhoto
@@ -33,6 +35,8 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
   onValider: (f: File) => void
   onAnnuler: () => void
   zIndex?: number
+  /** Grand côté de la sortie (1600 px ; un plan : 2000, il doit rester lisible). */
+  coteMax?: number
 }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [erreur, setErreur] = useState('')
@@ -59,10 +63,10 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
   // Le cadre : sa largeur suit l'écran, sa hauteur le format.
   const [largeurEcran, setLargeurEcran] = useState(() => window.innerWidth)
   useEffect(() => { const f = () => setLargeurEcran(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
-  const r = FORMATS.find((f) => f.k === format)!.r
+  const iw = img?.naturalWidth ?? 1, ih = img?.naturalHeight ?? 1
+  const r = format === 'libre' ? (img ? iw / ih : 3 / 2) : FORMATS.find((f) => f.k === format)!.r
   const W = Math.min(560, largeurEcran - 64, r >= 1 ? 560 : 420 * r)
   const H = W / r
-  const iw = img?.naturalWidth ?? 1, ih = img?.naturalHeight ?? 1
   const s0 = Math.max(W / iw, H / ih)          // la photo couvre le cadre à zoom 1
   const s = s0 * zoom
   const dw = iw * s, dh = ih * s
@@ -71,7 +75,7 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
   const gauche = W / 2 - dw / 2 + ox, haut = H / 2 - dh / 2 + oy
   // Ce que le cadre garde, en pixels de la photo d'origine, et la taille de sortie.
   const sw = W / s, sh = H / s
-  const long = Math.min(COTE_MAX, Math.round(Math.max(sw, sh)))
+  const long = Math.min(coteMax, Math.round(Math.max(sw, sh)))
   const outW = Math.round(r >= 1 ? long : long * r), outH = Math.round(outW / r)
 
   const changerFormat = (k: FormatPhoto) => { setFormat(k); setZoom(1); setDx(0); setDy(0) }

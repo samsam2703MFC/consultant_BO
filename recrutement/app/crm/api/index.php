@@ -1572,7 +1572,7 @@ function proj_liste_ecran(int $oppId): array
  * extérieure / situation / intérieure part dans la page « Présentation du point de
  * vente » du DIP ; `preplan` = le pré-plan d'architecte (dossier Plans d'implantation).
  */
-const PROJ_VUES = ['exterieur', 'situation', 'interieur', 'preplan'];
+const PROJ_VUES = ['exterieur', 'situation', 'interieur', 'plan', 'preplan'];
 function proj_vues_schema(): void
 {
     static $fait = false;
