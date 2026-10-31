@@ -113,7 +113,8 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
   const ordre = useMemo(() => {
     // Une annexe qui sert aussi seule (le contrat de franchise) a en plus sa propre ligne.
     const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
-    return templates.filter((t) => !estAnnexe(t) || aussiSeul(t, templates))
+    // Un modèle archivé (Paramètres → Documents) ne se propose plus ici.
+    return templates.filter((t) => t.active !== false && (!estAnnexe(t) || aussiSeul(t, templates)))
       .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)).map((x) => ({ t: x, sous: true }))])
   }, [templates])
   const [viewing, setViewing] = useState<DocFull | null>(null)
