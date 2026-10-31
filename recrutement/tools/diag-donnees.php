@@ -211,14 +211,11 @@ try {
 
 echo "\n— Les 12 dernières fiches (par id) —\n";
 try {
-    $rows = $pdo->query('SELECT id, name, closed, closure_reason, closed_date, closed_by
-                         FROM crm_candidates ORDER BY id DESC LIMIT 12')->fetchAll();
+    // Sans nom ni motif libre (le journal GitHub n'est pas un endroit pour des données personnelles).
+    $rows = $pdo->query('SELECT id, stage_idx, closed, closed_date FROM crm_candidates ORDER BY id DESC LIMIT 12')->fetchAll();
     if (!$rows) echo "  (aucune ligne dans crm_candidates)\n";
     foreach ($rows as $r) {
-        printf("  #%-5s %-26s %s\n", $r['id'], mb_substr((string) $r['name'], 0, 26),
-            $r['closed']
-                ? "CLOS · {$r['closure_reason']} · {$r['closed_date']} · {$r['closed_by']}"
-                : 'actif');
+        printf("  #%-5s étape %-3s %s\n", $r['id'], (int) $r['stage_idx'] + 1, $r['closed'] ? "CLOS · {$r['closed_date']}" : 'actif');
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
@@ -227,7 +224,7 @@ try {
     foreach ($pdo->query("SELECT o.id, o.city, o.spot, o.kind, o.archived, o.assigned_candidate_id, c.name AS assigned_name, o.photo, o.market_pre_file, o.market_full_file
                           FROM crm_cd_opportunities o LEFT JOIN crm_candidates c ON c.id = o.assigned_candidate_id ORDER BY o.archived, o.position, o.id") as $r) {
         printf("  #%-3s %-14s %-24s %-9s %s %s\n    photo=%s pré=%s étude=%s\n", $r['id'], mb_substr((string) $r['city'], 0, 14), mb_substr((string) $r['spot'], 0, 24), $r['kind'],
-            $r['archived'] ? 'ARCHIVÉ' : 'actif  ', $r['assigned_candidate_id'] ? '★ ' . $r['assigned_name'] : '',
+            $r['archived'] ? 'ARCHIVÉ' : 'actif  ', $r['assigned_candidate_id'] ? '★ fiche #' . $r['assigned_candidate_id'] : '',
             $r['photo'] ? 'oui' : 'non', $r['market_pre_file'] ? 'oui' : 'non', $r['market_full_file'] ? 'oui' : 'non');
     }
 } catch (Throwable $e) { echo '  ERREUR (la requête de l’API échouerait aussi) : ' . $e->getMessage() . "\n"; }
@@ -309,20 +306,16 @@ try {
         printf("  champ #%-4s %-12s %s\n", $f['id'], $f['ftype'], mb_substr((string) $f['label'], 0, 60));
     }
     echo "\n";
-    foreach ($pdo->query("SELECT email, field_id, value, submitted_at FROM crm_form_answers
-                          WHERE form_id = 4 ORDER BY submitted_at DESC, field_id LIMIT 12") as $r) {
-        printf("  %s · champ %-4s · %s · « %s »\n", $r['submitted_at'], $r['field_id'],
-            mb_substr((string) $r['email'], 0, 28), mb_substr((string) $r['value'], 0, 70));
-    }
+    $n = $pdo->query('SELECT COUNT(DISTINCT email), MAX(submitted_at) FROM crm_form_answers WHERE form_id = 4')->fetch(PDO::FETCH_NUM);
+    printf("  %d personne(s) ont répondu · dernière réponse : %s\n", (int) $n[0], $n[1] ?: '—');
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
-echo "\n— Dernières notifications « Micro-module » (corps réel) —\n";
+echo "\n— Dernières notifications « Micro-module » —\n";
 try {
-    foreach ($pdo->query("SELECT created_at, subject, body FROM crm_messages
+    // Date et longueur seulement : le corps porte le nom, les réponses et l'adresse du candidat.
+    foreach ($pdo->query("SELECT created_at, CHAR_LENGTH(body) AS n FROM crm_messages
                           WHERE tags LIKE '%Micro-module%' ORDER BY id DESC LIMIT 3") as $r) {
-        echo "  ── {$r['created_at']} · {$r['subject']}\n";
-        foreach (preg_split('/\r?\n/', (string) $r['body']) as $l) echo "     $l\n";
-        echo "\n";
+        echo "  ── {$r['created_at']} · {$r['n']} caractères\n";
     }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
@@ -337,10 +330,8 @@ try {
 
 echo "\n— Dernières écritures tracées (journal d'activité) —\n";
 try {
-    foreach ($pdo->query("SELECT created_at, user_name, action, entity_ref
-                          FROM crm_audit_log ORDER BY id DESC LIMIT 15") as $r) {
-        printf("  %s · %-20s · %-26s · %s\n", $r['created_at'], mb_substr((string) $r['user_name'], 0, 20),
-            $r['action'], mb_substr((string) $r['entity_ref'], 0, 30));
+    foreach ($pdo->query("SELECT created_at, action, entity_type FROM crm_audit_log ORDER BY id DESC LIMIT 15") as $r) {
+        printf("  %s · %-26s · %s\n", $r['created_at'], $r['action'], $r['entity_type']);
     }
 } catch (Throwable $e) { echo '  (journal indisponible : ' . $e->getMessage() . ")\n"; }
 

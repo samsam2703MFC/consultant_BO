@@ -60,6 +60,10 @@ function prefixe_crm_2026_10(PDO $pdo): void
             $type = $etat();                       // relu sous le verrou
             $liste = $aRenommer($type);
             if ($liste) {
+                // RENAME attend la fin des requêtes en cours sur ces tables : attente BRÈVE
+                // (sinon une connexion restée ouverte figerait toutes les applications).
+                // Délai dépassé = exception → 503 pour cette requête, la suivante réessaie.
+                try { $pdo->exec('SET SESSION lock_wait_timeout = 10'); } catch (Throwable $e) { /* MySQL ancien */ }
                 $pdo->exec('RENAME TABLE ' . implode(', ', array_map(fn ($t) => "`$t` TO `crm_$t`", $liste)));
                 error_log('prefixe_crm_2026_10 : ' . count($liste) . ' tables renommées (' . implode(', ', $liste) . ')');
                 $type = $etat();

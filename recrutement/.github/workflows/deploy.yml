@@ -87,6 +87,16 @@ jobs:
         working-directory: app/pwa_rec_own/web
         run: npm install --no-audit --no-fund && npm run build
 
+      # Garde-fous avant toute copie : une erreur de syntaxe PHP ou une copie de
+      # bibliothèque partagée qui diverge arrête la mise en ligne (rien n'est copié).
+      - name: Vérifications (syntaxe PHP, copies identiques)
+        run: |
+          set -euo pipefail
+          bash tools/check-traduction.sh
+          find app/crm/api app/api app/franchise/api app/pwa_rec_own/api -name '*.php' -not -path '*/fpdf/*' -not -path '*/fpdi/*' -print0 \
+            | xargs -0 -n1 php -l > /tmp/php-lint.txt 2>&1 || { grep -v '^No syntax errors' /tmp/php-lint.txt; exit 1; }
+          echo "PHP : $(grep -c '^No syntax errors' /tmp/php-lint.txt) fichiers sans erreur."
+
       - name: Set up SSH
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}

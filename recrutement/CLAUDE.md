@@ -2972,8 +2972,21 @@
 
 ## Déploiement
 
-- Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`
-  (workflow_dispatch sur `main`).
+- Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`,
+  à CHAQUE poussée sur `main` (et à la main, workflow_dispatch).
+- **Garde-fous avant toute copie** (étape « Vérifications ») : `php -l` de chaque
+  fichier PHP des quatre API et `tools/check-traduction.sh` (copies identiques des
+  bibliothèques partagées) — une erreur arrête la mise en ligne, rien n'est copié.
+- Puis sauvegarde (`tools/sauvegarde-avant-prefixe.php`, une seule fois, voir
+  « Tables de la base ») et copie rsync des écrans et des API.
+- **Audit de solidité (31 oct. 2026)** : quatre revues (API du CRM, écran du CRM,
+  espace candidat + page franchise, déploiement + base) — le rapport dit ce qui a
+  été corrigé et ce qui reste à faire, du plus urgent au moins urgent. Corrigé
+  aussitôt : données personnelles retirées du diagnostic des données (journaux
+  GitHub), jeton du cron comparé à temps constant, outils de reprise réservés à
+  l'administrateur côté serveur, brouillons de la fiche liés au candidat
+  (`key={w.name}`), code mort retiré (ancien moteur de relances, `tr_many`, écrans
+  de l'espace candidat jamais importés), garde-fous ci-dessus.
 
 ## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
 

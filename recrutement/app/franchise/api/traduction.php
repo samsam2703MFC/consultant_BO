@@ -262,14 +262,6 @@ function tr_text(PDO $pdo, string $fr, $lang, bool $ia = true, string $genre = '
     return $out;
 }
 
-/** Plusieurs textes d'un coup (même ordre, mêmes clés). */
-function tr_many(PDO $pdo, array $texts, $lang, bool $ia = true): array
-{
-    $out = [];
-    foreach ($texts as $k => $t) $out[$k] = tr_text($pdo, (string) $t, $lang, $ia);
-    return $out;
-}
-
 /** La traduction est-elle réellement disponible (pas de repli français) ? */
 function tr_available(PDO $pdo, string $fr, $lang): bool
 {

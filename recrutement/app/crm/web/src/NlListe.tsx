@@ -14,7 +14,6 @@
 import { useMemo, useState } from 'react'
 import { arriveeDossier, clamp, type Candidate } from './data'
 
-const ACCENT = '#8D1D2C'
 const MUT = '#86868B'
 const PALE = '#AEAEB2'
 const LIGNE = 'rgba(60,60,67,.09)'

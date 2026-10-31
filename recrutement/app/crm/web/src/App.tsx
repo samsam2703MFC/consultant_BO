@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
   STAGES, ZONES, CANDIDATES, CLOSURE_REASONS, PENDING_ZONE, CANDIDATE_SOURCES, AGE_BRACKETS, type Stage, type Candidate, type Note, type Zone, type DocState,
-  initials, docLabel, clamp, avatar, isSuccessClosure, stopStage,
+  initials, docLabel, clamp, isSuccessClosure, stopStage,
   freshness, freshTip, nowDb,
   isContact, basculeIdx,
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
@@ -2918,6 +2918,8 @@ export default function App() {
           const wst = s.stages[wi]
           return (
             <FicheCandidat
+              // une fiche par candidat : un brouillon (note, issue d'appel, rappel) ne passe jamais au suivant
+              key={w.name}
               inline={inline}
               c={w}
               // Répondre par SMS sous les bulles du Fil : le même composeur que
@@ -5751,7 +5753,6 @@ const JOURS_DORMANT = 30
  *  taillée pour « Rappel 23:59 » (≈ 71 px en Gotham Black 10,5), le plus
  *  long : un rappel dû plus tard dans la journée affiche son heure à la place
  *  de « Rappel échu », qu'il n'est pas encore. */
-const MOTIF_COL = 84
 /** Habit commun des badges d'une ligne du Parcours (client, oct. 2026 :
  *  « en rectangle avec coins arrondis ») : même hauteur, même coin, la largeur
  *  de sa colonne — les badges restent alignés d'une ligne à l'autre. */
@@ -5813,7 +5814,6 @@ const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', l
 const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1D1D1F', outline: 'none', transition: 'border-color .2s' }
 const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, border: '1px solid transparent', background: '#F2F2F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
 const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid transparent', background: '#F2F2F7', cursor: dis ? 'default' : 'pointer', color: dis ? '#D1D1D6' : '#86868B', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
-const acctItem = (active: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 11, width: '100%', textAlign: 'left', border: 'none', background: active ? '#F9EEF0' : 'transparent', cursor: 'pointer', borderRadius: 9, padding: '10px 11px', fontSize: '13px', fontWeight: 600, color: active ? ACCENT : '#3A3A3C', fontFamily: 'inherit', transition: 'background .15s' })
 
 const APRICOT = '#E38A3C'
 /* ---- champ de saisie avec recherche (combobox) ----------------------------
@@ -6855,5 +6855,4 @@ const Trash = () => sv(<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 
 const Close = () => sv(<path d="M18 6 6 18M6 6l12 12" />, { w: 16, s: '#5A5A5F', sw: 1.8 })
 const Printer = ({ sm }: { sm?: boolean }) => sv(<><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></>, { w: sm ? 14 : 16 })
 const CheckCircle = ({ stroke = '#1A6629', white, big }: { stroke?: string; white?: boolean; big?: boolean }) => sv(<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" /></>, { w: big ? 22 : 16, s: white ? '#fff' : stroke, sw: white ? 2 : 1.9 })
-const Check = ({ white, stroke = '#fff' }: { white?: boolean; stroke?: string }) => sv(<path d="M20 6 9 17l-5-5" />, { w: 12, s: white ? '#fff' : stroke, sw: white ? 3 : 2.2 })
 const Paperclip = () => sv(<path d="M21.44 11.05 12.25 20.24a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49" />, { w: 13, s: '#fff', sw: 1.9 })

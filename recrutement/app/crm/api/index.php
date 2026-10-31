@@ -5784,97 +5784,6 @@ function followup_run(bool $dry = false, bool $force = false): array
     return ['skipped' => 'disabled', 'sent' => 0, 'archived' => 0, 'candidates' => []];
 }
 
-/** @deprecated Conservé pour référence — plus jamais appelé (voir followup_run). */
-function followup_run_ancien(bool $dry = false, bool $force = false): array
-{
-    ensure_followup_schema();
-    $tz = new DateTimeZone('Europe/Brussels');
-    $now = new DateTime('now', $tz);
-    $defaults = followup_defaults();
-    if (!$dry && !$force) {
-        if ((int) $now->format('G') < (int) $defaults['runHour']) return ['skipped' => 'before_run_hour'];
-        if (setting('followup_last_run') === $now->format('Y-m-d')) return ['skipped' => 'already_ran'];
-    }
-    try {
-        $stages = db()->query('SELECT position, name, fu_config, duration_days, remind_days, remind_email, remind_sms, remind_whatsapp, remind_subject, remind_body FROM crm_stages ORDER BY position')->fetchAll();
-        $cands = db()->query('SELECT * FROM crm_candidates WHERE closed = 0')->fetchAll();
-    } catch (Throwable $e) { return ['error' => 'unavailable']; }
-    $byPos = [];
-    foreach ($stages as $s) $byPos[(int) $s['position']] = $s;
-    $out = ['dry' => $dry, 'reminded' => [], 'archived' => [], 'preRemind' => [], 'byStage' => []];
-    $changed = false;
-    foreach ($cands as $c) {
-        $sidx = (int) $c['stage_idx'];
-        $stage = $byPos[$sidx] ?? null;
-        if (!$stage) continue;
-        $cfg = followup_cfg($stage['fu_config'] ?? null, $defaults);
-        $entered = null;
-        try { $entered = new DateTime((string) ($c['stage_changed_at'] ?: $c['created_at']), $tz); } catch (Throwable $e) { continue; }
-        // Rappel AVANT l'échéance de l'étape. Indépendant des relances :
-        // couper les relances (qui constatent un retard) ne doit pas couper le
-        // rappel (qui l'évite). Un seul envoi par passage dans l'étape.
-        $rd = (int) ($stage['remind_days'] ?? 0);
-        $dur = ($stage['duration_days'] ?? null) !== null ? (int) $stage['duration_days'] : 0;
-        if ($rd > 0 && $dur > 0) {
-            $due = (clone $entered)->modify('+' . $dur . ' days');
-            $fire = (clone $due)->modify('-' . $rd . ' days');
-            if ($now >= $fire && $now < $due) {
-                if ($dry) {
-                    $out['preRemind'][] = ['candidate' => (string) $c['name'], 'stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')];
-                } elseif (stage_pre_remind($c, $sidx, $stage, $entered, $due)) {
-                    $out['preRemind'][] = ['candidate' => (string) $c['name'], 'stage' => (string) $stage['name'], 'due' => $due->format('Y-m-d')];
-                    $changed = true;
-                }
-            }
-        }
-        if (empty($cfg['enabled'])) continue;
-        if (in_array((string) ($c['lead_status'] ?? ''), (array) $cfg['excludedStatuses'], true)) continue;
-        // Toute activité relance le cycle : les relances comptées sont celles
-        // postérieures à la dernière activité (et à l'entrée dans l'étape).
-        $activity = followup_activity($c, $tz);
-        $actRef = $activity > $entered ? $activity : $entered;
-        $count = 0; $lastRem = null;
-        try {
-            $st = db()->prepare("SELECT COUNT(*) AS n, MAX(created_at) AS last FROM crm_followup_logs WHERE candidate = ? AND stage_idx = ? AND event = 'relance' AND created_at >= ?");
-            $st->execute([(string) $c['name'], $sidx, $actRef->format('Y-m-d H:i:s')]);
-            $r = $st->fetch();
-            $count = (int) ($r['n'] ?? 0);
-            if (!empty($r['last'])) $lastRem = new DateTime((string) $r['last'], $tz);
-        } catch (Throwable $e) { continue; }
-        $bd = !empty($cfg['businessDays']);
-        $stg = &$out['byStage'];
-        $key = $sidx . ' · ' . (string) $stage['name'];
-        if (!isset($stg[$key])) $stg[$key] = ['stageIdx' => $sidx, 'stage' => (string) $stage['name'], 'reminded' => [], 'archived' => []];
-        $entry = ['candidate' => (string) $c['name'], 'email' => (string) ($c['email'] ?? '')];
-        if ($count < (int) $cfg['max'] && !empty($c['email'])) {
-            // Relance n° count+1 : délai depuis la dernière relance de ce cycle,
-            // sinon depuis la dernière activité.
-            $ref = $lastRem ?: $actRef;
-            $need = $count === 0 ? (int) $cfg['delayDays'] : (int) $cfg['intervalDays'];
-            if (followup_days_between($ref, $now, $bd) >= max(1, $need)) {
-                $no = $count + 1;
-                $entry['reminderNo'] = $no;
-                if (!$dry && followup_send_reminder($c, $sidx, (string) $stage['name'], $no, $cfg, $entered)) {
-                    $out['reminded'][] = $entry; $stg[$key]['reminded'][] = $entry; $changed = true;
-                } elseif ($dry) { $stg[$key]['reminded'][] = $entry; $out['reminded'][] = $entry; }
-            }
-        } elseif ($count >= (int) $cfg['max']) {
-            // Toutes les relances sont parties : archivage après N jours sans activité.
-            $ref = ($lastRem && $lastRem > $actRef) ? $lastRem : $actRef;
-            if (followup_days_between($ref, $now, $bd) >= max(1, (int) $cfg['archiveDays'])) {
-                if (!$dry && followup_archive($c, $sidx, (string) $stage['name'], $cfg, $entered)) {
-                    $out['archived'][] = $entry; $stg[$key]['archived'][] = $entry; $changed = true;
-                } elseif ($dry) { $stg[$key]['archived'][] = $entry; $out['archived'][] = $entry; }
-            }
-        }
-    }
-    if (!$dry) {
-        setting_put('followup_last_run', $now->format('Y-m-d'));
-        if ($changed) crm_bump_state_rev();   // les onglets ouverts rechargent
-    }
-    return $out;
-}
-
 /** Le compte à rebours des relances, par candidat : dans combien de jours part
  *  la prochaine relance (ou l'archivage) ? Même logique que followup_run, sans
  *  rien envoyer — pour l'affichage « ⏰ J-x » du pipeline (uniquement les
@@ -5980,105 +5889,6 @@ function form_mail_link(int $formId, string $email, string $candidate, int $days
     ensure_forms_schema();
     // Même fabrique que l'accusé automatique de la page franchise (lib/formulaires.php).
     return form_lien_public(db(), $formId, $email, $candidate, crm_portal_url(), 'E-mail automatique', $days);
-}
-
-/** Envoie UNE relance (unicité garantie en base) + journal Messagerie + log. */
-/**
- * Pièce jointe optionnelle d'une relance : un document de la bibliothèque,
- * choisi dans « Relance & inactivité ». Garde-fou volontairement strict — un
- * document personnalisé appartenant à UN autre candidat n'est jamais joint,
- * même si l'id est configuré ; seuls les documents génériques (sans prospect)
- * ou ceux du candidat relancé partent en pièce jointe.
- */
-function followup_attachments(array $cfg, array $c): array
-{
-    // La priorité l'emporte (décision client) : si le candidat est classé dans
-    // une priorité qui porte déjà un document, la relance d'étape n'attache pas
-    // le sien — sans quoi la même brochure partirait deux fois.
-    $tier = priority_tier((string) ($c['priority'] ?? ''));
-    if ($tier && (int) $tier['documentId'] > 0) return [];
-    $id = isset($cfg['documentId']) ? (int) $cfg['documentId'] : 0;
-    if ($id <= 0) return [];
-    try {
-        $st = db()->prepare('SELECT prospect FROM crm_documents WHERE id = ?');
-        $st->execute([$id]);
-        $row = $st->fetch();
-        if (!$row) return [];
-        $owner = trim((string) ($row['prospect'] ?? ''));
-        if ($owner !== '' && $owner !== trim((string) $c['name'])) return [];
-        return single_document_attachment($id);
-    } catch (Throwable $e) { return []; }
-}
-
-function followup_send_reminder(array $c, int $sidx, string $stageName, int $no, array $cfg, DateTime $entered): bool
-{
-    try {
-        db()->prepare("INSERT INTO crm_followup_logs (candidate, stage_idx, stage_label, event, reminder_no, trigger_by, entered_at, payload) VALUES (?,?,?,'relance',?,?,?,?)")
-            ->execute([(string) $c['name'], $sidx, $stageName, $no, 'auto', $entered->format('Y-m-d H:i:s'),
-                json_encode(['subject' => $cfg['subject'], 'documentId' => (int) ($cfg['documentId'] ?? 0)], JSON_UNESCAPED_UNICODE)]);
-    } catch (Throwable $e) { return false; }   // doublon (contrainte d'unicité) : rien à faire
-    $first = trim(explode(' ', trim((string) $c['name']))[0] ?? '');
-    $vars = [
-        'prenom' => $first, 'nom' => (string) $c['name'], 'email' => (string) ($c['email'] ?? ''),
-        'zone' => (string) ($c['zone'] ?? ''), 'etape' => $stageName,
-        'date' => (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y'),
-        'portail' => crm_portal_url(),
-    ];
-    // Questionnaire relié à l'étape : même bouton connecté que l'e-mail d'étape
-    // (deeplink #form=<id>&u=&k=, accès portail réémis), sauf si la case
-    // « bouton questionnaire » de l'étape est décochée. {formulaire} disponible
-    // dans le modèle ; sinon le bouton est ajouté en pied d'e-mail.
-    $vars['formulaire'] = '';
-    try {
-        $st = db()->prepare("SELECT config FROM crm_stage_modules WHERE stage_idx = ? AND module_key = 'questionnaire' LIMIT 1");
-        $st->execute([$sidx]);
-        $mod = json_decode((string) ($st->fetchColumn() ?: ''), true);
-        $formId = (int) (is_array($mod) ? ($mod['formId'] ?? 0) : 0);
-        $fb = db()->prepare('SELECT form_button FROM crm_stages WHERE position = ? LIMIT 1');
-        $fb->execute([$sidx]);
-        $fbv = $fb->fetchColumn();
-        if ($formId > 0 && ($fbv === null || $fbv === false || (int) $fbv !== 0) && !empty($c['email'])) {
-            $vars['formulaire'] = form_mail_link($formId, (string) $c['email'], (string) ($c['name'] ?? ''));
-        }
-    } catch (Throwable $e) { /* module ou colonne absents : pas de bouton */ }
-    $subject = followup_apply_vars((string) $cfg['subject'], $vars);
-    $body = followup_apply_vars((string) $cfg['body'], $vars);
-    if ($vars['formulaire'] !== '' && strpos((string) $cfg['body'], '{formulaire}') === false) {
-        $body .= "\n\n👉 Remplir le questionnaire de l'étape : " . $vars['formulaire'];
-    }
-    // Rien d'ajouté d'office : le lien vers l'espace candidat n'entre dans le
-    // message que si le modèle l'y place ({portail}), comme côté CRM.
-    $err = null;
-    $annexes = followup_attachments($cfg, $c);
-    $sent = smtp_configured() && smtp_send((string) $c['email'], $subject, $body, $err, $annexes, mail_html_for($body));
-    $tags = 'Relance,' . mb_substr($stageName, 0, 38) . ($annexes ? ',Pièce jointe' : '');
-    try {
-        db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([(string) $c['name'], 'sortant', 'email', (string) $c['email'], $subject, $body, $sent ? 'envoye' : 'echec', $err, $tags, 'Automatisation']);
-    } catch (Throwable $e) { /* journal best-effort */ }
-    if (!empty($cfg['notifyConsultant'])) {
-        $rec = setting('recruiter_email');
-        if ($rec) { $e2 = null; smtp_send($rec, "[CRM] Relance $no/{$cfg['max']} — {$c['name']} ($stageName)", "Relance automatique envoyée à {$c['name']} ({$c['email']}) à l'étape « $stageName ».", $e2, [], null); }
-    }
-    audit_log('candidate_reminded', 'candidate', (string) $c['name'], ['stage_idx' => $sidx, 'stage' => $stageName, 'no' => $no, 'sent' => $sent, 'attachments' => count($annexes)]);
-    return true;
-}
-
-/** Archive automatiquement un candidat inactif (traçable et réversible). */
-function followup_archive(array $c, int $sidx, string $stageName, array $cfg, DateTime $entered): bool
-{
-    try {
-        db()->prepare("INSERT INTO crm_followup_logs (candidate, stage_idx, stage_label, event, reminder_no, trigger_by, entered_at, payload) VALUES (?,?,?,'archivage',0,?,?,?)")
-            ->execute([(string) $c['name'], $sidx, $stageName, 'auto', $entered->format('Y-m-d H:i:s'),
-                json_encode(['reason' => $cfg['archiveReason']], JSON_UNESCAPED_UNICODE)]);
-    } catch (Throwable $e) { return false; }   // déjà archivé pour ce cycle
-    try {
-        db()->prepare('UPDATE crm_candidates SET closed = 1, closure_reason = ?, closure_note = ?, closed_date = ?, closed_stage_idx = ?, closed_by = ?, auto_archived = 1 WHERE id = ?')
-            ->execute([mb_substr((string) $cfg['archiveReason'], 0, 120), 'Archivage automatique (inactivité).',
-                (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('d/m/Y'), $sidx, 'Automatisation', (int) $c['id']]);
-    } catch (Throwable $e) { return false; }
-    audit_log('candidate_auto_archived', 'candidate', (string) $c['name'], ['stage_idx' => $sidx, 'stage' => $stageName, 'reason' => $cfg['archiveReason']]);
-    return true;
 }
 
 /* ==========================================================================
@@ -6899,29 +6709,6 @@ function sms_bcc(): string
     return sms_copie_numero(db());
 }
 
-/* ---- SMS par SMSAPI (api.smsapi.com) ---------------------------------------
- * Remplace Twilio (décision client). Deux réglages suffisent : un jeton OAuth
- * et un nom d'expéditeur validé chez SMSAPI. WhatsApp n'existe pas sur cette
- * API — les envois WhatsApp ont donc disparu, ils ne pouvaient plus partir. */
-/**
- * Les adresses SMSAPI à essayer, dans l'ordre : la principale puis celle de
- * secours (api2), comme le recommande la documentation SMSAPI.
- *
- * La région se règle (Paramètres → SMS) parce que .com et .pl sont deux
- * plateformes séparées : un compte créé sur l'une n'existe pas sur l'autre.
- */
-/* ---------------------------------------------------------------------------
- * Réponses SMS (SMSAPI « 2-way », client oct. 2026 — maquette validée).
- * Un NOM d'expéditeur (« AtelierBy ») ne peut pas recevoir de réponse : il faut
- * un numéro activé par SMSAPI. Case cochée + numéro saisi = les SMS partent de
- * ce numéro ; SMSAPI renvoie chaque réponse à /sms/recu?k=<clé> (Callback
- * « 2Way SMS » de son panneau), qui la range dans le fil du candidat retrouvé
- * par son numéro, la met « à traiter » et prévient l'équipe.
- * ------------------------------------------------------------------------- */
-function sms_reponses_on(): bool
-{
-    return setting('sms_reponses') === '1' && trim((string) setting('sms_reponse_from')) !== '';
-}
 /** La clé de l'adresse de rappel : créée une fois, jamais devinable. */
 function sms_reponse_cle(): string
 {
@@ -7019,11 +6806,6 @@ function lieu_ville(string $lieu): string
 {
     $v = trim((string) preg_split('/\s+[—–-]\s+/u', $lieu)[0]);
     return mb_strtolower($v) === 'en attente' ? '' : $v;
-}
-
-function sms_api_hosts(): array
-{
-    return sms_api_hotes(db());
 }
 
 function sms_configured(): bool
@@ -9134,15 +8916,6 @@ function reminders_open(): array
             'mailPending' => $hasMail && empty($sent[(string) $r['candidate'] . '|' . $code]),
         ];
     }, $rows);
-}
-
-/** Vrai si la colonne de rattachement campagne (module marketing) est en place. */
-function crm_has_marketing_cols(): bool
-{
-    ensure_crm_marketing_schema();
-    try {
-        return (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'campaign_id'")->fetch();
-    } catch (Throwable $e) { return false; }
 }
 
 /** Normalise une date « YYYY-MM-DD » ; renvoie null si vide / invalide. */
@@ -11469,7 +11242,9 @@ try {
     // Relève IMAP déclenchable par cron (token) → push même app fermée.
     // Ex. cron OVH toutes les 5 min : curl -s "https://.../api/cron/fetch?token=XXX"
     if ($method === 'GET' && $path === '/cron/fetch') {
-        if (($_GET['token'] ?? '') === '' || ($_GET['token'] ?? '') !== setting('cron_token')) out(['error' => 'forbidden'], 403);
+        // comparaison à temps constant (le jeton ne se devine pas caractère par caractère)
+        $tokCron = (string) ($_GET['token'] ?? '');
+        if ($tokCron === '' || !hash_equals((string) setting('cron_token'), $tokCron)) out(['error' => 'forbidden'], 403);
         // Témoin de passage, affiché dans Paramètres → Intégrations : un cron
         // arrêté ne se voit nulle part ailleurs. Heure de Bruxelles, comme les
         // rappels : l'écran la compare à l'horloge du navigateur, et un PHP
@@ -13540,6 +13315,7 @@ try {
      * POST : on aligne. Les dossiers arrêtés ne bougent pas — leur place dans
      *        les Archives ne dépend pas de ce partage. */
     if (($method === 'GET' || $method === 'POST') && $path === '/candidates/reconcile') {
+        if ($method === 'POST') require_crm_admin();   // outil de reprise : administrateur seulement (comme l'écran)
         ensure_crm_marketing_schema();
         $bidx = crm_bascule_idx();
         $stageName = '';
@@ -13602,6 +13378,7 @@ try {
     }
 
     if (($method === 'GET' || $method === 'POST') && $path === '/candidates/link-opps') {
+        if ($method === 'POST') require_crm_admin();   // outil de reprise : administrateur seulement (comme l'écran)
         $rap = candidates_link_opps($method === 'POST');
         if ($method === 'POST') {
             if ($rap['lies']) crm_bump_state_rev();
@@ -16386,8 +16163,7 @@ function read_state(): array
     $rev = (int) (setting('state_rev') ?? 0);
     $seen = (int) (setting('state_seen') ?? 0);
     $pdo = db();
-    // stages + their docs
-    crm_ensure_stage_appt_date();
+    // stages + their docs (crm_ensure_stage_appt_date déjà appelé plus haut)
     $stages = [];
     $srows = $pdo->query('SELECT * FROM crm_stages ORDER BY position')->fetchAll();
     $docsByStage = [];
