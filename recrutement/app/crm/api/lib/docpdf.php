@@ -193,15 +193,18 @@ function docpdf_papier(string $html): array
         . '*{-webkit-print-color-adjust:exact}'
         . '</style>';
     $html = stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $papier . '</head>', $html, 1) : $papier . $html;
-    // Un SVG « width=100% » sans hauteur (la carte de l'annexe 1) a une hauteur NULLE dans ce
-    // WebKit : on lui donne la largeur utile de la page et la hauteur de ses proportions.
-    $html = (string) preg_replace_callback('#<svg\b([^>]*)>#i', function ($m) {
+    // Un SVG intégré (la carte de l'annexe 1) : ce WebKit ne le dessine pas dans la page. Il
+    // devient une IMAGE SVG (data:), à la largeur utile de la page et à ses proportions.
+    $html = (string) preg_replace_callback('#<svg\b([^>]*)>(.*?)</svg>#si', function ($m) {
         $a = $m[1];
-        if (!preg_match('#viewBox="\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*"#i', $a, $vb) || preg_match('#\sheight="#i', $a) || !preg_match('#\swidth="100%"#i', $a)) return $m[0];
+        if (!preg_match('#viewBox="\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*"#i', $a, $vb)) return $m[0];
         $l = 160; $h = round($l * (float) $vb[2] / max(1, (float) $vb[1]), 1);
-        $a = (string) preg_replace('#\swidth="100%"#i', ' width="' . $l . 'mm" height="' . $h . 'mm"', $a);
-        $a = (string) preg_replace('#max-height:[^;"]*;?#i', '', $a);
-        return '<svg' . $a . '>';
+        $style = preg_match('#\sstyle="([^"]*)"#i', $a, $st) ? (string) preg_replace('#(max-height|display)\s*:[^;]*;?#i', '', $st[1]) : '';
+        $titre = preg_match('#aria-label="([^"]*)"#i', $a, $al) ? $al[1] : '';
+        $a = (string) preg_replace('#\s(width|height|style|role|aria-label)="[^"]*"#i', '', $a);
+        if (!preg_match('#xmlns=#', $a)) $a .= ' xmlns="http://www.w3.org/2000/svg"';
+        $svg = '<?xml version="1.0" encoding="UTF-8"?><svg' . $a . ' width="' . $l . 'mm" height="' . $h . 'mm">' . $m[2] . '</svg>';
+        return '<img alt="' . $titre . '" src="data:image/svg+xml;base64,' . base64_encode($svg) . '" style="display:block;width:' . $l . 'mm;height:' . $h . 'mm;' . $style . '">';
     }, $html);
     // Logo et polices intégrés APRÈS les variables : un « data:image/png;base64 » contient un
     // « ; » qui couperait la déclaration --logo.
