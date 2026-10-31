@@ -659,6 +659,29 @@ async function remiseDipAppel(method: 'GET' | 'POST', name: string, tout: boolea
 export const simulerRemiseDip = (name: string, tout: boolean) => remiseDipAppel('GET', name, tout)
 export const remettreAuDip = (name: string, tout: boolean) => remiseDipAppel('POST', name, tout)
 
+/** « Recommencer le parcours — tout effacer » (administrateur) : ce qui partirait, puis le geste. */
+export type Recommencer = {
+  ok: boolean; applique?: boolean; error?: string | null; message?: string; rev?: number
+  candidat?: { nom: string; email: string }; etape?: number; nomEtape?: string; etape1?: string; closed?: boolean
+  efface: Record<string, number>; restent: string[]; blocages: string[]
+}
+async function recommencerAppel(method: 'GET' | 'POST', name: string): Promise<Recommencer> {
+  const vide: Recommencer = { ok: false, efface: {}, restent: [], blocages: [] }
+  try {
+    const r = method === 'GET'
+      ? await apiFetch('/candidates/recommencer?' + new URLSearchParams({ name }).toString())
+      : await apiFetch('/candidates/recommencer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) })
+    const d = await r.json().catch(() => null)
+    if (!d) return { ...vide, error: `HTTP ${r.status}`, message: r.status === 403 ? 'Réservé à un administrateur.' : `Réponse inattendue du serveur (HTTP ${r.status}).` }
+    if (d.error === 'forbidden') return { ...vide, error: 'forbidden', message: 'Réservé à un administrateur.' }
+    // La révision rendue n'est PAS adoptée : l'écran relit tout l'état (la fiche, ses
+    // annotations ont changé côté serveur) — l'adopter ferait répondre « inchangé ».
+    return { ...vide, ...d, efface: d.efface ?? {}, restent: d.restent ?? [], blocages: d.blocages ?? [] }
+  } catch { return { ...vide, error: 'network', message: 'Connexion impossible.' } }
+}
+export const simulerRecommencer = (name: string) => recommencerAppel('GET', name)
+export const recommencerParcours = (name: string) => recommencerAppel('POST', name)
+
 export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string; localite?: string
   leadStatus?: string; source?: string; campaignId?: number | null

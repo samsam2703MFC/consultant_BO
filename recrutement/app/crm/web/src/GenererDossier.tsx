@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -72,6 +72,22 @@ export function dateFr(s?: string): Date | null {
  *  « on a la période de 31 jours de blocage ») — jamais moins qu'un mois de calendrier
  *  (art. X.27 CDE). Partagé par l'assistant DIP → contrat et Légal → Contrats. */
 export const DELAI_DIP_JOURS = 31
+/**
+ * Le DIP remis ne se régénère plus (client, 31 oct. 2026 : « une fois que Remise du DIP et
+ * DocuSign est téléchargé on ne peut plus régénérer le DIP ») : le DIP signé (DocuSign) ou le
+ * scan de la confirmation de remise déposé dit quelle version le candidat a reçue, celle dont
+ * les 31 jours partent. La première pièce déposée, sinon null. Le serveur refuse aussi
+ * (POST /documents → 409 `dip_verrou`). Générer et l'assistant franchisé le lisent.
+ */
+export function verrouDip(pcs?: Partial<Record<PieceLegaleCle, PieceLegale>> | null): { libelle: string; le: string } | null {
+  const l: { libelle: string; le: string }[] = []
+  if (pcs?.['dip-docusign']) l.push({ libelle: 'DIP signé (DocuSign)', le: pcs['dip-docusign'].le })
+  if (pcs?.['dip-remise']) l.push({ libelle: 'Confirmation de remise (scan)', le: pcs['dip-remise'].le })
+  return l.sort((a, b) => a.le.localeCompare(b.le))[0] ?? null
+}
+const jourVerrou = (s: string) => { const d = new Date(s.replace(' ', 'T')); return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
+export const texteVerrouDip = (v: { libelle: string; le: string }) =>
+  `Le DIP a été remis (« ${v.libelle} » déposé le ${jourVerrou(v.le)}) : il ne se régénère plus. Pour le refaire : fiche → Profil → « Remettre le dossier au DIP » (depuis le DIP) ou « Recommencer le parcours ».`
 export const finDelaiDip = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + DELAI_DIP_JOURS)
 const jour = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -438,6 +454,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return ctr < min ? `Délai de ${DELAI_DIP_JOURS} jours (art. X.27 du Code de droit économique) : DIP remis le ${jour(dip)}, le contrat ne peut être daté qu’à partir du ${jour(min)}.` : ''
   })()
   const bloque = manque.length > 0 || !!delai
+  // Le DIP (ou l'une de ses annexes, hors l'annexe 7 générée seule = le contrat) d'un candidat
+  // dont le DIP signé ou le scan de remise est déposé : plus de régénération.
+  const verrouillable = docs.some((d) => d.code === 'dip' || (/^dip-annexe-\d+$/.test(d.code ?? '') && d.code !== 'dip-annexe-7') || (d.annexeDe != null && d.annexeDe === modele.id && modele.code === 'dip'))
+  const [verrou, setVerrou] = useState<{ libelle: string; le: string } | null>(null)
+  useEffect(() => {
+    let vivant = true
+    setVerrou(null)
+    const p = prospect.trim()
+    if (!verrouillable || !p) return
+    void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrou(verrouDip(d?.pieces?.[p])) })
+    return () => { vivant = false }
+  }, [verrouillable, prospect])
   const etude = cand && etudeDe ? etudeDe(cand) : null
 
   /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
@@ -484,7 +512,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
 
   const generer = async () => {
-    if (busy || bloque || !prospect.trim() || (aPres && photosPres === null)) return
+    if (busy || bloque || verrou || !prospect.trim() || (aPres && photosPres === null)) return
     setBusy(true)
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
     // Une variable lue sur la fiche (téléphone…) mais tapée ici parce que la fiche était vide
@@ -704,6 +732,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
           </div>
         </div>
+        {verrou && (
+          <div style={{ fontSize: '12.5px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 9, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>
+        )}
         {(manque.length > 0 || aFaire.length > 0 || delai) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
             {delai && <div style={{ color: ACCENT, fontWeight: 600 }}>⚠ {delai}</div>}
@@ -724,8 +755,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !prospect.trim() || (aPres && photosPres === null)} title={delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
-            style={{ ...primary, flex: 1, opacity: (busy || bloque || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque) ? 'default' : 'pointer' }}>{libelleBouton}</button>
+          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
+            style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>
           <button onClick={onClose} style={btn}>Annuler</button>

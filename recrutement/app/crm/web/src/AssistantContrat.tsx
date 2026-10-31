@@ -30,7 +30,7 @@ import {
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
-import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
+import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe } from './DocumentsGeneres'
 
@@ -155,6 +155,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Pièces signées déposées à la main (DocuSign se fait hors du CRM) : DIP signé, scan de la
   // confirmation de remise, contrat signé — renommées par le serveur.
   const pcs = (c && suivi?.pieces?.[c.name]) || {}
+  // DIP signé ou scan de remise déposé : le DIP ne se régénère plus.
+  const verrou = verrouDip(pcs)
   const [docsCand, setDocsCand] = useState<DocItem[]>([])
   useEffect(() => { setDocsCand([]); if (c) void listDocuments({ prospect: c.name }).then(setDocsCand) }, [c?.name, suivi])   // eslint-disable-line react-hooks/exhaustive-deps
   const dossierDip = dossiersDe(docsCand, templates).find((d) => d.tpl?.code === 'dip') ?? null
@@ -684,9 +686,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   </button>
                 ))}
               </div>
-              {pied(<button type="button" disabled={!dip} style={btn(true, !!dip)} title={dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
-                onClick={() => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip })}>
-                {docs.dip ? 'Régénérer' : 'Générer'} le DIP{nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →</button>)}
+              {verrou && <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 9, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>}
+              {pied(<button type="button" disabled={!dip || !!verrou} style={btn(true, !!dip && !verrou)} title={verrou ? texteVerrouDip(verrou) : dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
+                onClick={() => { if (!verrou) onGenerer({ code: 'dip', cand: c.name, etape: etapeDip }) }}>
+                {verrou ? '🔒 DIP remis' : `${docs.dip ? 'Régénérer' : 'Générer'} le DIP${nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →`}</button>)}
             </>)}
 
             {c && vue === 1 && (<>

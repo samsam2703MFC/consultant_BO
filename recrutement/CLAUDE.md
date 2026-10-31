@@ -2921,6 +2921,8 @@
   contrat se télécharge à l'étape 4). Frise : « Confirmation de remise (scan) » et
   « DIP signé (DocuSign) » (ambre « avant le … » trois jours après la remise),
   « Contrat signé (DocuSign) ». Franchisés : « Déposer le DIP signé (DocuSign) ».
+- Une de ces deux pièces du DIP déposée = le DIP ne se régénère plus (voir « DIP
+  remis = verrouillé »).
 
 ## TF Buddy — référentiel de formation (annexe 9 du DIP)
 
@@ -3283,6 +3285,48 @@
   (étiquette « Retour d'étape » : d'où, vers où, ce qui est parti, qui).
   Restent : e-mails et SMS déjà partis, rendez-vous, emplacement retenu (dits
   dans la fenêtre).
+
+## DIP remis = verrouillé · « Recommencer le parcours — tout effacer » (31 oct. 2026)
+
+- Client : « une fois que Remise du DIP et DocuSign est téléchargé on ne peut plus
+  régénérer le DIP ; il faut annuler le parcours du candidat et recommencer —
+  rajouter annuler le parcours et effacer toutes les données ».
+- **Verrou** : dès qu'une pièce `dip-docusign` (DIP signé) ou `dip-remise` (scan de
+  la confirmation de remise) est déposée pour un candidat (`dip_verrou($nom)`,
+  `index.php` : la première déposée), le DIP et ses annexes ne se régénèrent plus
+  — l'annexe 7 générée SEULE (= le contrat) reste libre (`dip_modele_verrouille`).
+  Serveur : `POST /documents` → 409 `dip_verrou` + `message`. Écrans : la fenêtre
+  Générer (`verrouDip` / `texteVerrouDip`, `GenererDossier.tsx`, lus dans
+  `GET /legal/suivi` → `pieces`) grise le bouton et dit la raison et le remède ;
+  l'assistant franchisé, étape 1, idem (« 🔒 DIP remis »). Remède : « Remettre le
+  dossier au DIP » (depuis le DIP) ou « Recommencer le parcours » — les deux
+  retirent ces pièces (ce sont des documents du candidat).
+- **« ⟲ Recommencer le parcours »** (fiche → Profil → Zone sensible, administrateur,
+  entre « Remettre au DIP » et « Effacer ») : `RecommencerParcours.tsx` (z-index 262,
+  Échap = elle seule), simulation puis le nom tapé pour confirmer. Serveur
+  `candidat_recommencer($nom, $appliquer)` (`GET|POST /candidates/recommencer`,
+  `require_crm_admin`, candidat par NOM : deux homonymes = refus) : la fiche GARDE
+  la personne (nom, e-mail, téléphone, CP, localité, langue, sexe, âge, `opp_id` /
+  `zone`, origine, campagne, photo, `nl_choix` / `nl_stop`) ; TOUT le parcours part
+  — `crm_notes`, `crm_candidate_docs`, `crm_documents` (+ `crm_doc_pdf`, fichiers
+  déposés, pièces signées), `crm_doc_valeurs`, countdown complet (`crm_cdn_*`),
+  rappels, rendez-vous (+ Google Agenda, puis `reminders_gcal_sync`), immersion,
+  suivi automatique, messages au nom ou à l'adresse (ceux à `ext_uid` — IMAP, SMS
+  reçus — sont MASQUÉS et détachés, `hidden = 1`, `prospect = NULL`, gardés contre la
+  réimportation), réponses / liens / file de score des questionnaires, conversation,
+  comptes `crm_cd_*`, `booked_by` des créneaux. La fiche repart : `stage_idx = 0`,
+  ouverte (`closed = 0`, `closure_*` vidés), `waiting = 0`, `lead_status = ''`,
+  `formule`, `stage_dates`, `jalons_etat`, `nouveau_retire`, `reactive_*` NULL,
+  `person_status = 'contact'`, `stage_changed_at` / `last_activity_at` / `lead_at` =
+  maintenant — elle redevient « Nouveau » (premier e-mail à envoyer). Une note
+  « Parcours recommencé — tout effacé » (étiquette « Retour d'étape », d'où, ce qui
+  est parti, qui) est la seule chose au fil. Restent : demandes reçues
+  (`crm_fl_leads`, journal Meta), audit, newsletters ; PAS de pierre tombale
+  `crm_erased` (ce n'est pas un effacement RGPD). Blocage 409 : retenu pour un
+  emplacement (« Libérer » d'abord). Une transaction sous le verrou `state_rev`
+  (FOR UPDATE puis +1) ; l'écran NE reprend PAS la révision rendue : il relit
+  TOUT l'état (`getState` → `applyServerState`), relit les rappels et rouvre la
+  fiche. Audit `candidate_restart`. Rien n'est envoyé au candidat.
 
 ## Retenir le candidat final d'un emplacement
 

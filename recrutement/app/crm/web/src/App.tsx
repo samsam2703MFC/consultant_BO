@@ -75,6 +75,7 @@ import Newsletters from './Newsletters'
 import EffacerCandidat from './EffacerCandidat'
 import { DocumentsGeneres } from './DocumentsGeneres'
 import RemiseDip, { debutRemise } from './RemiseDip'
+import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
@@ -475,6 +476,8 @@ export default function App() {
   const [effacer, setEffacer] = useState<{ nom: string; email: string } | null>(null)
   /** « Remettre le dossier au DIP » : le nom du candidat visé. */
   const [remiseDip, setRemiseDip] = useState<string | null>(null)
+  /** « Recommencer le parcours — tout effacer » (Profil → Zone sensible, administrateur) : le nom du candidat. */
+  const [recommencer, setRecommencer] = useState<string | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
    *  (« Namur — Rue de Fer 10 »), sinon par la ville seule (« Namur ») — les
    *  fiches anciennes ne portent souvent que la ville. */
@@ -873,6 +876,7 @@ export default function App() {
       if (retenir) return                        // RetenirCandidat gère Échap lui-même
       if (effacer) return                        // EffacerCandidat aussi
       if (remiseDip) return                      // RemiseDip aussi
+      if (recommencer) return                    // RecommencerParcours aussi
       if (renvoiForm) return                     // RenvoiQuestionnaire aussi
       if (resendIdx != null) { setResendIdx(null); return }
       if (formFill) { setFormFill(null); return }
@@ -1428,7 +1432,7 @@ export default function App() {
     const suiv = ici + 1 < N ? s.stages[ici + 1] : null
     return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
   }
-  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setRecommencer(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /**
    * Écran Leads : ouvre la fiche d'un lead d'après son e-mail (comparé comme le
    * lien #candidat=, minuscules et sans espaces). Plusieurs fiches pour une
@@ -1571,7 +1575,7 @@ export default function App() {
     showFlash(true, `Fiche de ${nom} complétée${o ? ` — ${oppName(o)}` : !v.zone ? ' — emplacement en attente' : ''}. Elle est ouverte : appelez, puis validez l'étape.`)
     return null
   }
-  const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setRecommencer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -3174,6 +3178,11 @@ export default function App() {
                           ↩ Remettre le dossier au DIP
                         </button>
                       )}
+                      <button onClick={() => setRecommencer(w.name)}
+                        title="Annule tout le parcours : fil, documents (DIP signé compris), valeurs retenues, countdown et son PIN, rappels, rendez-vous, questionnaires. La fiche garde la personne et repart à l'étape 1. Rien n'est envoyé au candidat."
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
+                        ⟲ Recommencer le parcours
+                      </button>
                       <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
                         title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, ses documents, son countdown (code PIN compris) et ses demandes reçues."
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -4529,6 +4538,27 @@ export default function App() {
             set((st) => ({ candidates: st.candidates.filter((c) => !vise(c)), openCand: null }))
             setReminders((rs) => rs.filter((r) => r.candidate !== nom))
             showFlash(true, `${nom} a été effacé du CRM.`)
+          }} />
+      )}
+      {recommencer && (
+        <RecommencerParcours nom={recommencer}
+          onClose={() => setRecommencer(null)}
+          onFait={() => {
+            // Tout a été effacé côté serveur (fiche remise à l'étape 1, annotations
+            // comprises, révision avancée) : on relit l'état ENTIER puis on rouvre la
+            // fiche — son fil, ses rendez-vous et ses documents se rechargent.
+            const nom = recommencer
+            setRecommencer(null)
+            fermerParcours()
+            setContratsRev((v) => v + 1)
+            void listReminders().then(setReminders)
+            void getState().then((d) => {
+              if (!d || d === STATE_UNCHANGED) return
+              applyServerState(d)
+              const i = d.candidates.findIndex((c) => c.name === nom)
+              if (i >= 0) ouvrirParcours(i)
+            })
+            showFlash(true, `${nom} : parcours recommencé à l'étape 1.`)
           }} />
       )}
       {remiseDip && (() => {

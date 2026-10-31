@@ -8886,6 +8886,245 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
 }
 
 /**
+ * Le DIP ne se régénère plus une fois remis (client, 31 oct. 2026 : « une fois que Remise
+ * du DIP et DocuSign est téléchargé on ne peut plus régénérer le DIP ») : le DIP signé
+ * (DocuSign) ou le scan de la confirmation de remise, déposés à la main, disent quelle
+ * version le candidat a reçue — celle dont le délai de 31 jours part. Rend la première
+ * pièce déposée ({piece, libelle, le}), null sinon. Pour le refaire : « Remettre le
+ * dossier au DIP » (depuis le DIP) ou « Recommencer le parcours » retirent ces pièces.
+ */
+function dip_verrou(string $nom): ?array
+{
+    if (trim($nom) === '') return null;
+    try {
+        $st = db()->prepare("SELECT piece, created_at FROM crm_documents WHERE prospect = ? AND piece IN ('dip-docusign', 'dip-remise') ORDER BY created_at, id LIMIT 1");
+        $st->execute([$nom]);
+        $r = $st->fetch();
+    } catch (Throwable $e) { return null; }   // colonne `piece` absente : rien n'a été déposé
+    if (!$r) return null;
+    $lib = $r['piece'] === 'dip-docusign' ? 'DIP signé (DocuSign)' : 'Confirmation de remise du DIP (scan)';
+    return ['piece' => (string) $r['piece'], 'libelle' => $lib, 'le' => (string) $r['created_at']];
+}
+
+/** Un modèle de la famille du DIP qui ne se régénère plus après la remise : le DIP et ses annexes, sauf l'annexe 7 (générée seule, c'est le contrat). */
+function dip_modele_verrouille(int $tplId): bool
+{
+    try {
+        $st = db()->prepare('SELECT t.code, p.code AS principal FROM crm_doc_templates t LEFT JOIN crm_doc_templates p ON p.id = t.annexe_de WHERE t.id = ?');
+        $st->execute([$tplId]);
+        $r = $st->fetch();
+    } catch (Throwable $e) { return false; }
+    if (!$r) return false;
+    $code = (string) ($r['code'] ?? '');
+    if ($code === 'dip-annexe-7') return false;
+    return $code === 'dip' || (string) ($r['principal'] ?? '') === 'dip';
+}
+
+/**
+ * « Recommencer le parcours — tout effacer » (fiche → Profil → Zone sensible,
+ * administrateur ; client, 31 oct. 2026 : « il faut annuler le parcours du candidat et
+ * recommencer ; rajouter annuler le parcours et effacer toutes les données »). La fiche
+ * GARDE la personne (nom, e-mail, téléphone, code postal, localité, langue, sexe, âge,
+ * emplacement visé, origine, campagne, photo, choix des newsletters) ; tout le parcours
+ * part : annotations et pièces des étapes, documents générés et déposés (PDF compris),
+ * valeurs retenues, countdown et son PIN, rappels, rendez-vous (et Google Agenda),
+ * immersion, messages, e-mails et SMS (les e-mails relevés par IMAP sont masqués et
+ * détachés, gardés contre la réimportation), réponses aux questionnaires et leurs liens,
+ * conversation, comptes de l'ancien espace candidat. La fiche repart à l'étape 1,
+ * ouverte, sans formule, sans statut, comme un dossier qui vient d'arriver (« Nouveau »
+ * jusqu'au premier e-mail). Restent : les demandes reçues (page franchise, journal des
+ * leads Meta), le journal d'activité, les newsletters. Rien n'est envoyé au candidat.
+ * Simulation ($appliquer = false) = la liste exacte, rien d'écrit. Une transaction qui
+ * verrouille puis avance `state_rev` : un onglet resté ouvert recharge au lieu de
+ * réécrire l'ancien parcours.
+ */
+function candidat_recommencer(string $nom, bool $appliquer): array
+{
+    $pdo = db();
+    $nom = trim($nom);
+    if ($nom === '') return ['ok' => false, 'error' => 'bad_body', 'message' => 'Candidat manquant.'];
+    $st = $pdo->prepare('SELECT id, name, email, stage_idx, closed FROM crm_candidates WHERE name = ?');
+    $st->execute([$nom]);
+    $fiches = $st->fetchAll();
+    if (!$fiches) return ['ok' => false, 'error' => 'not_found', 'message' => 'Fiche introuvable.'];
+    // Rappels, rendez-vous, documents, countdown se rattachent au NOM.
+    if (count($fiches) > 1) return ['ok' => false, 'error' => 'homonyme', 'message' => "Deux fiches portent le nom « $nom » : renommez l'une d'elles d'abord (onglet Profil)."];
+    $fiche = $fiches[0];
+    $id = (int) $fiche['id'];
+    $email = strtolower(trim((string) ($fiche['email'] ?? '')));
+    $colonnes = [];
+    $aCol = function (string $t, string $c) use ($pdo, &$colonnes): bool {
+        $k = "$t.$c";
+        if (!array_key_exists($k, $colonnes)) {
+            try { $colonnes[$k] = (bool) $pdo->query("SHOW COLUMNS FROM `$t` LIKE " . $pdo->quote($c))->fetch(); }
+            catch (Throwable $e) { $colonnes[$k] = false; }
+        }
+        return $colonnes[$k];
+    };
+
+    // Blocage : retenu pour un emplacement (l'emplacement est archivé à son nom).
+    $blocages = [];
+    if ($aCol('crm_cd_opportunities', 'assigned_candidate_id')) {
+        $q = $pdo->prepare('SELECT city, spot FROM crm_cd_opportunities WHERE assigned_candidate_id = ?');
+        $q->execute([$id]);
+        foreach ($q->fetchAll() as $o) {
+            $lieu = trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
+            $blocages[] = "Il est retenu pour « $lieu » : libérez d'abord l'emplacement (Emplacements → « Libérer »).";
+        }
+    }
+
+    $plan = [];
+    $ajoute = function (string $libelle, string $table, string $where, array $params, string $action = 'delete', string $set = '') use (&$plan) {
+        $plan[] = compact('libelle', 'table', 'where', 'params', 'action', 'set');
+    };
+    $ajoute('Annotations du fil', 'crm_notes', 'candidate_id = ?', [$id]);
+    $ajoute('Pièces des étapes', 'crm_candidate_docs', 'candidate_id = ?', [$id]);
+    $ajoute('Documents (générés et déposés)', 'crm_doc_pdf', 'doc_id IN (SELECT id FROM crm_documents WHERE prospect = ?)', [$nom]);
+    $ajoute('Documents (générés et déposés)', 'crm_documents', 'prospect = ?', [$nom]);
+    $ajoute('Valeurs retenues du DIP et du contrat', 'crm_doc_valeurs', 'prospect = ?', [$nom]);
+    $cdnP = 'SELECT id FROM crm_cdn_projets WHERE prospect = ?';
+    $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_pieces', "cible = 'point' AND cible_id IN (SELECT id FROM crm_cdn_points WHERE projet_id IN ($cdnP))", [$nom]);
+    $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_points', "projet_id IN ($cdnP)", [$nom]);
+    foreach (['crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) $ajoute("Countdown d'ouverture et code PIN de l'app", $t, "projet_id IN ($cdnP)", [$nom]);
+    $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_projets', 'prospect = ?', [$nom]);
+    $ajoute('Rappels', 'crm_reminders', 'candidate = ?', [$nom]);
+    $ajoute('Rendez-vous', 'crm_appointments', 'prospect = ?', [$nom]);
+    $ajoute('Immersion', 'crm_immersion_evals', 'day_id IN (SELECT id FROM crm_immersion_days WHERE candidate = ?)', [$nom]);
+    $ajoute('Immersion', 'crm_immersion_days', 'candidate = ?', [$nom]);
+    $ajoute('Suivi automatique', 'crm_followup_logs', 'candidate = ?', [$nom]);
+    // Messages : à son nom ou à son adresse. Ceux relevés par IMAP / reçus par SMS (ext_uid)
+    // sont masqués et détachés : leur ext_uid empêche la relève de les réimporter.
+    $condMsg = ['prospect = ?']; $pMsg = [$nom];
+    if ($email !== '') {
+        foreach (['to_addr', 'from_addr', 'cc_addr'] as $c) {
+            if ($c === 'cc_addr' && !$aCol('crm_messages', 'cc_addr')) continue;
+            $condMsg[] = "LOWER($c) LIKE ?"; $pMsg[] = '%' . $email . '%';
+        }
+    }
+    $w = '(' . implode(' OR ', $condMsg) . ')';
+    $avecUid = $aCol('crm_messages', 'ext_uid');
+    $ajoute('Messages, e-mails, SMS et notes du fil', 'crm_messages', $w . ($avecUid ? " AND (ext_uid IS NULL OR ext_uid = '')" : ''), $pMsg);
+    if ($avecUid && $aCol('crm_messages', 'hidden')) {
+        $ajoute('E-mails et SMS reçus (masqués, gardés contre la réimportation)', 'crm_messages', $w . " AND ext_uid IS NOT NULL AND ext_uid <> '' AND hidden = 0", $pMsg, 'redact',
+            'prospect = NULL, hidden = 1' . ($aCol('crm_messages', 'read_at') ? ', read_at = COALESCE(read_at, NOW())' : ''));
+    }
+    if ($email !== '') {
+        $ajoute('Réponses aux questionnaires', 'crm_form_answers', 'LOWER(TRIM(email)) = ?', [$email]);
+        $ajoute('Liens de questionnaire', 'crm_form_tokens', 'LOWER(TRIM(email)) = ?', [$email]);
+        $ajoute('Réponses aux questionnaires', 'crm_form_score_queue', 'LOWER(TRIM(email)) = ?', [$email]);
+        $ajoute('Conversation', 'crm_chat_messages', 'LOWER(TRIM(chat_email)) = ?', [$email]);
+        $pids = [];
+        try {
+            $q = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ?');
+            $q->execute([$email]);
+            $pids = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+        } catch (Throwable $e) { /* pas d'espace candidat */ }
+        if ($pids) {
+            $pIn = implode(',', $pids);
+            foreach (['crm_cd_candidate_steps', 'crm_cd_candidate_badges', 'crm_cd_video_progress', 'crm_cd_appointments', 'crm_cd_applications', 'crm_cd_password_resets'] as $t) {
+                $ajoute("Ancien espace candidat", $t, "candidate_id IN ($pIn)", []);
+            }
+            $ajoute("Ancien espace candidat", 'crm_cd_candidates', "id IN ($pIn)", []);
+        }
+    }
+    if ($aCol('crm_cd_agenda_slots', 'booked_by')) {
+        $cles = array_values(array_filter([$nom, $email]));
+        $ajoute('Créneaux réservés (nom retiré)', 'crm_cd_agenda_slots', 'booked_by IN (' . implode(',', array_fill(0, count($cles), '?')) . ')', $cles, 'redact', "booked_by = ''");
+    }
+
+    foreach ($plan as $i => $op) {
+        try {
+            $q = $pdo->prepare("SELECT COUNT(*) FROM `{$op['table']}` WHERE {$op['where']}");
+            $q->execute($op['params']);
+            $plan[$i]['n'] = (int) $q->fetchColumn();
+        } catch (Throwable $e) { $plan[$i]['n'] = 0; $plan[$i]['absente'] = true; }
+    }
+    $resume = [];
+    foreach ($plan as $op) if ($op['n'] > 0) $resume[$op['libelle']] = ($resume[$op['libelle']] ?? 0) + $op['n'];
+    $etapes = [];
+    try { $etapes = array_map('strval', $pdo->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN)); } catch (Throwable $e) { /* pas d'étapes */ }
+    $restent = [
+        'La fiche : nom, e-mail, téléphone, code postal, localité, langue, sexe, âge, emplacement visé, origine et campagne, photo.',
+        'Les demandes reçues (page franchise, journal des leads Facebook / Instagram) et le journal d’activité.',
+        'Les newsletters déjà reçues et le choix de les recevoir.',
+        "Ce qui est déjà parti chez le candidat (boîte de l'équipe, SMSAPI, DocuSign) : à annuler chez eux si besoin.",
+    ];
+    $bilan = ['ok' => !$blocages, 'applique' => false, 'candidat' => ['nom' => $nom, 'email' => $email],
+        'etape' => (int) $fiche['stage_idx'], 'nomEtape' => $etapes[(int) $fiche['stage_idx']] ?? '', 'etape1' => $etapes[0] ?? '',
+        'closed' => (int) $fiche['closed'] === 1, 'efface' => $resume, 'restent' => $restent, 'blocages' => $blocages,
+        'error' => $blocages ? 'blocked' : null];
+    if (!$appliquer || $blocages) return $bilan;
+
+    // Agenda Google et fichiers repérés AVANT, traités APRÈS le commit.
+    $evenements = []; $fichiers = [];
+    try {
+        $q = $pdo->prepare('SELECT * FROM crm_appointments WHERE prospect = ?');
+        $q->execute([$nom]);
+        foreach ($q->fetchAll() as $a) {
+            if (!empty($a['gcal_event_id'])) $evenements[] = [(string) $a['gcal_event_id'], null];
+            if (!empty($a['gcal_event_id_2']) && setting('google_calendar_id_2')) $evenements[] = [(string) $a['gcal_event_id_2'], (string) setting('google_calendar_id_2')];
+        }
+    } catch (Throwable $e) { /* pas d'agenda */ }
+    $docIds = [];
+    try {
+        $q = $pdo->prepare('SELECT id, file_path FROM crm_documents WHERE prospect = ?');
+        $q->execute([$nom]);
+        foreach ($q->fetchAll() as $d) {
+            $docIds[] = (int) $d['id'];
+            if (trim((string) ($d['file_path'] ?? '')) !== '') $fichiers[] = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
+        }
+    } catch (Throwable $e) { /* pas de documents */ }
+    $u = crm_current_user();
+    $par = trim((string) ($u['name'] ?? ($u['email'] ?? '')));
+    $pdo->beginTransaction();
+    try {
+        $pdo->exec("INSERT IGNORE INTO crm_settings (skey, svalue) VALUES ('state_rev', '0')");
+        $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+        $lock->execute(['state_rev']);
+        $rev = (int) ($lock->fetchColumn() ?: 0);
+        foreach ($plan as $op) {
+            if (!empty($op['absente']) || $op['n'] <= 0) continue;
+            $sql = $op['action'] === 'redact'
+                ? "UPDATE `{$op['table']}` SET {$op['set']} WHERE {$op['where']}"
+                : "DELETE FROM `{$op['table']}` WHERE {$op['where']}";
+            $pdo->prepare($sql)->execute($op['params']);
+        }
+        // La fiche repart à l'étape 1, ouverte, comme un dossier qui vient d'arriver.
+        $set = ['stage_idx = 0', 'waiting = 0', "updated_label = ''", 'closed = 0', 'closure_note = NULL', 'closure_reason = NULL',
+            'closed_date = NULL', 'closed_stage_idx = NULL', "closed_by = ''", "lead_status = ''", "notes_text = NULL",
+            'stage_changed_at = NOW()', 'last_activity_at = NOW()', 'lead_at = NOW()', 'auto_archived = 0',
+            "person_status = 'contact'", 'converted_at = NULL', "converted_by = ''"];
+        foreach (['stage_dates', 'jalons_etat', 'formule', 'nouveau_retire', 'reactive_at', 'reactive_motif'] as $c) {
+            if ($aCol('crm_candidates', $c)) $set[] = "$c = NULL";
+        }
+        $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', $set) . ' WHERE id = ?')->execute([$id]);
+        // La trace au fil : la seule chose qu'il garde.
+        $msg = 'Le dossier était à l’étape ' . ((int) $fiche['stage_idx'] + 1) . ($bilan['nomEtape'] !== '' ? ' · ' . $bilan['nomEtape'] : '')
+            . ((int) $fiche['closed'] === 1 ? ' (parcours arrêté)' : '') . ' ; il repart à l’étape 1' . ($bilan['etape1'] !== '' ? ' · ' . $bilan['etape1'] : '') . '. '
+            . ($resume ? 'Effacés : ' . implode(', ', array_map(fn ($k, $n) => "$k ($n)", array_keys($resume), $resume)) . '. ' : '')
+            . ($par !== '' ? "Par $par. " : '') . "Rien n'a été envoyé au candidat.";
+        $cols = ['prospect', 'direction', 'channel', 'subject', 'body', 'status'];
+        $vals = [$nom, 'sortant', 'note', 'Parcours recommencé — tout effacé', $msg, 'envoye'];
+        if ($aCol('crm_messages', 'tags')) { $cols[] = 'tags'; $vals[] = "Retour d'étape"; }
+        if ($aCol('crm_messages', 'created_by')) { $cols[] = 'created_by'; $vals[] = mb_substr($par, 0, 160); }
+        $pdo->prepare('INSERT INTO crm_messages (' . implode(',', $cols) . ') VALUES (' . implode(',', array_fill(0, count($cols), '?')) . ')')->execute($vals);
+        $rev++;
+        $pdo->prepare('UPDATE crm_settings SET svalue = ? WHERE skey = ?')->execute([(string) $rev, 'state_rev']);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('recommencer le parcours : ' . $e->getMessage());
+        return ['ok' => false, 'applique' => false, 'error' => 'server_error', 'message' => "Le parcours n'a pas pu être recommencé ; rien n'a été modifié."] + $bilan;
+    }
+    if ($docIds) { try { docpdf_oublier($docIds); } catch (Throwable $e) { /* best-effort */ } }
+    foreach ($evenements as [$eid, $cal]) { try { gcal_delete($eid, $cal); } catch (Throwable $e) { /* best-effort */ } }
+    foreach ($fichiers as $f) { if (is_file($f)) @unlink($f); }
+    if (!empty($resume['Rappels'])) { try { reminders_gcal_sync(); } catch (Throwable $e) { /* best-effort */ } }
+    audit_log('candidate_restart', 'candidate', $nom, ['elements' => array_sum($resume), 'etape' => (int) $fiche['stage_idx'], 'clos' => (int) $fiche['closed']]);
+    return ['applique' => true, 'rev' => $rev] + $bilan;
+}
+
+/**
  * Rattache les candidats à leur emplacement.
  *
  * @param bool $apply false = simulation (rien n'est écrit), true = on écrit.
@@ -13856,6 +14095,16 @@ try {
         out($r, $method === 'GET' && ($r['error'] ?? '') === 'blocked' ? 200 : $code);
     }
 
+    // « Recommencer le parcours — tout effacer » : GET = ce qui partirait, POST = on l'efface.
+    if (($method === 'GET' || $method === 'POST') && $path === '/candidates/recommencer') {
+        require_crm_admin();
+        $b = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : $_GET;
+        $r = candidat_recommencer((string) ($b['name'] ?? ''), $method === 'POST');
+        $err = (string) ($r['error'] ?? '');
+        $code = $err === '' ? 200 : ($err === 'not_found' ? 404 : ($err === 'bad_body' ? 422 : ($err === 'server_error' ? 500 : 409)));
+        out($r, $method === 'GET' && $err === 'blocked' ? 200 : $code);
+    }
+
     // « Remettre le dossier au DIP » : GET = ce qui partirait, POST = on le retire.
     if (($method === 'GET' || $method === 'POST') && $path === '/candidates/remise-dip') {
         require_crm_admin();
@@ -14702,6 +14951,12 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b)) out(['error' => 'bad_body'], 422);
         $u = crm_current_user();
+        // Le DIP remis (DIP signé ou scan de remise déposé) ne se régénère plus.
+        $tplV = (int) ($b['templateId'] ?? 0);
+        if ($tplV > 0 && dip_modele_verrouille($tplV) && ($v = dip_verrou(trim((string) ($b['prospect'] ?? ''))))) {
+            out(['error' => 'dip_verrou', 'verrou' => $v, 'message' => "Le DIP a été remis (« {$v['libelle']} » déposé le " . date('d/m/Y', strtotime($v['le']) ?: time())
+                . ") : il ne se régénère plus. Pour le refaire : fiche → Profil → « Remettre le dossier au DIP » (depuis le DIP) ou « Recommencer le parcours »."], 409);
+        }
         $docId = document_save($b, $u['name'] ?? null);
         audit_log('document_saved', 'document', mb_substr((string) ($b['name'] ?? ''), 0, 190), ['prospect' => (string) ($b['prospect'] ?? ''), 'status' => (string) ($b['status'] ?? '')]);
         out(['ok' => true, 'id' => $docId]);
