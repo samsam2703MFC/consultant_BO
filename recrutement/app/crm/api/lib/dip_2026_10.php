@@ -2129,6 +2129,266 @@ DIPHTML,
 DIPHTML,
     ],
     [
+        'code' => 'pacte-actionnaires',
+        'n' => 0,
+        'nom' => 'Pacte d’actionnaires',
+        'type' => 'contrat',
+        'seul' => true,
+        'etape2' => 'signature',
+        'facultatif' => true,
+        'desc' => 'Pacte entre l’Actionnaire Franchiseur et l’Actionnaire Franchisé, en présence de la société du franchisé : information financière, accord sur les décisions importantes, promesse de vente des actions, agrément et préemption ; annexe 2 = acte d’adhésion. À générer si nécessaire, à l’étape Signature.',
+        'vars' => [['key' => 'pacte_date', 'label' => 'Pacte d’actionnaires : date', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'pacte_franchiseur_texte', 'label' => 'Pacte d’actionnaires : l’Actionnaire Franchiseur (forme, dénomination, siège, n° BCE, représentant et qualité)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pacte_franchiseur_nom', 'label' => 'Pacte d’actionnaires : nom court de l’Actionnaire Franchiseur (sa dénomination)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'associe', 'label' => 'Associé — civilité, prénom et nom (en général le candidat)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'adresse_domicile', 'label' => 'Adresse du domicile', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'franchise_denomination', 'label' => 'Société du franchisé — dénomination', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_forme', 'label' => 'Société du franchisé — forme', 'source' => 'manual', 'required' => false, 'defaultValue' => 'société à responsabilité limitée'], ['key' => 'franchise_bce', 'label' => 'Société du franchisé — n° BCE', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_siege', 'label' => 'Société du franchisé — siège social', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_representant', 'label' => 'Société du franchisé — représentant et qualité (ex. Monsieur Jean Dupont, en sa qualité de gérant)', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'date_contrat', 'label' => 'Date du contrat de franchise', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pacte_actions_franchise', 'label' => 'Pacte d’actionnaires : nombre d’actions de l’Actionnaire Franchisé', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pret_actions_franchiseur', 'label' => 'Pacte d’actionnaires : nombre d’actions de l’Actionnaire Franchiseur', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pacte_part_franchise', 'label' => 'Pacte d’actionnaires : part de l’Actionnaire Franchisé dans le capital', 'source' => 'manual', 'required' => false, 'defaultValue' => '95 %'], ['key' => 'pacte_part_franchiseur', 'label' => 'Pacte d’actionnaires : part de l’Actionnaire Franchiseur dans le capital', 'source' => 'manual', 'required' => false, 'defaultValue' => '5 %'], ['key' => 'pacte_seuil_impaye', 'label' => 'Pacte d’actionnaires : impayé qui ouvre l’information et la promesse de vente (art. 4.1 et 6.1.1)', 'source' => 'manual', 'required' => false, 'defaultValue' => '10.000,00 euros'], ['key' => 'pacte_multiple_ebe', 'label' => 'Pacte d’actionnaires : multiple de l’EBE pour valoriser les actions (art. 6.3.1)', 'source' => 'manual', 'required' => false, 'defaultValue' => '4,5'], ['key' => 'pacte_duree', 'label' => 'Pacte d’actionnaires : durée initiale, en années (la même que le contrat de franchise)', 'source' => 'manual', 'required' => false, 'defaultValue' => 'neuf (9)'], ['key' => 'pacte_pret', 'label' => 'Pacte d’actionnaires : une convention de prêt l’accompagne (annexe 3)', 'source' => 'manual', 'required' => true, 'defaultValue' => 'oui']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<p style="text-align:center"><strong>PACTE D’ACTIONNAIRES</strong></p>
+<p style="text-align:center"><strong>{{ pacte_date }}</strong></p>
+<p class="dip-intro"><strong>ENTRE</strong></p>
+<p style="white-space:pre-line">(1) {{ pacte_franchiseur_texte }}</p>
+<p><em>Ci-après dénommée « </em><strong><em>{{ pacte_franchiseur_nom }}</em></strong><em> » ou l’« </em><strong><em>Actionnaire Franchiseur</em></strong><em> » ;</em></p>
+<p class="dip-intro"><strong>ET</strong></p>
+<p>(2) {{ associe }}, demeurant {{ adresse_domicile }} ;</p>
+<p><em>Ci-après dénommé(e) l’« </em><strong><em>Actionnaire Franchisé</em></strong><em> » ;</em></p>
+<p class="dip-intro"><strong>EN PRÉSENCE DE</strong></p>
+<p>(3) La {{ franchise_forme }} {{ franchise_denomination }}, dont le siège est établi à {{ franchise_siege }} et inscrite à la Banque-Carrefour des Entreprises sous le numéro {{ franchise_bce }}, représentée par {{ franchise_representant }} ;</p>
+<p><em>Ci-après dénommée la « </em><strong><em>Société</em></strong><em> » ;</em></p>
+<p>Les Parties sub (1) à (3) sont dénommées conjointement les « Parties » et séparément une « Partie ».</p>
+<p class="dip-intro"><strong>IL A ÉTÉ PRÉALABLEMENT EXPOSÉ CE QUI SUIT :</strong></p>
+<p>(A) En date du {{ date_contrat }}, la Société et l’Actionnaire Franchiseur ont conclu un contrat de franchise portant sur l’exploitation d’un point de vente sous l’enseigne « L’ATELIER BY » (ci-après, le « Contrat de franchise »), repris en Annexe 1.</p>
+<p class="dip-intro">(B) {{ associe }} et {{ pacte_franchiseur_nom }} sont actionnaires de la Société au jour de la signature du présent pacte (ci-après, le « Pacte ») selon la répartition suivante :</p>
+<ul>
+<li>{{ associe }} détient {{ pacte_actions_franchise }} actions ;</li>
+<li>{{ pacte_franchiseur_nom }} détient {{ pret_actions_franchiseur }} actions.</li>
+</ul>
+<p>(C) La participation minoritaire de l’Actionnaire Franchiseur au sein de la Société a pour objectif de permettre à l’Actionnaire Franchiseur de réagir avec rapidité et efficacité afin de ne pas rester spectateur d’une situation financière dégradée et/ou risquée de la Société dans l’exploitation de la franchise.</p>
+<p>(D) Ainsi, dans la perspective de préserver la stabilité de la Société ainsi que la pérennité de l’exploitation du point de vente par cette dernière sous l’enseigne « L’ATELIER BY » (ci-après, le « Point de vente »), les Parties souhaitent établir un actionnariat stable de la Société et la gestion de cette dernière par les accords et engagements définis dans le Pacte. Les Parties reconnaissent et conviennent que les accords repris dans le Pacte sont également pris dans l’intérêt de la Société.</p>
+<p>(E) La Société est partie au Pacte afin qu’il lui soit opposable et qu’elle soit en mesure de le respecter dans les cas où il lui serait applicable.</p>
+<p class="dip-intro"><strong>CECI EXPOSÉ, IL A ÉTÉ CONVENU CE QUI SUIT :</strong></p>
+<h2>TITRE I : DISPOSITIONS GÉNÉRALES</h2>
+<h3>ARTICLE 1 : OBJET</h3>
+<p class="dip-intro">1.1 Afin d’atteindre l’objectif exposé aux points (C) et (D) du Préambule, les Parties conviennent de la mise en place d’un système fonctionnant autour des trois axes suivants :</p>
+<p>(a) l’Actionnaire Franchiseur bénéficiera d’une information préalable quant aux éléments financiers de la Société ainsi qu’aux éléments susceptibles d’affecter sa pérennité ou celle de l’exploitation du Point de vente (voyez l’article 4) ;</p>
+<p>(b) l’Actionnaire Franchiseur devra donner son accord sur les décisions importantes pour la Société en ce qu’elles présentent un caractère stratégique ou sont susceptibles d’avoir une incidence sur la continuité ou la viabilité économique de la Société et/ou du Point de vente (voyez l’article 5) ;</p>
+<p>(c) l’Actionnaire Franchiseur bénéficiera d’une promesse de vente des Actions de l’Actionnaire Franchisé en cas de difficultés financières conséquentes de la Société (voyez l’article 6).</p>
+<p>1.2 En sus de ce qui précède, les Parties conviennent de régir par le Pacte leur collaboration dans le cadre de la gouvernance et de la gestion de la Société.</p>
+<h3>ARTICLE 2 : DÉFINITIONS ET INTERPRÉTATION</h3>
+<h4>2.1 Définitions</h4>
+<table>
+<tr><td style="width:32%"><strong>« Acte d’adhésion »</strong></td><td>signifie le modèle de l’acte dans la forme fixée dans l’Annexe 2 ;</td></tr>
+<tr><td><strong>« Actions »</strong></td><td>signifie toutes les actions émises par la Société que les Actionnaires possèdent ou posséderaient ultérieurement ainsi que toutes celles qui seraient issues desdites actions ou leur seraient substituées par suite d’opérations de toute nature (division, transformation, apport, fusion, apport partiel d’actifs, etc.) ;</td></tr>
+<tr><td><strong>« Actionnaire »</strong></td><td>désigne toute personne physique ou morale détenant une ou des Action(s) et signataire du Pacte ou qui viendrait à y adhérer ultérieurement ;</td></tr>
+<tr><td><strong>« Administrateur(s) »</strong></td><td>désigne un ou plusieurs membre(s) du conseil d’administration ;</td></tr>
+<tr><td><strong>« Annexes »</strong></td><td>signifie les annexes au Pacte ;</td></tr>
+<tr><td><strong>« Cession »</strong></td><td>signifie toute opération ayant pour objet ou conséquence, directe ou indirecte, le transfert de la propriété ou du bénéfice économique d’une ou plusieurs Action(s) ou de tout autre droit lié à une ou plusieurs Action(s) (tel que le droit de vote ou le droit au dividende), toute forme de démembrement de la propriété d’une ou plusieurs Action(s), à titre onéreux ou à titre gratuit, entre vifs ou à cause de mort, que ce soit, sans que cette liste ne soit limitative, par voie de vente, donation, succession, échange, certification, apport, apport d’universalité, apport de branche d’activité, fusion, scission ou toute autre forme de transmission universelle ; le verbe « céder » sera interprété en conséquence ;</td></tr>
+<tr><td><strong>« Cessionnaire »</strong></td><td>désigne un ou plusieurs bénéficiaires d’une Cession, agissant ou non de concert et préalablement ou non Actionnaire de la Société ;</td></tr>
+<tr><td><strong>« Décisions importantes »</strong></td><td>désigne (i) toute décision des Actionnaires susceptible d’entraîner une modification des Statuts, (ii) toute décision relative à la distribution des dividendes, (iii) toute décision relative à la Cession des Actions détenues par la Société dans une société tierce ou à la prise de participation par la Société dans une société tierce et (iv) toute décision relative à la création de filiale par la Société, à la mise en location-gérance du fonds de commerce, à la cession du fonds de commerce, à la fusion ou encore à la cessation des activités de la Société ou de ses filiales ;</td></tr>
+<tr><td><strong>« Droit de Préemption »</strong></td><td>a la signification visée à l’article 7.3 ;</td></tr>
+<tr><td><strong>« Filiale(s) »</strong></td><td>signifie une société et/ou les sociétés dans laquelle ou lesquelles la Société détient un pouvoir de contrôle au sens de l’article 1:16 du Code des sociétés et des associations ;</td></tr>
+<tr><td><strong>« Groupe »</strong></td><td>signifie la Société et ses Filiales ;</td></tr>
+<tr><td><strong>« Notification de Cession »</strong></td><td>signifie la notification telle que visée à l’article 7.2.3 ;</td></tr>
+<tr><td><strong>« Notification du Droit de Préemption »</strong></td><td>a la signification prévue à l’article 7.3.2 ;</td></tr>
+<tr><td><strong>« Offrant »</strong></td><td>a la signification prévue à l’article 7.2.1 ;</td></tr>
+<tr><td><strong>« Pacte »</strong></td><td>signifie le présent pacte en ce compris ses Annexes ;</td></tr>
+<tr><td><strong>« Participation »</strong></td><td>désigne les Actions émises dont chaque Actionnaire est titulaire dans le capital de la Société en proportion du nombre total des Actions émises au moment de l’événement et du calcul du niveau de ladite Participation ;</td></tr>
+<tr><td><strong>« Prix de Cession »</strong></td><td>a la signification prévue à l’article 7.2.3 ;</td></tr>
+<tr><td><strong>« Société »</strong></td><td>signifie la {{ franchise_forme }} {{ franchise_denomination }} dont le siège est établi à {{ franchise_siege }} et inscrite à la Banque-Carrefour des Entreprises sous le numéro {{ franchise_bce }} ;</td></tr>
+<tr><td><strong>« Statuts »</strong></td><td>signifie les statuts de la Société ;</td></tr>
+<tr><td><strong>« Tiers »</strong></td><td>désigne toute personne non signataire du Pacte ;</td></tr>
+<tr><td><strong>« Titres »</strong></td><td>désigne (i) les Actions, (ii) toutes valeurs mobilières émises par la Société donnant droit, immédiatement ou à terme, à une quotité du capital social ou des droits de vote de la Société, notamment et sans que cette liste soit limitative, par conversion, remboursement, souscription, présentation ou exercice d’un bon, et (iii) tout droit d’attribution, de souscription ou de priorité à ces Actions et valeurs mobilières.</td></tr>
+</table>
+<p>2.2 Les termes et expressions utilisés au pluriel dans le Pacte auront la même signification, sauf stipulation contraire, que lorsqu’ils sont utilisés au singulier et réciproquement.</p>
+<p>2.3 Dans le Pacte, sauf mention contraire, toute référence à un article, sous-article ou annexe doit être considérée comme une référence à un article, sous-article ou annexe du Pacte.</p>
+<p>2.4 Les Annexes font partie intégrante du Pacte.</p>
+<p>2.5 Les délais visés dans le Pacte se calculent de minuit à minuit. Ils sont calculés depuis le lendemain du jour de l’acte ou de l’événement qui y donne cours. Le jour de l’échéance est compris dans le délai. Lorsque le jour de l’échéance est un samedi, un dimanche ou un jour férié légal en Belgique, celui-ci est reporté au plus prochain jour ouvrable. Tous les délais se calculent en jours calendrier, sauf disposition contraire du Pacte. Les délais établis en mois ou en années se calculent de quantième à veille de quantième.</p>
+<p>2.6 Par l’utilisation de l’expression « usera de ses meilleurs efforts » (ou toute expression équivalente ou dérivée de celle-ci) dans le Pacte, les Parties ont l’intention de faire référence au concept de droit belge de l’« obligation de moyen ».</p>
+<p>2.7 Par l’utilisation de l’expression « fera en sorte que » ou « veillera à » (ou toute expression équivalente ou dérivée de celle-ci) dans le Pacte, les Parties ont l’intention de faire référence au concept de droit belge du « porte-fort ».</p>
+<p>2.8 Les titres des articles et sous-articles ont pour seul objet de faciliter la lecture et la référence à d’autres articles ou sous-articles du Pacte. Ils ne définissent, limitent ou décrivent en aucune manière la portée ou le contenu des articles ou sous-articles auxquels ils se rapportent.</p>
+<p>2.9 Les paragraphes en italique sont une reproduction des dispositions des Statuts auxquelles il ne serait pas dérogé par le Pacte.</p>
+<h2>TITRE II : ACTIONNARIAT DE LA SOCIÉTÉ</h2>
+<h3>ARTICLE 3 : TITULAIRES, FORME ET DROITS ATTACHÉS AUX ACTIONS</h3>
+<p>3.1 L’actionnariat de la Société est réparti comme suit à la date du Pacte :</p>
+<table><thead><tr><td><strong>Actionnaires</strong></td><td style="width:26%"><strong>Actions</strong></td><td style="width:22%"><strong>Pourcentage</strong></td></tr></thead>
+<tr><td>{{ pacte_franchiseur_nom }}</td><td>{{ pret_actions_franchiseur }} actions</td><td>{{ pacte_part_franchiseur }}</td></tr>
+<tr><td>{{ associe }}</td><td>{{ pacte_actions_franchise }} actions</td><td>{{ pacte_part_franchise }}</td></tr>
+</table>
+<p>3.2 Toutes les Actions bénéficient de droits identiques, sous réserve des dispositions du Pacte ou des Statuts.</p>
+<h2>TITRE III : SYSTÈME DE GOUVERNANCE ET DE SAUVEGARDE</h2>
+<h3>ARTICLE 4 : INFORMATION PRÉALABLE DE L’ACTIONNAIRE FRANCHISEUR SUR LES INFORMATIONS FINANCIÈRES</h3>
+<p>4.1 L’Actionnaire Franchisé s’engage et se porte fort de la communication par la Société à l’Actionnaire Franchiseur des informations et des documents décrits ci-après selon les modalités suivantes :</p>
+<p><u>(a) Les documents financiers</u></p>
+<p>La Société communiquera chaque année, endéans les cent-vingt (120) jours suivant la clôture de l’exercice comptable : un rapport de gestion, les comptes annuels de la Société ainsi que le budget prévisionnel de l’exercice suivant.</p>
+<p>En outre, endéans les soixante (60) jours de la fin du premier semestre de l’exercice comptable, la Société communiquera à l’Actionnaire Franchiseur une situation comptable semestrielle de la Société comprenant un bilan et un compte de résultat détaillé. Dans l’hypothèse où cette situation comptable ferait état d’un solde de trésorerie négatif et d’un résultat semestriel négatif, la Société communiquera également un plan de trésorerie prévisionnel du second semestre dudit exercice comptable.</p>
+<p><u>(b) Les informations stratégiques</u></p>
+<p>La Société communiquera à l’Actionnaire Franchiseur toute information et toute décision qui se rapportent à toute situation ou tout événement majeur susceptible (i) d’avoir un effet significatif défavorable sur la répartition ou la structure de l’actionnariat de la Société, (ii) de créer des pertes significatives pour la Société, (iii) de compromettre l’exécution du Contrat de franchise ou (iv) de mettre en péril l’exploitation du Point de vente.</p>
+<p>En particulier, l’Actionnaire Franchiseur devra être informé par la Société de l’utilisation totale de la ligne de découvert autorisée par l’une des banques de la Société lorsque cette utilisation totale s’ajoute à un impayé de la Société supérieur à {{ pacte_seuil_impaye }} (notamment dettes fournisseurs, bailleur, franchiseur, sociales, etc.).</p>
+<h3>ARTICLE 5 : NÉCESSITÉ D’ACCORD DE L’ACTIONNAIRE FRANCHISEUR SUR LES DÉCISIONS IMPORTANTES</h3>
+<p>5.1 L’Actionnaire Franchisé s’engage à obtenir l’accord de l’Actionnaire Franchiseur en cas de prise de Décisions importantes selon les modalités prévues aux sous-articles 5.2 et suivants.</p>
+<p>5.2 Lorsque la prise d’une Décision importante est envisagée, l’Actionnaire Franchisé devra obligatoirement consulter l’Actionnaire Franchiseur au moins quinze (15) jours avant la date de réalisation projetée de l’opération en lui transmettant au préalable l’intégralité des documents nécessaires à l’instruction de la question. La transmission des documents se fait par courrier recommandé avec accusé de réception et par e-mail.</p>
+<p>5.3 L’accord de l’Actionnaire Franchiseur sur les Décisions importantes sera communiqué par tous moyens écrits.</p>
+<p>5.4 En cas d’absence de réponse de l’Actionnaire Franchiseur endéans les quatorze (14) jours suivant la réception des documents mentionnés à l’article 5.2, l’Actionnaire Franchiseur est présumé avoir donné son accord pour la prise de la Décision importante.</p>
+<p>5.5 En tout état de cause, les Parties s’interdisent de demander l’inscription à l’ordre du jour d’une assemblée générale de projets de résolution portant sur des Décisions importantes qui n’auraient pas préalablement recueilli l’autorisation de l’Actionnaire Franchiseur.</p>
+<h3>ARTICLE 6 : PROMESSE DE VENTE EN FAVEUR DE L’ACTIONNAIRE FRANCHISEUR (OU OPTION D’ACHAT)</h3>
+<h4>6.1 Les hypothèses de mise en œuvre de la promesse de vente</h4>
+<p class="dip-intro">6.1.1 L’Actionnaire Franchiseur aura la faculté de mettre en œuvre les dispositions du présent article 6 relatives à la promesse de vente en sa faveur dans les cas suivants :</p>
+<p>(a) en cas d’utilisation totale de la ligne de découvert autorisée par l’une des banques de la Société et d’au moins un impayé par la Société d’une dette supérieure à {{ pacte_seuil_impaye }} (notamment dettes fournisseurs, bailleur, franchiseur, fiscales, sociales, etc.) (conditions cumulatives) ;</p>
+<p>(b) en cas de cessation de paiements, de faillite, d’insolvabilité de la Société ou si le patrimoine de la Société fait l’objet d’une saisie exécutoire au profit d’un tiers ;</p>
+<p class="dip-intro">(c) en cas de cessation du Contrat de franchise pour l’une des raisons suivantes :</p>
+<ul>
+<li>non-renouvellement du Contrat de franchise ;</li>
+<li>résiliation par la Société pour toute cause de résiliation ;</li>
+<li>résiliation par l’Actionnaire Franchiseur pour faute de la Société ou de l’Actionnaire Franchisé au Contrat de franchise ;</li>
+</ul>
+<p>(d) la Société a pris la décision de cesser l’exploitation du Point de vente ;</p>
+<p>(e) en cas de cession des Actions entraînant un changement de l’actionnaire majoritaire, en cas de démission ou de révocation de l’Actionnaire Franchisé en sa qualité d’administrateur, et lorsqu’un tiers non agréé par l’Actionnaire Franchiseur ou non signataire du Pacte entre au capital de la Société ;</p>
+<section data-si="pacte_pret=oui">
+<p>(f) en cas de non-respect de l’obligation de communication visée à l’article 4.1 (communication des éléments financiers), dans un délai de huit (8) jours suivant la mise en demeure, restée sans effet, adressée par lettre recommandée avec avis de réception par l’Actionnaire Franchiseur ;</p>
+<p>(g) en cas de non-respect par la Société des modalités et obligations fixées dans la Convention de prêt reprise en Annexe 3.</p>
+</section>
+<section data-si="pacte_pret=non">
+<p>(f) en cas de non-respect de l’obligation de communication visée à l’article 4.1 (communication des éléments financiers), dans un délai de huit (8) jours suivant la mise en demeure, restée sans effet, adressée par lettre recommandée avec avis de réception par l’Actionnaire Franchiseur.</p>
+</section>
+<h4>6.2 Modalités de mise en œuvre de l’option d’achat par l’Actionnaire Franchiseur</h4>
+<p>6.2.1 En cas de réalisation de l’un des cas exposés à l’article 6.1.1, l’Actionnaire Franchisé consent à proposer à vendre la totalité de ses Actions à l’Actionnaire Franchiseur sans que cet engagement vaille obligation pour ce dernier d’acheter lesdites Actions.</p>
+<p class="dip-intro">6.2.2 Les modalités sont les suivantes :</p>
+<p>(a) L’Actionnaire Franchiseur notifiera sa volonté de lever l’option d’achat portant sur les Actions de l’Actionnaire Franchisé à tout moment pendant une période de douze (12) mois suivant la survenance de l’un des événements listés à l’article 6.1.1.</p>
+<p>(b) Si l’Actionnaire Franchiseur lève l’option d’achat, il s’engage inconditionnellement à verser le prix des Actions sous promesse de vente dans les quarante-cinq (45) jours de la notification de la levée et, le cas échéant, le solde de la créance en compte courant à l’Actionnaire Franchisé et ce, par virement bancaire.</p>
+<p>(c) L’Actionnaire Franchisé devra alors remettre à l’Actionnaire Franchiseur un ordre de mouvement, valablement établi et dûment signé, concernant l’intégralité de ses Actions de la Société, concomitamment au paiement du prix des Actions sous promesse de vente et, le cas échéant, du prix du solde de la créance en compte courant à l’Actionnaire Franchisé.</p>
+<p>(d) Pour le calcul de la valorisation des Actions, le BFR et la Trésorerie nette seront calculés à partir de la dernière situation comptable de la Société dont dispose l’Actionnaire Franchiseur. La moyenne des 3 derniers Excédents Bruts d’Exploitation sera calculée sans tenir compte de la dernière situation comptable intermédiaire de la Société. Dans l’hypothèse où, à la date de la valorisation, la Société n’a pas établi 3 comptes sociaux annuels successifs, il ne sera retenu que des comptes existants pour la détermination de la moyenne de référence.</p>
+<p>(e) En cas de défaillance de l’Actionnaire Franchisé dans l’exécution du présent article, le ou les Actionnaires Franchisés donnent mandat d’intérêt commun au représentant légal de la Société de signer en leur nom l’ordre de mouvement pour les Actions sous promesse de vente en exercice de la promesse, à condition que le prix leur soit versé s’ils ont indiqué les références de leur compte bancaire, ou bien consigné à leur bénéfice auprès de la Caisse des Dépôts et Consignations ou sur le compte CARPA du conseil de l’Actionnaire Franchiseur.</p>
+<p>(f) En cas de décès d’un Actionnaire Franchisé tenu par la promesse de vente, ses héritiers ou ayants droit, qu’ils soient mineurs ou incapables, seront tenus solidairement et indivisiblement de l’exécution des obligations de la promesse de vente pour le compte de l’Actionnaire Franchisé décédé, l’Actionnaire Franchiseur étant d’ores et déjà dispensé d’effectuer la signification prévue à l’article 877 du Code civil.</p>
+<p>6.2.3 L’Actionnaire Franchisé s’engage irrévocablement à céder à l’Actionnaire Franchiseur les Actions sous promesse de vente qu’il détient au sein du capital de la Société et ce, dans les conditions visées au présent article.</p>
+<p>6.2.4 L’Actionnaire Franchiseur aura la possibilité de payer le prix de vente en transférant toute créance directe ou indirecte qu’il détiendrait sur la Société vers l’Actionnaire Franchisé, qui accepte. Ce montant viendra en déduction du prix de vente et la créance sera considérée comme remboursée à la Société.</p>
+<h4>6.3 Prix de vente des Actions sous promesse de vente</h4>
+<p class="dip-intro">6.3.1 Le prix de vente des Actions sous promesse de vente à l’Actionnaire Franchiseur (ci-après le « Prix de vente des Actions sous promesse ») sera égal à :</p>
+<p style="text-align:center"><strong>N × Valorisation de référence</strong></p>
+<p class="dip-intro">où N est la proportion des Actions sous promesse de vente par rapport au nombre total d’Actions :</p>
+<p style="text-align:center">N = Nombre d’Actions sous promesse de vente ÷ Nombre d’Actions composant le capital social de la Société</p>
+<p class="dip-intro">et où la Valorisation de référence est déterminée par :</p>
+<p style="text-align:center">({{ pacte_multiple_ebe }} × moyenne des 3 derniers Excédents Bruts d’Exploitation de la Société) + Besoin en fonds de roulement (BFR) + Trésorerie nette.</p>
+<section data-si="pacte_pret=oui"><p>L’Actionnaire Franchiseur aura également la possibilité de payer le prix de vente en transférant la créance que le prêteur ou l’Actionnaire Franchiseur détient sur la Société en vertu de la Convention de prêt (Annexe 3) vers l’Actionnaire Franchisé, qui accepte, étant précisé qu’en aucun cas le prix de vente ne pourra être inférieur au montant du solde restant dû du prêt octroyé par le prêteur ou l’Actionnaire Franchiseur à la Société ; l’Actionnaire Franchisé s’engage à rembourser si nécessaire le montant dû à l’Actionnaire Franchiseur ou au prêteur après compensation entre le solde restant dû du prêt et le prix de vente des Actions.</p></section>
+<p>Sur demande de l’Actionnaire Franchiseur, la Société a l’obligation de lui communiquer une situation comptable intermédiaire de moins de trois mois, réalisée par un expert-comptable.</p>
+<p>À défaut de communication à l’Actionnaire Franchiseur de cette situation dans un délai de quinze (15) jours à la suite de sa demande, l’Actionnaire Franchisé s’engage à régulariser la cession de ses Actions à l’Actionnaire Franchiseur, conformément à l’article 6.2.2. Le montant du Prix de vente sera versé par l’Actionnaire Franchiseur sur un compte rubriqué auprès de tout établissement bancaire acceptant cette mission.</p>
+<p>Dès communication à l’Actionnaire Franchiseur de la situation demandée, l’Actionnaire Franchiseur actualisera la valorisation du BFR et de la Trésorerie nette. Le montant du Prix de vente sera ainsi recalculé. L’Actionnaire Franchiseur s’engage à verser le Prix de vente au plus tard dans un délai de quarante-cinq (45) jours à compter de la réception de la situation comptable.</p>
+<p class="dip-intro">Si, à l’issue d’une durée de quatre (4) mois à compter de la demande de l’Actionnaire Franchiseur, la situation comptable n’a toujours pas été communiquée à l’Actionnaire Franchiseur, les Parties actualiseront le Prix de vente en considérant que la somme du BFR et de la Trésorerie nette représente une valeur négative telle que :</p>
+<p style="text-align:center">({{ pacte_multiple_ebe }} × moyenne des 3 derniers Excédents Bruts d’Exploitation) + (BFR + Trésorerie nette) = 0.</p>
+<p>L’Actionnaire Franchiseur pourra obtenir de l’établissement bancaire que lui soit versé le Prix de vente.</p>
+<p class="dip-l3">6.3.2 Désaccord sur la valorisation des Actions sous promesse de vente</p>
+<p>À défaut d’accord sur le calcul des éléments composant la valorisation des Actions sous promesse de vente, l’une quelconque des Parties pourra désigner un expert (ci-après l’« Expert ») chargé d’effectuer le calcul de ces éléments et statuant dans les conditions des articles 962 et suivants du Code judiciaire. L’Expert sera tenu de se conformer à la formule ci-dessus, sa mission consistant à trancher le désaccord des Parties sur le calcul des éléments de la valorisation et non à évaluer le Prix de vente selon des critères économiques différents de ceux de ladite formule.</p>
+<p>L’Expert sera désigné d’un commun accord dans un délai de quinze (15) jours ouvrés à compter de la survenance du différend sur la fixation du Prix de vente ou, à défaut de désignation dans ce délai, par le Président du Tribunal de l’entreprise du siège de la Société, statuant en la forme des référés à la requête de la Partie la plus diligente.</p>
+<p>Les Parties s’engagent à se conformer à la décision de l’Expert portant sur le Prix de vente. Le coût et les frais liés à la nomination de l’Expert seront répartis à parts égales entre les Parties.</p>
+<h2>TITRE IV : TRANSFERT D’ACTIONS</h2>
+<h3>ARTICLE 7 : CESSIONS D’ACTIONS</h3>
+<h4>7.1 Cession autorisée</h4>
+<p>7.1.1 Les Parties conviennent qu’elles pourront procéder de plein droit à la cession de leurs Actions envers une société dont elles détiennent le contrôle au sens du Code des sociétés et des associations, moyennant simple notification aux autres Parties et l’adhésion par la société cessionnaire au présent Pacte.</p>
+<p>7.1.2 Cette cession est strictement conditionnée par la conclusion d’un accord préalable entre la société cessionnaire des Actions et les Parties autres que la Partie cédante, aux termes duquel la société cessionnaire sera tenue de revendre ses Actions aux Parties à leur première demande, aux mêmes conditions de prix, dans l’hypothèse où la Partie cédante ne détiendrait plus le contrôle de la société cessionnaire. La Partie cédante s’engage à spontanément et sans délai notifier une telle perte de contrôle aux autres Parties.</p>
+<p>7.1.3 Les Parties conviennent qu’elles pourront également procéder de plein droit à la cession de leurs Actions entre Actionnaires.</p>
+<h4>7.2 Agrément</h4>
+<p>7.2.1 Toute Cession de Titres par un Actionnaire (ci-après, l’« Actionnaire Cédant ») à un tiers (ci-après, l’« Offrant ») est soumise à l’agrément de l’unanimité des Actionnaires.</p>
+<p>7.2.2 Les héritiers et légataires qui ne deviendraient pas de plein droit Actionnaires aux termes des Statuts seront tenus de solliciter, selon les mêmes formalités, l’agrément des Actionnaires.</p>
+<p class="dip-intro">7.2.3 L’Actionnaire Cédant devra adresser par courrier recommandé, par courrier ordinaire ou par e-mail à l’adresse électronique de la Société une notification (la « Notification de Cession ») contenant les éléments suivants :</p>
+<p>(a) le nombre de Titres offerts ;</p>
+<p>(b) le nom, le prénom, la profession et l’adresse de l’Offrant ainsi que l’identité des personnes physiques contrôlant en dernier ressort l’Offrant ;</p>
+<p>(c) la date de réalisation de la Cession ;</p>
+<p>(d) le prix proposé (ci-après le « Prix de Cession ») et une description détaillée de toutes autres conditions financières ;</p>
+<p>(e) les liens financiers ou autres, le cas échéant, existant entre l’Actionnaire Cédant et l’Offrant ;</p>
+<p>(f) toutes les conditions et modalités de Cession proposées de bonne foi par l’Offrant ;</p>
+<p>(g) un engagement ferme et irrévocable de l’Offrant d’adhérer au Pacte en cas de réalisation de la Cession à son profit, dans des termes identiques au modèle d’Acte d’adhésion figurant en Annexe 2.</p>
+<p>7.2.4 L’agrément de l’Offrant résulte d’une décision de l’assemblée générale qui devra intervenir dans les quarante-cinq (45) jours de la réception de la Notification de Cession, à l’unanimité des voix. Le conseil d’administration notifie au plus tard dans les cinq (5) jours suivant l’expiration du délai de quarante-cinq (45) jours susvisé la décision de l’assemblée générale de la Société à l’Actionnaire Cédant, par lettre recommandée avec accusé de réception ou lettre remise en main propre.</p>
+<p>7.2.5 Si la Cession est agréée, elle est soumise au Droit de Préemption défini à l’article 7.3.</p>
+<p>7.2.6 Si la Cession n’est pas agréée, l’Actionnaire Cédant doit, dans un délai de dix (10) jours à compter de la notification du refus d’agrément, indiquer à la Société au moyen d’une lettre recommandée avec accusé de réception ou d’une lettre remise en main propre adressée au conseil d’administration s’il entend renoncer à son projet de Cession. À défaut de renonciation dans le délai susmentionné, l’Actionnaire Cédant est présumé vouloir poursuivre l’opération.</p>
+<p>7.2.7 En l’absence de renonciation de l’Actionnaire Cédant, le conseil d’administration est tenu, dans un délai de quatre (4) mois à compter de la notification du refus, de faire acquérir les Actions faisant l’objet de la Cession (les « Actions Offertes ») soit par la Société, soit par les Actionnaires. Cette cession décidée par le conseil d’administration sera soumise à la procédure de Droit de Préemption en faveur des autres Actionnaires telle qu’elle est organisée à l’article 7.3 ci-après.</p>
+<p>7.2.8 Si le conseil d’administration n’a pas fait racheter dans le délai de quatre (4) mois précité les Actions faisant l’objet de la Cession par la Société ou par un ou plusieurs Actionnaire(s), l’Actionnaire Cédant pourra procéder à la Cession projetée à condition toutefois que cette Cession intervienne au plus tard dans un délai de vingt (20) jours suivant l’expiration du délai de quatre (4) mois visé ci-dessus. La Cession projetée ne pourra être effectuée qu’aux conditions mentionnées dans la Notification de Cession.</p>
+<p>7.2.9 L’Actionnaire Cédant devra en outre informer la Société de la réalisation de la Cession ainsi que des conditions de ladite Cession dans un délai de deux (2) jours à compter de ladite réalisation. À défaut de réalisation de la Cession à l’expiration du délai de vingt (20) jours mentionné ci-avant, comme en cas de modification des conditions mentionnées dans la Notification de Cession, la procédure de Cession exposée au présent article devra être réitérée dans son intégralité, une nouvelle Notification de Cession faisant naître les mêmes droits et obligations qu’un nouveau projet de Cession.</p>
+<h4>7.3 Droit de Préemption</h4>
+<p>7.3.1 Lorsqu’une Cession est agréée par l’assemblée générale conformément à l’article 7.2 du Pacte, la Notification de Cession réalisée par l’Actionnaire Cédant vaudra offre irrévocable de Cession pendant une période de quarante-cinq (45) jours à compter de la notification de la décision d’agrément de l’Offrant. Un Droit de Préemption est alors ouvert en faveur des autres Actionnaires de la Société.</p>
+<p>7.3.2 À ce titre, le conseil d’administration envoie par courriel avec accusé de réception, dans un délai de cinq (5) jours à compter de la notification de l’agrément de la Cession par l’assemblée générale, la Notification de Cession à l’ensemble des Actionnaires et les invite à exercer leur Droit de Préemption (la « Notification du Droit de Préemption ») sur tout ou partie des Actions Offertes. L’exercice du Droit de Préemption se fait par l’envoi d’une lettre recommandée ou d’un courriel avec accusé de réception au conseil d’administration et à l’Actionnaire Cédant (la « Notification de Préemption ») dans un délai de maximum quarante-cinq (45) jours calendrier à compter de l’envoi de la Notification du Droit de Préemption, étant précisé que si tous les Actionnaires notifient leur volonté d’exercer ou de ne pas exercer leur Droit de Préemption avant ce délai de quarante-cinq (45) jours, c’est ce délai plus court qui s’applique. La Notification de Préemption indique le nombre d’Actions que l’Actionnaire exerçant le Droit de Préemption se propose d’acquérir. Après l’expiration de ce délai de quarante-cinq (45) jours calendrier, chaque Actionnaire qui n’aura pas notifié sa volonté d’acquérir les Actions sera présumé avoir renoncé à son Droit de Préemption.</p>
+<p>7.3.3 Le ou les Actionnaire(s) ayant exercé leur Droit de Préemption sera(ont) tenu(s) de payer le Prix de Cession dans un délai de quarante-cinq (45) jours, sauf accord conclu directement entre les Actionnaires concernés pour fixer un autre montant. L’Actionnaire Cédant sera tenu, moyennant le paiement du prix, de transférer les Actions à ce ou ces Actionnaire(s).</p>
+<p>7.3.4 Le Droit de Préemption ne s’applique que si l’intégralité des Actions Offertes a été souscrite par les Actionnaires ayant exercé leur Droit de Préemption.</p>
+<p>7.3.5 Pour l’application du présent article, si plusieurs Actionnaires entendent exercer leur Droit de Préemption sur la totalité des Actions Offertes ou sur un nombre total d’Actions supérieur au nombre d’Actions Offertes, leur Droit de Préemption s’exercera en proportion des Actions qu’ils détiennent dans la Société.</p>
+<p>7.3.6 Dans l’hypothèse d’une cession d’Actions dispensée de la procédure d’agrément en vertu des articles 7.1 et 7.2, l’Actionnaire Cédant communiquera au conseil d’administration par lettre recommandée l’ensemble des informations de la Notification de Cession visée à l’article 7.2 de manière à permettre aux autres Actionnaires d’exercer leur Droit de Préemption. Le conseil d’administration transmettra cette Notification de Cession à l’ensemble des Actionnaires dans les cinq (5) jours de sa réception et la procédure de préemption exposée au présent article s’appliquera mutatis mutandis.</p>
+<h3>ARTICLE 8 : SÛRETÉ NÉGATIVE</h3>
+<p>8.1 Les Actionnaires s’interdisent de gager leurs Titres ou de constituer une quelconque sûreté sur ceux-ci.</p>
+<h3>ARTICLE 9 : DISPOSITIONS COMMUNES AUX ARTICLES 7.2 ET 7.3</h3>
+<h4>9.1 Cession des Actions</h4>
+<p class="dip-intro">9.1.1 Dans le cas où il ne serait pas fait application du Droit de Préemption visé à l’article 7.3, l’Actionnaire désirant céder ses Actions ne pourra y procéder :</p>
+<p>(a) qu’au bénéfice du Tiers identifié dans la Notification de Cession ; et</p>
+<p>(b) qu’aux prix et conditions indiqués dans la Notification de Cession.</p>
+<p>9.1.2 Le défaut de Cession des Actions concernées par la cession envisagée, dans les conditions ci-dessus, dans un délai de nonante (90) jours à compter de la renonciation expresse ou implicite à l’application du Droit de Préemption visé à l’article 7.3, entraînera de plein droit, pour l’Actionnaire désirant céder les Actions concernées par la Cession envisagée, renonciation à la Cession envisagée et obligation de mettre à nouveau en œuvre, le cas échéant, la procédure prévue à l’article 7.2.3.</p>
+<h4>9.2 Sanction en cas de non-respect de la procédure d’agrément et du Droit de Préemption</h4>
+<p>9.2.1 Toute Cession au profit d’un Tiers qui interviendrait en violation des articles 7.2 et 7.3 sera nulle de plein droit et ne sera dès lors en aucun cas opposable à la Société ou aux Parties. La Société refusera de procéder à la transcription dans le registre des actionnaires de toute cession qui ne serait pas conforme aux dispositions du Pacte.</p>
+<h3>ARTICLE 10 : ADHÉSION</h3>
+<p>10.1 En cas de Cession d’Actions dans les conditions prévues par le Pacte, le Cédant s’engage à ce que le Tiers cessionnaire accepte expressément et par écrit, préalablement à la Cession envisagée, de se soumettre aux stipulations du Pacte (et ceci, en cas de Cession des Actions, en lieu et place de l’Actionnaire Cédant) selon le modèle repris en Annexe 2. La justification de cette adhésion devra être produite aux autres Parties préalablement à la réalisation de la cession projetée.</p>
+<p>10.2 Plus généralement, tout Tiers devenant Actionnaire de la Société, de quelque manière que ce soit, devra préalablement à son entrée dans la Société adhérer au Pacte. Ainsi, aucun apport supplémentaire auprès de la Société au profit de Tiers ou autre émission de Titres de la Société au profit de Tiers ne pourra être réalisé avant que le Tiers considéré ait adhéré au Pacte selon le modèle repris en Annexe 2.</p>
+<h2>TITRE V : AUTRES ENGAGEMENTS ET DISPOSITIONS DIVERSES</h2>
+<h3>ARTICLE 11 : RELATION AVEC LES STATUTS</h3>
+<p>11.1 En cas de contradiction ou de différence entre les dispositions du Pacte et celles des Statuts, les dispositions du Pacte prévaudront entre les Parties.</p>
+<p>11.2 Les Parties déclarent avoir pris connaissance du contenu des Statuts de la Société et s’engagent à prendre toutes les mesures utiles, en ce compris de voter à l’assemblée générale, pour amender les Statuts en vue de pouvoir donner plein et entier effet au Pacte dans le cas où une des hypothèses visées se réaliserait.</p>
+<h3>ARTICLE 12 : MODIFICATIONS ET RENONCIATIONS</h3>
+<p>12.1 Toute modification du Pacte devra intervenir par écrit et de commun accord entre toutes les Parties ou leurs représentants dûment mandatés.</p>
+<p>12.2 Le défaut ou le retard de l’une des Parties à se prévaloir d’un droit ou d’un recours découlant du Pacte ne peut en aucun cas être considéré comme constituant une renonciation à ce droit ou recours, ou à tout autre droit ou recours dont elle pourrait se prévaloir en vertu du Pacte.</p>
+<p>12.3 Sauf disposition contraire du Pacte, toute renonciation devra être écrite et signée par la Partie ayant renoncé à son droit ou par ses représentants dûment mandatés.</p>
+<h3>ARTICLE 13 : NOTIFICATIONS</h3>
+<p>13.1 Toute notification relative au Pacte entre Parties sera valablement notifiée aux coordonnées reprises en préambule, à charge des Parties de spontanément notifier leur changement d’adresse aux autres Parties et à la Société.</p>
+<p class="dip-intro">13.2 Toute notification sera censée être effective dès sa réception, et sera censée être reçue par l’autre Partie :</p>
+<p>(a) au moment de sa réception, en cas de remise en mains propres ou de livraison par courrier express ;</p>
+<p>(b) le premier jour ouvrable suivant la date de l’envoi, en cas de notification par courrier recommandé à la poste, si l’expéditeur et le destinataire résident tous deux dans le même pays ; et</p>
+<p>(c) le troisième jour ouvrable (dans le pays du destinataire) suivant la date de l’envoi, en cas de notification par courrier recommandé à la poste, si l’expéditeur et le destinataire ne résident pas dans le même pays.</p>
+<h3>ARTICLE 14 : DIVISIBILITÉ DES ARTICLES</h3>
+<p>14.1 Si l’un des articles du Pacte venait à être déclaré nul ou inopposable, en tout ou en partie, en vertu de toute disposition de droit applicable, un tel article sera réputé non écrit et cette nullité ou inopposabilité n’affectera pas la validité des autres articles du Pacte.</p>
+<p>14.2 Chacune des Parties s’efforcera de négocier immédiatement et de bonne foi un article valable en remplacement de celui-ci ayant les effets économiques les plus proches de ceux envisagés par l’article déclaré nul ou inopposable.</p>
+<h3>ARTICLE 15 : SUCCESSEURS ET AYANTS CAUSE</h3>
+<p>15.1 Le Pacte lie les Parties et la Société ainsi que leurs successeurs et ayants cause respectifs.</p>
+<p>15.2 Aucune des Parties ne peut céder ou transmettre, à titre onéreux ou gratuit, tout ou partie de ses droits ou obligations résultant du Pacte à un Tiers, sans l’accord préalable et écrit des autres Parties.</p>
+<h3>ARTICLE 16 : CONFIDENTIALITÉ</h3>
+<p>16.1 Sous réserve des exceptions légales impératives ou touchant à l’ordre public ou d’une décision ou d’un ordre régulier d’une autorité, chaque Partie s’engage à garder confidentielles toutes les dispositions du Pacte, toutes les négociations menées dans le cadre du Pacte, ainsi que toutes les informations reçues dans le cadre de ces négociations et de l’exécution du Pacte, et s’interdit, en conséquence, de les divulguer à quelque tiers que ce soit sans avoir obtenu au préalable le consentement écrit des autres Parties.</p>
+<p>16.2 À cet effet, chaque Partie prendra toutes les dispositions requises, le cas échéant auprès de son personnel ou auprès d’entreprises ou entités auxquelles elle aurait recours, afin de maintenir le caractère confidentiel desdites informations. Chaque Partie s’engage notamment à en limiter la diffusion aux seuls membres de son personnel qui en auront besoin dans l’exercice de leurs fonctions pour l’exécution du Pacte.</p>
+<h3>ARTICLE 17 : INTÉGRALITÉ DE L’ACCORD DES PARTIES</h3>
+<p>17.1 Le Pacte (ainsi que les documents auxquels il se réfère) remplace et annule tout accord, communication, offre, proposition ou correspondance, verbal ou écrit, échangé ou conclu antérieurement entre les Parties et ayant trait au même objet.</p>
+<h3>ARTICLE 18 : ENTRÉE EN VIGUEUR ET DURÉE</h3>
+<p>18.1 Le Pacte entre en vigueur à compter de la date du Pacte et est conclu pour une durée initiale de {{ pacte_duree }} années. Le Pacte sera automatiquement renouvelé pour des périodes successives de cinq (5) années sauf notification écrite contraire par l’une des Parties au moins douze (12) mois avant le terme du Pacte. Les Parties seront tenues par les termes du Pacte aussi longtemps qu’elles seront titulaires d’une ou plusieurs Actions.</p>
+<h3>ARTICLE 19 : COMMUNICATIONS</h3>
+<p>19.1 Aucune communication relative au Pacte ni aux opérations visées par celui-ci ne pourra être faite par une Partie sans l’accord écrit préalable des autres Parties.</p>
+<h3>ARTICLE 20 : DROIT APPLICABLE</h3>
+<p>20.1 Le Pacte est régi par le droit belge.</p>
+<h3>ARTICLE 21 : COURS ET TRIBUNAUX</h3>
+<p>21.1 Tous différends découlant du Pacte ou en relation avec celui-ci seront tranchés définitivement par les cours et tribunaux de l’arrondissement judiciaire du Brabant wallon.</p>
+<div style="break-inside:avoid;page-break-inside:avoid">
+<h3>ANNEXES</h3>
+<p>Annexe 1 : Contrat de franchise</p>
+<p>Annexe 2 : Acte d’adhésion au Pacte d’actionnaires de la Société</p>
+<section data-si="pacte_pret=oui"><p>Annexe 3 : Convention de prêt</p></section>
+</div>
+<div style="break-inside:avoid;page-break-inside:avoid">
+<p>Fait à ………………………, le {{ pacte_date }}, en autant d’exemplaires originaux que de Parties, chacune des Parties reconnaissant avoir reçu son exemplaire pour l’exécuter de bonne foi.</p>
+<table><thead><tr><td style="width:33%"><strong>L’Actionnaire Franchiseur</strong><br>{{ pacte_franchiseur_nom }}</td><td style="width:33%"><strong>L’Actionnaire Franchisé</strong><br>{{ associe }}</td><td><strong>La Société</strong><br>{{ franchise_denomination }}</td></tr></thead><tr><td><br><br><br>Nom :<br>Titre / qualité :</td><td><br><br><br>Nom :</td><td><br><br><br>Nom :<br>Titre / qualité :</td></tr></table>
+</div>
+<h2 style="break-before:page;page-break-before:always">ANNEXE 2 : ACTE D’ADHÉSION AU PACTE D’ACTIONNAIRES DE LA SOCIÉTÉ</h2>
+<p style="text-align:center"><strong>ACTE D’ADHÉSION</strong></p>
+<p>LE PRÉSENT ACTE est signé le ………………………</p>
+<p class="dip-intro"><strong>ENTRE :</strong></p>
+<p>(1) ……………………………………………… (le « Nouvel Actionnaire ») ;</p>
+<p>(2) ……………………………………………… (l’« Ancien Actionnaire »), et</p>
+<p>(3) ……………………………………………… (les « Actionnaires Existants »).</p>
+<p class="dip-intro"><strong>ATTENDU QUE :</strong></p>
+<p>(A) L’Ancien Actionnaire et les Actionnaires Existants sont parties à un pacte d’actionnaires en date du {{ pacte_date }} (le « Pacte »).</p>
+<p>(B) Le Nouvel Actionnaire propose d’acheter ……… actions de la {{ franchise_forme }} {{ franchise_denomination }}, dont le siège social est établi à {{ franchise_siege }} (BCE {{ franchise_bce }}) (la « Société »), à l’Ancien Actionnaire.</p>
+<p class="dip-intro"><strong>IL EST CONVENU CE QUI SUIT :</strong></p>
+<p>1. Le Nouvel Actionnaire confirme qu’il a reçu une copie du Pacte.</p>
+<p>2. Le Nouvel Actionnaire confirme qu’il deviendra titulaire de ……… actions de la Société et s’engage à détenir les actions conformément aux Statuts de la Société et au Pacte.</p>
+<p>3. Le Nouvel Actionnaire s’engage envers les Actionnaires Existants à être lié par le Pacte comme si le Nouvel Actionnaire était partie au Pacte et y était nommé en tant qu’actionnaire, et à observer et exécuter toutes les dispositions et obligations du Pacte applicables à un actionnaire ou le liant en vertu du Pacte, dans la mesure où ces dispositions et obligations doivent être observées ou exécutées le jour ou après la date du présent acte.</p>
+<p>4. Les Actionnaires Existants s’engagent envers le Nouvel Actionnaire à observer et exécuter toutes les dispositions et obligations du Pacte applicables à un actionnaire ou le liant en vertu du Pacte, et reconnaissent que le Nouvel Actionnaire a droit aux droits et aux avantages du Pacte comme si le Nouvel Actionnaire avait été nommé dans le Pacte à la place de l’Ancien Actionnaire, à compter de la date du présent acte.</p>
+<p>5. Cet acte est conclu au profit (a) de toutes les parties au Pacte et (b) de toute autre personne qui, après la date du Pacte (que ce soit avant ou après l’exécution de cet acte), jouit des droits ou est tenue à des obligations en vertu du Pacte ou y a adhéré.</p>
+<p>6. L’adresse du Nouvel Actionnaire pour les notifications est la suivante : ………………………………………………</p>
+<p>7. Cet acte est régi par le droit belge et sera interprété conformément à celui-ci.</p>
+<div style="break-inside:avoid;page-break-inside:avoid">
+<p>Fait à ………………………, le ………………………, en autant d’exemplaires originaux qu’il y a de parties.</p>
+<table><thead><tr><td style="width:33%"><strong>Le Nouvel Actionnaire</strong></td><td style="width:33%"><strong>L’Ancien Actionnaire</strong></td><td><strong>Les Actionnaires Existants</strong></td></tr></thead><tr><td><br><br><br>Nom :</td><td><br><br><br>Nom :</td><td><br><br><br>Nom :</td></tr></table>
+</div>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>L’Actionnaire Franchiseur</th><th>L’Actionnaire Franchisé</th><th>La Société</th></tr><tr><td></td><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
         'code' => 'avenant-contrat',
         'n' => 0,
         'nom' => 'Avenant au contrat de franchise',

@@ -21,6 +21,7 @@ export const GROUPES: { titre: string; cles: string[] }[] = [
   { titre: 'Contrat', cles: ['delai_mobilier', 'ref_territoire'] },
   { titre: 'Bail commercial', cles: ['bail_preavis', 'bail_paliers', 'bail_deduction', 'bail_preemption_delai', 'bail_financement_delai', 'bail_permis_delai'] },
   { titre: 'Convention de prêt', cles: ['pret_taux'] },
+  { titre: 'Pacte d’actionnaires', cles: ['pacte_part_franchiseur', 'pacte_part_franchise', 'pacte_seuil_impaye', 'pacte_multiple_ebe', 'pacte_duree'] },
   { titre: 'Réseau', cles: ['reseau_points_vente', 'reseau_franchises'] },
   { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'] },
 ]
@@ -29,7 +30,9 @@ export const GROUPES: { titre: string; cles: string[] }[] = [
 export function defsConditions(modeles: DocTemplate[]): Map<string, { label: string; defaut: string }> {
   const m = new Map<string, { label: string; defaut: string }>()
   for (const t of modeles) {
-    if (!/^dip(-|$)/.test(t.code ?? '')) continue
+    // Le DIP et ses annexes, puis les documents autonomes qui ont leurs conditions
+    // (taux du prêt, pacte) : sans eux leurs groupes restaient vides, donc cachés.
+    if (!/^(dip(-|$)|convention-pret$|pacte-actionnaires$)/.test(t.code ?? '')) continue
     for (const v of t.variables) {
       const x = m.get(v.key)
       if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })

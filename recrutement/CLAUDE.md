@@ -802,9 +802,10 @@
   générés » = chaque DIP / contrat de `crm_documents` (candidat → sa fiche,
   étape, statut, date, auteur). Données déjà chargées : `listTemplates`,
   `lireDocTermes`, `listDocuments`.
-  · L'onglet liste aussi le **Contrat d'associé**, l'**Avenant** et la
-  **Convention de prêt avec garantie** (cartes, variables côté « Contrat »,
-  badges « Associé » / « Avenant » / « Prêt » des générés).
+  · L'onglet liste aussi le **Contrat d'associé**, l'**Avenant**, la
+  **Convention de prêt avec garantie** et le **Pacte d'actionnaires** (cartes,
+  variables côté « Contrat », badges « Associé » / « Avenant » / « Prêt » /
+  « Pacte » des générés).
   · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
   /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
   `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
@@ -2460,7 +2461,42 @@
   la société du Word (dénomination, siège, BCE) dans le modèle. Carte et
   « 🖨 Imprimer en PDF » dans Registre légal → DIP et contrat (badge « Prêt »
   des générés).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (13) + `DIP_ANCIENS`
+- **Version 14 : « Pacte d'actionnaires »** (client, 31 oct. 2026 : son Word
+  « Pacte » rédigé par l'avocat, l'annexe 4 de la convention de prêt) : modèle
+  AUTONOME `pacte-actionnaires` (type Contrat, `'seul'`, facultatif à l'étape
+  « Signature », comme la convention). Parties : (1) l'Actionnaire Franchiseur
+  (`pacte_franchiseur_texte`, zone de texte : forme, dénomination, siège, BCE,
+  représentant ; `pacte_franchiseur_nom` = son nom court), (2) l'Actionnaire
+  Franchisé (`associe`, `adresse_domicile`), en présence de (3) la Société (les
+  clés `franchise_*` du contrat, `franchise_representant` compris) ;
+  `date_contrat`, `pacte_date` (aujourd'hui). Actionnariat : `pacte_actions_franchise`
+  et `pret_actions_franchiseur` (la MÊME clé que la convention), parts
+  `pacte_part_franchise` / `pacte_part_franchiseur` (95 % / 5 %). Groupe
+  « Pacte d'actionnaires » des Conditions du contrat (réseau, adaptable par
+  lieu) : les deux parts, `pacte_seuil_impaye` (10.000,00 euros, art. 4.1 et
+  6.1.1), `pacte_multiple_ebe` (4,5, la formule de valorisation de l'art.
+  6.3.1 : note de l'avocat « adopter la meilleure formule »), `pacte_duree`
+  (« neuf (9) » : l'avocat recommande la durée du contrat de franchise).
+  `pacte_pret` (oui / non, liste à la génération) garde ou retire tout ce qui
+  parle de la convention de prêt : cas (g) de l'art. 6.1.1, paiement par
+  transfert de la créance du prêt (6.3.1), annexe 3. Annexe 2 « Acte
+  d'adhésion » reproduite (nouvelle page ; date du pacte et Société remplies,
+  le reste en pointillés). Corrigé par rapport au Word (forme seulement) :
+  renvoi cassé « Erreur ! Source du renvoi introuvable » → Annexe 2 ;
+  « Offrant » défini à l'art. 7.2.1 (pas 7.1.1) ; la Notification de Cession
+  est faite par l'Actionnaire Cédant (7.3.1, pas « l'Actionnaire Offrant ») ;
+  « à la Centrale » → « à l'Actionnaire Franchiseur » (6.3.1) ; titres
+  renumérotés I à V (deux « TITRE III ») ; « Action d'adhésion » → « Acte » ;
+  annexe de la convention = 3 (le Word disait 2 sur sa page) ; « de de »,
+  accents, accords ; « (15) jours ouvrés » → « quinze (15) » ; parties
+  numérotées (1) à (3) (le texte les cite « sub (1) à (3) »). Sans tiret long.
+  Gardé tel quel et signalé au client : compte « CARPA » et « Caisse des
+  Dépôts » (6.2.2 e, termes français), notes de l'avocat sur la société
+  franchiseur titulaire de la marque (licence) et sur le prêteur partie au
+  pacte. Aucune donnée du Word (sociétés, personnes, BCE) dans le modèle.
+  `defsConditions` (`ConditionsContrat.tsx`) lit aussi `convention-pret` et
+  `pacte-actionnaires` : le groupe « Convention de prêt » restait caché.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (14) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
