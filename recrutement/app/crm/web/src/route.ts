@@ -1,0 +1,77 @@
+/**
+ * Liens directs du CRM (client, oct. 2026 : « rajouter les liens hypertexte par
+ * page, section et id, pour avoir plus facile pour le développement »).
+ *
+ * L'adresse dit l'écran affiché, son onglet et ce qui y est ouvert :
+ *   #/<page>[/<section>][/<id>][?candidat=<e-mail>]
+ *   #/contrats/conditions · #/parametres/integrations/formulaires-facebook-instagram
+ *   #/agences/12 · #/localisations/o:5 · #/fichiers/7 · #/leads?candidat=jean@x.be
+ * App.tsx l'écrit à chaque navigation (pushState pour un écran ou un onglet,
+ * replaceState pour un élément ouvert) et la relit au chargement, au retour /
+ * suivant du navigateur et quand on la tape. Les anciens liens restent :
+ * #candidat=…&form=…, #analyse/<tuile>, #scouting=…, #immersion=…
+ */
+
+/** Écran ↔ nom dans l'adresse. `parcours` + périmètre « nouveaux » = #/nouveaux. */
+export const PAGES: Record<string, string> = {
+  parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
+  rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes',
+  emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
+  contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
+}
+
+/** Onglets (sections) de chaque écran : valeur interne → nom dans l'adresse ('' = l'onglet par défaut). */
+export const SECTIONS: Record<string, Record<string, string>> = {
+  candidats: { vivants: '', atraiter: 'a-traiter', dormants: 'dormants', tous: 'tous', arretes: 'arretes' },
+  emplacements: { emplacements: '', locations: 'carte' },
+  contrats: { suivi: '', conditions: 'conditions' },
+  leads: { journal: '', tri: 'reponses-et-tri' },
+  newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
+  parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', consultants: 'consultants' },
+}
+
+export type Route = {
+  page: string        // nom dans l'adresse (« contrats »)
+  section: string     // valeur INTERNE de l'onglet (« conditions », « portail »…), '' = défaut
+  id: string          // élément ouvert (agence, lieu, projet) ou, dans Paramètres, le bloc
+  candidat: string    // e-mail (ou nom, sans e-mail) de la fiche ouverte
+  form: string
+}
+
+const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%40/g, '@')
+
+/** Lit `#/…` ; null pour tout autre lien (les anciens formats ont leurs propres lecteurs). */
+export function lireRoute(hash: string): Route | null {
+  if (!hash.startsWith('#/')) return null
+  const [chemin, query = ''] = hash.slice(2).split('?')
+  const segs = chemin.split('/').filter(Boolean).map(dec)
+  const page = segs[0] ?? ''
+  const q = new URLSearchParams(query)
+  const r: Route = { page, section: '', id: '', candidat: q.get('candidat') ?? q.get('nom') ?? '', form: q.get('form') ?? '' }
+  const sec = SECTIONS[page]
+  let i = 1
+  if (sec && segs[i] !== undefined) {
+    const interne = Object.keys(sec).find((k) => sec[k] === segs[i] && sec[k] !== '')
+    if (interne) { r.section = interne; i++ }
+  }
+  if (segs[i] !== undefined) r.id = segs.slice(i).join('/')
+  return r
+}
+
+/** Écrit l'adresse d'un écran. */
+export function ecrireRoute(r: Route): string {
+  const segs = [r.page]
+  const nomSection = SECTIONS[r.page]?.[r.section] ?? ''
+  if (nomSection) segs.push(nomSection)
+  if (r.id) segs.push(enc(r.id))
+  const q = new URLSearchParams()
+  if (r.candidat) q.set(r.candidat.includes('@') ? 'candidat' : 'nom', r.candidat)
+  const qs = q.toString().replace(/%40/g, '@')
+  return '#/' + segs.join('/') + (qs ? '?' + qs : '')
+}
+
+/** Le nom d'ancre d'un bloc (« Formulaires Facebook / Instagram » → formulaires-facebook-instagram). */
+export const ancreDe = (titre: string) => titre.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')

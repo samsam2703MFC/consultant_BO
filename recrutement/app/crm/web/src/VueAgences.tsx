@@ -87,8 +87,10 @@ export function bienDepuisMail(objet: string, texte: string): Partial<AgenceBien
   }
 }
 
-export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMobile, onDetailMobile, ouvrir }: {
+export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMobile, onDetailMobile, ouvrir, onSel }: {
   mapsKey: string
+  /** L'agence affichée (null = aucune) : l'adresse la suit (#/agences/12). */
+  onSel?: (id: number | null) => void
   /** Une agence à ouvrir d'office (depuis le tableau des biens) ; `n` change à chaque demande. */
   ouvrir?: { id: number; n: number } | null
   /** Ouvre l'Étude de faisabilité sur ce point. */
@@ -102,6 +104,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
   const [aRattacher, setARattacher] = useState<AgenceARattacher[]>([])
   const [erreur, setErreur] = useState('')
   const [sel, setSel] = useState<number | null>(null)
+  useEffect(() => { onSel?.(sel) }, [sel])   // eslint-disable-line react-hooks/exhaustive-deps
   const [fiche, setFiche] = useState<AgenceFiche | null>(null)
   const [nouvelle, setNouvelle] = useState<(Partial<Agence> & { contacts?: Partial<AgenceContact>[] }) | null>(null)
   const [filtre, setFiltre] = useState<'tous' | AgenceType | 'a_contacter'>('tous')

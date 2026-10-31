@@ -7,7 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, estReactive, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
-  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule, PILOTAGE_MARQUE_URL } from './data'
+  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
@@ -24,6 +24,7 @@ import { RendezVousForm, type RendezVousCible } from './RendezVousForm'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
+import { lireRoute, ecrireRoute, PAGES, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
@@ -404,12 +405,25 @@ const indexParEmail = (liste: Candidate[], email: string): number => {
 /** Clé réservée au filtre « lieu » : les dossiers sans emplacement choisi. */
 const SANS_LIEU = '\u0000sans-lieu'
 
+/** L'écran que désigne un lien `#/…` (route.ts) ; null = inconnu. */
+function vueDeRoute(r: Route): View | null {
+  if (r.page === 'nouveaux') return 'parcours'
+  if (r.page === 'emplacements') return r.section === 'locations' ? 'locations' : 'emplacements'
+  const v = (Object.keys(PAGES) as View[]).find((k) => PAGES[k] === r.page && k !== 'locations')
+  return v ?? null
+}
+/** Le lien ouvert au chargement (il survit à l'écran de connexion). */
+const ROUTE_INITIALE = lireRoute(window.location.hash)
+const ROUTE_VUE = ROUTE_INITIALE ? vueDeRoute(ROUTE_INITIALE) : null
+const routeSection = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.section : '')
+const routeId = (page: string) => (ROUTE_INITIALE && ROUTE_INITIALE.page === page ? ROUTE_INITIALE.id : '')
+
 export default function App() {
   const [s, setS] = useState<State>({
     // On arrive sur le Parcours : l'Accueil a été retiré (« il ne sert à
     // rien »), sa file d'actions est devenue le filtre « À traiter ». Un lien
     // vers une tuile d'Analyse (#analyse/<tuile>) ouvre l'Analyse.
-    view: /^#analyse\//.test(window.location.hash) ? 'analyse' : 'parcours', openIdx: null, openCand: null, stageModalOpen: false, viewStage: null,
+    view: /^#analyse\//.test(window.location.hash) ? 'analyse' : ROUTE_VUE ?? 'parcours', openIdx: null, openCand: null, stageModalOpen: false, viewStage: null,
     noteDraft: '', notePrivate: true, showClosure: false, closureNote: '', closureReason: '',
     stages: STAGES.map((x) => ({ ...x, docs: x.docs.map((d) => ({ ...d })) })),
     candidates: CANDIDATES.map((c) => ({ ...c, docState: { ...c.docState }, notes: c.notes.map((n) => ({ ...n })) })),
@@ -506,7 +520,7 @@ export default function App() {
      est le même que celui du Répertoire (un seul texte, deux canaux). */
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[]; pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null } } | null>(null)
   /** « 📁 Fichiers » : le projet ouvert (id d'emplacement, 0 = Réseau) ; `fichiersTick` fait relire après un envoi. */
-  const [projetSel, setProjetSel] = useState<number | null>(null)
+  const [projetSel, setProjetSel] = useState<number | null>(() => { const id = routeId('fichiers'); return /^\d+$/.test(id) ? Number(id) : null })
   /** Éditions de newsletter à préparer maintenant (pastille du menu). */
   const [nlAPreparer, setNlAPreparer] = useState(0)
   const [fichiersTick, setFichiersTick] = useState(0)
@@ -531,7 +545,11 @@ export default function App() {
   const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean } | null>(null)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>('etapes')
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (routeSection('parametres') || 'etapes') as SettingsTab)
+  /** Bloc des Paramètres nommé par l'adresse (#/parametres/<onglet>/<bloc>), pour l'onglet `tab`. */
+  const [reglagesAncre, setReglagesAncre] = useState<{ tab: string; a: string }>(() => ({ tab: routeSection('parametres'), a: routeId('parametres') }))
+  const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
+  const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
   const allerReglages = (t: SettingsTab) => { setSettingsTab(t); set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
@@ -700,14 +718,15 @@ export default function App() {
   const deepDone = useRef(false)
   useEffect(() => {
     if (deepDone.current || !user || s.candidates.length === 0) return
-    const m = /[#&]candidat=([^&]+)/.exec(location.hash)
+    const m = /[#&?](candidat|nom)=([^&]+)/.exec(location.hash)
     if (!m) return
     deepDone.current = true
-    const email = decodeURIComponent(m[1]).trim().toLowerCase()
-    const fm = /[#&]form=(\d+)/.exec(location.hash)
-    history.replaceState(null, '', location.pathname + location.search)
-    const idx = s.candidates.findIndex((c) => (c.email || '').trim().toLowerCase() === email)
-    if (idx < 0) { showFlash(false, `Lien : aucun candidat avec l'adresse ${email}.`); return }
+    const email = decodeURIComponent(m[2].replace(/\+/g, ' ')).trim().toLowerCase()
+    const fm = /[#&?]form=(\d+)/.exec(location.hash)
+    // un lien `#/…?candidat=` garde son écran (l'effet des liens directs réécrit l'adresse)
+    if (!location.hash.startsWith('#/')) history.replaceState(null, '', location.pathname + location.search)
+    const idx = s.candidates.findIndex((c) => (m[1] === 'nom' ? c.name.trim().toLowerCase() : (c.email || '').trim().toLowerCase()) === email)
+    if (idx < 0) { showFlash(false, m[1] === 'nom' ? `Lien : aucun candidat nommé ${email}.` : `Lien : aucun candidat avec l'adresse ${email}.`); return }
     ouvrirParcours(idx)
     if (fm) { const c = s.candidates[idx]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2246,7 +2265,7 @@ export default function App() {
   /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
    *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
    *  (ex-Archives). */
-  const [portee, setPorteeEtat] = useState<Portee>('vivants')
+  const [portee, setPorteeEtat] = useState<Portee>(() => (ROUTE_INITIALE?.page === 'nouveaux' ? 'nouveaux' : (routeSection('candidats') || 'vivants') as Portee))
   /** « Voir les N » du bandeau du 1er e-mail : la file « À traiter » réduite
    *  aux dossiers qui n'ont rien reçu ou dont l'e-mail est revenu. Changer de
    *  périmètre l'enlève. */
@@ -2365,14 +2384,92 @@ export default function App() {
   /** Étape choisie dans l'entonnoir de la vue d'ensemble (null = toutes). */
   const [etapeFiltre, setEtapeFiltre] = useState<number | null>(null)
   /** Lieu montré par l'écran Localisations ; sous 1000 px, son détail remplace la liste. */
-  const [lieuSel, setLieuSel] = useState<string | null>(null)
-  const [lieuDetailMobile, setLieuDetailMobile] = useState(false)
-  const [agDetailMobile, setAgDetailMobile] = useState(false)
+  const [lieuSel, setLieuSel] = useState<string | null>(() => routeId('localisations') || null)
+  const [lieuDetailMobile, setLieuDetailMobile] = useState(() => routeId('localisations') !== '')
+  const [agDetailMobile, setAgDetailMobile] = useState(() => /^\d+$/.test(routeId('agences')))
   /** Une agence à ouvrir (depuis le tableau des biens). */
-  const [agenceOuvrir, setAgenceOuvrir] = useState<{ id: number; n: number } | null>(null)
-  const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>('suivi')
+  const [agenceOuvrir, setAgenceOuvrir] = useState<{ id: number; n: number } | null>(() => { const id = routeId('agences'); return /^\d+$/.test(id) ? { id: Number(id), n: 0 } : null })
+  /** L'agence affichée (l'adresse la suit). */
+  const [agenceSel, setAgenceSel] = useState<number | null>(null)
+  const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>(() => (routeSection('contrats') || 'suivi') as 'suivi' | 'conditions')
   /** Documents de la marque expirés ou à renouveler (pastille du menu Légal). */
   const [legalRenouveler, setLegalRenouveler] = useState(0)
+
+  // ---- Liens directs (route.ts) : l'adresse dit l'écran, l'onglet, ce qui est ouvert ----
+  const routeCourante = (): Route => {
+    const v = s.view
+    let page = PAGES[v] ?? 'candidats', section = '', id = ''
+    if (v === 'parcours') { if (portee === 'nouveaux') page = 'nouveaux'; else section = portee }
+    if (v === 'locations' || v === 'emplacements') section = v
+    if (v === 'contrats') section = contratsOnglet
+    if (v === 'leads') section = leadsOnglet
+    if (v === 'newsletters') section = nlOnglet
+    if (v === 'settings') { section = settingsTab; if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a }
+    if (v === 'lieux' && lieuSel) id = lieuSel
+    if (v === 'agences' && agenceSel) id = String(agenceSel)
+    if (v === 'fichiers' && projetSel != null) id = String(projetSel)
+    const c = s.openCand != null ? s.candidates[s.openCand] : null
+    return { page, section, id, candidat: c ? ((c.email ?? '').trim() || c.name) : '', form: '' }
+  }
+  const cleEcran = (r: Route) => ecrireRoute({ ...r, id: '', candidat: '' })
+  const dernierEcran = useRef('')
+  useEffect(() => {
+    if (!user) return
+    const h = window.location.hash
+    if (/[#&?](candidat|nom)=/.test(h) && !deepDone.current) return   // le lien d'une fiche attend les candidats
+    if (/[#&](scouting|immersion)=/.test(h)) return                   // consommés par leurs propres effets
+    if (s.view === 'analyse' && /^#analyse\//.test(h)) return         // la tuile ouverte tient l'adresse
+    const r = routeCourante()
+    const adresse = ecrireRoute(r)
+    if (adresse === h) { dernierEcran.current = cleEcran(r); return }
+    const url = window.location.pathname + window.location.search + adresse
+    // un autre écran ou onglet = une entrée d'historique (retour navigateur) ; un élément ouvert la remplace
+    if (dernierEcran.current && dernierEcran.current !== cleEcran(r)) history.pushState(null, '', url)
+    else history.replaceState(history.state, '', url)
+    dernierEcran.current = cleEcran(r)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, s.openCand, s.candidates])
+  const appliquerRoute = useRef<() => void>(() => {})
+  appliquerRoute.current = () => {
+    // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
+    const vieux = /^#candidat=([^&]+)/.exec(window.location.hash)
+    if (vieux) {
+      const email = decodeURIComponent(vieux[1]).trim().toLowerCase()
+      const fm = /[#&]form=(\d+)/.exec(window.location.hash)
+      const i = s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === email)
+      if (i < 0) { showFlash(false, `Lien : aucun candidat avec l'adresse ${email}.`); return }
+      history.replaceState(history.state, '', window.location.pathname + window.location.search)
+      ouvrirParcours(i)
+      if (fm) { const c = s.candidates[i]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) }
+      return
+    }
+    // une tuile d'Analyse (#analyse/<tuile>) : l'écran Analyse, qui lit sa tuile lui-même
+    if (/^#analyse\//.test(window.location.hash)) { if (s.view !== 'analyse') set({ view: 'analyse', openIdx: null, openCand: null }); return }
+    const r = lireRoute(window.location.hash)
+    if (!r) return
+    const v = vueDeRoute(r)
+    if (!v) return
+    dernierEcran.current = cleEcran(r)
+    if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
+    if (v === 'settings') { setSettingsTab((r.section || 'etapes') as SettingsTab); setReglagesAncre({ tab: r.section || 'etapes', a: r.id }) }
+    if (v === 'contrats') setContratsOnglet((r.section || 'suivi') as 'suivi' | 'conditions')
+    if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
+    if (v === 'newsletters') setNlOnglet((r.section || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
+    if (v === 'lieux') setLieuSel(r.id || null)
+    if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
+    if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
+    const cible = r.candidat.trim().toLowerCase()
+    const idx = cible ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === cible || c.name.trim().toLowerCase() === cible) : -1
+    if (s.view !== v) set({ view: v, openIdx: null, openCand: null })
+    if (idx >= 0) { if (s.openCand !== idx) ouvrirParcours(idx) }
+    else if (s.openCand != null && s.view === v) fermerParcours()
+  }
+  useEffect(() => {
+    const on = () => appliquerRoute.current()
+    window.addEventListener('popstate', on)
+    window.addEventListener('hashchange', on)
+    return () => { window.removeEventListener('popstate', on); window.removeEventListener('hashchange', on) }
+  }, [])
   /** Le point que l'Étude de faisabilité doit étudier en s'ouvrant (bien d'agence, lien `#scouting=`). */
   const [cibleScouting, setCibleScouting] = useState<CibleScouting | null>(null)
   const etudierPoint = (lat: number, lng: number) => { setCibleScouting({ lat, lng, n: Date.now() }); set({ view: 'scouting', openIdx: null, openCand: null }) }
@@ -2794,11 +2891,8 @@ export default function App() {
     ] },
   ]
   const navBas: EntreeNav[] = [
-    // Le back office de pilotage de marque (consultant_BO, le Cockpit des boutiques) :
-    // un autre outil, il s'ouvre dans un nouvel onglet (client, oct. 2026).
-    { k: 'pilotage', label: 'Pilotage de marque ↗', actif: false, onClick: () => { window.open(PILOTAGE_MARQUE_URL, '_blank', 'noopener') },
-      titre: 'Back office de pilotage de marque — s’ouvre dans un nouvel onglet',
-      icone: <><path d="M12 14l4-4" /><path d="M3.3 19a9 9 0 1 1 17.4 0" /><circle cx="12" cy="14" r="1.2" /></> },
+    // « Pilotage de marque ↗ » (lien vers le consultant_BO) retiré du rail à la
+    // demande du client (oct. 2026) — PILOTAGE_MARQUE_URL reste dans data.ts.
     { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'),
       icone: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
     { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
@@ -3363,7 +3457,7 @@ export default function App() {
           )}
           {s.view === 'agences' && (
             <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
-              detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} ouvrir={agenceOuvrir} />
+              detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} ouvrir={agenceOuvrir} onSel={setAgenceSel} />
           )}
           {s.view === 'biens' && (
             <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint}
@@ -3405,6 +3499,7 @@ export default function App() {
               vivant={(c) => estVivant(c, prochainRappel.has(c.name))}
               etapeSig={etapeSignature}
               onFlash={showFlash}
+              onglet={nlOnglet} onOnglet={setNlOnglet}
               onAPreparer={setNlAPreparer}
               onReglages={() => allerReglages('integrations')}
             />
@@ -3738,7 +3833,7 @@ export default function App() {
               Intégrations ; un clic sur un lead ouvre SA fiche, la seule
               surface d'action (ouvrirParcours). */}
           {s.view === 'leads' && settings && (
-            <Leads settings={settings} onSettings={setSettings}
+            <Leads settings={settings} onSettings={setSettings} onglet={leadsOnglet} onOnglet={setLeadsOnglet}
               candidates={s.candidates}
               lieux={lieuxActifs}
               version={journalTick}
@@ -3884,7 +3979,8 @@ export default function App() {
                   : <p style={{ fontSize: '13.5px', color: '#86868B' }}>Réservé aux administrateurs.</p>
               ) : (
                 settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
-                  onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }} />
+                  onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
+                  ancre={reglagesAncre.tab === settingsTab ? reglagesAncre.a : ''} onAncre={(a) => setReglagesAncre({ tab: settingsTab, a: a ?? '' })} />
               )}
             </div>
           )}
@@ -5104,6 +5200,7 @@ export default function App() {
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
+            case 'copier-lien': void navigator.clipboard?.writeText(window.location.href).then(() => showFlash(true, `Lien copié : ${window.location.hash || '#/'}`), () => showFlash(false, window.location.href)); break
           }
         }} />
 

@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-agences' | 'goto-biens' | 'goto-contrats' | 'goto-marque'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-agences' | 'goto-biens' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -78,6 +78,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-biens', label: 'Biens proposés', icon: '🏬', hint: 'Tous les locaux des agences : proposé, à étudier, visité, retenu' },
     { kind: 'goto-contrats', label: 'Contrats', icon: '✍️', hint: 'DIP remis, délai légal, contrat généré, envoyé, signé — conditions du contrat' },
     { kind: 'goto-marque', label: 'Registre légal', icon: '🛡️', hint: 'Documents de la marque : certificats, société, bilans, assurances, RGPD — expirations' },
+    { kind: 'copier-lien', label: 'Copier le lien de cet écran', icon: '🔗', hint: 'L’adresse de l’écran, de l’onglet et de la fiche ouverte (#/…)' },
     { kind: 'goto-leads', label: 'Leads', icon: '📣', hint: 'Facebook / Instagram : rafraîchir, formulaires à valider, derniers leads' },
     { kind: 'goto-rendezvous', label: 'Rendez-vous', icon: '📅' },
     { kind: 'goto-messagerie', label: 'Messagerie', icon: '✉' },

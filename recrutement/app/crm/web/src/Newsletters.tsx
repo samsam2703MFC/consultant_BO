@@ -78,8 +78,13 @@ export default function Newsletters(p: {
   onFlash: (ok: boolean, msg: string) => void
   onAPreparer: (n: number) => void
   onReglages: () => void
+  /** L'onglet affiché, piloté par l'adresse (#/newsletters/types…) ; onOnglet le signale. */
+  onglet?: 'types' | 'calendrier' | 'envoyees' | 'liste'
+  onOnglet?: (o: 'types' | 'calendrier' | 'envoyees' | 'liste') => void
 }) {
-  const [onglet, setOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>('calendrier')
+  const [ongletI, setOngletI] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(p.onglet ?? 'calendrier')
+  const onglet = p.onglet ?? ongletI
+  const setOnglet = (o: 'types' | 'calendrier' | 'envoyees' | 'liste') => { setOngletI(o); p.onOnglet?.(o) }
   const [types, setTypes] = useState<NlType[] | null | 'erreur'>(null)
   const [annee, setAnnee] = useState(new Date().getFullYear())
   const [occ, setOcc] = useState<NlOccurrence[] | null | 'erreur'>(null)

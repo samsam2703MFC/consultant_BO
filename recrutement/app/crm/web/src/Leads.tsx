@@ -154,7 +154,7 @@ const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
 }
 
-export default function Leads({ settings, onSettings, candidates, lieux, onFormulaire, onOuvrirFiche, onReglages, onFichesChangees, version, tri }: {
+export default function Leads({ settings, onSettings, candidates, lieux, onFormulaire, onOuvrirFiche, onReglages, onFichesChangees, version, tri, onglet: ongletLien, onOnglet }: {
   settings: AiSettings
   onSettings: (s: AiSettings) => void
   /** Les fiches chargées : emplacement et réponses se lisent ici, à jour dès
@@ -176,8 +176,13 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   version?: number
   /** Onglet « Réponses & tri » : le tableau des réponses et ses gestes de groupe. */
   tri: Omit<React.ComponentProps<typeof ReponsesTri>, 'candidates'>
+  /** L'onglet affiché, piloté par l'adresse (#/leads/reponses-et-tri) ; onOnglet le signale. */
+  onglet?: 'journal' | 'tri'
+  onOnglet?: (o: 'journal' | 'tri') => void
 }) {
-  const [onglet, setOnglet] = useState<'journal' | 'tri'>('journal')
+  const [ongletI, setOngletI] = useState<'journal' | 'tri'>(ongletLien ?? 'journal')
+  const onglet = ongletLien ?? ongletI
+  const setOnglet = (o: 'journal' | 'tri') => { setOngletI(o); onOnglet?.(o) }
   // Code postal → localité et province (liste bpost, chargée à la demande).
   const tableCp = useTableCp()
   const configure = !!settings.metaConfigured

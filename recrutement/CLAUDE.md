@@ -753,14 +753,11 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; en bas : **Pilotage de marque ↗**,
-  Paramètres, Aide, puis le compte et la déconnexion. « Pilotage de marque »
-  (client, oct. 2026 : « rajouter dans le rail un lien vers le back office de
-  pilotage de marque ») ouvre `PILOTAGE_MARQUE_URL` (`data.ts`,
-  https://185.180.206.46/consulant_bo/ — le consultant_BO, celui du Cockpit
-  des newsletters ; « consulant » est bien l'orthographe du serveur) dans un
-  NOUVEL onglet ; au téléphone, dans « Plus ». (Avant : une barre d'onglets en haut et un menu du
-  compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
+  LÉGAL : **Contrats · Registre légal** ; en bas : Paramètres, Aide, puis le
+  compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
+  consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
+  (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
+  une barre d'onglets en haut et un menu du compte.) **Candidats (vue `parcours`, l'ancien Parcours) est l'écran
   d'arrivée** (état initial, après connexion ; `#analyse/<tuile>` ouvre
   l'Analyse).
 - **L'Accueil a été retiré** (oct. 2026, client : « elle ne sert à rien »).
@@ -2961,6 +2958,40 @@
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`
   (workflow_dispatch sur `main`).
+
+## Liens directs : #/page/section/id (oct. 2026)
+
+- Client : « rajouter les liens hypertexte par page, section et id, pour avoir
+  plus facile pour le développement ». L'adresse dit l'écran, son onglet et ce
+  qui y est ouvert — `route.ts` (`PAGES`, `SECTIONS`, `lireRoute`,
+  `ecrireRoute`, `ancreDe`) : `#/<page>[/<section>][/<id>][?candidat=<e-mail>]`
+  (sans e-mail : `?nom=`). Pages : candidats (sections a-traiter · dormants ·
+  tous · arretes ; « En cours » = rien) · nouveaux · localisations/<clé lieuDe,
+  ex. o:5> · fichiers/<opp> · leads (reponses-et-tri) · rendez-vous ·
+  messagerie · newsletters (types · envoyees · destinataires) · documents ·
+  analyse (la tuile garde `#analyse/<tuile>`) · etude-de-faisabilite ·
+  agences/<id> · biens-proposes · emplacements (carte) · implantations ·
+  contrats (conditions) · registre-legal · parametres/<onglet>/<bloc>.
+- **Blocs des Paramètres** : chaque `Section` de `SettingsHub` porte
+  `id="reglage-<ancre>"` (`ancreDe(titre)`, ex. formulaires-facebook-instagram) ;
+  `#/parametres/integrations/<ancre>` l'ouvre et le fait venir à l'écran ;
+  ouvrir un bloc écrit son ancre dans l'adresse (`AncreCtx`, `onAncre`). Le
+  survol du titre la montre (`title`).
+- `App.tsx` : `ROUTE_INITIALE` (lue au chargement, elle survit à l'écran de
+  connexion) donne l'état de départ (vue, périmètre, onglets, lieu, agence,
+  projet, bloc) ; un effet ÉCRIT l'adresse à chaque navigation — `pushState`
+  pour un autre écran ou onglet (le retour du navigateur marche), `replaceState`
+  pour un élément ouvert (fiche, agence, lieu) — et `appliquerRoute` la RELIT
+  sur `popstate` / `hashchange` (retour, suivant, adresse tapée). Il attend
+  qu'un lien de fiche ait été consommé (`deepDone`) et laisse `#scouting=`,
+  `#immersion=` et `#analyse/<tuile>` à leurs lecteurs. Onglets pilotés :
+  `leadsOnglet` (prop `onglet` de `Leads`), `nlOnglet` (`Newsletters`),
+  `contratsOnglet`, `settingsTab` + `reglagesAncre` ; agence affichée :
+  `onSel` de `VueAgences`.
+- Les anciens liens marchent toujours (e-mails déjà envoyés) : `#candidat=…&form=…`
+  — aussi collé dans un onglet ouvert —, `#analyse/<tuile>`, `#scouting=…`.
+- Barre de commande : « 🔗 Copier le lien de cet écran » (l'application
+  installée n'a pas de barre d'adresse).
 
 ## Deeplinks
 

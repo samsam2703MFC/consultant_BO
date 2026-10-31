@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { ancreDe } from './route'
 import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
@@ -28,14 +29,32 @@ function Dot({ on }: { on: boolean }) {
 
 /** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre
  *  (à la demande : plus de sous-titre explicatif sous le titre). */
+/** Le bloc nommé par l'adresse (#/parametres/<onglet>/<bloc>) et qui la tient à jour. */
+const AncreCtx = createContext<{ ancre: string; onAncre?: (a: string | null) => void }>({ ancre: '' })
+
 function Section({ icon, title, status, children, defaultOpen, help }: {
   icon: string; title: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
 }) {
-  const [open, setOpen] = useState(!!defaultOpen)
+  const { ancre, onAncre } = useContext(AncreCtx)
+  const id = ancreDe(title)
+  const [open, setOpenEtat] = useState(!!defaultOpen || (ancre !== '' && ancre === id))
   const [showHelp, setShowHelp] = useState(false)
+  const boite = useRef<HTMLDivElement>(null)
+  // Lien direct vers ce bloc : il s'ouvre et vient à l'écran.
+  useEffect(() => {
+    if (!ancre || ancre !== id) return
+    setOpenEtat(true)
+    const t = window.setTimeout(() => boite.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120)
+    return () => window.clearTimeout(t)
+  }, [ancre, id])
+  const setOpen = (f: (v: boolean) => boolean) => {
+    const n = f(open)
+    setOpenEtat(n)
+    if (n) onAncre?.(id); else if (ancre === id) onAncre?.(null)
+  }
   return (
-    <div className="crm-section" style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, overflow: 'hidden' }}>
-      <div role="button" tabIndex={0} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
+    <div ref={boite} id={'reglage-' + id} className="crm-section" style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, overflow: 'hidden', scrollMarginTop: 16 }}>
+      <div role="button" tabIndex={0} title={`Lien direct : #/…/${id}`} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
         style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -99,15 +118,19 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
 export type SettingsHubTab = 'formulaires' | 'portail' | 'documents' | 'general' | 'integrations'
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, onConditions }: {
+export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, onConditions, ancre = '', onAncre }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
   candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
   /** Ouvre l'onglet Leads (formulaires à valider, journal, import). */
   onVoirLeads?: () => void
   /** Ouvre Légal → Contrats → Conditions du contrat (elles y vivent désormais). */
   onConditions?: () => void
+  /** Bloc nommé par l'adresse (ancreDe du titre) ; onAncre suit le bloc ouvert. */
+  ancre?: string
+  onAncre?: (a: string | null) => void
 }) {
   return (
+    <AncreCtx.Provider value={{ ancre, onAncre }}>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Un onglet = une question. Documents : tout ce qui se met en page
           (modèles, papier, e-mails). Espace candidat : tout ce que le
@@ -159,6 +182,7 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
     </div>
+    </AncreCtx.Provider>
   )
 }
 
