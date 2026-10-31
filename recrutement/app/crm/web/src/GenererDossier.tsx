@@ -6,7 +6,8 @@ import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
 import { chargerPhotosPresentation, MARQUE_PRESENTATION, presentationHtml, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
-import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, nombreFr, sanitizeDocHtml, type DocVar } from './docmerge'
+import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
+import { lireTraductions } from './langue'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
@@ -58,6 +59,7 @@ export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
 /** Une date écrite à la française (« 1er décembre 2025 », « 26 déc. 2025 »,
  *  « 26/12/2025 ») ; null si on ne la lit pas (« [-] »). */
 const MOIS = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sep', 'oct', 'nov', 'dec']
+const MOIS_NL = ['jan', 'feb', 'maa', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec']
 export function dateFr(s?: string): Date | null {
   const t = (s ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\b1er\b/, '1')
   let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(t)
@@ -65,7 +67,13 @@ export function dateFr(s?: string): Date | null {
   m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)
   if (m) return new Date(+m[1], +m[2] - 1, +m[3])
   m = /^(\d{1,2})\s+([a-z]+)\.?\s+(\d{4})$/.exec(t)
-  if (m) { const mot = m[2]; const i = MOIS.findIndex((p) => mot.startsWith(p)); if (i >= 0) return new Date(+m[3], i, +m[1]) }
+  if (m) {
+    const mot = m[2]
+    // les mois français, puis néerlandais (« 26 december 2025 », « 1 maart 2026 » : DIP en NL)
+    let i = MOIS.findIndex((p) => mot.startsWith(p))
+    if (i < 0) i = MOIS_NL.findIndex((p) => mot.startsWith(p))
+    if (i >= 0) return new Date(+m[3], i, +m[1])
+  }
   return null
 }
 /** Délai entre la remise du DIP et la signature du contrat : 31 jours (client, oct. 2026 :
@@ -114,7 +122,11 @@ export const paraphe2 = (html: string, v: Record<string, string>): string =>
   (v.deuxieme_personne ?? '').trim().toLowerCase() !== 'oui' ? html
     : html.replace(/<div class="doc-paraphe"[^>]*>[\s\S]*?<\/table>\s*<\/div>/g, (bloc) => (bloc.includes('<th>Le Candidat</th>')
       ? bloc.replace('<th>Le Candidat</th>', '<th>Le Candidat</th><th>Le second Candidat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
-      : bloc))
+      : bloc.includes('<th>De Kandidaat</th>')   // version néerlandaise
+        ? bloc.replace('<th>De Kandidaat</th>', '<th>De Kandidaat</th><th>De tweede Kandidaat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
+        : bloc))
+/** Statut d'un emplacement dans la langue du document (page « Présentation du projet »). */
+const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', signed: 'Huurovereenkomst ondertekend', works: 'Werken in uitvoering' }
 
 /** La zone de chalandise de l'emplacement du candidat, éditée depuis la génération du DIP
  *  (annexe 1 « Territoire concédé ») : le MÊME outil qu'« Éditer l'emplacement », la même
@@ -203,6 +215,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [candIdx, setCandIdx] = useState<number>(fixe ? -2 : (candidats.length ? 0 : -1))
   const cand: ProspectLite | null = fixe ?? (candIdx >= 0 ? candidats[candIdx] : null)
   const [prospect, setProspect] = useState(cand?.name ?? '')
+  // Langue du document (client, 31 oct. 2026 : « bilingue, un en FR et un en NL, selon la langue
+  // du candidat ») : celle de sa fiche (néerlandais → NL ; français et anglais → FR), modifiable.
+  const [langDoc, setLangDoc] = useState<LangDoc>(langDocDe(cand?.lang))
+  useEffect(() => { setLangDoc(langDocDe(cand?.lang)) }, [cand?.name, cand?.lang])
+  /** Les documents sans version néerlandaise : en NL, ils partent en français (dit). */
+  const sansNl = docs.filter((d) => !(d.bodyNl ?? '').trim())
   const [stageName, setStageName] = useState(etape ?? etapes[cand?.stageIdx ?? 0] ?? etapes[0] ?? '')
   const [values, setValues] = useState<Record<string, string>>({})
   const [onglet, setOnglet] = useState(0)
@@ -288,13 +306,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const centre: [number, number] | null = oppCand?.lat != null && oppCand?.lng != null ? [oppCand.lat, oppCand.lng]
       : oppCand ? centreDuCp(oppCand.postalCode, contours) : null
     const lieu = oppCand ? (oppCand.city ?? '').trim() : (cand?.zone ?? '')
-    const html = carteZoneHtml({ cps, exclusif: zoneOpp?.cps.length ? zoneOpp.exclusif : null, lieu, centre, contours, table: tableCp })
+    const html = carteZoneHtml({ cps, exclusif: zoneOpp?.cps.length ? zoneOpp.exclusif : null, lieu, centre, contours, table: tableCp, lang: langDoc })
     return { html, n: cps.length, deZone: !!zoneOpp?.cps.length }
-  }, [zoneOpp, territoireTxt, contours, oppCand, cand?.zone, tableCp])
+  }, [zoneOpp, territoireTxt, contours, oppCand, cand?.zone, tableCp, langDoc])
   const carte = carteDe?.html ?? ''
   const deLaZoneBase: Record<string, string> = (() => {
     if (!zoneOpp?.cps.length) return {} as Record<string, string>
-    return { territoire: texteTerritoire(zoneOpp.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) }
+    return { territoire: texteTerritoire(zoneOpp.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune, langDoc) }
   })()
   // CA à maturité (annexe 11) = le CA de l'emplacement : le « CA plan » de son dossier
   // d'implantation, sinon le CA saisi sur l'emplacement (« 640 k€ », « 1,2 M€ », « 640 000 € »).
@@ -313,15 +331,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const prov = cp ? tableCp?.get(cp)?.province ?? '' : ''
     const surf = (oppCand.surface ?? '').trim()
     const ca = caEmpl ? Math.round(nombreFr(caEmpl.val)) : 0
+    const nl = langDoc === 'nl'
+    const nz = zoneOpp?.cps.length ?? 0
     return [
       ['Adresse', (oppCand.spot ?? '').trim()],
       ['Localité', [[cp, (oppCand.city ?? '').trim()].filter(Boolean).join(' '), prov].filter(Boolean).join(' · ')],
-      ['Statut de l’emplacement', KINDS.find((k) => k.value === oppCand.kind)?.label ?? ''],
+      ['Statut de l’emplacement', nl ? KINDS_NL[oppCand.kind] ?? '' : KINDS.find((k) => k.value === oppCand.kind)?.label ?? ''],
       ['Surface', surf && /^\d[\d\s.,]*$/.test(surf) ? `${surf} m²` : surf],
-      ['CA cible à maturité (5e année)', ca > 0 ? `${ca.toLocaleString('fr-BE')} € HT par an` : ''],
+      ['CA cible à maturité (5e année)', ca > 0 ? (nl ? `${ca.toLocaleString('nl-BE')} € excl. btw per jaar` : `${ca.toLocaleString('fr-BE')} € HT par an`) : ''],
       ['Investissement estimé', (oppCand.investment ?? '').trim()],
       ['Ouverture visée', (oppCand.completion ?? '').trim()],
-      ['Zone de chalandise', zoneOpp?.cps.length ? `${zoneOpp.cps.length} ${zoneOpp.cps.length > 1 ? 'codes postaux' : 'code postal'} — territoire ${zoneOpp.exclusif ? 'exclusif' : 'non exclusif'}` : ''],
+      ['Zone de chalandise', !nz ? '' : nl ? `${nz} ${nz > 1 ? 'postcodes' : 'postcode'}, ${zoneOpp?.exclusif ? 'exclusief' : 'niet-exclusief'} grondgebied`
+        : `${nz} ${nz > 1 ? 'codes postaux' : 'code postal'} — territoire ${zoneOpp?.exclusif ? 'exclusif' : 'non exclusif'}`],
     ]
   })()
   // N° du DIP proposé : DIP-AAAA-MMJJ-INITIALES (retenu ensuite pour le candidat, repris par le contrat).
@@ -350,6 +371,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (CLES_CONDITIONS.has(k)) {
       if (!estDip && retenues[k] && !CLES_COCKPIT[k]) return { val: retenues[k], src: 'ce candidat' }
       if (duCockpit[k]) return { val: duCockpit[k], src: 'Cockpit' }
+      // Document néerlandais : la version NL de la condition (clé « <clé>.nl » des Conditions du
+      // contrat), sinon la française — dite (« FR ») pour qu'elle soit réécrite.
+      if (langDoc === 'nl') {
+        if (duLieu[k + '.nl']) return { val: duLieu[k + '.nl'], src: 'lieu' }
+        if (duLieu[k]) return { val: duLieu[k], src: 'lieu (FR)' }
+        if (duReseau[k + '.nl']) return { val: duReseau[k + '.nl'], src: 'réseau' }
+        if (duReseau[k]) return { val: duReseau[k], src: 'réseau (FR)' }
+        const dn = defautDe(v, 'nl')
+        return { val: dn, src: dn ? ((v.defaultValueNl ?? '').trim() ? 'défaut' : 'défaut (FR)') : '' }
+      }
       if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
       if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
       return { val: v.defaultValue ?? '', src: v.defaultValue ? 'défaut' : '' }
@@ -364,7 +395,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
     if (prev) return { val: prev, src: '' }
     if (k === 'dip_numero') return { val: numeroDip, src: '' }
-    return { val: v.defaultValue ?? '', src: '' }
+    return { val: defautDe(v, langDoc), src: '' }
   }
   const source = (k: string): string => { const v = vars.find((x) => x.key === k); return v ? propose(v).src : '' }
   // Variables de condition (<section data-si>) : un choix dans une liste.
@@ -386,11 +417,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         x.docs.push(nomCourt(d, modele))
         if (v.required) x.required = true
         if (!(x.defaultValue ?? '').trim() && (v.defaultValue ?? '').trim()) x.defaultValue = v.defaultValue
+        if (!(x.defaultValueNl ?? '').trim() && (v.defaultValueNl ?? '').trim()) x.defaultValueNl = v.defaultValueNl
       }
     }
     return [...m.values()]
   }, [docs, modele])
-  const ctx = { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal }
+  const ctx = { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal, lang: langDoc }
   const auto = (source: string) => autoValue(source, ctx, stageName, user)
   useEffect(() => {
     setValues((prev) => {
@@ -399,7 +431,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, impls, boutiques, zoneEditee])
+  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, impls, boutiques, zoneEditee, langDoc])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -430,10 +462,26 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const bud = useBudget(aBudget)
-  const contenu = (d: DocTemplate) => sanitizeDocHtml(paraphe2(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu), valeursRendu))
-    .replace(MARQUE_CARTE, () => carte).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres))
-  const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, photosPres, infosPres])
+  // Budget (annexe 11) en NL : les postes du référentiel dans le cache des traductions (ceux du
+  // dossier d'implantation) ; un poste sans traduction reste en français.
+  const [budNl, setBudNl] = useState(0)
+  useEffect(() => {
+    if (langDoc !== 'nl' || !bud) return
+    const l = libellesBudget()
+    if (!l.length) return
+    void lireTraductions(l, 'nl').then((t) => { poserTraductionsBudget(Object.fromEntries(t.filter((x) => x.txt).map((x) => [x.fr, x.txt]))); setBudNl((n) => n + 1) })
+  }, [langDoc, bud])
+  /** La version (FR / NL) du modèle employée pour ce document et sa langue réelle. */
+  const version = (d: DocTemplate) => corpsModele(d, langDoc)
+  const contenu = (d: DocTemplate) => {
+    const { body, lang } = version(d)
+    return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(body, valeursRendu, lang), valeursRendu, lang), valeursRendu))
+      .replace(MARQUE_CARTE, () => carte).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
+  }
+  const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, photosPres, infosPres, langDoc, budNl])
+  /** Document NL : les valeurs restées en français (conditions sans version NL). */
+  const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
   const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
@@ -530,8 +578,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     }
     const ids: number[] = []
     for (const d of docs) {
-      const nom = d.code === 'avenant-contrat' ? `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `${d.name} — ${prospect}`
-      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nom, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d)) })
+      const lg = version(d).lang
+      const nom = d.code === 'avenant-contrat'
+        ? (lg === 'nl' ? `Addendum nr. ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}`)
+        : `${nomModele(d, lg)} — ${prospect}`
+      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nom, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d), lg), lang: lg })
       if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
       ids.push(id)
     }
@@ -551,7 +602,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
-    printAsPdf(`${modele.name}${prospect ? ' — ' + prospect : ''}`, applyLayout(layout, docs.map(contenu).join(saut)))
+    printAsPdf(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))
   }
   const ton = (t: 'ok' | 'ko' | 'neutre') => t === 'ok' ? { background: '#E7F2EA', color: VERT } : t === 'ko' ? { background: '#FBF3E6', color: AMBRE } : { background: '#F2F2F7', color: '#5A5A5F' }
   const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -566,6 +617,15 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flex: '0 0 auto' }}>
           <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Générer — {modele.name}{fixe ? ` · ${fixe.name}` : ''}
+          </div>
+          <div role="group" aria-label="Langue du document" title={`Langue du document — celle de la fiche du candidat : ${cand?.lang === 'nl' ? 'néerlandais' : cand?.lang === 'en' ? 'anglais (pas de version anglaise : français)' : 'français'}`}
+            style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2, flex: '0 0 auto' }}>
+            {(['fr', 'nl'] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={langDoc === l} onClick={() => setLangDoc(l)}
+                style={{ border: 'none', borderRadius: 5, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langDoc === l ? '#fff' : 'transparent', color: langDoc === l ? '#1D1D1F' : '#86868B', boxShadow: langDoc === l ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>
+                {l.toUpperCase()}
+              </button>
+            ))}
           </div>
           <button onClick={onClose} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
         </div>
@@ -615,6 +675,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                   emplacement: ['📍 emplacement', caEmpl?.quoi ?? 'CA de son emplacement'],
                   'réseau': ['réseau', 'Condition du réseau (Légal → Contrats → Conditions du contrat)'],
                   'défaut': ['défaut', 'Valeur par défaut du modèle : elle se fixe dans Légal → Contrats → Conditions du contrat'],
+                  'lieu (FR)': ['📍 lieu · FR', 'Condition adaptée pour son emplacement, sans version néerlandaise : elle s’écrit en français dans le document NL (Conditions du contrat → version NL)'],
+                  'réseau (FR)': ['réseau · FR', 'Condition du réseau sans version néerlandaise : elle s’écrit en français dans le document NL (Conditions du contrat → version NL)'],
+                  'défaut (FR)': ['défaut · FR', 'Valeur par défaut sans version néerlandaise : elle s’écrit en français dans le document NL'],
                   Cockpit: ['Cockpit', `${boutiques?.pointsVente ?? 0} boutiques actives (Cockpit) : ${(boutiques?.boutiques ?? []).map((b) => b.nom + (b.franchise ? ' · franchise' : '')).join(', ')}${boutiques?.lu ? ' — lu le ' + dateCourte(boutiques.lu) : ''}`],
                 }
                 const o = src ? ORIG[src] : undefined
@@ -732,6 +795,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
           </div>
         </div>
+        {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0) && (
+          <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: AMBRE, background: '#FBF3E6', border: '1px solid rgba(138,98,21,.25)', borderRadius: 9, padding: '8px 12px' }}>
+            {sansNl.length > 0 && <div>⚠ Sans version néerlandaise, en français : {sansNl.map((d) => nomCourt(d, modele)).join(' · ')} (Paramètres → Documents → le modèle → NL).</div>}
+            {enFrancais.length > 0 && (
+              <div>⚠ Écrit en français dans le document NL : {enFrancais.map((v, i) => (
+                <span key={v.key}>{i > 0 && ' · '}{onConditions
+                  ? <button type="button" onClick={() => versConditions(v.key)} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{v.label || v.key}</button>
+                  : (v.label || v.key)}</span>
+              ))} — sa version NL se saisit dans les Conditions du contrat.</div>
+            )}
+          </div>
+        )}
         {verrou && (
           <div style={{ fontSize: '12.5px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 9, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>
         )}

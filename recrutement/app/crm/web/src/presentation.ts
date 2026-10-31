@@ -106,23 +106,33 @@ export async function premierePagePdf(f: File): Promise<File> {
   } finally { void doc.destroy() }
 }
 
+/** Les titres des vues et du bloc « en bref » dans la langue du document (textes fixes, relus). */
+const VUES_NL: Record<VuePhoto, string> = { exterieur: 'Buitenaanzicht', situation: 'Ligging', interieur: 'Binnenaanzicht', plan: 'Inrichtingsplan' }
+/** Les libellés de « Le point de vente en bref » en NL (même ordre que INFOS_APERCU). */
+export const INFOS_NL: Record<string, string> = {
+  'Adresse': 'Adres', 'Localité': 'Plaats', 'Statut de l’emplacement': 'Status van de vestigingsplaats', 'Surface': 'Oppervlakte',
+  'CA cible à maturité (5e année)': 'Beoogde omzet op kruissnelheid (5e jaar)', 'Investissement estimé': 'Geraamde investering',
+  'Ouverture visée': 'Beoogde opening', 'Zone de chalandise': 'Verzorgingsgebied',
+}
 export const INFOS_APERCU: [string, string][] = [['Adresse', '—'], ['Localité', '—'], ['Statut de l’emplacement', '—'], ['Surface', '—'],
   ['CA cible à maturité (5e année)', '—'], ['Investissement estimé', '—'], ['Ouverture visée', '—'], ['Zone de chalandise', '—']]
-export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu', infos: [string, string][] = []): string {
+export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu', infos: [string, string][] = [], lang: 'fr' | 'nl' = 'fr'): string {
+  const nl = lang === 'nl'
   const parVue = (v: VuePhoto) => (photos === 'apercu' ? [] : photos.filter((p) => p.vue === v))
-  const lignes = photos === 'apercu' ? INFOS_APERCU : infos.filter(([, v]) => v.trim())
+  const lignes = (photos === 'apercu' ? INFOS_APERCU : infos.filter(([, v]) => v.trim())).map(([l, v]): [string, string] => [nl ? INFOS_NL[l] ?? l : l, v])
   if (photos !== 'apercu' && !photos.length && !lignes.length) return ''
   const bref = lignes.length
-    ? `<div style="page-break-inside:avoid;break-inside:avoid;margin:4px 0 16px"><p style="font-weight:bold;font-size:11pt;margin:0 0 6px">Le point de vente en bref</p>`
+    ? `<div style="page-break-inside:avoid;break-inside:avoid;margin:4px 0 16px"><p style="font-weight:bold;font-size:11pt;margin:0 0 6px">${nl ? 'Het verkooppunt in het kort' : 'Le point de vente en bref'}</p>`
       + `<table style="width:100%;border-collapse:collapse;font-size:10pt">${lignes.map(([l, v]) =>
         `<tr><td style="width:42%;padding:5px 8px;border-bottom:1px solid #E5E5EA;color:#555;vertical-align:top">${esc(l)}</td><td style="padding:5px 8px;border-bottom:1px solid #E5E5EA;font-weight:bold;vertical-align:top">${esc(v)}</td></tr>`).join('')}</table></div>`
     : ''
   const titre = (l: string) => `<p style="font-weight:bold;font-size:11pt;margin:0 0 6px;page-break-after:avoid;break-after:avoid">${esc(l)}</p>`
-  const cadre = (l: string) => `<div style="height:62mm;border:1px dashed #B9B9BF;border-radius:3px;background:#F6F6F8;color:#8A8A90;font-size:9pt;text-align:center;line-height:62mm">${esc(l)} — photo de l’emplacement</div>`
+  const cadre = (l: string) => `<div style="height:62mm;border:1px dashed #B9B9BF;border-radius:3px;background:#F6F6F8;color:#8A8A90;font-size:9pt;text-align:center;line-height:62mm">${esc(l)}${nl ? ': foto van de vestigingsplaats' : ' — photo de l’emplacement'}</div>`
   const cellule = (p: PhotoPres, case_mm: number, hmax: number) =>
     `<img src="${p.src}" alt="" style="width:${largeur(p, case_mm, hmax)}mm;max-width:100%;height:auto;border-radius:3px;display:block;margin:0 auto">`
     + (p.legende ? `<div style="font-size:8.5pt;color:#666;margin-top:3px;text-align:center">${esc(p.legende)}</div>` : '')
-  const blocs = VUES_PHOTO.map(({ v, l }) => {
+  const blocs = VUES_PHOTO.map(({ v, l: lFr }) => {
+    const l = nl ? VUES_NL[v] : lFr
     const ps = parVue(v)
     if (photos === 'apercu') return `<div style="page-break-inside:avoid;break-inside:avoid;margin:0 0 14px">${titre(l)}${cadre(l)}</div>`
     if (!ps.length) return ''

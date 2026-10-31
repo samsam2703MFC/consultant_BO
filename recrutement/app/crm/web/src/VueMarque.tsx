@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import ModelesLegaux from './ModelesLegaux'
 import type { Candidate, Stage } from './data'
 import {
-  lireLegalDocs, creerLegalDoc, majLegalDoc, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc,
+  lireLegalDocs, creerLegalDoc, majLegalDoc, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc, retirerLegalDocNl,
   type LegalDoc, type LegalDocs, type LegalCategorie, type LegalEtat, type DocTemplate,
 } from './api'
 
@@ -59,6 +59,8 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
   const [occupe, setOccupe] = useState(0)
   const fichier = useRef<HTMLInputElement>(null)
   const pour = useRef<number>(0)
+  // Le fichier déposé est la version française ou néerlandaise du document (registre bilingue).
+  const pourLang = useRef<'fr' | 'nl'>('fr')
 
   const poser = (x: LegalDocs | null, e = '') => { if (x) { setD(x); onCompte?.(x.aRenouveler) } setErreur(e) }
   useEffect(() => { void lireLegalDocs().then((r) => poser(r.d, r.erreur)) }, [])
@@ -74,12 +76,13 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
 
   const deposer = async (f: File) => {
     const id = pour.current
+    const lg = pourLang.current
     setOccupe(id)
-    const r = await deposerLegalDoc(id, f)
+    const r = await deposerLegalDoc(id, f, lg)
     setOccupe(0)
     if (!r.d) { setFlash({ ok: false, t: r.erreur }); return }
     poser(r.d)
-    setFlash(r.d.avertissement ? { ok: false, t: `Fichier enregistré, mais la pièce jointe n’a pas suivi : ${r.d.avertissement}` } : { ok: true, t: `« ${f.name} » enregistré.` })
+    setFlash(r.d.avertissement ? { ok: false, t: `Fichier enregistré, mais la pièce jointe n’a pas suivi : ${r.d.avertissement}` } : { ok: true, t: `« ${f.name} » enregistré${lg === 'nl' ? ' comme version néerlandaise' : ''}.` })
   }
   const changerContrat = async (x: LegalDoc, n: number) => {
     const r = await majLegalDoc(x.id, { contratAnnexe: n || null })
@@ -149,6 +152,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
           <span style={{ width: 84, flex: '0 0 auto' }}>Expire le</span>
           <span style={{ width: 166, flex: '0 0 auto' }} title="Le fichier devient la pièce jointe de cette annexe du DIP">Annexe du DIP</span>
           <span style={{ width: 166, flex: '0 0 auto' }} title={`Le fichier devient cette annexe du contrat (${contratNom}) et part avec lui`}>Annexe du contrat</span>
+          <span style={{ width: 96, flex: '0 0 auto' }} title="La version néerlandaise du document : un candidat néerlandophone la reçoit, les autres la française">Version NL</span>
           <span style={{ width: 150, flex: '0 0 auto' }} />
         </div>
         {d === null && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture du registre…</div>}
@@ -199,8 +203,21 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                     {x.contratAnnexe && !x.jointAuContrat && x.taille > 0 && <button type="button" style={{ ...bouton, padding: '3px 5px' }} title={`Joindre au contrat comme annexe ${x.contratAnnexe}`} onClick={() => void changerContrat(x, x.contratAnnexe ?? 0)}>📎</button>}
                   </span>
                 </span>
+                <span className="crm-lg-annexe" data-l="NL" style={{ width: 96, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {x.tailleNl > 0
+                    ? <>
+                        <a href={urlLegalDoc(x.id, false, 'nl')} target="_blank" rel="noopener noreferrer" title={`${x.nomNl || x.nom} · ${x.fichierNl} · ${Math.max(1, Math.round(x.tailleNl / 1024))} Ko`}
+                          style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '3px 6px', whiteSpace: 'nowrap', textDecoration: 'none' }}>✓ NL</a>
+                        <button type="button" style={{ ...bouton, padding: '3px 5px' }} disabled={occupe === x.id} title="Déposer une nouvelle version néerlandaise" onClick={() => { pour.current = x.id; pourLang.current = 'nl'; fichier.current?.click() }}>⬆</button>
+                        <button type="button" style={{ ...bouton, padding: '3px 5px', color: '#9B2C2C' }} title="Retirer la version néerlandaise (la française part à tous)"
+                          onClick={async () => { if (!window.confirm(`Retirer la version néerlandaise de « ${x.nom} » ?`)) return; const r = await retirerLegalDocNl(x.id); if (r.d) poser(r.d); else setFlash({ ok: false, t: r.erreur }) }}>✕</button>
+                      </>
+                    : <button type="button" style={{ ...bouton, color: x.taille ? '#A4520F' : '#1D1D1F' }} disabled={occupe === x.id}
+                        title={x.taille ? 'Pas de version néerlandaise : un candidat néerlandophone reçoit la française. Déposer la version NL' : 'Déposer la version néerlandaise'}
+                        onClick={() => { pour.current = x.id; pourLang.current = 'nl'; fichier.current?.click() }}>⬆ NL</button>}
+                </span>
                 <span className="crm-lg-actions" style={{ width: 150, flex: '0 0 auto', display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
-                  <button type="button" style={bouton} disabled={occupe === x.id} onClick={() => { pour.current = x.id; fichier.current?.click() }}
+                  <button type="button" style={bouton} disabled={occupe === x.id} onClick={() => { pour.current = x.id; pourLang.current = 'fr'; fichier.current?.click() }}
                     title={x.fichier ? 'Déposer une nouvelle version' : 'Déposer le fichier'}>{occupe === x.id ? '…' : x.fichier ? '⬆ Remplacer' : '⬆ Déposer'}</button>
                   {x.fichier && <a href={urlLegalDoc(x.id)} target="_blank" rel="noopener noreferrer" style={{ ...bouton, textDecoration: 'none' }} title="Ouvrir">👁</a>}
                   <button type="button" style={bouton} title="Modifier" onClick={() => setEdit(edit?.id === x.id ? null : x)}>✎</button>
@@ -215,7 +232,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                       const r = await retirerLegalDoc(x.id); if (r.d) { poser(r.d); setEdit(null) }
                     }}
                     onEnregistrer={async (v) => {
-                      const r = await majLegalDoc(x.id, { nom: v.nom, categorie: v.categorie, dateDoc: v.dateDoc ?? '', expireLe: v.expireLe ?? '', rappelJours: v.rappelJours, notes: v.notes ?? '' })
+                      const r = await majLegalDoc(x.id, { nom: v.nom, nomNl: v.nomNl ?? '', categorie: v.categorie, dateDoc: v.dateDoc ?? '', expireLe: v.expireLe ?? '', rappelJours: v.rappelJours, notes: v.notes ?? '' })
                       if (!r.d) return r.erreur
                       poser(r.d); setEdit(null); return ''
                     }} />
@@ -242,6 +259,7 @@ function FormDoc({ init, annexes, numeros = [], onEnregistrer, onAnnuler, onReti
     <div style={{ background: '#F8F8FA', borderRadius: 12, padding: 12, marginBottom: 12, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <label style={{ flex: '2 1 260px' }}>{lab('Nom')}<input value={v.nom ?? ''} onChange={(e) => set({ nom: e.target.value })} style={champ} placeholder="Attestation d’assurance…" /></label>
+        <label style={{ flex: '2 1 220px' }}>{lab('Nom en néerlandais', 'Le nom de la version néerlandaise jointe aux documents d’un candidat néerlandophone')}<input lang="nl" value={v.nomNl ?? ''} onChange={(e) => set({ nomNl: e.target.value })} style={champ} placeholder={v.nom || 'Verzekeringsattest…'} /></label>
         <label style={{ flex: '1 1 150px' }}>{lab('Catégorie')}
           <select value={v.categorie ?? 'autre'} onChange={(e) => set({ categorie: e.target.value as LegalCategorie })} style={champ}>
             {(Object.keys(CATEGORIES_LEGAL) as LegalCategorie[]).map((k) => <option key={k} value={k}>{CATEGORIES_LEGAL[k]}</option>)}

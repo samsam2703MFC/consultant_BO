@@ -37,6 +37,41 @@ export const mergeDocStrict = (body: string, values: Record<string, string>): st
     return k in values ? escapeHtml(values[k]) : ''
   })
 
+/* ---- Langue d'un document généré (client, 31 oct. 2026 : « tous les documents du
+ * Registre légal doivent être bilingues, un en FR et un en NL, selon la langue du
+ * candidat »). Un modèle porte un corps français (`body`) et, s'il existe, un corps
+ * néerlandais (`bodyNl`) au même squelette et aux mêmes variables ; le candidat
+ * néerlandophone reçoit le second. Sans version NL, le français sert et c'est dit.
+ * Les clés techniques (data-si, valeurs de condition) restent françaises : les
+ * conditions s'évaluent sur les valeurs brutes, l'affichage traduit les quelques
+ * valeurs énumérées (civilité, mode de remise). */
+export type LangDoc = 'fr' | 'nl'
+export const langDocDe = (l?: string | null): LangDoc => (l === 'nl' ? 'nl' : 'fr')
+/** Le corps à employer et la langue RÉELLE du rendu (fr quand la version NL manque). */
+export const corpsModele = (t: { body: string; bodyNl?: string | null }, lang: LangDoc): { body: string; lang: LangDoc } =>
+  lang === 'nl' && (t.bodyNl ?? '').trim() ? { body: t.bodyNl as string, lang: 'nl' } : { body: t.body, lang: 'fr' }
+/** Le nom du document dans la langue du rendu (« DIP · Bijlage 1 — … »), le français à défaut. */
+export const nomModele = (t: { name: string; nameNl?: string | null }, lang: LangDoc): string =>
+  lang === 'nl' && (t.nameNl ?? '').trim() ? (t.nameNl as string) : t.name
+const VALEURS_NL: Record<string, Record<string, string>> = {
+  civilite: { madame: 'Mevrouw', monsieur: 'De heer' },
+  civilite_2: { madame: 'Mevrouw', monsieur: 'De heer' },
+  mode_remise: { 'en main propre': 'persoonlijk overhandigd', 'par e-mail': 'per e-mail', 'par courrier recommande': 'per aangetekende zending', 'par courrier recommandé': 'per aangetekende zending' },
+}
+/** Les valeurs telles qu'elles s'écrivent dans le document : en NL, les énumérations connues sont traduites. */
+export const valeursAffichees = (values: Record<string, string>, lang: LangDoc): Record<string, string> => {
+  if (lang !== 'nl') return values
+  const out = { ...values }
+  for (const [k, m] of Object.entries(VALEURS_NL)) {
+    const v = (out[k] ?? '').trim().toLowerCase()
+    if (v && m[v]) out[k] = m[v]
+  }
+  return out
+}
+/** Le rendu final d'un corps : conditions évaluées sur les valeurs brutes, texte fusionné avec les valeurs affichées. */
+export const rendreDoc = (body: string, values: Record<string, string>, lang: LangDoc): string =>
+  lang === 'nl' ? mergeDocStrict(appliquerSi(body, values), valeursAffichees(values, lang)) : mergeDocStrict(body, values)
+
 export const keysInBody = (body: string): string[] => {
   const set = new Set<string>()
   let m: RegExpExecArray | null
@@ -168,9 +203,19 @@ const logoUrl = (): string => {
 /** Injecte le contenu (déjà fusionné) dans la mise en page ; supporte {{contenu}}/{contenu} et {{logo}}.
  *  Un document COMPLET (<!doctype…/<html…, ex. HTML importé avec son propre
  *  style A4) porte sa propre mise en page : il est rendu tel quel. */
-export const applyLayout = (layout: string | null | undefined, content: string): string => {
+const LAYOUT_NL: [string, string][] = [
+  ['Recrutement franchise', 'Rekrutering franchise'],
+  ["Ce document est émis par L'Atelier By.", "Dit document wordt uitgegeven door L'Atelier By."],
+  ['Objet — ', 'Betreft: '],
+]
+export const applyLayout = (layout: string | null | undefined, content: string, lang: LangDoc = 'fr'): string => {
   if (/^\s*(<!doctype|<html)/i.test(content)) return content
   let l = ((layout ?? '').trim() || DEFAULT_DOC_LAYOUT).replace(/\{\{?\s*logo\s*\}?\}/g, logoUrl())
+  if (lang === 'nl') {
+    // la mise en page dans la langue du document : phrases connues de la charte, langue de la page
+    l = l.replace(/<html lang="fr"/i, '<html lang="nl"')
+    for (const [a, b] of LAYOUT_NL) l = l.split(a).join(b)
+  }
   l = /<head(\s[^>]*)?>/i.test(l) ? l.replace(/<head(\s[^>]*)?>/i, (h) => h + PRINT_PAGES) : PRINT_PAGES + l
   const numeros = /var\(--doc-pad-top\)/.test(l) && !/@(bottom|top)-/.test(l) && /<\/head>/i.test(l)
   if (numeros) l = l.replace(/<\/head>/i, (h) => PRINT_NUMEROS + h)
@@ -394,10 +439,14 @@ export const applyMailLayout = (layout: string | null | undefined, contentHtml: 
 }
 
 export const todayFR = () => new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
+/** La date du jour écrite dans la langue du document (« 31 oktober 2026 »). */
+export const todayLang = (lang: LangDoc = 'fr') => new Date().toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: '2-digit', month: 'long', year: 'numeric' })
 const eur = (n?: number | null) => (n === null || n === undefined) ? '' : new Intl.NumberFormat('fr-BE').format(n) + ' €'
 
-export type MergeCtx = { name?: string; zone?: string; email?: string | null; phone?: string | null; portal?: PortalProfile | null }
-export type DocVar = { key: string; label?: string; source: string; required?: boolean; defaultValue?: string }
+export type MergeCtx = { name?: string; zone?: string; email?: string | null; phone?: string | null; portal?: PortalProfile | null; /** langue du document : la date du jour s'écrit dans cette langue */ lang?: LangDoc }
+export type DocVar = { key: string; label?: string; source: string; required?: boolean; defaultValue?: string; /** valeur par défaut de la version néerlandaise du modèle */ defaultValueNl?: string }
+/** La valeur par défaut d'une variable dans la langue du document (la NL quand elle existe). */
+export const defautDe = (v: DocVar, lang: LangDoc = 'fr'): string => (lang === 'nl' && (v.defaultValueNl ?? '').trim() ? (v.defaultValueNl as string) : (v.defaultValue ?? ''))
 
 /** Valeur automatique d'une source, ou null si saisie manuelle. */
 export function autoValue(source: string, ctx: MergeCtx, stageName: string, user: string): string | null {
@@ -418,7 +467,7 @@ export function autoValue(source: string, ctx: MergeCtx, stageName: string, user
     case 'candidate.needBank': return p?.needBank ?? ''
     case 'candidate.needSubord': return p?.needSubord ?? ''
     case 'candidate.motivation': return p?.motivation ?? ''
-    case 'system.today': return todayFR()
+    case 'system.today': return todayLang(ctx.lang ?? 'fr')
     case 'system.user': return user
     default: return null
   }
@@ -430,7 +479,7 @@ export function resolveDocValues(vars: DocVar[], ctx: MergeCtx, stageName: strin
   const out: Record<string, string> = {}
   for (const v of vars) {
     const a = autoValue(v.source, ctx, stageName, user)
-    out[v.key] = (a !== null && a !== '') ? a : (v.defaultValue ?? '')
+    out[v.key] = (a !== null && a !== '') ? a : defautDe(v, ctx.lang ?? 'fr')
   }
   return out
 }
@@ -489,34 +538,59 @@ export function effectiveVars(body: string, declared: DocVar[]): DocVar[] {
 type TfbRef = { at?: string; competences: { categorie: string; sousCategorie: string; nom: string; description: string; verification: string }[]; formations: { code: string; nom: string; sousCategorie: string; description: string }[] }
 let tfbRef: TfbRef | null = null
 export const poserTfbuddy = (r: TfbRef | null) => { tfbRef = r && r.competences.length ? r : null }
-const tfbDate = (at?: string) => { const d = at ? new Date(at.replace(' ', 'T')) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' }
-const tfbCompetences = (r: TfbRef): string => {
+const tfbDate = (at?: string, lang: LangDoc = 'fr') => { const d = at ? new Date(at.replace(' ', 'T')) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : '' }
+/* Textes FIXES du code dans les documents (en-têtes de tableaux, phrases d'introduction
+ * du référentiel TF Buddy et du budget) : dictionnaire relu, jamais d'IA. Les données
+ * elles-mêmes (noms de compétences de TF Buddy, postes du référentiel) viennent de leurs
+ * sources ; les postes du budget peuvent être traduits par le cache des traductions
+ * (`poserTraductionsBudget`). */
+const T: Record<string, { fr: string; nl: string }> = {
+  tfbIntro1: { fr: 'Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous : le référentiel du réseau L’Atelier By tenu dans Franchise Buddy, ', nl: 'De Franchisenemer moet alle onderstaande competenties beheersen: het referentiekader van het netwerk L’Atelier By, bijgehouden in Franchise Buddy, ' },
+  tfbIntro2: { fr: ' compétences en ', nl: ' competenties in ' },
+  tfbIntro3: { fr: ' domaines', nl: ' domeinen' },
+  tfbAJour: { fr: ', à jour au ', nl: ', bijgewerkt op ' },
+  tfbAutres: { fr: 'Autres', nl: 'Overige' },
+  domaine: { fr: 'Domaine', nl: 'Domein' }, competence: { fr: 'Compétence', nl: 'Competentie' }, description: { fr: 'Description', nl: 'Beschrijving' },
+  verification: { fr: 'Vérification : ', nl: 'Controle: ' },
+  tfbEval: { fr: '4. Évaluations de validation', nl: '4. Validatie-evaluaties' },
+  tfbEvalIntro: { fr: 'Les compétences sont validées par les évaluations suivantes, enregistrées dans Franchise Buddy.', nl: 'De competenties worden gevalideerd door de volgende evaluaties, geregistreerd in Franchise Buddy.' },
+  code: { fr: 'Code', nl: 'Code' }, evaluation: { fr: 'Évaluation', nl: 'Evaluatie' },
+  budVide: { fr: '[Chiffre d’affaires à maturité et progression annuelle à saisir.]', nl: '[Omzet op kruissnelheid en jaarlijkse groei in te vullen.]' },
+  budHyp1: { fr: 'Hypothèses : chiffre d’affaires de la 5<sup>e</sup> année (maturité) : ', nl: 'Hypothesen: omzet van het 5<sup>e</sup> jaar (kruissnelheid): ' },
+  budHyp2: { fr: ' € HT ; progression de ', nl: ' € excl. btw; groei van ' },
+  budHyp3: { fr: ' par an (année 4 = année 5 ÷ ', nl: ' per jaar (jaar 4 = jaar 5 ÷ ' },
+  budHyp4: { fr: ', et ainsi de suite). Montants en euros hors taxes, par an.', nl: ', enzovoort). Bedragen in euro exclusief btw, per jaar.' },
+  poste: { fr: 'Poste', nl: 'Post' }, pctCa: { fr: '% du CA', nl: '% van de omzet' }, annee: { fr: 'Année ', nl: 'Jaar ' }, maturite: { fr: ' (maturité)', nl: ' (kruissnelheid)' },
+  caHt: { fr: 'Chiffre d’affaires HT', nl: 'Omzet excl. btw' },
+}
+const tx = (k: keyof typeof T, lang: LangDoc) => T[k][lang]
+const tfbCompetences = (r: TfbRef, lang: LangDoc): string => {
   // Une catégorie qui n'est qu'un numéro (« 1 », « 2 ») prend le nom de sa sous-catégorie.
   const groupes = new Map<string, TfbRef['competences']>()
   for (const c of r.competences) {
-    const g = /^\d*$/.test(c.categorie.trim()) ? (c.sousCategorie || 'Autres') : c.categorie
+    const g = /^\d*$/.test(c.categorie.trim()) ? (c.sousCategorie || tx('tfbAutres', lang)) : c.categorie
     ;(groupes.get(g) ?? groupes.set(g, []).get(g)!).push(c)
   }
-  const date = tfbDate(r.at)
-  let h = `<p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous : le référentiel du réseau L’Atelier By tenu dans Franchise Buddy, ${r.competences.length} compétences en ${groupes.size} domaines${date ? `, à jour au ${date}` : ''}.</p>\n`
+  const date = tfbDate(r.at, lang)
+  let h = `<p>${tx('tfbIntro1', lang)}${r.competences.length}${tx('tfbIntro2', lang)}${groupes.size}${tx('tfbIntro3', lang)}${date ? `${tx('tfbAJour', lang)}${date}` : ''}.</p>\n`
   for (const [g, l] of groupes) {
-    h += `<h3>${escapeHtml(g)}</h3>\n<table><thead><tr><td><strong>Domaine</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>\n`
-    for (const c of l) h += `<tr><td>${escapeHtml(c.sousCategorie)}</td><td>${escapeHtml(c.nom)}</td><td>${escapeHtml(c.description)}${c.verification ? `<br><em>Vérification : ${escapeHtml(c.verification)}</em>` : ''}</td></tr>\n`
+    h += `<h3>${escapeHtml(g)}</h3>\n<table><thead><tr><td><strong>${tx('domaine', lang)}</strong></td><td><strong>${tx('competence', lang)}</strong></td><td><strong>${tx('description', lang)}</strong></td></tr></thead>\n`
+    for (const c of l) h += `<tr><td>${escapeHtml(c.sousCategorie)}</td><td>${escapeHtml(c.nom)}</td><td>${escapeHtml(c.description)}${c.verification ? `<br><em>${tx('verification', lang)}${escapeHtml(c.verification)}</em>` : ''}</td></tr>\n`
     h += '</table>\n'
   }
   return h
 }
-const tfbFormations = (r: TfbRef): string => {
-  let h = '<h2>4. Évaluations de validation</h2>\n<p>Les compétences sont validées par les évaluations suivantes, enregistrées dans Franchise Buddy.</p>\n'
-  h += '<table><thead><tr><td><strong>Code</strong></td><td><strong>Évaluation</strong></td><td><strong>Domaine</strong></td><td><strong>Description</strong></td></tr></thead>\n'
+const tfbFormations = (r: TfbRef, lang: LangDoc): string => {
+  let h = `<h2>${tx('tfbEval', lang)}</h2>\n<p>${tx('tfbEvalIntro', lang)}</p>\n`
+  h += `<table><thead><tr><td><strong>${tx('code', lang)}</strong></td><td><strong>${tx('evaluation', lang)}</strong></td><td><strong>${tx('domaine', lang)}</strong></td><td><strong>${tx('description', lang)}</strong></td></tr></thead>\n`
   for (const f of r.formations) h += `<tr><td>${escapeHtml(f.code)}</td><td>${escapeHtml(f.nom)}</td><td>${escapeHtml(f.sousCategorie)}</td><td>${escapeHtml(f.description)}</td></tr>\n`
   return h + '</table>\n'
 }
-export function expandTfbuddy(body: string): string {
+export function expandTfbuddy(body: string, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-tfbuddy')) return body
   return body.replace(/<section data-tfbuddy="(\w+)">([\s\S]*?)<\/section>/g, (_m, quoi: string, repli: string) => {
-    if (quoi === 'competences') return tfbRef ? tfbCompetences(tfbRef) : repli
-    if (quoi === 'formations') return tfbRef?.formations.length ? tfbFormations(tfbRef) : repli
+    if (quoi === 'competences') return tfbRef ? tfbCompetences(tfbRef, lang) : repli
+    if (quoi === 'formations') return tfbRef?.formations.length ? tfbFormations(tfbRef, lang) : repli
     return repli
   })
 }
@@ -542,6 +616,18 @@ type BudRef = { items: BudItem[]; labels?: { ebitda?: string } }
 let budRef: BudRef | null = null
 export const poserBudget = (r: BudRef | null) => { budRef = r && r.items?.some((i) => i.kind === 'rubrique') ? r : null }
 export const budgetPret = () => budRef !== null
+/** Traductions NL des libellés du référentiel (rubriques, postes, sous-totaux), lues dans le cache des
+ *  traductions par l'appelant (`lireTraductions`) ; un libellé sans traduction reste en français. */
+let budTrad: Record<string, string> = {}
+export const poserTraductionsBudget = (m: Record<string, string>) => { budTrad = m }
+/** Les libellés du référentiel budget (pour demander leurs traductions). */
+export const libellesBudget = (): string[] => {
+  if (!budRef) return []
+  const l: string[] = []
+  for (const it of budRef.items) { l.push(it.libelle); if (it.kind === 'rubrique') for (const p of it.postes) l.push(p.libelle) }
+  if ((budRef.labels?.ebitda ?? '').trim()) l.push((budRef.labels?.ebitda ?? '').trim())
+  return [...new Set(l.filter((x) => x.trim()))]
+}
 /** « 450 000 », « 450.000 € », « 450000,50 » → 450000.5 ; NaN si rien ne se lit. */
 export const nombreFr = (s?: string): number => {
   let t = (s ?? '').replace(/[^\d.,-]/g, '')
@@ -549,23 +635,25 @@ export const nombreFr = (s?: string): number => {
   else t = t.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.')
   return t ? parseFloat(t) : NaN
 }
-const euros = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n))
-const pctFr = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 }).format(n) + ' %'
+const locDoc = (lang: LangDoc) => (lang === 'nl' ? 'nl-BE' : 'fr-BE')
+const euros = (n: number, lang: LangDoc = 'fr') => new Intl.NumberFormat(locDoc(lang), { maximumFractionDigits: 0 }).format(Math.round(n))
+const pctFr = (n: number, lang: LangDoc = 'fr') => new Intl.NumberFormat(locDoc(lang), { maximumFractionDigits: 1 }).format(n) + ' %'
 /** Le CA des cinq années : la 5e = maturité, chacune des précédentes = la suivante ÷ (1 + g). */
 export const rampeCa = (maturite: number, croissancePct: number): number[] =>
   [4, 3, 2, 1, 0].map((k) => maturite / Math.pow(1 + croissancePct / 100, k))
-function budgetHtml(r: BudRef, values: Record<string, string>): string {
+function budgetHtml(r: BudRef, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   const M = nombreFr(values.ca_maturite)
   const g = nombreFr(values.croissance_ca)
-  if (!(M > 0) || !(g >= 0)) return '<p><strong>[Chiffre d’affaires à maturité et progression annuelle à saisir.]</strong></p>'
+  if (!(M > 0) || !(g >= 0)) return `<p><strong>${tx('budVide', lang)}</strong></p>`
   const ca = rampeCa(M, g)
+  const lib = (s: string) => (lang === 'nl' ? (budTrad[s] || budTrad[s.trim()] || s) : s)
   const td = (x: string, gras = false, droite = true) => `<td style="${droite ? 'text-align:right;' : ''}white-space:nowrap">${gras ? `<strong>${x}</strong>` : x}</td>`
-  const ligne = (lib: string, pct: string, vals: number[], gras = false, retrait = false) =>
-    `<tr><td style="${retrait ? 'padding-left:4mm;' : ''}">${gras ? `<strong>${escapeHtml(lib)}</strong>` : escapeHtml(lib)}</td>${td(pct, gras)}${vals.map((v) => td(euros(v), gras)).join('')}</tr>\n`
-  let h = `<p class="dip-intro">Hypothèses : chiffre d’affaires de la 5<sup>e</sup> année (maturité) : ${euros(M)} € HT ; progression de ${pctFr(g)} par an (année 4 = année 5 ÷ ${new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 3 }).format(1 + g / 100)}, et ainsi de suite). Montants en euros hors taxes, par an.</p>\n`
-  h += '<table style="font-size:8.5pt"><thead><tr><td><strong>Poste</strong></td><td style="text-align:right"><strong>% du CA</strong></td>'
-    + [1, 2, 3, 4, 5].map((n) => `<td style="text-align:right"><strong>Année ${n}${n === 5 ? ' (maturité)' : ''}</strong></td>`).join('') + '</tr></thead>\n'
-  h += ligne('Chiffre d’affaires HT', '100 %', ca, true)
+  const ligne = (l: string, pct: string, vals: number[], gras = false, retrait = false) =>
+    `<tr><td style="${retrait ? 'padding-left:4mm;' : ''}">${gras ? `<strong>${escapeHtml(l)}</strong>` : escapeHtml(l)}</td>${td(pct, gras)}${vals.map((v) => td(euros(v, lang), gras)).join('')}</tr>\n`
+  let h = `<p class="dip-intro">${tx('budHyp1', lang)}${euros(M, lang)}${tx('budHyp2', lang)}${pctFr(g, lang)}${tx('budHyp3', lang)}${new Intl.NumberFormat(locDoc(lang), { maximumFractionDigits: 3 }).format(1 + g / 100)}${tx('budHyp4', lang)}</p>\n`
+  h += `<table style="font-size:8.5pt"><thead><tr><td><strong>${tx('poste', lang)}</strong></td><td style="text-align:right"><strong>${tx('pctCa', lang)}</strong></td>`
+    + [1, 2, 3, 4, 5].map((n) => `<td style="text-align:right"><strong>${tx('annee', lang)}${n}${n === 5 ? tx('maturite', lang) : ''}</strong></td>`).join('') + '</tr></thead>\n'
+  h += ligne(tx('caHt', lang), '100 %', ca, true)
   const rubTot: Record<string, number[]> = {}
   const subTot: Record<string, number[]> = {}
   const totPct: Record<string, number> = {}
@@ -573,8 +661,8 @@ function budgetHtml(r: BudRef, values: Record<string, string>): string {
     if (it.kind === 'rubrique') {
       const p = it.postes.reduce((s, x) => s + (Number(x.pct) || 0), 0)
       rubTot[it.key] = ca.map((c) => c * p / 100); totPct[it.key] = p
-      h += ligne(it.libelle, pctFr(p), rubTot[it.key], true)
-      for (const x of it.postes) h += ligne(x.libelle, pctFr(Number(x.pct) || 0), ca.map((c) => c * (Number(x.pct) || 0) / 100), false, true)
+      h += ligne(lib(it.libelle), pctFr(p, lang), rubTot[it.key], true)
+      for (const x of it.postes) h += ligne(lib(x.libelle), pctFr(Number(x.pct) || 0, lang), ca.map((c) => c * (Number(x.pct) || 0) / 100), false, true)
     } else {
       const a = it.a === 'ca' ? ca : (subTot[it.a] ?? ca)
       const aPct = it.a === 'ca' ? 100 : (totPct[it.a] ?? 100)
@@ -582,22 +670,22 @@ function budgetHtml(r: BudRef, values: Record<string, string>): string {
       const b = it.b === 'all' ? ca.map((_, i) => toutes.reduce((s, k) => s + rubTot[k][i], 0)) : (rubTot[it.b] ?? ca.map(() => 0))
       const bPct = it.b === 'all' ? toutes.reduce((s, k) => s + totPct[k], 0) : (totPct[it.b] ?? 0)
       subTot[it.key] = a.map((x, i) => x - b[i]); totPct[it.key] = aPct - bPct
-      h += ligne(it.libelle, pctFr(aPct - bPct), subTot[it.key], true)
+      h += ligne(lib(it.libelle), pctFr(aPct - bPct, lang), subTot[it.key], true)
     }
   }
   const charges = ca.map((_, i) => Object.values(rubTot).reduce((s, x) => s + x[i], 0))
   const chPct = Object.keys(rubTot).reduce((s, k) => s + totPct[k], 0)
-  h += ligne((r.labels?.ebitda ?? '').trim() || 'EBITDA', pctFr(100 - chPct), ca.map((c, i) => c - charges[i]), true)
+  h += ligne(lib((r.labels?.ebitda ?? '').trim() || 'EBITDA'), pctFr(100 - chPct, lang), ca.map((c, i) => c - charges[i]), true)
   return h + '</table>\n'
 }
-export function expandBudget(body: string, values: Record<string, string>): string {
+export function expandBudget(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-budget')) return body
-  return body.replace(/<section data-budget="(\w+)">([\s\S]*?)<\/section>/g, (_m, _quoi: string, repli: string) => (budRef ? budgetHtml(budRef, values) : repli))
+  return body.replace(/<section data-budget="(\w+)">([\s\S]*?)<\/section>/g, (_m, _quoi: string, repli: string) => (budRef ? budgetHtml(budRef, values, lang) : repli))
 }
 
-export function expandDocCharts(body: string, values: Record<string, string>): string {
+export function expandDocCharts(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
-  body = expandBudget(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox=')), values)
+  body = expandBudget(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='), lang), values, lang)
   if (!/<sc-for\b/i.test(body)) return body
   // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
   // la variable est résolue dans le CSS du document pour le calcul de

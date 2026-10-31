@@ -28,7 +28,11 @@ export function carteZoneHtml(o: {
   centre: [number, number] | null
   contours: Contour[]
   table: TableCp | null
+  /** langue du document (textes fixes de la carte) */
+  lang?: 'fr' | 'nl'
 }): string {
+  const nl = o.lang === 'nl'
+  const L = (fr: string, n: string) => (nl ? n : fr)
   const parCp = new Map(o.contours.map((c) => [c.cp, c]))
   const zone = o.cps.map((z) => parCp.get(z.cp)).filter((c): c is Contour => !!c)
   // Sans zone (pas encore tracée) : la carte de l'emplacement et des codes postaux voisins.
@@ -82,7 +86,7 @@ export function carteZoneHtml(o: {
     return `<text ${a} fill="#fff" stroke="#fff" stroke-width="${gras ? 4 : 3}" stroke-linejoin="round">${esc(txt)}</text><text ${a} fill="${couleur}">${esc(txt)}</text>`
   }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:150mm;background:#FBFBFD;border:.3mm solid rgba(35,34,32,.24)" role="img" aria-label="${zone.length ? 'Carte du territoire concédé' : 'Carte de l’emplacement'}">`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:150mm;background:#FBFBFD;border:.3mm solid rgba(35,34,32,.24)" role="img" aria-label="${zone.length ? L('Carte du territoire concédé', 'Kaart van het toegekende grondgebied') : L('Carte de l’emplacement', 'Kaart van de vestigingsplaats')}">`
     + `<clipPath id="cadre-zone"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#cadre-zone)">`
     + voisins.map((c) => `<path d="${chemin(c)}" fill="#F2F2F7" stroke="#C7C7CC" stroke-width="1"/>`).join('')
     + zone.map((c) => `<path d="${chemin(c)}" fill="${RUBIS}" fill-opacity=".16" stroke="${RUBIS}" stroke-opacity=".55" stroke-width="1"/>`).join('')
@@ -102,11 +106,11 @@ export function carteZoneHtml(o: {
 
   if (!zone.length) {
     // L'emplacement seul : sa zone de chalandise n'est pas encore tracée.
-    return `<h4>Carte de l’emplacement</h4>`
+    return `<h4>${L('Carte de l’emplacement', 'Kaart van de vestigingsplaats')}</h4>`
       + `<figure style="margin:0 0 4mm;break-inside:avoid">${svg}`
       + `<figcaption style="font-size:9pt;color:#5A5A5F;margin-top:1.5mm;text-align:left">`
-      + `<span style="display:inline-block;width:3mm;height:3mm;border-radius:50%;background:${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>${esc(o.lieu || 'Emplacement')}`
-      + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>Codes postaux des environs (${RAYON_LIEU_KM} km)`
+      + `<span style="display:inline-block;width:3mm;height:3mm;border-radius:50%;background:${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>${esc(o.lieu || L('Emplacement', 'Vestigingsplaats'))}`
+      + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>${L('Codes postaux des environs', 'Postcodes in de omgeving')} (${RAYON_LIEU_KM} km)`
       + `</figcaption></figure>`
   }
   const lignes = [...o.cps].sort((a, b) => a.cp.localeCompare(b.cp)).filter((z) => parCp.has(z.cp)).map((z) => {
@@ -114,15 +118,15 @@ export function carteZoneHtml(o: {
     return `<tr><td style="width:24mm">${esc(z.cp)}</td><td>${esc(i?.commune ?? '')}</td><td>${esc((i?.localites ?? []).filter((l) => l !== i?.commune).join(', '))}</td><td style="width:34mm">${esc(i?.province ?? '')}</td></tr>`
   }).join('')
   const n = zone.length
-  return `<h4>Carte du territoire concédé</h4>`
+  return `<h4>${L('Carte du territoire concédé', 'Kaart van het toegekende grondgebied')}</h4>`
     + `<figure style="margin:0 0 4mm;break-inside:avoid">${svg}`
     + `<figcaption style="font-size:9pt;color:#5A5A5F;margin-top:1.5mm;text-align:left">`
-    + `<span style="display:inline-block;width:9mm;height:3mm;background:rgba(141,29,44,.16);border:.5mm ${o.exclusif === false ? 'dashed' : 'solid'} ${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>Territoire concédé${o.exclusif === true ? ' (exclusif)' : o.exclusif === false ? ' (non exclusif)' : ''} : ${n} code${n > 1 ? 's' : ''} postal${n > 1 ? 'aux' : ''}`
-    + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>Codes postaux voisins`
+    + `<span style="display:inline-block;width:9mm;height:3mm;background:rgba(141,29,44,.16);border:.5mm ${o.exclusif === false ? 'dashed' : 'solid'} ${RUBIS};vertical-align:middle;margin-right:1.5mm"></span>${L('Territoire concédé', 'Toegekend grondgebied')}${o.exclusif === true ? L(' (exclusif)', ' (exclusief)') : o.exclusif === false ? L(' (non exclusif)', ' (niet-exclusief)') : ''}${L(' : ', ': ')}${n} ${nl ? (n > 1 ? 'postcodes' : 'postcode') : `code${n > 1 ? 's' : ''} postal${n > 1 ? 'aux' : ''}`}`
+    + `<span style="display:inline-block;width:9mm;height:3mm;background:#F2F2F7;border:.3mm solid #C7C7CC;vertical-align:middle;margin:0 1.5mm 0 5mm"></span>${L('Codes postaux voisins', 'Aangrenzende postcodes')}`
     + (o.centre ? `<span style="display:inline-block;width:3mm;height:3mm;border-radius:50%;background:${RUBIS};vertical-align:middle;margin:0 1.5mm 0 5mm"></span>${esc(o.lieu)}` : '')
     + `</figcaption></figure>`
-    + `<p class="dip-intro">Codes postaux du territoire :</p>`
-    + `<table><thead><tr><td><strong>Code postal</strong></td><td><strong>Commune</strong></td><td><strong>Localités</strong></td><td><strong>Province</strong></td></tr></thead>${lignes}</table>`
+    + `<p class="dip-intro">${L('Codes postaux du territoire :', 'Postcodes van het grondgebied:')}</p>`
+    + `<table><thead><tr><td><strong>${L('Code postal', 'Postcode')}</strong></td><td><strong>${L('Commune', 'Gemeente')}</strong></td><td><strong>${L('Localités', 'Deelgemeenten')}</strong></td><td><strong>${L('Province', 'Provincie')}</strong></td></tr></thead>${lignes}</table>`
 }
 
 /** Les codes postaux belges cités dans un texte (« 1480 (Tubize), 1490… ») et connus des contours. */

@@ -24,6 +24,13 @@ declare(strict_types=1);
  *    modèle, nommée « Annexe N — <document> », et part avec le contrat
  *    (étape Signature, et dans le dossier du DIP comme projet de contrat).
  *    Un même document peut être annexe du DIP ET du contrat.
+ *  - BILINGUE (client, 31 oct. 2026 : « tous les documents du Registre légal doivent
+ *    être bilingues, un en FR et un en NL, selon la langue du candidat ») : chaque
+ *    document du registre porte un fichier FR et, s'il existe, un fichier NL (colonnes
+ *    `*_nl`, nom NL facultatif). « Joindre » pose alors DEUX pièces sur le modèle
+ *    (lang 'fr' et 'nl') ; sans version NL, une seule, pour toutes les langues. Le
+ *    candidat reçoit celle de sa langue (`tr_annexes_langue` sur les pièces de modèle),
+ *    la française à défaut — et l'aperçu de l'e-mail le dit.
  */
 
 const LEGAL_CATEGORIES = ['marque', 'societe', 'finances', 'marche', 'assurances', 'rgpd', 'contrats', 'autre'];
@@ -80,6 +87,18 @@ function legal_schema(): void
             setting_put('legal_schema_v', '3');
         } catch (Throwable $e) { error_log('legal_schema v3 : ' . $e->getMessage()); }
     }
+    // v4 : la version NÉERLANDAISE du document (fichier, nom), et ses pièces jointes
+    // de modèle (annexe du DIP, annexe du contrat) à côté des françaises.
+    if (setting('legal_schema_v') === '3') {
+        try {
+            $cols = array_column(db()->query('SHOW COLUMNS FROM crm_legal_docs')->fetchAll(), 'Field');
+            foreach (['nom_nl' => 'VARCHAR(190) NULL', 'fichier_nl_nom' => 'VARCHAR(190) NULL', 'mime_nl' => 'VARCHAR(100) NULL', 'taille_nl' => 'INT UNSIGNED NULL',
+                      'data_nl' => 'LONGBLOB NULL', 'template_file_nl_id' => 'INT UNSIGNED NULL', 'contrat_tf_nl_id' => 'INT UNSIGNED NULL'] as $c => $ddl) {
+                if (!in_array($c, $cols, true)) db()->exec("ALTER TABLE crm_legal_docs ADD COLUMN $c $ddl");
+            }
+            setting_put('legal_schema_v', '4');
+        } catch (Throwable $e) { error_log('legal_schema v4 : ' . $e->getMessage()); }
+    }
     if (setting('legal_docs_2026_10') === null) {
         try {
             if (!(int) db()->query('SELECT COUNT(*) FROM crm_legal_docs')->fetchColumn()) {
@@ -130,6 +149,7 @@ function legal_json(array $r, array $annexes): array
     $code = (string) ($r['annexe_code'] ?? '');
     return ['id' => (int) $r['id'], 'categorie' => (string) $r['categorie'], 'nom' => (string) $r['nom'],
         'fichier' => (string) ($r['fichier_nom'] ?? ''), 'mime' => (string) ($r['mime'] ?? ''), 'taille' => (int) ($r['taille'] ?? 0),
+        'nomNl' => (string) ($r['nom_nl'] ?? ''), 'fichierNl' => (string) ($r['fichier_nl_nom'] ?? ''), 'mimeNl' => (string) ($r['mime_nl'] ?? ''), 'tailleNl' => (int) ($r['taille_nl'] ?? 0),
         'dateDoc' => (string) ($r['date_doc'] ?? ''), 'expireLe' => (string) ($r['expire_le'] ?? ''), 'rappelJours' => (int) $r['rappel_jours'],
         'annexe' => $code, 'annexeNom' => $annexes[$code]['nom'] ?? '', 'jointAuDip' => !empty($r['template_file_id']),
         'contratAnnexe' => isset($r['contrat_annexe']) && $r['contrat_annexe'] !== null ? (int) $r['contrat_annexe'] : null,
@@ -160,7 +180,9 @@ function legal_docs(): array
 {
     legal_schema();
     $annexes = legal_annexes();
-    $rows = db()->query('SELECT id, categorie, nom, fichier_nom, mime, taille, date_doc, expire_le, rappel_jours, annexe_code, template_file_id, contrat_annexe, contrat_tf_id, notes, par, updated_at FROM crm_legal_docs ORDER BY FIELD(categorie, ' . implode(',', array_map(fn ($c) => "'$c'", LEGAL_CATEGORIES)) . '), nom')->fetchAll();
+    // colonnes NL absentes (migration v4 refusée) : le registre se lit quand même, sans version NL
+    $nl = (int) (setting('legal_schema_v') ?? 0) >= 4 ? 'nom_nl, fichier_nl_nom, mime_nl, taille_nl' : 'NULL AS nom_nl, NULL AS fichier_nl_nom, NULL AS mime_nl, NULL AS taille_nl';
+    $rows = db()->query('SELECT id, categorie, nom, fichier_nom, mime, taille, ' . $nl . ', date_doc, expire_le, rappel_jours, annexe_code, template_file_id, contrat_annexe, contrat_tf_id, notes, par, updated_at FROM crm_legal_docs ORDER BY FIELD(categorie, ' . implode(',', array_map(fn ($c) => "'$c'", LEGAL_CATEGORIES)) . '), nom')->fetchAll();
     $docs = array_map(fn ($r) => legal_json($r, $annexes), $rows);
     return ['docs' => $docs, 'annexes' => array_values($annexes), 'contrat' => legal_contrat_modele(), 'contratMax' => LEGAL_CONTRAT_MAX,
         'aRenouveler' => count(array_filter($docs, fn ($d) => in_array($d['etat'], ['expire', 'bientot'], true)))];
@@ -172,6 +194,7 @@ function legal_doc_enregistrer(?int $id, array $b): array
     legal_schema();
     $set = [];
     if (array_key_exists('nom', $b)) $set['nom'] = mb_substr(trim((string) $b['nom']), 0, 190);
+    if (array_key_exists('nomNl', $b)) $set['nom_nl'] = trim((string) $b['nomNl']) !== '' ? mb_substr(trim((string) $b['nomNl']), 0, 190) : null;
     if (array_key_exists('categorie', $b)) $set['categorie'] = in_array($b['categorie'], LEGAL_CATEGORIES, true) ? $b['categorie'] : 'autre';
     foreach (['dateDoc' => 'date_doc', 'expireLe' => 'expire_le'] as $k => $col) {
         if (array_key_exists($k, $b)) $set[$col] = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $b[$k]) ? (string) $b[$k] : null;
@@ -196,6 +219,13 @@ function legal_doc_enregistrer(?int $id, array $b): array
         if (array_key_exists('annexe_code', $set)) legal_detacher($id);
         $val = array_values($set); $val[] = $id;
         db()->prepare('UPDATE crm_legal_docs SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($set))) . ', updated_at = NOW() WHERE id = ?')->execute($val);
+        // un nom (FR ou NL) changé : les pièces déjà jointes reprennent le nouveau libellé
+        if (array_key_exists('nom', $set) || array_key_exists('nom_nl', $set)) {
+            $q = db()->prepare('SELECT template_file_id, template_file_nl_id, contrat_tf_id, contrat_annexe FROM crm_legal_docs WHERE id = ?'); $q->execute([$id]);
+            $r = $q->fetch();
+            if ($r && (!empty($r['template_file_id']) || !empty($r['template_file_nl_id']))) legal_joindre($id);
+            if ($r && !empty($r['contrat_tf_id']) && !array_key_exists('contrat_annexe', $set)) legal_joindre_contrat($id);
+        }
         // annexe du contrat : la pièce suit son numéro (renommée), ou part s'il est retiré
         if (array_key_exists('contrat_annexe', $set)) {
             if ($set['contrat_annexe'] === null) legal_detacher_contrat($id);
@@ -215,13 +245,51 @@ function legal_doc_enregistrer(?int $id, array $b): array
 /** Retire la pièce que ce document avait posée sur une annexe du DIP. */
 function legal_detacher(int $id): void
 {
-    $st = db()->prepare('SELECT template_file_id FROM crm_legal_docs WHERE id = ?');
+    $st = db()->prepare('SELECT template_file_id, template_file_nl_id FROM crm_legal_docs WHERE id = ?');
     $st->execute([$id]);
-    $tf = (int) ($st->fetchColumn() ?: 0);
-    if ($tf) {
-        try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tf]); } catch (Throwable $e) { /* déjà retirée */ }
-        db()->prepare('UPDATE crm_legal_docs SET template_file_id = NULL WHERE id = ?')->execute([$id]);
+    $r = $st->fetch() ?: [];
+    foreach ([(int) ($r['template_file_id'] ?? 0), (int) ($r['template_file_nl_id'] ?? 0)] as $tf) {
+        if ($tf) { try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tf]); } catch (Throwable $e) { /* déjà retirée */ } }
     }
+    if (!empty($r['template_file_id']) || !empty($r['template_file_nl_id'])) {
+        db()->prepare('UPDATE crm_legal_docs SET template_file_id = NULL, template_file_nl_id = NULL WHERE id = ?')->execute([$id]);
+    }
+}
+
+/**
+ * Pose (ou remplace) UNE pièce de modèle en base : la pièce `$tfActuel` si elle est bien
+ * sur ce modèle, sinon une nouvelle. `$lang` : '' (toutes langues), 'fr' ou 'nl'. Rend l'id.
+ */
+function legal_poser_piece(int $tplId, int $tfActuel, string $label, ?string $mime, string $data, string $lang, ?int $pos = null): int
+{
+    $existe = false;
+    if ($tfActuel) {
+        $q = db()->prepare('SELECT template_id FROM crm_template_files WHERE id = ?');
+        $q->execute([$tfActuel]);
+        $existe = (int) $q->fetchColumn() === $tplId;
+    }
+    $colLang = template_files_lang_col();
+    $lg = $lang !== '' && $colLang ? $lang : null;
+    if ($existe) {
+        if ($pos !== null) db()->prepare("UPDATE crm_template_files SET name = ?, file_path = '', mime = ?, data = ?, position = ?" . ($colLang ? ', lang = ?' : '') . ' WHERE id = ?')
+            ->execute($colLang ? [$label, $mime, $data, $pos, $lg, $tfActuel] : [$label, $mime, $data, $pos, $tfActuel]);
+        else db()->prepare("UPDATE crm_template_files SET name = ?, file_path = '', mime = ?, data = ?" . ($colLang ? ', lang = ?' : '') . ' WHERE id = ?')
+            ->execute($colLang ? [$label, $mime, $data, $lg, $tfActuel] : [$label, $mime, $data, $tfActuel]);
+        return $tfActuel;
+    }
+    if ($tfActuel) { try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tfActuel]); } catch (Throwable $e) {} }
+    if ($pos === null) $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $tplId)->fetchColumn() ?: 0);
+    db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data' . ($colLang ? ', lang' : '') . ') VALUES (?,?,?,?,?,?' . ($colLang ? ',?' : '') . ')')
+        ->execute($colLang ? [$tplId, $label, '', $mime, $pos, $data, $lg] : [$tplId, $label, '', $mime, $pos, $data]);
+    return (int) db()->lastInsertId();
+}
+
+/** Le libellé d'une pièce jointe : « <nom>.<ext> » (le nom NL quand il existe, pour la version NL). */
+function legal_label(array $d, bool $nl, string $prefixe = ''): string
+{
+    $nom = $nl && trim((string) ($d['nom_nl'] ?? '')) !== '' ? (string) $d['nom_nl'] : (string) $d['nom'];
+    $ext = strtolower(pathinfo((string) ($nl ? $d['fichier_nl_nom'] : $d['fichier_nom']), PATHINFO_EXTENSION));
+    return mb_substr($prefixe . $nom, 0, 190) . ($ext !== '' ? '.' . $ext : '');
 }
 
 /**
@@ -231,7 +299,7 @@ function legal_detacher(int $id): void
  */
 function legal_joindre(int $id): string
 {
-    $st = db()->prepare('SELECT nom, fichier_nom, mime, data, annexe_code, template_file_id FROM crm_legal_docs WHERE id = ?');
+    $st = db()->prepare('SELECT nom, nom_nl, fichier_nom, mime, data, fichier_nl_nom, mime_nl, data_nl, annexe_code, template_file_id, template_file_nl_id FROM crm_legal_docs WHERE id = ?');
     $st->execute([$id]);
     $d = $st->fetch();
     if (!$d) return 'Document introuvable.';
@@ -241,37 +309,30 @@ function legal_joindre(int $id): string
     if (!$a) return 'Choisissez l’annexe du DIP.';
     ensure_template_files_table();
     if (!upload_data_col('crm_template_files')) return 'Les pièces jointes des modèles ne peuvent pas être gardées en base (privilège ALTER manquant).';
-    $ext = strtolower(pathinfo((string) $d['fichier_nom'], PATHINFO_EXTENSION));
-    $label = mb_substr((string) $d['nom'], 0, 190) . ($ext !== '' ? '.' . $ext : '');
-    $tf = (int) ($d['template_file_id'] ?? 0);
-    $existe = false;
-    if ($tf) {
-        $q = db()->prepare('SELECT template_id FROM crm_template_files WHERE id = ?');
-        $q->execute([$tf]);
-        $existe = (int) $q->fetchColumn() === $a['id'];
-    }
-    if ($existe) {
-        db()->prepare("UPDATE crm_template_files SET name = ?, file_path = '', mime = ?, data = ? WHERE id = ?")->execute([$label, $d['mime'], $d['data'], $tf]);
-    } else {
-        if ($tf) legal_detacher($id);
-        $pos = (int) (db()->query('SELECT COALESCE(MAX(position),-1)+1 FROM crm_template_files WHERE template_id = ' . $a['id'])->fetchColumn() ?: 0);
-        db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
-            ->execute([$a['id'], $label, '', $d['mime'], $pos, $d['data']]);
-        db()->prepare('UPDATE crm_legal_docs SET template_file_id = ? WHERE id = ?')->execute([(int) db()->lastInsertId(), $id]);
-    }
-    audit_log('legal_doc', 'legal', (string) $d['nom'], 'joint à ' . $a['nom']);
-    return '';
+    $aNl = $d['data_nl'] !== null && $d['data_nl'] !== '';
+    $err = '';
+    if ($aNl && !template_files_lang_col()) { $aNl = false; $err = 'La version NL n’a pas pu être jointe (colonne de langue impossible : privilège ALTER manquant) ; la française part à tous.'; }
+    // Une pièce « toutes langues » sans version NL ; sinon une FR et une NL, chacune à sa langue.
+    $tfFr = legal_poser_piece($a['id'], (int) ($d['template_file_id'] ?? 0), legal_label($d, false), $d['mime'], (string) $d['data'], $aNl ? 'fr' : '');
+    $tfNl = (int) ($d['template_file_nl_id'] ?? 0);
+    if ($aNl) $tfNl = legal_poser_piece($a['id'], $tfNl, legal_label($d, true), $d['mime_nl'], (string) $d['data_nl'], 'nl');
+    elseif ($tfNl) { try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tfNl]); } catch (Throwable $e) {} $tfNl = 0; }
+    db()->prepare('UPDATE crm_legal_docs SET template_file_id = ?, template_file_nl_id = ? WHERE id = ?')->execute([$tfFr, $tfNl ?: null, $id]);
+    audit_log('legal_doc', 'legal', (string) $d['nom'], 'joint à ' . $a['nom'] . ($aNl ? ' (FR + NL)' : ''));
+    return $err;
 }
 
 /** Retire la pièce que ce document avait posée sur le contrat. */
 function legal_detacher_contrat(int $id): void
 {
-    $st = db()->prepare('SELECT contrat_tf_id FROM crm_legal_docs WHERE id = ?');
+    $st = db()->prepare('SELECT contrat_tf_id, contrat_tf_nl_id FROM crm_legal_docs WHERE id = ?');
     $st->execute([$id]);
-    $tf = (int) ($st->fetchColumn() ?: 0);
-    if ($tf) {
-        try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tf]); } catch (Throwable $e) { /* déjà retirée */ }
-        db()->prepare('UPDATE crm_legal_docs SET contrat_tf_id = NULL WHERE id = ?')->execute([$id]);
+    $r = $st->fetch() ?: [];
+    foreach ([(int) ($r['contrat_tf_id'] ?? 0), (int) ($r['contrat_tf_nl_id'] ?? 0)] as $tf) {
+        if ($tf) { try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tf]); } catch (Throwable $e) { /* déjà retirée */ } }
+    }
+    if (!empty($r['contrat_tf_id']) || !empty($r['contrat_tf_nl_id'])) {
+        db()->prepare('UPDATE crm_legal_docs SET contrat_tf_id = NULL, contrat_tf_nl_id = NULL WHERE id = ?')->execute([$id]);
     }
 }
 
@@ -282,7 +343,7 @@ function legal_detacher_contrat(int $id): void
  */
 function legal_joindre_contrat(int $id): string
 {
-    $st = db()->prepare('SELECT nom, fichier_nom, mime, data, contrat_annexe, contrat_tf_id FROM crm_legal_docs WHERE id = ?');
+    $st = db()->prepare('SELECT nom, nom_nl, fichier_nom, mime, data, fichier_nl_nom, mime_nl, data_nl, contrat_annexe, contrat_tf_id, contrat_tf_nl_id FROM crm_legal_docs WHERE id = ?');
     $st->execute([$id]);
     $d = $st->fetch();
     if (!$d) return 'Document introuvable.';
@@ -293,33 +354,25 @@ function legal_joindre_contrat(int $id): string
     if (!$c) return 'Le modèle du contrat de franchise est introuvable (Paramètres → Documents).';
     ensure_template_files_table();
     if (!upload_data_col('crm_template_files')) return 'Les pièces jointes des modèles ne peuvent pas être gardées en base (privilège ALTER manquant).';
-    $ext = strtolower(pathinfo((string) $d['fichier_nom'], PATHINFO_EXTENSION));
-    $label = mb_substr('Annexe ' . $n . ' — ' . (string) $d['nom'], 0, 190) . ($ext !== '' ? '.' . $ext : '');
-    $tf = (int) ($d['contrat_tf_id'] ?? 0);
-    $existe = false;
-    if ($tf) {
-        $q = db()->prepare('SELECT template_id FROM crm_template_files WHERE id = ?');
-        $q->execute([$tf]);
-        $existe = (int) $q->fetchColumn() === $c['id'];
-    }
-    // rangée à son numéro d'annexe (les pièces du modèle partent dans cet ordre)
+    $aNl = $d['data_nl'] !== null && $d['data_nl'] !== '';
+    $err = '';
+    if ($aNl && !template_files_lang_col()) { $aNl = false; $err = 'La version NL n’a pas pu être jointe (colonne de langue impossible : privilège ALTER manquant) ; la française part à tous.'; }
+    // rangée à son numéro d'annexe (les pièces du modèle partent dans cet ordre) ; « Bijlage N » pour la NL
     $pos = 1000 + $n;
-    if ($existe) {
-        db()->prepare("UPDATE crm_template_files SET name = ?, file_path = '', mime = ?, data = ?, position = ? WHERE id = ?")->execute([$label, $d['mime'], $d['data'], $pos, $tf]);
-    } else {
-        if ($tf) legal_detacher_contrat($id);
-        db()->prepare('INSERT INTO crm_template_files (template_id, name, file_path, mime, position, data) VALUES (?,?,?,?,?,?)')
-            ->execute([$c['id'], $label, '', $d['mime'], $pos, $d['data']]);
-        db()->prepare('UPDATE crm_legal_docs SET contrat_tf_id = ? WHERE id = ?')->execute([(int) db()->lastInsertId(), $id]);
-    }
-    audit_log('legal_doc', 'legal', (string) $d['nom'], 'annexe ' . $n . ' du contrat');
-    return '';
+    $tfFr = legal_poser_piece($c['id'], (int) ($d['contrat_tf_id'] ?? 0), legal_label($d, false, 'Annexe ' . $n . ' — '), $d['mime'], (string) $d['data'], $aNl ? 'fr' : '', $pos);
+    $tfNl = (int) ($d['contrat_tf_nl_id'] ?? 0);
+    if ($aNl) $tfNl = legal_poser_piece($c['id'], $tfNl, legal_label($d, true, 'Bijlage ' . $n . ' : '), $d['mime_nl'], (string) $d['data_nl'], 'nl', $pos);
+    elseif ($tfNl) { try { db()->prepare("DELETE FROM crm_template_files WHERE id = ? AND file_path = ''")->execute([$tfNl]); } catch (Throwable $e) {} $tfNl = 0; }
+    db()->prepare('UPDATE crm_legal_docs SET contrat_tf_id = ?, contrat_tf_nl_id = ? WHERE id = ?')->execute([$tfFr, $tfNl ?: null, $id]);
+    audit_log('legal_doc', 'legal', (string) $d['nom'], 'annexe ' . $n . ' du contrat' . ($aNl ? ' (FR + NL)' : ''));
+    return $err;
 }
 
-/** POST /legal/docs/{id}/fichier (multipart `file`) : la nouvelle version du document. */
-function legal_deposer(int $id): array
+/** POST /legal/docs/{id}/fichier[?lang=nl] (multipart `file`) : la nouvelle version du document, FR ou NL. */
+function legal_deposer(int $id, string $lang = 'fr'): array
 {
     legal_schema();
+    $nl = $lang === 'nl';
     $f = $_FILES['file'] ?? null;
     if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $f['tmp_name'])) {
         return ['error' => 'upload', 'message' => 'Fichier non reçu (8 Mo au plus).', 'code' => 422];
@@ -330,27 +383,49 @@ function legal_deposer(int $id): array
         : (str_starts_with($data, "\x89PNG") ? 'image/png' : (str_starts_with($data, "PK\x03\x04") && preg_match('/\.docx$/i', (string) $f['name']) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : '')));
     if ($mime === '') return ['error' => 'type', 'message' => 'PDF, JPEG, PNG ou DOCX seulement.', 'code' => 422];
     $nom = mb_substr(trim((string) ($f['name'] ?? 'document')), 0, 190) ?: 'document';
-    $st = db()->prepare('UPDATE crm_legal_docs SET fichier_nom = ?, mime = ?, taille = ?, data = ?, date_doc = COALESCE(date_doc, CURDATE()), par = ?, updated_at = NOW() WHERE id = ?');
+    $st = $nl
+        ? db()->prepare('UPDATE crm_legal_docs SET fichier_nl_nom = ?, mime_nl = ?, taille_nl = ?, data_nl = ?, par = ?, updated_at = NOW() WHERE id = ?')
+        : db()->prepare('UPDATE crm_legal_docs SET fichier_nom = ?, mime = ?, taille = ?, data = ?, date_doc = COALESCE(date_doc, CURDATE()), par = ?, updated_at = NOW() WHERE id = ?');
     $st->execute([$nom, $mime, strlen($data), $data, (string) (crm_current_user()['name'] ?? ''), $id]);
     if (!$st->rowCount()) return ['error' => 'not_found', 'code' => 404];
-    $q = db()->prepare('SELECT nom, template_file_id, contrat_annexe, contrat_tf_id FROM crm_legal_docs WHERE id = ?');
+    $q = db()->prepare('SELECT nom, taille, template_file_id, template_file_nl_id, contrat_annexe, contrat_tf_id FROM crm_legal_docs WHERE id = ?');
     $q->execute([$id]);
     $d = $q->fetch();
-    audit_log('legal_doc', 'legal', (string) $d['nom'], 'nouvelle version');
-    // une pièce déjà jointe au DIP suit la nouvelle version ; l'annexe du
+    audit_log('legal_doc', 'legal', (string) $d['nom'], $nl ? 'nouvelle version NL' : 'nouvelle version');
+    // une pièce déjà jointe au DIP suit la nouvelle version (FR ou NL) ; l'annexe du
     // contrat aussi — et un numéro choisi avant le dépôt reçoit son fichier
-    $err = !empty($d['template_file_id']) ? legal_joindre($id) : '';
-    if (!empty($d['contrat_annexe'])) {
+    $err = (!empty($d['template_file_id']) || !empty($d['template_file_nl_id'])) && !empty($d['taille']) ? legal_joindre($id) : '';
+    if (!empty($d['contrat_annexe']) && !empty($d['taille'])) {
         $e2 = legal_joindre_contrat($id);
         if ($e2 !== '') $err = trim($err . ' ' . $e2);
     }
     return ['ok' => true, 'avertissement' => $err] + legal_docs();
 }
 
-function legal_servir(int $id, bool $dl): void
+/** DELETE /legal/docs/{id}/fichier?lang=nl : retire la version NL (la française repart à tous). */
+function legal_retirer_nl(int $id): array
 {
     legal_schema();
-    $st = db()->prepare('SELECT fichier_nom, mime, data FROM crm_legal_docs WHERE id = ?');
+    $st = db()->prepare('SELECT nom, taille, template_file_id, template_file_nl_id, contrat_annexe, contrat_tf_id FROM crm_legal_docs WHERE id = ?');
+    $st->execute([$id]);
+    $d = $st->fetch();
+    if (!$d) return ['error' => 'not_found', 'code' => 404];
+    db()->prepare('UPDATE crm_legal_docs SET fichier_nl_nom = NULL, mime_nl = NULL, taille_nl = NULL, data_nl = NULL, updated_at = NOW() WHERE id = ?')->execute([$id]);
+    audit_log('legal_doc', 'legal', (string) $d['nom'], 'version NL retirée');
+    $err = '';
+    if (!empty($d['taille'])) {
+        if (!empty($d['template_file_id']) || !empty($d['template_file_nl_id'])) $err = legal_joindre($id);
+        if (!empty($d['contrat_annexe']) && !empty($d['contrat_tf_id'])) { $e2 = legal_joindre_contrat($id); if ($e2 !== '') $err = trim($err . ' ' . $e2); }
+    }
+    return ['ok' => true, 'avertissement' => $err] + legal_docs();
+}
+
+function legal_servir(int $id, bool $dl, string $lang = 'fr'): void
+{
+    legal_schema();
+    $st = $lang === 'nl'
+        ? db()->prepare('SELECT fichier_nl_nom AS fichier_nom, mime_nl AS mime, data_nl AS data FROM crm_legal_docs WHERE id = ?')
+        : db()->prepare('SELECT fichier_nom, mime, data FROM crm_legal_docs WHERE id = ?');
     $st->execute([$id]);
     $d = $st->fetch();
     if (!$d || $d['data'] === null) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Fichier absent.'; exit; }
@@ -526,8 +601,10 @@ function legal_route(string $method, string $path): ?array
         return null;
     }
     if (preg_match('#^/legal/docs/(\d+)/fichier$#', $path, $m)) {
-        if ($method === 'POST') return $code(legal_deposer((int) $m[1]));
-        if ($method === 'GET') legal_servir((int) $m[1], !empty($_GET['dl']));
+        $lg = (($_GET['lang'] ?? '') === 'nl') ? 'nl' : 'fr';
+        if ($method === 'POST') return $code(legal_deposer((int) $m[1], $lg));
+        if ($method === 'GET') legal_servir((int) $m[1], !empty($_GET['dl']), $lg);
+        if ($method === 'DELETE' && $lg === 'nl') return $code(legal_retirer_nl((int) $m[1]));
         return null;
     }
     if ($method === 'POST' && preg_match('#^/legal/docs/(\d+)/annexe$#', $path, $m)) {

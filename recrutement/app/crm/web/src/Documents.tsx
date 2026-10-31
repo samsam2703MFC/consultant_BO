@@ -9,14 +9,14 @@ import {
 import type { PortalProfile } from './data'
 import GenererDossier, { annexesDe, aussiSeul } from './GenererDossier'
 import { useBudget, useTfbuddy } from './tfbuddy'
-import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
+import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, langDocDe, nomModele, rendreDoc } from './docmerge'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; oppId?: number | null; portal?: PortalProfile | null }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; oppId?: number | null; portal?: PortalProfile | null; /** langue de la fiche : le document se génère en NL pour un néerlandophone */ lang?: string }
 
 /** Sources de variables + clé suggérée pour l'insertion assistée. */
 const SOURCES: { value: string; label: string; key?: string }[] = [
@@ -392,12 +392,14 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   const [stageName, setStageName] = useState<string>(stages[cand?.stageIdx ?? 0]?.name ?? stages[0]?.name ?? '')
   const [values, setValues] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  // La version du modèle dans la langue du candidat (NL pour un néerlandophone, quand elle existe).
+  const version = corpsModele(template, langDocDe(cand?.lang))
   // Variables effectives : les déclarées + les clés du registre système présentes dans le corps.
   const allVars = useMemo(() => effectiveVars(template.body, template.variables), [template])
 
   // Le nom de prospect est éditable dans ce formulaire → on le passe explicitement.
   const auto = (source: string): string | null =>
-    autoValue(source, { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal }, stageName, user)
+    autoValue(source, { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal, lang: version.lang }, stageName, user)
   // (re)seed values whenever the prospect/stage context changes
   useEffect(() => {
     setValues((prev) => {
@@ -414,14 +416,14 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   const missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
   const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
   const bud = useBudget(template.body.includes('data-budget'))
-  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values))), [template.body, values, layout, tfb, bud])
+  const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(rendreDoc(expandDocCharts(version.body, values, version.lang), values, version.lang)), version.lang), [version.body, version.lang, values, layout, tfb, bud])
 
   const generate = async () => {
     if (busy) return
     if (missing.length) { window.alert('Variables obligatoires manquantes : ' + missing.join(', ')); return }
     setBusy(true)
-    const name = `${template.name}${prospect ? ' — ' + prospect : ''}`
-    const id = await saveDocument({ templateId: template.id, typeId: template.typeId, name, prospect: prospect || null, stageLabel: stageName || null, status: 'genere', body: html })
+    const name = `${nomModele(template, version.lang)}${prospect ? ' — ' + prospect : ''}`
+    const id = await saveDocument({ templateId: template.id, typeId: template.typeId, name, prospect: prospect || null, stageLabel: stageName || null, status: 'genere', body: html, lang: version.lang })
     setBusy(false)
     if (id != null) onDone(); else window.alert('Échec de la génération.')
   }
@@ -429,7 +431,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   return (
     <Modal onClose={onClose} width="min(1500px, 80vw)" height="min(940px, 88vh)">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flex: '0 0 auto' }}>
-        <div style={{ fontSize: '19px', fontWeight: 600 }}>Générer — {template.name}</div>
+        <div style={{ fontSize: '19px', fontWeight: 600 }}>Générer — {template.name}{version.lang === 'nl' ? ' · NL' : ''}</div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
       </div>
       <div className="crm-gen-grid">

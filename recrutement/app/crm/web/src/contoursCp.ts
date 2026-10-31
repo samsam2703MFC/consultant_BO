@@ -4,9 +4,11 @@
  * emplacements (VueCarte). */
 
 /** Territoire concédé (annexe 1 du DIP, contrat) écrit depuis une zone de chalandise. */
-export function texteTerritoire(cps: string[], commune: (cp: string) => string | undefined): string {
+export function texteTerritoire(cps: string[], commune: (cp: string) => string | undefined, lang: 'fr' | 'nl' = 'fr'): string {
   if (!cps.length) return ''
   const l = [...cps].sort().map((cp) => { const c = commune(cp); return c ? `${cp} (${c})` : cp })
+  // NL : la version néerlandaise du DIP (texte fixe, relu ; pas de tiret long)
+  if (lang === 'nl') return `Het toegekende grondgebied omvat de volgende postcodes: ${l.join(', ')}, hetzij ${l.length} ${l.length > 1 ? 'postcodes' : 'postcode'}.`
   return `Le territoire concédé couvre les codes postaux suivants : ${l.join(', ')} — soit ${l.length} ${l.length > 1 ? 'codes postaux' : 'code postal'}.`
 }
 

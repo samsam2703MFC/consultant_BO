@@ -30,16 +30,19 @@ export const GROUPES: { titre: string; cles: string[] }[] = [
 ]
 
 /** Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat. */
-export function defsConditions(modeles: DocTemplate[]): Map<string, { label: string; defaut: string }> {
-  const m = new Map<string, { label: string; defaut: string }>()
+export function defsConditions(modeles: DocTemplate[]): Map<string, { label: string; defaut: string; defautNl: string }> {
+  const m = new Map<string, { label: string; defaut: string; defautNl: string }>()
   for (const t of modeles) {
     // Le DIP et ses annexes, puis les documents autonomes qui ont leurs conditions
     // (taux du prêt, pacte) : sans eux leurs groupes restaient vides, donc cachés.
     if (!/^(dip(-|$)|convention-pret$|pacte-actionnaires$)/.test(t.code ?? '')) continue
     for (const v of t.variables) {
       const x = m.get(v.key)
-      if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '' })
-      else if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
+      if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '', defautNl: v.defaultValueNl ?? '' })
+      else {
+        if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
+        if (!x.defautNl && v.defaultValueNl) x.defautNl = v.defaultValueNl
+      }
     }
   }
   return m
@@ -66,6 +69,10 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
   const [saisie, setSaisie] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  // Version des valeurs éditée (client, 31 oct. 2026 : documents bilingues FR / NL) : la NL vit
+  // sous la clé « <clé>.nl » ; vide = la française s'écrit dans le document NL (dit à la génération).
+  const [langue, setLangue] = useState<'fr' | 'nl'>('fr')
+  const cleDe = (k: string) => (langue === 'nl' ? k + '.nl' : k)
 
   // Points de vente du réseau : comptés par le Cockpit (↻ relit) ; territoire : la zone de chalandise du lieu.
   const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
@@ -98,12 +105,12 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
   useEffect(() => { setSaisie({ ...(lieuId ? duLieu : reseau) }) }, [portee, termes])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setMsg('') }, [portee])
 
-  const modifie = groupes.some((g) => g.cles.some((k) => (saisie[k] ?? '') !== ((lieuId ? duLieu : reseau)[k] ?? '')))
+  const modifie = groupes.some((g) => g.cles.some((k) => [k, k + '.nl'].some((c) => (saisie[c] ?? '') !== ((lieuId ? duLieu : reseau)[c] ?? ''))))
   const nAdaptes = (id: number) => Object.keys(termes?.lieux[String(id)] ?? {}).length
 
   const enregistrer = async () => {
     const valeurs: Record<string, string> = {}
-    for (const g of groupes) for (const k of g.cles) valeurs[k] = (saisie[k] ?? '').trim()
+    for (const g of groupes) for (const k of g.cles) { valeurs[k] = (saisie[k] ?? '').trim(); valeurs[k + '.nl'] = (saisie[k + '.nl'] ?? '').trim() }
     setBusy(true)
     const t = await ecrireDocTermes(portee, valeurs)
     setBusy(false)
@@ -121,6 +128,13 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
           📜 Conditions du contrat
         </div>
         <span style={{ flex: 1 }} />
+        <div role="group" aria-label="Langue des valeurs" title="Les valeurs écrites dans les documents français (FR) ou néerlandais (NL)"
+          style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+          {(['fr', 'nl'] as const).map((l) => (
+            <button key={l} type="button" aria-pressed={langue === l} onClick={() => setLangue(l)}
+              style={{ border: 'none', borderRadius: 5, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langue === l ? '#fff' : 'transparent', color: langue === l ? '#1D1D1F' : '#86868B', boxShadow: langue === l ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>{l.toUpperCase()}</button>
+          ))}
+        </div>
         <select value={portee} onChange={(e) => setPortee(e.target.value)} disabled={modifie}
           title={modifie ? 'Enregistrez d’abord les changements' : undefined}
           style={{ ...input, width: 'auto', minWidth: 300, appearance: 'auto', fontWeight: 600, background: '#F2F2F7', border: '1px solid transparent' }}>
@@ -145,8 +159,11 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
             <div style={{ padding: '10px 14px 4px', fontSize: '11px', fontWeight: 600, color: '#5A5A5F', letterSpacing: '.06em', textTransform: 'uppercase' }}>{g.titre}</div>
             {g.cles.map((k) => {
               const d = defs.get(k)!
-              const v = saisie[k] ?? ''
-              const herite = lieuId ? (reseau[k] || d.defaut) : d.defaut
+              const ck0 = cleDe(k)
+              const v = saisie[ck0] ?? ''
+              const herite = langue === 'nl'
+                ? (lieuId ? (reseau[ck0] || d.defautNl) : d.defautNl) || `FR : ${(lieuId ? duLieu[k] || reseau[k] : reseau[k]) || d.defaut || '—'}`
+                : lieuId ? (reseau[k] || d.defaut) : d.defaut
               const adaptee = !!lieuId && !!v.trim()
               const ck = DU_COCKPIT[k]
               const nCk = ck && boutiques?.ok ? boutiques[ck] : null
@@ -183,7 +200,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
               if (k === 'territoire') {
                 // Relié à l'emplacement : le texte de SA zone de chalandise, jamais saisi ici.
                 const z = lieuId ? zones?.find((x) => String(x.oppId) === lieuId) : undefined
-                const txt = z?.cps.length ? texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) : ''
+                const txt = z?.cps.length ? texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune, langue) : ''
                 const aEffacer = !!(lieuId ? duLieu : reseau)[k]
                 return (
                   <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
@@ -217,17 +234,17 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
                 <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>
                   <span style={{ width: 420, flex: '0 0 auto' }}>
-                    <input style={{ ...input, borderColor: adaptee ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} value={v}
-                      placeholder={herite || '—'} onChange={(e) => setSaisie((s) => ({ ...s, [k]: e.target.value }))} />
+                    <input style={{ ...input, borderColor: adaptee ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} value={v} lang={langue}
+                      placeholder={herite || '—'} onChange={(e) => setSaisie((s) => ({ ...s, [ck0]: e.target.value }))} />
                   </span>
                   <span style={{ width: 96, flex: '0 0 auto' }}>
                     {lieuId && (adaptee
                       ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F6E7E9', color: ACCENT }}>📍 adaptée</span>
-                      : <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#86868B' }}>{reseau[k] ? '= réseau' : 'défaut'}</span>)}
+                      : <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#86868B' }}>{reseau[ck0] ? '= réseau' : 'défaut'}</span>)}
                   </span>
                   <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
                     {v.trim() && (
-                      <button onClick={() => setSaisie((s) => ({ ...s, [k]: '' }))} title={lieuId ? 'Revenir à la valeur du réseau' : 'Revenir à la valeur du modèle'}
+                      <button onClick={() => setSaisie((s) => ({ ...s, [ck0]: '' }))} title={lieuId ? 'Revenir à la valeur du réseau' : 'Revenir à la valeur du modèle'}
                         style={{ border: 'none', background: 'none', color: '#86868B', cursor: 'pointer', fontSize: '13px', padding: 0 }}>↺</button>
                     )}
                   </span>

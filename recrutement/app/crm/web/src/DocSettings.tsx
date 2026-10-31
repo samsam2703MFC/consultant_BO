@@ -4,6 +4,7 @@ import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemp
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml, conditionsDe,
+  corpsModele, defautDe, keysInBody, langDocDe, rendreDoc, type LangDoc,
 } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { aussiSeul } from './GenererDossier'
@@ -188,7 +189,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: annexe ? '13px' : '13.5px', fontWeight: annexe ? 500 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
                 <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
-                  {t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}
+                  {t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}{(t.bodyNl ?? '').trim() ? ' · FR + NL' : ''}
                   {parent && <span style={{ fontFamily: FONT }}> · aussi annexe {t.annexeNo ?? '?'} du {parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}</span>}
                   {nPj > 0 && ` · 📎 ${nPj}`}
                   {t.pieceExigee && nPj === 0 && <span style={{ color: '#8A6215', fontFamily: FONT, fontWeight: 600 }}> · ⚠ fichier à déposer</span>}
@@ -239,6 +240,11 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
   const set = (patch: Partial<DocTemplate>) => setT((x) => ({ ...x, ...patch }))
 
   const body = t.body ?? ''
+  // Version néerlandaise du texte (registre légal bilingue) : même squelette, mêmes variables.
+  const [langEd, setLangEd] = useState<'fr' | 'nl'>('fr')
+  const bodyNl = t.bodyNl ?? ''
+  const texte = langEd === 'nl' ? bodyNl : body
+  const setTexte = (v: string) => set(langEd === 'nl' ? { bodyNl: v } : { body: v })
   const declared = t.variables ?? []
   const links = t.stages ?? []
   const setVars = (v: TemplateVar[]) => set({ variables: v })
@@ -257,9 +263,9 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
   const insertAtCursor = (key: string) => {
     const token = `{{${key}}}`
     const ta = taRef.current
-    const s = ta?.selectionStart ?? body.length
-    const e = ta?.selectionEnd ?? body.length
-    set({ body: body.slice(0, s) + token + body.slice(e) })
+    const s = ta?.selectionStart ?? texte.length
+    const e = ta?.selectionEnd ?? texte.length
+    setTexte(texte.slice(0, s) + token + texte.slice(e))
     setTimeout(() => { if (ta) { ta.focus(); const pos = s + token.length; ta.setSelectionRange(pos, pos) } }, 0)
   }
   const declare = (key: string) => {
@@ -271,7 +277,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
     const f = e.target.files?.[0]
     if (importRef.current) importRef.current.value = ''
     if (!f) return
-    set({ body: await unbundleHtml(await f.text()) })
+    setTexte(await unbundleHtml(await f.text()))
   }
 
   const save = async () => {
@@ -285,7 +291,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
     const id = await saveTemplate(t.id ?? null, {
       name: t.name, code: (t.code ?? '').trim() || slugify(t.name ?? ''), description: t.description ?? '',
       format: t.format ?? 'pdf', active: t.active ?? true, typeId: t.typeId ?? null,
-      body, stages: links, variables: declared,
+      body, stages: links, variables: declared, bodyNl, nameNl: t.nameNl ?? '',
       annexeDe: t.annexeDe ?? null, annexeNo: t.annexeDe ? (t.annexeNo ?? 1) : null,
       pieceExigee: !!t.pieceExigee, jointEtude: !!t.jointEtude,
     })
@@ -326,6 +332,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
             </select></div>
         </div>
         <div style={{ marginTop: 10 }}><label style={label}>Description</label><input style={input} value={t.description ?? ''} onChange={(e) => set({ description: e.target.value })} placeholder="ex. Présentation du concept remise au candidat lors de l'entretien découverte." /></div>
+        <div style={{ marginTop: 10 }}><label style={label} title="Nom du document généré pour un candidat néerlandophone">Nom en néerlandais</label><input style={input} lang="nl" value={t.nameNl ?? ''} onChange={(e) => set({ nameNl: e.target.value })} placeholder={t.name || '—'} /></div>
         <div style={{ marginTop: 12 }}>
           <label style={label} title="Le document apparaît dans le panneau de ces étapes">Étapes reliées</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -358,8 +365,23 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
       <div className="crm-docs-edgrid">
         {/* 2 · Éditeur HTML */}
         <div style={{ minWidth: 0 }}>
-          <p style={seclbl}>2 · Éditeur HTML</p>
-          <CodeEditor value={body} onChange={(v) => set({ body: v })} taRef={taRef}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
+            <p style={{ ...seclbl, margin: 0 }}>2 · Éditeur HTML</p>
+            <div role="group" aria-label="Langue du texte" title="Le texte français et sa version néerlandaise (même squelette, mêmes variables) : un candidat néerlandophone reçoit la NL"
+              style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+              {(['fr', 'nl'] as const).map((l) => (
+                <button key={l} type="button" aria-pressed={langEd === l} onClick={() => setLangEd(l)}
+                  style={{ border: 'none', borderRadius: 5, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langEd === l ? '#fff' : 'transparent', color: langEd === l ? '#1D1D1F' : '#86868B', boxShadow: langEd === l ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>
+                  {l.toUpperCase()}{l === 'nl' && !bodyNl.trim() ? ' ·' : ''}
+                </button>
+              ))}
+            </div>
+            {langEd === 'nl' && !bodyNl.trim() && <button onClick={() => set({ bodyNl: body })} style={mini} title="Copier le texte français comme point de départ de la traduction">Partir du texte français</button>}
+            {langEd === 'nl' && bodyNl.trim() && keysInBody(bodyNl).sort().join(',') !== keysInBody(body).sort().join(',') && (
+              <span style={{ fontSize: '11px', color: '#8A6215', fontWeight: 600 }} title={`FR : ${keysInBody(body).filter((k) => !keysInBody(bodyNl).includes(k)).join(', ') || '—'} · NL : ${keysInBody(bodyNl).filter((k) => !keysInBody(body).includes(k)).join(', ') || '—'}`}>⚠ Variables différentes du français</span>
+            )}
+          </div>
+          <CodeEditor value={texte} onChange={setTexte} taRef={taRef}
             toolbar={
               <>
                 <input ref={importRef} type="file" accept=".html,.htm,text/html" onChange={onImport} style={{ display: 'none' }} />
@@ -418,10 +440,11 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Variables personnalisées du document</div>
             {declared.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2', marginBottom: 6 }}>Aucune.</div>}
             {declared.map((v, i) => (
-              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+              <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                 <input value={v.key} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, key: e.target.value.trim() } : x))} placeholder="clé" style={{ ...input, padding: '6px 9px', fontSize: '11.5px', fontFamily: 'ui-monospace,monospace' }} />
                 <input value={v.label} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé (aide à la saisie)" style={{ ...input, padding: '6px 9px', fontSize: '11.5px' }} />
                 <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#F2F2F7' : '#F8F8FA' }} />
+                <input value={v.defaultValueNl ?? ''} lang="nl" onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValueNl: e.target.value } : x))} placeholder="défaut NL" title="Valeur par défaut dans la version néerlandaise du document. Vide = la valeur française." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValueNl ?? '') !== '' ? '#F2F2F7' : '#F8F8FA' }} />
                 <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5A5A5F' }} title="Bloque la génération tant que la valeur n'est pas remplie">
                   <input type="checkbox" checked={v.required} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} />oblig.
                 </label>
@@ -583,6 +606,9 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
 }) {
   const [candIdx, setCandIdx] = useState(-1)
   const cand = candIdx >= 0 ? candidates[candIdx] : null
+  const [lang, setLang] = useState<LangDoc>('fr')
+  useEffect(() => { if (cand) setLang(langDocDe(cand.lang)) }, [cand])
+  const version = corpsModele(template, lang)
   const links = tplStageLinks(template)
   const stageName = links[0]?.stageLabel ?? (cand ? stageNames[cand.stageIdx] ?? '' : stageNames[0] ?? '')
   const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
@@ -594,14 +620,14 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
     if (cand) {
       // Candidat réel : rendu FIDÈLE au document final — une variable sans
       // valeur reste vide (pas de « guillemets d'exemple » dans le PDF).
-      values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, phone: cand.phone, portal: cand.portal }, stageNames[cand.stageIdx] ?? stageName, user)
-      return applyLayout(layout, sanitizeDocHtml(mergeDocStrict(expandDocCharts(template.body, values), values)))
+      values = resolveDocValues(vars, { name: cand.name, zone: cand.zone, email: cand.email, phone: cand.phone, portal: cand.portal, lang: version.lang }, stageNames[cand.stageIdx] ?? stageName, user)
+      return applyLayout(layout, sanitizeDocHtml(rendreDoc(expandDocCharts(version.body, values, version.lang), values, version.lang)), version.lang)
     }
     // Mode « valeurs d'exemple » : chaque variable montre son libellé entre « » —
     // pour vérifier la structure, pas pour imprimer.
-    values = Object.fromEntries(vars.map((v) => [v.key, (v.defaultValue ?? '').trim() || `«${v.label || v.key}»`]))
-    return applyLayout(layout, sanitizeDocHtml(mergeDoc(expandDocCharts(template.body, values), values)))
-  }, [template, cand, layout, stageName, user, stageNames, tfb, bud])
+    values = Object.fromEntries(vars.map((v) => [v.key, defautDe(v, version.lang).trim() || `«${v.label || v.key}»`]))
+    return applyLayout(layout, sanitizeDocHtml(mergeDoc(expandDocCharts(version.body, values, version.lang), values)), version.lang)
+  }, [template, cand, layout, stageName, user, stageNames, tfb, bud, version.body, version.lang])
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
@@ -609,6 +635,13 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
       <div style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 92vw)', height: 'min(860px, 90vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <div style={{ fontSize: '16px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Prévisualiser — {template.name}</div>
+          <div role="group" aria-label="Langue" title={(template.bodyNl ?? '').trim() ? 'Version française ou néerlandaise' : 'Pas de version néerlandaise : le français s’affiche'}
+            style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+            {(['fr', 'nl'] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}
+                style={{ border: 'none', borderRadius: 5, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1D1D1F' : '#86868B' }}>{l.toUpperCase()}</button>
+            ))}
+          </div>
           <select value={candIdx} onChange={(e) => setCandIdx(parseInt(e.target.value, 10))} style={{ ...input, width: 'auto', padding: '7px 10px', fontSize: '12.5px', appearance: 'auto' }}>
             <option value={-1}>Valeurs d'exemple («libellés»)</option>
             {candidates.map((c, i) => <option key={i} value={i}>{c.name}</option>)}

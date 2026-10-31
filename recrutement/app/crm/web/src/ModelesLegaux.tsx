@@ -28,7 +28,7 @@ import {
 import { GROUPES } from './ConditionsContrat'
 import { printAsPdf } from './Documents'
 import { useBudget, useTfbuddy } from './tfbuddy'
-import { applyLayout, appliquerSi, expandDocCharts, mergeDoc, sanitizeDocHtml, DOC_REGISTRY } from './docmerge'
+import { applyLayout, appliquerSi, corpsModele, expandDocCharts, mergeDoc, nomModele, sanitizeDocHtml, valeursAffichees, DOC_REGISTRY, type LangDoc } from './docmerge'
 import { CONDS_CHAINE, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, type DossierChaine } from './chaine'
 import { aSigne, clamp, type Candidate, type Stage } from './data'
 import { MARQUE_PRESENTATION, presentationHtml } from './presentation'
@@ -171,11 +171,12 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
     return l
   }
   const variables = useMemo(() => {
-    const m = new Map<string, { key: string; label: string; source: string; defaut: string; dans: Set<string> }>()
+    const m = new Map<string, { key: string; label: string; source: string; defaut: string; defautNl: string; dans: Set<string> }>()
     for (const it of chaine) {
       for (const v of varsDe(it)) {
-        const x = m.get(v.key) ?? { key: v.key, label: v.label || v.key, source: String(v.source || 'manual'), defaut: v.defaultValue ?? '', dans: new Set<string>() }
+        const x = m.get(v.key) ?? { key: v.key, label: v.label || v.key, source: String(v.source || 'manual'), defaut: v.defaultValue ?? '', defautNl: v.defaultValueNl ?? '', dans: new Set<string>() }
         if (!x.defaut && v.defaultValue) x.defaut = v.defaultValue
+        if (!x.defautNl && v.defaultValueNl) x.defautNl = v.defaultValueNl
         x.dans.add(it.code)
         m.set(v.key, x)
       }
@@ -188,18 +189,19 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
   const idsModeles = new Set(chaine.map((m) => parCode(m.code)?.id).filter((x): x is number => x != null))
   const historique = (generes ?? []).filter((d) => d.templateId != null && idsModeles.has(d.templateId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const annexesContrat = docsRegistre.filter((x) => x.contratAnnexe).sort((a, b) => (a.contratAnnexe ?? 0) - (b.contratAnnexe ?? 0))
-  const varsApercu = useMemo(() => variables.map((v) => ({ key: v.key, defaut: v.defaut })), [variables])
+  const varsApercu = useMemo(() => variables.map((v) => ({ key: v.key, defaut: v.defaut, defautNl: v.defautNl })), [variables])
 
   /* Imprimer en PDF (client, oct. 2026 : « un bouton imprimer en PDF, que je puisse
      valider les sauts de page ») : la mise en page des documents (marges, n° de page,
      paraphe sur chaque feuille), les valeurs du réseau et les défauts ; les données du
      candidat restent surlignées. Le DIP part avec toutes ses annexes, comme le dossier
      généré (annexe 7 = « Projet de contrat ») ; les autres modèles seuls. */
-  const imprimer = (t: DocTemplate) => {
+  const imprimer = (t: DocTemplate, lang: LangDoc = 'fr') => {
     const docs = dip && t.id === dip.id ? [dip, ...annexes] : [t]
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
-    printAsPdf(docs.length > 1 ? `${t.name} et ses ${docs.length - 1} annexes` : t.name,
-      applyLayout(layout, docs.map((d) => rendreModele(d, varsApercu, reseau, docs.length > 1)).join(saut)))
+    const nom = nomModele(t, lang)
+    printAsPdf(docs.length > 1 ? `${nom} et ses ${docs.length - 1} annexes` : nom,
+      applyLayout(layout, docs.map((d) => rendreModele(d, varsApercu, reseau, docs.length > 1, lang)).join(saut), lang))
   }
 
   if (!dip && !contrat) return <div style={{ fontSize: 13, color: '#9B2C2C' }}>⚠ Les modèles du DIP et du contrat de franchise sont introuvables — Paramètres → Documents & mise en page.</div>
@@ -335,7 +337,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
         </>
         : <Donnees chaine={chaine} templates={templates} variables={variables} reseau={reseau} cand={cand} vals={valsDossier} vise={vise} setVise={setVise} />}
 
-      {apercu && <Apercu modele={apercu} variables={varsApercu} reseau={reseau} layout={layout} onClose={() => setApercu(null)} onImprimer={() => printAsPdf(apercu.name, applyLayout(layout, rendreModele(apercu, varsApercu, reseau, false)))} />}
+      {apercu && <Apercu modele={apercu} variables={varsApercu} reseau={reseau} layout={layout} onClose={() => setApercu(null)} onImprimer={(lg) => printAsPdf(nomModele(apercu, lg), applyLayout(layout, rendreModele(apercu, varsApercu, reseau, false, lg), lg))} />}
     </div>
   )
 }
@@ -369,7 +371,7 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
   nVars: (code: string) => number; nCommunes: (code: string) => number
   changer: (fn: (l: Maillon[]) => Maillon[]) => void
   historique: DocItem[]
-  onApercu: (t: DocTemplate) => void; onImprimer: (t: DocTemplate) => void
+  onApercu: (t: DocTemplate) => void; onImprimer: (t: DocTemplate, lang?: LangDoc) => void
   onReglages: () => void; onConditions: () => void; onDonnees: (code: string) => void
 }) {
   const parCode = (code: string) => templates.find((t) => t.code === code)
@@ -545,6 +547,9 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
                       {t && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                         <button type="button" style={bouton} onClick={() => onApercu(t)} title="Le texte avec les valeurs du réseau ; les données du candidat restent surlignées">👁 Aperçu</button>
                         <button type="button" style={bouton} onClick={() => onImprimer(t)} title="Tel qu’il s’imprime : sauts de page, n° de page, paraphe">🖨 {m.code === 'dip' ? `PDF + ${nbAnnexes} annexes` : 'PDF'}</button>
+                        {(t.bodyNl ?? '').trim()
+                          ? <button type="button" style={bouton} onClick={() => onImprimer(t, 'nl')} title="La version néerlandaise, telle qu’elle s’imprime">🖨 NL</button>
+                          : <span style={{ ...bouton, cursor: 'default', color: AMBRE, background: '#FBF3E6' }} title="Pas de version néerlandaise : un candidat néerlandophone recevrait le français (Paramètres → Documents → le modèle → NL)">⚠ pas de NL</span>}
                         <button type="button" style={bouton} onClick={onReglages}>✎ Modifier le texte</button>
                       </div>}
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -676,38 +681,52 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
  *  appliqués, données du candidat surlignées. `dansDossier` : imprimé avec le DIP (le
  *  contrat s'ouvre alors sur « ANNEXE 7 : PROJET DE CONTRAT ») ; seul, le contrat est
  *  celui de l'étape Signature (« CONTRAT DE FRANCHISE »). */
-function rendreModele(modele: DocTemplate, variables: { key: string; defaut: string }[], reseau: Record<string, string>, dansDossier: boolean): string {
+function rendreModele(modele: DocTemplate, variables: { key: string; defaut: string; defautNl?: string }[], reseau: Record<string, string>, dansDossier: boolean, lang: LangDoc = 'fr'): string {
+  const { body, lang: lg } = corpsModele(modele, lang)
   const vals: Record<string, string> = {}
-  for (const v of variables) { const r = (reseau[v.key] ?? '').trim(); if (r) vals[v.key] = r; else if (v.defaut) vals[v.key] = v.defaut }
+  for (const v of variables) {
+    // en NL : la condition NL du réseau (« <clé>.nl »), puis le défaut NL, sinon le français
+    const r = ((lg === 'nl' ? reseau[v.key + '.nl'] || reseau[v.key] : reseau[v.key]) ?? '').trim()
+    const d = lg === 'nl' ? v.defautNl || v.defaut : v.defaut
+    if (r) vals[v.key] = r; else if (d) vals[v.key] = d
+  }
   vals.dans_dossier = dansDossier ? 'oui' : ''
-  const corps = mergeDoc(appliquerSi(expandDocCharts(modele.body, vals), vals), vals)
+  const corps = mergeDoc(appliquerSi(expandDocCharts(body, vals, lg), vals), valeursAffichees(vals, lg))
     .replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<mark style="background:#FDF0C8;padding:0 2px;border-radius:3px">{{ $1 }}</mark>')
   // la page « Présentation du point de vente » du DIP : des cadres à la place des photos de l'emplacement
-  return sanitizeDocHtml(corps).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, 'apercu'))
+  return sanitizeDocHtml(corps).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, 'apercu', [], lg))
 }
 
 /** L'aperçu d'un modèle : valeurs du réseau et défauts posés, données du candidat surlignées. */
 function Apercu({ modele, variables, reseau, layout, onClose, onImprimer }: {
   modele: DocTemplate
-  variables: { key: string; defaut: string }[]
+  variables: { key: string; defaut: string; defautNl?: string }[]
   reseau: Record<string, string>
   layout?: string
   onClose: () => void
-  onImprimer: () => void
+  onImprimer: (lang: LangDoc) => void
 }) {
+  const [lang, setLang] = useState<LangDoc>('fr')
+  const aNl = !!(modele.bodyNl ?? '').trim()
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
   // le contrat seul (étape Signature) ; le DIP tel qu'il part
-  const html = useMemo(() => applyLayout(layout, rendreModele(modele, variables, reseau, false)), [modele, variables, reseau, layout])
+  const html = useMemo(() => applyLayout(layout, rendreModele(modele, variables, reseau, false, lang), aNl ? lang : 'fr'), [modele, variables, reseau, layout, lang, aNl])
   return (
     <div className="crm-plein-fond" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 250, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(920px, 100%)', height: 'min(92vh, 1100px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${LIGNE}` }}>
           <span style={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0 }} title="Valeurs du réseau et défauts posés ; les données du candidat restent surlignées">Aperçu — {modele.name}</span>
-          <button type="button" onClick={onImprimer} style={bouton} title="Tel qu’il s’imprime : sauts de page, n° de page, paraphe">🖨 Imprimer en PDF</button>
+          <div role="group" aria-label="Langue" title={aNl ? 'Version française ou néerlandaise' : 'Pas de version néerlandaise'} style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+            {(['fr', 'nl'] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={lang === l} disabled={l === 'nl' && !aNl} onClick={() => setLang(l)}
+                style={{ border: 'none', borderRadius: 5, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: l === 'nl' && !aNl ? 'default' : 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1D1D1F' : '#86868B', opacity: l === 'nl' && !aNl ? 0.45 : 1 }}>{l.toUpperCase()}</button>
+            ))}
+          </div>
+          <button type="button" onClick={() => onImprimer(lang)} style={bouton} title="Tel qu’il s’imprime : sauts de page, n° de page, paraphe">🖨 Imprimer en PDF</button>
           <button type="button" onClick={onClose} aria-label="Fermer" style={{ ...bouton, width: 28, height: 28, padding: 0 }}>✕</button>
         </div>
         <iframe title={`Aperçu — ${modele.name}`} srcDoc={html} sandbox="" style={{ flex: 1, border: 'none', width: '100%' }} />

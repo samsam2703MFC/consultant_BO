@@ -2150,10 +2150,19 @@ function ensure_doc_templates_v2(): void
             // Le document part avec l'étude de marché COMPLÈTE de
             // l'emplacement du candidat (annexe 4 du DIP).
             'joint_etude' => 'ADD COLUMN joint_etude TINYINT(1) NOT NULL DEFAULT 0',
+            // Version NÉERLANDAISE du modèle (client, 31 oct. 2026 : « tous les documents du
+            // Registre légal doivent être bilingues, un en FR et un en NL, selon la langue du
+            // candidat ») : même squelette, mêmes variables ; vide = pas de version NL (le
+            // français sert, et c'est dit). Le nom NL nomme le document généré.
+            'body_nl'     => 'ADD COLUMN body_nl MEDIUMTEXT NULL',
+            'name_nl'     => 'ADD COLUMN name_nl VARCHAR(160) NULL',
         ] as $col => $ddl) {
             $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_templates LIKE '$col'")->fetch();
             if (!$has) db()->exec("ALTER TABLE crm_doc_templates $ddl");
         }
+        // Langue d'un document généré (fr / nl) : celle de la version du modèle employée.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'lang'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_documents ADD COLUMN lang CHAR(2) NULL');
         db()->exec('CREATE TABLE IF NOT EXISTS crm_doc_template_stages (
             id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
             template_id INT UNSIGNED NOT NULL,
@@ -2173,7 +2182,20 @@ function ensure_doc_templates_v2(): void
         // ajustable à la génération) — Paramètres → Documents → Variables.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_variables LIKE 'default_value'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_doc_variables ADD COLUMN default_value VARCHAR(500) NULL');
+        // … et sa valeur par défaut dans la version NÉERLANDAISE du modèle (« 15.000 € excl. btw … »).
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_doc_variables LIKE 'default_value_nl'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_doc_variables ADD COLUMN default_value_nl VARCHAR(500) NULL');
     } catch (Throwable $e) { /* déjà appliquée / droits : sans gravité */ }
+}
+
+/** La colonne `default_value_nl` existe-t-elle (sans droit ALTER, les valeurs NL sont ignorées) ? */
+function doc_var_nl_col(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    ensure_doc_templates_v2();
+    try { $ok = (bool) db()->query("SHOW COLUMNS FROM crm_doc_variables LIKE 'default_value_nl'")->fetch(); } catch (Throwable $e) { $ok = false; }
+    return $ok;
 }
 
 /** All templates, each with its ordered list of merge variables. */
@@ -2190,14 +2212,16 @@ function templates_all(): array
         $byTpl[(int) $v['template_id']][] = [
             'key' => $v['var_key'], 'label' => $v['label'], 'source' => $v['source'], 'required' => (int) $v['required'] === 1,
             'defaultValue' => (string) ($v['default_value'] ?? ''),
+            'defaultValueNl' => (string) ($v['default_value_nl'] ?? ''),
         ];
     }
     $filesByTpl = [];
-    foreach (db()->query('SELECT id, template_id, name, file_path, mime, created_at FROM crm_template_files ORDER BY position, id') as $f) {
+    $colLang = template_files_lang_col() ? ', lang' : '';
+    foreach (db()->query("SELECT id, template_id, name, file_path, mime, created_at$colLang FROM crm_template_files ORDER BY position, id") as $f) {
         $filesByTpl[(int) $f['template_id']][] = [
             'id' => (int) $f['id'], 'name' => (string) $f['name'],
             'fileUrl' => ((string) $f['file_path'] !== '' ? (string) $f['file_path'] : '/crm/api/template-files/' . (int) $f['id'] . '/raw'),
-            'mime' => $f['mime'], 'createdAt' => $f['created_at'],
+            'mime' => $f['mime'], 'createdAt' => $f['created_at'], 'lang' => stage_file_lang_clean($f['lang'] ?? ''),
         ];
     }
     $stagesByTpl = [];
@@ -2217,6 +2241,8 @@ function templates_all(): array
         'format'    => in_array($t['fmt'] ?? 'pdf', ['pdf', 'html'], true) ? $t['fmt'] : 'pdf',
         'active'    => (int) ($t['active'] ?? 1) === 1,
         'body'      => $t['body'],
+        'bodyNl'    => (string) ($t['body_nl'] ?? ''),
+        'nameNl'    => (string) ($t['name_nl'] ?? ''),
         'stageLabel' => $t['stage_label'] ?? '',
         'stages'    => $stagesByTpl[(int) $t['id']] ?? [],
         'variables' => $byTpl[(int) $t['id']] ?? [],
@@ -2598,7 +2624,60 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // v18 (31 oct. 2026) : la page « Présentation du point de vente » du chapitre II devient
 // l'ANNEXE 0 « Présentation du projet » (modèle dip-annexe-0, annexe_no 0) — le DIP la
 // cite dans sa liste des annexes, l'annexe 13 dans ses cases ; le DIP ne la porte plus.
-const DIP_LIB_VERSION = 18;
+// v19 (31 oct. 2026, client : « tous les documents du Registre légal doivent être bilingues,
+// un en FR et un en NL, selon la langue du candidat ») : la version NÉERLANDAISE de chaque
+// modèle (lib/dip_nl_2026_10.php : nom et corps, même squelette, mêmes variables) est posée
+// dans `body_nl` / `name_nl` — là où elle est vide ou encore une version connue
+// (DIP_ANCIENS_NL) ; le français ne change pas. Traduction à relire par un juriste
+// néerlandophone (Paramètres → Documents, onglet NL).
+const DIP_LIB_VERSION = 19;
+/** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
+const DIP_ANCIENS_NL = [];
+const DIP_ANCIENS_NOMS_NL = [];
+
+/** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
+function dip_nl_lib(): array
+{
+    static $lib = null;
+    if ($lib !== null) return $lib;
+    $f = __DIR__ . '/lib/dip_nl_2026_10.php';
+    $lib = is_file($f) ? (array) (require $f) : [];
+    return $lib;
+}
+
+/** Les valeurs par défaut NL de la lib, là où la variable n'en a pas encore. */
+function dip_nl_defauts(int $id, string $code): int
+{
+    $d = dip_nl_lib()[$code]['defauts'] ?? [];
+    if (!$d || !doc_var_nl_col()) return 0;
+    $n = 0;
+    $up = db()->prepare("UPDATE crm_doc_variables SET default_value_nl = ? WHERE template_id = ? AND var_key = ? AND (default_value_nl IS NULL OR default_value_nl = '')");
+    foreach ($d as $k => $v) { $up->execute([(string) $v, $id, (string) $k]); $n += $up->rowCount(); }
+    return $n;
+}
+
+/** Pose la version NL d'un modèle (corps, nom) si elle est vide ou encore une version connue. */
+function dip_nl_poser(int $id, string $code, array $t): string
+{
+    $nd = dip_nl_defauts($id, $code);
+    $nl = dip_nl_lib()[$code] ?? null;
+    if (!$nl || trim((string) ($nl['body'] ?? '')) === '') return 'pas de NL';
+    $actuel = (string) ($t['body_nl'] ?? '');
+    $faits = [];
+    if (trim($actuel) === '' || in_array(sha1($actuel), DIP_ANCIENS_NL[$code] ?? [], true)) {
+        if (sha1($actuel) !== sha1((string) $nl['body'])) {
+            db()->prepare('UPDATE crm_doc_templates SET body_nl = ? WHERE id = ?')->execute([(string) $nl['body'], $id]);
+            $faits[] = 'corps';
+        }
+    } else { $faits[] = 'corps retouché : non touché'; }
+    $nomActuel = (string) ($t['name_nl'] ?? '');
+    if (($nl['nom'] ?? '') !== '' && (trim($nomActuel) === '' || in_array($nomActuel, DIP_ANCIENS_NOMS_NL[$code] ?? [], true)) && $nomActuel !== $nl['nom']) {
+        db()->prepare('UPDATE crm_doc_templates SET name_nl = ? WHERE id = ?')->execute([(string) $nl['nom'], $id]);
+        $faits[] = 'nom';
+    }
+    if ($nd) $faits[] = $nd . ' défauts';
+    return $faits ? implode(' + ', $faits) : 'à jour';
+}
 const DIP_ANCIENS = [
     'dip' => ['e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
@@ -2667,12 +2746,15 @@ function dip_annexe_creer(array $m): string
     $q = $pdo->prepare('SELECT stage_label, required, trig FROM crm_doc_template_stages WHERE template_id = ? ORDER BY position, id');
     $q->execute([(int) $dip['id']]);
     foreach ($q->fetchAll() as $l) $liens[] = ['stageLabel' => (string) $l['stage_label'], 'required' => (bool) $l['required'], 'trigger' => (string) $l['trig']];
+    $nl = dip_nl_lib()[$m['code']] ?? [];
     $id = template_save(null, [
         'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
         'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
+        'bodyNl' => (string) ($nl['body'] ?? ''), 'nameNl' => (string) ($nl['nom'] ?? ''),
     ]);
     $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
         ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+    dip_nl_defauts($id, (string) $m['code']);
     if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
     return 'créé';
 }
@@ -2681,10 +2763,13 @@ function dip_annexe_creer(array $m): string
  *  l'étape « Signature » s'il le demande (etape2), jamais annexe du DIP. */
 function dip_modele_seul_creer(array $m): string
 {
+    $nl = dip_nl_lib()[$m['code']] ?? [];
     $id = template_save(null, [
         'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
         'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => [], 'variables' => $m['vars'],
+        'bodyNl' => (string) ($nl['body'] ?? ''), 'nameNl' => (string) ($nl['nom'] ?? ''),
     ]);
+    dip_nl_defauts($id, (string) $m['code']);
     if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
     return 'créé';
 }
@@ -2708,12 +2793,14 @@ function crm_dip_maj(): void
         $pdo = db();
         $bilan = [];
         foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) {
-            $st = $pdo->prepare('SELECT id, body, name, type_id, description FROM crm_doc_templates WHERE code = ? LIMIT 1');
+            $st = $pdo->prepare('SELECT id, body, name, type_id, description, body_nl, name_nl FROM crm_doc_templates WHERE code = ? LIMIT 1');
             $st->execute([$m['code']]);
             $t = $st->fetch();
             if (!$t) { $bilan[$m['code']] = dip_annexe_creer($m); continue; }
             $id = (int) $t['id'];
             if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
+            // La version néerlandaise, indépendamment de l'état du français.
+            $bilan[$m['code'] . ' (nl)'] = dip_nl_poser($id, (string) $m['code'], $t);
             // Nom et type : seulement s'ils sont encore ceux d'une version précédente.
             if (in_array((string) $t['name'], DIP_ANCIENS_NOMS[$m['code']] ?? [], true)) {
                 $typeDip = dip_type_de([]);
@@ -2727,9 +2814,10 @@ function crm_dip_maj(): void
             $pdo->prepare('UPDATE crm_doc_templates SET body = ? WHERE id = ?')->execute([$m['body'], $id]);
             // Variables : la liste de la lib ; une valeur par défaut posée par le client reste.
             $avant = [];
-            $q = $pdo->prepare('SELECT var_key, default_value FROM crm_doc_variables WHERE template_id = ?');
+            $avantNl = [];
+            $q = $pdo->prepare('SELECT * FROM crm_doc_variables WHERE template_id = ?');
             $q->execute([$id]);
-            foreach ($q->fetchAll() as $r) $avant[(string) $r['var_key']] = $r['default_value'];
+            foreach ($q->fetchAll() as $r) { $avant[(string) $r['var_key']] = $r['default_value']; $avantNl[(string) $r['var_key']] = $r['default_value_nl'] ?? null; }
             $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
             $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
             $pos = 0;
@@ -2741,6 +2829,12 @@ function crm_dip_maj(): void
                     if (!$ancien) $def = $a;
                 }
                 $ins->execute([$id, $v['key'], $v['label'], $v['source'], !empty($v['required']) ? 1 : 0, $pos++, $def]);
+            }
+            // les valeurs par défaut NL d'avant reviennent, puis celles de la lib là où il n'y en a pas
+            if (doc_var_nl_col()) {
+                $upNl = $pdo->prepare('UPDATE crm_doc_variables SET default_value_nl = ? WHERE template_id = ? AND var_key = ?');
+                foreach ($avantNl as $k => $vn) if ($vn !== null && $vn !== '') $upNl->execute([$vn, $id, $k]);
+                dip_nl_defauts($id, (string) $m['code']);
             }
             $bilan[$m['code']] = 'mis à jour';
         }
@@ -2786,15 +2880,18 @@ function crm_dip_2026_10(): void
         $parent = 0;
         foreach ($modeles as $m) {
             if (!empty($m['seul'])) continue;   // contrat d'associé, avenant : après, sans le lien à l'étape DIP
+            $nl = dip_nl_lib()[$m['code']] ?? [];
             $id = template_save(null, [
                 'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
                 'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
+                'bodyNl' => (string) ($nl['body'] ?? ''), 'nameNl' => (string) ($nl['nom'] ?? ''),
             ]);
             if ($m['code'] === 'dip') { $parent = $id; }   // l'annexe 0 porte aussi n = 0 : le DIP se reconnaît à son code
             else {
                 $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
                     ->execute([$parent, (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
             }
+            dip_nl_defauts($id, (string) $m['code']);
             $ids[$m['code']] = $id;
         }
         $pdo->commit();
@@ -2845,6 +2942,15 @@ function template_save(?int $id, array $b): int
         $pdo->prepare('UPDATE crm_doc_templates SET type_id = ?, name = ?, code = ?, description = ?, fmt = ?, active = ?, body = ?, stage_label = ? WHERE id = ?')
             ->execute([$typeId, $name, $code, $desc, $fmt, $active, $body, $stage, $id]);
     }
+    // Version néerlandaise : clé absente = conservée ; vide = retirée.
+    if (array_key_exists('bodyNl', $b)) {
+        $bn = (string) $b['bodyNl'];
+        $pdo->prepare('UPDATE crm_doc_templates SET body_nl = ? WHERE id = ?')->execute([trim($bn) !== '' ? $bn : null, $id]);
+    }
+    if (array_key_exists('nameNl', $b)) {
+        $nn = mb_substr(trim((string) $b['nameNl']), 0, 160);
+        $pdo->prepare('UPDATE crm_doc_templates SET name_nl = ? WHERE id = ?')->execute([$nn !== '' ? $nn : null, $id]);
+    }
     if (array_key_exists('stages', $b)) {
         $pdo->prepare('DELETE FROM crm_doc_template_stages WHERE template_id = ?')->execute([$id]);
         $insL = $pdo->prepare('INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?,?,?,?,?)');
@@ -2852,15 +2958,30 @@ function template_save(?int $id, array $b): int
         foreach ($links as $lbl => $l) $insL->execute([$id, $lbl, $l['required'], $l['trig'], $p++]);
     }
     template_annexe_save($id, $b);
+    // Valeurs par défaut NL d'avant : une variable envoyée sans `defaultValueNl` (écran ancien) garde la sienne.
+    $nlCol = doc_var_nl_col();
+    $avantNl = [];
+    if ($nlCol) {
+        $q = $pdo->prepare('SELECT var_key, default_value_nl FROM crm_doc_variables WHERE template_id = ?');
+        $q->execute([$id]);
+        foreach ($q->fetchAll() as $r) $avantNl[(string) $r['var_key']] = $r['default_value_nl'];
+    }
     $pdo->prepare('DELETE FROM crm_doc_variables WHERE template_id = ?')->execute([$id]);
-    $ins = $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
+    $ins = $nlCol
+        ? $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value, default_value_nl) VALUES (?,?,?,?,?,?,?,?)')
+        : $pdo->prepare('INSERT INTO crm_doc_variables (template_id, var_key, label, source, required, position, default_value) VALUES (?,?,?,?,?,?,?)');
     $pos = 0;
     foreach ((is_array($b['variables'] ?? null) ? $b['variables'] : []) as $v) {
         if (!is_array($v)) continue;
         $key = mb_substr(trim((string) ($v['key'] ?? '')), 0, 60);
         if ($key === '') continue;
         $def = mb_substr(trim((string) ($v['defaultValue'] ?? '')), 0, 500);
-        $ins->execute([$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++, $def !== '' ? $def : null]);
+        $args = [$id, $key, mb_substr((string) ($v['label'] ?? $key), 0, 160), mb_substr((string) ($v['source'] ?? 'manual'), 0, 40), !empty($v['required']) ? 1 : 0, $pos++, $def !== '' ? $def : null];
+        if ($nlCol) {
+            $dn = array_key_exists('defaultValueNl', $v) ? mb_substr(trim((string) $v['defaultValueNl']), 0, 500) : (string) ($avantNl[$key] ?? '');
+            $args[] = $dn !== '' ? $dn : null;
+        }
+        $ins->execute($args);
     }
     return $id;
 }
@@ -2873,7 +2994,8 @@ function documents_all(array $q): array
     if (!empty($q['type_id'])) { $where[] = 'd.type_id = ?'; $args[] = (int) $q['type_id']; }
     if (!empty($q['prospect'])) { $where[] = 'd.prospect = ?'; $args[] = (string) $q['prospect']; }
     if (!empty($q['status'])) { $where[] = 'd.status = ?'; $args[] = (string) $q['status']; }
-    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, t.label AS type_label
+    ensure_doc_templates_v2();
+    $sql = 'SELECT d.id, d.type_id, d.template_id, d.name, d.prospect, d.stage_label, d.status, d.source_kind, d.file_path, d.ai_at, d.created_by, d.created_at, d.lang, t.label AS type_label
             FROM crm_documents d LEFT JOIN crm_doc_types t ON t.id = d.type_id';
     if ($where) $sql .= ' WHERE ' . implode(' AND ', $where);
     $sql .= ' ORDER BY d.created_at DESC, d.id DESC';
@@ -2891,6 +3013,7 @@ function documents_all(array $q): array
         'sourceKind' => $r['source_kind'] ?? 'genere',
         'fileUrl'    => $r['file_path'] ?: null,
         'analyzed'   => !empty($r['ai_at']),
+        'lang'       => stage_file_lang_clean($r['lang'] ?? ''),
         'createdBy'  => $r['created_by'],
         'createdAt'  => $r['created_at'],
     ], $st->fetchAll());
@@ -2915,6 +3038,7 @@ function document_get(int $id): ?array
         'sourceKind' => $r['source_kind'] ?? 'genere',
         'fileUrl'    => $r['file_path'] ?: null,
         'mime'       => $r['mime'] ?: null,
+        'lang'       => stage_file_lang_clean($r['lang'] ?? ''),
         'ai'         => empty($r['ai_at']) ? null : [
             'summary' => $r['ai_summary'],
             'fields'  => json_decode((string) ($r['ai_fields'] ?? '[]'), true) ?: [],
@@ -4667,7 +4791,10 @@ function document_save(array $b, ?string $user): int
     $typeId = isset($b['typeId']) && $b['typeId'] !== null && $b['typeId'] !== '' ? (int) $b['typeId'] : null;
     $tplId  = isset($b['templateId']) && $b['templateId'] !== null && $b['templateId'] !== '' ? (int) $b['templateId'] : null;
     $status = in_array($b['status'] ?? '', $statuses, true) ? $b['status'] : 'genere';
-    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by) VALUES (?,?,?,?,?,?,?,?)')
+    ensure_doc_templates_v2();
+    // Langue du document (la version du modèle employée) : fr / nl, sinon rien.
+    $lang = stage_file_lang_clean($b['lang'] ?? '');
+    db()->prepare('INSERT INTO crm_documents (type_id, template_id, name, prospect, stage_label, status, body, created_by, lang) VALUES (?,?,?,?,?,?,?,?,?)')
         ->execute([
             $typeId,
             $tplId,
@@ -4677,6 +4804,7 @@ function document_save(array $b, ?string $user): int
             $status,
             (string) ($b['body'] ?? ''),
             $user !== null ? mb_substr($user, 0, 160) : null,
+            $lang !== '' ? $lang : null,
         ]);
     return (int) db()->lastInsertId();
 }
@@ -7680,12 +7808,20 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     // session de test : « quand je regénère le DIP je regénère aussi toutes les annexes ») — sans
     // cette règle l'e-mail emportait chaque version. Clé : le modèle ET le nom (deux avenants,
     // numérotés, sont deux documents). Un fichier déposé à la main part toujours.
+    // Clé : le modèle — et le nom pour un avenant (« Avenant n° N — … » : deux avenants
+    // numérotés sont deux documents). Un même modèle régénéré dans l'autre langue (version
+    // FR puis NL) ne part donc qu'une fois : la dernière.
+    static $codes = null;
+    if ($codes === null) { $codes = []; try { foreach (db()->query('SELECT id, code FROM crm_doc_templates') as $t) $codes[(int) $t['id']] = (string) ($t['code'] ?? ''); } catch (Throwable $e) {} }
+    $cleDoc = static fn (array $d): string => (int) $d['template_id'] . (($codes[(int) $d['template_id']] ?? '') === 'avenant-contrat' ? '|' . trim((string) $d['name']) : '');
     $dernier = [];
     foreach ($lignes as $d) {
-        if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[(int) $d['template_id'] . '|' . trim((string) $d['name'])] = (int) $d['id'];
+        if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[$cleDoc($d)] = (int) $d['id'];
     }
+    // Les pièces d'un modèle (certificats, bilans… FR / NL) dans la langue du candidat.
+    $langCand = candidate_lang($prospect);
     foreach ($lignes as $d) {
-        if (!empty($d['template_id']) && empty($d['file_path']) && ($dernier[(int) $d['template_id'] . '|' . trim((string) $d['name'])] ?? 0) !== (int) $d['id']) continue;
+        if (!empty($d['template_id']) && empty($d['file_path']) && ($dernier[$cleDoc($d)] ?? 0) !== (int) $d['id']) continue;
         $name = trim((string) ($d['name'] ?? '')) ?: 'document';
         if (!empty($d['file_path'])) {                               // fichier téléversé
             $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
@@ -7710,7 +7846,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
         $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
         if ($tplId > 0 && !isset($tplSeen[$tplId])) {
             $tplSeen[$tplId] = true;
-            $pieces = template_annex_files($tplId);
+            $pieces = template_annex_files($tplId, '', $langCand);
             // Annexe 4 du DIP : l'étude complète de l'emplacement, une fois.
             if (!$etudeVue && template_joint_etude($tplId)) { $etudeVue = true; $pieces = array_merge($pieces, etude_emplacement_piece($prospect)); }
             foreach ($pieces as $a) {
@@ -7783,7 +7919,8 @@ function single_document_attachment(int $id): array
     }
     $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
     if ($out && $tplId > 0) {
-        foreach (template_annex_files($tplId) as $a) $out[] = $a;
+        // les pièces du modèle dans la langue du candidat (FR / NL), le français à défaut
+        foreach (template_annex_files($tplId, '', trim((string) ($d['prospect'] ?? '')) !== '' ? candidate_lang((string) $d['prospect']) : null) as $a) $out[] = $a;
         if (template_joint_etude($tplId) && trim((string) ($d['prospect'] ?? '')) !== '') {
             foreach (etude_emplacement_piece((string) $d['prospect']) as $a) $out[] = $a;
         }
@@ -7892,6 +8029,28 @@ function ensure_upload_fallback_schema(): void
     upload_data_col('crm_stage_files');
     upload_data_col('crm_template_files');
     stage_files_lang_col();
+    template_files_lang_col();
+}
+
+/**
+ * Langue d'une pièce jointe de MODÈLE (`crm_template_files.lang`) — la même règle que
+ * les annexes d'étape : vide = toutes les langues, sinon fr / nl / en. Le registre légal y
+ * range la version FR et la version NL d'un même document ; le candidat reçoit celle de sa
+ * langue (`tr_annexes_langue`), le français à défaut, et l'aperçu le dit.
+ */
+function template_files_lang_col(): bool
+{
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        ensure_template_files_table();
+        $ok = (bool) db()->query("SHOW COLUMNS FROM crm_template_files LIKE 'lang'")->fetch();
+        if (!$ok) {
+            db()->exec('ALTER TABLE crm_template_files ADD COLUMN lang CHAR(2) NULL');
+            $ok = true;
+        }
+    } catch (Throwable $e) { $ok = false; }
+    return $ok;
 }
 
 /**
@@ -11428,7 +11587,8 @@ function campaign_row(array $r): array
 function template_files_for(int $templateId): array
 {
     ensure_template_files_table();
-    $st = db()->prepare('SELECT id, name, file_path, mime, created_at FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $colLang = template_files_lang_col() ? ', lang' : '';
+    $st = db()->prepare("SELECT id, name, file_path, mime, created_at$colLang FROM crm_template_files WHERE template_id = ? ORDER BY position, id");
     $st->execute([$templateId]);
     return array_map(fn ($f) => [
         'id'      => (int) $f['id'],
@@ -11436,24 +11596,31 @@ function template_files_for(int $templateId): array
         'fileUrl' => (string) $f['file_path'],
         'mime'    => $f['mime'],
         'createdAt' => $f['created_at'],
+        'lang'    => stage_file_lang_clean($f['lang'] ?? ''),
     ], $st->fetchAll());
 }
 
 /** Annexes d'un modèle prêtes à joindre (binaire), avec préfixe optionnel du nom. */
-function template_annex_files(int $templateId, string $prefix = ''): array
+function template_annex_files(int $templateId, string $prefix = '', ?string $lang = null): array
 {
     ensure_template_files_table();
     ensure_upload_fallback_schema();
     $out = [];
-    $st = db()->prepare('SELECT id, name, file_path, mime, data FROM crm_template_files WHERE template_id = ? ORDER BY position, id');
+    $colLang = template_files_lang_col() ? ', lang' : '';
+    $st = db()->prepare("SELECT id, name, file_path, mime, data$colLang FROM crm_template_files WHERE template_id = ? ORDER BY position, id");
     $st->execute([$templateId]);
-    foreach ($st->fetchAll() as $f) {
+    $rows = $st->fetchAll();
+    // La langue du candidat choisit la version (FR ou NL) d'une même pièce ; sans version
+    // dans sa langue, la française part, marquée `repli` (l'aperçu le dit).
+    if ($lang !== null) $rows = tr_annexes_langue($rows, $lang);
+    foreach ($rows as $f) {
         $data = contenu_annexe($f, 'template-files');
         if ($data === '') continue;
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id']];
+        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id'],
+                  'lang' => stage_file_lang_clean($f['lang'] ?? ''), 'repli' => (string) ($f['repli'] ?? '')];
     }
     return $out;
 }
@@ -11506,7 +11673,13 @@ function template_file_upload(array $b): int
     } catch (Throwable $e) {
         out(['error' => 'db_failed', 'detail' => "Enregistrement en base refusé : " . $e->getMessage()], 500);
     }
-    return (int) db()->lastInsertId();
+    $newId = (int) db()->lastInsertId();
+    // Langue de la pièce ('' = toutes) : la version NL d'un document ne part qu'aux néerlandophones.
+    $lg = stage_file_lang_clean($b['lang'] ?? '');
+    if ($lg !== '' && template_files_lang_col()) {
+        try { db()->prepare('UPDATE crm_template_files SET lang = ? WHERE id = ?')->execute([$lg, $newId]); } catch (Throwable $e) { /* sans gravité */ }
+    }
+    return $newId;
 }
 
 function msgs_all(array $q): array
@@ -14832,6 +15005,13 @@ try {
     }
     if ($method === 'POST' && $path === '/template-files') {
         out(['id' => template_file_upload($_POST)], 201);
+    }
+    // Langue d'une pièce de modèle ('' = toutes) — comme PUT /stage-files/{id}.
+    if ($method === 'PUT' && preg_match('#^/template-files/(\d+)$#', $path, $m)) {
+        if (!template_files_lang_col()) out(['error' => 'schema', 'detail' => "La colonne de langue n'a pas pu être créée (privilège ALTER manquant)."], 500);
+        $lg = stage_file_lang_clean(body()['lang'] ?? '');
+        db()->prepare('UPDATE crm_template_files SET lang = ? WHERE id = ?')->execute([$lg !== '' ? $lg : null, (int) $m[1]]);
+        out(['ok' => true, 'lang' => $lg]);
     }
     if ($method === 'DELETE' && preg_match('#^/template-files/(\d+)$#', $path, $m)) {
         ensure_template_files_table();

@@ -1026,8 +1026,8 @@ async function shrinkImage(file: File, maxSide = 1600, quality = 0.82): Promise<
 // ---- Documents : Lexique + publipostage (Modules 1 & 4) ----
 export type DocType = { id: number; type_key: string; label: string; position: number }
 export type VarSource = 'manual' | 'system.today' | 'system.user' | 'candidate.name' | 'candidate.zone' | 'candidate.stage'
-export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean; defaultValue?: string }
-export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string }
+export type TemplateVar = { key: string; label: string; source: VarSource | string; required: boolean; defaultValue?: string; /** valeur par défaut de la version néerlandaise */ defaultValueNl?: string }
+export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string; /** '' = toutes les langues, sinon fr / nl / en */ lang?: string }
 /** Lien modèle↔étape : le document apparaît dans le panneau de cette étape. */
 export type TplStageLink = { stageLabel: string; required: boolean; trigger: 'manuel' | 'entree_etape' }
 export type DocTemplate = {
@@ -1040,6 +1040,8 @@ export type DocTemplate = {
    *  joints (certificats, bilans…). jointEtude : part avec l'étude de marché
    *  complète de l'emplacement du candidat. */
   annexeDe?: number | null; annexeNo?: number | null; pieceExigee?: boolean; jointEtude?: boolean
+  /** Version NÉERLANDAISE (registre légal bilingue) : même squelette, mêmes variables ; vide = pas de version NL. */
+  bodyNl?: string; nameNl?: string
 }
 export type DocStatus = 'brouillon' | 'genere' | 'envoye' | 'signe'
 export type DocField = { libelle: string; valeur: string }
@@ -1048,6 +1050,8 @@ export type DocItem = {
   id: number; typeId: number | null; typeLabel: string | null; templateId: number | null
   name: string; prospect: string | null; stageLabel: string | null; status: DocStatus
   sourceKind?: 'genere' | 'televerse'; fileUrl?: string | null; analyzed?: boolean
+  /** langue du document généré (fr / nl), '' inconnue (documents d'avant) */
+  lang?: string
   createdBy: string | null; createdAt: string
 }
 export type DocFull = DocItem & { body: string; mime?: string | null; ai?: DocAI | null }
@@ -1119,7 +1123,7 @@ export async function getDocument(id: number): Promise<DocFull | null> {
 
 export async function saveDocument(data: {
   templateId?: number | null; typeId?: number | null; name: string
-  prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string
+  prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string; lang?: string
 }): Promise<number | null> {
   try {
     const r = await apiFetch('/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -2827,7 +2831,7 @@ export const majScoutingReglages = (googleKey: string) => agJson<ScoutingReglage
 /* ---- Légal : suivi des contrats, documents de la marque ---- */
 export type LegalCategorie = 'marque' | 'societe' | 'finances' | 'marche' | 'assurances' | 'rgpd' | 'contrats' | 'autre'
 export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
-export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
+export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; nomNl: string; fichierNl: string; mimeNl: string; tailleNl: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
 export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; aRenouveler: number; avertissement?: string }
 /** Pièces signées déposées à la main (DocuSign hors API) : DIP signé, scan de la confirmation de remise, contrat signé. */
@@ -2861,11 +2865,19 @@ export const majLegalDoc = (id: number, d: Partial<LegalDoc>) => agJson<LegalDoc
 export const retirerLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'DELETE')
 export const joindreLegalDoc = (id: number, annexe?: string) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/annexe`, 'POST', annexe ? { annexe } : {})
 export const detacherLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/detacher`, 'POST', {})
-export const urlLegalDoc = (id: number, dl = false) => `${BASE}/legal/docs/${id}/fichier${dl ? '?dl=1' : ''}`
-export async function deposerLegalDoc(id: number, f: File): Promise<{ d: (LegalDocs & { ok: boolean; avertissement?: string }) | null; erreur: string }> {
+export const urlLegalDoc = (id: number, dl = false, lang: 'fr' | 'nl' = 'fr') => `${BASE}/legal/docs/${id}/fichier${[dl ? 'dl=1' : '', lang === 'nl' ? 'lang=nl' : ''].filter(Boolean).length ? '?' + [dl ? 'dl=1' : '', lang === 'nl' ? 'lang=nl' : ''].filter(Boolean).join('&') : ''}`
+/** Retire la version NL d'un document du registre (la française repart à tous). */
+export async function retirerLegalDocNl(id: number): Promise<{ d: (LegalDocs & { ok: boolean; avertissement?: string }) | null; erreur: string }> {
+  try {
+    const r = await apiFetch(`/legal/docs/${id}/fichier?lang=nl`, { method: 'DELETE' })
+    const d = await r.json().catch(() => null)
+    return r.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `HTTP ${r.status}` }
+  } catch { return { d: null, erreur: 'connexion impossible' } }
+}
+export async function deposerLegalDoc(id: number, f: File, lang: 'fr' | 'nl' = 'fr'): Promise<{ d: (LegalDocs & { ok: boolean; avertissement?: string }) | null; erreur: string }> {
   const fd = new FormData(); fd.append('file', f)
   try {
-    const r = await apiFetch(`/legal/docs/${id}/fichier`, { method: 'POST', body: fd })
+    const r = await apiFetch(`/legal/docs/${id}/fichier${lang === 'nl' ? '?lang=nl' : ''}`, { method: 'POST', body: fd })
     const d = await r.json().catch(() => null)
     return r.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `HTTP ${r.status}` }
   } catch { return { d: null, erreur: 'connexion impossible' } }

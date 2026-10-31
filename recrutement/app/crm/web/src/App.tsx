@@ -29,7 +29,7 @@ import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
-import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
+import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
@@ -1855,7 +1855,9 @@ export default function App() {
   /** Génère (et éventuellement envoie à signer) un modèle d'étape pour un candidat, en 1 clic. */
   const genStageDoc = async (c: Candidate, stageName: string, tpl: DocTemplate, sign: boolean, manual?: Record<string, string>) => {
     if (genBusy) return
-    const ctx = { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal }
+    // La version du modèle dans la langue du candidat (NL pour un néerlandophone), le français à défaut.
+    const { body: corps, lang: lg } = corpsModele(tpl, langDocDe(c.lang))
+    const ctx = { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal, lang: lg }
     const allVars = effectiveVars(tpl.body, tpl.variables)
     const values = resolveDocValues(allVars, ctx, stageName, user?.name ?? '')
     for (const [k, v] of Object.entries(manual ?? {})) if (!(values[k] ?? '').trim()) values[k] = v
@@ -1864,8 +1866,8 @@ export default function App() {
     setGenBusy(true)
     if (tpl.body.includes('data-tfbuddy')) await chargerTfbuddy()
     if (tpl.body.includes('data-budget')) await chargerBudget()
-    const name = `${tpl.name} — ${c.name}`
-    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(tpl.body, values), values))) })
+    const name = `${nomModele(tpl, lg)} — ${c.name}`
+    const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', lang: lg, body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(rendreDoc(expandDocCharts(corps, values, lg), values, lg)), lg) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
     // Le PDF plat du document, rendu et vérifié tout de suite : c'est lui qui part, jamais le HTML.
     const pdf = await preparerPdf(id)
@@ -1895,9 +1897,10 @@ export default function App() {
     for (const t of aFaire) {
       if (deja.has(t.id)) continue
       const allVars = effectiveVars(t.body, t.variables)
-      const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal }, stageName, user?.name ?? '')
+      const { body: corps, lang: lg } = corpsModele(t, langDocDe(c.lang))
+      const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal, lang: lg }, stageName, user?.name ?? '')
       if (missingRequired(allVars, values).length) continue
-      const id = await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(t.body, values), values))) })
+      const id = await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${nomModele(t, lg)} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', lang: lg, body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(rendreDoc(expandDocCharts(corps, values, lg), values, lg)), lg) })
       // Son PDF tout de suite : l'e-mail d'étape le joint (un échec y est dit et bloque l'envoi).
       if (id != null) await preparerPdf(id)
     }

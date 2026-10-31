@@ -2098,9 +2098,10 @@
   le formulaire → « 🌐 Traductions » (`TraductionsModele contexte="questionnaire"`,
   sur le texte ENREGISTRÉ) — chaque question, aide et choix, NL et EN ;
   « Traduire les manquants » passe par `/translate/lot` (même contexte).
-- **Non traduits volontairement** : les documents générés (DIP, contrats —
-  des pièces juridiques ne se traduisent pas par IA) et Mr Pierre (dormant).
-  Le dossier d'implantation, lui, se traduit (voir « Dossier d'implantation »).
+- **Non traduits par l'IA à l'envoi** : les documents générés (DIP, contrats) ont
+  une version néerlandaise ÉCRITE dans les modèles (voir « Registre légal bilingue »),
+  jamais traduite à la volée ; Mr Pierre (dormant) non plus. Le dossier
+  d'implantation, lui, se traduit (voir « Dossier d'implantation »).
 
 ## Vivant ou dormant (écran Parcours)
 
@@ -2630,7 +2631,7 @@
   `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
   données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
   réactive dans Paramètres → Documents.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (18) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (19) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2935,6 +2936,60 @@
   « Contrat signé (DocuSign) ». Franchisés : « Déposer le DIP signé (DocuSign) ».
 - Une de ces deux pièces du DIP déposée = le DIP ne se régénère plus (voir « DIP
   remis = verrouillé »).
+
+## Registre légal bilingue : FR et NL selon la langue du candidat (31 oct. 2026)
+
+- Client : « tous les Registre légal documents doivent être bilingues, un en FR et un en
+  NL, selon la langue du candidat ». Deux volets :
+- **Les modèles** (DIP et ses 14 annexes, contrat de franchise, contrat d'associé,
+  convention de prêt, pacte d'actionnaires, avenant) : chaque modèle porte sa version
+  néerlandaise, `crm_doc_templates.body_nl` / `name_nl` (auto-migration
+  `ensure_doc_templates_v2`), même squelette HTML, mêmes `{{ variables }}`, mêmes blocs
+  `data-si` (valeurs de condition en FRANÇAIS : clés techniques). Valeurs par défaut NL :
+  `crm_doc_variables.default_value_nl` (`defaultValueNl`). Textes : `lib/dip_nl_2026_10.php`
+  (GÉNÉRÉ depuis `dip_2026_10.php`, contrôlé balise par balise et variable par variable),
+  posés par `crm_dip_maj` (lib v19, `dip_nl_poser` / `dip_nl_defauts`) là où la NL est vide
+  ou encore une version connue (`DIP_ANCIENS_NL`, `DIP_ANCIENS_NOMS_NL`) ; le français
+  n'est pas touché. **Traduction juridique produite par IA : À FAIRE RELIRE par un
+  juriste néerlandophone** avant la première remise (glossaire : Franchisegever ·
+  Franchisenemer · Kandidaat · Uithangbord (Enseigne) · Einddatum (Terme) · Kennisgeving
+  · instapvergoeding · Verkooppunt · Knowhow · bv ASIMA ; pied « Paraaf van de
+  partijen: »). Aucun tiret long dans le texte NL.
+  · **Générer** (`GenererDossier`) : la langue de la fiche choisit la version (nl → NL ;
+  fr et en → FR), bascule FR | NL dans l'en-tête. Règles (`docmerge.ts`) : `corpsModele`
+  (corps et langue RÉELLE — FR si la NL manque), `nomModele`, `rendreDoc` (conditions
+  évaluées sur les valeurs brutes, texte fusionné avec `valeursAffichees` : civilité →
+  Mevrouw / De heer, mode de remise), `applyLayout(…, lang)` (`<html lang="nl">`, en-tête
+  et pied de la charte), `todayLang` (date du jour en NL), TF Buddy et budget (annexe 11)
+  aux en-têtes NL (dictionnaire `T`, relu), postes du budget lus dans le cache des
+  traductions (`poserTraductionsBudget`) ; territoire (`texteTerritoire(…, 'nl')`), carte
+  (`carteZoneHtml` `lang`), page de présentation (`presentationHtml(…, lang)`),
+  co-candidat (`paraphe2` : « De tweede Kandidaat »), mois NL lus par `dateFr` (délai de
+  31 jours). Le document part avec `crm_documents.lang` et son nom NL (« DIP —
+  Precontractueel informatiedocument — … », « Addendum nr. N — … ») ; son PDF est rendu
+  depuis le HTML NL. Avertissements en ambre : documents sans version NL, valeurs restées
+  en français (« réseau · FR », cliquables vers les Conditions du contrat).
+  · **Conditions du contrat** : bascule FR | NL ; la valeur NL d'une condition vit sous la
+  clé `<clé>.nl` (`crm_doc_termes`, réseau ET lieu) ; à la génération NL : lieu NL > lieu
+  FR (dit) > réseau NL > réseau FR (dit) > défaut NL > défaut FR (dit).
+  · Génération à l'étape (`genStageDoc`, `autoGenStageDocs`) et Documents → Générer : la
+  même règle (langue de la fiche). Paramètres → Documents : onglet FR | NL de l'éditeur
+  (« Partir du texte français », ⚠ variables différentes), « Nom en néerlandais », défaut
+  NL par variable, aperçu FR | NL ; la liste dit « FR + NL ». Registre légal → DIP et
+  contrat : « 🖨 NL » (ou « ⚠ pas de NL ») et aperçu FR | NL.
+- **Les documents de la marque** (`crm_legal_docs`, `legal_schema_v` = 4) : un fichier FR
+  et, s'il existe, un fichier NL (`nom_nl`, `fichier_nl_nom`, `mime_nl`, `taille_nl`,
+  `data_nl`) — colonne FIXE « Version NL » de 96 px (✓ NL ouvrable · ⬆ nouvelle version
+  · ✕ retirer, ou « ⬆ NL »), « Nom en néerlandais » dans la fiche du document.
+  `POST|GET|DELETE /legal/docs/{id}/fichier?lang=nl`. « Joindre » (annexe du DIP / du
+  contrat) pose DEUX pièces sur le modèle : `crm_template_files.lang` 'fr' et 'nl'
+  (`template_file_nl_id`, `contrat_tf_nl_id`, `legal_poser_piece`, « Bijlage N : … ») ;
+  sans NL, une seule pièce, toutes langues. Les envois (`template_annex_files($tpl, '',
+  $lang)` dans `stage_document_attachments` et `single_document_attachment`) suivent
+  `tr_annexes_langue` : la pièce de SA langue, la française à défaut (`repli`, dit dans
+  l'aperçu). Une pièce de modèle peut aussi être réservée à une langue à la main
+  (`PUT /template-files/{id}` `{lang}`). L'e-mail d'étape ne joint qu'une version par
+  modèle (la dernière générée, FR ou NL).
 
 ## TF Buddy — référentiel de formation (annexe 9 du DIP)
 
