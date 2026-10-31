@@ -1921,7 +1921,7 @@ export default function App() {
     const sigIdx = s.stages.findIndex((x) => /\bsignature\b/.test(x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
     if (sigIdx >= 0 && csidx === sigIdx) {
       void creerCountdown(c.name).then((r) => {
-        if (r.d && !r.d.deja) showFlash(true, `Countdown d'ouverture créé pour ${c.name} — Développement → Countdown, posez la date d'ouverture.`)
+        if (r.d && !r.d.deja) showFlash(true, `Countdown d'ouverture créé pour ${c.name} — Suivi Candidat Franchisé → Countdown, posez la date d'ouverture.`)
         else if (!r.d) showFlash(false, `Countdown non créé : ${r.erreur}`)
       })
     }
@@ -2857,9 +2857,6 @@ export default function App() {
       { k: 'biens', label: 'Biens proposés', actif: s.view === 'biens', onClick: () => aller('biens'),
         titre: 'Tous les locaux proposés par les agences, par statut : proposé, à étudier, visité, retenu',
         icone: <><path d="M3 10.5 12 4l9 6.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></> },
-      { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
-        titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
-        icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
       // Emplacements et Implantations rejoignent Développement (client, oct. 2026) :
       // agence → bien → étude → emplacement → implantation.
       { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
@@ -2876,6 +2873,14 @@ export default function App() {
       { k: 'marque', label: 'Registre légal', actif: s.view === 'marque', onClick: () => aller('marque'), badge: legalRenouveler,
         titre: 'Certificats de marque, société, bilans, assurances, RGPD — avec leur expiration',
         icone: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></> },
+    ] },
+    /* Suivi Candidat Franchisé (client, oct. 2026 : « Countdown doit être dans un
+       nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
+       rebours de chaque ouverture et l'app du franchisé. */
+    { k: 'suivi', titre: 'Suivi Candidat Franchisé', entrees: [
+      { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
+        titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
+        icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
     ] },
   ]
   const navBas: EntreeNav[] = [

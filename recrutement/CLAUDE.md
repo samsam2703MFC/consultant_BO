@@ -594,8 +594,9 @@
   Recrutement restent les mêmes ».
 - **Rail** (`NavLaterale`, prop `groupes`, `Navigation.tsx`) : RECRUTEMENT (les
   écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences,
-  Biens proposés, Countdown, Emplacements, Implantations) · LÉGAL (Contrats, Registre
-  légal — voir « Légal ») ;
+  Biens proposés, Emplacements, Implantations) · LÉGAL (Contrats, Registre
+  légal — voir « Légal ») · SUIVI CANDIDAT FRANCHISÉ (Countdown ; client, 31 oct.
+  2026 : « Countdown doit être dans un nouveau menu (Suivi Candidat Franchisé) ») ;
   chaque titre replie son groupe (choix du poste, `localStorage`
   `atelierby.crm.navReplies`), un groupe replié garde la somme de ses pastilles,
   celui de l'écran affiché reste ouvert ; tablette : titres en séparateurs sur
@@ -785,6 +786,13 @@
   (`dip`, `dip-annexe-7` : mise à jour, étapes, nombre de variables, d'annexes,
   de générés ; « 👁 Aperçu » = le texte avec les valeurs du réseau et les
   défauts posés, conditions appliquées, données du candidat SURLIGNÉES ;
+  **« 🖨 Imprimer en PDF »** (client, 31 oct. 2026 : « un bouton imprimer en PDF,
+  que je puisse valider les sauts de page ») — sur chaque carte et dans l'aperçu :
+  la mise en page des documents (`applyLayout` : marges, n° de page, paraphe),
+  `rendreModele` (le texte de l'aperçu) ; sur la carte du DIP « PDF du DIP + N
+  annexes » = le dossier entier tel qu'il se génère (annexe 7 = « Projet de
+  contrat », `dans_dossier=oui`), TF Buddy et budget lus d'avance ; les autres
+  modèles seuls (le contrat = celui de l'étape Signature) ;
   « ✎ Modifier le texte » → Paramètres → Documents ; « Conditions du
   contrat → ») ; annexes du DIP (contenu : texte · 📎 N pièces · ⚠ fichier à
   déposer · étude de marché ; document du registre qui l'alimente) ; annexes
@@ -808,8 +816,8 @@
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Countdown · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; en bas : Paramètres, Aide, puis le
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Countdown** ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -3124,7 +3132,7 @@
   demandes, obtenus dans le délai du bail, copies). NL / EN fournis (« ia », à
   relire). Un point ajouté à un countdown déjà passé ne déclenche pas l'e-mail
   « en retard » (ligne `notifs` posée d'avance) ; bilan `cdn_bail_2026_10_bilan`.
-- **CRM** : Développement → **Countdown** (`VueCountdown.tsx`, vue `countdown`,
+- **CRM** : Suivi Candidat Franchisé → **Countdown** (`VueCountdown.tsx`, vue `countdown`,
   `#/countdown/<id>`, `#/countdown/modele`, barre de commande « Countdown »,
   pastille = points en retard de tous les dossiers). Liste des projets (J-n,
   avancement), « Signés sans countdown » (« ＋ Créer ») et le **Modèle par

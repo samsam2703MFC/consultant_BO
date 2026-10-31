@@ -18,6 +18,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listDocuments, lireDocTermes, type DocItem, type DocTemplate, type DocTermes, type LegalDoc } from './api'
 import { GROUPES } from './ConditionsContrat'
+import { printAsPdf } from './Documents'
+import { useBudget, useTfbuddy } from './tfbuddy'
 import { applyLayout, appliquerSi, expandDocCharts, mergeDoc, sanitizeDocHtml, DOC_REGISTRY } from './docmerge'
 
 const MUT = '#86868B'
@@ -56,6 +58,9 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
   const [apercu, setApercu] = useState<DocTemplate | null>(null)
   const [tout, setTout] = useState(false)
   useEffect(() => { void lireDocTermes().then(setTermes); void listDocuments().then(setGeneres) }, [])
+  // Annexe 9 (TF Buddy) et 11 (budget) : lus d'avance, l'aperçu et le PDF les développent.
+  useTfbuddy(true)
+  useBudget(true)
 
   const dip = templates.find((t) => t.code === 'dip') ?? null
   const contrat = templates.find((t) => t.code === 'dip-annexe-7') ?? null
@@ -84,6 +89,18 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
   const idsModeles = new Set([dip?.id, contrat?.id, associe?.id, avenant?.id].filter((x): x is number => x != null))
   const historique = (generes ?? []).filter((d) => d.templateId != null && idsModeles.has(d.templateId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const annexesContrat = docsRegistre.filter((x) => x.contratAnnexe).sort((a, b) => (a.contratAnnexe ?? 0) - (b.contratAnnexe ?? 0))
+
+  /* Imprimer en PDF (client, oct. 2026 : « un bouton imprimer en PDF, que je puisse
+     valider les sauts de page ») : la mise en page des documents (marges, n° de page,
+     paraphe sur chaque feuille), les valeurs du réseau et les défauts ; les données du
+     candidat restent surlignées. Le DIP part avec toutes ses annexes, comme le dossier
+     généré (annexe 7 = « Projet de contrat ») ; les autres modèles seuls. */
+  const imprimer = (t: DocTemplate) => {
+    const docs = dip && t.id === dip.id ? [dip, ...annexes] : [t]
+    const saut = '<div style="break-before:page;page-break-before:always"></div>'
+    printAsPdf(docs.length > 1 ? `${t.name} et ses ${docs.length - 1} annexes` : t.name,
+      applyLayout(layout, docs.map((d) => rendreModele(d, variables, reseau, docs.length > 1)).join(saut)))
+  }
 
   if (!dip && !contrat) return <div style={{ fontSize: 13, color: '#9B2C2C' }}>⚠ Les modèles du DIP et du contrat de franchise sont introuvables — Paramètres → Documents & mise en page.</div>
 
@@ -114,6 +131,11 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
         <button type="button" style={bouton} onClick={() => setApercu(t)} title="Le texte avec les valeurs du réseau ; les données du candidat restent surlignées">👁 Aperçu</button>
+        <button type="button" style={bouton} onClick={() => imprimer(t)}
+          title={(dip && t.id === dip.id ? `Le DIP et ses ${annexes.length} annexes en un PDF, tel qu’il s’imprime` : 'Le document tel qu’il s’imprime')
+            + ' : sauts de page, n° de page, paraphe ; valeurs du réseau, données du candidat surlignées'}>
+          🖨 {dip && t.id === dip.id ? `PDF du DIP + ${annexes.length} annexes` : 'Imprimer en PDF'}
+        </button>
         <button type="button" style={bouton} onClick={onReglages}>✎ Modifier le texte</button>
         <button type="button" style={bouton} onClick={onConditions}>Conditions du contrat →</button>
       </div>
@@ -231,39 +253,46 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
         {!tout && historique.length > 30 && <div style={{ padding: '8px 14px', borderTop: `1px solid ${LIGNE}` }}><button type="button" style={bouton} onClick={() => setTout(true)}>Afficher les {historique.length}</button></div>}
       </div>
 
-      {apercu && <Apercu modele={apercu} variables={variables} reseau={reseau} layout={layout} onClose={() => setApercu(null)} />}
+      {apercu && <Apercu modele={apercu} variables={variables} reseau={reseau} layout={layout} onClose={() => setApercu(null)} onImprimer={() => printAsPdf(apercu.name, applyLayout(layout, rendreModele(apercu, variables, reseau, false)))} />}
     </div>
   )
 }
 
+/** Le texte d'un modèle : valeurs du réseau et défauts posés, paragraphes conditionnels
+ *  appliqués, données du candidat surlignées. `dansDossier` : imprimé avec le DIP (le
+ *  contrat s'ouvre alors sur « ANNEXE 7 : PROJET DE CONTRAT ») ; seul, le contrat est
+ *  celui de l'étape Signature (« CONTRAT DE FRANCHISE »). */
+function rendreModele(modele: DocTemplate, variables: { key: string; defaut: string }[], reseau: Record<string, string>, dansDossier: boolean): string {
+  const vals: Record<string, string> = {}
+  for (const v of variables) { const r = (reseau[v.key] ?? '').trim(); if (r) vals[v.key] = r; else if (v.defaut) vals[v.key] = v.defaut }
+  vals.dans_dossier = dansDossier ? 'oui' : ''
+  const corps = mergeDoc(appliquerSi(expandDocCharts(modele.body, vals), vals), vals)
+    .replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<mark style="background:#FDF0C8;padding:0 2px;border-radius:3px">{{ $1 }}</mark>')
+  return sanitizeDocHtml(corps)
+}
+
 /** L'aperçu d'un modèle : valeurs du réseau et défauts posés, données du candidat surlignées. */
-function Apercu({ modele, variables, reseau, layout, onClose }: {
+function Apercu({ modele, variables, reseau, layout, onClose, onImprimer }: {
   modele: DocTemplate
   variables: { key: string; defaut: string }[]
   reseau: Record<string, string>
   layout?: string
   onClose: () => void
+  onImprimer: () => void
 }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
-  const html = useMemo(() => {
-    const vals: Record<string, string> = {}
-    for (const v of variables) { const r = (reseau[v.key] ?? '').trim(); if (r) vals[v.key] = r; else if (v.defaut) vals[v.key] = v.defaut }
-    // le contrat seul (étape Signature) ; le DIP tel qu'il part
-    if (modele.code === 'dip-annexe-7') vals.dans_dossier = ''
-    // paragraphes conditionnels appliqués (contrat seul : « CONTRAT DE FRANCHISE », société en formation…)
-    const corps = mergeDoc(appliquerSi(expandDocCharts(modele.body, vals), vals), vals)
-      .replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<mark style="background:#FDF0C8;padding:0 2px;border-radius:3px">{{ $1 }}</mark>')
-    return applyLayout(layout, sanitizeDocHtml(corps))
-  }, [modele, variables, reseau, layout])
+  // le contrat seul (étape Signature) ; le DIP tel qu'il part
+  const html = useMemo(() => applyLayout(layout, rendreModele(modele, variables, reseau, false)), [modele, variables, reseau, layout])
   return (
     <div className="crm-plein-fond" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 250, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(920px, 100%)', height: 'min(92vh, 1100px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${LIGNE}` }}>
           <span style={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0 }} title="Valeurs du réseau et défauts posés ; les données du candidat restent surlignées">Aperçu — {modele.name}</span>
+          <button type="button" onClick={onImprimer} style={bouton} title="Tel qu’il s’imprime : sauts de page, n° de page, paraphe">🖨 Imprimer en PDF</button>
           <button type="button" onClick={onClose} aria-label="Fermer" style={{ ...bouton, width: 28, height: 28, padding: 0 }}>✕</button>
         </div>
         <iframe title={`Aperçu — ${modele.name}`} srcDoc={html} sandbox="" style={{ flex: 1, border: 'none', width: '100%' }} />
