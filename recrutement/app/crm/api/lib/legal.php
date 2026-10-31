@@ -358,11 +358,12 @@ function legal_suivi(): array
 {
     $docs = [];
     try {
-        // DIP, contrat, contrat d'associé : date du dernier généré ; avenants : leur nombre
-        // (un avenant régénéré garde son nom « Avenant n° N — … » : compté une fois).
+        // DIP, contrat, contrat d'associé, convention de prêt, pacte d'actionnaires : date du
+        // dernier généré ; avenants : leur nombre (un avenant régénéré garde son nom
+        // « Avenant n° N — … » : compté une fois).
         $q = db()->query("SELECT d.prospect, t.code, MAX(d.created_at) le, COUNT(DISTINCT d.name) n FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id
-                           WHERE t.code IN ('dip', 'dip-annexe-7', 'contrat-associe', 'avenant-contrat') AND d.prospect IS NOT NULL AND d.prospect <> '' GROUP BY d.prospect, t.code");
-        $cle = ['dip' => 'dip', 'dip-annexe-7' => 'contrat', 'contrat-associe' => 'associe', 'avenant-contrat' => 'avenantLe'];
+                           WHERE t.code IN ('dip', 'dip-annexe-7', 'contrat-associe', 'avenant-contrat', 'convention-pret', 'pacte-actionnaires') AND d.prospect IS NOT NULL AND d.prospect <> '' GROUP BY d.prospect, t.code");
+        $cle = ['dip' => 'dip', 'dip-annexe-7' => 'contrat', 'contrat-associe' => 'associe', 'avenant-contrat' => 'avenantLe', 'convention-pret' => 'pret', 'pacte-actionnaires' => 'pacte'];
         foreach ($q->fetchAll() as $r) {
             $p = (string) $r['prospect'];
             $docs[$p][$cle[(string) $r['code']]] = (string) $r['le'];
@@ -377,12 +378,19 @@ function legal_suivi(): array
         }
     } catch (Throwable $e) { /* pas de messages */ }
     // Date de remise du DIP retenue pour le candidat (assistant DIP → contrat, Générer) : les 31 jours en partent.
+    // « Prêt de la marque » (pacte_pret, posé à la remise du DIP dans l'assistant ou à la
+    // génération du pacte) : avec lui, la convention de prêt et le pacte d'actionnaires
+    // accompagnent le contrat.
     $remise = [];
+    $pret = [];
     try {
-        $q = db()->query("SELECT prospect, valeur FROM crm_doc_valeurs WHERE var_key = 'date_signature_dip' AND valeur NOT IN ('', '[-]')");
-        foreach ($q->fetchAll() as $r) $remise[(string) $r['prospect']] = (string) $r['valeur'];
+        $q = db()->query("SELECT prospect, var_key, valeur FROM crm_doc_valeurs WHERE var_key IN ('date_signature_dip', 'pacte_pret') AND valeur NOT IN ('', '[-]')");
+        foreach ($q->fetchAll() as $r) {
+            if ($r['var_key'] === 'pacte_pret') $pret[(string) $r['prospect']] = mb_strtolower(trim((string) $r['valeur'])) === 'oui';
+            else $remise[(string) $r['prospect']] = (string) $r['valeur'];
+        }
     } catch (Throwable $e) { /* table absente */ }
-    return ['docs' => (object) $docs, 'docusign' => (object) $signatures, 'remise' => (object) $remise];
+    return ['docs' => (object) $docs, 'docusign' => (object) $signatures, 'remise' => (object) $remise, 'pretMarque' => (object) $pret];
 }
 
 function legal_route(string $method, string $path): ?array

@@ -9,6 +9,12 @@
  * 31 jours de blocage · 4. le contrat de franchise et le contrat d'associé (grisés tant que
  * le délai court) · 5. les avenants. Rien ne se génère ici : chaque bouton ouvre LA
  * fenêtre Générer (GenererDossier, par App), avec ses variables, son aperçu et son PDF.
+ *
+ * « Prêt de la marque » (client, 31 oct. 2026 : « à la validation du DIP, s'il y a un prêt
+ * de la marque, un toggle qui ouvre alors le pacte et la convention de prêt ») : interrupteur
+ * à l'étape 2, retenu pour le candidat sous la clé `pacte_pret` (la condition du pacte
+ * d'actionnaires). Activé, l'étape 4 génère AUSSI la convention de prêt et le pacte
+ * d'actionnaires, avec le contrat.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { lireDocTermes, lireDocValeurs, retenirDocValeurs, type DocTemplate, type DocTermes, type LegalSuivi } from './api'
@@ -35,7 +41,7 @@ const deIso = (s?: string | null): Date | null => { const m = /^(\d{4})-(\d{2})-
 
 const ETAPES = ['Le DIP', 'Remise du DIP', `${DELAI_DIP_JOURS} jours`, 'Contrat', 'Avenants'] as const
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -44,6 +50,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   onAvenant: (nom: string) => void
   onOuvrir: (idx: number) => void
   onClose: () => void
+  /** Un réglage retenu pour le candidat a changé (prêt de la marque) : le suivi se relit. */
+  onMaj?: () => void
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial)
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial])
@@ -65,8 +73,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const auj = new Date(); auj.setHours(0, 0, 0, 0)
   const delaiPasse = !!fin && fin.getTime() <= auj.getTime()
   const aContrat = !!docs.contrat || (sigIdx >= 0 && i > sigIdx)
+  // Prêt de la marque : retenu pour le candidat (pacte_pret), lu aussi par le suivi.
+  const pret = (vals.pacte_pret ?? '').trim().toLowerCase() === 'oui'
+  const docsPret = !pret || (!!docs.pret && !!docs.pacte)
 
-  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && !!docs.associe, (docs.avenants ?? 0) > 0]
+  const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && !!docs.associe && docsPret, (docs.avenants ?? 0) > 0]
   const premierAFaire = Math.max(0, faits.findIndex((f) => !f))
   const [etape, setEtape] = useState<number | null>(null)
   const vue = etape ?? (c ? (faits.slice(0, 4).every(Boolean) ? 4 : premierAFaire) : 0)
@@ -98,6 +109,17 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   useEffect(() => { setDateSaisie(remise ? iso(remise) : '') }, [nom, vals.date_signature_dip])   // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [busyPret, setBusyPret] = useState(false)
+  const basculerPret = async () => {
+    if (!c || busyPret) return
+    const v = pret ? 'non' : 'oui'
+    setBusyPret(true); setMsg('')
+    const ok = await retenirDocValeurs(c.name, { pacte_pret: v })
+    setBusyPret(false)
+    if (ok) { setVals((x) => ({ ...x, pacte_pret: v })); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement du prêt de la marque')
+  }
+  const convention = templates.find((t) => t.code === 'convention-pret' && t.active !== false)
+  const pacte = templates.find((t) => t.code === 'pacte-actionnaires' && t.active !== false)
   const enregistrerRemise = async () => {
     const d = deIso(dateSaisie)
     if (!c || !d || busy) return
@@ -185,6 +207,18 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   : <div style={{ fontSize: 13, color: AMBRE }}>{remise ? `⚠ Pas encore envoyé — à faire au plus tard le ${court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}` : 'Pas encore envoyé'}</div>}
                 <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
               </div>
+              <div style={{ border: `1px solid ${pret ? ACCENT : LIGNE}`, borderRadius: 12, padding: '12px 14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span style={{ flex: '1 1 auto', fontSize: 12, color: MUT }} title="La marque prête au franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat (étape 4)">Prêt de la marque</span>
+                  <button type="button" role="switch" aria-checked={pret} aria-label="Prêt de la marque" onClick={() => void basculerPret()} disabled={busyPret}
+                    style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyPret ? 'default' : 'pointer', background: pret ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyPret ? .6 : 1 }}>
+                    <span style={{ position: 'absolute', top: 3, left: pret ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+                  </button>
+                </div>
+                <div style={{ fontSize: 14, fontWeight: 600, marginTop: 6, color: pret ? ACCENT : '#1D1D1F' }}>{pret ? 'Oui' : 'Non'}</div>
+                {pret && <div style={{ fontSize: 12.5, color: '#5A5A5F', marginTop: 4 }}>Convention de prêt · pacte d’actionnaires</div>}
+                {pret && (!convention || !pacte) && <div style={{ fontSize: 12, color: ACCENT, marginTop: 4 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</div>}
+              </div>
             </div>
           </div>
         )}
@@ -213,16 +247,34 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           </div>
         )}
 
-        {c && vue === 3 && (
-          <div>
-            {etat(aContrat && !!docs.associe, docs.contrat ? `Contrat généré le ${dateGen(docs.contrat)}${docs.associe ? ` · contrat d’associé le ${dateGen(docs.associe)}` : ' · contrat d’associé pas encore généré'}` : 'Le contrat n’est pas encore généré')}
-            {!delaiPasse && <div style={{ fontSize: 13, color: ACCENT, marginBottom: 12 }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>}
-            <button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
-              title={delaiPasse ? 'Le contrat de franchise et le contrat d’associé, avec les variables des parties (société, BCE, fiduciaire, apport…)' : 'Le délai de 31 jours n’est pas écoulé'}
-              onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig, avec: ['contrat-associe'] })}>
-              {docs.contrat ? 'Régénérer' : 'Générer'} le contrat et le contrat d’associé →</button>
-          </div>
-        )}
+        {c && vue === 3 && (() => {
+          const liste: [string, string | undefined][] = [['Contrat de franchise', docs.contrat], ['Contrat d’associé', docs.associe],
+            ...(pret ? [['Convention de prêt', docs.pret], ['Pacte d’actionnaires', docs.pacte]] as [string, string | undefined][] : [])]
+          const tous = aContrat && liste.every(([, d]) => !!d)
+          return (
+            <div>
+              {etat(tous, tous ? (pret ? 'Contrat, contrat d’associé, convention de prêt et pacte générés' : `Contrat généré le ${dateGen(docs.contrat)} · contrat d’associé le ${dateGen(docs.associe)}`) : docs.contrat ? 'Documents du contrat à compléter' : 'Le contrat n’est pas encore généré')}
+              <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden', marginBottom: 12 }}>
+                {liste.map(([nom, d], n) => (
+                  <div key={nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
+                    <span style={{ flex: '1 1 auto', minWidth: 0 }}>{nom}</span>
+                    <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: d ? 600 : 500, color: d ? VERT : AMBRE }}>{d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
+                  </div>
+                ))}
+              </div>
+              <div style={{ fontSize: 12.5, color: pret ? ACCENT : MUT, marginBottom: 12 }}>
+                Prêt de la marque : {pret ? 'oui' : 'non'} <button type="button" onClick={() => setEtape(1)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, textDecoration: 'underline' }}>changer</button>
+              </div>
+              {!delaiPasse && <div style={{ fontSize: 13, color: ACCENT, marginBottom: 12 }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>}
+              <button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
+                title={delaiPasse ? 'Avec les variables des parties (société, BCE, fiduciaire, apport…)' + (pret ? ', du prêt (prêteur, montant, objet) et du pacte (actions, parts)' : '') : 'Le délai de 31 jours n’est pas écoulé'}
+                onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig,
+                  avec: pret ? ['contrat-associe', 'convention-pret', 'pacte-actionnaires'] : ['contrat-associe'],
+                  ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>
+                {docs.contrat ? 'Régénérer' : 'Générer'} {pret ? 'le contrat, le contrat d’associé, la convention de prêt et le pacte' : 'le contrat et le contrat d’associé'} →</button>
+            </div>
+          )
+        })()}
 
         {c && vue === 4 && (
           <div>

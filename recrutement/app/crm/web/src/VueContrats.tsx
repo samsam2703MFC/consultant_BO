@@ -19,6 +19,10 @@
  * Un clic SÉLECTIONNE la ligne (« Fiche ↗ » l'ouvre) ; « ✍ Assistant DIP → contrat »
  * (AssistantContrat) et « ＋ Avenant » agissent sur elle. La génération passe par LA
  * fenêtre Générer (GenererDossier, ouverte par App via onGenerer).
+ *
+ * Colonne « Prêt » (client, 31 oct. 2026) : le prêt de la marque posé à la remise du DIP
+ * (assistant, étape 2) — « — » sans prêt ; avec, la convention de prêt et le pacte
+ * d'actionnaires à générer avec le contrat (« à générer », « 1/2 », « ✓ date »).
  */
 import { useEffect, useMemo, useState } from 'react'
 import { lireLegalSuivi, type DocTemplate, type LegalSuivi } from './api'
@@ -44,6 +48,7 @@ type Ligne = {
   c: Candidate; idx: number; i: number
   dipGenere: Date | null; dipRemis: Date | null; possibleDes: Date | null
   contratGenere: Date | null; associe: Date | null; avenants: number
+  pretMarque: boolean; convention: Date | null; pacte: Date | null
   docusign: { le: Date | null; doc: string } | null; signe: Date | null; estSigne: boolean
   groupe: 'attente' | 'possible' | 'signe' | 'arrete' | 'avant'
 }
@@ -65,7 +70,8 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   const [cherche, setCherche] = useState('')
   const [choisi, setChoisi] = useState<string | null>(null)
   const [assistant, setAssistant] = useState<string | null>(null)
-  useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev])
+  const [relire, setRelire] = useState(0)
+  useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
 
   const N = stages.length
   const dipIdx = useMemo(() => stages.findIndex((s) => /\bdip\b/.test(sansAccent(s.name))), [stages])
@@ -94,6 +100,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
       const groupe: Ligne['groupe'] = estSigne ? 'signe' : c.closed ? 'arrete' : !dipRemis ? 'avant'
         : possibleDes && possibleDes.getTime() <= aujourdhui.getTime() ? 'possible' : 'attente'
       out.push({ c, idx, i, dipGenere: jour(docs.dip), dipRemis, possibleDes, contratGenere: jour(docs.contrat), associe: jour(docs.associe), avenants: docs.avenants ?? 0,
+        pretMarque: !!suivi?.pretMarque?.[c.name], convention: jour(docs.pret), pacte: jour(docs.pacte),
         docusign: dernier ? { le: jour(dernier.le), doc: dernier.doc } : null, signe, estSigne, groupe })
     })
     return out.sort((a, b) => b.i - a.i || a.c.name.localeCompare(b.c.name, 'fr'))
@@ -150,7 +157,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           return (
             <div className="crm-ct-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
               <button type="button" onClick={() => setAssistant(choisi ?? '')} style={btn(true, true)}
-                title="Le DIP et ses variables générales, sa remise, les 31 jours de blocage, puis le contrat et le contrat d’associé">✍ Assistant DIP → contrat</button>
+                title="Le DIP et ses variables générales, sa remise (et le prêt de la marque), les 31 jours de blocage, puis le contrat, le contrat d’associé et, avec un prêt, la convention de prêt et le pacte d’actionnaires">✍ Assistant DIP → contrat</button>
               <button type="button" disabled={sansContrat} style={btn(!sansContrat, false)}
                 title={!l ? 'Choisissez d’abord une ligne' : sansContrat ? 'Pas encore de contrat pour ce candidat' : `Un avenant au contrat de ${l.c.name}`}
                 onClick={() => { if (l && !sansContrat) onGenerer(demandeAvenant(l)) }}>＋ Avenant</button>
@@ -167,6 +174,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
             <span style={COLL} title="Le délai réglé sur l’étape « Signature », sinon un mois après le DIP (art. X.27 CDE)">Signature possible</span>
             <span style={COL}>Contrat généré</span>
             <span style={COL} title="Contrat d’associé généré">Associé</span>
+            <span style={COL} title="Prêt de la marque (posé à la remise du DIP) : convention de prêt et pacte d’actionnaires">Prêt</span>
             <span style={COLA} title="Avenants au contrat générés">Avenants</span>
             <span style={COL} title="Dernier envoi pour signature électronique">DocuSign</span>
             <span style={COL}>Signé</span>
@@ -181,7 +189,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
       {assistant !== null && (
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
-          onOuvrir={onOuvrir} onClose={() => setAssistant(null)} />
+          onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)} />
       )}
     </div>
   )
@@ -205,6 +213,18 @@ function dansFiltre(l: Ligne, f: Filtre): boolean {
   if (f === 'tous') return true
   if (f === 'encours') return l.groupe === 'attente' || l.groupe === 'possible' || l.groupe === 'avant'
   return l.groupe === f
+}
+
+/** Prêt de la marque : « — » sans prêt ; avec, la convention de prêt et le pacte d'actionnaires. */
+function CelPret({ l }: { l: Ligne }) {
+  if (!l.pretMarque) return <span className="crm-ct-c" data-l="Prêt" style={{ ...COL, color: '#C7C7CC' }} title="Pas de prêt de la marque">—</span>
+  const faits = [l.convention, l.pacte].filter((d): d is Date => !!d)
+  const titre = `Prêt de la marque · convention de prêt ${l.convention ? `le ${court(l.convention)}` : 'à générer'} · pacte d’actionnaires ${l.pacte ? `le ${court(l.pacte)}` : 'à générer'}`
+  if (faits.length === 2) {
+    const d = faits[0].getTime() >= faits[1].getTime() ? faits[0] : faits[1]
+    return <span className="crm-ct-c" data-l="Prêt" style={{ ...COL, color: VERT, fontWeight: 600 }} title={titre}>✓ {court(d)}</span>
+  }
+  return <span className="crm-ct-c" data-l="Prêt" style={{ ...COL, color: '#A4520F', fontWeight: 600 }} title={titre}>{faits.length ? 'Prêt · 1/2' : 'Prêt · à faire'}</span>
 }
 
 function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }: { l: Ligne; N: number; phases: Phase[]; aujourdhui: Date; choisi: boolean; onChoisir: () => void; onOuvrir: () => void }) {
@@ -232,6 +252,7 @@ function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }:
       <span className="crm-ct-c" data-l="Signature possible" style={COLL}>{possible}</span>
       {date(l.contratGenere, 'Contrat généré')}
       {date(l.associe, 'Contrat d’associé')}
+      <CelPret l={l} />
       <span className="crm-ct-c" data-l="Avenants" style={{ ...COLA, color: l.avenants ? '#1D1D1F' : '#C7C7CC', fontWeight: l.avenants ? 600 : 400 }}>{l.avenants || '—'}</span>
       <span className="crm-ct-c" data-l="DocuSign" style={{ ...COL, color: l.docusign ? '#1D1D1F' : '#C7C7CC' }} title={l.docusign ? `« ${l.docusign.doc} » envoyé pour signature` : undefined}>{l.docusign ? `✍ ${court(l.docusign.le)}` : '—'}</span>
       <span className="crm-ct-c" data-l="Signé" style={{ ...COL, color: l.estSigne ? VERT : '#C7C7CC', fontWeight: l.estSigne ? 600 : 400 }}>{l.estSigne ? (l.signe ? `✓ ${court(l.signe)}` : '✓') : '—'}</span>
