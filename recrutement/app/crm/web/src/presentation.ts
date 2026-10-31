@@ -6,7 +6,9 @@
  *
  * Les photos vivent dans le Drive du projet (📁 Fichiers, dossier Photos), avec leur
  * « vue » (`crm_proj_vues`) posée depuis « Éditer l'emplacement ». À la génération,
- * `<section data-presentation="magasin">` du DIP reçoit les photos de l'emplacement
+ * `<section data-presentation="magasin">` — depuis la lib v18, celle de l'ANNEXE 0
+ * « Présentation du projet » (client, 31 oct. 2026 : « rajouter une annexe 0 :
+ * Présentation projet, avec les photos ») ; avant, une page du chapitre II du DIP — reçoit les photos de l'emplacement
  * du candidat, RÉDUITES dans le navigateur (1000 px, JPEG) et intégrées au document :
  * le PDF du serveur n'a rien à aller chercher, et le document reste léger (la limite
  * d'envoi de PHP est basse). Sans photo, la page est retirée. Mise en page en

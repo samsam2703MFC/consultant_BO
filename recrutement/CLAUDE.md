@@ -2630,7 +2630,7 @@
   `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
   données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
   réactive dans Paramètres → Documents.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (17) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (18) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2765,7 +2765,19 @@
   à la MÊME étape dans les dix minutes ; seule, l'annexe 7 est le contrat (avant,
   générer le DIP marquait « Contrat de franchise ✓ » dans l'assistant et le suivi).
 
-## Page « Présentation du point de vente proposé » du DIP (31 oct. 2026)
+## Annexe 0 « Présentation du projet » du DIP (31 oct. 2026)
+
+- Client : « dans Générer — DIP, rajouter une annexe 0 : Présentation projet, avec les
+  photos… ». Lib DIP **v18** : la page de présentation quitte le chapitre II du DIP et
+  devient le modèle **`dip-annexe-0`** « Présentation du projet » (`annexe_no` 0 — le DIP
+  se reconnaît désormais à son CODE dans `dip_annexe_creer` et `crm_dip_2026_10`, plus à
+  `n = 0`) : titre, une phrase d'introduction, puis `<section
+  data-presentation="magasin"></section>` que la génération remplit (ci-dessous) ; sans
+  rien à montrer, l'annexe garde son introduction. Le DIP la cite en tête de « IV - Liste
+  des annexes », l'annexe 13 dans ses cases à cocher. Générer : onglet « Annexe 0 », son
+  état dans la liste des annexes (📷 N photos · ⚠ sans photo · ⚠ sans emplacement).
+  Paramètres → Documents : le n° d'annexe accepte 0. Ce qui suit décrit le contenu (il
+  était une page du DIP, v17).
 
 - Client : « dans l'impression du DIP rajouter une page de présentation du magasin —
   photo de l'emplacement, photo intérieure, ou plusieurs — à récupérer dans la fiche

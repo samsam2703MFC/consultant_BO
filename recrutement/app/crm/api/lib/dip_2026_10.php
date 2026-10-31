@@ -305,7 +305,6 @@ return [
 <h2>CHAPITRE II - INFORMATIONS SUR LE PROJET D'ENTREPRISE DU CANDIDAT A LA FRANCHISE</h2>
 <p>Le présent DIP présente ci-dessous les informations contractuelles requises par la loi. Toutefois, le Contrat dans son intégralité est porté à la connaissance du Candidat qui a ainsi le loisir d’en acquérir une complète connaissance, d’appréhender la portée des obligations du Contrat, d'apprécier leurs contreparties, l’équilibre des obligations réciproques, pour les négocier avant de les accepter librement. A cette fin, le projet de Contrat est reproduit en <strong>Annexe 7</strong> au présent DIP.</p>
 <p>L’attention du Franchisé est encore plus particulièrement attirée sur les clauses ci-dessous, que le législateur a souhaité faire porter à sa connaissance plus spécifiquement, de par leur portée pour lui, qui a été estimée significative.</p>
-<section data-presentation="magasin" style="break-before:page;page-break-before:always;break-after:page;page-break-after:always"><h3>PRÉSENTATION DU POINT DE VENTE PROPOSÉ</h3><p>Les illustrations ci-dessous présentent l’emplacement proposé au Candidat ({{ zone }}) : visualisation extérieure, situation et visualisation intérieure. Elles sont communiquées à titre indicatif et ne constituent pas un engagement sur l’aménagement définitif du Point de Vente.</p></section>
 <h2>I - INFORMATIONS JURIDIQUES</h2>
 <h3>1) LES PRINCIPALES CLAUSES DU CONTRAT (article X.28, § 1er, 1°, du Code de droit économique belge)</h3>
 <h3>A – QUALIFICATION JURIDIQUE DU CONTRAT PROPOSÉ</h3>
@@ -693,6 +692,7 @@ return [
 <p>Sa délivrance ne constitue pas une offre de contracter qui l’engagerait ensuite à signer un contrat avec le Candidat. Sa remise ne présume ainsi nullement du consentement du Franchiseur au contrat, lequel ne saurait être considéré comme ayant été donné à ce jour, ce que reconnaît le Candidat.</p>
 <p>Le Franchiseur, se tient à la disposition du Franchisé, commerçant indépendant, si celui-ci l’estimait nécessaire, pour lui fournir les informations, dans le mois qui suit la date des présentes, et avant la signature du contrat, que le candidat demanderait pour éclairer et parfaire son consentement au Contrat proposé au Candidat.</p>
 <p class="dip-intro"><strong><u>IV - LISTE DES ANNEXES </u></strong></p>
+<p><strong>ANNEXE 0</strong> : PRÉSENTATION DU PROJET</p>
 <p><strong>ANNEXE 1</strong> : TERRITOIRE</p>
 <p><strong>ANNEXE 2</strong> : CERTIFICATS D’ENREGISTREMENT DE LA MARQUE</p>
 <p><strong>ANNEXE 3</strong> : ETAT GENERAL DU MARCHÉ ET PERSPECTIVES DE DÉVELOPPEMENT</p>
@@ -706,6 +706,22 @@ return [
 <p><strong>ANNEXE 11</strong> : BUDGET INDICATIF SUR CINQ ANS</p>
 <p><strong>ANNEXE 12</strong> : RECHERCHE DE SUBSIDES ET D’AIDES PUBLIQUES</p>
 <p><strong>ANNEXE 13</strong> : ACCUSÉ DE RÉCEPTION DU DIP</p>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
+        'code' => 'dip-annexe-0',
+        'n' => 0,
+        'nom' => 'DIP · Annexe 0 — Présentation du projet',
+        'desc' => 'Le projet proposé au Candidat, lu sur la fiche de l’emplacement à la génération : le point de vente en bref (statut, surface, CA cible à maturité, investissement, ouverture visée, zone de chalandise), les visualisations extérieure et intérieure, la situation et le plan d’implantation.',
+        'vars' => [['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => '']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>ANNEXE 0 : PRÉSENTATION DU PROJET</h1>
+<p>Les pages qui suivent présentent le projet proposé au Candidat ({{ zone }}) : le point de vente en bref, les visualisations extérieure et intérieure, sa situation et le plan d’implantation. Elles sont communiquées à titre indicatif et ne constituent pas un engagement sur l’aménagement définitif du Point de Vente.</p>
+<section data-presentation="magasin"></section>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -1995,6 +2011,7 @@ DIPHTML,
 <p>Je reconnais avoir été informé(e) que le contrat de franchise ne pourra être conclu qu’après l’expiration d’un délai de trente et un (31) jours à compter de cette remise (article X.27 du Code de droit économique), et que la présente remise n’engage ni le Franchiseur ni moi-même à conclure ce contrat.</p>
 <p class="dip-intro">Annexes reçues :</p>
 <table>
+<tr><td style="width:8mm">☐</td><td>Annexe 0</td><td>Présentation du projet</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 1</td><td>Territoire</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 2</td><td>Certificats d’enregistrement de la marque</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 3</td><td>État général du marché et perspectives de développement</td></tr>

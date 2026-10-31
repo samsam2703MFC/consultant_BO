@@ -474,9 +474,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (d.body.includes('data-presentation="magasin"')) {
       if (!cand) return { txt: '📷 photos du lieu', ton: 'neutre' }
       if (photosPres === null) return { txt: '📷 photos…', ton: 'neutre' }
-      if (photosPres.length) return { txt: `📷 ${photosPres.length} photo${photosPres.length > 1 ? 's' : ''}`, ton: 'ok', titre: 'Page « Présentation du point de vente proposé » : la fiche de l’emplacement en bref (CA cible, surface…) et ses photos (extérieur, situation, intérieur)' }
-      if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La page de présentation n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
-      return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : la page de présentation est retirée du DIP.' : 'Le candidat n’est rattaché à aucun emplacement : pas de page de présentation.' }
+      if (photosPres.length) return { txt: `📷 ${photosPres.length} photo${photosPres.length > 1 ? 's' : ''}`, ton: 'ok', titre: 'Annexe 0 « Présentation du projet » : la fiche de l’emplacement en bref (CA cible, surface…) et ses photos (extérieur, situation, intérieur, plan)' }
+      if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La présentation du projet n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
+      return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : l’annexe 0 n’aura que son introduction.' : 'Le candidat n’est rattaché à aucun emplacement : l’annexe 0 n’aura que son introduction.' }
     }
     if (d.jointEtude) {
       if (!cand) return { txt: '📎 étude du lieu', ton: 'neutre' }

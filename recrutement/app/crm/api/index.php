@@ -2595,9 +2595,12 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * les photos de l'emplacement (vues extérieure, situation, intérieure : presentation.ts),
  * retirée quand il n'y en a aucune.
  */
-const DIP_LIB_VERSION = 17;
+// v18 (31 oct. 2026) : la page « Présentation du point de vente » du chapitre II devient
+// l'ANNEXE 0 « Présentation du projet » (modèle dip-annexe-0, annexe_no 0) — le DIP la
+// cite dans sa liste des annexes, l'annexe 13 dans ses cases ; le DIP ne la porte plus.
+const DIP_LIB_VERSION = 18;
 const DIP_ANCIENS = [
-    'dip' => ['2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
+    'dip' => ['e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
@@ -2608,7 +2611,7 @@ const DIP_ANCIENS = [
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
-    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
@@ -2654,7 +2657,7 @@ function dip_lier_signature(int $tplId, bool $requis = true): void
 function dip_annexe_creer(array $m): string
 {
     if (!empty($m['seul'])) return dip_modele_seul_creer($m);
-    if ((int) $m['n'] === 0) return 'absent';
+    if ($m['code'] === 'dip') return 'absent';   // le DIP lui-même (l'annexe 0 porte aussi n = 0)
     $pdo = db();
     $st = $pdo->prepare('SELECT id, type_id FROM crm_doc_templates WHERE code = ? LIMIT 1');
     $st->execute(['dip']);
@@ -2787,7 +2790,7 @@ function crm_dip_2026_10(): void
                 'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
                 'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
             ]);
-            if ((int) $m['n'] === 0) { $parent = $id; }
+            if ($m['code'] === 'dip') { $parent = $id; }   // l'annexe 0 porte aussi n = 0 : le DIP se reconnaît à son code
             else {
                 $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
                     ->execute([$parent, (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);

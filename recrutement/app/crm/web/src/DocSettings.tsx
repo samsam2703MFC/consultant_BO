@@ -481,7 +481,7 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
         </div>
         {t.annexeDe && (
           <div style={{ width: 90 }}><label style={label}>N°</label>
-            <input type="number" min={1} max={99} style={input} value={t.annexeNo ?? 1} onChange={(e) => set({ annexeNo: Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1)) })} /></div>
+            <input type="number" min={0} max={99} style={input} value={t.annexeNo ?? 1} onChange={(e) => { const n = parseInt(e.target.value, 10); set({ annexeNo: Math.max(0, Math.min(99, Number.isNaN(n) ? 1 : n)) }) }} /></div>
         )}
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Sans fichier joint, la génération le signale">
           <input type="checkbox" checked={!!t.pieceExigee} onChange={(e) => set({ pieceExigee: e.target.checked })} /> Exige une pièce jointe
