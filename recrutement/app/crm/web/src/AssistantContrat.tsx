@@ -72,6 +72,28 @@ const PRET: { k: string; l: string; long?: boolean }[] = [
 ]
 const vide = (v?: string) => !v || /^\[.*\]$/.test(v.trim())
 
+/** Frise datée : f = fait, c = maintenant, a = à surveiller, s = seulement si une case est cochée, v = à venir. */
+type Ton = 'f' | 'c' | 'a' | 's' | 'v'
+type LigneFrise =
+  | { t: 'mois'; titre: string }
+  | { t: 'auj' }
+  | { t: 'etape'; n: number; date: Date | null; sous: string; ton: Ton }
+  | { t: 'doc'; n: number; date: Date | null; nom: string; ton: Ton; etat: string; icone: string }
+  | { t: 'barre' }
+  | { t: 'fin'; date: Date | null }
+const TONS: Record<Ton, { point: string; pointBord: string; carte: string; bord: string; texte: string; icone: string; fond: string; etat: string }> = {
+  f: { point: VERT, pointBord: VERT, carte: '#fff', bord: '#E5E5EA', texte: '#1D1D1F', icone: VERT, fond: '#E7F2EA', etat: VERT },
+  c: { point: ACCENT, pointBord: ACCENT, carte: '#fff', bord: 'rgba(141,29,44,.35)', texte: '#1D1D1F', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
+  a: { point: AMBRE, pointBord: AMBRE, carte: '#fff', bord: 'rgba(164,82,15,.35)', texte: '#1D1D1F', icone: AMBRE, fond: '#FBF1DE', etat: '#8A5A12' },
+  s: { point: '#fff', pointBord: ACCENT, carte: 'transparent', bord: 'rgba(141,29,44,.5)', texte: '#1D1D1F', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
+  v: { point: '#fff', pointBord: '#C7C7CC', carte: 'transparent', bord: '#E5E5EA', texte: SEC, icone: '#8E8E93', fond: '#F2F2F7', etat: SEC },
+}
+const I_DOC = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6'
+const I_PILE = 'M8 2h10a2 2 0 0 1 2 2v12M4 6h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z'
+const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
+const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
+const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
+
 export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
@@ -134,7 +156,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const vue = etape ?? (c ? (faits.every(Boolean) ? 5 : premierAFaire) : 0)
   // Au téléphone le rail est une ligne qui défile : l'étape affichée reste visible.
   const rail = useRef<HTMLOListElement>(null)
-  useEffect(() => { rail.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [vue, nom])
+  const friseRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    rail.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    friseRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [vue, nom])
 
   // Échap ferme l'assistant (la fenêtre Générer, au-dessus, garde le sien).
   useEffect(() => {
@@ -307,6 +333,169 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       </li>
     )
   }
+  /* ---------- Frise datée (client : « quel document arrive à quel moment », frise 4) ---------- */
+  const cur = faits.every(Boolean) ? 6 : premierAFaire
+  const frise = useMemo<LigneFrise[]>(() => {
+    if (!c) return []
+    const etapeTon = (n: number): Ton => faits[n] ? 'f' : n === cur ? 'c' : 'v'
+    // Un document resté à faire derrière l'étape en cours (prêt posé après coup…) se signale en ambre.
+    const docTon = (fait: boolean, n: number): [Ton, string] => fait ? ['f', '✓'] : n === cur ? ['c', 'à générer'] : n < cur ? ['a', 'à générer'] : ['v', 'à venir']
+    const L: LigneFrise[] = []
+    const etape = (n: number, date: Date | null, sous: string) => L.push({ t: 'etape', n, date, sous, ton: etapeTon(n) })
+    const doc = (n: number, date: Date | null, nom: string, ton: Ton, etat: string, icone = I_DOC) => L.push({ t: 'doc', n, date, nom, ton, etat, icone })
+    const docStd = (n: number, date: Date | null, nom: string, fait: boolean, icone = I_DOC, etatCourant?: string) => {
+      const [ton, etat] = docTon(fait, n)
+      doc(n, fait ? date : null, nom, ton, ton === 'c' && etatCourant ? etatCourant : etat, icone)
+    }
+    const dDip = deIso(docs.dip)
+    // 1. DIP et annexes
+    etape(0, dDip, docs.dip ? `généré le ${jm(dDip)}` : faits[0] ? 'avant le CRM' : 'à générer')
+    docStd(0, dDip, `DIP${nbAnnexes ? ` + ${nbAnnexes} annexes` : ''}`, faits[0], I_PILE)
+    // 2. Remise et DocuSign
+    etape(1, remise, remise ? `remis le ${jm(remise)}` : faits[1] ? 'avant le CRM' : 'date de remise à enregistrer')
+    docStd(1, remise, 'Accusé de réception signé', faits[1], I_PLUME, 'à enregistrer')
+    const dDs = dsDip.length ? deIso(dernier(dsDip).le) : null
+    if (dDs) doc(1, dDs, 'DIP envoyé par DocuSign', 'f', '✓', I_ENVOI)
+    else if (aContrat || estSigne) doc(1, null, 'DIP envoyé par DocuSign', 'f', '✓', I_ENVOI)
+    else if (remise) doc(1, null, 'DIP envoyé par DocuSign', 'a', `avant le ${jm(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}`, I_ENVOI)
+    else docStd(1, null, 'DIP envoyé par DocuSign', false, I_ENVOI, 'à envoyer')
+    // 3. Délai de 31 jours
+    etape(2, fin, fin && remise ? `du ${jm(remise)} au ${jm(fin)} · aucun document` : 'art. X.27 · aucun document')
+    if (remise && fin) L.push({ t: 'barre' })
+    // 4. Contrat (+ associé, + prêt)
+    const dCtr = deIso(docs.contrat)
+    const ctrFait = !!docs.contrat || estSigne
+    etape(3, dCtr, docs.contrat ? `généré le ${jm(dCtr)}` : cur === 3 ? 'à générer maintenant' : 'après les 31 jours')
+    docStd(3, dCtr, 'Contrat de franchise', ctrFait)
+    docStd(3, dCtr, 'Déclaration d’apport (annexe)', ctrFait)
+    if (associeOui) docStd(3, deIso(docs.associe), 'Contrat d’associé', !!docs.associe || estSigne)
+    else doc(3, null, 'Contrat d’associé', 's', 'si associé')
+    if (pret) { docStd(3, deIso(docs.pret), 'Convention de prêt', !!docs.pret); docStd(3, deIso(docs.pacte), 'Pacte d’actionnaires', !!docs.pacte) }
+    else { doc(3, null, 'Convention de prêt', 's', 'si prêt'); doc(3, null, 'Pacte d’actionnaires', 's', 'si prêt') }
+    // 5. Signature (+ avenants)
+    const dDsC = dsContrat.length ? deIso(dernier(dsContrat).le) : null
+    etape(4, signeLe, estSigne ? (signeLe ? `signé le ${jm(signeLe)}` : 'signé') : fin && !delaiPasse ? `au plus tôt le ${jm(fin)}` : 'à faire signer')
+    docStd(4, dDsC, 'Contrat envoyé par DocuSign', !!dDsC || estSigne, I_ENVOI, 'à envoyer')
+    docStd(4, signeLe, 'Contrat signé', estSigne, I_PLUME, 'à signer')
+    if (docs.avenants) doc(4, deIso(docs.avenantLe), `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''}`, 'f', '✓')
+    else doc(4, null, 'Avenants', 's', 'si besoin')
+    // 6. Countdown et PIN, puis les points datés qui comptent (bail, permis)
+    const dCree = deIso(cdn?.creeLe)
+    etape(5, dCree, !cdn ? 'créé à la signature' : cdn.ouverture ? `ouverture le ${jm(deIso(cdn.ouverture))}` : 'date d’ouverture à poser')
+    docStd(5, dCree, 'Countdown créé', !!cdn, I_DOC, 'à créer')
+    docStd(5, deIso(cdn?.accesEnvoye), 'Accès à l’app (e-mail, SMS)', !!cdn?.accesEnvoye, I_TEL, 'à envoyer')
+    const pts = proj?.points ?? []
+    for (const [re, nom, j] of [[/bail commercial/i, 'Bail commercial signé', 120], [/permis socio/i, 'Permis socio-économique', 90]] as [RegExp, string, number][]) {
+      const p = pts.find((x) => re.test(x.titre))
+      const d = deIso(p?.date)
+      const titre = `${nom} · J-${p?.jAvant ?? j}`
+      if (p?.statut === 'done') doc(5, d, titre, 'f', '✓', I_PLUME)
+      else if (d && d < auj) doc(5, d, titre, 'a', 'en retard', I_PLUME)
+      else doc(5, d, titre, 'v', 'à venir', I_PLUME)
+    }
+    const reste = pts.filter((x) => x.statut !== 'done' && x.type !== 'J').length - pts.filter((x) => /bail commercial|permis socio/i.test(x.titre) && x.statut !== 'done').length
+    if (proj && reste > 0) doc(5, null, `${reste} autres points du countdown`, 'v', 'à venir', I_PILE)
+    L.push({ t: 'fin', date: deIso(cdn?.ouverture) })
+
+    // Aujourd'hui : avant l'étape en cours (après l'ouverture si elle est passée).
+    const out: LigneFrise[] = []
+    const ouv = deIso(cdn?.ouverture)
+    let posee = false
+    const poser = () => { if (!posee) { out.push({ t: 'auj' }); posee = true } }
+    for (const l of L) {
+      if (!posee && l.t === 'etape' && l.n === cur) poser()
+      if (!posee && l.t === 'fin' && (!ouv || ouv >= auj)) poser()
+      out.push(l)
+    }
+    poser()
+    // Les mois : un séparateur quand le mois change d'une date à la suivante (un document
+    // régénéré plus tard garde sa vraie date : la frise le dit).
+    const avecMois: LigneFrise[] = []
+    let dernierMois = -1; let derniereAnnee = -1
+    for (const l of out) {
+      const d = l.t === 'auj' ? auj : l.t === 'etape' || l.t === 'doc' || l.t === 'fin' ? l.date : null
+      if (d) {
+        const k = d.getFullYear() * 12 + d.getMonth()
+        if (k !== dernierMois) {
+          const nomMois = d.toLocaleDateString('fr-BE', { month: 'long' })
+          avecMois.push({ t: 'mois', titre: (d.getFullYear() !== derniereAnnee ? `${nomMois} ${d.getFullYear()}` : nomMois).toUpperCase() })
+          dernierMois = k; derniereAnnee = d.getFullYear()
+        }
+      }
+      avecMois.push(l)
+    }
+    return avecMois
+  }, [c, docs, ds, remise, fin, delaiPasse, estSigne, signeLe, associeOui, pret, cdn, proj, cur, nbAnnexes])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Et ensuite : les trois prochains documents après l'étape en cours.
+  const ensuite = frise.filter((l): l is Extract<LigneFrise, { t: 'doc' }> => l.t === 'doc' && l.n > cur && l.ton !== 'f' && l.ton !== 's').slice(0, 3)
+  const ligneFrise = (l: LigneFrise, k: number, avant: boolean, montrerDate = true) => {
+    const trait = avant ? '#B9DCC2' : '#E5E5EA'
+    const date = !montrerDate ? '' : l.t === 'auj' ? jm(auj) : (l.t === 'etape' || l.t === 'doc' || l.t === 'fin') && l.date ? jm(l.date) : ''
+    const col = (contenu: React.ReactNode, axe: React.ReactNode, onClick?: () => void, actif = false) => {
+      const corps = (<>
+        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'right', fontSize: 11, paddingTop: l.t === 'etape' || l.t === 'fin' ? 10 : 7, color: l.t === 'auj' ? ACCENT : MUT, fontWeight: l.t === 'auj' ? 600 : 400, fontVariantNumeric: 'tabular-nums' }}>{date}</span>
+        <span style={{ width: 24, flex: '0 0 auto', position: 'relative', display: 'flex', justifyContent: 'center' }}>
+          <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 11, width: 2, background: l.t === 'fin' ? 'transparent' : trait }} />
+          {axe}
+        </span>
+        <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>{contenu}</span>
+      </>)
+      return onClick
+        ? <li key={k}><button type="button" onClick={onClick} aria-current={actif ? 'step' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 8, border: 'none', background: actif ? '#EDEDF2' : 'transparent', borderRadius: 8, padding: '0 6px 0 0', cursor: 'pointer', fontFamily: FONT, textAlign: 'left', color: '#1D1D1F' }}>{corps}</button></li>
+        : <li key={k} style={{ display: 'flex', alignItems: 'stretch', gap: 8, paddingRight: 6 }}>{corps}</li>
+    }
+    switch (l.t) {
+      case 'mois': return col(<span style={{ fontSize: 10.5, letterSpacing: '.1em', color: MUT, fontWeight: 600, padding: '10px 0 3px' }}>{l.titre}</span>, null)
+      case 'auj': return col(
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+          <span style={{ background: ACCENT, color: '#fff', borderRadius: 5, fontSize: 11, fontWeight: 600, padding: '2px 7px' }}>Aujourd’hui</span>
+          <span style={{ flex: 1, height: 2, background: 'rgba(141,29,44,.4)' }} />
+        </span>, null)
+      case 'etape': {
+        const s = l.ton === 'f' ? { bg: '#E7F2EA', fg: VERT, bord: '#E7F2EA' } : l.ton === 'c' ? { bg: ACCENT, fg: '#fff', bord: ACCENT } : { bg: '#fff', fg: SEC, bord: '#D1D1D6' }
+        return col(
+          <span style={{ padding: '7px 0 4px' }}>
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600 }}>{ETAPES[l.n]}</span>
+            <span style={{ display: 'block', fontSize: 11.5, color: l.ton === 'c' ? ACCENT : MUT }}>{l.sous}</span>
+          </span>,
+          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: '50%', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 600, background: s.bg, color: s.fg, border: `1.5px solid ${s.bord}` }}>{l.ton === 'f' ? '✓' : l.n + 1}</span>,
+          () => setEtape(l.n), vue === l.n)
+      }
+      case 'doc': {
+        const s = TONS[l.ton]
+        return col(
+          <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '3px 7px', margin: '2px 0', borderRadius: 7, fontSize: 12, background: s.carte, border: `1px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.bord}` }}>
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={s.icone} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d={l.icone} /></svg>
+            <span style={{ flex: '1 1 auto', minWidth: 0, color: s.texte, lineHeight: 1.3 }}>{l.nom}</span>
+            <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, fontSize: 10.5, fontWeight: 600, padding: '2px 0', background: s.fond, color: s.etat, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.etat}</span>
+          </span>,
+          <span aria-hidden="true" style={{ position: 'relative', marginTop: 10, width: 9, height: 9, borderRadius: '50%', boxSizing: 'border-box', background: s.point, border: `1.5px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.pointBord}` }} />,
+          () => setEtape(l.n))
+      }
+      case 'barre': {
+        const total = DELAI_DIP_JOURS
+        const ec = remise ? Math.max(0, Math.min(total, ecart(remise, auj))) : 0
+        return col(
+          <span style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 0 6px' }}>
+            <span style={{ height: 7, borderRadius: 4, background: '#F2F2F7', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${(ec / total) * 100}%`, background: delaiPasse ? VERT : AMBRE, opacity: .6 }} /></span>
+            <span style={{ fontSize: 11, color: delaiPasse ? VERT : AMBRE, fontWeight: 500 }}>{ec} / {total} jours · signature possible {delaiPasse ? 'depuis' : ''} le {jm(fin)}</span>
+          </span>, null)
+      }
+      default: {
+        const ouv = l.date
+        const j = ouv ? ecart(auj, ouv) : null
+        return col(
+          <span style={{ padding: '7px 0 4px' }}>
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: ACCENT }}>Ouverture{cdn ? ` de ${cdn.nom}` : ''}</span>
+            <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{ouv ? `${ouv.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${j !== null && j > 0 ? ` · J-${j}` : ''}` : 'date posée au countdown'}</span>
+          </span>,
+          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: 6, background: ouv ? ACCENT : '#F2F2F7', color: ouv ? '#fff' : SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4" /></svg>
+          </span>,
+          () => setEtape(5))
+      }
+    }
+  }
   const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 600, color: ok ? VERT : AMBRE }}>{ok ? '✓ ' : ''}{txt}</div>
   const tete = (n: number, titre: string, sous?: React.ReactNode) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -322,16 +511,28 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     </button>
   )
   const precedente = vue > 0 && <button type="button" onClick={() => setEtape(vue - 1)} style={btn(false)}>↩ Étape précédente</button>
-  const pied = (droite: React.ReactNode) => (
-    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: 'auto', paddingTop: 8 }}>
+  const pied = (droite: React.ReactNode) => (<>
+    {vue === cur && ensuite.length > 0 && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
+        <span style={surtitre}>Et ensuite</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+          {ensuite.map((x, k) => (
+            <button key={k} type="button" onClick={() => setEtape(x.n)} style={{ textAlign: 'left', border: 'none', background: '#F8F8FA', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: FONT, color: '#1D1D1F' }}>
+              <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{x.date ? `Le ${jm(x.date)}` : ETAPES[x.n]}</span>
+              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 500 }}>{x.nom}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    )}
+    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginTop: vue === cur && ensuite.length > 0 ? 0 : 'auto', paddingTop: 8 }}>
       {precedente}
       <span style={{ flex: 1 }} />
       {droite}
     </div>
-  )
+  </>)
 
   const f = c ? formuleDe(c.formule) : null
-  const nbAdaptees = Object.values(duLieu).filter((v) => (v ?? '').trim()).length
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
@@ -346,6 +547,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           {c?.zone && <span style={{ borderRadius: 5, background: '#F2F2F7', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
           {f && <span style={{ borderRadius: 5, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
           {estSigne && <span style={{ borderRadius: 5, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
+          {(() => { const o = deIso(cdn?.ouverture); const j = o ? ecart(auj, o) : null; return j !== null && j >= 0 ? <span style={{ borderRadius: 5, background: '#F9EEF0', color: ACCENT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={`Ouverture le ${court(o)}`}>Ouverture J-{j}</span> : null })()}
           <select value={nom} onChange={(e) => { setNom(e.target.value); setEtape(null); setMsg(''); setEtatSaisie('') }} aria-label="Candidat"
             style={{ ...input, appearance: 'auto', width: c ? 190 : 300, maxWidth: '100%' }}>
             <option value="">Choisir un candidat</option>
@@ -355,6 +557,31 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         </header>
 
         <div className="crm-af-corps" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0 }}>
+          <div ref={friseRef} className="crm-af-frise" style={{ width: 360, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+            {!c && <ol aria-label="Étapes du dossier" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>{ETAPES.map((_, n) => pas(n))}</ol>}
+            {c && (<>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '12px 14px 8px', borderBottom: `1px solid ${LIGNE}` }}>
+                <span style={{ ...surtitre, fontSize: 10.5, flex: 1 }} title="Chaque étape et ses documents, à leur date ; un clic affiche l’étape">Le dossier, date par date</span>
+                {([['f', 'fait'], ['c', 'maintenant'], ['s', 'si coché']] as [Ton, string][]).map(([k, l]) => (
+                  <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, color: SEC }}>
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', boxSizing: 'border-box', background: TONS[k].point, border: `1.5px ${k === 's' ? 'dashed' : 'solid'} ${TONS[k].pointBord}` }} />{l}</span>
+                ))}
+              </div>
+              <ol aria-label="Frise datée du dossier et de ses documents" style={{ listStyle: 'none', margin: 0, padding: '6px 8px 18px 4px', display: 'flex', flexDirection: 'column' }}>
+                {(() => {
+                  let avant = true; let precedente = ''
+                  return frise.map((l, k) => {
+                    if (l.t === 'auj') avant = false
+                    const d = l.t === 'auj' ? jm(auj) : (l.t === 'etape' || l.t === 'doc' || l.t === 'fin') && l.date ? jm(l.date) : ''
+                    const montrer = l.t !== 'doc' || d !== precedente
+                    if (d) precedente = d
+                    if (l.t === 'mois') precedente = ''
+                    return ligneFrise(l, k, avant, montrer)
+                  })
+                })()}
+              </ol>
+            </>)}
+          </div>
           <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
             {ETAPES.map((_, n) => pas(n))}
           </ol>
@@ -608,28 +835,6 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             })()}
           </section>
 
-          {c && (
-            <aside aria-label="Récapitulatif" className="crm-af-recap" style={{ width: 250, flex: '0 0 auto', boxSizing: 'border-box', borderLeft: `1px solid ${LIGNE}`, padding: '20px 18px', overflowY: 'auto', background: '#FBFBFD' }}>
-              <div style={{ ...surtitre, marginBottom: 12 }}>Récapitulatif</div>
-              <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 10, rowGap: 9, fontSize: 12.5 }}>
-                {([
-                  ['DIP n°', !vide(vals.dip_numero) ? vals.dip_numero : '—'],
-                  ['Remis le', remise ? court(remise) : '—'],
-                  ['DocuSign', dsDip.length ? `✓ le ${jm(deIso(dernier(dsDip).le))}` : remise ? '⚠ pas envoyé' : '—'],
-                  ['Signature', estSigne ? `✓ ${signeLe ? court(signeLe) : 'signé'}` : fin ? (delaiPasse ? `possible depuis le ${jm(fin)}` : `possible le ${jm(fin)}`) : '—'],
-                  ['Conditions', nbAdaptees ? `📍 lieu : ${nbAdaptees} adaptée${nbAdaptees > 1 ? 's' : ''}` : 'du réseau'],
-                  ['Associé', associeOui ? (valeur('associe') || 'à nommer') : 'non'],
-                  ['Prêt', pret ? 'oui' : 'non'],
-                  ['Ouverture', cdn?.ouverture ? court(deIso(cdn.ouverture)) : '—'],
-                ] as [string, string][]).map(([k, v]) => (
-                  <div key={k} style={{ display: 'contents' }}>
-                    <dt style={{ color: MUT }}>{k}</dt>
-                    <dd style={{ margin: 0, fontWeight: 500, color: v.startsWith('⚠') ? AMBRE : v.startsWith('✓') ? VERT : '#1D1D1F', minWidth: 0, overflowWrap: 'anywhere' }}>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </aside>
-          )}
         </div>
       </div>
     </div>

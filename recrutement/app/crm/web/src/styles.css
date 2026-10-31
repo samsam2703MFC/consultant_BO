@@ -776,14 +776,17 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ml-c[data-l]::before { content: attr(data-l) " "; color: #86868B; }
 }
 
-/* Assistant franchisé (AssistantContrat.tsx) : rail vertical · étape · récapitulatif.
-   Sous 1100 px le récapitulatif s'efface ; au téléphone le rail devient une ligne qui
-   défile au-dessus de l'étape, la fenêtre passe en plein écran et défile d'un bloc. */
-@media (max-width: 1100px) { .crm-af-recap { display: none !important; } }
+/* Assistant franchisé (AssistantContrat.tsx) : la frise datée (étapes et documents, mois
+   par mois) à gauche, l'étape à droite. Au téléphone la frise laisse la place au rail
+   compact des six étapes, une ligne qui défile au-dessus de l'étape ; la fenêtre passe en
+   plein écran et défile d'un bloc. */
+@media (min-width: 761px) { .crm-af-rail { display: none !important; } }
+@media (max-width: 1100px) and (min-width: 761px) { .crm-af-frise { width: 300px !important; } }
 @media (max-width: 760px) {
   .crm-af { padding: 0 !important; }
   .crm-af-tete { padding: calc(10px + env(safe-area-inset-top)) 14px 10px !important; }
   .crm-af-tete select { width: 100% !important; order: 9; }
+  .crm-af-frise { display: none !important; }
   .crm-af-corps { flex-direction: column !important; min-height: auto !important; }
   .crm-af-rail { width: 100% !important; flex-direction: row !important; overflow-x: auto !important; border-right: 0 !important; border-bottom: 1px solid rgba(60,60,67,.1); padding: 8px !important; }
   .crm-af-rail > li { flex: 0 0 auto; }

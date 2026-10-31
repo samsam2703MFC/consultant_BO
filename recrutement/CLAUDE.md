@@ -3336,11 +3336,37 @@
   SMS de l'accès dans la langue du franchisé, `cdn_textes`) et `accesEnvoye`.
 - **Assistant franchisé** (`AssistantContrat.tsx`, ouvert par Franchisés ET
   Légal → Contrats ; z-index 230, plein écran au téléphone) : en-tête (nom,
-  « Dossier franchisé · L'Atelier By … », 📍 lieu, formule, « ✓ Signé le … »,
-  liste des candidats), **rail vertical** des six étapes avec où il en est,
-  l'étape au milieu, **Récapitulatif** à droite (DIP n°, remise, DocuSign,
-  signature possible, conditions adaptées, associé, prêt, ouverture ; masqué
-  sous 1100 px) :
+  « Dossier franchisé · L'Atelier By … », lieu, formule, « ✓ Signé le … »,
+  « Ouverture J-n », liste des candidats), à gauche **la frise datée**, l'étape
+  à droite :
+  · **Frise datée** (client, 31 oct. 2026 : « dans l'assistant, rajouter dans la
+  frise quel document arrive à quel moment, c'est plus visuel » ; quatre
+  maquettes, « entre 1 et 3 » → **frise 4** retenue) : le dossier DATE PAR DATE,
+  comme un agenda — mois en séparateurs (quand le mois change d'une date à la
+  suivante), la date dans une colonne fixe de 40 px (pas répétée d'un document
+  au suivant), chaque étape en rond numéroté (✓ faite, bordeaux = en cours, gris
+  = à venir) et SES documents dessous, chacun avec son état en colonne fixe de
+  74 px : ✓ vert (fait, sa date) · bordeaux « à générer / à envoyer / à signer »
+  (étape en cours) · ambre (DocuSign du DIP « avant le … » trois jours, un
+  document resté à faire derrière l'étape en cours, un point du countdown en
+  retard) · pointillés « si prêt / si associé / si besoin » (le document ne vient
+  que si l'interrupteur est mis) · gris « à venir ». Documents : DIP + N annexes
+  · accusé de réception signé · DIP par DocuSign · (31 jours : barre « x / 31
+  jours · signature possible le … », l'étape datée de la fin du délai) · contrat,
+  déclaration d'apport, contrat d'associé, convention de prêt, pacte · contrat
+  par DocuSign, contrat signé, avenants · countdown créé, accès à l'app, « Bail
+  commercial signé · J-120 » et « Permis socio-économique · J-90 » (les points
+  du countdown, leur date et leur état), « N autres points du countdown », puis
+  **l'ouverture** (drapeau bordeaux, date en toutes lettres, J-n). Une ligne
+  **« Aujourd'hui »** coupe la frise avant l'étape en cours (trait vert au-dessus,
+  gris dessous). Un clic sur une étape ou un document affiche l'étape. **Tout est
+  déduit** (mêmes sources que l'assistant : suivi légal, valeurs retenues,
+  countdown et ses points) — rien ne se saisit dans la frise. Sous l'étape en
+  cours, **« Et ensuite »** : les trois prochains documents (date, sinon
+  l'étape). Au téléphone la frise laisse la place au rail compact des six étapes
+  (`.crm-af-rail`, ligne qui défile). Le récapitulatif de droite a été retiré :
+  la frise le porte.
+  Les six étapes :
   1. DIP et annexes · 2. Remise et DocuSign · 3. Délai de 31 jours — comme
   avant (voir « Légal ») ;
   4. **Contrat** : « La société du franchisé » En formation | Constituée
