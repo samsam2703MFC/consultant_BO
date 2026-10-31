@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -79,6 +79,9 @@ import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
+
+/** Adresse de la fiche de TEST du client (bouton temporaire « Effacer le candidat test », à retirer après le débogage). */
+const TEST_CANDIDAT_EMAIL = 'samver2703@gmail.com'
 
 const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
@@ -2407,6 +2410,27 @@ export default function App() {
     onEffacer: user?.role === 'admin' ? (nom: string, email: string) => setEffacer({ nom, email: email.trim().toLowerCase() }) : undefined,
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
+  // TEMPORAIRE (client, 31 oct. 2026 : « rajouter un bouton effacer candidat test Sam, on
+  // l'effacera après le débogage ») : l'effacement RGPD de LA fiche de test en un clic,
+  // administrateur seulement — Candidats franchisés → « 🧪 Effacer le candidat test ».
+  // La même règle que « Effacer ce candidat (RGPD) » (candidat_effacement, par l'adresse).
+  const effacerCandidatTest = async () => {
+    const email = TEST_CANDIDAT_EMAIL
+    const sim = await simulerEffacement(email, '')
+    if (!sim.ok) { showFlash(false, sim.blocages[0] || sim.message || `Aucune fiche pour ${email}.`); return }
+    const n = Object.values(sim.efface).reduce((a, b) => a + b, 0)
+    const nb = sim.candidat?.fiches ?? 1
+    if (!window.confirm(`Effacer le candidat de test (${email}) : ${nb} fiche${nb > 1 ? 's' : ''}, ${n} élément${n > 1 ? 's' : ''} (fil, documents, countdown, rendez-vous…) ?\n\nRien n'est envoyé au candidat.`)) return
+    const r = await effacerCandidat(email, '')
+    if (!r.ok || !r.applique) { showFlash(false, r.message || "L'effacement a échoué ; rien n'a été modifié."); return }
+    const nom = sim.candidat?.nom ?? ''
+    fermerParcours(); setAssistantDe(null)
+    set((st) => ({ candidates: st.candidates.filter((c) => (c.email || '').trim().toLowerCase() !== email), openCand: null }))
+    if (nom) setReminders((rs) => rs.filter((x) => x.candidate !== nom))
+    setContratsRev((v) => v + 1)
+    const homonyme = r.manuel.some((m) => /aussi le nom d'une autre fiche/.test(m))
+    showFlash(true, `Candidat de test effacé (${n} élément${n > 1 ? 's' : ''}).${homonyme ? ' ⚠ Un homonyme sans cette adresse reste.' : ''}`)
+  }
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
   const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || 'docs') as OngletRegistre)
@@ -3571,7 +3595,8 @@ export default function App() {
           {s.view === 'franchises' && (
             <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev} {...assistantPour('franchises')}
               onOuvrir={ouvrirParcours} onArreter={(i) => { ouvrirParcours(i); ouvrirArret('stop') }} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
-              lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label} />
+              lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label}
+              onEffacerTest={user?.role === 'admin' ? effacerCandidatTest : undefined} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
             templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}

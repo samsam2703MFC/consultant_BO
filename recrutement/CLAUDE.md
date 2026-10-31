@@ -3258,6 +3258,13 @@
   recrée pas ; une demande directe de la page franchise, si). Le script charge
   `index.php` en bibliothèque : garde `PHP_SAPI === 'cli' && CRM_CLI_LIB=1`
   juste avant le routeur (`return`). `simulation` n'écrit rien.
+- **Bouton TEMPORAIRE « 🧪 Effacer le candidat test »** (client, 31 oct. 2026 :
+  « rajouter un bouton effacer candidat test Sam, on l'effacera après le
+  débogage ») : Candidats franchisés, en-tête, administrateur seulement
+  (`onEffacerTest`, `effacerCandidatTest` dans App, adresse `TEST_CANDIDAT_EMAIL`)
+  — simulation, `window.confirm` avec les nombres, puis `effacerCandidat`
+  (la même règle), la fiche et l'assistant se ferment, l'état est filtré. **À
+  retirer une fois le débogage fini** (le bouton, la constante, la prop).
 
 ## Remettre le dossier au DIP (31 oct. 2026)
 
