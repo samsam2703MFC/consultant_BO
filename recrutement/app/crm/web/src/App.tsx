@@ -28,7 +28,7 @@ import { lireRoute, ecrireRoute, PAGES, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
-import { chargerTfbuddy } from './tfbuddy'
+import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
@@ -542,7 +542,9 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
   // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
-  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean } | null>(null)
+  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean } | null>(null)
+  // Légal → Contrats : relit son suivi après chaque génération lancée depuis lui (assistant, avenant).
+  const [contratsRev, setContratsRev] = useState(0)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (routeSection('parametres') || 'etapes') as SettingsTab)
@@ -1871,6 +1873,7 @@ export default function App() {
     if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')}.`); return }
     setGenBusy(true)
     if (tpl.body.includes('data-tfbuddy')) await chargerTfbuddy()
+    if (tpl.body.includes('data-budget')) await chargerBudget()
     const name = `${tpl.name} — ${c.name}`
     const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(tpl.body, values), values))) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
@@ -1895,6 +1898,7 @@ export default function App() {
       .filter((d) => d.stageLabel === stageName && d.templateId != null)
       .map((d) => d.templateId as number))
     if (aFaire.some((t) => t.body.includes('data-tfbuddy'))) await chargerTfbuddy()
+    if (aFaire.some((t) => t.body.includes('data-budget'))) await chargerBudget()
     for (const t of aFaire) {
       if (deja.has(t.id)) continue
       const allVars = effectiveVars(t.body, t.variables)
@@ -3471,7 +3475,14 @@ export default function App() {
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
             <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
-              onglet={contratsOnglet} onOnglet={setContratsOnglet} />
+              onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev}
+              onGenerer={(d) => {
+                const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
+                const t = parCode(d.code)
+                if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents & mise en page).`); return }
+                const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
+                setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja })
+              }} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
             templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
@@ -4494,16 +4505,19 @@ export default function App() {
         return (
           <GenererDossier modele={t} tous={templates} candidats={[]} fixe={c} etapes={s.stages.map((st) => st.name)} etape={genDossier.etape}
             user={user?.name ?? ''} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
-            signer={genDossier.signer}
+            signer={genDossier.signer} avec={(genDossier.avec ?? []).map((id) => templates.find((x) => x.id === id)).filter((x): x is DocTemplate => !!x)}
+            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja}
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
             etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), ok: !!o.marketFull } : null }}
             onClose={() => setGenDossier(null)}
             onDone={async (ids) => {
               const signer = genDossier.signer
               setGenDossier(null)
+              setContratsRev((r) => r + 1)
               marquerActivite(c.name)
               const n = ids.length
-              if (!signer) { showFlash(true, `« ${t.name} »${n > 1 ? ` et ${n - 1} annexe${n > 2 ? 's' : ''}` : ''} générés pour ${c.name} (onglet Documents).`); return }
+              const quoi = genDossier.avec?.length ? 'document' : 'annexe'
+              if (!signer) { showFlash(true, `« ${t.name} »${n > 1 ? ` et ${n - 1} ${quoi}${n > 2 ? 's' : ''}` : ''} généré${n > 1 ? 's' : ''} pour ${c.name} (onglet Documents).`); return }
               if (!c.email) { showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
               const r = await sendToDocuSign({ documentId: ids[0], signerEmail: c.email, signerName: c.name, prospect: c.name, subject: fixe('sign.objet', c.lang, { doc: `${t.name} — ${c.name}` }) })
               showFlash(r.ok, r.ok ? `« ${t.name} » généré et envoyé à signer à ${c.name}.` : `Document généré. Envoi DocuSign échoué : ${r.error || ''}.`)

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, type DocItem, type DocTemplate, type DocTermes, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
-import { useTfbuddy } from './tfbuddy'
+import { useBudget, useTfbuddy } from './tfbuddy'
 import { texteTerritoire } from './contoursCp'
-import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, sanitizeDocHtml, type DocVar } from './docmerge'
+import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, nombreFr, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 
 /**
@@ -29,7 +29,8 @@ type VarDossier = DocVar & { docs: string[] }
 
 /** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
 export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
-  t.id === principal.id ? (principal.code === 'dip' ? 'DIP' : 'Document') : `Annexe ${t.annexeNo ?? '?'}`
+  t.id === principal.id ? (principal.code === 'dip' ? 'DIP' : principal.code === 'dip-annexe-7' ? 'Contrat' : 'Document')
+    : t.annexeDe ? `Annexe ${t.annexeNo ?? '?'}` : t.code === 'contrat-associe' ? 'Contrat d’associé' : t.name
 
 /** Une date écrite à la française (« 1er décembre 2025 », « 26 déc. 2025 »,
  *  « 26/12/2025 ») ; null si on ne la lit pas (« [-] »). */
@@ -44,11 +45,11 @@ export function dateFr(s?: string): Date | null {
   if (m) { const mot = m[2]; const i = MOIS.findIndex((p) => mot.startsWith(p)); if (i >= 0) return new Date(+m[3], i, +m[1]) }
   return null
 }
-/** Un mois plus tard : le même jour du mois suivant (le dernier, s'il n'existe pas). */
-const plusUnMois = (d: Date) => {
-  const fin = new Date(d.getFullYear(), d.getMonth() + 2, 0).getDate()
-  return new Date(d.getFullYear(), d.getMonth() + 1, Math.min(d.getDate(), fin))
-}
+/** Délai entre la remise du DIP et la signature du contrat : 31 jours (client, oct. 2026 :
+ *  « on a la période de 31 jours de blocage ») — jamais moins qu'un mois de calendrier
+ *  (art. X.27 CDE). Partagé par l'assistant DIP → contrat et Légal → Contrats. */
+export const DELAI_DIP_JOURS = 31
+export const finDelaiDip = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + DELAI_DIP_JOURS)
 const jour = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Une annexe qui sert AUSSI seule — le contrat de franchise : annexe 7 du DIP et contrat
@@ -68,7 +69,7 @@ export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
   tous.filter((x) => x.annexeDe === t.id && x.active !== false)
     .sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99) || a.name.localeCompare(b.name))
 
-export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, zIndex = 250, onClose, onDone }: {
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
   tous: DocTemplate[]
@@ -83,12 +84,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   etudeDe?: (c: ProspectLite) => { lieu: string; ok: boolean } | null
   /** « Générer et envoyer à signer » (fiche) : le libellé du bouton le dit. */
   signer?: boolean
+  /** Documents générés en même temps (assistant : le contrat ET le contrat d'associé). */
+  avec?: DocTemplate[]
+  /** Valeurs posées d'office, avant celles retenues pour le candidat (n° d'un avenant). */
+  initiales?: Record<string, string>
+  /** Pas d'avertissement « déjà généré » (un avenant de plus n'en remplace aucun). */
+  sansDeja?: boolean
   zIndex?: number
   onClose: () => void
   onDone: (ids: number[], prospect: string) => void
 }) {
   const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
-  const docs = useMemo(() => [modele, ...annexes], [modele, annexes])
+  const docs = useMemo(() => [modele, ...annexes, ...(avec ?? []).filter((t) => t.id !== modele.id)], [modele, annexes, avec])
   const [candIdx, setCandIdx] = useState<number>(fixe ? -2 : (candidats.length ? 0 : -1))
   const cand: ProspectLite | null = fixe ?? (candIdx >= 0 ? candidats[candIdx] : null)
   const [prospect, setProspect] = useState(cand?.name ?? '')
@@ -117,13 +124,28 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
   const [tableCp, setTableCp] = useState<TableCp | null>(null)
   useEffect(() => { void listZones().then(setZones); void chargerCp().then(setTableCp) }, [])
-  const deLaZone: Record<string, string> = (() => {
+  /** D'où vient la valeur proposée : le candidat (son DIP), son lieu, sa zone, le réseau. */
+  // Budget indicatif (annexe 11) : le CA à maturité = le CA de son emplacement (Emplacements → le lieu → CA,
+  // celui de l'étude de faisabilité), quand le lieu n'a pas sa propre condition.
+  const aBudget = docs.some((d) => d.body.includes('data-budget'))
+  const [opps, setOpps] = useState<Opportunity[] | null>(null)
+  useEffect(() => { if (aBudget) void lireOpportunites().then(setOpps) }, [aBudget])
+  const deLaZoneBase: Record<string, string> = (() => {
     const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
     if (!z?.cps.length) return {} as Record<string, string>
     return { territoire: texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) }
   })()
-  /** D'où vient la valeur proposée : le candidat (son DIP), son lieu, sa zone, le réseau. */
-  const source = (k: string): string => retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : deLaZone[k] ? 'zone' : duReseau[k] ? 'réseau' : ''
+  // « 640 k€ », « 1,2 M€ », « 640 000 € » : le CA saisi sur l'emplacement.
+  const montant = (txt?: string) => { const t = (txt ?? '').toLowerCase(); const n = nombreFr(t); return /\d\s*k/.test(t) ? n * 1000 : /\d\s*(m€|m\b|million)/.test(t) ? n * 1e6 : n }
+  const caLieu = (() => { const o = cand?.oppId ? opps?.find((x) => x.id === cand.oppId) : undefined; const n = montant(o?.revenue); return n > 0 ? String(Math.round(n)) : '' })()
+  const deLaZone: Record<string, string> = caLieu ? { ...deLaZoneBase, ca_maturite: caLieu } : deLaZoneBase
+  // N° du DIP proposé : DIP-AAAA-MMJJ-INITIALES (retenu ensuite pour le candidat, repris par le contrat).
+  const numeroDip = (() => {
+    const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
+    const ini = prospect.trim().split(/\s+/).map((m) => m[0] ?? '').join('').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3)
+    return `DIP-${d.getFullYear()}-${p(d.getMonth() + 1)}${p(d.getDate())}${ini ? '-' + ini : ''}`
+  })()
+  const source = (k: string): string => initiales?.[k] ? '' : retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : deLaZone[k] ? (k === 'ca_maturite' ? 'emplacement' : 'zone') : duReseau[k] ? 'réseau' : ''
   // Variables de condition (<section data-si>) : un choix dans une liste.
   const choix = useMemo(() => {
     const out: Record<string, string[]> = {}
@@ -154,17 +176,17 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const next: Record<string, string> = {}
       for (const v of vars) {
         const a = auto(v.source)
-        next[v.key] = (a !== null && a !== '') ? a : (retenues[v.key] ?? duLieu[v.key] ?? deLaZone[v.key] ?? duReseau[v.key] ?? prev[v.key] ?? v.defaultValue ?? '')
+        next[v.key] = (a !== null && a !== '') ? a : (initiales?.[v.key] ?? retenues[v.key] ?? duLieu[v.key] ?? deLaZone[v.key] ?? duReseau[v.key] ?? prev[v.key] ?? (v.key === 'dip_numero' ? numeroDip : undefined) ?? v.defaultValue ?? '')
       }
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp])
+  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
     let vivant = true
-    if (!prospect.trim()) { setDeja([]); return }
+    if (!prospect.trim() || sansDeja) { setDeja([]); return }
     const ids = new Set(docs.map((d) => d.id))
     void listDocuments({ prospect }).then((l) => { if (vivant) setDeja(l.filter((d) => d.templateId != null && ids.has(d.templateId))) })
     return () => { vivant = false }
@@ -183,20 +205,24 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
 
-  // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul, non.
-  const valeursRendu = useMemo(() => (docs.length > 1 ? { ...values, dans_dossier: 'oui' } : values), [values, docs.length])
+  // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul (ou avec
+  // le contrat d'associé), non.
+  const valeursRendu = useMemo(() => (annexes.length > 0 ? { ...values, dans_dossier: 'oui' } : values), [values, annexes.length])
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
+  const bud = useBudget(aBudget)
   const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu))
   const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb])
+    [docs, onglet, valeursRendu, layout, tfb, bud])
   const manque = vars.filter((v) => v.required && !(values[v.key] ?? '').trim())
-  // Délai légal (art. X.27 CDE) : le contrat se conclut un mois au moins après la remise du DIP.
+  // Délai légal (art. X.27 CDE) : le contrat se conclut 31 jours au moins après la remise du DIP.
+  // Seulement pour un contrat (pas pour le DIP lui-même, ni un avenant : le contrat est déjà signé).
+  const estContrat = docs.some((d) => d.code === 'dip-annexe-7' || d.code === 'contrat-associe') && !annexes.length
   const delai = (() => {
     const dip = dateFr(values.date_signature_dip), ctr = dateFr(values.date_contrat)
-    if (!dip || !ctr) return ''
-    const min = plusUnMois(dip)
-    return ctr < min ? `Délai légal (art. X.27 du Code de droit économique) : DIP signé le ${jour(dip)}, le contrat ne peut être daté qu’à partir du ${jour(min)}.` : ''
+    if (!estContrat || !dip || !ctr) return ''
+    const min = finDelaiDip(dip)
+    return ctr < min ? `Délai de ${DELAI_DIP_JOURS} jours (art. X.27 du Code de droit économique) : DIP remis le ${jour(dip)}, le contrat ne peut être daté qu’à partir du ${jour(min)}.` : ''
   })()
   const bloque = manque.length > 0 || !!delai
   const etude = cand && etudeDe ? etudeDe(cand) : null
@@ -210,6 +236,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return etude.ok
         ? { txt: '📎 étude jointe', ton: 'ok', titre: `Étude de marché complète de ${etude.lieu}` }
         : { txt: '⚠ pas d’étude', ton: 'ko', titre: `${etude.lieu} n’a pas d’étude complète : Emplacements → le lieu → Étude complète.` }
+    }
+    if (d.body.includes('data-budget')) {
+      if (bud === undefined) return { txt: 'référentiel…', ton: 'neutre' }
+      if (!bud) return { txt: '⚠ référentiel', ton: 'ko', titre: 'Le compte de résultat du référentiel n’a pas pu être lu (Implantations → Référentiel).' }
+      if (!(nombreFr(values.ca_maturite) > 0)) return { txt: '⚠ CA à saisir', ton: 'ko', titre: 'Chiffre d’affaires à maturité (5e année) à saisir — ou le CA de son emplacement.' }
+      return { txt: '📊 budget 5 ans', ton: 'ok', titre: `CA de la 5e année : ${values.ca_maturite} € HT, ${values.croissance_ca || '7,5'} % par an` }
     }
     if (d.body.includes('data-tfbuddy')) {
       if (tfb === undefined) return { txt: 'TF Buddy…', ton: 'neutre' }
@@ -226,11 +258,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (busy || bloque || !prospect.trim()) return
     setBusy(true)
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
-    const manuelles = Object.fromEntries(vars.filter((v) => v.source === 'manual').map((v) => [v.key, values[v.key] ?? '']))
+    const manuelles = Object.fromEntries(vars.filter((v) => v.source === 'manual' && !v.key.startsWith('avenant_')).map((v) => [v.key, values[v.key] ?? '']))
     await retenirDocValeurs(prospect, manuelles)
     const ids: number[] = []
     for (const d of docs) {
-      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: `${d.name} — ${prospect}`, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d)) })
+      const nom = d.code === 'avenant-contrat' ? `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `${d.name} — ${prospect}`
+      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nom, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d)) })
       if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
       ids.push(id)
     }
@@ -244,7 +277,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const ton = (t: 'ok' | 'ko' | 'neutre') => t === 'ok' ? { background: '#E7F2EA', color: VERT } : t === 'ko' ? { background: '#FBF3E6', color: AMBRE } : { background: '#F2F2F7', color: '#5A5A5F' }
   const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
   const libelleBouton = busy ? 'Génération…'
-    : (annexes.length ? `Générer ${nomCourt(modele, modele) === 'DIP' ? 'le DIP' : 'le document'} et ses ${annexes.length} annexes` : 'Générer')
+    : (annexes.length ? `Générer ${nomCourt(modele, modele) === 'DIP' ? 'le DIP' : 'le document'} et ses ${annexes.length} annexes` : docs.length > 1 ? `Générer les ${docs.length} documents` : 'Générer')
       + (signer && !busy ? ' — puis à signer' : '')
 
   return (
@@ -293,9 +326,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                     <label style={{ ...label, display: 'flex', gap: 6, alignItems: 'baseline' }} title={'Utilisée dans : ' + v.docs.join(', ')}>
                       <span style={{ flex: 1, minWidth: 0 }}>{v.label || v.key}{v.required && <span style={{ color: ACCENT }}> *</span>}</span>
                       {a === null && source(v.key) && (values[v.key] ?? '') === (retenues[v.key] ?? duLieu[v.key] ?? deLaZone[v.key] ?? duReseau[v.key]) && (
-                        <span style={{ fontSize: '10px', color: source(v.key) === 'lieu' || source(v.key) === 'zone' ? ACCENT : '#86868B', fontWeight: 600, flex: '0 0 auto' }}
-                          title={source(v.key) === 'ce candidat' ? 'Valeur déjà retenue pour ce candidat (son DIP)' : source(v.key) === 'lieu' ? 'Condition adaptée pour son emplacement' : source(v.key) === 'zone' ? 'Zone de chalandise de son emplacement (Emplacements → Éditer)' : 'Condition du réseau (Paramètres → Documents)'}>
-                          {source(v.key) === 'lieu' ? '📍 lieu' : source(v.key) === 'zone' ? '🗺 zone' : source(v.key)}
+                        <span style={{ fontSize: '10px', color: ['lieu', 'zone', 'emplacement'].includes(source(v.key)) ? ACCENT : '#86868B', fontWeight: 600, flex: '0 0 auto' }}
+                          title={source(v.key) === 'ce candidat' ? 'Valeur déjà retenue pour ce candidat (son DIP)' : source(v.key) === 'lieu' ? 'Condition adaptée pour son emplacement' : source(v.key) === 'zone' ? 'Zone de chalandise de son emplacement (Emplacements → Éditer)' : source(v.key) === 'emplacement' ? 'CA de son emplacement (Emplacements → le lieu → CA)' : 'Condition du réseau (Légal → Conditions du contrat)'}>
+                          {source(v.key) === 'lieu' ? '📍 lieu' : source(v.key) === 'zone' ? '🗺 zone' : source(v.key) === 'emplacement' ? '📍 emplacement' : source(v.key)}
                         </span>
                       )}
                       {docs.length > 1 && <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
@@ -305,7 +338,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                           {!choix[v.key].includes(values[v.key] ?? '') && <option value={values[v.key] ?? ''}>{values[v.key] || '— choisir —'}</option>}
                           {choix[v.key].map((o) => <option key={o} value={o}>{o}</option>)}
                         </select>
-                      : <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                      : v.key.endsWith('_texte')
+                        ? <textarea rows={8} style={{ ...input, resize: 'vertical', lineHeight: 1.45, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                            value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />
+                        : <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
                           value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />}
                   </div>
                 )

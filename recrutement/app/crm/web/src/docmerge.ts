@@ -528,9 +528,76 @@ export function expandTfbuddy(body: string): string {
  * les tranches sont calculées depuis les variables pct* du document, chaque
  * pourcentage étant apparié à sa couleur via la LÉGENDE du document
  * (pastille colorée suivie du {{ pctXxx }} correspondant). */
+/* ---- Budget indicatif sur cinq ans (annexe 11 du DIP) ----
+ * <section data-budget="5ans">…repli…</section> : remplacé à la génération par le compte
+ * de résultat du référentiel (Implantations → Référentiel : rubriques, postes en % du CA,
+ * sous-totaux « a − b ») appliqué au CA de chaque année. Client (oct. 2026) : la 5e année
+ * = le CA à maturité (`ca_maturite`), chaque année précédente = la suivante ÷ (1 +
+ * `croissance_ca` %), 7,5 % par défaut. Le loyer suit son % réseau (pas de bail au DIP).
+ * S'arrête à l'EBITDA : ni charges financières, ni amortissements, ni impôts. Le
+ * référentiel est posé par tfbuddy.ts (`chargerBudget`) ; sans lui, le repli reste. */
+type BudPoste = { key: string; libelle: string; pct: number }
+type BudItem = { kind: 'rubrique'; key: string; libelle: string; postes: BudPoste[] } | { kind: 'soustotal'; key: string; libelle: string; a: string; b: string }
+type BudRef = { items: BudItem[]; labels?: { ebitda?: string } }
+let budRef: BudRef | null = null
+export const poserBudget = (r: BudRef | null) => { budRef = r && r.items?.some((i) => i.kind === 'rubrique') ? r : null }
+export const budgetPret = () => budRef !== null
+/** « 450 000 », « 450.000 € », « 450000,50 » → 450000.5 ; NaN si rien ne se lit. */
+export const nombreFr = (s?: string): number => {
+  let t = (s ?? '').replace(/[^\d.,-]/g, '')
+  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.')
+  else t = t.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.')
+  return t ? parseFloat(t) : NaN
+}
+const euros = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n))
+const pctFr = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 1 }).format(n) + ' %'
+/** Le CA des cinq années : la 5e = maturité, chacune des précédentes = la suivante ÷ (1 + g). */
+export const rampeCa = (maturite: number, croissancePct: number): number[] =>
+  [4, 3, 2, 1, 0].map((k) => maturite / Math.pow(1 + croissancePct / 100, k))
+function budgetHtml(r: BudRef, values: Record<string, string>): string {
+  const M = nombreFr(values.ca_maturite)
+  const g = nombreFr(values.croissance_ca)
+  if (!(M > 0) || !(g >= 0)) return '<p><strong>[Chiffre d’affaires à maturité et progression annuelle à saisir.]</strong></p>'
+  const ca = rampeCa(M, g)
+  const td = (x: string, gras = false, droite = true) => `<td style="${droite ? 'text-align:right;' : ''}white-space:nowrap">${gras ? `<strong>${x}</strong>` : x}</td>`
+  const ligne = (lib: string, pct: string, vals: number[], gras = false, retrait = false) =>
+    `<tr><td style="${retrait ? 'padding-left:4mm;' : ''}">${gras ? `<strong>${escapeHtml(lib)}</strong>` : escapeHtml(lib)}</td>${td(pct, gras)}${vals.map((v) => td(euros(v), gras)).join('')}</tr>\n`
+  let h = `<p class="dip-intro">Hypothèses : chiffre d’affaires de la 5<sup>e</sup> année (maturité) : ${euros(M)} € HT ; progression de ${pctFr(g)} par an (année 4 = année 5 ÷ ${new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 3 }).format(1 + g / 100)}, et ainsi de suite). Montants en euros hors taxes, par an.</p>\n`
+  h += '<table style="font-size:8.5pt"><thead><tr><td><strong>Poste</strong></td><td style="text-align:right"><strong>% du CA</strong></td>'
+    + [1, 2, 3, 4, 5].map((n) => `<td style="text-align:right"><strong>Année ${n}${n === 5 ? ' (maturité)' : ''}</strong></td>`).join('') + '</tr></thead>\n'
+  h += ligne('Chiffre d’affaires HT', '100 %', ca, true)
+  const rubTot: Record<string, number[]> = {}
+  const subTot: Record<string, number[]> = {}
+  const totPct: Record<string, number> = {}
+  for (const it of r.items) {
+    if (it.kind === 'rubrique') {
+      const p = it.postes.reduce((s, x) => s + (Number(x.pct) || 0), 0)
+      rubTot[it.key] = ca.map((c) => c * p / 100); totPct[it.key] = p
+      h += ligne(it.libelle, pctFr(p), rubTot[it.key], true)
+      for (const x of it.postes) h += ligne(x.libelle, pctFr(Number(x.pct) || 0), ca.map((c) => c * (Number(x.pct) || 0) / 100), false, true)
+    } else {
+      const a = it.a === 'ca' ? ca : (subTot[it.a] ?? ca)
+      const aPct = it.a === 'ca' ? 100 : (totPct[it.a] ?? 100)
+      const toutes = Object.keys(rubTot)
+      const b = it.b === 'all' ? ca.map((_, i) => toutes.reduce((s, k) => s + rubTot[k][i], 0)) : (rubTot[it.b] ?? ca.map(() => 0))
+      const bPct = it.b === 'all' ? toutes.reduce((s, k) => s + totPct[k], 0) : (totPct[it.b] ?? 0)
+      subTot[it.key] = a.map((x, i) => x - b[i]); totPct[it.key] = aPct - bPct
+      h += ligne(it.libelle, pctFr(aPct - bPct), subTot[it.key], true)
+    }
+  }
+  const charges = ca.map((_, i) => Object.values(rubTot).reduce((s, x) => s + x[i], 0))
+  const chPct = Object.keys(rubTot).reduce((s, k) => s + totPct[k], 0)
+  h += ligne((r.labels?.ebitda ?? '').trim() || 'EBITDA', pctFr(100 - chPct), ca.map((c, i) => c - charges[i]), true)
+  return h + '</table>\n'
+}
+export function expandBudget(body: string, values: Record<string, string>): string {
+  if (!body.includes('data-budget')) return body
+  return body.replace(/<section data-budget="(\w+)">([\s\S]*?)<\/section>/g, (_m, _quoi: string, repli: string) => (budRef ? budgetHtml(budRef, values) : repli))
+}
+
 export function expandDocCharts(body: string, values: Record<string, string>): string {
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
-  body = expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='))
+  body = expandBudget(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox=')), values)
   if (!/<sc-for\b/i.test(body)) return body
   // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
   // la variable est résolue dans le CSS du document pour le calcul de

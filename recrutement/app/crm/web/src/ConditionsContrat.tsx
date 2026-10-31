@@ -14,12 +14,13 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 
 /** Les conditions, dans l'ordre du contrat. Les données du candidat et des parties n'y sont pas. */
 export const GROUPES: { titre: string; cles: string[] }[] = [
-  { titre: 'Montants', cles: ['droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire'] },
+  { titre: 'Montants', cles: ['droit_entree', 'acompte_droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire'] },
+  { titre: 'Budget indicatif', cles: ['croissance_ca'] },
   { titre: 'Redevances', cles: ['redevance_marque', 'redevance_assistance', 'redevance_marketing', 'redevance_caisse', 'redevance_cashdro', 'com_numerique'] },
   { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique'] },
   { titre: 'Contrat', cles: ['delai_mobilier', 'ref_territoire'] },
   { titre: 'Réseau', cles: ['reseau_points_vente', 'reseau_franchises'] },
-  { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente'] },
+  { titre: 'Le lieu', cles: ['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'] },
 ]
 
 /** Libellé et valeur par défaut de chaque clé : ceux des modèles du DIP et du contrat. */

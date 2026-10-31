@@ -12,12 +12,21 @@
  *
  * « Conditions du contrat » : le réglage du réseau et des emplacements
  * (ConditionsContrat), qui vivait dans Paramètres.
+ *
+ * Client, oct. 2026 : « un assistant : créer un DIP (variables générales), une fois le DIP
+ * signé le contrat et ses variables, la période de 31 jours de blocage » et « des avenants
+ * au contrat après le DIP : sélectionner la ligne, mettre l'avenant, générer le document ».
+ * Un clic SÉLECTIONNE la ligne (« Fiche ↗ » l'ouvre) ; « ✍ Assistant DIP → contrat »
+ * (AssistantContrat) et « ＋ Avenant » agissent sur elle. La génération passe par LA
+ * fenêtre Générer (GenererDossier, ouverte par App via onGenerer).
  */
 import { useEffect, useMemo, useState } from 'react'
-import { lireLegalSuivi, type LegalSuivi } from './api'
+import { lireLegalSuivi, type DocTemplate, type LegalSuivi } from './api'
 import { aSigne, clamp, dateEtape, delaiEtape, type Candidate, type Phase, type Stage } from './data'
 import { BadgeEtape } from './VueCandidats'
 import ConditionsContrat from './ConditionsContrat'
+import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
+import { dateFr, finDelaiDip } from './GenererDossier'
 
 const MUT = '#86868B'
 const LIGNE = 'rgba(60,60,67,.1)'
@@ -30,32 +39,33 @@ const jour = (s?: string | null): Date | null => {
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null
 }
 const court = (d: Date | null) => (d ? d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '')
-/** Même jour du mois suivant (un mois = jamais 30 jours, comme `delaiEtape`). */
-const plusUnMois = (d: Date) => {
-  const x = new Date(d.getFullYear(), d.getMonth(), 1)
-  x.setMonth(x.getMonth() + 1)
-  x.setDate(Math.min(d.getDate(), new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate()))
-  return x
-}
 
 type Ligne = {
   c: Candidate; idx: number; i: number
   dipGenere: Date | null; dipRemis: Date | null; possibleDes: Date | null
-  contratGenere: Date | null; docusign: { le: Date | null; doc: string } | null; signe: Date | null; estSigne: boolean
+  contratGenere: Date | null; associe: Date | null; avenants: number
+  docusign: { le: Date | null; doc: string } | null; signe: Date | null; estSigne: boolean
   groupe: 'attente' | 'possible' | 'signe' | 'arrete' | 'avant'
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
+  templates: DocTemplate[]
+  /** Ouvre la fenêtre Générer (App) sur un modèle, pour un candidat. */
+  onGenerer: (d: DemandeGeneration) => void
+  /** Avance après chaque génération : le suivi se relit. */
+  rev: number
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('encours')
   const [cherche, setCherche] = useState('')
-  useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [])
+  const [choisi, setChoisi] = useState<string | null>(null)
+  const [assistant, setAssistant] = useState<string | null>(null)
+  useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev])
 
   const N = stages.length
   const dipIdx = useMemo(() => stages.findIndex((s) => /\bdip\b/.test(sansAccent(s.name))), [stages])
@@ -70,19 +80,20 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
       const i = clamp(c.closed ? (c.closedStageIdx ?? c.stageIdx) : c.stageIdx, N)
       const auDip = dipIdx >= 0 && i >= dipIdx
       if (!auDip && !docs.dip && !docs.contrat && !ds.length) return
-      const dipRemis = dipIdx >= 0 && i > dipIdx ? jour(dateEtape(c, dipIdx)) : null
+      // Remise du DIP : la validation de l'étape DIP, sinon la date saisie dans l'assistant (retenue pour le candidat).
+      const dipRemis = (dipIdx >= 0 && i > dipIdx ? jour(dateEtape(c, dipIdx)) : null) ?? dateFr(suivi?.remise?.[c.name])
       const estSigne = aSigne(c, sigIdx >= 0 ? sigIdx : null)
       const signe = estSigne && sigIdx >= 0 ? jour(dateEtape(c, sigIdx)) : null
       let possibleDes: Date | null = null
       if (sigIdx >= 0 && stages[sigIdx]) {
         const d = delaiEtape(stages[sigIdx], c, sigIdx)
-        if (d) possibleDes = d.des
+        if (d?.des) possibleDes = d.des
       }
-      if (!possibleDes && dipRemis) possibleDes = plusUnMois(dipRemis)
+      if (!possibleDes && dipRemis) possibleDes = finDelaiDip(dipRemis)
       const dernier = ds[ds.length - 1]
       const groupe: Ligne['groupe'] = estSigne ? 'signe' : c.closed ? 'arrete' : !dipRemis ? 'avant'
         : possibleDes && possibleDes.getTime() <= aujourdhui.getTime() ? 'possible' : 'attente'
-      out.push({ c, idx, i, dipGenere: jour(docs.dip), dipRemis, possibleDes, contratGenere: jour(docs.contrat),
+      out.push({ c, idx, i, dipGenere: jour(docs.dip), dipRemis, possibleDes, contratGenere: jour(docs.contrat), associe: jour(docs.associe), avenants: docs.avenants ?? 0,
         docusign: dernier ? { le: jour(dernier.le), doc: dernier.doc } : null, signe, estSigne, groupe })
     })
     return out.sort((a, b) => b.i - a.i || a.c.name.localeCompare(b.c.name, 'fr'))
@@ -132,6 +143,21 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Un candidat, un lieu…" aria-label="Chercher un candidat"
             style={{ marginLeft: 'auto', width: 220, maxWidth: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
         </div>
+        {(() => {
+          const l = lignes.find((x) => x.c.name === choisi) ?? null
+          const sansContrat = !l || (!l.contratGenere && !l.estSigne)
+          const btn = (actif: boolean, plein: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F' })
+          return (
+            <div className="crm-ct-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+              <button type="button" onClick={() => setAssistant(choisi ?? '')} style={btn(true, true)}
+                title="Le DIP et ses variables générales, sa remise, les 31 jours de blocage, puis le contrat et le contrat d’associé">✍ Assistant DIP → contrat</button>
+              <button type="button" disabled={sansContrat} style={btn(!sansContrat, false)}
+                title={!l ? 'Choisissez d’abord une ligne' : sansContrat ? 'Pas encore de contrat pour ce candidat' : `Un avenant au contrat de ${l.c.name}`}
+                onClick={() => { if (l && !sansContrat) onGenerer(demandeAvenant(l)) }}>＋ Avenant</button>
+              {l && <span style={{ fontSize: 12.5, color: MUT }}>{l.c.name}{l.avenants ? ` · ${l.avenants} avenant${l.avenants > 1 ? 's' : ''}` : ''}</span>}
+            </div>
+          )
+        })()}
         <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
           <div className="crm-ct-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
             <span style={{ flex: '1 1 auto' }}>Candidat</span>
@@ -140,20 +166,40 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
             <span style={COL} title="Validation de l’étape DIP">DIP remis</span>
             <span style={COLL} title="Le délai réglé sur l’étape « Signature », sinon un mois après le DIP (art. X.27 CDE)">Signature possible</span>
             <span style={COL}>Contrat généré</span>
+            <span style={COL} title="Contrat d’associé généré">Associé</span>
+            <span style={COLA} title="Avenants au contrat générés">Avenants</span>
             <span style={COL} title="Dernier envoi pour signature électronique">DocuSign</span>
             <span style={COL}>Signé</span>
+            <span style={COLF} />
           </div>
           {suivi === null && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture des contrats…</div>}
           {suivi !== null && vues.length === 0 && <div style={{ padding: 16, fontSize: 13, color: MUT }}>{lignes.length ? 'Aucun candidat ne correspond.' : 'Aucun candidat n’est encore arrivé au DIP.'}</div>}
-          {vues.map((l) => <LigneContrat key={l.idx} l={l} N={N} phases={phases} aujourdhui={aujourdhui} onOuvrir={() => onOuvrir(l.idx)} />)}
+          {vues.map((l) => <LigneContrat key={l.idx} l={l} N={N} phases={phases} aujourdhui={aujourdhui} choisi={choisi === l.c.name}
+            onChoisir={() => setChoisi(choisi === l.c.name ? null : l.c.name)} onOuvrir={() => onOuvrir(l.idx)} />)}
         </div>
       </>)}
+      {assistant !== null && (
+        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
+          dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
+          onOuvrir={onOuvrir} onClose={() => setAssistant(null)} />
+      )}
     </div>
   )
+
+  /** Un avenant de plus : son numéro, la date du contrat qu'il modifie. */
+  function demandeAvenant(l: Ligne): DemandeGeneration {
+    const dateCtr = l.signe ?? l.contratGenere
+    return {
+      code: 'avenant-contrat', cand: l.c.name, etape: sigIdx >= 0 ? stages[sigIdx].name : (stages[l.i]?.name ?? ''), sansDeja: true,
+      initiales: { avenant_no: String(l.avenants + 1), ...(dateCtr ? { date_contrat: dateCtr.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) } : {}) },
+    }
+  }
 }
 
 const COL: React.CSSProperties = { width: 92, flex: '0 0 auto' }
 const COLL: React.CSSProperties = { width: 132, flex: '0 0 auto' }
+const COLA: React.CSSProperties = { width: 70, flex: '0 0 auto', textAlign: 'center' }
+const COLF: React.CSSProperties = { width: 64, flex: '0 0 auto' }
 
 function dansFiltre(l: Ligne, f: Filtre): boolean {
   if (f === 'tous') return true
@@ -161,7 +207,7 @@ function dansFiltre(l: Ligne, f: Filtre): boolean {
   return l.groupe === f
 }
 
-function LigneContrat({ l, N, phases, aujourdhui, onOuvrir }: { l: Ligne; N: number; phases: Phase[]; aujourdhui: Date; onOuvrir: () => void }) {
+function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }: { l: Ligne; N: number; phases: Phase[]; aujourdhui: Date; choisi: boolean; onChoisir: () => void; onOuvrir: () => void }) {
   const date = (d: Date | null, l: string) => <span className="crm-ct-c" data-l={l} style={{ ...COL, color: d ? '#1D1D1F' : '#C7C7CC' }}>{d ? court(d) : '—'}</span>
   let possible: React.ReactNode
   if (l.estSigne) possible = <span style={{ color: '#C7C7CC' }}>—</span>
@@ -172,8 +218,8 @@ function LigneContrat({ l, N, phases, aujourdhui, onOuvrir }: { l: Ligne; N: num
     possible = <span style={{ color: '#A4520F', fontWeight: 600 }} title={`Le contrat ne peut pas être signé avant le ${court(l.possibleDes)}`}>le {court(l.possibleDes)} · J-{j}</span>
   }
   return (
-    <button type="button" onClick={onOuvrir} className="crm-ct-ligne"
-      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12.5, color: '#1D1D1F' }}>
+    <div role="button" tabIndex={0} aria-pressed={choisi} onClick={onChoisir} onDoubleClick={onOuvrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisir() } }} className="crm-ct-ligne"
+      style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: choisi ? '#EDEDF2' : '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12.5, color: '#1D1D1F' }}>
       <span className="crm-ct-nom" style={{ flex: '1 1 auto', minWidth: 0 }}>
         <span style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</span>
         <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -185,9 +231,15 @@ function LigneContrat({ l, N, phases, aujourdhui, onOuvrir }: { l: Ligne; N: num
       {date(l.dipRemis, 'DIP remis')}
       <span className="crm-ct-c" data-l="Signature possible" style={COLL}>{possible}</span>
       {date(l.contratGenere, 'Contrat généré')}
+      {date(l.associe, 'Contrat d’associé')}
+      <span className="crm-ct-c" data-l="Avenants" style={{ ...COLA, color: l.avenants ? '#1D1D1F' : '#C7C7CC', fontWeight: l.avenants ? 600 : 400 }}>{l.avenants || '—'}</span>
       <span className="crm-ct-c" data-l="DocuSign" style={{ ...COL, color: l.docusign ? '#1D1D1F' : '#C7C7CC' }} title={l.docusign ? `« ${l.docusign.doc} » envoyé pour signature` : undefined}>{l.docusign ? `✍ ${court(l.docusign.le)}` : '—'}</span>
       <span className="crm-ct-c" data-l="Signé" style={{ ...COL, color: l.estSigne ? VERT : '#C7C7CC', fontWeight: l.estSigne ? 600 : 400 }}>{l.estSigne ? (l.signe ? `✓ ${court(l.signe)}` : '✓') : '—'}</span>
-    </button>
+      <span style={COLF}>
+        <button type="button" onClick={(e) => { e.stopPropagation(); onOuvrir() }} title="Ouvrir la fiche du candidat"
+          style={{ border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '3px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche ↗</button>
+      </span>
+    </div>
   )
 }
 

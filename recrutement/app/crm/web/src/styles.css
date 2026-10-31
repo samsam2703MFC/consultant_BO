@@ -765,3 +765,13 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ml-c { width: auto !important; flex: 0 1 auto !important; white-space: normal !important; }
   .crm-ml-c[data-l]::before { content: attr(data-l) " "; color: #86868B; }
 }
+
+/* Assistant DIP → contrat (AssistantContrat.tsx) au téléphone : le rail défile, les
+   conditions passent sur deux lignes. */
+@media (max-width: 760px) {
+  .crm-ac-rail { overflow-x: auto; }
+  .crm-ac-pas { flex: 0 0 auto !important; }
+  .crm-ac-cond { flex-wrap: wrap; row-gap: 2px; }
+  .crm-ac-cond > span:nth-child(1) { flex: 1 1 calc(100% - 80px) !important; }
+  .crm-ac-cond > span:nth-child(2) { width: auto !important; flex: 1 1 100% !important; order: 3; }
+}

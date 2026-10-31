@@ -2514,17 +2514,24 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * caisse et webshop et annexe — 350 euros + CashDro (monnayeur obligatoire) 150
  * euros ») — contrat art. 8.2.4 / 8.2.5 et 26.2.4 / 26.2.5, DIP (les deux listes
  * des redevances mensuelles), variables `redevance_caisse` / `redevance_cashdro`.
+ * 11 (client, oct. 2026) : acompte de 50 % du droit d'entrée à la signature (DIP + contrat,
+ * `acompte_droit_entree`) ; contrat : n° BCE dans l'en-tête, fiduciaire et comptable
+ * (art. 5.2.7), annexe « Déclaration d'apport personnel » ; DIP : annexes 10 (bail
+ * commercial), 11 (budget indicatif sur 5 ans, bloc data-budget) et 12 (subsides) ;
+ * 13 (accusé de réception, dernière feuille : n° du DIP `dip_numero`, aussi à l'art. 28,
+ * lieu et mode de remise, envoi DocuSign sous 3 jours) ; deux modèles autonomes (« seul ») :
+ * Contrat d'associé (étape Signature) et Avenant.
  */
-const DIP_LIB_VERSION = 10;
+const DIP_LIB_VERSION = 11;
 const DIP_ANCIENS = [
-    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d'],
+    'dip' => ['c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
-    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1'],
+    'dip-annexe-7' => ['6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
 ];
@@ -2570,6 +2577,7 @@ function dip_lier_signature(int $tplId): void
  */
 function dip_annexe_creer(array $m): string
 {
+    if (!empty($m['seul'])) return dip_modele_seul_creer($m);
     if ((int) $m['n'] === 0) return 'absent';
     $pdo = db();
     $st = $pdo->prepare('SELECT id, type_id FROM crm_doc_templates WHERE code = ? LIMIT 1');
@@ -2586,6 +2594,18 @@ function dip_annexe_creer(array $m): string
     ]);
     $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
         ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+    if (!empty($m['etape2'])) dip_lier_signature($id);
+    return 'créé';
+}
+
+/** Un modèle autonome de la lib (contrat d'associé, avenant) : type Contrat, relié à
+ *  l'étape « Signature » s'il le demande (etape2), jamais annexe du DIP. */
+function dip_modele_seul_creer(array $m): string
+{
+    $id = template_save(null, [
+        'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
+        'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => [], 'variables' => $m['vars'],
+    ]);
     if (!empty($m['etape2'])) dip_lier_signature($id);
     return 'créé';
 }
@@ -2686,6 +2706,7 @@ function crm_dip_2026_10(): void
         $ids = [];
         $parent = 0;
         foreach ($modeles as $m) {
+            if (!empty($m['seul'])) continue;   // contrat d'associé, avenant : après, sans le lien à l'étape DIP
             $id = template_save(null, [
                 'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
                 'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => $liens, 'variables' => $m['vars'],
@@ -2698,7 +2719,8 @@ function crm_dip_2026_10(): void
             $ids[$m['code']] = $id;
         }
         $pdo->commit();
-        foreach ($modeles as $m) if (!empty($m['etape2'])) dip_lier_signature((int) $ids[$m['code']]);
+        foreach ($modeles as $m) if (!empty($m['seul'])) { dip_modele_seul_creer($m); }
+        foreach ($modeles as $m) if (!empty($m['etape2']) && empty($m['seul'])) dip_lier_signature((int) $ids[$m['code']]);
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_2026_10', '1');
         setting_put('dip_2026_10_bilan', json_encode(['modeles' => $ids, 'etape' => $etape, 'type' => $type], JSON_UNESCAPED_UNICODE));
@@ -10433,6 +10455,31 @@ function crm_jalons_feuille_2026_10(): void
  * Une étape n'est touchée que si ses cases sont EXACTEMENT celles de la
  * reprise (jamais par-dessus une modification du client).
  */
+/**
+ * Délai de la signature : 31 jours (client, oct. 2026 : « on a la période de 31 jours de
+ * blocage » entre la remise du DIP et la signature du contrat). L'étape « Signature »
+ * encore réglée sur « 1 mois » (la reprise de la feuille) passe à 31 jours — jamais plus
+ * court qu'un mois de calendrier (art. X.27 CDE). UNE fois ; un autre réglage du client
+ * n'est pas touché.
+ */
+function crm_delai_signature_31j_2026_10(): void
+{
+    try {
+        if (setting('delai_signature_31j_2026_10') === '1') return;
+        $n = 0;
+        foreach (db()->query("SELECT id, name, delai_min, delai_unite FROM crm_stages ORDER BY position") as $r) {
+            if (!preg_match('/\bsignature\b/', zone_key((string) $r['name']))) continue;
+            if ((int) $r['delai_min'] === 1 && (string) $r['delai_unite'] === 'mois') {
+                db()->prepare("UPDATE crm_stages SET delai_min = 31, delai_unite = 'jours' WHERE id = ?")->execute([(int) $r['id']]);
+                $n++;
+            }
+            break;
+        }
+        if ($n) { audit_log('delai_signature_31j_2026_10', 'stage', 'Signature : délai 1 mois → 31 jours', null); crm_bump_state_rev(); }
+        setting_put('delai_signature_31j_2026_10', '1');
+    } catch (Throwable $e) { error_log('delai_signature_31j_2026_10: ' . $e->getMessage()); }
+}
+
 function crm_jalons_correctif_2026_10(): void
 {
     try {
@@ -16146,6 +16193,7 @@ function read_state(): array
     crm_ensure_stage_appt_date();
     crm_jalons_feuille_2026_10();
     crm_jalons_correctif_2026_10();
+    crm_delai_signature_31j_2026_10();
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useTfbuddy } from './tfbuddy'
+import { useBudget, useTfbuddy } from './tfbuddy'
 import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemplateFile, deleteTemplateFile, listTemplateFiles, urlPiece, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings, type TemplateFile } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
@@ -586,6 +586,7 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
   const links = tplStageLinks(template)
   const stageName = links[0]?.stageLabel ?? (cand ? stageNames[cand.stageIdx] ?? '' : stageNames[0] ?? '')
   const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
+  const bud = useBudget(template.body.includes('data-budget'))
 
   const html = useMemo(() => {
     const vars = effectiveVars(template.body, template.variables ?? [])
@@ -600,7 +601,7 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
     // pour vérifier la structure, pas pour imprimer.
     values = Object.fromEntries(vars.map((v) => [v.key, (v.defaultValue ?? '').trim() || `«${v.label || v.key}»`]))
     return applyLayout(layout, sanitizeDocHtml(mergeDoc(expandDocCharts(template.body, values), values)))
-  }, [template, cand, layout, stageName, user, stageNames, tfb])
+  }, [template, cand, layout, stageName, user, stageNames, tfb, bud])
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>

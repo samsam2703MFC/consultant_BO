@@ -1244,6 +1244,10 @@ export async function saveImplPnl(pnl: ImplPnl): Promise<ImplReseau | null> {
     return r.ok ? await r.json() : null
   } catch { return null }
 }
+/** Le référentiel réseau (postes, ratios, compte de résultat) — lu par l'annexe budget du DIP. */
+export async function lireImplReseau(): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-ref'); return r.ok ? await r.json() : null } catch { return null }
+}
 export async function saveImplReseau(ref: Record<string, number | string>): Promise<ImplReseau | null> {
   try {
     const r = await apiFetch('/implantations-ref', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref }) })
@@ -2737,7 +2741,7 @@ export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
 export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
 export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; aRenouveler: number; avertissement?: string }
-export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string }>; docusign: Record<string, { le: string; doc: string }[]> }
+export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string; associe?: string; avenants?: number; avenantLe?: string }>; docusign: Record<string, { le: string; doc: string }[]>; remise?: Record<string, string> }
 export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
 export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
 export const creerLegalDoc = (d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>('/legal/docs', 'POST', d)

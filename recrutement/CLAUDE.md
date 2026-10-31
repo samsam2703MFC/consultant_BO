@@ -703,6 +703,31 @@
   (générer, valider l'étape). Sans étape « DIP » / « Signature » : dit en
   rouge. Au téléphone : cartes, chaque date avec son libellé (`data-l`).
   · « Conditions du contrat » = `ConditionsContrat` (voir « DIP »).
+  · **Sélection d'une ligne, assistant, avenants** (client, oct. 2026 : « un
+  assistant : créer un DIP avec les variables générales, une fois le DIP signé
+  le contrat et ses variables ; on a la période de 31 jours de blocage » et
+  « des avenants après le DIP : rajouter un avenant, sélectionner la ligne,
+  mettre l'avenant et générer le document ») : un clic SÉLECTIONNE la ligne
+  (gris `#EDEDF2`, « Fiche ↗ » en colonne fixe de 64 px l'ouvre, double-clic
+  aussi) ; colonnes FIXES « Associé » 92 (contrat d'associé généré) et
+  « Avenants » 70 (leur nombre, `COUNT(DISTINCT name)` : un avenant régénéré
+  garde son nom « Avenant n° N — … »). **« ✍ Assistant DIP → contrat »**
+  (`AssistantContrat.tsx`, z-index 230 — la fenêtre Générer s'ouvre au-dessus) :
+  candidat (liste des dossiers ouverts) puis cinq étapes au rail numéroté —
+  1. le DIP : les VARIABLES GÉNÉRALES qui s'appliqueront (conditions `GROUPES`,
+  📍 lieu > réseau > défaut, « à saisir ») et « Générer le DIP et ses N
+  annexes » · 2. remise : n° du DIP, date de remise/signature saisie →
+  `retenirDocValeurs(date_signature_dip)` (le contrat la cite, art. 28 ; le
+  suivi la lit, `legal_suivi` → `remise`), état DocuSign (« ⚠ pas encore
+  envoyé — au plus tard le … », trois jours) · 3. **31 jours** (jauge, J-n) ·
+  4. « Générer le contrat et le contrat d'associé » GRISÉ tant que le délai
+  court · 5. avenants. **« ＋ Avenant »** (ligne avec un contrat) : la fenêtre
+  Générer sur le modèle `avenant-contrat`, n° suivant et date du contrat posés
+  (`initiales`), pas d'avertissement « déjà généré » (`sansDeja`). Rien ne se
+  génère dans l'assistant : chaque bouton passe par `onGenerer` → App →
+  `GenererDossier` (prop `avec` : documents générés ensemble ; `initiales` ;
+  les champs `avenant_*` ne sont jamais retenus pour le candidat ; une
+  variable `…_texte` = zone de texte, sauts de ligne gardés `pre-line`).
 - **Registre légal** (vue `marque`, `VueMarque.tsx` ; barre de commande
   « Registre légal ») = `crm_legal_docs` (`lib/legal.php`, `legal_schema`,
   drapeau `legal_schema_v`) : catégorie (`LEGAL_CATEGORIES` : marque,
@@ -756,6 +781,8 @@
   générés » = chaque DIP / contrat de `crm_documents` (candidat → sa fiche,
   étape, statut, date, auteur). Données déjà chargées : `listTemplates`,
   `lireDocTermes`, `listDocuments`.
+  · L'onglet liste aussi le **Contrat d'associé** et l'**Avenant** (cartes,
+  variables côté « Contrat », badges « Associé » / « Avenant » des générés).
   · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
   /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
   `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
@@ -2323,7 +2350,52 @@
   en bas de page ; seules pages courtes = les annexes courtes (chacune sur sa
   page) et la fin du tableau de l'annexe 8. Un document déjà généré
   garde son ancienne mise en page : le régénérer.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (10) + `DIP_ANCIENS`
+- **Version 11 (client, oct. 2026)** — « à la signature du contrat nous
+  demandons l'acompte de 50 % du droit d'entrée » : `acompte_droit_entree`
+  (« 50 % (cinquante pour cent) », groupe Montants) dans le DIP (tableau
+  « Au démarrage » + citation de l'art. 26.1) ET le contrat (26.1.1 : acompte à
+  la signature, solde à la prise d'effet, art. 25). **Contrat** : « nom de
+  société, siège social, n° de société, fiduciaire, comptable + contact » — n°
+  BCE ajouté à l'en-tête (société constituée), `fiduciaire_nom`,
+  `comptable_nom`, `comptable_contact` (art. 5.2.7, à côté de l'accès du
+  Franchiseur au comptable) ; **annexe « Déclaration d'apport personnel »**
+  (« une annexe où le franchisé déclare son apport réel » : `apport_montant`,
+  `apport_detail`, `apport_compte`, certification, « Lu et approuvé »), citée à
+  l'art. 22 ; art. 28 : « DIP n° {{ dip_numero }} ». **DIP** : **annexe 10**
+  « Exemple de bail commercial et notions obligatoires » (loi du 30 avril 1951 :
+  9 ans, triennats, renouvellement 3 × 9 ans — demande du 18e au 15e mois —,
+  révision ±15 %, cession, transformations, état des lieux, enregistrement,
+  garantie ; puis un bail type à compléter, clause de cession au franchiseur) ;
+  **annexe 11** « Budget indicatif sur cinq ans » (« le montant donné à
+  maturité — 5e année —, 7,5 % par an, un ramp de CA sur 5 ans, les % du
+  référentiel ») : bloc `<section data-budget="5ans">` développé à la
+  génération (`expandBudget`, `docmerge.ts`) par le compte de résultat du
+  référentiel (Implantations → Référentiel, `GET /implantations-ref` →
+  `chargerBudget` / `useBudget`, `tfbuddy.ts`) : CA année n = année n+1 ÷ (1 +
+  `croissance_ca` %), rubriques / postes / sous-totaux en % et en €, jusqu'à
+  l'EBITDA ; `ca_maturite` proposé depuis le CA de l'emplacement (« 640 k€ »
+  lu ×1000, source « 📍 emplacement » ; condition par lieu possible) ;
+  avertissement (hypothèses, pas des prévisions — le DIP dit que les
+  prévisionnels sont ceux du candidat et de son expert-comptable) ; **annexe
+  12** « Recherche de subsides et d'aides publiques » (démarche, aides
+  régionales / fédérales / communales et où s'informer, tableau de suivi) ;
+  **annexe 13 = DERNIÈRE FEUILLE** « Accusé de réception du DIP » (n° du DIP
+  `dip_numero` proposé « DIP-AAAA-MMJJ-INITIALES » et retenu, candidat,
+  domicile, e-mail/tél, projet, date / lieu / mode de remise, « envoyé par
+  DocuSign dans les trois jours », 31 jours, annexes reçues à cocher, double
+  signature). **Deux modèles autonomes** (`'seul' => true` dans la lib,
+  `dip_modele_seul_creer`, type Contrat, jamais annexe) : **Contrat d'associé**
+  (« rajouter le contrat d'associé — en document » : engagement personnel de
+  l'Associé — déclarations, solidarité art. 21, implication, contrôle art. 10-11,
+  confidentialité art. 14, non-concurrence art. 13, droit art. 19 —, relié à
+  l'étape « Signature », généré AVEC le contrat par l'assistant) et **Avenant
+  au contrat de franchise** (`avenant_no`, `_objet`, `_articles`, `_texte`,
+  `_effet`, `_date`). **31 jours** : `DELAI_DIP_JOURS` / `finDelaiDip`
+  (`GenererDossier.tsx`, lus par Générer — refus d'un contrat daté trop tôt,
+  plus pour le DIP ni l'avenant —, l'assistant et le suivi) ; l'étape
+  « Signature » réglée « 1 mois » passe UNE fois à 31 jours
+  (`crm_delai_signature_31j_2026_10`, drapeau du même nom, `state_rev`).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (11) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
