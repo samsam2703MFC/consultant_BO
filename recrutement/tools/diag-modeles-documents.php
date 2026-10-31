@@ -62,6 +62,20 @@ try {
         echo '    variables --doc-pad : ' . (str_contains($l, 'var(--doc-pad-top)') ? 'oui' : 'non') . ' · identique au défaut du CRM : non vérifiable ici' . "\n";
     }
 } catch (Throwable $e) { /* réglage illisible */ }
+// Modèles du DIP : version du texte (empreinte), marqueurs de génération (carte de la zone, conditions).
+try {
+    foreach ($pdo->query("SELECT id, code, body FROM crm_doc_templates WHERE code LIKE 'dip%' OR code IN ('contrat-associe', 'avenant-contrat', 'convention-pret', 'pacte-actionnaires') ORDER BY id") as $t) {
+        $b = (string) $t['body'];
+        printf("  Texte %s : sha1 %s · carte %s · deuxième personne %s · paraphe %s\n", $t['code'], sha1($b),
+            str_contains($b, 'data-carte="zone"') ? 'oui' : 'non', str_contains($b, 'deuxieme_personne') ? 'oui' : 'non', str_contains($b, 'doc-paraphe') ? 'oui' : 'non');
+    }
+} catch (Throwable $e) { /* colonne code absente */ }
+// Zones de chalandise : nombre de codes par emplacement (aucune donnée personnelle).
+try {
+    foreach ($pdo->query('SELECT z.opp_id, COUNT(*) n, o.city FROM crm_opp_zone_cp z LEFT JOIN crm_cd_opportunities o ON o.id = z.opp_id GROUP BY z.opp_id, o.city ORDER BY z.opp_id') as $r) {
+        printf("  Zone de l'emplacement %d « %s » : %d codes postaux\n", $r['opp_id'], $r['city'] ?? '?', $r['n']);
+    }
+} catch (Throwable $e) { echo '  zones illisibles : ' . $e->getMessage() . "\n"; }
 try {
     $i = 0;
     foreach ($pdo->query('SELECT name FROM crm_stages ORDER BY position') as $s) echo '  Étape ' . (++$i) . ' « ' . $s['name'] . " »\n";
