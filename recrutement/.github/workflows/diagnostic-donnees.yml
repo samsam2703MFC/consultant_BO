@@ -38,6 +38,8 @@ jobs:
           echo
           echo "— Moteurs PDF du serveur (documents générés) : rendu d'une page de test —"
           $SSH 'php -f /dev/stdin' < tools/diag-pdf.php || echo "  (diagnostic PDF impossible)"
+          echo "— PDF des documents générés : un DIP d'exemple (données fictives) rendu par le moteur du serveur —"
+          { printf '<?php $FIX = json_decode(base64_decode("%s"), true); ?>' "$(base64 -w0 tools/fixtures/docpdf-exemple.json)"; cat app/crm/api/lib/docpdf.php; printf '\n?>'; cat tools/diag-docpdf.php; } | $SSH 'php -f /dev/stdin' || echo "  (rendu impossible)"
           echo
           echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
           $SSH 'php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"

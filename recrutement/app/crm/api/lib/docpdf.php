@@ -1,0 +1,355 @@
+<?php
+/**
+ * Le PDF d'un document généré (DIP, annexes, contrat, avenant…) — PLAT et VÉRIFIÉ.
+ *
+ * Client, 31 oct. 2026 : « le générateur de contrat doit sortir un PDF plat et propre
+ * avant envoi, sinon tu auras des échecs idiots en production ». Jusque-là un document
+ * généré partait en FICHIER HTML : pièce jointe « DIP — X.html », et DocuSign recevait du
+ * HTML (rendu à sa façon, sans nos sauts de page ni le pied « Paraphe des parties »).
+ *
+ * Désormais :
+ * · le PDF est rendu par le SERVEUR (`docpdf_rendre`) dès la génération, VÉRIFIÉ
+ *   (`docpdf_verifier` : en-tête %PDF, fin %%EOF, nombre de pages, aucune variable
+ *   « {{ … }} » restée vide) et gardé (`crm_doc_pdf`, clé = empreinte du HTML : un
+ *   document retouché est rendu à nouveau) ;
+ * · DocuSign et les pièces jointes d'e-mail ne reçoivent QUE ce PDF ; s'il ne se fait
+ *   pas, l'envoi est refusé avec la raison — jamais de HTML en silence.
+ *
+ * Moteurs : Chromium s'il existe (il lit tout notre CSS), sinon wkhtmltopdf « with
+ * patched qt » — le seul présent en production (diagnostic du 31/10/2026). Ce WebKit
+ * ancien ignore les variables CSS, flexbox, calc() et le pied fixe répété : le
+ * document passe d'abord par `docpdf_papier`, qui en fait une version qu'il lit
+ * (variables résolues, logo intégré, « Paraphe des parties » et n° de page en VRAI
+ * pied de page, répété par wkhtmltopdf sur chaque feuille).
+ */
+
+const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
+
+function docpdf_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_doc_pdf (
+            doc_id INT NOT NULL PRIMARY KEY,
+            empreinte CHAR(40) NOT NULL,
+            pdf LONGBLOB NOT NULL,
+            pages INT NOT NULL DEFAULT 0,
+            octets INT NOT NULL DEFAULT 0,
+            moteur VARCHAR(40) NOT NULL DEFAULT '',
+            cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) { error_log('docpdf_schema: ' . $e->getMessage()); }
+}
+
+/** Le moteur disponible : ['type' => 'chromium'|'wk', 'bin' => chemin] ou null. */
+function docpdf_moteur(): ?array
+{
+    static $m = false;
+    if ($m !== false) return $m;
+    $m = null;
+    if (!function_exists('shell_exec')) return null;
+    $qui = fn (string $c) => trim((string) @shell_exec('command -v ' . escapeshellarg($c) . ' 2>/dev/null'));
+    $chromes = array_filter([getenv('CRM_CHROMIUM') ?: '', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable']);
+    foreach ($chromes as $c) {
+        $p = ($c[0] === '/' && is_executable($c)) ? $c : $qui($c);
+        if ($p !== '') return $m = ['type' => 'chromium', 'bin' => $p];
+    }
+    foreach (['/usr/local/bin/wkhtmltopdf', 'wkhtmltopdf'] as $c) {
+        $p = ($c[0] === '/' && is_executable($c)) ? $c : $qui($c);
+        if ($p === '') continue;
+        // Seule la version « with patched qt » est headless et pose un pied de page.
+        $v = (string) @shell_exec('timeout 10 ' . escapeshellarg($p) . ' --version 2>&1');
+        if (stripos($v, 'patched qt') !== false) return $m = ['type' => 'wk', 'bin' => $p];
+    }
+    return null;
+}
+
+/** Les fichiers publics du CRM (logo, polices) : le dossier servi, à côté de l'API. */
+function docpdf_public(): ?string
+{
+    foreach (array_filter([getenv('CRM_PUBLIC_DIR') ?: '', dirname(__DIR__, 2), dirname(__DIR__, 2) . '/public']) as $d) {
+        if (is_file($d . '/img/logo.png')) return $d;
+    }
+    return null;
+}
+
+/**
+ * Logo et polices du CRM (« https://…/crm/img/logo.png », « …/fonts/x.otf », « img/… »)
+ * intégrés en data: — le moteur n'a rien à aller chercher (le serveur ne se joint pas
+ * toujours par son adresse publique, mesuré pour le Cockpit).
+ */
+function docpdf_integrer(string $html): string
+{
+    $pub = docpdf_public();
+    if ($pub === null) return $html;
+    $mimes = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'svg' => 'image/svg+xml', 'webp' => 'image/webp',
+              'otf' => 'font/otf', 'ttf' => 'font/ttf', 'woff' => 'font/woff', 'woff2' => 'font/woff2'];
+    $cache = [];
+    return (string) preg_replace_callback('#(?:(?:https?:)?//[^"\'()\s]+?/)?(?:crm/)?((?:img|fonts)/[A-Za-z0-9._-]+\.([a-z0-9]{2,5}))(?=["\')\s])#i',
+        function ($m) use ($pub, $mimes, &$cache) {
+            $f = $pub . '/' . $m[1];
+            $ext = strtolower($m[2]);
+            if (!isset($mimes[$ext]) || !is_file($f) || filesize($f) > 3 * 1024 * 1024) return $m[0];
+            return $cache[$f] ??= 'data:' . $mimes[$ext] . ';base64,' . base64_encode((string) file_get_contents($f));
+        }, $html);
+}
+
+/** Résout les variables CSS (--x: … ; var(--x, repli)) — wkhtmltopdf ne les connaît pas. */
+function docpdf_variables_css(string $html): string
+{
+    $vars = [];
+    if (preg_match_all('#<style[^>]*>(.*?)</style>#si', $html, $ss)) {
+        foreach ($ss[1] as $css) {
+            if (preg_match_all('#(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+)#', $css, $mm, PREG_SET_ORDER)) {
+                foreach ($mm as $x) $vars[$x[1]] = trim($x[2]);
+            }
+        }
+    }
+    $re = '#var\(\s*(--[A-Za-z0-9_-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)#';
+    for ($i = 0; $i < 4 && preg_match($re, $html); $i++) {
+        $html = (string) preg_replace_callback($re, fn ($m) => $vars[$m[1]] ?? trim($m[2] ?? ''), $html);
+    }
+    return $html;
+}
+
+/** calc(a * b), calc(a - b)… d'une même unité, et max(a, b) : évalués (WebKit ancien). */
+function docpdf_calc(string $css): string
+{
+    $nombre = '(-?[0-9]*\.?[0-9]+)(mm|px|pt|cm|em|%)?';
+    for ($i = 0; $i < 3; $i++) {
+        $css = (string) preg_replace_callback('#calc\(\s*' . $nombre . '\s*([*/+-])\s*' . $nombre . '\s*\)#', function ($m) {
+            [$a, $ua, $op, $b, $ub] = [(float) $m[1], $m[2] ?? '', $m[3], (float) $m[4], $m[5] ?? ''];
+            $u = $ua !== '' ? $ua : $ub;
+            if ($ua !== '' && $ub !== '' && $ua !== $ub) return $m[0];
+            $r = match ($op) { '*' => $a * $b, '/' => ($b != 0 ? $a / $b : 0), '+' => $a + $b, default => $a - $b };
+            return rtrim(rtrim(number_format($r, 3, '.', ''), '0'), '.') . $u;
+        }, $css);
+        $css = (string) preg_replace_callback('#max\(\s*' . $nombre . '\s*,\s*' . $nombre . '\s*\)#', function ($m) {
+            if (($m[2] ?? '') !== ($m[4] ?? '') && ($m[2] ?? '') !== '' && ($m[4] ?? '') !== '') return $m[0];
+            return ((float) $m[1] >= (float) $m[3] ? $m[1] : $m[3]) . (($m[2] ?? '') ?: ($m[4] ?? ''));
+        }, $css);
+    }
+    return $css;
+}
+
+/** Le pied « Paraphe des parties » (le premier du document) et le document sans lui. */
+function docpdf_paraphe(string $html): array
+{
+    $re = '#<div class="doc-paraphe"[^>]*>.*?</table>\s*</div>#s';
+    $p = preg_match($re, $html, $m) ? $m[0] : '';
+    return [$p, (string) preg_replace($re, '', $html)];
+}
+
+/** La page de pied donnée à wkhtmltopdf : le paraphe (s'il y en a un) et « n / N ». */
+function docpdf_pied_html(string $paraphe): string
+{
+    return '<!doctype html><html><head><meta charset="utf-8"><style>'
+        . 'html,body{margin:0;padding:0}body{padding:0 22mm 0 23.6mm;font:8pt/1.3 "DejaVu Sans",Arial,Helvetica,sans-serif;color:#555}'
+        . '.l{display:table;width:100%}.c{display:table-cell;vertical-align:bottom}.n{text-align:right;color:#8A847C;font-size:7.5pt;white-space:nowrap;width:30mm}'
+        . '.doc-paraphe p{margin:0 0 1.2mm;font-size:8pt;color:#555}'
+        . '.doc-paraphe table{border-collapse:collapse;font-size:6.5pt}'
+        . '.doc-paraphe th,.doc-paraphe td{border:.25mm solid #000;width:32mm;padding:.5mm 1mm;text-align:center;font-weight:400;color:#808080}'
+        . '.doc-paraphe td{height:7.8mm}'
+        . '</style><script>function n(){var v={},q=document.location.search.substring(1).split("&");'
+        . 'for(var i in q){var z=q[i].split("=",2);v[z[0]]=decodeURIComponent(z[1]||"")}'
+        . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page||"")+" / "+(v.topage||"")}</script></head>'
+        . '<body onload="n()"><div class="l"><div class="c">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
+}
+
+/**
+ * La version « papier » d'un document pour wkhtmltopdf : même texte, même charte, ce que
+ * ce WebKit sait lire. Rien n'est réécrit dans le contenu ; seuls les styles de la page
+ * (variables, flexbox, calc, pied fixe) sont traduits ou neutralisés.
+ */
+function docpdf_papier(string $html): array
+{
+    [$paraphe, $html] = docpdf_paraphe($html);
+    // Les styles propres à Chromium (n° de page @page, pied fixe) : le pied de wkhtmltopdf les remplace.
+    $html = (string) preg_replace('#<style id="doc-(numeros|paraphe)">.*?</style>#s', '', $html);
+    $html = docpdf_variables_css($html);
+    $html = (string) preg_replace_callback('#<style([^>]*)>(.*?)</style>#si', function ($m) {
+        $css = docpdf_calc($m[2]);
+        // flexbox → l'ancienne syntaxe (-webkit-box), à côté de la nouvelle.
+        $css = (string) preg_replace('#display\s*:\s*flex\b#', 'display:-webkit-box;display:flex', $css);
+        $css = (string) preg_replace('#justify-content\s*:\s*space-between#', '-webkit-box-pack:justify;justify-content:space-between', $css);
+        $css = (string) preg_replace('#flex-direction\s*:\s*column#', '-webkit-box-orient:vertical;flex-direction:column', $css);
+        // « background: url(…) left center/contain no-repeat » : la taille à part.
+        $css = (string) preg_replace('#background\s*:\s*(url\([^)]*\))\s*([^;/}]*)/\s*(contain|cover|[0-9.]+[a-z%]*)\s*([^;}]*)#', 'background:$1 $2 $4;background-size:$3', $css);
+        return '<style' . $m[1] . '>' . $css . '</style>';
+    }, $html);
+    $papier = '<style id="doc-papier">'
+        . 'html,body{margin:0!important;padding:0!important;background:#fff!important}'
+        . 'body.doc-desk{display:block!important}'
+        . '.doc-page{display:block!important;width:auto!important;min-height:0!important;height:auto!important;box-shadow:none!important;margin:0!important;padding-top:0!important;padding-bottom:0!important;page-break-after:always}'
+        . '.doc-page:last-child{page-break-after:auto}'
+        . '.doc-spacer{display:none!important}'
+        . '.doc-head{display:-webkit-box!important;-webkit-box-pack:justify;-webkit-box-align:start}'
+        . '.doc-head__logo{background-repeat:no-repeat!important;background-size:contain!important;-webkit-box-flex:0}'
+        . 'h1,h2,h3,h4,h5,.doc-title{page-break-after:avoid;page-break-inside:avoid}'
+        . 'tr,li,img,svg,figure{page-break-inside:avoid}'
+        . 'thead{display:table-header-group}'
+        . '*{-webkit-print-color-adjust:exact}'
+        . '</style>';
+    $html = stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $papier . '</head>', $html, 1) : $papier . $html;
+    return ['html' => $html, 'pied' => docpdf_pied_html($paraphe), 'paraphe' => $paraphe !== ''];
+}
+
+/** Chromium : le document tel quel (il lit tout notre CSS : @page, n° de page, pied fixe). */
+function docpdf_chromium(string $bin, string $fichier, string $sortie, string &$msg): void
+{
+    $profil = sys_get_temp_dir() . '/docpdf-' . getmypid() . '-' . substr(sha1($fichier), 0, 8);
+    $cmd = 'timeout ' . DOCPDF_DELAI . ' ' . escapeshellarg($bin)
+        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --no-first-run --no-default-browser-check'
+        . ' --no-pdf-header-footer --disable-javascript --run-all-compositor-stages-before-draw --virtual-time-budget=2000'
+        . ' --user-data-dir=' . escapeshellarg($profil) . ' --print-to-pdf=' . escapeshellarg($sortie)
+        . ' ' . escapeshellarg('file://' . $fichier) . ' 2>&1';
+    $msg = (string) @shell_exec($cmd);
+    @shell_exec('rm -rf ' . escapeshellarg($profil));
+}
+
+/**
+ * Le PDF de documents (un ou plusieurs, un seul fichier). null + $err si aucun moteur
+ * ne rend. $html : un HTML ou une liste (le dossier : DIP puis annexes, chacun repart à
+ * une nouvelle page).
+ */
+function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteur = null): ?string
+{
+    $err = null;
+    $m = docpdf_moteur();
+    if ($m === null) { $err = 'Aucun moteur PDF sur le serveur (wkhtmltopdf « patched qt » ou Chromium).'; return null; }
+    $moteur = $m['type'] === 'wk' ? 'wkhtmltopdf' : 'chromium';
+    $docs = is_array($html) ? array_values($html) : [$html];
+    $tmp = [];
+    $sortie = tempnam(sys_get_temp_dir(), 'docpdf') . '.pdf';
+    $msg = '';
+    try {
+        if ($m['type'] === 'chromium') {
+            $un = count($docs) > 1 ? docpdf_fusionner($docs) : $docs[0];
+            $f = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
+            file_put_contents($f, docpdf_integrer($un));
+            $tmp[] = $f;
+            docpdf_chromium($m['bin'], $f, $sortie, $msg);
+        } else {
+            $pieds = [];
+            $pages = [];
+            foreach ($docs as $h) {
+                $p = docpdf_papier(docpdf_integrer($h));
+                $f = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
+                file_put_contents($f, $p['html']);
+                $tmp[] = $f;
+                $pages[] = $f;
+                $pieds[] = $p['pied'];
+            }
+            // Un seul pied pour tout le fichier (celui du premier document : le DIP et ses
+            // annexes ont les mêmes parties) ; « n / N » compte tout le fichier.
+            $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
+            file_put_contents($pied, $pieds[0]);
+            $tmp[] = $pied;
+            $bas = str_contains($pieds[0], 'doc-paraphe') ? 30 : 14;
+            // Options globales, puis chaque page avec SES options (un pied par objet : wkhtmltopdf
+            // ne reporte pas les options de page d'un objet à l'autre).
+            $cmd = 'timeout ' . DOCPDF_DELAI . ' ' . escapeshellarg($m['bin'])
+                . ' --quiet --page-size A4 --disable-smart-shrinking --dpi 96 --image-quality 92'
+                . ' --margin-top 14mm --margin-bottom ' . $bas . 'mm --margin-left 0 --margin-right 0';
+            $parPage = ' --print-media-type --enable-local-file-access --encoding utf-8'
+                . ' --footer-html ' . escapeshellarg($pied) . ' --footer-spacing 3';
+            foreach ($pages as $f) $cmd .= ' page ' . escapeshellarg($f) . $parPage;
+            $cmd .= ' ' . escapeshellarg($sortie) . ' 2>&1';
+            $msg = (string) @shell_exec($cmd);
+        }
+        $pdf = is_file($sortie) ? (string) file_get_contents($sortie) : '';
+        if ($pdf === '') { $err = 'Le moteur PDF n’a rien produit' . (trim($msg) !== '' ? ' : ' . mb_substr(preg_replace('/\s+/', ' ', trim($msg)), 0, 240) : '.'); return null; }
+        return $pdf;
+    } finally {
+        foreach ($tmp as $f) @unlink($f);
+        @unlink($sortie);
+    }
+}
+
+/** Plusieurs documents (chacun avec sa mise en page) en un HTML : l'en-tête du premier,
+ *  le corps de chacun, un saut de page entre eux, un seul pied « Paraphe des parties ». */
+function docpdf_fusionner(array $docs): string
+{
+    $tete = preg_match('#<head[^>]*>.*?</head>#si', $docs[0], $m) ? $m[0] : '<head><meta charset="utf-8"></head>';
+    $n = 0;
+    $corps = array_map(function ($h) use (&$n) {
+        $c = preg_match('#<body[^>]*>(.*)</body>#si', $h, $m) ? $m[1] : $h;
+        return (string) preg_replace_callback('#<div class="doc-paraphe"[^>]*>.*?</table>\s*</div>#s', fn ($x) => $n++ ? '' : $x[0], $c);
+    }, $docs);
+    $classe = preg_match('#<body([^>]*)>#i', $docs[0], $m) ? $m[1] : '';
+    return '<!doctype html><html lang="fr">' . $tete . '<body' . $classe . '>'
+        . implode('<div style="break-before:page;page-break-before:always"></div>', $corps) . '</body></html>';
+}
+
+/** Un PDF « propre » : en-tête, fin de fichier, au moins une page, pas chiffré. */
+function docpdf_verifier(string $pdf): array
+{
+    if (!str_starts_with($pdf, '%PDF-')) return ['ok' => false, 'err' => 'Le fichier produit n’est pas un PDF.'];
+    if (!str_contains(substr($pdf, -2048), '%%EOF')) return ['ok' => false, 'err' => 'PDF incomplet (fin de fichier absente).'];
+    if (preg_match('#/Encrypt\b#', $pdf)) return ['ok' => false, 'err' => 'PDF chiffré.'];
+    $pages = preg_match_all('#/Type\s*/Page(?!s)#', $pdf);
+    if ($pages < 1) return ['ok' => false, 'err' => 'PDF sans page.'];
+    return ['ok' => true, 'pages' => $pages];
+}
+
+/** Les variables « {{ … }} » restées dans un document (une donnée manquait) : jamais envoyé ainsi. */
+function docpdf_trous(string $html): array
+{
+    $texte = (string) preg_replace('#<(style|script)[^>]*>.*?</\1>#si', '', $html);
+    return preg_match_all('#\{\{\s*([A-Za-z0-9_.]+)\s*\}\}#', $texte, $m) ? array_values(array_unique($m[1])) : [];
+}
+
+/**
+ * Le PDF d'un document généré, rendu une fois puis gardé tant que son HTML ne change pas.
+ * ['ok' => true, 'pdf', 'pages', 'octets', 'moteur', 'nom'] ou ['ok' => false, 'err', 'nom'].
+ */
+function docpdf_document(int $id, bool $forcer = false): array
+{
+    docpdf_schema();
+    $st = db()->prepare('SELECT id, name, body, file_path FROM crm_documents WHERE id = ?');
+    $st->execute([$id]);
+    $d = $st->fetch();
+    if (!$d) return ['ok' => false, 'err' => 'Document introuvable.', 'nom' => ''];
+    $nom = trim((string) ($d['name'] ?? '')) ?: 'document';
+    if (!empty($d['file_path'])) return ['ok' => false, 'err' => 'Fichier déposé (pas un document généré).', 'nom' => $nom];
+    $html = (string) ($d['body'] ?? '');
+    if (trim($html) === '') return ['ok' => false, 'err' => 'Document vide.', 'nom' => $nom];
+    $trous = docpdf_trous($html);
+    if ($trous) return ['ok' => false, 'err' => 'Variables non remplies : ' . implode(', ', array_slice($trous, 0, 6)) . '. Régénérez le document.', 'nom' => $nom];
+    $empreinte = sha1($html);
+    if (!$forcer) {
+        $c = db()->prepare('SELECT pdf, pages, octets, moteur FROM crm_doc_pdf WHERE doc_id = ? AND empreinte = ?');
+        $c->execute([$id, $empreinte]);
+        if ($r = $c->fetch()) return ['ok' => true, 'pdf' => (string) $r['pdf'], 'pages' => (int) $r['pages'], 'octets' => (int) $r['octets'], 'moteur' => (string) $r['moteur'], 'nom' => $nom, 'cache' => true];
+    }
+    $err = null; $moteur = null;
+    $pdf = docpdf_rendre($html, $err, $moteur);
+    if ($pdf === null) { error_log("docpdf: document $id — $err"); return ['ok' => false, 'err' => $err ?: 'PDF impossible.', 'nom' => $nom]; }
+    $v = docpdf_verifier($pdf);
+    if (!$v['ok']) { error_log("docpdf: document $id — {$v['err']}"); return ['ok' => false, 'err' => $v['err'], 'nom' => $nom]; }
+    try {
+        db()->prepare('REPLACE INTO crm_doc_pdf (doc_id, empreinte, pdf, pages, octets, moteur, cree_le) VALUES (?,?,?,?,?,?,NOW())')
+            ->execute([$id, $empreinte, $pdf, $v['pages'], strlen($pdf), (string) $moteur]);
+    } catch (Throwable $e) { error_log('docpdf cache: ' . $e->getMessage()); }
+    return ['ok' => true, 'pdf' => $pdf, 'pages' => $v['pages'], 'octets' => strlen($pdf), 'moteur' => (string) $moteur, 'nom' => $nom, 'cache' => false];
+}
+
+/** Un nom de fichier propre : « DIP — Claire Test.pdf ». */
+function docpdf_nom_fichier(string $nom): string
+{
+    $n = trim((string) preg_replace('#[\\\\/:*?"<>|\x00-\x1F]+#u', ' ', $nom));
+    return ($n !== '' ? mb_substr($n, 0, 150) : 'document') . '.pdf';
+}
+
+/** Les PDF d'une liste de documents, gardés en cache, effacés avec eux (RGPD, remise au DIP). */
+function docpdf_oublier(array $ids): void
+{
+    $ids = array_values(array_filter(array_map('intval', $ids)));
+    if (!$ids) return;
+    // Pas de docpdf_schema() ici : appelé dans une transaction, un CREATE TABLE la validerait.
+    try {
+        db()->prepare('DELETE FROM crm_doc_pdf WHERE doc_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')->execute($ids);
+    } catch (Throwable $e) { error_log('docpdf_oublier: ' . $e->getMessage()); }
+}
