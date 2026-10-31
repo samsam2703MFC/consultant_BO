@@ -802,8 +802,9 @@
   générés » = chaque DIP / contrat de `crm_documents` (candidat → sa fiche,
   étape, statut, date, auteur). Données déjà chargées : `listTemplates`,
   `lireDocTermes`, `listDocuments`.
-  · L'onglet liste aussi le **Contrat d'associé** et l'**Avenant** (cartes,
-  variables côté « Contrat », badges « Associé » / « Avenant » des générés).
+  · L'onglet liste aussi le **Contrat d'associé**, l'**Avenant** et la
+  **Convention de prêt avec garantie** (cartes, variables côté « Contrat »,
+  badges « Associé » / « Avenant » / « Prêt » des générés).
   · Routes : `GET /legal/docs`, `POST /legal/docs`, `PUT|DELETE
   /legal/docs/{id}`, `POST /legal/docs/{id}/fichier` (multipart),
   `GET /legal/docs/{id}/fichier[?dl=1]` (session exigée), `POST
@@ -2440,7 +2441,26 @@
   parenthèses ; « Article 1 : Objet ». Le même cadre en PDF (2 pages, charte de la
   marque) : `lib/cadre-bail-v4.pdf`, joint au point « Bail commercial » du
   countdown (voir « Countdown »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (12) + `DIP_ANCIENS`
+- **Version 13 : « Convention de prêt avec garantie »** (client, 31 oct. 2026 :
+  son document Word « Convention prêt CC garantie V01 », « c'est un vrai document,
+  récupère les variables ») : modèle AUTONOME `convention-pret` (type Contrat,
+  `'seul'`), relié à l'étape « Signature » SANS être obligatoire (`'facultatif'`
+  → `dip_lier_signature($id, false)` : à générer si nécessaire). Le Prêteur
+  (`preteur_texte`, zone de texte) prête à la société du franchisé (MÊMES clés
+  que le contrat : `franchise_forme`, `_denomination`, `_siege`, `_bce`,
+  `date_contrat`) `pret_montant` pour `pret_objet` au taux `pret_taux` (4,5 %,
+  groupe « Convention de prêt » des Conditions du contrat) ; garantie =
+  conversion des sommes dues en actions des `pret_actionnaires` (pacte
+  d'actionnaires en annexe 4) ; `pret_actions_franchiseur` (considérant B),
+  `pret_date`. Annexes citées : contrat de franchise, échéancier, mandat de
+  prélèvement, pacte d'actionnaires. Corrigé par rapport au Word : la date
+  d'échéance est « reprise en Annexe 2 » (l'échéancier ; le Word disait 3, le
+  mandat) ; ajoutés : « Fait à … », signature des actionnaires visés à l'art. 3
+  (le texte les dit signataires), paraphe Prêteur · Société. Aucune donnée de
+  la société du Word (dénomination, siège, BCE) dans le modèle. Carte et
+  « 🖨 Imprimer en PDF » dans Registre légal → DIP et contrat (badge « Prêt »
+  des générés).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (13) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

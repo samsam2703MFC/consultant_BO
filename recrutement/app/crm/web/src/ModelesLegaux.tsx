@@ -66,6 +66,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
   const contrat = templates.find((t) => t.code === 'dip-annexe-7') ?? null
   const associe = templates.find((t) => t.code === 'contrat-associe') ?? null
   const avenant = templates.find((t) => t.code === 'avenant-contrat') ?? null
+  const convention = templates.find((t) => t.code === 'convention-pret') ?? null
   const annexes = useMemo(() => (dip ? templates.filter((t) => t.annexeDe === dip.id).sort((a, b) => (a.annexeNo ?? 0) - (b.annexeNo ?? 0)) : []), [templates, dip])
   const reseau = termes?.reseau ?? {}
 
@@ -80,13 +81,13 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
         m.set(v.key, x)
       }
     }
-    poser(dip, 'dip'); annexes.filter((a) => a.code !== 'dip-annexe-7').forEach((a) => poser(a, 'dip')); poser(contrat, 'contrat'); poser(associe, 'contrat'); poser(avenant, 'contrat')
+    poser(dip, 'dip'); annexes.filter((a) => a.code !== 'dip-annexe-7').forEach((a) => poser(a, 'dip')); poser(contrat, 'contrat'); poser(associe, 'contrat'); poser(avenant, 'contrat'); poser(convention, 'contrat')
     const l = [...m.values()]
     const rang = (k: string) => { const i = GROUPES.findIndex((g) => g.cles.includes(k)); return i < 0 ? 99 : i }
     return l.sort((a, b) => rang(a.key) - rang(b.key) || a.label.localeCompare(b.label, 'fr'))
-  }, [dip, contrat, associe, avenant, annexes])
+  }, [dip, contrat, associe, avenant, convention, annexes])
 
-  const idsModeles = new Set([dip?.id, contrat?.id, associe?.id, avenant?.id].filter((x): x is number => x != null))
+  const idsModeles = new Set([dip?.id, contrat?.id, associe?.id, avenant?.id, convention?.id].filter((x): x is number => x != null))
   const historique = (generes ?? []).filter((d) => d.templateId != null && idsModeles.has(d.templateId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const annexesContrat = docsRegistre.filter((x) => x.contratAnnexe).sort((a, b) => (a.contratAnnexe ?? 0) - (b.contratAnnexe ?? 0))
 
@@ -149,6 +150,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
         {carteModele(contrat, '✍️', 'Contrat de franchise', { annexes: annexesContrat.length + 2 })}
         {carteModele(associe, '🤝', 'Contrat d’associé', { annexes: 0 })}
         {carteModele(avenant, '📝', 'Avenant au contrat', { annexes: 0 })}
+        {carteModele(convention, '🏦', 'Convention de prêt avec garantie', { annexes: 0 })}
       </div>
 
       {/* Annexes du DIP */}
@@ -242,7 +244,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
               <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                 {d.prospect ? <button type="button" onClick={() => onOuvrir(d.prospect ?? '')} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }} title="Ouvrir sa fiche">{d.prospect}</button> : <span style={{ color: MUT }}>—</span>}
               </span>
-              {d.templateId === dip?.id ? badge('DIP', '#F2F2F7', '#1D1D1F', 92) : d.templateId === associe?.id ? badge('Associé', '#F6E8EA', ACCENT, 92) : d.templateId === avenant?.id ? badge('Avenant', '#FBF3E6', AMBRE, 92) : badge('Contrat', '#F6E8EA', ACCENT, 92)}
+              {d.templateId === dip?.id ? badge('DIP', '#F2F2F7', '#1D1D1F', 92) : d.templateId === associe?.id ? badge('Associé', '#F6E8EA', ACCENT, 92) : d.templateId === avenant?.id ? badge('Avenant', '#FBF3E6', AMBRE, 92) : d.templateId === convention?.id ? badge('Prêt', '#EAF1F8', '#2E5E8C', 92) : badge('Contrat', '#F6E8EA', ACCENT, 92)}
               <span className="crm-ml-c" style={{ width: 150, flex: '0 0 auto', fontSize: 11.5, color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.stageLabel || '—'}</span>
               <span className="crm-ml-c" style={{ width: 76, flex: '0 0 auto', fontSize: 11.5, fontWeight: 600, color: st.c }}>{st.l}</span>
               <span className="crm-ml-c" style={{ width: 76, flex: '0 0 auto', fontSize: 11.5 }}>{court(d.createdAt)}</span>

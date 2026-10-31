@@ -2066,6 +2066,69 @@ DIPHTML,
 DIPHTML,
     ],
     [
+        'code' => 'convention-pret',
+        'n' => 0,
+        'nom' => 'Convention de prêt avec garantie',
+        'type' => 'contrat',
+        'seul' => true,
+        'etape2' => 'signature',
+        'facultatif' => true,
+        'desc' => 'Prêt à la société du franchisé (montant, objet, taux), garanti par la conversion en actions des actionnaires signataires ; annexes : contrat de franchise, échéancier, mandat de prélèvement, pacte d’actionnaires. À générer si nécessaire, à l’étape Signature.',
+        'vars' => [['key' => 'pret_date', 'label' => 'Convention de prêt : date', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'preteur_texte', 'label' => 'Convention de prêt : le Prêteur (nom, adresse ou siège, n° BCE ; un par ligne s’ils sont plusieurs)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'franchise_denomination', 'label' => 'Société du franchisé — dénomination', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_forme', 'label' => 'Société du franchisé — forme', 'source' => 'manual', 'required' => false, 'defaultValue' => 'société à responsabilité limitée'], ['key' => 'franchise_bce', 'label' => 'Société du franchisé — n° BCE', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'franchise_siege', 'label' => 'Société du franchisé — siège social', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'date_contrat', 'label' => 'Date du contrat de franchise', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pret_actions_franchiseur', 'label' => 'Convention de prêt : actions de la Société détenues par le Franchiseur', 'source' => 'manual', 'required' => false, 'defaultValue' => '[-]'], ['key' => 'pret_objet', 'label' => 'Convention de prêt : ce que le prêt finance (ex. l’aménagement du Point de Vente)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pret_montant', 'label' => 'Convention de prêt : montant, en lettres et en chiffres (ex. quarante mille euros (40.000 EUR))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'pret_taux', 'label' => 'Convention de prêt : taux d’intérêt annuel', 'source' => 'manual', 'required' => false, 'defaultValue' => '4,5 %'], ['key' => 'pret_actionnaires', 'label' => 'Convention de prêt : actionnaires dont les actions garantissent le prêt (art. 3)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<p style="text-align:center"><strong>CONVENTION DE PRÊT AVEC GARANTIE</strong></p>
+<p style="text-align:center"><strong>{{ pret_date }}</strong></p>
+<p class="dip-intro"><strong>ENTRE</strong></p>
+<p style="white-space:pre-line">{{ preteur_texte }}</p>
+<p><em>Ci-après dénommé(s) le « </em><strong><em>Prêteur</em></strong><em> »,</em></p>
+<p>D’UNE PART,</p>
+<p class="dip-intro"><strong>ET</strong></p>
+<p>La {{ franchise_forme }} {{ franchise_denomination }}, dont le siège est établi à {{ franchise_siege }} et inscrite à la Banque-Carrefour des Entreprises sous le numéro {{ franchise_bce }},</p>
+<p><em>Ci-après dénommée la « </em><strong><em>Société</em></strong><em> »,</em></p>
+<p>D’AUTRE PART.</p>
+<p>Le Prêteur et la Société sont ci-après dénommés ensemble les « Parties » ou individuellement une « Partie ».</p>
+<p class="dip-intro"><strong>IL A ÉTÉ PRÉALABLEMENT EXPOSÉ CE QUI SUIT :</strong></p>
+<p>(A) La Société a signé le {{ date_contrat }} un contrat de franchise avec la srl ASIMA, franchiseur du réseau « L’ATELIER BY » (le « Franchiseur »), repris en Annexe 1, aux termes duquel la Société exploite, en qualité de franchisé, un magasin distribuant des produits de boulangerie, pâtisserie et traiteur.</p>
+<p>(B) Le Franchiseur détient {{ pret_actions_franchiseur }} actions de la Société.</p>
+<p>(C) Afin d’accompagner la Société et en vue de financer {{ pret_objet }}, le Prêteur s’engage à mettre à disposition de la Société, à titre de prêt, la somme globale de {{ pret_montant }}.</p>
+<p class="dip-intro"><strong>CECI EXPOSÉ, IL A ÉTÉ CONVENU CE QUI SUIT :</strong></p>
+<h3>1 OBJET : PRÊT</h3>
+<p>Le Prêteur prête à la Société, qui accepte, une somme de {{ pret_montant }} destinée à couvrir {{ pret_objet }} dans le cadre de la mise sur pied de la franchise, conformément à la convention reprise en Annexe 1 (le « Prêt »).</p>
+<h3>2 MODALITÉS DE REMBOURSEMENT DU PRÊT</h3>
+<p>Le Prêt consenti à la Société portera intérêt au taux annuel de {{ pret_taux }}. En cas de remboursement en cours d’année, les intérêts seront calculés au prorata temporis de la période écoulée.</p>
+<p>Les intérêts seront payés conformément à l’échéancier repris en Annexe 2 et par prélèvement automatique dont l’autorisation figure en Annexe 3.</p>
+<p>Pour le cas où le Prêteur ne demanderait pas leur paiement, ces intérêts seront portés au crédit du montant en principal dû et porteront eux-mêmes intérêt au taux ci-dessus défini.</p>
+<h3>3 GARANTIE</h3>
+<p class="dip-intro">Le Prêteur, avec faculté de substitution, aura la faculté de convertir les montants restant dus en actions de la Société détenues par les actionnaires suivants : {{ pret_actionnaires }}, signataires de la présente convention de prêt :</p>
+<ul>
+<li>en cas d’inexécution de ses obligations par la Société ;</li>
+<li>en cas de faillite ou de mise en liquidation de la Société.</li>
+</ul>
+<p>Les modalités de cette conversion sont précisées dans le pacte d’actionnaires de la Société repris en Annexe 4. En cas de conversion, le Prêt dont il est question dans la présente convention sera considéré comme remboursé.</p>
+<h3>4 REMBOURSEMENT ANTICIPÉ</h3>
+<p class="dip-intro">4.1 Le Prêt sera toutefois exigible et sera remboursé par anticipation par la Société en cas de survenance de l’un des événements suivants avant la date d’échéance reprise en Annexe 2 :</p>
+<p>(a) la cession de tout ou partie des liens contractuels de la Société avec le Prêteur, à l’initiative de la Société ou du Prêteur ;</p>
+<p>(b) la cession totale par le Prêteur de sa participation dans la Société ;</p>
+<p>(c) la cession du contrôle de la Société à un tiers ;</p>
+<p>(d) l’entrée d’un nouvel associé dans le capital de la Société.</p>
+<p>4.2 Le Prêt pourra par ailleurs, à tout moment, faire l’objet d’un remboursement anticipé total ou partiel à l’initiative de la Société. Aucune indemnité de remboursement anticipé ne sera due.</p>
+<h3>5 LOI APPLICABLE ET COMPÉTENCE</h3>
+<p>5.1 La présente convention est exclusivement régie par le droit belge et sera interprétée conformément à ce dernier.</p>
+<p>5.2 Tout litige auquel la présente convention pourrait donner lieu, et notamment pour sa validité, sa formation, sa conclusion, son interprétation ou son exécution, sera exclusivement soumis à la compétence des tribunaux de l’arrondissement du siège social de la Société.</p>
+<p>Fait à ………………………, le {{ pret_date }}, en autant d’exemplaires originaux que de Parties, chacune reconnaissant avoir reçu le sien.</p>
+<table><thead><tr><td style="width:33%"><strong>Le Prêteur</strong></td><td style="width:33%"><strong>La Société</strong><br>{{ franchise_denomination }}</td><td><strong>Les actionnaires visés à l’article 3</strong></td></tr></thead><tr><td><br><br><br>Nom :<br>Titre / qualité :</td><td><br><br><br>Nom :<br>Titre / qualité :</td><td><br><br><br>Nom :<br>Titre / qualité :</td></tr></table>
+<h3>ANNEXES</h3>
+<p>Annexe 1 : Contrat de franchise</p>
+<p>Annexe 2 : Échéancier de remboursement</p>
+<p>Annexe 3 : Mandat de prélèvement</p>
+<p>Annexe 4 : Pacte d’actionnaires de la Société</p>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Prêteur</th><th>La Société</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
         'code' => 'avenant-contrat',
         'n' => 0,
         'nom' => 'Avenant au contrat de franchise',

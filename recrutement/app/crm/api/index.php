@@ -2527,8 +2527,12 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * cession libre, sous-location, préemption, clause suspensive de financement, permis
  * socio-économique, fin du bail), vérifications avant de signer, rappel DIP → un mois →
  * contrat avec le bail joint ; variables `bail_*` ; DIP § 4 et contrat art. 23 la citent.
+ * 13 (client, 31 oct. 2026, « c'est un vrai document, récupère les variables ») : modèle
+ * autonome « Convention de prêt avec garantie » (`convention-pret`, type Contrat), relié à
+ * l'étape « Signature » SANS être obligatoire (à générer si nécessaire) ; variables `pret_*`
+ * et `preteur_texte`, société du franchisé et date du contrat reprises des clés existantes.
  */
-const DIP_LIB_VERSION = 12;
+const DIP_LIB_VERSION = 13;
 const DIP_ANCIENS = [
     'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
@@ -2568,7 +2572,7 @@ function dip_etape_signature(): ?string
 }
 
 /** Le contrat (annexe 7) se génère aussi seul à l'étape « Signature ». */
-function dip_lier_signature(int $tplId): void
+function dip_lier_signature(int $tplId, bool $requis = true): void
 {
     $etape = dip_etape_signature();
     if ($etape === null || $tplId <= 0) return;
@@ -2576,7 +2580,7 @@ function dip_lier_signature(int $tplId): void
     $st->execute([$tplId, $etape]);
     if ((int) $st->fetchColumn() > 0) return;
     $pos = (int) db()->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_doc_template_stages WHERE template_id = ' . $tplId)->fetchColumn();
-    db()->prepare("INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?, ?, 1, 'manuel', ?)")->execute([$tplId, $etape, $pos]);
+    db()->prepare("INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?, ?, ?, 'manuel', ?)")->execute([$tplId, $etape, $requis ? 1 : 0, $pos]);
 }
 
 /**
@@ -2602,7 +2606,7 @@ function dip_annexe_creer(array $m): string
     ]);
     $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
         ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
-    if (!empty($m['etape2'])) dip_lier_signature($id);
+    if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
     return 'créé';
 }
 
@@ -2614,7 +2618,7 @@ function dip_modele_seul_creer(array $m): string
         'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
         'format' => 'pdf', 'active' => true, 'body' => $m['body'], 'stages' => [], 'variables' => $m['vars'],
     ]);
-    if (!empty($m['etape2'])) dip_lier_signature($id);
+    if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
     return 'créé';
 }
 
@@ -2642,7 +2646,7 @@ function crm_dip_maj(): void
             $t = $st->fetch();
             if (!$t) { $bilan[$m['code']] = dip_annexe_creer($m); continue; }
             $id = (int) $t['id'];
-            if (!empty($m['etape2'])) dip_lier_signature($id);
+            if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
             // Nom et type : seulement s'ils sont encore ceux d'une version précédente.
             if (in_array((string) $t['name'], DIP_ANCIENS_NOMS[$m['code']] ?? [], true)) {
                 $typeDip = dip_type_de([]);
@@ -2728,7 +2732,7 @@ function crm_dip_2026_10(): void
         }
         $pdo->commit();
         foreach ($modeles as $m) if (!empty($m['seul'])) { dip_modele_seul_creer($m); }
-        foreach ($modeles as $m) if (!empty($m['etape2']) && empty($m['seul'])) dip_lier_signature((int) $ids[$m['code']]);
+        foreach ($modeles as $m) if (!empty($m['etape2']) && empty($m['seul'])) dip_lier_signature((int) $ids[$m['code']], empty($m['facultatif']));
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_2026_10', '1');
         setting_put('dip_2026_10_bilan', json_encode(['modeles' => $ids, 'etape' => $etape, 'type' => $type], JSON_UNESCAPED_UNICODE));
