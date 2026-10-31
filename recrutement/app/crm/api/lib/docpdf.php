@@ -176,7 +176,7 @@ function docpdf_papier(string $html): array
         $css = (string) preg_replace('#justify-content\s*:\s*space-between#', '-webkit-box-pack:justify;justify-content:space-between', $css);
         $css = (string) preg_replace('#flex-direction\s*:\s*column#', '-webkit-box-orient:vertical;flex-direction:column', $css);
         // « background: url(…) left center/contain no-repeat » : la taille à part.
-        $css = (string) preg_replace('#background\s*:\s*(url\([^)]*\))\s*([^;/}]*)/\s*(contain|cover|[0-9.]+[a-z%]*)\s*([^;}]*)#', 'background:$1 $2 $4;background-size:$3', $css);
+        $css = (string) preg_replace('#background\s*:\s*(url\([^)]*\))\s*([^;/}]*)/\s*(contain|cover|[0-9.]+[a-z%]*)\s*([^;}]*)#', 'background:$1 $2 $4;-webkit-background-size:$3;background-size:$3', $css);
         return '<style' . $m[1] . '>' . $css . '</style>';
     }, $html);
     $papier = '<style id="doc-papier">'
@@ -193,6 +193,19 @@ function docpdf_papier(string $html): array
         . '*{-webkit-print-color-adjust:exact}'
         . '</style>';
     $html = stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $papier . '</head>', $html, 1) : $papier . $html;
+    // Un SVG « width=100% » sans hauteur (la carte de l'annexe 1) a une hauteur NULLE dans ce
+    // WebKit : on lui donne la largeur utile de la page et la hauteur de ses proportions.
+    $html = (string) preg_replace_callback('#<svg\b([^>]*)>#i', function ($m) {
+        $a = $m[1];
+        if (!preg_match('#viewBox="\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*"#i', $a, $vb) || preg_match('#\sheight="#i', $a) || !preg_match('#\swidth="100%"#i', $a)) return $m[0];
+        $l = 160; $h = round($l * (float) $vb[2] / max(1, (float) $vb[1]), 1);
+        $a = (string) preg_replace('#\swidth="100%"#i', ' width="' . $l . 'mm" height="' . $h . 'mm"', $a);
+        $a = (string) preg_replace('#max-height:[^;"]*;?#i', '', $a);
+        return '<svg' . $a . '>';
+    }, $html);
+    // Logo et polices intégrés APRÈS les variables : un « data:image/png;base64 » contient un
+    // « ; » qui couperait la déclaration --logo.
+    $html = docpdf_integrer($html);
     return ['html' => $html, 'pied' => docpdf_pied_html($paraphe), 'paraphe' => $paraphe !== ''];
 }
 
@@ -235,7 +248,7 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             $pieds = [];
             $pages = [];
             foreach ($docs as $h) {
-                $p = docpdf_papier(docpdf_integrer($h));
+                $p = docpdf_papier($h);
                 $f = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
                 file_put_contents($f, $p['html']);
                 $tmp[] = $f;
@@ -247,14 +260,14 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
             file_put_contents($pied, $pieds[0]);
             $tmp[] = $pied;
-            $bas = str_contains($pieds[0], 'doc-paraphe') ? 30 : 14;
+            $bas = str_contains($pieds[0], 'doc-paraphe') ? 32 : 14;
             // Options globales, puis chaque page avec SES options (un pied par objet : wkhtmltopdf
             // ne reporte pas les options de page d'un objet à l'autre).
             $cmd = 'timeout ' . DOCPDF_DELAI . ' ' . escapeshellarg($m['bin'])
                 . ' --quiet --page-size A4 --disable-smart-shrinking --dpi 96 --image-quality 92'
                 . ' --margin-top 14mm --margin-bottom ' . $bas . 'mm --margin-left 0 --margin-right 0';
             $parPage = ' --print-media-type --enable-local-file-access --encoding utf-8'
-                . ' --footer-html ' . escapeshellarg($pied) . ' --footer-spacing 3';
+                . ' --footer-html ' . escapeshellarg($pied) . ' --footer-spacing 4';
             foreach ($pages as $f) $cmd .= ' page ' . escapeshellarg($f) . $parPage;
             $cmd .= ' ' . escapeshellarg($sortie) . ' 2>&1';
             $msg = (string) @shell_exec($cmd);
