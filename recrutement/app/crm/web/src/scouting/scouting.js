@@ -1,7 +1,8 @@
 /* Scouting — recopié du BO consultant (consultant_BO, octobre 2026) : le CRM en
  * garde SA copie, pour toujours. Seules différences : l'API (celle du CRM),
  * Leaflet (celui du CRM), la grille de population (public/geo) et les neutres
- * froids du style A — voir tools/scouting-recopie.py. */
+ * froids du style A. Le BO l'a retiré le 31/10/2026 : ce fichier est désormais
+ * la seule version, à modifier ici. */
 /* Scouting commercial — logique applicative.
  * Port fidèle de la classe Component du prototype Design Component
  * (Scouting Belgique.dc.html) : même état, mêmes calculs, mêmes libellés.

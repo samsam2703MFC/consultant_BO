@@ -1,0 +1,96 @@
+name: Scouting — relecture OpenStreetMap
+
+# Le cache OpenStreetMap de l'Étude de faisabilité (table ceo_scouting_tile) :
+# neuf secteurs de commerces et leur zoning d'activité, relus chaque dimanche.
+# C'est le cron hebdomadaire que le BO consultant posait jusqu'au 31/10/2026
+# (/etc/cron.d/cockpit-scouting, bin/scouting_refresh.php), venu dans le CRM
+# avec l'écran. Overpass prend une à trois minutes par secteur : personne ne
+# doit l'attendre à l'ouverture de l'écran, qui ne relit lui-même qu'un
+# secteur absent ou à la demande.
+#
+# Le script (tools/scouting-relecture.php) part par stdin — aucun fichier
+# n'est déposé sur le serveur — et utilise le code du CRM déployé. Il ne relit
+# que les secteurs absents ou vieux de plus de six jours, sauf « forcer ».
+# À la main : Actions → « Scouting — relecture OpenStreetMap » → Run workflow.
+# La planification ne tourne que depuis la branche par défaut (main).
+
+on:
+  schedule:
+    - cron: '15 2 * * 0'   # dimanche 2 h 15 UTC — 3 h 15 ou 4 h 15 à Bruxelles
+  workflow_dispatch:
+    inputs:
+      passe:
+        description: "Quoi relire"
+        type: choice
+        options: [tout, commerces, zoning]
+        default: tout
+      forcer:
+        description: "Relire aussi les secteurs récents (moins de six jours)"
+        type: boolean
+        default: false
+      secteurs:
+        description: "Seulement ces secteurs, de 0 à 8, séparés par des espaces (vide = tous)"
+        type: string
+        default: ''
+
+# Une relecture à la fois, et jamais interrompue par la suivante.
+concurrency:
+  group: scouting-relecture
+  cancel-in-progress: false
+
+jobs:
+  relire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Relire OpenStreetMap sur le serveur
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          PASSE: ${{ github.event.inputs.passe || 'tout' }}
+          FORCER: ${{ github.event.inputs.forcer || 'false' }}
+          SECTEURS: ${{ github.event.inputs.secteurs || '' }}
+        run: |
+          set -euo pipefail
+          set -f   # la liste des secteurs est saisie à la main : jamais de joker
+          missing=""
+          [ -z "$SSH_HOST" ] && missing="$missing SSH_HOST"
+          [ -z "$SSH_USER" ] && missing="$missing SSH_USER"
+          [ -z "$SSH_KEY" ] && missing="$missing SSH_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets manquants :$missing — Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+          # Les options du script, construites ici et nulle part ailleurs : rien
+          # de ce qui est saisi n'atteint le serveur sans être reconnu.
+          case "$PASSE" in
+            commerces) ARGS="" ;;
+            zoning)    ARGS="--zoning" ;;
+            *)         ARGS="--tout" ;;
+          esac
+          [ "$FORCER" = "true" ] && ARGS="$ARGS --force"
+          for s in $SECTEURS; do
+            case "$s" in
+              [0-8]) ARGS="$ARGS $s" ;;
+              *) echo "::error::Secteur « $s » inconnu : de 0 à 8."; exit 1 ;;
+            esac
+          done
+          ARGS="${ARGS# }"
+
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} -o ServerAliveInterval=60 $SSH_USER@$SSH_HOST"
+
+          echo "== relecture : ${ARGS:-commerces} =="
+          $SSH "php -f /dev/stdin -- $ARGS" < tools/scouting-relecture.php
