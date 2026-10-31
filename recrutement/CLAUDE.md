@@ -2630,7 +2630,7 @@
   `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
   données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
   réactive dans Paramètres → Documents.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (16) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (17) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2764,6 +2764,57 @@
   « Remettre au DIP » reconnaissent le projet de contrat du dossier à un DIP classé
   à la MÊME étape dans les dix minutes ; seule, l'annexe 7 est le contrat (avant,
   générer le DIP marquait « Contrat de franchise ✓ » dans l'assistant et le suivi).
+
+## Page « Présentation du point de vente proposé » du DIP (31 oct. 2026)
+
+- Client : « dans l'impression du DIP rajouter une page de présentation du magasin —
+  photo de l'emplacement, photo intérieure, ou plusieurs — à récupérer dans la fiche
+  d'emplacement : visualisation extérieure, situation, visualisation intérieure », puis
+  « avec aussi le CA cible à maturité… toutes les infos de la fiche importantes à
+  savoir ». Lib DIP **v17** : `<section data-presentation="magasin">` en tête du
+  CHAPITRE II (page à part, avant « I - Informations juridiques »), titre « Présentation
+  du point de vente proposé » + une phrase (« à titre indicatif »).
+- À la génération (`GenererDossier` → `presentation.ts`, `presentationHtml`) la section
+  reçoit **« Le point de vente en bref »** (tableau : adresse, localité · province, statut
+  de l'emplacement `KINDS`, surface, **CA cible à maturité** — la même source que
+  l'annexe 11 : CA plan du dossier d'implantation, sinon CA saisi —, investissement,
+  ouverture visée, zone de chalandise : N codes, exclusive ou non ; une ligne vide ne
+  s'écrit pas) puis les **photos par vue** — Visualisation extérieure · Situation ·
+  Visualisation intérieure, deux au plus par vue, six en tout (`PRES_MAX_PAR_VUE`,
+  `PRES_MAX`) ; à défaut d'extérieur, la photo de présentation de l'emplacement. Les
+  photos sont lues par la session (`urlFichierProjet`), RÉDUITES dans le navigateur
+  (1000 px, JPEG 0,72) et INTÉGRÉES en data: (le PDF du serveur n'a rien à chercher ;
+  la limite d'envoi PHP est basse : ~90 Ko la page). Mise en page en tableaux et en mm
+  (wkhtmltopdf ne lit ni flexbox ni grid). Sans emplacement ni photo ni information :
+  la page est RETIRÉE. Générer : ligne « Présentation du point de vente » en tête de la
+  liste des annexes (📷 N photos · ⚠ sans photo · ⚠ sans emplacement), bouton grisé tant
+  que les photos se lisent. Registre légal (aperçu, 🖨) : « — » et cadres vides.
+- **Les photos se classent sur l'emplacement** : Emplacements → Éditer → bloc
+  « Présentation du point de vente (DIP) » (`DocumentsEmplacement.tsx`) — par vue,
+  vignettes (✕ = retirer de la présentation, la photo reste dans 📁 Fichiers → Photos),
+  « ＋ Ajouter » (JPEG, PNG, WEBP ; dépôt par morceaux), « Photos du projet… » (une photo
+  déjà dans le Drive). Enregistré TOUT DE SUITE (pas le bouton « Enregistrer »). La vue
+  vit dans **`crm_proj_vues`** (ref `pf:`/`lf:`/`om:` → `exterieur` · `situation` ·
+  `interieur` · `preplan`, table du CRM seul, `proj_vue_poser`) ; `GET /projets/{opp}`
+  la rend (`vue`), le dépôt (`vue` au dernier morceau) et `PUT /projets/{opp}/fichiers`
+  la posent, la suppression la retire. L'assistant de création ne l'a pas : la fiche
+  doit exister (« Éditer » ensuite).
+- **Pré-plan d'architecte** (client : « rajouter le pré-plan d'architecte dans les
+  documents liés à l'emplacement ») : même bloc — « ＋ Déposer le pré-plan » (PDF,
+  image, DWG/DXF) → 📁 Fichiers → **Plans d'implantation** (vue `preplan`, visibilité
+  « Après signature » : la règle des plans), « ★ Dernier », 📐 ouvrir, ✕ = ne plus le
+  compter comme pré-plan. Il n'est PAS dans le DIP (rien des plans avant la signature).
+- **DIP régénéré = une seule version jointe** (client, en session de test : « quand je
+  regénère le DIP je regénère aussi toutes les annexes ») : Générer refait TOUT (DIP et
+  chaque annexe, carte de la zone, budget, TF Buddy, page de présentation, PDF) en
+  NOUVEAUX documents ; les anciens restent dans la fiche (« + N autres »), mais
+  `stage_document_attachments` ne joint plus que la DERNIÈRE version de chaque document
+  (même modèle et même nom ; deux avenants numérotés restent deux documents ; un fichier
+  déposé part toujours) — l'e-mail d'étape emportait chaque version. Pour repartir de
+  zéro : fiche → Profil → « ↩ Remettre le dossier au DIP » → « Depuis le DIP ».
+- Diagnostic des données : le DIP d'exemple (`tools/fixtures/docpdf-exemple.json`, données
+  et photos FICTIVES) porte la page ; `diag-docpdf.php` en sort la vignette rendue par
+  wkhtmltopdf (« présentation du point de vente : page n »).
 
 ## Lire un document généré (31 oct. 2026)
 

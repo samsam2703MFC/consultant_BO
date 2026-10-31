@@ -1553,11 +1553,50 @@ function proj_contenu_suspect(string $abs, string $ext): string
 /** Fichiers d'un projet pour l'écran (sans le chemin disque). */
 function proj_liste_ecran(int $oppId): array
 {
-    return array_map(function ($e) {
+    $vues = proj_vues();
+    return array_map(function ($e) use ($vues) {
         $e['manquant'] = $e['_disque'] === null;
+        $e['vue'] = $vues[$e['ref']] ?? '';
         unset($e['_disque']);
         return $e;
     }, proj_entrees(db(), $oppId, proj_uploads()));
+}
+
+/**
+ * La « vue » d'un fichier de projet (client, 31 oct. 2026 : « une page de présentation
+ * du magasin dans le DIP — photo de l'emplacement, photo intérieure, ou plusieurs — à
+ * récupérer dans la fiche d'emplacement : visualisation extérieure, situation,
+ * visualisation intérieure » ; « rajouter le pré-plan d'architecte dans les documents
+ * liés à l'emplacement »). Table du CRM seul (`crm_proj_vues`, clé = la ref du fichier :
+ * pf:/lf:/om:) — la lib partagée des projets n'en sait rien. Une photo qui a une vue
+ * extérieure / situation / intérieure part dans la page « Présentation du point de
+ * vente » du DIP ; `preplan` = le pré-plan d'architecte (dossier Plans d'implantation).
+ */
+const PROJ_VUES = ['exterieur', 'situation', 'interieur', 'preplan'];
+function proj_vues_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        db()->exec("CREATE TABLE IF NOT EXISTS crm_proj_vues (
+            ref VARCHAR(40) PRIMARY KEY,
+            vue VARCHAR(16) NOT NULL,
+            maj_le TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (Throwable $e) { /* droits : les lectures diront le reste */ }
+}
+function proj_vues(): array
+{
+    proj_vues_schema();
+    try { return array_column(db()->query('SELECT ref, vue FROM crm_proj_vues')->fetchAll(), 'vue', 'ref'); } catch (Throwable $e) { return []; }
+}
+/** Pose (ou retire, vue vide) la vue d'un fichier. */
+function proj_vue_poser(string $ref, string $vue): void
+{
+    proj_vues_schema();
+    if ($vue === '' || !in_array($vue, PROJ_VUES, true)) { db()->prepare('DELETE FROM crm_proj_vues WHERE ref = ?')->execute([$ref]); return; }
+    db()->prepare('INSERT INTO crm_proj_vues (ref, vue) VALUES (?, ?) ON DUPLICATE KEY UPDATE vue = VALUES(vue)')->execute([$ref, $vue]);
 }
 
 /** Après un envoi : date de l'envoi, et un fichier resté « équipe » s'ouvre aux candidats (un plan : après signature). */
@@ -2549,10 +2588,16 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * tête du DIP, signature, et accusé de réception (annexe 13 : sa ligne, sa déclaration,
  * sa signature ; « en autant d'exemplaires que de parties »). Annexe 1 : la carte de la
  * zone de chalandise (`<div data-carte="zone">`, dessinée à la génération, carteZone.ts).
+ * 17 (client, 31 oct. 2026 : « dans l'impression du DIP rajouter une page de présentation
+ * du magasin — photo de l'emplacement, photo intérieure, ou plusieurs — à récupérer dans la
+ * fiche d'emplacement ») : en tête du chapitre II, `<section data-presentation="magasin">`
+ * — une page « Présentation du point de vente proposé », développée à la génération par
+ * les photos de l'emplacement (vues extérieure, situation, intérieure : presentation.ts),
+ * retirée quand il n'y en a aucune.
  */
-const DIP_LIB_VERSION = 16;
+const DIP_LIB_VERSION = 17;
 const DIP_ANCIENS = [
-    'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
+    'dip' => ['2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
@@ -7627,7 +7672,17 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     $tplSeen = [];   // annexes de modèle jointes une seule fois
     $vus = [];       // un même fichier (ex. certificats : annexe 2 du DIP ET annexe du contrat) ne part qu'une fois
     $etudeVue = false;
-    foreach ($st->fetchAll() as $d) {
+    $lignes = $st->fetchAll();
+    // Un DIP (et ses annexes) régénéré : seule la DERNIÈRE version part (client, 31 oct. 2026, en
+    // session de test : « quand je regénère le DIP je regénère aussi toutes les annexes ») — sans
+    // cette règle l'e-mail emportait chaque version. Clé : le modèle ET le nom (deux avenants,
+    // numérotés, sont deux documents). Un fichier déposé à la main part toujours.
+    $dernier = [];
+    foreach ($lignes as $d) {
+        if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[(int) $d['template_id'] . '|' . trim((string) $d['name'])] = (int) $d['id'];
+    }
+    foreach ($lignes as $d) {
+        if (!empty($d['template_id']) && empty($d['file_path']) && ($dernier[(int) $d['template_id'] . '|' . trim((string) $d['name'])] ?? 0) !== (int) $d['id']) continue;
         $name = trim((string) ($d['name'] ?? '')) ?: 'document';
         if (!empty($d['file_path'])) {                               // fichier téléversé
             $path = __DIR__ . '/../uploads/documents/' . basename((string) $d['file_path']);
@@ -12426,6 +12481,7 @@ try {
         db()->prepare('INSERT INTO crm_proj_files (opp_id, dossier, nom, chemin, mime, taille, visible, cree_par) VALUES (?,?,?,?,?,?,?,?)')
             ->execute([$opp, $dossier, $nom, "$opp/$fichier", proj_mime($nom), $taille, $vis, (string) (crm_current_user()['name'] ?? '')]);
         $ref = 'pf:' . db()->lastInsertId();
+        if (in_array($_POST['vue'] ?? '', PROJ_VUES, true)) proj_vue_poser($ref, (string) $_POST['vue']);
         audit_log('projet_fichier_depose', 'projet', (string) $opp, ['ref' => $ref, 'nom' => $nom, 'dossier' => $dossier, 'taille' => $taille]);
         out(['ok' => true, 'ref' => $ref, 'fichiers' => proj_liste_ecran($opp)]);
     }
@@ -12450,7 +12506,8 @@ try {
             db()->prepare('INSERT INTO crm_proj_meta (ref, dossier, visible) VALUES (?,?,?) ON DUPLICATE KEY UPDATE dossier = VALUES(dossier), visible = VALUES(visible)')->execute([$ref, $dossier, $vis]);
             if ($nom !== '' && preg_match('/^lf:(\d+)$/', $ref, $mm)) db()->prepare('UPDATE crm_loc_files SET crm_loc_file_name = ? WHERE crm_loc_file_id = ?')->execute([$nom, (int) $mm[1]]);
         }
-        audit_log('projet_fichier_modifie', 'projet', (string) $opp, ['ref' => $ref, 'dossier' => $dossier, 'visible' => $vis]);
+        if (array_key_exists('vue', $b)) proj_vue_poser($ref, (string) $b['vue']);
+        audit_log('projet_fichier_modifie', 'projet', (string) $opp, ['ref' => $ref, 'dossier' => $dossier, 'visible' => $vis] + (array_key_exists('vue', $b) ? ['vue' => (string) $b['vue']] : []));
         out(['ok' => true, 'fichiers' => proj_liste_ecran($opp)]);
     }
     /* Supprimer : une pièce d'implantation ou une étude disparaît AUSSI de son
@@ -12471,6 +12528,7 @@ try {
         }
         if ($e['_disque'] !== null) @unlink((string) $e['_disque']);
         try { db()->prepare('DELETE FROM crm_proj_meta WHERE ref = ?')->execute([$ref]); } catch (Throwable $x) {}
+        try { proj_vue_poser($ref, ''); } catch (Throwable $x) {}
         audit_log('projet_fichier_supprime', 'projet', (string) $opp, ['ref' => $ref, 'nom' => $e['nom']]);
         out(['ok' => true, 'fichiers' => proj_liste_ecran($opp)]);
     }

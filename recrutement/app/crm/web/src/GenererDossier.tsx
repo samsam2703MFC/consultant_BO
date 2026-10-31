@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
+import { chargerPhotosPresentation, MARQUE_PRESENTATION, presentationHtml, type PhotoPres } from './presentation'
+import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, nombreFr, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
@@ -220,7 +222,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Le dossier d'implantation de l'emplacement : son « CA plan » est le CA de l'emplacement
   // (Emplacements → Éditer le lit là quand le dossier existe).
   const [impls, setImpls] = useState<ImplListItem[] | null>(null)
-  useEffect(() => { if (aBudget) void listImplantations().then(setImpls).catch(() => setImpls([])) }, [aBudget])
+  // le CA plan des dossiers d'implantation : annexe 11 (budget) et page de présentation du point de vente
+  const lireImpls = aBudget || docs.some((d) => d.body.includes('data-presentation="magasin"'))
+  useEffect(() => { if (lireImpls) void listImplantations().then(setImpls).catch(() => setImpls([])) }, [lireImpls])
   // Points de vente du réseau (DIP) : les boutiques actives du Cockpit.
   const aCockpit = docs.some((d) => /\{\{\s*reseau_(points_vente|franchises)\s*\}\}/.test(d.body))
   const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
@@ -243,6 +247,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const oppId: number | null = oppCand?.id ?? cand?.oppId ?? null
   const duLieu = (oppId && termes?.lieux[String(oppId)]) || {}
   const zoneOpp = oppId ? zones?.find((x) => x.oppId === oppId) : undefined
+  // Page « Présentation du point de vente proposé » (DIP) : les photos de l'emplacement
+  // (vues extérieure, situation, intérieure — Éditer l'emplacement), réduites et intégrées.
+  const aPres = docs.some((d) => d.body.includes('data-presentation="magasin"'))
+  const [photosPres, setPhotosPres] = useState<PhotoPres[] | null>(null)
+  useEffect(() => {
+    if (!aPres) return
+    if (!oppId) { setPhotosPres([]); return }
+    let vivant = true
+    setPhotosPres(null)
+    void listFichiersProjet(oppId).then(async (f) => { const p = f ? await chargerPhotosPresentation(oppId, f) : []; if (vivant) setPhotosPres(p) })
+    return () => { vivant = false }
+  }, [aPres, oppId])
   // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
   const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
   const [contours, setContours] = useState<Contour[] | null>(null)
@@ -274,6 +290,24 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return n > 0 ? { val: String(Math.round(n)), quoi: `CA saisi sur l’emplacement (${(oppCand?.revenue ?? '').trim()})` } : null
   })()
   const deLaZone = deLaZoneBase
+  // « Le point de vente en bref » (page de présentation du DIP) : ce que la fiche d'emplacement dit d'important.
+  const infosPres: [string, string][] = (() => {
+    if (!oppCand) return []
+    const cp = (oppCand.postalCode ?? '').trim()
+    const prov = cp ? tableCp?.get(cp)?.province ?? '' : ''
+    const surf = (oppCand.surface ?? '').trim()
+    const ca = caEmpl ? Math.round(nombreFr(caEmpl.val)) : 0
+    return [
+      ['Adresse', (oppCand.spot ?? '').trim()],
+      ['Localité', [[cp, (oppCand.city ?? '').trim()].filter(Boolean).join(' '), prov].filter(Boolean).join(' · ')],
+      ['Statut de l’emplacement', KINDS.find((k) => k.value === oppCand.kind)?.label ?? ''],
+      ['Surface', surf && /^\d[\d\s.,]*$/.test(surf) ? `${surf} m²` : surf],
+      ['CA cible à maturité (5e année)', ca > 0 ? `${ca.toLocaleString('fr-BE')} € HT par an` : ''],
+      ['Investissement estimé', (oppCand.investment ?? '').trim()],
+      ['Ouverture visée', (oppCand.completion ?? '').trim()],
+      ['Zone de chalandise', zoneOpp?.cps.length ? `${zoneOpp.cps.length} ${zoneOpp.cps.length > 1 ? 'codes postaux' : 'code postal'} — territoire ${zoneOpp.exclusif ? 'exclusif' : 'non exclusif'}` : ''],
+    ]
+  })()
   // N° du DIP proposé : DIP-AAAA-MMJJ-INITIALES (retenu ensuite pour le candidat, repris par le contrat).
   const numeroDip = (() => {
     const d = new Date(); const p = (n: number) => String(n).padStart(2, '0')
@@ -380,9 +414,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const bud = useBudget(aBudget)
-  const contenu = (d: DocTemplate) => sanitizeDocHtml(paraphe2(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu), valeursRendu)).replace(MARQUE_CARTE, () => carte)
+  const contenu = (d: DocTemplate) => sanitizeDocHtml(paraphe2(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu), valeursRendu))
+    .replace(MARQUE_CARTE, () => carte).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres))
   const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, photosPres, infosPres])
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
   const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
@@ -408,6 +443,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
   const etat = (d: DocTemplate): { txt: string; ton: 'ok' | 'ko' | 'neutre'; titre?: string } => {
     const n = d.annexes?.length ?? 0
+    if (d.body.includes('data-presentation="magasin"')) {
+      if (!cand) return { txt: '📷 photos du lieu', ton: 'neutre' }
+      if (photosPres === null) return { txt: '📷 photos…', ton: 'neutre' }
+      if (photosPres.length) return { txt: `📷 ${photosPres.length} photo${photosPres.length > 1 ? 's' : ''}`, ton: 'ok', titre: 'Page « Présentation du point de vente proposé » : la fiche de l’emplacement en bref (CA cible, surface…) et ses photos (extérieur, situation, intérieur)' }
+      if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La page de présentation n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
+      return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : la page de présentation est retirée du DIP.' : 'Le candidat n’est rattaché à aucun emplacement : pas de page de présentation.' }
+    }
     if (d.jointEtude) {
       if (!cand) return { txt: '📎 étude du lieu', ton: 'neutre' }
       if (!etude) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement : son étude de marché ne peut pas être jointe.' }
@@ -442,7 +484,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
 
   const generer = async () => {
-    if (busy || bloque || !prospect.trim()) return
+    if (busy || bloque || !prospect.trim() || (aPres && photosPres === null)) return
     setBusy(true)
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
     // Une variable lue sur la fiche (téléphone…) mais tapée ici parce que la fiche était vide
@@ -617,6 +659,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               <>
                 <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '18px 0 8px' }}>Annexes générées avec</div>
                 <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>
+                  {docs[0]?.body.includes('data-presentation="magasin"') && (() => {
+                    const e = etat(docs[0])
+                    return (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: '12.5px', cursor: 'pointer', background: onglet === 0 ? '#EDEDF2' : '#fff', borderBottom: '1px solid rgba(60,60,67,.06)' }}
+                        onClick={() => setOnglet(0)} title="Une page du DIP (chapitre II) : la fiche de l’emplacement en bref et ses photos">
+                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 600, color: '#86868B' }}>·</span>
+                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Présentation du point de vente</span>
+                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...ton(e.ton) }}>{e.txt}</span>
+                        <span style={{ width: 22, flex: '0 0 auto' }} />
+                      </div>
+                    )
+                  })()}
                   {annexes.map((d, i) => {
                     const e = etat(d)
                     return (
@@ -670,7 +724,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !prospect.trim()} title={delai || (manque.length ? 'Des variables obligatoires sont vides' : '')}
+          <button onClick={generer} disabled={busy || bloque || !prospect.trim() || (aPres && photosPres === null)} title={delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>

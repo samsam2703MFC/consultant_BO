@@ -1,0 +1,111 @@
+/**
+ * Page « Présentation du point de vente proposé » du DIP (client, 31 oct. 2026 :
+ * « dans l'impression du DIP rajouter une page de présentation du magasin — photo de
+ * l'emplacement, photo intérieure, ou plusieurs — à récupérer dans la fiche
+ * d'emplacement : visualisation extérieure, situation, visualisation intérieure »).
+ *
+ * Les photos vivent dans le Drive du projet (📁 Fichiers, dossier Photos), avec leur
+ * « vue » (`crm_proj_vues`) posée depuis « Éditer l'emplacement ». À la génération,
+ * `<section data-presentation="magasin">` du DIP reçoit les photos de l'emplacement
+ * du candidat, RÉDUITES dans le navigateur (1000 px, JPEG) et intégrées au document :
+ * le PDF du serveur n'a rien à aller chercher, et le document reste léger (la limite
+ * d'envoi de PHP est basse). Sans photo, la page est retirée. Mise en page en
+ * tableaux et en millimètres : wkhtmltopdf (le moteur PDF de production) ne lit ni
+ * flexbox ni grid.
+ */
+import { urlFichierProjet, type FichierProjet } from './api'
+
+export type VuePhoto = 'exterieur' | 'situation' | 'interieur'
+export const VUES_PHOTO: { v: VuePhoto; l: string }[] = [
+  { v: 'exterieur', l: 'Visualisation extérieure' },
+  { v: 'situation', l: 'Situation' },
+  { v: 'interieur', l: 'Visualisation intérieure' },
+]
+export const PRES_MAX_PAR_VUE = 2
+export const PRES_MAX = 6
+export type PhotoPres = { vue: VuePhoto; src: string; w: number; h: number; legende: string }
+export const MARQUE_PRESENTATION = /<section data-presentation="magasin"[^>]*>[\s\S]*?<\/section>/g
+
+const estImage = (f: FichierProjet) => /^image\//.test(f.mime) && !f.manquant
+/** Une légende utile : le nom du fichier sans extension, sauf un nom d'appareil photo (IMG_2345). */
+const legendeDe = (nom: string) => {
+  const n = nom.replace(/\.[a-z0-9]+$/i, '').trim()
+  return /^(img|dsc|dscn|pxl|photo|image|whatsapp|screenshot|capture)[\s_-]*[\d\s_-]/i.test(n) || /^\d+$/.test(n) ? '' : n
+}
+
+/** Les photos de la page, par vue (deux au plus par vue) ; à défaut d'extérieur, la photo de présentation de l'emplacement. */
+export function photosDePresentation(fichiers: FichierProjet[]): { vue: VuePhoto; f: FichierProjet }[] {
+  const out: { vue: VuePhoto; f: FichierProjet }[] = []
+  for (const { v } of VUES_PHOTO) {
+    const l = fichiers.filter((f) => f.vue === v && estImage(f)).sort((a, b) => a.at.localeCompare(b.at)).slice(0, PRES_MAX_PAR_VUE)
+    if (!l.length && v === 'exterieur') {
+      const pres = fichiers.find((f) => /^om:\d+:photo$/.test(f.ref) && estImage(f))
+      if (pres) l.push(pres)
+    }
+    out.push(...l.map((f) => ({ vue: v, f })))
+  }
+  return out.slice(0, PRES_MAX)
+}
+
+/** Une photo du projet, réduite (1000 px au plus, JPEG) en data: — null si illisible. */
+async function reduire(opp: number, f: FichierProjet): Promise<{ src: string; w: number; h: number } | null> {
+  try {
+    const r = await fetch(urlFichierProjet(opp, f.ref), { credentials: 'include' })
+    if (!r.ok) return null
+    const bmp = await createImageBitmap(await r.blob())
+    const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height))
+    const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k)
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h
+    const ctx = cv.getContext('2d'); if (!ctx) return null
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h)
+    ctx.drawImage(bmp, 0, 0, w, h)
+    bmp.close?.()
+    return { src: cv.toDataURL('image/jpeg', 0.72), w, h }
+  } catch { return null }
+}
+
+export async function chargerPhotosPresentation(opp: number, fichiers: FichierProjet[]): Promise<PhotoPres[]> {
+  const choix = photosDePresentation(fichiers)
+  const lues = await Promise.all(choix.map(async ({ vue, f }) => { const x = await reduire(opp, f); return x ? { vue, ...x, legende: legendeDe(f.nom) } : null }))
+  return lues.filter((x): x is PhotoPres => !!x)
+}
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!))
+/** Largeur (mm) d'une photo dans sa case, hauteur plafonnée (une photo portrait ne mange pas la page). */
+const largeur = (p: { w: number; h: number }, case_mm: number, hmax: number) => Math.round(Math.min(case_mm, (hmax * p.w) / Math.max(1, p.h)))
+
+/**
+ * La section du DIP (déjà fusionnée : titre, phrase d'introduction) complétée par
+ * « Le point de vente en bref » — les informations de la fiche d'emplacement qu'il faut
+ * savoir (client : « avec aussi le CA cible à maturité… toutes les infos de la fiche
+ * importantes à savoir ») — puis les photos, vue par vue. `'apercu'` (Registre légal) :
+ * des « — » et des cadres vides, pour valider la mise en page. Ni information ni
+ * photo : la page est retirée.
+ */
+export const INFOS_APERCU: [string, string][] = [['Adresse', '—'], ['Localité', '—'], ['Statut de l’emplacement', '—'], ['Surface', '—'],
+  ['CA cible à maturité (5e année)', '—'], ['Investissement estimé', '—'], ['Ouverture visée', '—'], ['Zone de chalandise', '—']]
+export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu', infos: [string, string][] = []): string {
+  const parVue = (v: VuePhoto) => (photos === 'apercu' ? [] : photos.filter((p) => p.vue === v))
+  const lignes = photos === 'apercu' ? INFOS_APERCU : infos.filter(([, v]) => v.trim())
+  if (photos !== 'apercu' && !photos.length && !lignes.length) return ''
+  const bref = lignes.length
+    ? `<div style="page-break-inside:avoid;break-inside:avoid;margin:4px 0 16px"><p style="font-weight:bold;font-size:11pt;margin:0 0 6px">Le point de vente en bref</p>`
+      + `<table style="width:100%;border-collapse:collapse;font-size:10pt">${lignes.map(([l, v]) =>
+        `<tr><td style="width:42%;padding:5px 8px;border-bottom:1px solid #E5E5EA;color:#555;vertical-align:top">${esc(l)}</td><td style="padding:5px 8px;border-bottom:1px solid #E5E5EA;font-weight:bold;vertical-align:top">${esc(v)}</td></tr>`).join('')}</table></div>`
+    : ''
+  const titre = (l: string) => `<p style="font-weight:bold;font-size:11pt;margin:0 0 6px;page-break-after:avoid;break-after:avoid">${esc(l)}</p>`
+  const cadre = (l: string) => `<div style="height:62mm;border:1px dashed #B9B9BF;border-radius:3px;background:#F6F6F8;color:#8A8A90;font-size:9pt;text-align:center;line-height:62mm">${esc(l)} — photo de l’emplacement</div>`
+  const cellule = (p: PhotoPres, case_mm: number, hmax: number) =>
+    `<img src="${p.src}" alt="" style="width:${largeur(p, case_mm, hmax)}mm;max-width:100%;height:auto;border-radius:3px;display:block;margin:0 auto">`
+    + (p.legende ? `<div style="font-size:8.5pt;color:#666;margin-top:3px;text-align:center">${esc(p.legende)}</div>` : '')
+  const blocs = VUES_PHOTO.map(({ v, l }) => {
+    const ps = parVue(v)
+    if (photos === 'apercu') return `<div style="page-break-inside:avoid;break-inside:avoid;margin:0 0 14px">${titre(l)}${cadre(l)}</div>`
+    if (!ps.length) return ''
+    const rangee = ps.length === 1
+      ? `<tr><td style="padding:0 0 6px;text-align:center">${cellule(ps[0], 165, 105)}</td></tr>`
+      : `<tr>${ps.map((p) => `<td style="width:50%;vertical-align:top;padding:0 3mm 6px;text-align:center">${cellule(p, 80, 80)}</td>`).join('')}</tr>`
+    return `<div style="page-break-inside:avoid;break-inside:avoid;margin:0 0 14px">${titre(l)}<table style="width:100%;border-collapse:collapse;table-layout:fixed">${rangee}</table></div>`
+  }).join('')
+  return section.replace(/<\/section>\s*$/, `<div class="dip-presentation">${bref}${blocs}</div></section>`)
+}

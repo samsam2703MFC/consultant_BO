@@ -2625,7 +2625,10 @@ export type FichierProjet = {
   source: 'depose' | 'implantation' | 'emplacement'; origine: string; envoyeLe: string
   /** Référencé mais introuvable sur le disque. */
   manquant: boolean
+  /** Sa vue (`crm_proj_vues`) : photo de la présentation du point de vente (DIP) ou pré-plan d'architecte ; '' = aucune. */
+  vue?: VueProjet | ''
 }
+export type VueProjet = 'exterieur' | 'situation' | 'interieur' | 'preplan'
 export type ComptesProjets = {
   comptes: Record<string, { total: number; parDossier: Record<DossierProjet, number>; dernierBp: string }>
   /** L'étape « Signature » du parcours (index), qui ouvre les plans aux candidats ; null = aucune. */
@@ -2643,13 +2646,14 @@ export const urlFichierProjet = (opp: number, ref: string, telecharger = false) 
   `${BASE}/projets/${opp}/voir?ref=${encodeURIComponent(ref)}${telecharger ? '&dl=1' : ''}`
 /** Morceaux de 1,5 Mo : sous les limites PHP les plus serrées, un plan de 50 Mo passe. */
 const MORCEAU = 1536 * 1024
-export async function deposerFichierProjet(opp: number, file: File, dossier: DossierProjet, onProgres?: (pct: number) => void): Promise<{ ok: boolean; fichiers?: FichierProjet[]; ref?: string; error?: string }> {
+export async function deposerFichierProjet(opp: number, file: File, dossier: DossierProjet, onProgres?: (pct: number) => void, vue?: VueProjet): Promise<{ ok: boolean; fichiers?: FichierProjet[]; ref?: string; error?: string }> {
   const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
   const total = Math.max(1, Math.ceil(file.size / MORCEAU))
   for (let n = 0; n < total; n++) {
     const fd = new FormData()
     fd.append('id', id); fd.append('n', String(n)); fd.append('total', String(total)); fd.append('taille', String(file.size))
     fd.append('nom', file.name); fd.append('dossier', dossier)
+    if (vue && n === total - 1) fd.append('vue', vue)
     fd.append('morceau', file.slice(n * MORCEAU, (n + 1) * MORCEAU), 'morceau')
     let d: any = null; let st = 0
     try { const r = await apiFetch(`/projets/${opp}/depot`, { method: 'POST', body: fd }); st = r.status; d = await r.json().catch(() => null) } catch { return { ok: false, error: 'connexion impossible' } }
@@ -2659,7 +2663,7 @@ export async function deposerFichierProjet(opp: number, file: File, dossier: Dos
   }
   return { ok: false, error: 'envoi incomplet' }
 }
-export async function majFichierProjet(opp: number, p: { ref: string; nom?: string; dossier?: DossierProjet; visible?: VisibleProjet }): Promise<FichierProjet[] | null> {
+export async function majFichierProjet(opp: number, p: { ref: string; nom?: string; dossier?: DossierProjet; visible?: VisibleProjet; vue?: VueProjet | '' }): Promise<FichierProjet[] | null> {
   try { const r = await apiFetch(`/projets/${opp}/fichiers`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) }); const d = await r.json().catch(() => null); return r.ok && d?.fichiers ? d.fichiers : null } catch { return null }
 }
 export async function supprimerFichierProjet(opp: number, ref: string): Promise<FichierProjet[] | null> {

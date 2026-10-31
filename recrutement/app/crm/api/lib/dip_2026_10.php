@@ -305,6 +305,7 @@ return [
 <h2>CHAPITRE II - INFORMATIONS SUR LE PROJET D'ENTREPRISE DU CANDIDAT A LA FRANCHISE</h2>
 <p>Le présent DIP présente ci-dessous les informations contractuelles requises par la loi. Toutefois, le Contrat dans son intégralité est porté à la connaissance du Candidat qui a ainsi le loisir d’en acquérir une complète connaissance, d’appréhender la portée des obligations du Contrat, d'apprécier leurs contreparties, l’équilibre des obligations réciproques, pour les négocier avant de les accepter librement. A cette fin, le projet de Contrat est reproduit en <strong>Annexe 7</strong> au présent DIP.</p>
 <p>L’attention du Franchisé est encore plus particulièrement attirée sur les clauses ci-dessous, que le législateur a souhaité faire porter à sa connaissance plus spécifiquement, de par leur portée pour lui, qui a été estimée significative.</p>
+<section data-presentation="magasin" style="break-before:page;page-break-before:always;break-after:page;page-break-after:always"><h3>PRÉSENTATION DU POINT DE VENTE PROPOSÉ</h3><p>Les illustrations ci-dessous présentent l’emplacement proposé au Candidat ({{ zone }}) : visualisation extérieure, situation et visualisation intérieure. Elles sont communiquées à titre indicatif et ne constituent pas un engagement sur l’aménagement définitif du Point de Vente.</p></section>
 <h2>I - INFORMATIONS JURIDIQUES</h2>
 <h3>1) LES PRINCIPALES CLAUSES DU CONTRAT (article X.28, § 1er, 1°, du Code de droit économique belge)</h3>
 <h3>A – QUALIFICATION JURIDIQUE DU CONTRAT PROPOSÉ</h3>

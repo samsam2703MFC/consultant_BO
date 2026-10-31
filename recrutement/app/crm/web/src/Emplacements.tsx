@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DocumentsEmplacement from './DocumentsEmplacement'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
@@ -369,6 +370,12 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
                 <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />
               </div>
             </div>
+            {/* Présentation du point de vente (photos pour le DIP) et pré-plan d'architecte : enregistrés tout de suite dans 📁 Fichiers */}
+            {!!editing.id && (
+              <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
+                <DocumentsEmplacement oppId={editing.id as number} />
+              </div>
+            )}
             </div>
             {zoneEd
               ? <ZoneChalandise nom={(editing.city ?? '').trim()} centre={editing.lat != null && editing.lng != null ? [editing.lat, editing.lng] : null}

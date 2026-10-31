@@ -44,6 +44,15 @@ foreach ($FIX as $i => $html) {
             foreach ($ws as $w) if ((float) $w[3] > $W - 2 || (float) $w[1] < 2 || (float) $w[4] > $H - 2) $hors++;
         }
     }
+    // La page « Présentation du point de vente proposé » (photos de l'emplacement) et la suivante.
+    if ($nom === 'DIP') {
+        foreach ($pages as $k => $p) {
+            if (!preg_match('/SENTATION\s+DU\s+POINT\s+DE\s+VENTE/u', strip_tags($p))) continue;
+            echo '    présentation du point de vente : page ' . ($k + 1) . "\n";
+            $vignettes['DIP'] = [1, $k + 1, $k + 2];
+            break;
+        }
+    }
     echo '    sans paraphe : ' . ($sans ? implode(',', array_slice($sans, 0, 12)) : 'aucune') . ' · sans n° : ' . ($num ? implode(',', array_slice($num, 0, 12)) : 'aucune') . " · mots hors feuille : $hors\n";
     foreach ($vignettes[$nom] ?? [] as $pnum) {
         if ($pnum > $n) continue;
