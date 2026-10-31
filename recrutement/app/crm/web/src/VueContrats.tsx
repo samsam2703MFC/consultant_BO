@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -74,6 +74,9 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   onAssistant?: (nom: string | null) => void
   /** Conditions du contrat → « Territoire concédé » : l'emplacement et sa zone de chalandise. */
   onEmplacement?: (oppId: number) => void
+  /** Zone sensible de l'assistant (administrateur) : recommencer le parcours, effacer le candidat. */
+  onRecommencer?: (nom: string) => void
+  onEffacer?: (nom: string, email: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -204,7 +207,8 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}
-          onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined} />
+          onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined}
+          onRecommencer={onRecommencer} onEffacer={onEffacer} />
       )}
     </div>
   )

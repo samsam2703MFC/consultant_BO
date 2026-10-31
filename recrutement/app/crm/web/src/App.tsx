@@ -2402,6 +2402,9 @@ export default function App() {
   const assistantPour = (vue: string) => ({
     assistant: assistantDe?.vue === vue ? assistantDe.nom : null,
     onAssistant: (nom: string | null) => setAssistantDe((a) => (nom === null ? null : a && a.vue === vue && a.nom === nom ? a : { vue, nom })),
+    // Zone sensible de l'assistant : les MÊMES fenêtres que la fiche (Profil), administrateur seulement.
+    onRecommencer: user?.role === 'admin' ? (nom: string) => setRecommencer(nom) : undefined,
+    onEffacer: user?.role === 'admin' ? (nom: string, email: string) => setEffacer({ nom, email: email.trim().toLowerCase() }) : undefined,
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
@@ -2956,8 +2959,8 @@ export default function App() {
        nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
        rebours de chaque ouverture et l'app du franchisé. */
     { k: 'suivi', titre: 'Suivi Candidat Franchisé', entrees: [
-      { k: 'franchises', label: 'Franchisés', actif: s.view === 'franchises', onClick: () => aller('franchises'),
-        titre: 'Où en est chaque franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
+      { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises', onClick: () => aller('franchises'),
+        titre: 'Où en est chaque candidat franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
         icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
       { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
         titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
@@ -4535,6 +4538,7 @@ export default function App() {
             const vise = (c: Candidate) => (email ? (c.email || '').trim().toLowerCase() === email : c.name === nom)
             setEffacer(null)
             fermerParcours()
+            setAssistantDe(null)   // ouvert depuis l'assistant franchisé : il n'a plus de candidat
             set((st) => ({ candidates: st.candidates.filter((c) => !vise(c)), openCand: null }))
             setReminders((rs) => rs.filter((r) => r.candidate !== nom))
             showFlash(true, `${nom} a été effacé du CRM.`)
@@ -4550,6 +4554,7 @@ export default function App() {
             const nom = recommencer
             setRecommencer(null)
             fermerParcours()
+            setAssistantDe(null)   // ouvert depuis l'assistant franchisé : le dossier n'est plus au DIP
             setContratsRev((v) => v + 1)
             void listReminders().then(setReminders)
             void getState().then((d) => {

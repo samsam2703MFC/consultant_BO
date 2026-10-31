@@ -1,5 +1,5 @@
 /**
- * Suivi Candidat Franchisé → Franchisés (client, oct. 2026 : « une vue où l'on voit où en
+ * Suivi Candidat Franchisé → Candidats franchisés (client, oct. 2026 : « une vue où l'on voit où en
  * est chaque franchisé » ; maquette validée, vue A : « une grille avec une bascule Étapes
  * du dossier ↔ Countdown et tâches »).
  *
@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -67,6 +67,9 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   /** L'assistant franchisé ouvert sur ce candidat ('' = sans candidat, null = fermé), tenu par App : l'adresse le suit (`?candidat=`). */
   assistant?: string | null
   onAssistant?: (nom: string | null) => void
+  /** Zone sensible de l'assistant (administrateur) : recommencer le parcours, effacer le candidat. */
+  onRecommencer?: (nom: string) => void
+  onEffacer?: (nom: string, email: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -116,6 +119,11 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       const ouv = jour(cdn?.ouverture)
       const ouvert = (!!ouv && ouv.getTime() <= auj.getTime()) || (!!c.closed && estSigne)
       const arrete = !!c.closed && !estSigne
+      // Un parcours arrêté sans signature n'est plus un candidat franchisé (client, 31 oct.
+      // 2026 : « quand j'efface un parcours, je l'efface de la liste aussi ») : il sort de la
+      // liste — « ⛔ Arrêter » le retire sous les yeux ; il reste dans Candidats → Arrêtés et
+      // dans Légal → Contrats (arrêtés compris).
+      if (arrete) return
 
       const cels: Cel[] = []
       // 1. DIP
@@ -217,14 +225,14 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, flex: '1 1 auto' }} title="Chaque franchisé, du DIP à l’ouverture de sa boutique">Franchisés</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, flex: '1 1 auto' }} title="Chaque candidat franchisé, du DIP à l’ouverture de sa boutique">Candidats franchisés</h1>
         <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2 }}>
           {([['etapes', 'Étapes du dossier'], ['countdown', 'Countdown et tâches']] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={mode === k} onClick={() => choisirMode(k)}
               style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? '#fff' : 'transparent', fontWeight: mode === k ? 500 : 400, color: '#1D1D1F' }}>{l}</button>
           ))}
         </div>
-        <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un franchisé"
+        <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 9, padding: '8px 14px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
           title="L’assistant franchisé : DIP, remise, 31 jours, contrat, signature, countdown et PIN">＋ Ouvrir un dossier</button>
@@ -238,7 +246,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           {([['encours', 'En cours'], ['ouverts', 'Ouverts'], ['tous', 'Tous']] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => { setPerimetre(k); setPalier(null) }} aria-pressed={perimetre === k && !palier} style={puce(perimetre === k && !palier)}
-              title={k === 'tous' ? 'Arrêtés compris' : undefined}>{l} <span style={{ opacity: .75, marginLeft: 3 }}>{lignes.filter((x) => dansPerimetre(x, k) && filtre(x)).length}</span></button>
+              title={k === 'tous' ? 'En cours et ouverts (un parcours arrêté n’y est plus)' : undefined}>{l} <span style={{ opacity: .75, marginLeft: 3 }}>{lignes.filter((x) => dansPerimetre(x, k) && filtre(x)).length}</span></button>
           ))}
           {palierActif && <button type="button" onClick={() => setPalier(null)} style={puce(true)}>{palierActif.l} ✕</button>}
           <span style={{ flex: 1 }} />
@@ -249,7 +257,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         </div>
         <div className="crm-fr-grille" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
           <div className="crm-fr-tete" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
-            <span style={{ flex: '1 1 180px', minWidth: 0 }}>Franchisé · lieu</span>
+            <span style={{ flex: '1 1 180px', minWidth: 0 }}>Candidat franchisé · lieu</span>
             <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
             {COLONNES.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
             <span style={{ flex: '1 1 200px', minWidth: 0 }}>Prochaine action</span>
@@ -305,7 +313,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
           <div className="crm-fr-tuiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 14 }}>
             {tuile('cours', 'Countdowns en cours', actifs.length, prochaine ? `la prochaine ouverture le ${jm(prochaine)}` : '', false)}
             {tuile('retard', 'Points en retard', ret, parLieu, false, undefined, ret ? ROUGE : '#1D1D1F')}
-            {tuile('sept', 'À faire dans les 7 jours', sept, 'tous franchisés', false)}
+            {tuile('sept', 'À faire dans les 7 jours', sept, 'tous candidats franchisés', false)}
             {tuile('adater', 'Points à dater', adater, adater ? 'sans date d’ouverture ou à dater' : '', false)}
             {tuile('app', 'App installée', `${installes} / ${projets.length}`, sansPin ? `${sansPin} PIN pas envoyé` : '', false)}
           </div>
@@ -376,6 +384,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
+          onRecommencer={onRecommencer} onEffacer={onEffacer}
           onAvenant={(nom) => {
             const docs = suivi?.docs[nom] ?? {}
             const c = candidates.find((x) => x.name === nom)

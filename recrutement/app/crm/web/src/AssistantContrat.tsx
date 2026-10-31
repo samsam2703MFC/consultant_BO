@@ -96,7 +96,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -114,6 +114,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   onFlash?: (ok: boolean, m: string) => void
   /** Une condition manque ou se modifie : Légal → Contrats → Conditions du contrat. */
   onConditions?: (cle: string, portee: string) => void
+  /** Zone sensible (administrateur seulement, sinon absents) : « Recommencer le parcours — tout
+   *  effacer » (la fiche reste, le dossier repart à l'étape 1) et « Effacer le candidat » (RGPD).
+   *  Les fenêtres sont celles de la fiche (App), au-dessus de l'assistant. */
+  onRecommencer?: (nom: string) => void
+  onEffacer?: (nom: string, email: string) => void
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
@@ -592,6 +597,19 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     </button>
   )
   const precedente = vue > 0 && <button type="button" onClick={() => setEtape(vue - 1)} style={btn(false)}>↩ Étape précédente</button>
+  // Zone sensible (client, 31 oct. 2026 : « ici je dois avoir annuler le parcours et effacer le
+  // candidat, et toutes les données qui vont avec ») : en bas de la frise ; au téléphone, en bas
+  // de l'étape (la frise y est masquée). Irréversible : à l'écart du chemin, en dernier.
+  const btnZs: React.CSSProperties = { border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }
+  const zoneSensible = (cls: string) => (c && (onRecommencer || onEffacer) ? (
+    <div className={cls} style={{ marginTop: 'auto', borderTop: '1px solid rgba(155,44,44,.18)', padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <span style={{ fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 600 }}>Zone sensible</span>
+      {onRecommencer && <button type="button" onClick={() => onRecommencer(c.name)} style={btnZs}
+        title="Annule tout le parcours : fil, documents (DIP signé compris), valeurs retenues, countdown et son PIN, rappels, rendez-vous, questionnaires. La fiche garde la personne et repart à l'étape 1. Rien n'est envoyé au candidat.">⟲ Recommencer le parcours — tout effacer</button>}
+      {onEffacer && <button type="button" onClick={() => onEffacer(c.name, c.email ?? '')} style={btnZs}
+        title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, ses documents, son countdown (code PIN compris) et ses demandes reçues.">🗑 Effacer le candidat (RGPD)</button>}
+    </div>
+  ) : null)
   const pied = (droite: React.ReactNode) => (<>
     {vue === cur && ensuite.length > 0 && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 'auto' }}>
@@ -623,7 +641,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#F2F2F7', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 220px', minWidth: 0 }}>
             <span style={{ fontSize: 17, fontWeight: 600 }} title="Le DIP, le contrat, la signature, puis le countdown d’ouverture et l’app du franchisé">{c ? c.name : 'Assistant franchisé'}</span>
-            <span style={{ fontSize: 12.5, color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c ? `Dossier franchisé${cdn ? ` · ${cdn.nom}` : c.zone ? ` · ${c.zone}` : ''}` : 'DIP → contrat → countdown'}</span>
+            <span style={{ fontSize: 12.5, color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c ? `Dossier candidat franchisé${cdn ? ` · ${cdn.nom}` : c.zone ? ` · ${c.zone}` : ''}` : 'DIP → contrat → countdown'}</span>
           </span>
           {c?.zone && <span style={{ borderRadius: 5, background: '#F2F2F7', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
           {f && <span style={{ borderRadius: 5, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
@@ -661,6 +679,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   })
                 })()}
               </ol>
+              {zoneSensible('crm-af-zs-frise')}
             </>)}
           </div>
           <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
@@ -930,6 +949,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 </>)}
               </>)
             })()}
+            {zoneSensible('crm-af-zs-centre')}
           </section>
 
         </div>

@@ -3725,8 +3725,12 @@
 - Client : « un assistant par franchisé (DIP → contrat + associé, prêt, pacte →
   countdown et PIN) et une vue où l'on voit où en est chaque franchisé » ;
   maquette validée (vue A, « construis la vue Franchisés et l'assistant »).
-- **Franchisés** (vue `franchises`, `VueFranchises.tsx`, `#/franchises`, menu
-  SUIVI CANDIDAT FRANCHISÉ avant Countdown, barre de commande « Franchisés »),
+- **Candidats franchisés** (vue `franchises`, `VueFranchises.tsx`, `#/franchises`, menu
+  SUIVI CANDIDAT FRANCHISÉ avant Countdown, barre de commande « Candidats
+  franchisés » ; client, 31 oct. 2026 : « changer le franchisé en Candidat
+  franchisé » — titre, entrée du menu, colonne « Candidat franchisé · lieu »,
+  sous-titre « Dossier candidat franchisé » de l'assistant ; l'adresse reste
+  `#/franchises`),
   bascule **« Étapes du dossier ↔ Countdown et tâches »** (choix du poste,
   `localStorage` `atelierby.crm.franchisesVue`) :
   · **Étapes du dossier** : une ligne par candidat arrivé à l'étape « DIP » (ou
@@ -3743,7 +3747,12 @@
   ou remettre · Délai légal en cours · Contrats à générer ou signer · Countdown
   à lancer · Ouvertures à venir ; puces En cours · Ouverts · Tous (arrêtés
   compris), liste « Tous les lieux » (`lieuDe`), recherche. Ordre : le moins
-  avancé d'abord (la prochaine action), puis le nom. Le nom ouvre la fiche, la
+  avancé d'abord (la prochaine action), puis le nom. **Un parcours ARRÊTÉ sans
+  signature n'y figure plus du tout** (client, 31 oct. 2026 : « quand j'efface
+  un parcours, je l'efface de la liste aussi » — « Tous » = en cours et
+  ouverts ; « ⛔ Arrêter » retire la ligne sous les yeux ; un arrêté reste dans
+  Candidats → Arrêtés et Légal → Contrats). Les documents du suivi légal sont
+  rattachés au NOM : deux fiches homonymes montrent les mêmes. Le nom ouvre la fiche, la
   ligne (« Ouvrir › ») l'assistant ; « ＋ Ouvrir un dossier » = l'assistant sans
   candidat.
   · **« ⛔ Arrêter »** (client, 31 oct. 2026 : « ici je dois pouvoir arrêter le
@@ -3830,6 +3839,13 @@
   L'étape affichée d'office = la première à faire (une étape dépassée compte
   comme faite). Rien ne se génère ici : chaque document passe par LA fenêtre
   Générer (`demanderGeneration`, App).
+  · **Zone sensible** en bas de la frise (au téléphone : en bas de l'étape,
+  `.crm-af-zs-*`), administrateur seulement (props `onRecommencer` /
+  `onEffacer` posées par `assistantPour`, App) : « ⟲ Recommencer le parcours —
+  tout effacer » et « 🗑 Effacer le candidat (RGPD) » = LES fenêtres de la
+  fiche (`RecommencerParcours`, `EffacerCandidat`, z-index 262 > 230) ; fait,
+  l'assistant se ferme (`setAssistantDe(null)`). Client, 31 oct. 2026 : « ici
+  je dois avoir annuler le parcours et effacer le candidat ».
 
 ## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
 

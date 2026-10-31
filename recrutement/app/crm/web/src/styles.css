@@ -790,7 +790,7 @@ button, input, select, textarea { font-family: inherit; }
    par mois) à gauche, l'étape à droite. Au téléphone la frise laisse la place au rail
    compact des six étapes, une ligne qui défile au-dessus de l'étape ; la fenêtre passe en
    plein écran et défile d'un bloc. */
-@media (min-width: 761px) { .crm-af-rail { display: none !important; } }
+@media (min-width: 761px) { .crm-af-rail { display: none !important; } .crm-af-zs-centre { display: none !important; } }
 @media (max-width: 1100px) and (min-width: 761px) { .crm-af-frise { width: 300px !important; } }
 @media (max-width: 760px) {
   .crm-af { padding: 0 !important; }

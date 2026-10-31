@@ -76,7 +76,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-scouting', label: 'Étude de faisabilité', icon: '🔎', hint: 'Scouting : où ouvrir, ménages, concurrence, CA estimé, dossier PDF' },
     { kind: 'goto-agences', label: 'Agences', icon: '🏢', hint: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails' },
     { kind: 'goto-biens', label: 'Biens proposés', icon: '🏬', hint: 'Tous les locaux des agences : proposé, à étudier, visité, retenu' },
-    { kind: 'goto-franchises', label: 'Franchisés', icon: '👥', hint: 'Où en est chaque franchisé : DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et l’assistant' },
+    { kind: 'goto-franchises', label: 'Candidats franchisés', icon: '👥', hint: 'Où en est chaque candidat franchisé : DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et l’assistant' },
     { kind: 'goto-countdown', label: 'Countdown', icon: '⏳', hint: 'Le compte à rebours de chaque ouverture : points, dates, app du franchisé' },
     { kind: 'goto-contrats', label: 'Contrats', icon: '✍', hint: 'DIP remis, délai légal, contrat généré, envoyé, signé — conditions du contrat' },
     { kind: 'goto-marque', label: 'Registre légal', icon: '🛡', hint: 'Documents de la marque : certificats, société, bilans, assurances, RGPD — expirations' },
