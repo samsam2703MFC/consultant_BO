@@ -5,7 +5,7 @@
  * L'adresse dit l'écran affiché, son onglet et ce qui y est ouvert :
  *   #/<page>[/<section>][/<id>][?candidat=<e-mail>]
  *   #/contrats/conditions · #/parametres/integrations/formulaires-facebook-instagram
- *   #/agences/12 · #/localisations/o:5 · #/fichiers/7 · #/leads?candidat=jean@x.be
+ *   #/agences/12 · #/localisations/o:5 · #/fichiers/7 · #/countdown/3 · #/leads?candidat=jean@x.be
  * App.tsx l'écrit à chaque navigation (pushState pour un écran ou un onglet,
  * replaceState pour un élément ouvert) et la relit au chargement, au retour /
  * suivant du navigateur et quand on la tape. Les anciens liens restent :
@@ -16,7 +16,7 @@
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
-  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', countdown: 'countdown',
   emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
   contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
 }

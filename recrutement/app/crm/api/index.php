@@ -1561,12 +1561,12 @@ function proj_liste_ecran(int $oppId): array
 /** Après un envoi : date de l'envoi, et un fichier resté « équipe » s'ouvre aux candidats (un plan : après signature). */
 function proj_marquer_envoye(string $ref, string $dossier, string $visible): void
 {
-    $vis = $visible === 'equipe' ? ($dossier === 'plans' ? 'signature' : 'candidats') : $visible;
+    // L'espace candidat n'existe plus (oct. 2026) : l'envoi date le fichier, sans changer sa visibilité.
     try {
         if (preg_match('/^pf:(\d+)$/', $ref, $m)) {
-            db()->prepare('UPDATE crm_proj_files SET envoye_le = NOW(), visible = ? WHERE id = ?')->execute([$vis, (int) $m[1]]);
+            db()->prepare('UPDATE crm_proj_files SET envoye_le = NOW() WHERE id = ?')->execute([(int) $m[1]]);
         } else {
-            db()->prepare('INSERT INTO crm_proj_meta (ref, visible, envoye_le) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE visible = VALUES(visible), envoye_le = NOW()')->execute([$ref, $vis]);
+            db()->prepare('INSERT INTO crm_proj_meta (ref, visible, envoye_le) VALUES (?, ?, NOW()) ON DUPLICATE KEY UPDATE envoye_le = NOW()')->execute([$ref, $visible]);
         }
     } catch (Throwable $e) {}
 }
@@ -11310,6 +11310,8 @@ try {
         // sans attendre qu'on ouvre Documents (le premier passage après un
         // déploiement ; ensuite, une lecture de réglage et rien d'autre).
         try { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); } catch (Throwable $e) { /* jamais bloquant */ }
+        // Countdown d'ouverture : notifications J-7 / J-1 / matin et e-mail des retards (1×/jour, dès 8 h).
+        try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
         // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
@@ -11641,6 +11643,14 @@ try {
         header('Content-Length: ' . strlen((string) $img['data']));
         echo $img['data'];
         exit;
+    }
+
+    /* --- App du franchisé (countdown d'ouverture) : jeton de l'accès, pas de session --- */
+    if (str_starts_with($path, '/app/')) {
+        require_once __DIR__ . '/lib/countdown.php';
+        $r = app_route($method, $path);
+        if ($r !== null) out($r);
+        out(['error' => 'not_found'], 404);
     }
 
     /* --- everything below requires an authenticated consultant --- */
@@ -14071,6 +14081,13 @@ try {
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
     }
 
+    /* --- Développement → Countdown d'ouverture (projets signés, modèle, accès de l'app) --- */
+    if (str_starts_with($path, '/countdown')) {
+        require_once __DIR__ . '/lib/countdown.php';
+        $r = countdown_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
     /* --- Légal : suivi des contrats, documents de la marque --- */
     if (str_starts_with($path, '/legal/')) {
         require_once __DIR__ . '/lib/legal.php';
@@ -15378,7 +15395,7 @@ try {
         $poids = 0;
         foreach ($annexes as $x) $poids += strlen((string) $x['data']);
         foreach ($verrou as $x) $poids += strlen((string) $x['data']);
-        if ($poids > 18 * 1024 * 1024) out(['error' => 'too_heavy', 'message' => 'Pièces jointes trop lourdes (' . round($poids / 1048576, 1) . ' Mo) — la limite est de 18 Mo. Un fichier lourd se partage plutôt par l’espace candidat (« Visible par »).'], 422);
+        if ($poids > 18 * 1024 * 1024) out(['error' => 'too_heavy', 'message' => 'Pièces jointes trop lourdes (' . round($poids / 1048576, 1) . ' Mo) — la limite est de 18 Mo. Envoyez les fichiers lourds en plusieurs fois.'], 422);
         $sansVerrou = [];
 
         // Questionnaire : le lien est NOMINATIF, donc fabriqué destinataire par
@@ -16194,6 +16211,7 @@ function read_state(): array
     crm_jalons_feuille_2026_10();
     crm_jalons_correctif_2026_10();
     crm_delai_signature_31j_2026_10();
+    try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();

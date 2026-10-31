@@ -2762,3 +2762,51 @@ export async function deposerLegalDoc(id: number, f: File): Promise<{ d: (LegalD
 /* ---- Développement → Biens proposés (toutes agences) ---- */
 export type BienLigne = AgenceBien & { agence: string; agenceType: AgenceType }
 export const listBiens = () => agJson<{ biens: BienLigne[] }>('/agences/biens')
+
+/* ============ Countdown d'ouverture (lib/countdown.php) ============ */
+export type CdnLigne = 'A' | 'D' | 'F' | 'C'
+export type CdnType = 'T' | 'R' | 'J'
+export type CdnResp = 'franchise' | 'atelier' | 'ensemble'
+export type CdnStatut = 'todo' | 'doing' | 'done'
+export type CdnSous = { t: string; info: string; ok?: boolean; par?: string; le?: string }
+export type CdnLien = { l: string; u: string }
+export type CdnPiece = { id: number; nom: string; mime: string; taille: number; le: string; modele: boolean }
+export type CdnPoint = {
+  id: number; n: number; ligne: CdnLigne; titre: string; type: CdnType; date: string | null; manuelle: boolean
+  jAvant: number | null; rec: string[] | null; resp: CdnResp; statut: CdnStatut; faitLe: string | null; faitPar: string | null
+  note: string; description: string; sous: CdnSous[]; liens: CdnLien[]; modeleId: number | null
+}
+export type CdnModelePoint = { id: number; n: number; ligne: CdnLigne; titre: string; type: CdnType; jAvant: number | null; recJ: number[]; resp: CdnResp; note: string; description: string; sous: CdnSous[]; liens: CdnLien[] }
+export type CdnProjetLigne = { id: number; prospect: string; oppId: number | null; nom: string; ouverture: string | null; archive: boolean; total: number; faits: number; retard: number; adater: number; prochain: { date: string; titre: string } | null; acces: boolean }
+export type CdnAcces = { id: number; appareil: string; le: string; vu: string }
+export type CdnEvent = { point: number | null; qui: string; quoi: string; le: string }
+export type CdnProjet = {
+  projet: { id: number; prospect: string; oppId: number | null; nom: string; ouverture: string | null; consultant: string; archive: boolean }
+  points: CdnPoint[]; pieces: Record<string, CdnPiece[]>; lignes: Record<CdnLigne, string>; acces: CdnAcces[]; events: CdnEvent[]; push: number
+  /** Code PIN de l'app (6 chiffres) et l'adresse de l'app, la même pour tous les dossiers. */
+  pin: string; pinLe: string | null; appUrl: string
+}
+export const lireCountdowns = () => agJson<{ projets: CdnProjetLigne[]; modele: number; retard: number; lignes: Record<CdnLigne, string> }>('/countdown')
+export const creerCountdown = (prospect: string) => agJson<{ ok: boolean; id: number; deja?: boolean }>('/countdown/projets', 'POST', { prospect })
+export const lireCountdown = (id: number) => agJson<CdnProjet>(`/countdown/projets/${id}`)
+export const majCountdown = (id: number, b: { ouverture?: string | null; nom?: string; consultant?: string; archive?: boolean }) => agJson<CdnProjet>(`/countdown/projets/${id}`, 'PUT', b)
+export const supprimerCountdown = (id: number) => agJson<{ ok: boolean }>(`/countdown/projets/${id}`, 'DELETE')
+export const ajouterCdnPoint = (projet: number, b: { ligne: CdnLigne; titre?: string }) => agJson<CdnProjet & { id: number }>(`/countdown/projets/${projet}/points`, 'POST', b)
+export const majCdnPoint = (id: number, b: Partial<Omit<CdnPoint, 'id'>> & { auto?: boolean }) => agJson<{ ok: boolean }>(`/countdown/points/${id}`, 'PUT', b)
+export const retirerCdnPoint = (id: number) => agJson<{ ok: boolean }>(`/countdown/points/${id}`, 'DELETE')
+export const ordreCdnPoints = (projet: number, ids: number[]) => agJson<{ ok: boolean }>(`/countdown/projets/${projet}/ordre`, 'PUT', { ids })
+export const lireCdnModele = () => agJson<{ points: CdnModelePoint[]; pieces: Record<string, CdnPiece[]>; lignes: Record<CdnLigne, string> }>('/countdown/modele')
+export const ajouterCdnModele = (b: { ligne: CdnLigne; titre?: string }) => agJson<{ ok: boolean; id: number }>('/countdown/modele', 'POST', b)
+export const majCdnModele = (id: number, b: Partial<Omit<CdnModelePoint, 'id' | 'recJ'>>) => agJson<{ ok: boolean }>(`/countdown/modele/${id}`, 'PUT', b)
+export const retirerCdnModele = (id: number) => agJson<{ ok: boolean }>(`/countdown/modele/${id}`, 'DELETE')
+export const ordreCdnModele = (ids: number[]) => agJson<{ ok: boolean }>('/countdown/modele/ordre', 'PUT', { ids })
+export const urlCdnPiece = (id: number) => `${BASE}/countdown/pieces/${id}`
+export const retirerCdnPiece = (id: number) => agJson<{ ok: boolean }>(`/countdown/pieces/${id}`, 'DELETE')
+export async function deposerCdnPiece(cible: 'modele' | 'point', cibleId: number, f: File): Promise<{ ok: boolean; erreur: string }> {
+  const fd = new FormData(); fd.append('cible', cible); fd.append('cibleId', String(cibleId)); fd.append('fichier', f)
+  try { const r = await apiFetch('/countdown/pieces', { method: 'POST', body: fd }); const d = await r.json().catch(() => null); return { ok: r.ok && !!d?.ok, erreur: d?.message || d?.error || (r.ok ? '' : `HTTP ${r.status}`) } } catch { return { ok: false, erreur: 'connexion impossible' } }
+}
+export const envoyerAccesApp = (projet: number, b: { email?: string; mail: boolean; sms: boolean }) =>
+  agJson<CdnProjet & { mail: string | null; sms: string | null; avertissement?: string }>(`/countdown/projets/${projet}/acces`, 'POST', b)
+export const nouveauPinApp = (projet: number) => agJson<CdnProjet>(`/countdown/projets/${projet}/pin`, 'POST', {})
+export const deconnecterAppareil = (id: number) => agJson<{ ok: boolean }>(`/countdown/acces/${id}`, 'DELETE')

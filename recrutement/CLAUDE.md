@@ -594,7 +594,7 @@
   Recrutement restent les mêmes ».
 - **Rail** (`NavLaterale`, prop `groupes`, `Navigation.tsx`) : RECRUTEMENT (les
   écrans d'avant, inchangés) · DÉVELOPPEMENT (Étude de faisabilité, Agences,
-  Biens proposés, Emplacements, Implantations) · LÉGAL (Contrats, Registre
+  Biens proposés, Countdown, Emplacements, Implantations) · LÉGAL (Contrats, Registre
   légal — voir « Légal ») ;
   chaque titre replie son groupe (choix du poste, `localStorage`
   `atelierby.crm.navReplies`), un groupe replié garde la somme de ses pastilles,
@@ -808,7 +808,7 @@
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Countdown · Emplacements · Implantations** ;
   LÉGAL : **Contrats · Registre légal** ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
@@ -1093,8 +1093,8 @@
 ## Paramètres : un réglage, un seul endroit
 
 - Six onglets (+ Consultants pour l'admin) : Étapes du parcours ·
-  Formulaires · Espace candidat & page franchise (portail, vidéothèque,
-  documents du portail, contenus/photos/vidéos de la page franchise) ·
+  Formulaires · Page franchise (contenus, photos, vidéos — l'ancien « Espace
+  candidat & page franchise », portail retiré en oct. 2026) ·
   Documents & mise en page (modèles, papier, **e-mails**) · Paramètres
   généraux · Intégrations. Les anciens « Vidéos & documents », « Autres
   paramètres » et « Localisation » ont été fondus ou retirés.
@@ -2821,7 +2821,13 @@
   là-bas, dit à la confirmation). Clés : `pf:<id>` déposé ici (`crm_proj_files`),
   `lf:<id>` pièce d'implantation, `om:<opp>:pre|full|photo` emplacement ; dossier
   et visibilité des deux dernières dans `crm_proj_meta`.
-- **Visibilité** (`visible`) : `equipe` (défaut) · `candidats` (les candidats du
+- **Visibilité** (`visible`) — depuis le retrait de l'espace candidat (voir
+  « L'espace candidat n'existe plus »), elle ne commande que l'ENVOI par
+  e-mail : `equipe` = « Envoi libre » (défaut) · `signature` = « 🔒 Après
+  signature » (joint seulement aux candidats qui ont signé) ; `candidats`
+  (ancien « Candidats du lieu ») n'est plus proposé et se lit « Envoi libre » ;
+  l'envoi ne change plus la visibilité (`proj_marquer_envoye` ne pose que
+  `envoye_le`). Avant : `candidats` (les candidats du
   lieu le voient dans leur espace) · `signature` (seulement une fois l'étape
   « Signature » VALIDÉE). **Un plan n'est jamais `candidats`** (défaut
   `signature`) — imposé par le serveur (`proj_visible_effectif`). « A signé » =
@@ -3055,6 +3061,128 @@
   du dossier continuent. Effacement RGPD : l'adresse quitte aussi les listes
   des éditions (`nl_effacer_adresse`).
 
+## Countdown d'ouverture et app du franchisé (oct. 2026)
+
+- Client : « une fois que le contrat est signé, générer un countdown — une app
+  mobile PWA — avec édition dans le CRM Développement, tous les points et
+  l'agenda, type frise historique verticale » (fichier « COUNTDOWN SOMBREFFE »,
+  52 points) ; « PWA avec le design system de la marque, fond crème, minimaliste
+  Apple, touche ruby red » ; maquette validée. Décisions : les DEUX cochent
+  (franchisé dans l'app, équipe dans le CRM) · rappels J-7 / J-1 sur le
+  téléphone + e-mail à l'équipe quand un point passe en retard · les 52 points
+  = un MODÈLE modifiable, chaque point peut porter des annexes · première ligne
+  du fichier nommée « Aménagement » · créé à la validation de « Signature »,
+  date d'ouverture saisie par l'équipe · « le PWA est relié à un dossier, accès
+  via PIN only » (l'espace candidat n'existe plus).
+- **Serveur** : `app/crm/api/lib/countdown.php` (routes `/countdown*` du CRM,
+  `/app/*` de l'app, branchées dans `index.php` — `/app/*` AVANT
+  l'authentification). Tables `crm_cdn_*` (`cdn_schema`, `cdn_schema_v` = 2) :
+  `modele` (points de départ, date en J- de l'ouverture `j_avant`, occurrences
+  `rec_j` — la réunion de chantier chaque samedi —, responsable franchisé /
+  L'Atelier By / ensemble, description, sous-tâches, liens) · `projets` (un par
+  candidat signé, `prospect` = NOM unique, `ouverture`, `consultant`, `pin`,
+  `archive`) · `points` (copiés du modèle à la création, `modele_id`, date
+  calculée sauf `date_manuelle`, statut todo / doing / done, `fait_le`/`fait_par`)
+  · `pieces` (annexes EN BASE d'un point du modèle ou d'un projet ; celles du
+  modèle se voient sur les points qui en viennent) · `acces` (appareils
+  connectés) · `pin_essais` · `push` · `notifs` · `events` (qui a coché quoi).
+  Modèle semé UNE fois (`CDN_MODELE_SOMBREFFE`, drapeau `cdn_modele_2026_10`).
+  « En retard » / « à dater » sont DÉDUITS de la date, jamais saisis.
+- **CRM** : Développement → **Countdown** (`VueCountdown.tsx`, vue `countdown`,
+  `#/countdown/<id>`, `#/countdown/modele`, barre de commande « Countdown »,
+  pastille = points en retard de tous les dossiers). Liste des projets (J-n,
+  avancement), « Signés sans countdown » (« ＋ Créer ») et le **Modèle par
+  défaut** ; l'éditeur : ouverture (date), avancement, en retard, à dater,
+  prochain point, puces Tous · À venir · En retard · À dater · Faits, « Ranger
+  par Ligne · Date », points en colonnes FIXES (N° · point · type 112 · date 140
+  · J- 52 · responsable 108 · statut 92 · annexes 40), glisser pour réordonner
+  dans une ligne, « › » = le détail (description, note, sous-tâches, liens,
+  annexes, journal ; plein écran sous 1100 px). Un point du modèle se règle en
+  « J- » ; un countdown déjà créé ne change pas quand le modèle change. Une
+  date posée à la main se remet sur le modèle (« ↺ »). Création automatique à
+  la validation de l'étape dont le nom contient « signature » (`advanceStage`,
+  `creerCountdown` — idempotent).
+- **Accès de l'app = un code PIN par dossier** : une seule adresse
+  (`crm_public_url` + `/app/`), un PIN à 6 chiffres unique
+  (`crm_cdn_projets.pin`, tiré par `cdn_pin_neuf` — ni 000000 ni suite), affiché
+  dans l'en-tête du dossier (« PIN 354 921 »). « ✉ Envoyer l'accès » : adresse +
+  PIN par e-mail et/ou SMS (textes FIXES FR/NL/EN `cdn_textes`, fil de la fiche
+  étiqueté « Countdown »), « ↻ Nouveau PIN » (l'ancien ne marche plus, tous les
+  appareils sont déconnectés), liste des appareils connectés (« Déconnecter »).
+  Le PIN ouvre une session sur l'appareil (`cdn_pin_connexion` : jeton haché
+  dans `crm_cdn_acces`, cookie `cdn_app` + en-tête `X-App-Token`, gardée dans
+  le navigateur). **Essais limités** : 5 erreurs par adresse IP en 15 min,
+  puis 10 erreurs en tout par heure ou 50 par jour → plus aucun essai, l'équipe
+  prévenue une fois par jour (« Prévenir à chaque nouveau lead ») ; une session
+  déjà ouverte n'est pas touchée. Dossier archivé = plus d'accès.
+- **L'app** (`app/crm/web/app/index.html` → `public/app/`, second point
+  d'entrée de Vite ; `src/app/AppOuverture.tsx`, `app.css`, `textes.ts` ;
+  `public/app/manifest.webmanifest` + `sw.js`, installable) : écran PIN (6
+  cases, FR · NL · EN), puis quatre onglets — **Frise** (compte à rebours
+  J-n + jours / heures / minutes / secondes, points faits, en retard, à dater,
+  frise verticale par mois ou par ligne, « Aujourd'hui », les faits d'un mois
+  passé repliés, jalon « Ouverture » en ruby) · **Agenda** (mois / semaine,
+  points du jour) · **Documents** (annexes des points) · **Contact** (son
+  consultant, rappels, langue, déconnexion). Le détail d'un point : date, J-,
+  responsable, statut, description, étapes à cocher, liens, annexes (liens
+  SIGNÉS 12 h, `cdn_signe`, ouverts sans cookie), « Marquer comme fait » ;
+  chaque coche est signée (« Fait par … le … ») et fait avancer `state_seen`.
+  Charte de la marque : fond crème `#FCFBF8`, encre `#232220`, ruby `#8D1D2C`
+  en touche, abricot pour les rendez-vous, **Gotham Light / Medium** (le
+  fichier « Gotham_Regular » de la marque est un gras : pas utilisé). Reste
+  crème en mode sombre. Textes fixes de l'app : `textes.ts` (relus) ; textes
+  saisis (points, sous-tâches…) dans la langue du franchisé (`cdn_traduire` :
+  cache des traductions, un seul lot à l'IA par jour et par langue, le reste en
+  français).
+- **Rappels** : `cdn_passe` une fois par jour à partir de 8 h (Bruxelles) — cron
+  `/cron/fetch`, premier chargement du CRM (`read_state`) ou ouverture de l'app
+  (le cron n'a jamais tourné en production) : J-7, J-1 et le matin d'un
+  rendez-vous → Web Push aux téléphones du dossier (clés VAPID du CRM, push sans
+  contenu : le service worker lit `/app/notif`, dans la langue du franchisé) ;
+  un point qui passe en retard → un e-mail à l'équipe (« [CRM] ⏰ … en
+  retard », lien vers le countdown), une seule fois par point (`crm_cdn_notifs`).
+- Essais locaux : le routeur du serveur PHP doit servir `public/app/index.html`
+  pour `/app/` (Apache le fait avec DirectoryIndex).
+
+## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
+
+- Client, oct. 2026 (capture de l'onglet Questionnaires, questionnaires « en
+  attente ») : « rajouter pour les questionnaires : renvoyer au candidat (mail +
+  SMS) ». « ↻ Renvoyer » à côté de « 📞 Remplir avec le candidat » →
+  `RenvoiQuestionnaire.tsx` (z-index 255, Échap = elle seule) : son lien
+  nominatif (`formPublicLink`, le `#q=` de l'e-mail d'étape), cases E-mail
+  (adresse) et SMS (mobile ; grisés avec leur raison : pas d'adresse — le lien
+  en dépend —, pas de numéro, fixe, non connecté), textes FIXES dans sa langue
+  (`quest.objet`, `quest.corps` / `quest.corps.court`, `quest.sms`,
+  `langue.tsx`) modifiables, compteur `coutSms`, « ⚠ » si le lien a été effacé
+  du texte. Le nom du questionnaire n'est cité que traduit (sinon « notre
+  questionnaire »). E-mail par `POST /messages`, SMS par `POST /sms` (fil, copie
+  de supervision, accusé), étiquettes « Questionnaire, Renvoi ».
+
+## L'espace candidat n'existe plus (oct. 2026)
+
+- Client : « créer un accès spécifique — l'espace candidat n'existe plus » ;
+  « Oui, tout retirer ». Retiré : le compte ouvert à l'arrivée d'un lead
+  (`fl_enregistrer_lead`, `fl_premier_mail` — `fl_compte_creer` n'est plus
+  appelé), le bloc d'accès et le mot de passe des e-mails (`lead_fill` côté page
+  franchise, `sendStageEmail` côté CRM : une ligne qui cite `{acces_portail}`
+  `{portail}` `{login}` `{mdp}` `{lien_direct}` disparaît, les modèles et leurs
+  traductions ne sont pas réécrits), la case « Lien vers l'espace candidat »
+  (`directLink`) de l'étape, les variables de l'éditeur, les blocs Paramètres
+  « Sections de l'espace candidat », « Vidéothèque » et « Documents du portail »
+  (l'onglet s'appelle « Page franchise »), la visibilité « Candidats du lieu »
+  des Fichiers, le bouton « Se connecter » de la page franchise et sa fenêtre
+  « Votre espace candidat est créé » (`POST /lead` ne rend plus `account` ni
+  `portalUrl`).
+- **RESTE** (le questionnaire en dépend) : la page publique `#q=` est servie par
+  l'application de l'espace candidat (`app/web` `PublicForm`, `app/api`
+  `/public/form`) à l'adresse `crm_portal_url()` / `portal_url()` ; les créneaux
+  de rendez-vous du questionnaire, la file de score, l'e-mail « micro-module
+  validé ». L'effacement RGPD continue de vider les tables `crm_cd_*` (anciens
+  comptes). Le code serveur des routes `/portal-*`, `/candidates/portal-access`,
+  `/candidates/direct-link`, de la chatbox et du profil portail reste en place
+  (plus appelé par l'écran).
+
 ## Déploiement
 
 - Le déploiement en production se fait via le workflow GitHub Actions `deploy.yml`,
@@ -3115,7 +3243,8 @@
   ex. o:5> · fichiers/<opp> · leads (reponses-et-tri) · rendez-vous ·
   messagerie · newsletters (types · envoyees · destinataires) · documents ·
   analyse (la tuile garde `#analyse/<tuile>`) · etude-de-faisabilite ·
-  agences/<id> · biens-proposes · emplacements (carte) · implantations ·
+  agences/<id> · biens-proposes · countdown/<id> (`modele` = le modèle) ·
+  emplacements (carte) · implantations ·
   contrats (conditions) · registre-legal · parametres/<onglet>/<bloc>.
 - **Blocs des Paramètres** : chaque `Section` de `SettingsHub` porte
   `id="reglage-<ancre>"` (`ancreDe(titre)`, ex. formulaires-facebook-instagram) ;
@@ -3151,19 +3280,20 @@
 
 ## Liens dans les e-mails d'étape (règle client)
 
-- **Rien n'est codé en dur.** Deux cases sur l'étape (Paramètres → Étapes du
-  parcours → « Liens joints au message ») sont les SEULS ajouts automatiques :
-  « Lien vers le questionnaire » (`formButton`) et « Lien vers l'espace
-  candidat » = connexion en un clic (`directLink`). Tout le reste doit être
-  écrit dans le modèle : `{portail}`, `{formulaire}`, `{lien_direct}`, `{mdp}`.
+- **Rien n'est codé en dur.** La case « Lien vers le questionnaire »
+  (`formButton`, Paramètres → Étapes du parcours → « Liens joints au
+  message ») est le SEUL ajout automatique ; tout le reste s'écrit dans le
+  modèle (`{formulaire}`…). La case « Lien vers l'espace candidat »
+  (`directLink`) et les variables `{portail}` `{mdp}` `{lien_direct}`
+  `{acces_portail}` `{login}` ont été RETIRÉES avec l'espace candidat (voir
+  « L'espace candidat n'existe plus ») : une ligne d'un ancien modèle qui les
+  cite disparaît de l'e-mail.
 - Le pied « 👉 Mon espace candidat » partait avant sur CHAQUE e-mail d'étape,
   sans réglage — y compris le tout premier. Retiré aux trois endroits qui le
   produisaient : `sendStageEmail` (`app/crm/web/src/App.tsx`),
   `followup_send_reminder` (`app/crm/api/index.php`) et l'accusé de la page
   franchise, qui accrochait `{acces_portail}` au corps de l'étape 1
   (`app/franchise/api/index.php`).
-- `{mdp}` est la seule variable bloquante : sans compte ouvert, l'e-mail n'est
-  pas composé. `{portail}` ne bloque pas — c'est une adresse fixe.
 - L'aperçu liste les liens réellement présents dans le corps (bloc « Liens de ce
   message ») et signale un questionnaire relié à l'étape dont le lien ne
   voyage pas.

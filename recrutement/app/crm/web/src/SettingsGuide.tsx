@@ -52,15 +52,12 @@ const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
   { label: 'Google Agenda', tab: 'integrations', where: 'Intégrations', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
   { label: 'Assistant IA', tab: 'integrations', where: 'Intégrations', keys: 'ia intelligence anthropic claude note reformulation' },
   { label: 'Signature électronique (DocuSign)', tab: 'integrations', where: 'Intégrations', keys: 'docusign signature contrat électronique' },
-  { label: 'Adresse du site', tab: 'integrations', where: 'Intégrations › E-mail', keys: 'url site lien portail espace candidat domaine adresse' },
+  { label: 'Adresse du site', tab: 'integrations', where: 'Intégrations › E-mail', keys: 'url site lien questionnaire domaine adresse' },
   { label: 'Étapes du parcours', tab: 'etapes', where: 'Étapes du parcours', keys: 'étape parcours modèle e-mail bloquant documents durée ordre' },
   { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'general', where: 'Paramètres généraux', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
   { label: 'Traductions NL / EN des e-mails', tab: 'etapes', where: 'Étapes du parcours › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
-  { label: "Lien direct vers l'espace candidat", tab: 'etapes', where: 'Étapes du parcours', keys: 'lien direct connexion sans mot de passe espace candidat étape' },
   { label: 'Formulaires & pondération', tab: 'formulaires', where: 'Formulaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
-  { label: "Sections de l'espace candidat", tab: 'portail', where: 'Espace candidat & page franchise', keys: 'portail espace candidat sections vidéos badges carte agenda investisseurs' },
-  { label: 'Contenus de la page franchise', tab: 'portail', where: 'Espace candidat & page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
-  { label: 'Vidéothèque du candidat', tab: 'portail', where: 'Espace candidat & page franchise', keys: 'vidéo vidéothèque youtube documents candidat téléchargement' },
+  { label: 'Contenus de la page franchise', tab: 'portail', where: 'Page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
   { label: 'Modèles de documents', tab: 'documents', where: 'Documents & mise en page', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
   { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque' },
   { label: 'Lieux de rendez-vous', tab: 'general', where: 'Paramètres généraux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
@@ -99,14 +96,14 @@ export default function SettingsGuide({ settings, stages, onGo }: {
     add(settings.smtpConfigured ? 'ok' : 'todo', true, 'Envoi des e-mails',
       settings.smtpConfigured
         ? `Configuré, expéditeur ${settings.smtpFrom || 'non précisé'}.`
-        : "Aucun serveur d'envoi : les e-mails d'étape, les relances et les mots de passe ne partiront pas.",
+        : "Aucun serveur d'envoi : les e-mails d'étape et les relances ne partiront pas.",
       'integrations')
 
     // 2. Adresse du site : sans elle, chaque lien envoyé au candidat est cassé.
     add(settings.siteUrl ? 'ok' : 'todo', true, 'Adresse du site',
       settings.siteUrl
         ? `Les liens candidats pointent vers ${settings.siteUrl}.`
-        : "Non renseignée : les liens vers l'espace candidat et vers les questionnaires publics partiront incomplets.",
+        : "Non renseignée : les liens vers les questionnaires publics partiront incomplets.",
       'integrations')
 
     // 3. Étapes : une étape sans modèle d'e-mail se valide en silence.

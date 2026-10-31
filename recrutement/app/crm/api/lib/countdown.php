@@ -1,0 +1,952 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Countdown d'ouverture (client, oct. 2026 : « une fois que le contrat est signé,
+ * générer un countdown — une app mobile PWA — avec édition dans le CRM
+ * Développement, tous les points et l'agenda, type frise historique verticale ;
+ * PWA au design de la marque : fond crème, minimaliste Apple, touche ruby » ;
+ * décisions : les DEUX cochent (franchisé dans l'app, équipe dans le CRM),
+ * notifications J-7 / J-1 + e-mail à l'équipe quand un point passe en retard,
+ * les 52 points de Sombreffe = un MODÈLE modifiable avec annexes, créé à la
+ * validation de l'étape « Signature », date d'ouverture saisie par l'équipe,
+ * accès SPÉCIFIQUE — l'espace candidat n'existe plus).
+ *
+ * Tables crm_cdn_* (cdn_schema) : modele (les points de départ, dates en J- de
+ * l'ouverture), projets (un par candidat signé), points (copiés du modèle à la
+ * création, puis propres au projet), pieces (annexes EN BASE d'un point du
+ * modèle ou d'un projet), acces (les appareils connectés : session ouverte par
+ * le PIN, jeton haché), pin_essais (essais de PIN, limités), push (abonnements
+ * Web Push de l'app), notifs (J-7 / J-1 / matin / retard déjà faits),
+ * events (qui a coché quoi, quand).
+ *
+ * Accès de l'app (client, oct. 2026 : « le PWA est relié à un dossier, accès
+ * via PIN only ») : une seule adresse (<crm>/app/), un code PIN à 6 chiffres
+ * PAR DOSSIER (crm_cdn_projets.pin, unique) — ni compte, ni mot de passe, ni
+ * lien personnel. Le PIN ouvre une session sur l'appareil (jeton gardé, cookie
+ * cdn_app + en-tête X-App-Token) ; un nouveau PIN déconnecte tous les
+ * appareils du dossier. Essais limités : 5 erreurs par adresse IP en 15 min,
+ * 10 erreurs en tout par heure ou 50 par jour (puis plus aucun essai, l'équipe
+ * prévenue une fois) — sessions déjà ouvertes non touchées.
+ *
+ * Routes du CRM (session) : /countdown*. Routes de l'app : /app/*.
+ */
+
+const CDN_LIGNES = ['A' => 'Aménagement', 'D' => 'Administration', 'F' => 'Formations', 'C' => 'Communication'];
+const CDN_TYPES = ['T', 'R', 'J'];
+const CDN_RESP = ['franchise', 'atelier', 'ensemble'];
+const CDN_STATUTS = ['todo', 'doing', 'done'];
+const CDN_MAX_PIECE = 8 * 1024 * 1024;
+
+/** Les 52 points du fichier « COUNTDOWN SOMBREFFE » (Pierre Boseret, févr. 2025) :
+ *  [n°, intitulé, ligne, type, J- de l'ouverture (null = à dater), responsable,
+ *  note, J- des occurrences (réunion de chantier chaque samedi), détail]. */
+const CDN_MODELE_SOMBREFFE = [
+    [1, 'Confirmation chambre froide', 'A', 'T', -61, 'franchise', '', null],
+    [2, 'Travaux d\'électricité', 'A', 'T', -59, 'franchise', '', null],
+    [3, 'Peintures et carrelage', 'A', 'T', -54, 'franchise', '', null],
+    [4, 'Installation chambre froide', 'A', 'T', -51, 'franchise', '', null],
+    [5, 'Livraison du mobilier de cuisine', 'A', 'T', -46, 'franchise', '', null],
+    [6, 'Installation mobilier de cuisine', 'A', 'T', -44, 'franchise', '', null],
+    [7, 'Installation panneaux solaires', 'A', 'T', -39, 'franchise', '', null],
+    [8, 'Visite des pompiers', 'A', 'R', -37, 'franchise', '', null],
+    [9, 'Installation de l\'enseigne', 'A', 'T', -31, 'franchise', '', null],
+    [10, 'Commande et livraison des bowflags', 'A', 'T', -29, 'atelier', '', null],
+    [11, 'Livraison et installation de la caisse', 'A', 'T', -25, 'atelier', '', null],
+    [12, 'Achat et livraison tiroir-caisse', 'A', 'T', -25, 'franchise', '', null],
+    [13, 'Nominettes pour comptoir', 'A', 'T', -23, 'atelier', '', null],
+    [14, 'Installation de l\'éclairage magasin', 'A', 'T', -36, 'franchise', '', null],
+    [15, 'Livraison des étagères de stockage sec', 'A', 'T', -40, 'franchise', '', null],
+    [16, 'Commande terminal de paiement', 'A', 'T', -47, 'franchise', '', null],
+    [17, 'Contrat chèques-repas (Monizze…)', 'D', 'T', -22, 'franchise', '', null],
+    [18, 'Organisation du dépôt cash avec Belfius local', 'D', 'T', -11, 'franchise', '', null],
+    [19, 'Branchement installation sono', 'A', 'T', -19, 'franchise', '', null],
+    [20, 'Achat petit matériel de cuisine', 'A', 'T', -17, 'franchise', '', null],
+    [21, 'Achat / commande installation produits d\'entretien', 'A', 'T', -18, 'franchise', '', null],
+    [22, 'Achat matériel d\'entretien', 'A', 'T', -18, 'franchise', '', null],
+    [23, 'Contrat laveur de vitres', 'D', 'T', null, 'franchise', 'Voir avec le voisin', null],
+    [24, 'Achat ou contrat extincteurs / couverture feu', 'D', 'T', -38, 'franchise', '', null],
+    [25, 'Achat papier cuisine / papier WC', 'A', 'T', -11, 'franchise', '', null],
+    [26, 'Installation machine à café', 'A', 'T', -16, 'franchise', '', null],
+    [27, 'Achat / livraison disposables', 'A', 'T', -10, 'franchise', '', null],
+    [28, 'Installation terminal de paiement', 'A', 'T', -22, 'franchise', '', null],
+    [29, 'Commande des uniformes', 'D', 'T', -33, 'atelier', '', null],
+    [30, 'Séances de recrutement des collaborateurs', 'F', 'R', -52, 'ensemble', '', null],
+    [31, 'Formation Harmonie : cuissons et test live', 'F', 'R', -11, 'atelier', '', null],
+    [32, 'Formation du collaborateur FT', 'F', 'R', -10, 'atelier', '', null],
+    [33, 'Formation du collaborateur 2 PT', 'F', 'R', -9, 'atelier', '', null],
+    [34, 'Formation étudiants', 'F', 'R', -7, 'atelier', '', null],
+    [35, 'Nettoyage final', 'A', 'T', -2, 'franchise', '', null],
+    [36, 'Achat boîte à outils de base', 'A', 'T', -43, 'franchise', '', null],
+    [37, 'Contrat UNISONO', 'D', 'T', -45, 'franchise', '', null],
+    [38, 'Contrats de travail', 'D', 'T', -26, 'franchise', '', null],
+    [39, 'Établissement et affichage du règlement de travail', 'D', 'T', -19, 'franchise', '', null],
+    [40, 'Démarches AFSCA', 'D', 'T', -53, 'franchise', 'S\'inscrire sur afsca.be · document bleu en vitrine', null, ['desc' => 'S\'inscrire auprès de l\'AFSCA via le formulaire de demande d\'agrément, puis afficher le document bleu en vitrine.', 'liens' => [['Demande d\'agrément AFSCA', 'https://www.afsca.be/professionnels/agrements/demande/']], 'sous' => [['S\'inscrire auprès de l\'AFSCA', ''], ['Afficher le document bleu en vitrine', '']]]],
+    [41, 'Établissement d\'une farde visite AFSCA', 'D', 'T', -12, 'ensemble', '', null],
+    [42, 'Activation du système d\'alarme', 'A', 'T', -8, 'franchise', '', null],
+    [43, 'Création numéro ONSS', 'D', 'T', -30, 'franchise', 'Secrétariat social · ONSS · NACE · règlement', null, ['desc' => 'Auprès de votre secrétariat social : voici la liste des secrétariats sociaux agréés, vous pouvez choisir celui que vous voulez.', 'liens' => [['Secrétariats sociaux agréés', 'https://socialsecurity.belgium.be/fr/liens-belges#sec'], ['Liantis', 'https://www.liantis.be/fr']], 'sous' => [['Contrat avec un secrétariat social (libre)', 'Par exemple Liantis · Bierges@liantis.be · 010 49 50 70'], ['Créer le numéro ONSS', 'Le service en boutique est assuré sous la commission paritaire Horeca 302.'], ['Encoder les codes NACE pour l\'ONSS', ''], ['Écrire le règlement de travail', '']]]],
+    [44, 'Contrat de lutte contre les nuisibles', 'D', 'T', -16, 'franchise', '', null],
+    [45, 'Contrat déchets', 'D', 'T', null, 'franchise', 'Voir avec le voisin ?', null],
+    [46, 'Journées service test', 'F', 'R', -4, 'ensemble', '', null],
+    [47, 'Essai de tous les appareils', 'A', 'T', -15, 'ensemble', '', null],
+    [48, 'Réunion de chantier', 'A', 'R', -56, 'ensemble', 'Chaque samedi', [-56, -49, -42, -35, -28]],
+    [49, 'Ouverture', 'C', 'J', 0, 'ensemble', '', null],
+    [50, 'Organisation publicité d\'ouverture', 'C', 'T', -15, 'ensemble', '', null],
+    [51, 'Réception d\'ouverture', 'C', 'R', 0, 'ensemble', '', null],
+    [52, 'Rencontre presse', 'C', 'R', -1, 'ensemble', '', null],
+];
+
+function cdn_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    if (setting('cdn_schema_v') === '2') return;
+    $pdo = db();
+    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_modele (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, position INT NOT NULL DEFAULT 0, n INT NOT NULL DEFAULT 0,
+        ligne CHAR(1) NOT NULL DEFAULT 'A', titre VARCHAR(190) NOT NULL, type CHAR(1) NOT NULL DEFAULT 'T',
+        j_avant INT NULL, rec_j TEXT NULL, resp VARCHAR(12) NOT NULL DEFAULT 'franchise',
+        note VARCHAR(255) NOT NULL DEFAULT '', description TEXT NULL, sous TEXT NULL, liens TEXT NULL,
+        maj_le DATETIME NULL, maj_par VARCHAR(120) NULL) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_projets (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, opp_id INT NULL,
+        nom VARCHAR(190) NOT NULL, ouverture DATE NULL, consultant VARCHAR(160) NULL,
+        archive TINYINT(1) NOT NULL DEFAULT 0, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        created_by VARCHAR(160) NULL, pin CHAR(6) NULL, pin_le DATETIME NULL,
+        UNIQUE KEY u_prospect (prospect), UNIQUE KEY u_pin (pin)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_points (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, projet_id INT UNSIGNED NOT NULL, position INT NOT NULL DEFAULT 0,
+        n INT NOT NULL DEFAULT 0, ligne CHAR(1) NOT NULL DEFAULT 'A', titre VARCHAR(190) NOT NULL DEFAULT '',
+        type CHAR(1) NOT NULL DEFAULT 'T', date DATE NULL, date_manuelle TINYINT(1) NOT NULL DEFAULT 0,
+        j_avant INT NULL, rec_j TEXT NULL, resp VARCHAR(12) NOT NULL DEFAULT 'franchise',
+        statut VARCHAR(8) NOT NULL DEFAULT 'todo', fait_le DATETIME NULL, fait_par VARCHAR(160) NULL,
+        note VARCHAR(255) NOT NULL DEFAULT '', description TEXT NULL, sous TEXT NULL, liens TEXT NULL,
+        modele_id INT UNSIGNED NULL, KEY k_projet (projet_id)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_pieces (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, cible VARCHAR(8) NOT NULL, cible_id INT UNSIGNED NOT NULL,
+        nom VARCHAR(190) NOT NULL, mime VARCHAR(100) NOT NULL, taille INT NOT NULL DEFAULT 0, data LONGBLOB NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, created_by VARCHAR(160) NULL,
+        KEY k_cible (cible, cible_id)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_acces (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, projet_id INT UNSIGNED NOT NULL, appareil VARCHAR(190) NULL,
+        token_hash CHAR(64) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_seen DATETIME NULL, revoque TINYINT(1) NOT NULL DEFAULT 0,
+        UNIQUE KEY u_token (token_hash), KEY k_projet (projet_id)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_pin_essais (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ip_hash CHAR(64) NOT NULL, ok TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY k_ip (ip_hash, created_at), KEY k_at (created_at)) $t");
+    // Base d'essai d'avant le PIN (version 1, jamais en ligne) : colonnes ajoutées.
+    foreach (["ALTER TABLE crm_cdn_projets ADD COLUMN pin CHAR(6) NULL", "ALTER TABLE crm_cdn_projets ADD COLUMN pin_le DATETIME NULL",
+              "ALTER TABLE crm_cdn_projets ADD UNIQUE KEY u_pin (pin)", "ALTER TABLE crm_cdn_acces ADD COLUMN appareil VARCHAR(190) NULL"] as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) { /* déjà là */ }
+    }
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_push (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, projet_id INT UNSIGNED NOT NULL, endpoint TEXT NOT NULL,
+        endpoint_hash CHAR(64) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY u_ep (endpoint_hash), KEY k_projet (projet_id)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_notifs (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, projet_id INT UNSIGNED NOT NULL, point_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(10) NOT NULL, jour DATE NOT NULL, texte VARCHAR(255) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE KEY u_notif (point_id, kind, jour), KEY k_projet (projet_id)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_events (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, projet_id INT UNSIGNED NOT NULL, point_id INT UNSIGNED NULL,
+        qui VARCHAR(160) NOT NULL DEFAULT '', quoi VARCHAR(255) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY k_projet (projet_id)) $t");
+    foreach ($pdo->query('SELECT id FROM crm_cdn_projets WHERE pin IS NULL')->fetchAll(PDO::FETCH_COLUMN) as $pid) cdn_pin_neuf((int) $pid);
+    setting_put('cdn_schema_v', '2');
+}
+
+/** Le modèle de départ : posé UNE fois (drapeau), jamais par-dessus des points déjà là. */
+function cdn_modele_semer(): void
+{
+    cdn_schema();
+    if (setting('cdn_modele_2026_10') === '1') return;
+    $pdo = db();
+    if ((int) $pdo->query('SELECT COUNT(*) FROM crm_cdn_modele')->fetchColumn() === 0) {
+        $ins = $pdo->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NOW(),?)');
+        foreach (CDN_MODELE_SOMBREFFE as $i => $p) {
+            $d = $p[8] ?? [];
+            $ins->execute([$i, $p[0], $p[2], $p[1], $p[3], $p[4], $p[7] !== null ? json_encode($p[7]) : null, $p[5], $p[6],
+                $d['desc'] ?? null,
+                isset($d['sous']) ? json_encode(array_map(fn ($s) => ['t' => $s[0], 'info' => $s[1]], $d['sous']), JSON_UNESCAPED_UNICODE) : null,
+                isset($d['liens']) ? json_encode(array_map(fn ($l) => ['l' => $l[0], 'u' => $l[1]], $d['liens']), JSON_UNESCAPED_UNICODE) : null,
+                'Fichier Sombreffe']);
+        }
+    }
+    setting_put('cdn_modele_2026_10', '1');
+}
+
+function cdn_json(?string $s): array { $d = $s ? json_decode($s, true) : null; return is_array($d) ? $d : []; }
+function cdn_auj(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d'); }
+function cdn_plus(string $date, int $j): string { return (new DateTimeImmutable($date))->modify(($j >= 0 ? '+' : '') . $j . ' days')->format('Y-m-d'); }
+function cdn_date_ok($v): ?string { $s = trim((string) $v); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) ? $s : null; }
+
+/** Sous-tâches et liens nettoyés (cochés gardés avec qui / quand). */
+function cdn_sous_propre($v): array
+{
+    $out = [];
+    foreach (is_array($v) ? array_slice($v, 0, 30) : [] as $s) {
+        if (!is_array($s)) continue;
+        $t = mb_substr(trim((string) ($s['t'] ?? '')), 0, 190);
+        if ($t === '') continue;
+        $x = ['t' => $t, 'info' => mb_substr(trim((string) ($s['info'] ?? '')), 0, 400)];
+        if (!empty($s['ok'])) { $x['ok'] = true; $x['par'] = mb_substr((string) ($s['par'] ?? ''), 0, 160); $x['le'] = mb_substr((string) ($s['le'] ?? ''), 0, 19); }
+        $out[] = $x;
+    }
+    return $out;
+}
+function cdn_liens_propres($v): array
+{
+    $out = [];
+    foreach (is_array($v) ? array_slice($v, 0, 20) : [] as $l) {
+        if (!is_array($l)) continue;
+        $u = trim((string) ($l['u'] ?? ''));
+        if (!preg_match('#^https?://#i', $u)) continue;
+        $out[] = ['l' => mb_substr(trim((string) ($l['l'] ?? '')) ?: $u, 0, 160), 'u' => mb_substr($u, 0, 500)];
+    }
+    return $out;
+}
+
+function cdn_evt(int $projet, ?int $point, string $qui, string $quoi): void
+{
+    try { db()->prepare('INSERT INTO crm_cdn_events (projet_id, point_id, qui, quoi) VALUES (?,?,?,?)')->execute([$projet, $point, mb_substr($qui, 0, 160), mb_substr($quoi, 0, 255)]); }
+    catch (Throwable $e) { /* le journal ne bloque rien */ }
+}
+
+/** Dates d'un point d'après l'ouverture (date non saisie à la main) : la sienne et celles de ses occurrences. */
+function cdn_dater(?string $ouverture, ?int $j, ?string $recJ, string $type): array
+{
+    if ($type === 'J') return [$ouverture, null];
+    $rec = null;
+    if ($ouverture && $recJ) { $rec = array_map(fn ($x) => cdn_plus($ouverture, (int) $x), cdn_json($recJ)); sort($rec); }
+    $date = $ouverture && $j !== null ? cdn_plus($ouverture, $j) : ($rec[0] ?? null);
+    return [$date, $rec];
+}
+
+/** Le projet d'un candidat signé : créé depuis le modèle (idempotent). */
+function cdn_projet_creer(string $prospect, string $par): array
+{
+    cdn_modele_semer();
+    $prospect = trim($prospect);
+    if ($prospect === '') return ['code' => 422, 'error' => 'prospect'];
+    $pdo = db();
+    $st = $pdo->prepare('SELECT id FROM crm_cdn_projets WHERE prospect = ?');
+    $st->execute([$prospect]);
+    if ($id = (int) ($st->fetchColumn() ?: 0)) return ['ok' => true, 'id' => $id, 'deja' => true];
+    $c = $pdo->prepare('SELECT opp_id, zone FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+    $c->execute([$prospect]);
+    $cand = $c->fetch() ?: [];
+    $opp = (int) ($cand['opp_id'] ?? 0) ?: null;
+    $ville = '';
+    if ($opp) { $o = $pdo->prepare('SELECT city FROM crm_cd_opportunities WHERE id = ?'); $o->execute([$opp]); $ville = trim((string) ($o->fetchColumn() ?: '')); }
+    if ($ville === '') $ville = trim(explode('—', (string) ($cand['zone'] ?? ''))[0]);
+    $nom = "L'Atelier By" . ($ville !== '' ? ' ' . $ville : ' — ' . $prospect);
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare('INSERT INTO crm_cdn_projets (prospect, opp_id, nom, consultant, created_by) VALUES (?,?,?,?,?)')
+            ->execute([$prospect, $opp, mb_substr($nom, 0, 190), mb_substr($par, 0, 160), mb_substr($par, 0, 160)]);
+        $id = (int) $pdo->lastInsertId();
+        cdn_pin_neuf($id, false);
+        $ins = $pdo->prepare('INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+        foreach ($pdo->query('SELECT * FROM crm_cdn_modele ORDER BY position, id')->fetchAll() as $m) {
+            $ins->execute([$id, (int) $m['position'], (int) $m['n'], $m['ligne'], $m['titre'], $m['type'], null,
+                $m['j_avant'] === null ? null : (int) $m['j_avant'], $m['rec_j'], $m['resp'], $m['note'], $m['description'], $m['sous'], $m['liens'], (int) $m['id']]);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    cdn_evt($id, null, $par, 'Countdown créé depuis le modèle');
+    audit_log('countdown_cree', 'countdown', $prospect, ['projet' => $id]);
+    return ['ok' => true, 'id' => $id];
+}
+
+/** Date d'ouverture posée / changée : les points non datés à la main suivent. */
+function cdn_recalculer(int $projet): void
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT ouverture FROM crm_cdn_projets WHERE id = ?');
+    $st->execute([$projet]);
+    $ouv = $st->fetchColumn() ?: null;
+    $up = $pdo->prepare('UPDATE crm_cdn_points SET date = ? WHERE id = ?');
+    $q = $pdo->prepare('SELECT id, j_avant, rec_j, type, date_manuelle FROM crm_cdn_points WHERE projet_id = ?');
+    $q->execute([$projet]);
+    foreach ($q->fetchAll() as $p) {
+        if ((int) $p['date_manuelle'] === 1 && $p['type'] !== 'J') continue;
+        [$d] = cdn_dater($ouv ?: null, $p['j_avant'] === null ? null : (int) $p['j_avant'], $p['rec_j'], (string) $p['type']);
+        $up->execute([$d, (int) $p['id']]);
+    }
+}
+
+/** Un point tel que l'écran (CRM ou app) le lit. */
+function cdn_point_out(array $p, ?string $ouverture): array
+{
+    [$auto, $rec] = cdn_dater($ouverture, $p['j_avant'] === null ? null : (int) $p['j_avant'], $p['rec_j'] ?? null, (string) $p['type']);
+    $date = $p['type'] === 'J' ? $ouverture : ($p['date'] ?? null);
+    if (!$date && !(int) ($p['date_manuelle'] ?? 0)) $date = $auto;
+    return [
+        'id' => (int) $p['id'], 'n' => (int) $p['n'], 'ligne' => (string) $p['ligne'], 'titre' => (string) $p['titre'],
+        'type' => (string) $p['type'], 'date' => $date ?: null, 'manuelle' => (bool) (int) ($p['date_manuelle'] ?? 0),
+        'jAvant' => $p['j_avant'] === null ? null : (int) $p['j_avant'], 'rec' => $p['rec_j'] && !(int) ($p['date_manuelle'] ?? 0) ? $rec : null,
+        'resp' => (string) $p['resp'], 'statut' => (string) ($p['statut'] ?? 'todo'), 'faitLe' => $p['fait_le'] ?? null, 'faitPar' => $p['fait_par'] ?? null,
+        'note' => (string) $p['note'], 'description' => (string) ($p['description'] ?? ''), 'sous' => cdn_json($p['sous'] ?? null),
+        'liens' => cdn_json($p['liens'] ?? null), 'modeleId' => isset($p['modele_id']) ? (int) $p['modele_id'] : null,
+    ];
+}
+
+/** Annexes : celles du point et celles du point du modèle dont il vient. */
+function cdn_pieces_de(array $points, bool $modele = false): array
+{
+    $par = [];
+    if (!$points) return $par;
+    $pdo = db();
+    $ids = array_map(fn ($p) => (int) $p['id'], $points);
+    $q = $pdo->query("SELECT id, cible, cible_id, nom, mime, taille, created_at FROM crm_cdn_pieces WHERE cible = '" . ($modele ? 'modele' : 'point') . "' AND cible_id IN (" . implode(',', $ids ?: [0]) . ') ORDER BY id');
+    foreach ($q->fetchAll() as $r) $par[(int) $r['cible_id']][] = ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'mime' => (string) $r['mime'], 'taille' => (int) $r['taille'], 'le' => (string) $r['created_at'], 'modele' => $modele];
+    if (!$modele) {
+        $mids = array_values(array_filter(array_map(fn ($p) => (int) ($p['modele_id'] ?? 0), $points)));
+        if ($mids) {
+            $q = $pdo->query("SELECT id, cible_id, nom, mime, taille, created_at FROM crm_cdn_pieces WHERE cible = 'modele' AND cible_id IN (" . implode(',', $mids) . ') ORDER BY id');
+            $parModele = [];
+            foreach ($q->fetchAll() as $r) $parModele[(int) $r['cible_id']][] = ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'mime' => (string) $r['mime'], 'taille' => (int) $r['taille'], 'le' => (string) $r['created_at'], 'modele' => true];
+            foreach ($points as $p) if (!empty($parModele[(int) ($p['modele_id'] ?? 0)])) $par[(int) $p['id']] = array_merge($parModele[(int) $p['modele_id']], $par[(int) $p['id']] ?? []);
+        }
+    }
+    return $par;
+}
+
+function cdn_projet_out(int $id, bool $app = false): ?array
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT * FROM crm_cdn_projets WHERE id = ?');
+    $st->execute([$id]);
+    $pr = $st->fetch();
+    if (!$pr) return null;
+    $ouv = $pr['ouverture'] ?: null;
+    $q = $pdo->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ? ORDER BY position, id');
+    $q->execute([$id]);
+    $rows = $q->fetchAll();
+    $points = array_map(fn ($p) => cdn_point_out($p, $ouv), $rows);
+    $out = [
+        'projet' => ['id' => (int) $pr['id'], 'prospect' => (string) $pr['prospect'], 'oppId' => $pr['opp_id'] === null ? null : (int) $pr['opp_id'],
+            'nom' => (string) $pr['nom'], 'ouverture' => $ouv, 'consultant' => (string) ($pr['consultant'] ?? ''), 'archive' => (bool) (int) $pr['archive']],
+        'points' => $points, 'pieces' => (object) cdn_pieces_de($rows), 'lignes' => CDN_LIGNES,
+    ];
+    if (!$app) {
+        $out['pin'] = (string) ($pr['pin'] ?? '');
+        $out['pinLe'] = $pr['pin_le'] ?: null;
+        $out['appUrl'] = cdn_app_url();
+        $a = $pdo->prepare('SELECT id, appareil, created_at, last_seen FROM crm_cdn_acces WHERE projet_id = ? AND revoque = 0 ORDER BY COALESCE(last_seen, created_at) DESC LIMIT 20');
+        $a->execute([$id]);
+        $out['acces'] = array_map(fn ($r) => ['id' => (int) $r['id'], 'appareil' => (string) ($r['appareil'] ?? ''), 'le' => (string) $r['created_at'],
+            'vu' => $r['last_seen'] ?: $r['created_at']], $a->fetchAll());
+        $e = $pdo->prepare('SELECT point_id, qui, quoi, created_at FROM crm_cdn_events WHERE projet_id = ? ORDER BY id DESC LIMIT 60');
+        $e->execute([$id]);
+        $out['events'] = array_map(fn ($r) => ['point' => $r['point_id'] === null ? null : (int) $r['point_id'], 'qui' => (string) $r['qui'], 'quoi' => (string) $r['quoi'], 'le' => (string) $r['created_at']], $e->fetchAll());
+        $push = $pdo->prepare('SELECT COUNT(*) FROM crm_cdn_push WHERE projet_id = ?');
+        $push->execute([$id]);
+        $out['push'] = (int) $push->fetchColumn();
+    }
+    return $out;
+}
+
+/** Liste des projets avec leurs chiffres (le CRM : liste et pastille du menu). */
+function cdn_projets(): array
+{
+    cdn_modele_semer();
+    $pdo = db();
+    $auj = cdn_auj();
+    $out = [];
+    $retardTotal = 0;
+    foreach ($pdo->query('SELECT * FROM crm_cdn_projets ORDER BY archive, ouverture IS NULL, ouverture, id DESC')->fetchAll() as $pr) {
+        $q = $pdo->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ?');
+        $q->execute([(int) $pr['id']]);
+        $tot = 0; $faits = 0; $retard = 0; $adater = 0; $prochain = null;
+        foreach ($q->fetchAll() as $p) {
+            $o = cdn_point_out($p, $pr['ouverture'] ?: null);
+            $tot++;
+            if ($o['statut'] === 'done') { $faits++; continue; }
+            $dates = $o['rec'] ?: ($o['date'] ? [$o['date']] : []);
+            if (!$dates) { $adater++; continue; }
+            if (max($dates) < $auj) { $retard++; continue; }
+            $proch = min(array_filter($dates, fn ($d) => $d >= $auj) ?: [max($dates)]);
+            if ($prochain === null || $proch < $prochain['date']) $prochain = ['date' => $proch, 'titre' => $o['titre']];
+        }
+        if (!(int) $pr['archive']) $retardTotal += $retard;
+        $a = $pdo->prepare('SELECT COUNT(*) FROM crm_cdn_acces WHERE projet_id = ? AND revoque = 0');
+        $a->execute([(int) $pr['id']]);
+        $out[] = ['id' => (int) $pr['id'], 'prospect' => (string) $pr['prospect'], 'oppId' => $pr['opp_id'] === null ? null : (int) $pr['opp_id'],
+            'nom' => (string) $pr['nom'], 'ouverture' => $pr['ouverture'] ?: null, 'archive' => (bool) (int) $pr['archive'],
+            'total' => $tot, 'faits' => $faits, 'retard' => $retard, 'adater' => $adater, 'prochain' => $prochain, 'acces' => (int) $a->fetchColumn() > 0];
+    }
+    $nm = (int) $pdo->query('SELECT COUNT(*) FROM crm_cdn_modele')->fetchColumn();
+    return ['projets' => $out, 'modele' => $nm, 'retard' => $retardTotal, 'lignes' => CDN_LIGNES];
+}
+
+/** Modifier un point (CRM ou app). $champs : ce que l'auteur a le droit de toucher. */
+function cdn_point_maj(int $id, array $b, string $par, bool $app = false): array
+{
+    $pdo = db();
+    $st = $pdo->prepare('SELECT p.*, pr.ouverture FROM crm_cdn_points p JOIN crm_cdn_projets pr ON pr.id = p.projet_id WHERE p.id = ?');
+    $st->execute([$id]);
+    $p = $st->fetch();
+    if (!$p) return ['code' => 404, 'error' => 'introuvable'];
+    $sets = []; $vals = []; $journal = [];
+    $champ = static function (string $col, $v) use (&$sets, &$vals) { $sets[] = "$col = ?"; $vals[] = $v; };
+    if (!$app) {
+        if (array_key_exists('titre', $b)) $champ('titre', mb_substr(trim((string) $b['titre']), 0, 190));
+        if (array_key_exists('ligne', $b) && isset(CDN_LIGNES[$b['ligne']])) $champ('ligne', $b['ligne']);
+        if (array_key_exists('type', $b) && in_array($b['type'], CDN_TYPES, true)) $champ('type', $b['type']);
+        if (array_key_exists('resp', $b) && in_array($b['resp'], CDN_RESP, true)) $champ('resp', $b['resp']);
+        if (array_key_exists('note', $b)) $champ('note', mb_substr(trim((string) $b['note']), 0, 255));
+        if (array_key_exists('description', $b)) $champ('description', mb_substr(trim((string) $b['description']), 0, 4000));
+        if (array_key_exists('liens', $b)) $champ('liens', json_encode(cdn_liens_propres($b['liens']), JSON_UNESCAPED_UNICODE));
+        if (array_key_exists('sous', $b)) $champ('sous', json_encode(cdn_sous_propre($b['sous']), JSON_UNESCAPED_UNICODE));
+        if (array_key_exists('date', $b)) {
+            $d = cdn_date_ok($b['date']);
+            if ($d === null && trim((string) $b['date']) === '' && !empty($b['auto'])) { $champ('date', null); $champ('date_manuelle', 0); }
+            else { $champ('date', $d); $champ('date_manuelle', 1); }
+        }
+    }
+    if (array_key_exists('statut', $b) && in_array($b['statut'], CDN_STATUTS, true) && $b['statut'] !== $p['statut']) {
+        $champ('statut', $b['statut']);
+        if ($b['statut'] === 'done') { $champ('fait_le', date('Y-m-d H:i:s')); $champ('fait_par', mb_substr($par, 0, 160)); $journal[] = 'a marqué fait « ' . $p['titre'] . ' »'; }
+        else { $champ('fait_le', null); $champ('fait_par', null); $journal[] = ($p['statut'] === 'done' ? 'a rouvert « ' : 'a passé en cours « ') . $p['titre'] . ' »'; }
+    }
+    if (array_key_exists('sousI', $b)) {
+        $sous = cdn_json($p['sous']);
+        $i = (int) $b['sousI'];
+        if (isset($sous[$i])) {
+            $ok = !empty($b['ok']);
+            $sous[$i]['ok'] = $ok;
+            if ($ok) { $sous[$i]['par'] = $par; $sous[$i]['le'] = date('Y-m-d H:i:s'); } else unset($sous[$i]['par'], $sous[$i]['le']);
+            $champ('sous', json_encode($sous, JSON_UNESCAPED_UNICODE));
+            $journal[] = ($ok ? 'a coché « ' : 'a décoché « ') . $sous[$i]['t'] . ' » (' . $p['titre'] . ')';
+        }
+    }
+    if (!$sets) return ['ok' => true];
+    $vals[] = $id;
+    $pdo->prepare('UPDATE crm_cdn_points SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+    if (array_key_exists('type', $b) || (array_key_exists('date', $b) && !empty($b['auto']))) cdn_recalculer((int) $p['projet_id']);
+    foreach ($journal as $j) cdn_evt((int) $p['projet_id'], $id, $par, $j);
+    return ['ok' => true];
+}
+
+/** Pièce jointe déposée (multipart « fichier ») : PDF, images, documents Office, 8 Mo. */
+function cdn_piece_deposer(string $cible, int $cibleId, string $par): array
+{
+    if (!in_array($cible, ['modele', 'point'], true) || $cibleId <= 0) return ['code' => 422, 'error' => 'cible'];
+    $f = $_FILES['fichier'] ?? null;
+    if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) return ['code' => 422, 'error' => 'fichier', 'message' => 'Fichier manquant ou trop lourd.'];
+    if ((int) $f['size'] > CDN_MAX_PIECE) return ['code' => 413, 'error' => 'taille', 'message' => '8 Mo au plus.'];
+    $data = (string) file_get_contents((string) $f['tmp_name']);
+    $tete = substr($data, 0, 8);
+    $mime = str_starts_with($data, '%PDF-') ? 'application/pdf'
+        : (str_starts_with($tete, "\xFF\xD8\xFF") ? 'image/jpeg'
+        : (str_starts_with($tete, "\x89PNG") ? 'image/png'
+        : (str_starts_with($data, 'RIFF') && substr($data, 8, 4) === 'WEBP' ? 'image/webp'
+        : (str_starts_with($tete, "PK\x03\x04") && preg_match('/\.(docx|xlsx|pptx)$/i', (string) $f['name'], $m)
+            ? ['docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation'][strtolower($m[1])]
+            : ''))));
+    if ($mime === '') return ['code' => 415, 'error' => 'type', 'message' => 'PDF, JPEG, PNG, WEBP, Word, Excel ou PowerPoint seulement.'];
+    $t = $cible === 'modele' ? 'crm_cdn_modele' : 'crm_cdn_points';
+    $st = db()->prepare("SELECT id FROM $t WHERE id = ?");
+    $st->execute([$cibleId]);
+    if (!$st->fetchColumn()) return ['code' => 404, 'error' => 'introuvable'];
+    $nom = mb_substr(preg_replace('/[\x00-\x1f\/\\\\]/u', '', (string) $f['name']) ?: 'piece', 0, 190);
+    db()->prepare('INSERT INTO crm_cdn_pieces (cible, cible_id, nom, mime, taille, data, created_by) VALUES (?,?,?,?,?,?,?)')
+        ->execute([$cible, $cibleId, $nom, $mime, strlen($data), $data, mb_substr($par, 0, 160)]);
+    if ($cible === 'point') {
+        $p = db()->prepare('SELECT projet_id, titre FROM crm_cdn_points WHERE id = ?'); $p->execute([$cibleId]); $r = $p->fetch();
+        if ($r) cdn_evt((int) $r['projet_id'], $cibleId, $par, 'a joint « ' . $nom . ' » (' . $r['titre'] . ')');
+    }
+    return ['ok' => true, 'id' => (int) db()->lastInsertId()];
+}
+
+function cdn_piece_servir(int $id, ?int $projet = null): void
+{
+    $st = db()->prepare('SELECT * FROM crm_cdn_pieces WHERE id = ?');
+    $st->execute([$id]);
+    $p = $st->fetch();
+    if ($p && $projet !== null) {
+        // L'app ne lit que les annexes de SES points (ou du point du modèle dont ils viennent).
+        $q = $p['cible'] === 'point'
+            ? db()->prepare('SELECT COUNT(*) FROM crm_cdn_points WHERE id = ? AND projet_id = ?')
+            : db()->prepare('SELECT COUNT(*) FROM crm_cdn_points WHERE modele_id = ? AND projet_id = ?');
+        $q->execute([(int) $p['cible_id'], $projet]);
+        if (!(int) $q->fetchColumn()) $p = null;
+    }
+    if (!$p) { http_response_code(404); header('Content-Type: text/plain'); echo 'introuvable'; exit; }
+    header('Content-Type: ' . $p['mime']);
+    header('Content-Length: ' . strlen((string) $p['data']));
+    header("Content-Disposition: inline; filename*=UTF-8''" . rawurlencode((string) $p['nom']));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=300');
+    echo $p['data'];
+    exit;
+}
+
+/* ---------- Accès de l'app ---------- */
+
+function cdn_hash(string $tok): string { return hash('sha256', 'cdn:' . $tok); }
+
+/** L'adresse de l'app (la même pour tous les dossiers : c'est le PIN qui choisit le dossier). */
+function cdn_app_url(): string
+{
+    $base = rtrim((string) setting('crm_public_url'), '/');
+    return ($base !== '' ? $base : '') . '/app/';
+}
+
+/** Un PIN neuf pour le dossier (6 chiffres, unique, pas 000000 ni 123456) ; les appareils connectés sont déconnectés. */
+function cdn_pin_neuf(int $projet, bool $deconnecter = true): string
+{
+    $pdo = db();
+    for ($i = 0; $i < 40; $i++) {
+        $pin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        if (preg_match('/^(\d)\1{5}$/', $pin) || str_contains('0123456789', $pin) || str_contains('9876543210', $pin)) continue;
+        try {
+            $pdo->prepare('UPDATE crm_cdn_projets SET pin = ?, pin_le = NOW() WHERE id = ?')->execute([$pin, $projet]);
+            if ($deconnecter) $pdo->prepare('UPDATE crm_cdn_acces SET revoque = 1 WHERE projet_id = ?')->execute([$projet]);
+            return $pin;
+        } catch (PDOException $e) {
+            if ((string) $e->getCode() !== '23000') throw $e;   // déjà pris par un autre dossier : on en tire un autre
+        }
+    }
+    throw new RuntimeException('PIN : aucun code libre');
+}
+
+/** Connexion par PIN : essais limités, session ouverte sur l'appareil. */
+function cdn_pin_connexion(string $pin): array
+{
+    $pdo = db();
+    $ip = hash('sha256', 'cdn-ip:' . (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    $pdo->exec('DELETE FROM crm_cdn_pin_essais WHERE created_at < (NOW() - INTERVAL 7 DAY)');
+    $n = static function (string $where, array $v) use ($pdo): int { $st = $pdo->prepare("SELECT COUNT(*) FROM crm_cdn_pin_essais WHERE ok = 0 AND $where"); $st->execute($v); return (int) $st->fetchColumn(); };
+    if ($n('ip_hash = ? AND created_at > (NOW() - INTERVAL 15 MINUTE)', [$ip]) >= 5) out(['error' => 'essais', 'message' => 'Trop d\'essais : réessayez dans 15 minutes.'], 429);
+    $heure = $n('created_at > (NOW() - INTERVAL 1 HOUR)', []);
+    $jour = $n('created_at > (NOW() - INTERVAL 1 DAY)', []);
+    if ($heure >= 10 || $jour >= 50) {
+        // Plus d'essais pour personne pendant un moment : l'équipe le sait (une fois par jour).
+        if (setting('cdn_pin_alerte_le') !== date('Y-m-d')) {
+            setting_put('cdn_pin_alerte_le', date('Y-m-d'));
+            foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {
+                $err = null;
+                smtp_send($dest, '[CRM] ⚠ App d\'ouverture : connexions par PIN suspendues', "Trop de codes PIN erronés ont été essayés sur l'app d'ouverture ($heure en une heure, $jour en 24 h).\n\nLes connexions par PIN sont suspendues pour l'instant ; les franchisés déjà connectés ne sont pas touchés.\nSi cela se reproduit, donnez un nouveau PIN aux dossiers (Countdown → le dossier → ↻ Nouveau PIN).", $err);
+            }
+        }
+        out(['error' => 'essais', 'message' => 'Connexion momentanément suspendue : réessayez dans une heure, ou appelez L\'Atelier By.'], 429);
+    }
+    $pin = preg_replace('/\D/', '', $pin);
+    $pr = null;
+    if (strlen($pin) === 6) {
+        $st = $pdo->prepare('SELECT id, archive FROM crm_cdn_projets WHERE pin = ? LIMIT 1');
+        $st->execute([$pin]);
+        $pr = $st->fetch() ?: null;
+    }
+    $pdo->prepare('INSERT INTO crm_cdn_pin_essais (ip_hash, ok) VALUES (?, ?)')->execute([$ip, $pr && (int) $pr['archive'] === 0 ? 1 : 0]);
+    if (!$pr) { usleep(400000); out(['error' => 'pin', 'message' => 'Code PIN inconnu.'], 401); }
+    if ((int) $pr['archive'] === 1) out(['error' => 'archive', 'message' => 'Ce dossier est clôturé.'], 401);
+    $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $appareil = preg_match('/iPhone|iPad/', $ua) ? 'iPhone / iPad' : (preg_match('/Android/', $ua) ? 'Android' : (preg_match('/Macintosh/', $ua) ? 'Mac' : (preg_match('/Windows/', $ua) ? 'Windows' : 'Navigateur')));
+    $pdo->prepare('INSERT INTO crm_cdn_acces (projet_id, appareil, token_hash, last_seen) VALUES (?,?,?, NOW())')->execute([(int) $pr['id'], $appareil, cdn_hash($tok)]);
+    cdn_evt((int) $pr['id'], null, 'Franchisé', 'App ouverte avec le PIN (' . $appareil . ')');
+    return ['projet' => (int) $pr['id'], 'tok' => $tok];
+}
+
+/** La session qui appelle l'app : en-tête X-App-Token, sinon le cookie posé à la connexion. */
+function cdn_app_acces(): array
+{
+    cdn_schema();
+    $tok = trim((string) ($_SERVER['HTTP_X_APP_TOKEN'] ?? '')) ?: trim((string) ($_COOKIE['cdn_app'] ?? ''));
+    if ($tok === '' || strlen($tok) > 200) out(['error' => 'acces', 'message' => 'Saisissez votre code PIN.'], 401);
+    $st = db()->prepare('SELECT a.*, p.archive, p.prospect FROM crm_cdn_acces a JOIN crm_cdn_projets p ON p.id = a.projet_id WHERE a.token_hash = ? LIMIT 1');
+    $st->execute([cdn_hash($tok)]);
+    $a = $st->fetch();
+    if (!$a || (int) $a['revoque'] === 1 || (int) $a['archive'] === 1) out(['error' => 'acces', 'message' => 'Session terminée : saisissez votre code PIN.'], 401);
+    if (!$a['last_seen'] || strtotime((string) $a['last_seen']) < time() - 3600) {
+        db()->prepare('UPDATE crm_cdn_acces SET last_seen = NOW() WHERE id = ?')->execute([(int) $a['id']]);
+    }
+    $prenom = trim(explode(' ', trim((string) $a['prospect']))[0] ?? '');
+    return ['acces' => (int) $a['id'], 'projet' => (int) $a['projet_id'], 'nom' => (string) $a['prospect'] ?: 'Franchisé', 'prenom' => $prenom, 'tok' => $tok];
+}
+
+/** Textes de l'envoi de l'accès (fixes, relus — jamais d'IA). */
+function cdn_textes(string $lang): array
+{
+    $t = [
+        'fr' => ['objet' => 'Votre app d\'ouverture — {nom}', 'corps' => "Bonjour {prenom},\n\nVotre compte à rebours d'ouverture est prêt : tous les points à faire avant l'ouverture de {nom}, avec leurs dates et votre agenda.\n\n👉 Ouvrir mon app : {lien}\n\nVotre code PIN : {pin}\n\nSur votre téléphone, ajoutez-la à l'écran d'accueil pour recevoir les rappels.\n\nÀ très bientôt,\nL'équipe L'Atelier By", 'sms' => "Bonjour {prenom}, votre app d'ouverture L'Atelier By : {lien} - code PIN {pin}"],
+        'nl' => ['objet' => 'Uw openings-app — {nom}', 'corps' => "Beste {prenom},\n\nUw aftelling naar de opening staat klaar: alle punten vóór de opening van {nom}, met hun data en uw agenda.\n\n👉 Mijn app openen: {lien}\n\nUw pincode: {pin}\n\nVoeg ze op uw telefoon toe aan het beginscherm om de herinneringen te ontvangen.\n\nTot binnenkort,\nHet team van L'Atelier By", 'sms' => "Beste {prenom}, uw openings-app van L'Atelier By: {lien} - pincode {pin}"],
+        'en' => ['objet' => 'Your opening app — {nom}', 'corps' => "Hello {prenom},\n\nYour opening countdown is ready: every task before {nom} opens, with dates and your agenda.\n\n👉 Open my app: {lien}\n\nYour PIN code: {pin}\n\nOn your phone, add it to your home screen to receive the reminders.\n\nSee you soon,\nThe L'Atelier By team", 'sms' => "Hello {prenom}, your L'Atelier By opening app: {lien} - PIN code {pin}"],
+    ];
+    return $t[$lang] ?? $t['fr'];
+}
+
+/* ---------- Passe quotidienne : notifications J-7 / J-1 / matin, retards ---------- */
+
+/** Une fois par jour, à partir de 8 h (Bruxelles) : cron, première lecture du CRM ou ouverture de l'app. */
+function cdn_passe(bool $force = false): array
+{
+    cdn_schema();
+    $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels'));
+    $auj = $now->format('Y-m-d');
+    if (!$force && ((int) $now->format('G') < 8 || setting('cdn_passe_le') === $auj)) return ['passe' => false];
+    setting_put('cdn_passe_le', $auj);
+    $pdo = db();
+    $j7 = cdn_plus($auj, 7); $j1 = cdn_plus($auj, 1);
+    $insN = $pdo->prepare('INSERT IGNORE INTO crm_cdn_notifs (projet_id, point_id, kind, jour, texte) VALUES (?,?,?,?,?)');
+    $bilan = ['push' => 0, 'retards' => 0, 'mails' => 0];
+    foreach ($pdo->query('SELECT * FROM crm_cdn_projets WHERE archive = 0')->fetchAll() as $pr) {
+        $q = $pdo->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ?');
+        $q->execute([(int) $pr['id']]);
+        $nouveaux = 0; $retards = [];
+        foreach ($q->fetchAll() as $row) {
+            $p = cdn_point_out($row, $pr['ouverture'] ?: null);
+            if ($p['statut'] === 'done') continue;
+            $dates = $p['rec'] ?: ($p['date'] ? [$p['date']] : []);
+            foreach ($dates as $d) {
+                $kind = $d === $j7 ? 'j7' : ($d === $j1 ? 'j1' : ($d === $auj && $p['type'] !== 'T' ? 'matin' : ''));
+                if ($kind === '') continue;
+                $txt = ($kind === 'j7' ? 'Dans 7 jours' : ($kind === 'j1' ? 'Demain' : 'Aujourd\'hui')) . ' · ' . $p['titre'];
+                $insN->execute([(int) $pr['id'], $p['id'], $kind, $d, mb_substr($txt, 0, 255)]);
+                if ($insN->rowCount() > 0) $nouveaux++;
+            }
+            if ($dates && max($dates) < $auj) {
+                $insN->execute([(int) $pr['id'], $p['id'], 'retard', max($dates), 'En retard · ' . mb_substr($p['titre'], 0, 200)]);
+                if ($insN->rowCount() > 0) $retards[] = $p;
+            }
+        }
+        if ($nouveaux > 0) {
+            $s = $pdo->prepare('SELECT id, endpoint FROM crm_cdn_push WHERE projet_id = ?');
+            $s->execute([(int) $pr['id']]);
+            foreach ($s->fetchAll() as $sub) {
+                $code = function_exists('webpush_send') ? webpush_send((string) $sub['endpoint']) : 0;
+                if ($code === 404 || $code === 410) $pdo->prepare('DELETE FROM crm_cdn_push WHERE id = ?')->execute([(int) $sub['id']]);
+                elseif ($code >= 200 && $code < 300) $bilan['push']++;
+            }
+        }
+        if ($retards) {
+            $bilan['retards'] += count($retards);
+            $lignes = array_map(fn ($p) => '• ' . $p['titre'] . ' — prévu le ' . date('d/m/Y', strtotime((string) max($p['rec'] ?: [$p['date']]))) . ' (' . ['franchise' => 'Franchisé', 'atelier' => "L'Atelier By", 'ensemble' => 'Ensemble'][$p['resp']] . ')', $retards);
+            $url = rtrim((string) setting('crm_public_url'), '/');
+            $corps = "Countdown « {$pr['nom']} » — " . count($retards) . " point" . (count($retards) > 1 ? 's passent' : ' passe') . " en retard :\n\n" . implode("\n", $lignes)
+                . ($url !== '' ? "\n\nOuvrir le countdown : $url/#/countdown/{$pr['id']}" : '');
+            foreach (array_filter(array_map('trim', explode(',', (string) (setting('lead_mail_to') ?: 'franchise@atelierby.be'))), fn ($a) => filter_var($a, FILTER_VALIDATE_EMAIL)) as $dest) {
+                $err = null;
+                if (smtp_send($dest, '[CRM] ⏰ ' . $pr['nom'] . ' — ' . count($retards) . ' point' . (count($retards) > 1 ? 's' : '') . ' en retard', $corps, $err)) $bilan['mails']++;
+            }
+        }
+    }
+    setting_put('cdn_passe_bilan', json_encode(['le' => $now->format('Y-m-d H:i:s')] + $bilan));
+    return ['passe' => true] + $bilan;
+}
+
+/* ---------- Routes du CRM (session) ---------- */
+
+function countdown_route(string $method, string $path, array $user): ?array
+{
+    cdn_schema();
+    $par = (string) ($user['name'] ?? 'Équipe');
+    $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
+    if ($method === 'GET' && $path === '/countdown') return cdn_projets();
+    if ($method === 'POST' && $path === '/countdown/projets') return $code(cdn_projet_creer((string) (body()['prospect'] ?? ''), $par));
+    if (preg_match('#^/countdown/projets/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        if ($method === 'GET') { $o = cdn_projet_out($id); if (!$o) { http_response_code(404); return ['error' => 'introuvable']; } return $o; }
+        if ($method === 'PUT') {
+            $b = body(); $sets = []; $vals = [];
+            if (array_key_exists('ouverture', $b)) { $sets[] = 'ouverture = ?'; $vals[] = cdn_date_ok($b['ouverture']); }
+            if (array_key_exists('nom', $b) && trim((string) $b['nom']) !== '') { $sets[] = 'nom = ?'; $vals[] = mb_substr(trim((string) $b['nom']), 0, 190); }
+            if (array_key_exists('consultant', $b)) { $sets[] = 'consultant = ?'; $vals[] = mb_substr(trim((string) $b['consultant']), 0, 160); }
+            if (array_key_exists('archive', $b)) { $sets[] = 'archive = ?'; $vals[] = !empty($b['archive']) ? 1 : 0; }
+            if ($sets) { $vals[] = $id; db()->prepare('UPDATE crm_cdn_projets SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals); }
+            if (array_key_exists('ouverture', $b)) { cdn_recalculer($id); cdn_evt($id, null, $par, 'Date d\'ouverture : ' . (cdn_date_ok($b['ouverture']) ? date('d/m/Y', strtotime((string) $b['ouverture'])) : 'retirée')); }
+            return cdn_projet_out($id) ?? ['error' => 'introuvable'];
+        }
+        if ($method === 'DELETE') {
+            if (empty($user['role']) || $user['role'] !== 'admin') { http_response_code(403); return ['error' => 'admin']; }
+            $pdo = db();
+            $ids = $pdo->prepare('SELECT id FROM crm_cdn_points WHERE projet_id = ?'); $ids->execute([$id]);
+            $pts = array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN));
+            if ($pts) $pdo->exec("DELETE FROM crm_cdn_pieces WHERE cible = 'point' AND cible_id IN (" . implode(',', $pts) . ')');
+            foreach (['crm_cdn_points', 'crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) $pdo->prepare("DELETE FROM $t WHERE projet_id = ?")->execute([$id]);
+            $pdo->prepare('DELETE FROM crm_cdn_projets WHERE id = ?')->execute([$id]);
+            return ['ok' => true] + cdn_projets();
+        }
+        return null;
+    }
+    if ($method === 'POST' && preg_match('#^/countdown/projets/(\d+)/points$#', $path, $m)) {
+        $id = (int) $m[1]; $b = body();
+        $ligne = isset(CDN_LIGNES[$b['ligne'] ?? '']) ? $b['ligne'] : 'A';
+        $n = (int) db()->query('SELECT COALESCE(MAX(n), 0) + 1 FROM crm_cdn_points WHERE projet_id = ' . $id)->fetchColumn();
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position), 0) + 1 FROM crm_cdn_points WHERE projet_id = ' . $id)->fetchColumn();
+        db()->prepare('INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, date_manuelle, resp) VALUES (?,?,?,?,?,?,?,1,?)')
+            ->execute([$id, $pos, $n, $ligne, mb_substr(trim((string) ($b['titre'] ?? '')), 0, 190), 'T', cdn_date_ok($b['date'] ?? ''), 'franchise']);
+        $pid = (int) db()->lastInsertId();
+        return ['ok' => true, 'id' => $pid] + (cdn_projet_out($id) ?? []);
+    }
+    if ($method === 'PUT' && preg_match('#^/countdown/projets/(\d+)/ordre$#', $path, $m)) {
+        $up = db()->prepare('UPDATE crm_cdn_points SET position = ? WHERE id = ? AND projet_id = ?');
+        foreach (array_values((array) (body()['ids'] ?? [])) as $i => $pid) $up->execute([$i, (int) $pid, (int) $m[1]]);
+        return ['ok' => true];
+    }
+    if (preg_match('#^/countdown/points/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        if ($method === 'PUT') return $code(cdn_point_maj($id, body(), $par));
+        if ($method === 'DELETE') {
+            $st = db()->prepare('SELECT projet_id, titre FROM crm_cdn_points WHERE id = ?'); $st->execute([$id]); $r = $st->fetch();
+            if (!$r) { http_response_code(404); return ['error' => 'introuvable']; }
+            db()->prepare("DELETE FROM crm_cdn_pieces WHERE cible = 'point' AND cible_id = ?")->execute([$id]);
+            db()->prepare('DELETE FROM crm_cdn_points WHERE id = ?')->execute([$id]);
+            cdn_evt((int) $r['projet_id'], null, $par, 'a retiré « ' . $r['titre'] . ' »');
+            return ['ok' => true];
+        }
+        return null;
+    }
+    // Le modèle (les points de départ de chaque nouveau countdown)
+    if ($method === 'GET' && $path === '/countdown/modele') {
+        cdn_modele_semer();
+        $rows = db()->query('SELECT * FROM crm_cdn_modele ORDER BY position, id')->fetchAll();
+        $pts = array_map(fn ($m) => [
+            'id' => (int) $m['id'], 'n' => (int) $m['n'], 'ligne' => (string) $m['ligne'], 'titre' => (string) $m['titre'], 'type' => (string) $m['type'],
+            'jAvant' => $m['j_avant'] === null ? null : (int) $m['j_avant'], 'recJ' => cdn_json($m['rec_j']), 'resp' => (string) $m['resp'],
+            'note' => (string) $m['note'], 'description' => (string) ($m['description'] ?? ''), 'sous' => cdn_json($m['sous']), 'liens' => cdn_json($m['liens']),
+        ], $rows);
+        return ['points' => $pts, 'pieces' => (object) cdn_pieces_de($rows, true), 'lignes' => CDN_LIGNES];
+    }
+    if ($method === 'POST' && $path === '/countdown/modele') {
+        $b = body();
+        $n = (int) db()->query('SELECT COALESCE(MAX(n), 0) + 1 FROM crm_cdn_modele')->fetchColumn();
+        $pos = (int) db()->query('SELECT COALESCE(MAX(position), 0) + 1 FROM crm_cdn_modele')->fetchColumn();
+        db()->prepare('INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, resp, maj_le, maj_par) VALUES (?,?,?,?,?,?,?,NOW(),?)')
+            ->execute([$pos, $n, isset(CDN_LIGNES[$b['ligne'] ?? '']) ? $b['ligne'] : 'A', mb_substr(trim((string) ($b['titre'] ?? '')), 0, 190), 'T', null, 'franchise', $par]);
+        return ['ok' => true, 'id' => (int) db()->lastInsertId()];
+    }
+    if ($method === 'PUT' && $path === '/countdown/modele/ordre') {
+        $up = db()->prepare('UPDATE crm_cdn_modele SET position = ? WHERE id = ?');
+        foreach (array_values((array) (body()['ids'] ?? [])) as $i => $mid) $up->execute([$i, (int) $mid]);
+        return ['ok' => true];
+    }
+    if (preg_match('#^/countdown/modele/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        if ($method === 'DELETE') {
+            db()->prepare("DELETE FROM crm_cdn_pieces WHERE cible = 'modele' AND cible_id = ?")->execute([$id]);
+            db()->prepare('DELETE FROM crm_cdn_modele WHERE id = ?')->execute([$id]);
+            return ['ok' => true];
+        }
+        if ($method === 'PUT') {
+            $b = body(); $sets = ['maj_le = NOW()', 'maj_par = ?']; $vals = [$par];
+            if (array_key_exists('titre', $b)) { $sets[] = 'titre = ?'; $vals[] = mb_substr(trim((string) $b['titre']), 0, 190); }
+            if (array_key_exists('ligne', $b) && isset(CDN_LIGNES[$b['ligne']])) { $sets[] = 'ligne = ?'; $vals[] = $b['ligne']; }
+            if (array_key_exists('type', $b) && in_array($b['type'], CDN_TYPES, true)) { $sets[] = 'type = ?'; $vals[] = $b['type']; }
+            if (array_key_exists('resp', $b) && in_array($b['resp'], CDN_RESP, true)) { $sets[] = 'resp = ?'; $vals[] = $b['resp']; }
+            if (array_key_exists('jAvant', $b)) { $sets[] = 'j_avant = ?'; $vals[] = $b['jAvant'] === null || $b['jAvant'] === '' ? null : max(-730, min(365, (int) $b['jAvant'])); }
+            if (array_key_exists('note', $b)) { $sets[] = 'note = ?'; $vals[] = mb_substr(trim((string) $b['note']), 0, 255); }
+            if (array_key_exists('description', $b)) { $sets[] = 'description = ?'; $vals[] = mb_substr(trim((string) $b['description']), 0, 4000); }
+            if (array_key_exists('sous', $b)) { $sets[] = 'sous = ?'; $vals[] = json_encode(array_map(fn ($s) => ['t' => $s['t'], 'info' => $s['info']], cdn_sous_propre($b['sous'])), JSON_UNESCAPED_UNICODE); }
+            if (array_key_exists('liens', $b)) { $sets[] = 'liens = ?'; $vals[] = json_encode(cdn_liens_propres($b['liens']), JSON_UNESCAPED_UNICODE); }
+            $vals[] = $id;
+            db()->prepare('UPDATE crm_cdn_modele SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+            return ['ok' => true];
+        }
+        return null;
+    }
+    // Annexes
+    if ($method === 'POST' && $path === '/countdown/pieces') return $code(cdn_piece_deposer((string) ($_POST['cible'] ?? ''), (int) ($_POST['cibleId'] ?? 0), $par));
+    if (preg_match('#^/countdown/pieces/(\d+)$#', $path, $m)) {
+        if ($method === 'GET') cdn_piece_servir((int) $m[1]);
+        if ($method === 'DELETE') { db()->prepare('DELETE FROM crm_cdn_pieces WHERE id = ?')->execute([(int) $m[1]]); return ['ok' => true]; }
+        return null;
+    }
+    // Accès de l'app : l'adresse et le PIN du dossier, envoyés par e-mail (et SMS) au franchisé
+    if ($method === 'POST' && preg_match('#^/countdown/projets/(\d+)/acces$#', $path, $m)) {
+        $id = (int) $m[1]; $b = body();
+        $st = db()->prepare('SELECT * FROM crm_cdn_projets WHERE id = ?'); $st->execute([$id]); $pr = $st->fetch();
+        if (!$pr) { http_response_code(404); return ['error' => 'introuvable']; }
+        $pin = (string) ($pr['pin'] ?: cdn_pin_neuf($id, false));
+        $c = db()->prepare('SELECT name, email, phone, lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+        $c->execute([(string) $pr['prospect']]); $cand = $c->fetch() ?: [];
+        $email = strtolower(trim((string) ($b['email'] ?? '') ?: (string) ($cand['email'] ?? '')));
+        $lien = cdn_app_url();
+        $res = ['ok' => true, 'mail' => null, 'sms' => null];
+        if (str_starts_with($lien, '/')) $res['avertissement'] = 'Adresse publique du CRM inconnue : ouvrez le CRM une fois en https pour qu\'elle soit retenue.';
+        $t = cdn_textes(in_array($cand['lang'] ?? 'fr', ['fr', 'nl', 'en'], true) ? (string) $cand['lang'] : 'fr');
+        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $lien, '{pin}' => $pin];
+        if (!empty($b['mail'])) {
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $res['mail'] = 'adresse e-mail manquante';
+            else {
+                $err = null;
+                $ok = smtp_send($email, strtr($t['objet'], $vars), strtr($t['corps'], $vars), $err);
+                $res['mail'] = $ok ? 'ok' : ($err ?: 'échec');
+                try {
+                    db()->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, to_addr, status, tags, created_at) VALUES (?, 'sortant', 'email', ?, ?, ?, ?, 'Countdown', NOW())")
+                        ->execute([(string) $pr['prospect'], strtr($t['objet'], $vars), strtr($t['corps'], $vars), $email, $ok ? 'envoye' : 'echec']);
+                } catch (Throwable $e) { /* le fil ne bloque pas l'envoi */ }
+            }
+        }
+        if (!empty($b['sms'])) {
+            if (trim((string) ($cand['phone'] ?? '')) === '' || !function_exists('sms_api_send')) $res['sms'] = 'aucun numéro';
+            else { $r = sms_api_send((string) $cand['phone'], strtr($t['sms'], $vars), false, true); $res['sms'] = !empty($r['ok']) ? 'ok' : ((string) ($r['error'] ?? 'échec')); }
+        }
+        cdn_evt($id, null, $par, 'Accès de l\'app envoyé' . ($res['mail'] === 'ok' ? ' par e-mail à ' . $email : '') . ($res['sms'] === 'ok' ? ($res['mail'] === 'ok' ? ' et' : '') . ' par SMS' : ''));
+        audit_log('countdown_acces', 'countdown', (string) $pr['prospect'], ['mail' => $res['mail'], 'sms' => $res['sms']]);
+        return $res + (cdn_projet_out($id) ?? []);
+    }
+    // Nouveau PIN : l'ancien ne marche plus, les appareils connectés sont déconnectés.
+    if ($method === 'POST' && preg_match('#^/countdown/projets/(\d+)/pin$#', $path, $m)) {
+        $id = (int) $m[1];
+        $st = db()->prepare('SELECT prospect FROM crm_cdn_projets WHERE id = ?'); $st->execute([$id]); $pros = $st->fetchColumn();
+        if ($pros === false) { http_response_code(404); return ['error' => 'introuvable']; }
+        cdn_pin_neuf($id);
+        cdn_evt($id, null, $par, 'Nouveau PIN — appareils déconnectés');
+        audit_log('countdown_pin', 'countdown', (string) $pros, []);
+        return cdn_projet_out($id) ?? ['error' => 'introuvable'];
+    }
+    if ($method === 'DELETE' && preg_match('#^/countdown/acces/(\d+)$#', $path, $m)) {
+        $st = db()->prepare('SELECT projet_id, appareil FROM crm_cdn_acces WHERE id = ?'); $st->execute([(int) $m[1]]); $r = $st->fetch() ?: [];
+        db()->prepare('UPDATE crm_cdn_acces SET revoque = 1 WHERE id = ?')->execute([(int) $m[1]]);
+        if (!empty($r['projet_id'])) cdn_evt((int) $r['projet_id'], null, $par, 'Appareil déconnecté (' . ($r['appareil'] ?: 'navigateur') . ')');
+        return ['ok' => true];
+    }
+    if ($method === 'POST' && $path === '/countdown/passe') return cdn_passe(true);
+    return null;
+}
+
+/* ---------- Langue de l'app ---------- */
+
+/** Les textes saisis (points, descriptions, sous-tâches, liens) dans la langue du franchisé :
+ *  traductions en cache (relues ou IA) ; ce qui manque part en UN lot à l'IA, au plus une fois
+ *  par jour et par langue (l'app ne doit pas attendre), le reste reste en français. */
+function cdn_traduire(array $o, string $lang): array
+{
+    if (!in_array($lang, ['nl', 'en'], true) || !function_exists('tr_lookup')) return $o;
+    $pdo = db();
+    $textes = [];
+    $prendre = static function ($t) use (&$textes) { $t = trim((string) $t); if ($t !== '' && preg_match('/\p{L}/u', $t)) $textes[$t] = true; };
+    foreach ($o['points'] as $p) {
+        $prendre($p['titre']); $prendre($p['description']); $prendre($p['note']);
+        foreach ($p['sous'] as $x) { $prendre($x['t']); $prendre($x['info']); }
+        foreach ($p['liens'] as $x) $prendre($x['l']);
+    }
+    $trad = []; $manque = [];
+    foreach (array_keys($textes) as $fr) { $r = tr_lookup($pdo, $fr, $lang); if ($r) $trad[$fr] = (string) $r['txt']; else $manque[] = $fr; }
+    $cle = 'cdn_tr_essai_' . $lang;
+    if ($manque && setting($cle) !== date('Y-m-d') && function_exists('tr_ai_lot')) {
+        setting_put($cle, date('Y-m-d'));
+        $lot = array_slice($manque, 0, 40);
+        foreach (tr_ai_lot($pdo, $lot, $lang, "tâches avant l'ouverture d'une boulangerie en franchise") as $i => $t) if ($t !== null) $trad[$lot[$i]] = $t;
+    }
+    $tr = static fn ($t) => $trad[trim((string) $t)] ?? $t;
+    foreach ($o['points'] as &$p) {
+        $p['titre'] = $tr($p['titre']); $p['description'] = $tr($p['description']); $p['note'] = $tr($p['note']);
+        foreach ($p['sous'] as &$x) { $x['t'] = $tr($x['t']); $x['info'] = $tr($x['info']); } unset($x);
+        foreach ($p['liens'] as &$x) $x['l'] = $tr($x['l']); unset($x);
+    }
+    unset($p);
+    $o['trManquants'] = count(array_filter(array_keys($textes), fn ($fr) => !isset($trad[$fr])));
+    return $o;
+}
+
+/* ---------- Routes de l'app du franchisé (PIN, puis session) ---------- */
+
+/** Signature d'un lien d'annexe pour l'app (clé du serveur, dossier, échéance). */
+function cdn_signe(int $piece, int $projet, int $exp): string
+{
+    $cle = (string) setting('cdn_cle');
+    if (strlen($cle) < 32) { $cle = bin2hex(random_bytes(32)); setting_put('cdn_cle', $cle); }
+    return substr(hash_hmac('sha256', "piece:$piece:$projet:$exp", $cle), 0, 40);
+}
+
+/** Ce que l'app affiche : le dossier dans la langue du franchisé, son contact, la clé des notifications. */
+function cdn_app_vue(array $a): array
+{
+    $o = cdn_projet_out($a['projet'], true);
+    if (!$o) out(['error' => 'acces'], 401);
+    // Contact : le consultant du dossier (compte du CRM), sinon l'adresse de l'équipe.
+    $contact = ['nom' => 'L\'Atelier By', 'email' => (string) (setting('smtp_from') ?: 'franchise@atelierby.be'), 'tel' => ''];
+    if (($o['projet']['consultant'] ?? '') !== '') {
+        $u = db()->prepare('SELECT name, email FROM crm_users WHERE name = ? AND active = 1 LIMIT 1');
+        $u->execute([$o['projet']['consultant']]);
+        if ($r = $u->fetch()) $contact = ['nom' => (string) $r['name'], 'email' => (string) $r['email'], 'tel' => ''];
+    }
+    $l = db()->prepare('SELECT lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+    $l->execute([(string) $o['projet']['prospect']]);
+    $lg = (string) ($l->fetchColumn() ?: '');
+    $lang = in_array($lg, ['nl', 'en'], true) ? $lg : 'fr';
+    unset($o['projet']['prospect']);
+    $o = cdn_traduire($o, $lang);
+    // Chaque annexe porte un lien signé (12 h) : l'app l'ouvre dans un nouvel onglet, sans cookie ni en-tête.
+    $exp = time() + 12 * 3600;
+    $pieces = (array) $o['pieces'];
+    foreach ($pieces as $k => $liste) foreach ($liste as $i => $f) $pieces[$k][$i]['q'] = 'p=' . $a['projet'] . '&e=' . $exp . '&k=' . cdn_signe((int) $f['id'], $a['projet'], $exp);
+    $o['pieces'] = (object) $pieces;
+    $vapid = function_exists('push_vapid') ? (string) (push_vapid()['pub'] ?? '') : '';
+    return $o + ['moi' => $a['prenom'] ?: $a['nom'], 'lang' => $lang, 'contact' => $contact, 'vapid' => $vapid];
+}
+
+function app_route(string $method, string $path): ?array
+{
+    cdn_schema();
+    if ($method === 'POST' && $path === '/app/connexion') {
+        $a = cdn_pin_connexion((string) (body()['pin'] ?? ''));
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        $chemin = preg_replace('#/app/connexion$#', '/app/', (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
+        setcookie('cdn_app', $a['tok'], ['expires' => time() + 400 * 86400, 'path' => $chemin, 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
+        return ['ok' => true, 'token' => $a['tok']];
+    }
+    if ($method === 'POST' && $path === '/app/deconnexion') {
+        $tok = trim((string) ($_SERVER['HTTP_X_APP_TOKEN'] ?? '')) ?: trim((string) ($_COOKIE['cdn_app'] ?? ''));
+        if ($tok !== '') db()->prepare('UPDATE crm_cdn_acces SET revoque = 1 WHERE token_hash = ?')->execute([cdn_hash($tok)]);
+        $chemin = preg_replace('#/app/deconnexion$#', '/app/', (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
+        setcookie('cdn_app', '', ['expires' => time() - 3600, 'path' => $chemin]);
+        return ['ok' => true];
+    }
+    // Annexe ouverte par son lien signé (nouvel onglet de l'app : ni cookie ni en-tête garantis).
+    if ($method === 'GET' && preg_match('#^/app/pieces/(\d+)$#', $path, $m) && isset($_GET['k'], $_GET['e'])) {
+        $exp = (int) $_GET['e'];
+        $projet = (int) ($_GET['p'] ?? 0);   // le dossier de l'app qui l'a demandé (signé avec lui)
+        if ($exp < time() || !hash_equals(cdn_signe((int) $m[1], $projet, $exp), (string) $_GET['k'])) out(['error' => 'lien', 'message' => 'Lien expiré : rouvrez le document depuis l\'app.'], 403);
+        cdn_piece_servir((int) $m[1], $projet);
+    }
+    $a = cdn_app_acces();
+    if ($method === 'GET' && $path === '/app/projet') {
+        try { cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
+        return cdn_app_vue($a);
+    }
+    if ($method === 'POST' && preg_match('#^/app/points/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        $st = db()->prepare('SELECT projet_id FROM crm_cdn_points WHERE id = ?'); $st->execute([$id]);
+        if ((int) ($st->fetchColumn() ?: 0) !== $a['projet']) out(['error' => 'introuvable'], 404);
+        $b = body();
+        $r = cdn_point_maj($id, array_intersect_key($b, ['statut' => 1, 'sousI' => 1, 'ok' => 1]), $a['nom'], true);
+        if (isset($r['code'])) out($r, (int) $r['code']);
+        // Le CRM voit la coche : un onglet ouvert relit l'état (révision vue).
+        try { db()->exec("INSERT INTO crm_settings (skey, svalue) VALUES ('state_seen', '1') ON DUPLICATE KEY UPDATE svalue = CAST(svalue AS UNSIGNED) + 1"); } catch (Throwable $e) {}
+        return ['ok' => true] + cdn_app_vue($a);
+    }
+    if ($method === 'GET' && preg_match('#^/app/pieces/(\d+)$#', $path, $m)) cdn_piece_servir((int) $m[1], $a['projet']);
+    if ($method === 'POST' && $path === '/app/push') {
+        $b = body();
+        $ep = trim((string) ($b['endpoint'] ?? ''));
+        if (!preg_match('#^https://#', $ep) || strlen($ep) > 2000) out(['error' => 'endpoint'], 422);
+        db()->prepare('INSERT INTO crm_cdn_push (projet_id, endpoint, endpoint_hash) VALUES (?,?,?) ON DUPLICATE KEY UPDATE projet_id = VALUES(projet_id)')
+            ->execute([$a['projet'], $ep, hash('sha256', $ep)]);
+        return ['ok' => true];
+    }
+    if ($method === 'GET' && $path === '/app/notif') {
+        // Le service worker de l'app la lit à l'arrivée d'un push (sans contenu) : le texte dans la langue du franchisé.
+        $st = db()->prepare("SELECT n.kind, n.texte, p.titre FROM crm_cdn_notifs n LEFT JOIN crm_cdn_points p ON p.id = n.point_id WHERE n.projet_id = ? AND n.kind <> 'retard' AND n.created_at > (NOW() - INTERVAL 36 HOUR) ORDER BY n.id DESC LIMIT 5");
+        $st->execute([$a['projet']]);
+        $l = db()->prepare('SELECT c.lang FROM crm_candidates c JOIN crm_cdn_projets p ON p.prospect = c.name WHERE p.id = ? ORDER BY c.id DESC LIMIT 1');
+        $l->execute([$a['projet']]);
+        $lang = in_array($lg = (string) ($l->fetchColumn() ?: ''), ['nl', 'en'], true) ? $lg : 'fr';
+        $pre = ['fr' => ['j7' => 'Dans 7 jours', 'j1' => 'Demain', 'matin' => 'Aujourd\'hui'], 'nl' => ['j7' => 'Over 7 dagen', 'j1' => 'Morgen', 'matin' => 'Vandaag'], 'en' => ['j7' => 'In 7 days', 'j1' => 'Tomorrow', 'matin' => 'Today']][$lang];
+        $textes = [];
+        foreach ($st->fetchAll() as $r) {
+            $titre = (string) ($r['titre'] ?? '');
+            $textes[] = $titre !== '' && isset($pre[$r['kind']]) ? $pre[$r['kind']] . ' · ' . (function_exists('tr_text') ? tr_text(db(), $titre, $lang, false) : $titre) : (string) $r['texte'];
+        }
+        return ['textes' => $textes, 'titre' => ['fr' => 'Mon ouverture', 'nl' => 'Mijn opening', 'en' => 'My opening'][$lang]];
+    }
+    return null;
+}

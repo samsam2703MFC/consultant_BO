@@ -187,28 +187,15 @@ function fl_lien_fiche(string $email): string
  */
 function lead_fill(string $tpl, array $v): string
 {
-    $portal = portal_url();
-    // Bloc d'accès dans la langue du candidat (dictionnaire relu, pas d'IA).
-    $lang = tr_lang($v['lang'] ?? 'fr');
-    if (!empty($v['accountCreated']) && !empty($v['accountPassword'])) {
-        $acces = fl_t('acces_titre', $lang) . "\n"
-            . fl_t('acces_adresse', $lang, ['x' => $portal]) . "\n"
-            . fl_t('acces_login', $lang, ['x' => $v['email']]) . "\n"
-            . fl_t('acces_mdp', $lang, ['x' => $v['accountPassword']]) . "\n"
-            . fl_t('acces_garder', $lang);
-    } else {
-        $acces = fl_t('acces_existant', $lang, ['portail' => $portal, 'login' => $v['email']]);
-    }
+    // L'espace candidat n'existe plus (client, oct. 2026) : plus de compte, de mot
+    // de passe ni d'adresse d'accès. La ligne d'un ancien modèle qui cite
+    // {acces_portail} {portail} {login} {mdp} {lien_direct} disparaît ; le modèle
+    // n'est pas réécrit (ses traductions restent valables).
+    $tpl = (string) preg_replace('/^.*\{(acces_portail|portail|login|mdp|lien_direct)\}.*(\r?\n)?/m', '', $tpl);
     return strtr($tpl, [
         '{prenom}' => $v['first'], '{nom}' => $v['last'], '{email}' => $v['email'],
         '{telephone}' => $v['phone'] !== '' ? $v['phone'] : '—',
         '{emplacement}' => $v['zone'], '{message}' => $v['message'] !== '' ? $v['message'] : '—',
-        '{portail}' => $portal, '{login}' => $v['email'],
-        // Même vocabulaire que les modèles d'étape du CRM : {mdp} y désigne le
-        // mot de passe de l'espace candidat. Sans lui, un modèle écrit dans le
-        // CRM et envoyé par la page franchise laissait passer « {mdp} » tel quel.
-        '{mdp}' => (string) ($v['accountPassword'] ?? ''),
-        '{acces_portail}' => $acces,
         '{lien_fiche}' => (string) ($v['lienFiche'] ?? ''),
         // Lien nominatif du questionnaire de l'étape 1 (fl_lien_questionnaire).
         '{formulaire}' => (string) ($v['formulaire'] ?? ''),
@@ -361,18 +348,6 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
     }
     $v = ['first' => $first, 'last' => $last, 'email' => $email, 'phone' => trim((string) ($f['phone'] ?? '')),
           'message' => '', 'zone' => (string) ($f['zone'] ?? ''), 'lang' => $lang, 'accountCreated' => false, 'accountPassword' => ''];
-    $cree = false;
-    if ($stage0 && preg_match('/\{(acces_portail|mdp)\}/', $stage0['body'])) {
-        try {
-            $st = $pdo->prepare('SELECT 1 FROM crm_cd_candidates WHERE email = ? LIMIT 1');
-            $st->execute([$email]);
-            if (!$st->fetchColumn()) {
-                $v['accountCreated'] = true;
-                $v['accountPassword'] = $apercu ? '••••••••' : fl_compte_creer($pdo, $first, $last, $email, (string) ($f['zone'] ?? ''));
-                $cree = !$apercu;
-            }
-        } catch (Throwable $e) { error_log('premier mail compte: ' . $e->getMessage()); }
-    }
     $c = fl_accuse_composer($pdo, $v, $nom, $apercu);
     // Le SMS « je viens de vous envoyer un e-mail » (lib/sms.php) : composé
     // pour l'aperçu, envoyé seulement si la case est cochée ($smsMoi non null)
@@ -387,9 +362,6 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
         'tags' => array_filter([$stage0 ? (string) ($pdo->query('SELECT name FROM crm_stages ORDER BY position LIMIT 1')->fetchColumn() ?: '') : '', $renvoi ? 'Renvoi groupé' : 'Envoi groupé']),
         'par' => $par !== '' ? $par : 'CRM',
     ]);
-    if (!$ok && $cree) {
-        try { $pdo->prepare('DELETE FROM crm_cd_candidates WHERE email = ?')->execute([$email]); } catch (Throwable $e) { /* compte gardé */ }
-    }
     $sms = $ok && $smsMoi !== null ? sms_premier_envoyer($pdo, $f, $smsMoi, $par !== '' ? $par : 'CRM') : null;
     return $res + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'lang' => $lang,
                    'sujet' => $c['subject'], 'annexes' => count($c['annexes'])]
@@ -2474,9 +2446,7 @@ if ($method === 'POST' && $path === '/accuse/apercu') {
     } else {
         $v = ['first' => 'Marie', 'last' => 'Dupont', 'email' => 'marie.dupont@exemple.be', 'phone' => '0470 12 34 56',
               'message' => '', 'zone' => 'Tubize', 'lang' => $lang,
-              // Un nouveau candidat reçoit son compte d'espace candidat : le bloc
-              // {acces_portail} s'affiche tel quel, mot de passe masqué.
-              'accountCreated' => true, 'accountPassword' => '••••••••'];
+              'accountCreated' => false, 'accountPassword' => ''];
         $c = fl_accuse_composer(db(), $v, 'Marie Dupont', true);
         $exemple = ['nom' => 'Marie Dupont', 'email' => 'marie.dupont@exemple.be'];
     }
@@ -2591,10 +2561,7 @@ out([
     'ok' => true,
     'zone' => $r['zone'],
     'mails' => $r['mails'],
-    // created = compte ouvert et identifiants envoyés · existing = le candidat en
-    // avait déjà un · pending = l'e-mail n'est pas parti, l'équipe prend le relais.
-    'account' => ['email' => $email, 'status' => $r['status']],
-    'portalUrl' => '/espace-candidat/',
+    // Plus de compte espace candidat (oct. 2026) : ni 'account' ni 'portalUrl'.
 ]);
 
 /**
@@ -2683,18 +2650,9 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
         $pdo->prepare('INSERT INTO crm_fl_leads (first_name,last_name,email,phone,message,zone,zone_wish,source,created_at) VALUES (?,?,?,?,?,?,?,?,COALESCE(?, NOW()))')
             ->execute([$first, $last, $email, $phone, $message, $zone, $zoneWish !== '' ? $zoneWish : null, (string) ($l['source'] ?? 'franchise-landing'), $arrivee]);
 
-        // 2. portal account (idempotent on e-mail)
-        $st = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE email = ?');
-        $st->execute([$email]);
-        $existing = $st->fetchColumn();
+        // 2. (plus de compte espace candidat : il n'existe plus, oct. 2026)
+        $existing = false;
         $account = ['email' => $email, 'created' => false, 'password' => null];
-        // Import silencieux : PAS de compte. Son mot de passe ne voyage que
-        // dans l'accusé, qui ne part pas — un compte ouvert ici serait un
-        // compte auquel personne ne peut se connecter. Il s'ouvrira au
-        // premier envoi qui le porte.
-        if (!$existing && !$silencieux) {
-            $account = ['email' => $email, 'created' => true, 'password' => fl_compte_creer($pdo, $first, $last, $email, $zone)];
-        }
 
         // 3. CRM candidate at stage 0 (skip if this e-mail is already tracked)
         $st = $pdo->prepare('SELECT 1 FROM crm_candidates WHERE email = ? LIMIT 1');
@@ -2865,14 +2823,7 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     // Dans ce cas on retire le compte tout juste créé : la candidature reste
     // enregistrée (crm_fl_leads + fiche CRM) et l'équipe voit l'échec dans la
     // Messagerie. Le compte sera recréé au prochain envoi réussi.
-    $status = $account['created'] ? 'created' : 'existing';
-    if ($account['created'] && !$mails['candidate']) {
-        try {
-            $pdo->prepare('DELETE FROM crm_cd_candidates WHERE email = ?')->execute([$email]);
-            $status = 'pending';
-        } catch (Throwable $e) { /* on garde le compte plutôt que de perdre la trace */ }
-    }
-    return ['zone' => $zone, 'mails' => $mails, 'status' => $status, 'crmExisting' => $crmExisting];
+    return ['zone' => $zone, 'mails' => $mails, 'status' => $crmExisting ? 'existing' : 'created', 'crmExisting' => $crmExisting];
 }
 
 function gen_password(): string

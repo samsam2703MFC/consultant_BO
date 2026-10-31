@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { directLoginLink, formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, issuePortalAccess, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -51,6 +51,8 @@ import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
 import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
+import VueCountdown from './VueCountdown'
+import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
 import VueMarque, { type OngletRegistre } from './VueMarque'
 import type { CibleScouting } from './VueScouting'
@@ -62,6 +64,7 @@ import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
+import { creerCountdown, lireCountdowns } from './api'
 import Consultants from './Consultants'
 import Implantations from './Implantations'
 import EcrireGroupe, { coutSms } from './EcrireGroupe'
@@ -92,7 +95,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'contrats' | 'marque'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'countdown' | 'contrats' | 'marque'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -100,7 +103,7 @@ type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
 const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
   { key: 'formulaires', label: 'Formulaires', icon: <><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /></> },
-  { key: 'portail', label: 'Espace candidat & page franchise', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
+  { key: 'portail', label: 'Page franchise', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
   { key: 'documents', label: 'Documents & mise en page', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
@@ -185,9 +188,6 @@ const buildVars = (c: Candidate, stage: Stage, settings: AiSettings | null, appt
     // néerlandophone, pas « 14 octobre » au milieu d'un e-mail néerlandais.
     date: new Date().toLocaleDateString(localeOf(c.lang), { day: '2-digit', month: 'long', year: 'numeric' }),
     etape: stage.name,
-    // Adresse de l'espace candidat, sans ouvrir/renouveler le compte : la vraie
-    // URL (avec identifiants) ne remplace celle-ci que si le modèle utilise {mdp}.
-    portail: `${location.origin}/espace-candidat/`,
     email_recruteur: settings?.recruiterEmail || '',
     recruteur: settings?.recruiterEmail || '',
     email_marque: settings?.brandRepEmail || '',
@@ -235,8 +235,13 @@ const REMEDES: Record<string, Remede> = {
   // Paramètres → Lieux, pas ici, sinon on écrirait la même valeur pour tous.
   responsable_site: { ou: 'lieu' }, tel_responsable_site: { ou: 'lieu' }, email_responsable_site: { ou: 'lieu' },
   // Options de l'étape : une case à cocher, pas une donnée.
-  formulaire: { ou: 'etape' }, lien_direct: { ou: 'etape' }, mdp: { ou: 'etape' }, portail: { ou: 'etape' },
+  formulaire: { ou: 'etape' },
 }
+
+/** Variables de l'ancien espace candidat (retiré, oct. 2026) : vides, et la ligne qui les porte disparaît. */
+const VARS_ESPACE = ['mdp', 'portail', 'lien_direct', 'acces_portail', 'login'] as const
+const RE_VARS_ESPACE = /\{(mdp|portail|lien_direct|acces_portail|login)\}/g
+const RE_LIGNE_ESPACE = /^.*\{(mdp|portail|lien_direct|acces_portail|login)\}.*(\r?\n)?/gm
 
 /** Variables reconnues, pour l'aide affichée dans l'éditeur d'étape. */
 const STAGE_VARS: { key: string; desc: string }[] = [
@@ -246,12 +251,7 @@ const STAGE_VARS: { key: string; desc: string }[] = [
   { key: 'zone', desc: 'Zone / emplacement' },
   { key: 'date', desc: 'Date du jour' },
   { key: 'etape', desc: 'Nom de l’étape' },
-  // Identifiants de l'espace candidat : le compte est ouvert (ou son mot de
-  // passe renouvelé) au moment où l'e-mail est composé.
-  { key: 'mdp', desc: 'Mot de passe de l’espace candidat (renouvelé à chaque envoi)' },
-  { key: 'portail', desc: 'Adresse de l’espace candidat' },
   { key: 'formulaire', desc: 'Lien direct vers le questionnaire de l’étape (ajouté tout seul en bouton si absent du modèle)' },
-  { key: 'lien_direct', desc: 'Connexion en un clic à l’espace candidat — valable 14 jours, sans réinitialiser son mot de passe (à activer sur l’étape)' },
   { key: 'email_recruteur', desc: 'E-mail du recruteur (Paramètres)' },
   { key: 'email_marque', desc: 'E-mail du représentant de la marque (Paramètres)' },
   { key: 'representant', desc: 'Nom du représentant de la marque (Paramètres)' },
@@ -452,6 +452,8 @@ export default function App() {
   // file des rappels internes ouverts.
   /** Étape dont on renvoie le message depuis le fil (index), null = fermé. */
   const [resendIdx, setResendIdx] = useState<number | null>(null)
+  /** Questionnaire en attente à renvoyer (fiche → Questionnaires → « ↻ Renvoyer »). */
+  const [renvoiForm, setRenvoiForm] = useState<{ fid: number; nom: string } | null>(null)
   /** Rendez-vous posé depuis la fiche : LA fenêtre complète (type, visio,
    *  personne d'accueil, durée de l'étape, confirmation au candidat avec
    *  annexes). La fiche avait une saisie réduite qui n'envoyait rien au
@@ -521,6 +523,9 @@ export default function App() {
   const [groupe, setGroupe] = useState<{ titre: string; fiches: Candidate[]; pieces?: { opp: number; fichiers: FichierProjet[]; etapeSig: number | null } } | null>(null)
   /** « 📁 Fichiers » : le projet ouvert (id d'emplacement, 0 = Réseau) ; `fichiersTick` fait relire après un envoi. */
   const [projetSel, setProjetSel] = useState<number | null>(() => { const id = routeId('fichiers'); return /^\d+$/.test(id) ? Number(id) : null })
+  /** Countdown d'ouverture affiché (0 = le modèle) ; points en retard de tous les dossiers (pastille du menu). */
+  const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown'); return /^\d+$/.test(id) ? Number(id) : null })
+  const [cdnRetard, setCdnRetard] = useState(0)
   /** Éditions de newsletter à préparer maintenant (pastille du menu). */
   const [nlAPreparer, setNlAPreparer] = useState(0)
   const [fichiersTick, setFichiersTick] = useState(0)
@@ -735,6 +740,7 @@ export default function App() {
   }, [user, s.candidates])
 
   useEffect(() => { if (user) void lireLegalDocs().then((r) => { if (r.d) setLegalRenouveler(r.d.aRenouveler) }) }, [user])
+  useEffect(() => { if (user) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }) }, [user])
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
   // sur ce point — ouvert en nouvel onglet depuis l'assistant d'un emplacement.
@@ -851,6 +857,7 @@ export default function App() {
       // fenêtre de renvoi resurgissait sur le candidat suivant.
       if (retenir) return                        // RetenirCandidat gère Échap lui-même
       if (effacer) return                        // EffacerCandidat aussi
+      if (renvoiForm) return                     // RenvoiQuestionnaire aussi
       if (resendIdx != null) { setResendIdx(null); return }
       if (formFill) { setFormFill(null); return }
       if (answersView) { setAnswersView(null); return }
@@ -867,7 +874,7 @@ export default function App() {
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, effacer, resendIdx, formFill, answersView, compose, groupe])
+  }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, effacer, renvoiForm, resendIdx, formFill, answersView, compose, groupe])
 
   // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
   useEffect(() => {
@@ -1405,7 +1412,7 @@ export default function App() {
     const suiv = ici + 1 < N ? s.stages[ici + 1] : null
     return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
   }
-  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /**
    * Écran Leads : ouvre la fiche d'un lead d'après son e-mail (comparé comme le
    * lien #candidat=, minuscules et sans espaces). Plusieurs fiches pour une
@@ -1548,7 +1555,7 @@ export default function App() {
     showFlash(true, `Fiche de ${nom} complétée${o ? ` — ${oppName(o)}` : !v.zone ? ' — emplacement en attente' : ''}. Elle est ouverte : appelez, puis validez l'étape.`)
     return null
   }
-  const fermerParcours = () => { setResendIdx(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -1638,55 +1645,16 @@ export default function App() {
       const fid = Number((stageForm.config as { formId?: number }).formId)
       const link = await formPublicLink(fid, c.email, c.name)
       if (link) { vars.formulaire = link; publicForm = true }
-      // Lien impossible (table indisponible) : on retombe sur l'ancien chemin,
-      // connecté, plutôt que d'envoyer un e-mail sans questionnaire.
-      else vars.formulaire = `${location.origin}/espace-candidat/#form=${fid}`
-    } else if (stageForm) {
-      vars.formulaire = `${location.origin}/espace-candidat/#form=${Number((stageForm.config as { formId?: number }).formId)}`
     }
-    // {mdp} / {portail} : le modèle réclame les identifiants de l'espace
-    // candidat. On ouvre le compte (ou on lui remet un mot de passe neuf) au
-    // moment de composer le message — le serveur ne garde pas le mot de passe
-    // en clair, c'est notre seule occasion de le lire. Un candidat encodé à la
-    // main n'avait sinon aucun compte, et {mdp} partait tel quel dans l'e-mail.
-    let secret: string | undefined
+    // L'espace candidat n'existe plus (client, oct. 2026) : plus de compte ouvert,
+    // de mot de passe ni de lien de connexion dans un e-mail. Une ligne d'un
+    // ancien modèle qui cite {mdp} {portail} {lien_direct} {acces_portail} {login}
+    // disparaît (le modèle n'est pas réécrit : ses traductions restent valables).
     const used = varsUsed(subjTpl + '\n' + bodyTpl)
-    // Identifiants requis : si le modèle les réclame ({mdp}/{portail}), OU si un
-    // questionnaire est relié à l'étape — le deeplink du formulaire embarque
-    // alors les identifiants (&u=…&k=…) et connecte le candidat tout seul.
-    if (used.has('mdp') || used.has('portail') || (vars.formulaire && !publicForm)) {
-      const acc = await issuePortalAccess(c.email, { name: c.name, zone: c.zone })
-      // Seul {mdp} est bloquant : un mot de passe ne s'invente pas. {portail}
-      // n'est qu'une adresse, la même pour tout le monde — elle a déjà sa
-      // valeur, et refuser l'e-mail pour ça revenait à interdire d'écrire
-      // « votre espace : {portail} » dans un modèle.
-      if (!acc && used.has('mdp')) {
-        showFlash(false, `Impossible d'ouvrir l'espace candidat de ${c.name} — e-mail non composé.`)
-        return false
-      }
-      if (acc) {
-        if (used.has('mdp') || used.has('portail')) { vars.mdp = acc.password; vars.portail = acc.portalUrl }
-        if (vars.formulaire && !publicForm) vars.formulaire += `&u=${encodeURIComponent(c.email || '')}&k=${encodeURIComponent(acc.password)}`
-        secret = acc.password
-      }
-      // Compte impossible à ouvrir mais modèle sans {mdp} : le lien du
-      // questionnaire part sans identifiants (connexion classique).
-    }
-    // Lien de connexion directe (case cochée sur l'étape) : un clic depuis
-    // l'e-mail ouvre l'espace candidat, sans mot de passe à retenir ni code à
-    // recopier. Il ne réinitialise rien — celui qui a déjà un mot de passe le
-    // garde, celui qui n'en a pas s'en choisit un à l'arrivée.
-    if (stage.directLink && c.email) {
-      const link = await directLoginLink(c.email, { name: c.name, zone: c.zone })
-      if (link) {
-        vars.lien_direct = link
-        // Modèle qui ne cite pas la variable : le lien rejoint le pied de
-        // l'e-mail, sinon la case cochée n'aurait aucun effet visible.
-        if (!used.has('lien_direct')) bodyTpl = bodyTpl.replace(/\s+$/, '') + '\n\n' + fixe('lien.espace', lang) + ' : {lien_direct}'
-      } else {
-        showFlash(false, `Le lien direct pour ${c.name} n'a pas pu être créé — l'e-mail part sans lui.`)
-      }
-    }
+    const secret: string | undefined = undefined
+    for (const k of VARS_ESPACE) vars[k] = ''
+    subjTpl = subjTpl.replace(RE_VARS_ESPACE, '').replace(/\s{2,}/g, ' ').trim()
+    bodyTpl = bodyTpl.replace(RE_LIGNE_ESPACE, '')
     // Pas de lien de questionnaire (renvoi « simple rappel », ou aucun
     // questionnaire relié) : la ligne qui le portait disparaît plutôt que de
     // partir vide (« 👉 Compléter le formulaire : ») — la règle de l'accusé
@@ -1740,7 +1708,6 @@ export default function App() {
     const urlsDuCorps = [...new Set(body.match(/https?:\/\/[^\s<>)"']+/g) ?? [])]
     for (const u of urlsDuCorps) {
       const origine = u === vars.formulaire ? `questionnaire « ${nomForm} » · case de l'étape`
-        : u === vars.lien_direct ? "connexion en un clic · case de l'étape"
         : apptForMail && u === gcalUrl(apptForMail, lang) ? 'ajouté avec le rendez-vous'
         : 'écrit dans le modèle'
       liens.push({ label: mailLinkLabel(u), url: u, origine })
@@ -1949,6 +1916,15 @@ export default function App() {
     // doit pas empêcher le SMS, et l'inverse non plus.
     if (nextStage.notifyEmail !== false) void sendStageEmail(c, nextStage, nextIdx)
     void sendStageShortMessage(c, nextStage, nextIdx, { prefix: 'Étape validée, mais ' })
+    // Countdown d'ouverture (client, oct. 2026) : créé depuis le modèle quand
+    // l'étape « Signature » est validée — l'équipe y pose la date d'ouverture.
+    const sigIdx = s.stages.findIndex((x) => /\bsignature\b/.test(x.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
+    if (sigIdx >= 0 && csidx === sigIdx) {
+      void creerCountdown(c.name).then((r) => {
+        if (r.d && !r.d.deja) showFlash(true, `Countdown d'ouverture créé pour ${c.name} — Développement → Countdown, posez la date d'ouverture.`)
+        else if (!r.d) showFlash(false, `Countdown non créé : ${r.erreur}`)
+      })
+    }
   }
 
   /**
@@ -2414,6 +2390,7 @@ export default function App() {
     if (v === 'lieux' && lieuSel) id = lieuSel
     if (v === 'agences' && agenceSel) id = String(agenceSel)
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
+    if (v === 'countdown' && cdnSel != null) id = cdnSel === 0 ? 'modele' : String(cdnSel)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     return { page, section, id, candidat: c ? ((c.email ?? '').trim() || c.name) : '', form: '' }
   }
@@ -2434,7 +2411,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, s.openCand, s.candidates, registreOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, s.openCand, s.candidates, registreOnglet])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2465,6 +2442,7 @@ export default function App() {
     if (v === 'lieux') setLieuSel(r.id || null)
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
+    if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
     const cible = r.candidat.trim().toLowerCase()
     const idx = cible ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === cible || c.name.trim().toLowerCase() === cible) : -1
     if (s.view !== v) set({ view: v, openIdx: null, openCand: null })
@@ -2879,6 +2857,9 @@ export default function App() {
       { k: 'biens', label: 'Biens proposés', actif: s.view === 'biens', onClick: () => aller('biens'),
         titre: 'Tous les locaux proposés par les agences, par statut : proposé, à étudier, visité, retenu',
         icone: <><path d="M3 10.5 12 4l9 6.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-5h4v5" /></> },
+      { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
+        titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
+        icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
       // Emplacements et Implantations rejoignent Développement (client, oct. 2026) :
       // agence → bien → étude → emplacement → implantation.
       { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
@@ -3151,6 +3132,7 @@ export default function App() {
                 if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
                 setFormFill({ form: f, email: w.email, cand: w.name })
               }}
+              onRenvoyerForm={(fid, nom) => setRenvoiForm({ fid, nom })}
               /* Renvoyer : e-mail, SMS ou WhatsApp, avec ou sans questionnaire —
                  la fenêtre de choix que seul l'ancien tiroir savait ouvrir. */
               onRenvoyer={() => setResendIdx(wi)}
@@ -3471,6 +3453,10 @@ export default function App() {
           {s.view === 'biens' && (
             <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
+          )}
+          {s.view === 'countdown' && (
+            <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
+              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
@@ -4245,20 +4231,13 @@ export default function App() {
                       automatiquement. Rien d'autre ne s'invite dans l'e-mail
                       (dit dans l'info-bulle du titre). */}
                   <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}
-                    title="Ces deux cases sont les seuls liens ajoutés automatiquement. Tout le reste doit être écrit dans le modèle ({portail}, {formulaire}, {lien_direct}…).">Liens joints au message</div>
+                    title="Le seul lien ajouté automatiquement. Tout le reste doit être écrit dans le modèle ({formulaire}…).">Liens joints au message</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message. Sans effet si l'étape ne porte pas de questionnaire (halte 3)."
                       style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
                       <span style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }}>
                         <b>Lien vers le questionnaire</b>
-                      </span>
-                    </label>
-                    <label title="Entrée en un clic, sans mot de passe à retenir. Valable 14 jours, propre à ce candidat, et sans réinitialiser son mot de passe existant. Placez {lien_direct} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message."
-                      style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
-                      <input type="checkbox" checked={!!cur.directLink} onChange={(e) => patchCur({ directLink: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
-                      <span style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }}>
-                        <b>Lien vers l'espace candidat</b>
                       </span>
                     </label>
                   </div>
@@ -5220,6 +5199,7 @@ export default function App() {
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
+            case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
             case 'copier-lien': void navigator.clipboard?.writeText(window.location.href).then(() => showFlash(true, `Lien copié : ${window.location.hash || '#/'}`), () => showFlash(false, window.location.href)); break
@@ -5437,6 +5417,11 @@ export default function App() {
           }}
           onCompleted={(v) => completerLead(formLead, v)}
         />
+      )}
+      {renvoiForm && cd && (
+        <RenvoiQuestionnaire key={cd.name + renvoiForm.fid} cand={cd} formId={renvoiForm.fid} nom={renvoiForm.nom}
+          smsPret={!!settings?.smsConfigured} mailPret={!!settings?.smtpConfigured}
+          onClose={() => setRenvoiForm(null)} onFlash={showFlash} onFait={() => rafraichirFil(cd.name)} />
       )}
       {/* Dépouillement pondéré d'un contact + arbitrage de sa priorité.
       {/* Renvoi du message d'une étape, depuis le fil du candidat. */}
@@ -6808,6 +6793,7 @@ const LARGEUR_PARCOURS = 1240
 const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   biens: 1640,
+  countdown: 1560,
   contrats: 1320,
   marque: 1460,
   leads: 1680,

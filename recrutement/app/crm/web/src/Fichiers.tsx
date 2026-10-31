@@ -39,9 +39,10 @@ export const DOSSIERS: { k: DossierProjet; label: string; icone: string; aide: s
   { k: 'autres', label: 'Autres pièces', icone: '📎', aide: 'Bail, compromis, divers' },
 ]
 const VIS: Record<VisibleProjet, { label: string; bg: string; fg: string; aide: string }> = {
-  equipe: { label: 'Équipe seulement', bg: '#F2F2F7', fg: '#5A5A5F', aide: "Seule l'équipe le voit." },
-  candidats: { label: 'Candidats du lieu', bg: '#EEF3FA', fg: BLEU, aide: 'Les candidats de ce lieu le trouvent dans leur espace candidat.' },
-  signature: { label: '🔒 Après signature', bg: '#FBEEEF', fg: ROUGE, aide: "Dans l'espace d'un candidat seulement une fois l'étape « Signature » validée." },
+  // L'espace candidat n'existe plus (oct. 2026) : la visibilité ne commande que l'ENVOI par e-mail.
+  equipe: { label: 'Envoi libre', bg: '#F2F2F7', fg: '#5A5A5F', aide: 'Peut être envoyé à tout candidat du lieu.' },
+  candidats: { label: 'Envoi libre', bg: '#F2F2F7', fg: '#5A5A5F', aide: 'Peut être envoyé à tout candidat du lieu.' },
+  signature: { label: '🔒 Après signature', bg: '#FBEEEF', fg: ROUGE, aide: "Envoyé seulement aux candidats qui ont signé (étape « Signature » validée)." },
 }
 const ext = (n: string) => (n.split('.').pop() ?? '').toLowerCase()
 const icone = (f: FichierProjet) => {
@@ -329,7 +330,7 @@ export default function Fichiers(p: {
                   <span className="crm-fich-vis" style={{ flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
                     <select value={f.visible} disabled={opp === 0} title={v.aide} onChange={(e) => maj(f, { visible: e.target.value as VisibleProjet })}
                       style={{ width: '100%', height: 22, border: 'none', borderRadius: 5, background: v.bg, color: v.fg, fontSize: '11px', fontWeight: 600, fontFamily: 'inherit', cursor: opp === 0 ? 'default' : 'pointer', padding: '0 6px' }}>
-                      {(Object.keys(VIS) as VisibleProjet[]).filter((k) => !(k === 'candidats' && f.dossier === 'plans')).map((k) => <option key={k} value={k}>{VIS[k].label}</option>)}
+                      {(['equipe', 'signature'] as VisibleProjet[]).filter((k) => !(k === 'equipe' && f.dossier === 'plans')).map((k) => <option key={k} value={k}>{VIS[k].label}</option>)}
                     </select>
                   </span>
                   <span style={{ width: 66, flex: '0 0 auto', display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }} onClick={(e) => e.stopPropagation()}>

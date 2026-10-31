@@ -94,7 +94,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], busy,
-  onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
+  onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
   retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo,
 }: {
   /** La photo du candidat (questionnaire, ou déposée ici par le recruteur) :
@@ -169,6 +169,8 @@ export function FicheCandidat({
   onDoc: (nom: string, recu: boolean, fichier?: string) => void
   /** Le candidat est au téléphone : on saisit ses réponses à sa place. */
   onRemplir: (formId: number) => void
+  /** Renvoyer un questionnaire en attente au candidat (e-mail + SMS, son lien nominatif). */
+  onRenvoyerForm?: (formId: number, nom: string) => void
   /** Renvoyer l'e-mail de l'étape en cours (avec son aperçu). */
   onRenvoyer: () => void
   /** Générer un document de l'étape pour ce candidat (et l'envoyer à signer). */
@@ -666,6 +668,12 @@ export function FicheCandidat({
                           {f.attendu ? (
                             <>
                               <span style={{ borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
+                              {f.formId != null && onRenvoyerForm && (
+                                <span onClick={(e) => { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) }} role="button" tabIndex={0}
+                                  onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) } }}
+                                  title="Lui renvoyer le lien du questionnaire par e-mail et par SMS"
+                                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>↻ Renvoyer</span>
+                              )}
                               {f.formId != null && (
                                 <span onClick={(e) => { e.stopPropagation(); onRemplir(f.formId!) }} role="button" tabIndex={0}
                                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRemplir(f.formId!) } }}

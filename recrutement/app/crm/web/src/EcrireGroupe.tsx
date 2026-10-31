@@ -400,7 +400,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             )}
             {tropLourd && (
               <div style={{ fontSize: '11.5px', color: '#9B2C2C', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
-                <b>{(poidsPj / 1048576).toFixed(1).replace('.', ',')} Mo de pièces jointes</b> : limite de 18 Mo par e-mail. Décochez un fichier lourd (à rendre visible dans l’espace candidat : « Visible par » dans Fichiers).
+                <b>{(poidsPj / 1048576).toFixed(1).replace('.', ',')} Mo de pièces jointes</b> : limite de 18 Mo par e-mail. Décochez un fichier lourd et envoyez-le dans un second e-mail.
               </div>
             )}
           </>

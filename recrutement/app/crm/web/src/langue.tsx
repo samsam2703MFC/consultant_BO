@@ -134,6 +134,19 @@ const D = {
   'rdv.annexe': { fr: 'Vous trouverez ci-joint le document utile à cet échange.\n\n', nl: 'In bijlage vindt u het document voor dit gesprek.\n\n', en: 'Please find attached the document for this meeting.\n\n' },
   'rdv.visio': { fr: 'en visioconférence', nl: 'via videogesprek', en: 'by video call' },
   'rdv.apreciser': { fr: 'à préciser', nl: 'nog te bepalen', en: 'to be confirmed' },
+  // Renvoi d'un questionnaire en attente (fiche → Questionnaires → « ↻ Renvoyer »). SMS en GSM-7.
+  'quest.objet': { fr: "Votre questionnaire — L'Atelier By", nl: "Uw vragenlijst — L'Atelier By", en: "Your questionnaire — L'Atelier By" },
+  'quest.corps': {
+    fr: "Bonjour {prenom},\n\nPour avancer dans votre projet, il nous manque vos réponses au questionnaire « {questionnaire} ». Il ne prend que quelques minutes.\n\n👉 Compléter le questionnaire : {lien}\n\nMerci d'avance,\nL'équipe L'Atelier By",
+    nl: "Beste {prenom},\n\nOm verder te gaan met uw project missen we nog uw antwoorden op de vragenlijst « {questionnaire} ». Het duurt maar enkele minuten.\n\n👉 De vragenlijst invullen: {lien}\n\nAlvast bedankt,\nHet team van L'Atelier By",
+    en: "Hello {prenom},\n\nTo move your project forward, we still need your answers to the questionnaire « {questionnaire} ». It only takes a few minutes.\n\n👉 Fill in the questionnaire: {lien}\n\nThank you in advance,\nThe L'Atelier By team",
+  },
+  'quest.corps.court': {
+    fr: "Bonjour {prenom},\n\nPour avancer dans votre projet, il nous manque vos réponses à notre questionnaire. Il ne prend que quelques minutes.\n\n👉 Compléter le questionnaire : {lien}\n\nMerci d'avance,\nL'équipe L'Atelier By",
+    nl: "Beste {prenom},\n\nOm verder te gaan met uw project missen we nog uw antwoorden op onze vragenlijst. Het duurt maar enkele minuten.\n\n👉 De vragenlijst invullen: {lien}\n\nAlvast bedankt,\nHet team van L'Atelier By",
+    en: "Hello {prenom},\n\nTo move your project forward, we still need your answers to our questionnaire. It only takes a few minutes.\n\n👉 Fill in the questionnaire: {lien}\n\nThank you in advance,\nThe L'Atelier By team",
+  },
+  'quest.sms': { fr: "Bonjour {prenom}, il nous manque vos réponses au questionnaire de L'Atelier By : {lien} Merci !", nl: "Beste {prenom}, we missen nog uw antwoorden op de vragenlijst van L'Atelier By: {lien} Bedankt!", en: "Hello {prenom}, we still need your answers to the L'Atelier By questionnaire: {lien} Thank you!" },
   // SMS de rendez-vous (formulaire de rendez-vous, case « par SMS ») — tout en GSM-7 (1 SMS).
   'rdv.sms': { fr: "Bonjour {prenom}, votre rendez-vous avec L'Atelier By est confirmé : {quand}{ou}. Au plaisir de vous voir !", nl: "Beste {prenom}, uw afspraak met L'Atelier By is bevestigd: {quand}{ou}. Tot dan!", en: "Hello {prenom}, your appointment with L'Atelier By is confirmed: {quand}{ou}. See you soon!" },
   'rdv.sms.modif': { fr: "Bonjour {prenom}, votre rendez-vous avec L'Atelier By est déplacé : {quand}{ou}. Au plaisir de vous voir !", nl: "Beste {prenom}, uw afspraak met L'Atelier By is verplaatst: {quand}{ou}. Tot dan!", en: "Hello {prenom}, your appointment with L'Atelier By has been moved: {quand}{ou}. See you soon!" },

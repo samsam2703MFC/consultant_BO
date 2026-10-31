@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 
 // Build output goes to ../public so the whole thing can be deployed under one
 // document root (public/ = SPA, public/api/ = PHP). During dev, /api is proxied
@@ -14,6 +15,13 @@ export default defineConfig({
   build: {
     outDir: '../public',
     emptyOutDir: true,
+    // Deux pages : le CRM (index.html) et l'app d'ouverture du franchisé (app/index.html → public/app/).
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        app: fileURLToPath(new URL('./app/index.html', import.meta.url)),
+      },
+    },
   },
   server: {
     port: 5173,

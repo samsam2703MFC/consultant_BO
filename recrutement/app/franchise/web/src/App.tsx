@@ -450,7 +450,6 @@ export default function App() {
             <div className="la-lang-hd" role="group" aria-label={L('aria.lang', 'Langue')} style={{ display: 'inline-flex', gap: 2, border: '1px solid rgba(35,34,32,.12)', borderRadius: 999, padding: 3 }}>
               {LANGS.map((code) => <LangBtn key={code} on={lang === code} onClick={() => setLang(code)}>{code.toUpperCase()}</LangBtn>)}
             </div>
-            <a href="/espace-candidat/" className="la-cta" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: RUBY, color: '#fff', borderRadius: 999, padding: '10px 18px', fontSize: '12.5px', fontWeight: 500, letterSpacing: '.02em', textDecoration: 'none', transition: 'filter .25s,gap .3s', whiteSpace: 'nowrap' }}>{L('cta', 'Se connecter')}</a>
             <button className="la-burger" aria-label={L('aria.menu', 'Menu')} onClick={() => setMenu((m) => !m)} style={{ display: 'none', width: 40, height: 40, borderRadius: 10, border: '1px solid rgba(35,34,32,.14)', background: '#fff', cursor: 'pointer', alignItems: 'center', justifyContent: 'center', padding: 0, flex: '0 0 auto' }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#232220" strokeWidth={1.7} strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
             </button>
