@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -69,13 +69,20 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   /** Venu de la génération : la condition à fixer (clé, portée « reseau » | « opp:<id> »). */
   cible?: { cle: string; portee: string; t: number } | null
   onConditions?: (cle: string, portee: string) => void
+  /** L'assistant franchisé ouvert sur ce candidat ('' = sans candidat, null = fermé), tenu par App : l'adresse le suit (`?candidat=`). */
+  assistant?: string | null
+  onAssistant?: (nom: string | null) => void
+  /** Conditions du contrat → « Territoire concédé » : l'emplacement et sa zone de chalandise. */
+  onEmplacement?: (oppId: number) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
   const [filtre, setFiltre] = useState<Filtre>('encours')
   const [cherche, setCherche] = useState('')
   const [choisi, setChoisi] = useState<string | null>(null)
-  const [assistant, setAssistant] = useState<string | null>(null)
+  const [assistantLocal, setAssistantLocal] = useState<string | null>(null)
+  const assistant = assistantProp !== undefined ? assistantProp : assistantLocal
+  const setAssistant = onAssistant ?? setAssistantLocal
   const [relire, setRelire] = useState(0)
   useEffect(() => { void lireLegalSuivi().then((r) => { setSuivi(r.d); setErreur(r.erreur) }) }, [rev, relire])
 
@@ -132,7 +139,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         {onglet === 'suivi' && <span style={{ fontSize: 13, color: MUT }}>{lignes.length}</span>}
       </div>
       {onglets}
-      {onglet === 'conditions' ? <ConditionsContrat cible={cible} /> : (<>
+      {onglet === 'conditions' ? <ConditionsContrat cible={cible} onEmplacement={onEmplacement} /> : (<>
         {dipIdx < 0 && <div style={{ fontSize: 13, color: '#A4520F', marginBottom: 10 }}>⚠ Aucune étape du parcours ne s'appelle « DIP » : seuls les documents générés et les envois DocuSign sont suivis.</div>}
         {sigIdx < 0 && <div style={{ fontSize: 13, color: '#A4520F', marginBottom: 10 }}>⚠ Aucune étape du parcours ne s'appelle « Signature » : la signature ne se lit pas.</div>}
         {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Les documents générés n'ont pas pu être lus ({erreur}).</div>}
@@ -193,7 +200,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         </div>
       </>)}
       {assistant !== null && (
-        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
+        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listTemplates, listOpportunities, lireDocTermes, ecrireDocTermes, type DocTemplate, type DocTermes, type Opportunity } from './api'
+import { listTemplates, listOpportunities, lireDocTermes, ecrireDocTermes, lireBoutiquesReseau, listZones, type BoutiquesReseau, type DocTemplate, type DocTermes, type Opportunity, type ZoneLieu } from './api'
+import { texteTerritoire } from './contoursCp'
+import { useTableCp } from './cpBelgique'
 
 /* Conditions du contrat (client, oct. 2026 : « les variables des contrats sont les mêmes
  * pour tous les DIP, avec possibilité de varier ou adapter pour chaque localisation si
@@ -43,9 +45,16 @@ export function defsConditions(modeles: DocTemplate[]): Map<string, { label: str
   return m
 }
 
+/** Comptées par le Cockpit (boutiques actives / sous franchise) : elles l'emportent sur la saisie à la génération. */
+const DU_COCKPIT: Record<string, 'pointsVente' | 'franchises'> = { reseau_points_vente: 'pointsVente', reseau_franchises: 'franchises' }
+
 export const nomLieu = (o: Opportunity) => [o.city, o.spot].filter((x) => (x ?? '').trim()).join(' — ') || `Emplacement ${o.id}`
 
-export default function ConditionsContrat({ cible }: { cible?: { cle: string; portee: string; t: number } | null } = {}) {
+export default function ConditionsContrat({ cible, onEmplacement }: {
+  cible?: { cle: string; portee: string; t: number } | null
+  /** « Territoire concédé » vient de la zone de chalandise : l'éditer sur l'emplacement. */
+  onEmplacement?: (oppId: number) => void
+} = {}) {
   const [modeles, setModeles] = useState<DocTemplate[]>([])
   const [lieux, setLieux] = useState<Opportunity[]>([])
   const [termes, setTermes] = useState<DocTermes | null>(null)
@@ -58,7 +67,15 @@ export default function ConditionsContrat({ cible }: { cible?: { cle: string; po
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
+  // Points de vente du réseau : comptés par le Cockpit (↻ relit) ; territoire : la zone de chalandise du lieu.
+  const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
+  const [relecture, setRelecture] = useState(false)
+  const relireCockpit = async (frais: boolean) => { setRelecture(true); setBoutiques(await lireBoutiquesReseau(frais)); setRelecture(false) }
+  const [zones, setZones] = useState<ZoneLieu[] | null>(null)
+  const tableCp = useTableCp()
   useEffect(() => {
+    void relireCockpit(false)
+    void listZones().then(setZones)
     void listTemplates().then(setModeles)
     void listOpportunities().then((l) => setLieux(l.slice().sort((a, b) => nomLieu(a).localeCompare(nomLieu(b), 'fr'))))
     void lireDocTermes().then((t) => { if (t) setTermes(t); else setErreur(true) })
@@ -131,6 +148,71 @@ export default function ConditionsContrat({ cible }: { cible?: { cle: string; po
               const v = saisie[k] ?? ''
               const herite = lieuId ? (reseau[k] || d.defaut) : d.defaut
               const adaptee = !!lieuId && !!v.trim()
+              const ck = DU_COCKPIT[k]
+              const nCk = ck && boutiques?.ok ? boutiques[ck] : null
+              if (ck) {
+                const lu = boutiques?.lu ? new Date(boutiques.lu.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+                const liste = (boutiques?.boutiques ?? []).filter((b) => ck === 'pointsVente' || b.franchise).map((b) => b.nom).join(', ')
+                const muet = nCk == null
+                return (
+                  <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>
+                    <span style={{ width: 420, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {muet
+                        ? <input style={{ ...input, flex: 1, borderColor: 'rgba(181,113,0,.45)' }} value={v} placeholder={herite || '—'}
+                            title="Le Cockpit ne répond pas : cette valeur sert en attendant" onChange={(e) => setSaisie((s) => ({ ...s, [k]: e.target.value }))} />
+                        : <span style={{ ...input, flex: 1, background: '#F2F2F7', border: '1px solid transparent', fontWeight: 600 }}
+                            title={`${liste || '—'}${lu ? ` · lu le ${lu}` : ''}`}>{nCk}</span>}
+                      <button type="button" onClick={() => void relireCockpit(true)} disabled={relecture} aria-label="Relire le Cockpit"
+                        title={lu ? `Relire le Cockpit (lu le ${lu})` : 'Relire le Cockpit'}
+                        style={{ width: 32, height: 32, flex: '0 0 auto', border: 'none', borderRadius: 6, background: '#F2F2F7', color: '#1D1D1F', cursor: relecture ? 'default' : 'pointer', fontSize: '14px', fontFamily: FONT, opacity: relecture ? 0.5 : 1 }}>
+                        {relecture ? '…' : '↻'}
+                      </button>
+                    </span>
+                    <span style={{ width: 96, flex: '0 0 auto' }}>
+                      {muet
+                        ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#FDF3E1', color: '#8A5A00' }}
+                            title={boutiques?.erreur || (ck === 'franchises' && boutiques?.ok ? 'Le Cockpit ne dit pas quelles boutiques sont sous franchise' : 'Le Cockpit ne répond pas')}>⚠ Cockpit</span>
+                        : <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#E8F3EA', color: '#1A6629' }}
+                            title="Boutiques actives du Cockpit : la valeur de tous les DIP">Cockpit</span>}
+                    </span>
+                    <span style={{ width: 22, flex: '0 0 auto' }} />
+                  </div>
+                )
+              }
+              if (k === 'territoire') {
+                // Relié à l'emplacement : le texte de SA zone de chalandise, jamais saisi ici.
+                const z = lieuId ? zones?.find((x) => String(x.oppId) === lieuId) : undefined
+                const txt = z?.cps.length ? texteTerritoire(z.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune) : ''
+                const aEffacer = !!(lieuId ? duLieu : reseau)[k]
+                return (
+                  <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>
+                    <span style={{ width: 420, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ ...input, flex: 1, background: '#F2F2F7', border: '1px solid transparent', color: txt ? '#1D1D1F' : '#86868B', fontSize: '12px', lineHeight: 1.4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}
+                        title={txt || (lieuId ? 'Aucune zone de chalandise tracée pour cet emplacement' : 'Chaque emplacement : sa zone de chalandise')}>
+                        {lieuId ? (txt || (zones == null ? '…' : '⚠ Zone de chalandise à tracer')) : 'Relié à l’emplacement — sa zone de chalandise'}
+                      </span>
+                      {lieuId && onEmplacement && (
+                        <button type="button" onClick={() => onEmplacement(Number(lieuId))} title="Éditer l’emplacement et sa zone de chalandise"
+                          style={{ flex: '0 0 auto', border: 'none', borderRadius: 6, background: '#F2F2F7', color: '#1D1D1F', cursor: 'pointer', fontSize: '12px', fontWeight: 500, fontFamily: FONT, padding: '7px 10px', whiteSpace: 'nowrap' }}>
+                          🗺 Zone{z?.cps.length ? ` · ${z.cps.length}` : ''} →
+                        </button>
+                      )}
+                    </span>
+                    <span style={{ width: 96, flex: '0 0 auto' }}>
+                      <span style={{ display: 'block', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F' }}
+                        title="La zone de chalandise de l’emplacement (Emplacements → Éditer)">🗺 emplacement</span>
+                    </span>
+                    <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
+                      {aEffacer && v.trim() && (
+                        <button onClick={() => setSaisie((s) => ({ ...s, [k]: '' }))} title={`Retirer l’ancienne saisie (« ${v.slice(0, 80)}… ») : la zone seule compte`}
+                          style={{ border: 'none', background: 'none', color: '#86868B', cursor: 'pointer', fontSize: '13px', padding: 0 }}>↺</button>
+                      )}
+                    </span>
+                  </div>
+                )
+              }
               return (
                 <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>

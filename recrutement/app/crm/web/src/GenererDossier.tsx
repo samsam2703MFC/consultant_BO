@@ -307,6 +307,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     // Le DIP (ou une zone tout juste retouchée d'ici) prend la zone d'AUJOURD'HUI.
     if (k === 'territoire' && (estDip || zoneEditee) && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
+    // le territoire est relié à l'emplacement : sa zone avant une ancienne saisie du lieu
+    if (k === 'territoire' && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
     if (deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }

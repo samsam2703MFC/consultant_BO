@@ -95,7 +95,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -104,6 +104,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   onAvenant: (nom: string) => void
   onOuvrir: (idx: number) => void
   onClose: () => void
+  /** Le candidat affiché (l'adresse le suit). */
+  onCandidat?: (nom: string) => void
   /** Un réglage retenu pour le candidat ou son countdown a changé : le suivi se relit. */
   onMaj?: () => void
   /** Ouvre l'écran Countdown sur ce projet. */
@@ -279,6 +281,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   useEffect(() => { setDateSaisie(remise ? iso(remise) : '') }, [nom, vals.date_signature_dip])   // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  // un autre candidat venu de l'adresse (retour du navigateur, lien collé) ; le choix d'ici remonte
+  useEffect(() => { if (initial !== nom) { setNom(initial); setEtape(null); setMsg(''); setEtatSaisie('') } }, [initial]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onCandidat?.(nom) }, [nom]) // eslint-disable-line react-hooks/exhaustive-deps
   const enregistrerRemise = async () => {
     const d = deIso(dateSaisie)
     if (!c || !d || busy) return

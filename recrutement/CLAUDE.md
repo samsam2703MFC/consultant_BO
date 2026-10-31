@@ -2646,6 +2646,19 @@
   dans la table `shops` du même serveur (`is_franchise`, celle que l'API lit).
   Origine « Cockpit » (info-bulle : les boutiques comptées) ; Cockpit muet ou
   drapeau illisible = la condition du réseau, dit en ambre. Générer ET l'assistant.
+  **Conditions du contrat** (client, 31 oct. 2026 : « un petit reload à côté du
+  nombre ») : ces deux lignes montrent le compte du Cockpit (case grise, badge
+  « Cockpit », info-bulle = les boutiques et l'heure de lecture) et **↻** à côté
+  (`lireBoutiquesReseau(true)` → `?frais=1`) ; la saisie n'apparaît que Cockpit muet
+  (« ⚠ Cockpit », la valeur qui sert en attendant).
+- **Territoire concédé relié à l'emplacement** (client, 31 oct. 2026 : « Le lieu —
+  Territoire concédé (relié à l'emplacement) ») : dans les Conditions du contrat il
+  ne se saisit plus — pour un lieu, le texte de SA zone de chalandise
+  (`texteTerritoire`, `listZones`) ou « ⚠ Zone de chalandise à tracer », et
+  « 🗺 Zone · N → » ouvre Emplacements → Éditer (prop `onEmplacement`,
+  `allerEmplacement`) ; pour le réseau, « Relié à l'emplacement ». Une ancienne saisie
+  se retire par ↺. Générer : la zone passe avant une ancienne saisie du lieu (le
+  contrat garde la valeur retenue de son DIP).
 - **Annexe 1 — zone de chalandise d'ici** : sous « Territoire concédé »,
   « 🗺 Zone de chalandise · codes postaux (N) » ouvre `ZoneDip` (couche
   zIndex + 10, Échap la ferme seule) = LE MÊME `ZoneChalandise` qu'« Éditer
@@ -3793,6 +3806,14 @@
   `leadsOnglet` (prop `onglet` de `Leads`), `nlOnglet` (`Newsletters`),
   `contratsOnglet`, `settingsTab` + `reglagesAncre` ; agence affichée :
   `onSel` de `VueAgences`.
+- **Contrats et Franchisés : `?candidat=` = l'assistant franchisé** (client, 31 oct.
+  2026 : « #/contrats?candidat=… ouvre la fiche, pas la frise franchisé DIP ») —
+  l'assistant (`AssistantContrat`, sa frise datée) s'ouvre sur ce candidat ; la fiche
+  ouverte par-dessus s'écrit `&fiche=<e-mail>` (`PAGES_ASSISTANT`, `Route.fiche`,
+  `route.ts`). L'assistant est tenu par App (`assistantDe` {vue, nom}, props
+  `assistant` / `onAssistant` des deux écrans ; `onCandidat` de l'assistant : choisir
+  un autre candidat dans sa liste réécrit l'adresse) ; le fermer retire `?candidat=`,
+  le retour du navigateur le rouvre. Ailleurs, `?candidat=` reste la fiche.
 - Les anciens liens marchent toujours (e-mails déjà envoyés) : `#candidat=…&form=…`
   — aussi collé dans un onglet ouvert —, `#analyse/<tuile>`, `#scouting=…`.
 - Barre de commande : « 🔗 Copier le lien de cet écran » (l'application

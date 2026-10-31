@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -64,6 +64,9 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   lieuCle: (c: Candidate) => string
   lieuLabel: (c: Candidate) => string
   onConditions?: (cle: string, portee: string) => void
+  /** L'assistant franchisé ouvert sur ce candidat ('' = sans candidat, null = fermé), tenu par App : l'adresse le suit (`?candidat=`). */
+  assistant?: string | null
+  onAssistant?: (nom: string | null) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -78,7 +81,9 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   const [palier, setPalier] = useState<string | null>(null)
   const [lieu, setLieu] = useState('')
   const [cherche, setCherche] = useState('')
-  const [assistant, setAssistant] = useState<string | null>(null)
+  const [assistantLocal, setAssistantLocal] = useState<string | null>(null)
+  const assistant = assistantProp !== undefined ? assistantProp : assistantLocal
+  const setAssistant = onAssistant ?? setAssistantLocal
 
   const N = stages.length
   const dipIdx = useMemo(() => stages.findIndex((s) => /\bdip\b/.test(sansAccent(s.name))), [stages])
@@ -368,7 +373,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       })()}
 
       {assistant !== null && (
-        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
+        <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
           onAvenant={(nom) => {

@@ -3,7 +3,10 @@
  * page, section et id, pour avoir plus facile pour le développement »).
  *
  * L'adresse dit l'écran affiché, son onglet et ce qui y est ouvert :
- *   #/<page>[/<section>][/<id>][?candidat=<e-mail>]
+ *   #/<page>[/<section>][/<id>][?candidat=<e-mail>][&fiche=<e-mail>]
+ * Sur Contrats et Franchisés, `candidat` = l'assistant franchisé ouvert sur ce
+ * candidat (la frise datée) et `fiche` = sa fiche ouverte par-dessus ; ailleurs
+ * `candidat` = la fiche.
  *   #/contrats/conditions · #/parametres/integrations/formulaires-facebook-instagram
  *   #/agences/12 · #/localisations/o:5 · #/fichiers/7 · #/countdown/3 · #/leads?candidat=jean@x.be
  * App.tsx l'écrit à chaque navigation (pushState pour un écran ou un onglet,
@@ -36,9 +39,13 @@ export type Route = {
   page: string        // nom dans l'adresse (« contrats »)
   section: string     // valeur INTERNE de l'onglet (« conditions », « portail »…), '' = défaut
   id: string          // élément ouvert (agence, lieu, projet) ou, dans Paramètres, le bloc
-  candidat: string    // e-mail (ou nom, sans e-mail) de la fiche ouverte
+  candidat: string    // e-mail (ou nom, sans e-mail) de la fiche ouverte — sur Contrats / Franchisés : de l'assistant
   form: string
+  fiche?: string      // Contrats / Franchisés : la fiche ouverte par-dessus (e-mail, sinon nom)
 }
+
+/** Écrans où `?candidat=` ouvre l'assistant franchisé (et `?fiche=` la fiche). */
+export const PAGES_ASSISTANT = new Set(['contrats', 'franchises'])
 
 const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%40/g, '@')
@@ -50,7 +57,7 @@ export function lireRoute(hash: string): Route | null {
   const segs = chemin.split('/').filter(Boolean).map(dec)
   const page = segs[0] ?? ''
   const q = new URLSearchParams(query)
-  const r: Route = { page, section: '', id: '', candidat: q.get('candidat') ?? q.get('nom') ?? '', form: q.get('form') ?? '' }
+  const r: Route = { page, section: '', id: '', candidat: q.get('candidat') ?? q.get('nom') ?? '', form: q.get('form') ?? '', fiche: q.get('fiche') ?? '' }
   const sec = SECTIONS[page]
   let i = 1
   if (sec && segs[i] !== undefined) {
@@ -69,6 +76,7 @@ export function ecrireRoute(r: Route): string {
   if (r.id) segs.push(enc(r.id))
   const q = new URLSearchParams()
   if (r.candidat) q.set(r.candidat.includes('@') ? 'candidat' : 'nom', r.candidat)
+  if (r.fiche) q.set('fiche', r.fiche)
   const qs = q.toString().replace(/%40/g, '@')
   return '#/' + segs.join('/') + (qs ? '?' + qs : '')
 }

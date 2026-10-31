@@ -24,7 +24,7 @@ import { RendezVousForm, type RendezVousCible } from './RendezVousForm'
 import { ActivityLog } from './ActivityLog'
 import { StageResendModal } from './StageResend'
 import CommandBar, { type Command } from './CommandBar'
-import { lireRoute, ecrireRoute, PAGES, type Route } from './route'
+import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
 import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
@@ -733,6 +733,13 @@ export default function App() {
   const deepDone = useRef(false)
   useEffect(() => {
     if (deepDone.current || !user || s.candidates.length === 0) return
+    // Contrats / Franchisés : `?candidat=` = l'assistant franchisé (la frise), `?fiche=` = la fiche par-dessus
+    const ra = lireRoute(location.hash)
+    if (ra && PAGES_ASSISTANT.has(ra.page) && (ra.candidat || ra.fiche)) {
+      deepDone.current = true
+      appliquerRoute.current()
+      return
+    }
     const m = /[#&?](candidat|nom)=([^&]+)/.exec(location.hash)
     if (!m) return
     deepDone.current = true
@@ -2386,6 +2393,13 @@ export default function App() {
   /** L'agence affichée (l'adresse la suit). */
   const [agenceSel, setAgenceSel] = useState<number | null>(null)
   const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>(() => (routeSection('contrats') || 'suivi') as 'suivi' | 'conditions')
+  /** L'assistant franchisé ouvert (Contrats ou Franchisés) et sur qui ('' = sans candidat) : l'adresse le suit (`?candidat=`). */
+  const [assistantDe, setAssistantDe] = useState<{ vue: string; nom: string } | null>(null)
+  const assistantPour = (vue: string) => ({
+    assistant: assistantDe?.vue === vue ? assistantDe.nom : null,
+    onAssistant: (nom: string | null) => setAssistantDe((a) => (nom === null ? null : a && a.vue === vue && a.nom === nom ? a : { vue, nom })),
+  })
+  useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
   const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || 'docs') as OngletRegistre)
@@ -2408,14 +2422,20 @@ export default function App() {
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
     if (v === 'countdown' && cdnSel != null) id = cdnSel === 0 ? 'modele' : String(cdnSel)
     const c = s.openCand != null ? s.candidates[s.openCand] : null
-    return { page, section, id, candidat: c ? ((c.email ?? '').trim() || c.name) : '', form: '' }
+    const cle = (x: Candidate) => (x.email ?? '').trim() || x.name
+    if (PAGES_ASSISTANT.has(page)) {
+      // l'adresse dit l'assistant ouvert (sa frise) ; la fiche ouverte par-dessus va dans `fiche`
+      const a = assistantDe?.vue === v && assistantDe.nom ? s.candidates.find((x) => x.name === assistantDe.nom) : undefined
+      return { page, section, id, candidat: a ? cle(a) : '', form: '', fiche: c ? cle(c) : '' }
+    }
+    return { page, section, id, candidat: c ? cle(c) : '', form: '' }
   }
-  const cleEcran = (r: Route) => ecrireRoute({ ...r, id: '', candidat: '' })
+  const cleEcran = (r: Route) => ecrireRoute({ ...r, id: '', candidat: '', fiche: '' })
   const dernierEcran = useRef('')
   useEffect(() => {
     if (!user) return
     const h = window.location.hash
-    if (/[#&?](candidat|nom)=/.test(h) && !deepDone.current) return   // le lien d'une fiche attend les candidats
+    if (/[#&?](candidat|nom|fiche)=/.test(h) && !deepDone.current) return   // le lien d'une fiche attend les candidats
     if (/[#&](scouting|immersion)=/.test(h)) return                   // consommés par leurs propres effets
     if (s.view === 'analyse' && /^#analyse\//.test(h)) return         // la tuile ouverte tient l'adresse
     const r = routeCourante()
@@ -2427,7 +2447,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, s.openCand, s.candidates, registreOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, s.openCand, s.candidates, registreOnglet, assistantDe])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2459,9 +2479,16 @@ export default function App() {
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
-    const cible = r.candidat.trim().toLowerCase()
-    const idx = cible ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === cible || c.name.trim().toLowerCase() === cible) : -1
+    const trouver = (k: string) => { const t = k.trim().toLowerCase(); return t ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === t || c.name.trim().toLowerCase() === t) : -1 }
+    const assistantIci = PAGES_ASSISTANT.has(r.page)
+    const idx = trouver(assistantIci ? (r.fiche ?? '') : r.candidat)
     if (s.view !== v) set({ view: v, openIdx: null, openCand: null })
+    if (assistantIci) {
+      // `?candidat=` : l'assistant franchisé (la frise datée) sur ce candidat, pas sa fiche
+      const ia = trouver(r.candidat)
+      if (r.candidat && ia < 0) showFlash(false, `Lien : aucun candidat ${r.candidat.includes('@') ? 'avec l’adresse' : 'nommé'} ${r.candidat}.`)
+      setAssistantDe(ia >= 0 ? { vue: v, nom: s.candidates[ia].name } : null)
+    }
     if (idx >= 0) { if (s.openCand !== idx) ouvrirParcours(idx) }
     else if (s.openCand != null && s.view === v) fermerParcours()
   }
@@ -3523,13 +3550,14 @@ export default function App() {
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
-            <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
+            <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours} {...assistantPour('contrats')}
               onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev} cible={conditionsCible}
-              onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions} />
+              onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
+              onEmplacement={(id) => allerEmplacement(id, null)} />
           )}
           {/* ---- SUIVI CANDIDAT FRANCHISÉ : où en est chaque franchisé (grille ↔ countdown et tâches) ---- */}
           {s.view === 'franchises' && (
-            <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev}
+            <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev} {...assistantPour('franchises')}
               onOuvrir={ouvrirParcours} onArreter={(i) => { ouvrirParcours(i); ouvrirArret('stop') }} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label} />
           )}
