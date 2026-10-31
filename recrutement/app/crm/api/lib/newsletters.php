@@ -914,6 +914,36 @@ function nl_magasins(bool $frais = false): array
             'perf' => is_array($perf) ? count($perf) : 0];
 }
 
+/**
+ * Points de vente du réseau, comptés pour le DIP (client, 31 oct. 2026 : « compter les
+ * shops actifs via API ») : les boutiques ACTIVES du Cockpit (`/stores`, statut
+ * « Ouvert » = `shops.active`) et, parmi elles, celles exploitées sous contrat de
+ * franchise. L'API ne rend pas ce drapeau : il est lu dans la table `shops` du même
+ * serveur — celle que l'API lit elle-même (`is_franchise`). Illisible = null : la
+ * génération garde alors la condition du réseau, et le dit.
+ */
+function reseau_boutiques(bool $frais = false): array
+{
+    $err = null;
+    $stores = nl_cockpit_get('/stores', $err, $frais, 8);
+    if (!is_array($stores)) return ['ok' => false, 'erreur' => $err ?: 'Cockpit injoignable', 'pointsVente' => null, 'franchises' => null, 'boutiques' => []];
+    $fr = null;
+    try {
+        $fr = [];
+        foreach (db()->query('SELECT id, is_franchise FROM shops') as $r) $fr[(string) $r['id']] = (int) $r['is_franchise'] === 1;
+    } catch (Throwable $e) { $fr = null; }
+    $actives = [];
+    foreach ($stores as $st) {
+        if (!is_array($st) || ($st['status'] ?? '') !== 'Ouvert') continue;
+        $id = (string) ($st['id'] ?? '');
+        $actives[] = ['nom' => (string) ($st['nom'] ?? $id), 'zone' => (string) ($st['zone'] ?? ''),
+                      'franchise' => $fr === null ? null : ($fr[$id] ?? false)];
+    }
+    $nFr = $fr === null ? null : count(array_filter($actives, fn ($b) => $b['franchise'] === true));
+    return ['ok' => true, 'erreur' => $err, 'pointsVente' => count($actives), 'franchises' => $nFr,
+            'franchiseLue' => $fr !== null, 'boutiques' => $actives, 'lu' => date('Y-m-d H:i:s')];
+}
+
 /* ------------------------------------------------------------------ rendu */
 
 function nl_fixe(string $k, string $lang): string

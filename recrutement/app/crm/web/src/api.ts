@@ -1998,6 +1998,18 @@ export async function listZones(): Promise<ZoneLieu[] | null> {
     return d && Array.isArray(d.zones) ? d.zones : null
   } catch { return null }
 }
+/** Points de vente du réseau pour le DIP : boutiques actives du Cockpit, et celles sous franchise. */
+export type BoutiquesReseau = {
+  ok: boolean; erreur?: string | null; pointsVente: number | null; franchises: number | null; franchiseLue?: boolean
+  boutiques: { nom: string; zone: string; franchise: boolean | null }[]; lu?: string
+}
+export async function lireBoutiquesReseau(frais = false): Promise<BoutiquesReseau | null> {
+  try {
+    const r = await apiFetch('/reseau/boutiques' + (frais ? '?frais=1' : ''))
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? { ...d, boutiques: Array.isArray(d.boutiques) ? d.boutiques : [] } : null
+  } catch { return null }
+}
 export async function ecrireZone(oppId: number, cps: ZoneCp[], exclusif: boolean): Promise<{ ok: true } | { ok: false; conflits?: { cp: string; lieu: string }[]; error?: string }> {
   try {
     const r = await apiFetch(`/opportunities/${oppId}/zone`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cps, exclusif }) })

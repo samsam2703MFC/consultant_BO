@@ -24,12 +24,12 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  creerCountdown, envoyerAccesApp, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, majCountdown, nouveauPinApp, retenirDocValeurs,
-  type CdnProjet, type CdnProjetLigne, type CdnResp, type DocTemplate, type DocTermes, type LegalSuivi,
+  creerCountdown, envoyerAccesApp, lireBoutiquesReseau, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, majCountdown, nouveauPinApp, retenirDocValeurs,
+  type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocTemplate, type DocTermes, type LegalSuivi,
 } from './api'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
-import { annexesDe, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
+import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
@@ -94,7 +94,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -108,6 +108,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   /** Ouvre l'écran Countdown sur ce projet. */
   onCountdown?: (id: number) => void
   onFlash?: (ok: boolean, m: string) => void
+  /** Une condition manque ou se modifie : Légal → Contrats → Conditions du contrat. */
+  onConditions?: (cle: string, portee: string) => void
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
@@ -181,9 +183,13 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const defs = useMemo(() => defsConditions(templates), [templates])
   const reseau = termes?.reseau ?? {}
   const duLieu = (c?.oppId && termes?.lieux[String(c.oppId)]) || {}
+  // Points de vente du réseau : comptés par le Cockpit (boutiques actives), comme Générer.
+  const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
+  useEffect(() => { void lireBoutiquesReseau().then(setBoutiques) }, [])
   const conditions = GROUPES.filter((g) => g.titre !== 'Le lieu').flatMap((g) => g.cles.filter((k) => defs.has(k)).map((k) => {
     const d = defs.get(k)!
-    const v = duLieu[k] ? { val: duLieu[k], src: '📍 lieu' } : reseau[k] ? { val: reseau[k], src: 'réseau' } : d.defaut ? { val: d.defaut, src: 'défaut' } : { val: '', src: 'à saisir' }
+    const n = CLES_COCKPIT[k] && boutiques?.ok ? boutiques[CLES_COCKPIT[k]] : null
+    const v = n != null ? { val: String(n), src: 'Cockpit' } : duLieu[k] ? { val: duLieu[k], src: '📍 lieu' } : reseau[k] ? { val: reseau[k], src: 'réseau' } : d.defaut ? { val: d.defaut, src: 'défaut' } : { val: '', src: 'à fixer' }
     return { k, label: d.label, groupe: g.titre, ...v }
   }))
   // Libellés complets et valeurs par défaut des variables du contrat (info-bulles, exemples).
@@ -594,11 +600,14 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (
-                  <div key={x.k} className="crm-ac-cond" style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '7px 12px', borderTop: n ? `1px solid ${LIGNE}` : 'none', fontSize: 12.5 }}>
+                  <button key={x.k} type="button" className="crm-ac-cond" disabled={!onConditions || x.src === 'Cockpit'}
+                    onClick={() => onConditions?.(x.k, x.src === '📍 lieu' && c.oppId ? `opp:${c.oppId}` : 'reseau')}
+                    title={x.src === 'Cockpit' ? 'Boutiques actives du Cockpit' : onConditions ? (x.val ? 'Modifier dans Légal → Contrats → Conditions du contrat' : 'À fixer dans Légal → Contrats → Conditions du contrat') : undefined}
+                    style={{ display: 'flex', gap: 10, alignItems: 'baseline', width: '100%', textAlign: 'left', padding: '7px 12px', border: 'none', borderTop: n ? `1px solid ${LIGNE}` : 'none', background: '#fff', fontSize: 12.5, fontFamily: FONT, cursor: onConditions && x.src !== 'Cockpit' ? 'pointer' : 'default' }}>
                     <span style={{ flex: '1 1 auto', minWidth: 0, color: SEC }}>{x.label}</span>
-                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1D1D1F' : ACCENT }}>{x.val || '—'}</span>
-                    <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à saisir' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
-                  </div>
+                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1D1D1F' : ACCENT, fontWeight: x.val ? 400 : 600 }}>{x.val || 'À fixer →'}</span>
+                    <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à fixer' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
+                  </button>
                 ))}
               </div>
               {pied(<button type="button" disabled={!dip} style={btn(true, !!dip)} title={dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}

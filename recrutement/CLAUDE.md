@@ -2314,7 +2314,10 @@
   des parties n'y sont PAS (elles restent par candidat). Table
   `crm_doc_termes` (`portee` = `reseau` | `opp:<id>`, `var_key`, `valeur`),
   `GET|PUT /doc-termes` (`doc_termes_lire/_ecrire`, valeur vide = retour au
-  réseau / au défaut, audit `doc_termes`). **Ordre à la génération**
+  réseau / au défaut, audit `doc_termes`). Dans Générer, ces conditions sont en
+  LECTURE SEULE (voir « Générer le DIP : fiche, conditions, Cockpit, zone,
+  deuxième personne ») ; le DIP lui-même prend celles d'aujourd'hui (lieu >
+  réseau > défaut, pas la valeur retenue), le contrat celles de SON DIP. **Ordre à la génération**
   (`GenererDossier`) : source auto → valeur déjà retenue pour le candidat (son
   DIP : `crm_doc_valeurs`) → son emplacement (`oppId`) → (pour `territoire`,
   la zone de chalandise de l'emplacement) → le réseau → défaut du modèle ;
@@ -2547,7 +2550,7 @@
   `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
   données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
   réactive dans Paramètres → Documents.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (15) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (16) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2580,6 +2583,73 @@
   ✕) — plus aucun écran ne permettait d'en déposer depuis le retrait de
   l'ancien tiroir. À DÉPOSER par le client : certificats de marque (annexe
   2), état général du marché (3), bilans Asima (5).
+
+## Générer le DIP : fiche, conditions, Cockpit, zone, deuxième personne (31 oct. 2026)
+
+- Client, 31 oct. 2026 (captures de la fenêtre Générer) : « Téléphone portable du
+  candidat — récupérer dans la fiche comme le Monsieur / Madame ; rajouter la
+  possibilité d'une deuxième personne dans le DIP » ; « toutes ces données
+  (acompte, communication de lancement, garantie, formations, redevances…) doivent
+  venir du référentiel ; si manquant on clique et on est redirigé vers le
+  référentiel, même chose pour l'éditer » ; « points de vente : compter les shops
+  actifs via l'API » ; « Annexe 1 : où est le générateur de codes postaux ? il faut
+  l'intégrer dans le wizard du DIP » ; « pour l'annexe, mets la carte de
+  l'emplacement avec les codes postaux et la map ».
+- **Une seule règle de la valeur proposée** : `propose()` (`GenererDossier.tsx`),
+  lue par le formulaire ET l'étiquette d'origine — source auto (fiche : nom,
+  e-mail, téléphone…) → initiales → **fiche** (`civilite` ← sexe de la fiche,
+  `civiliteDe`) → conditions → valeur retenue → lieu → zone → réseau → défaut.
+  Civilité = liste Madame / Monsieur. Ce qui est tapé quand la fiche était vide
+  (téléphone, civilité) RETOURNE sur la fiche à la génération (`onFiche` →
+  `completerFiche`, App ; la sauvegarde suit) et est retenu pour le candidat (une
+  variable auto vide se retient comme une manuelle).
+- **Conditions du contrat en lecture seule** : `CLES_CONDITIONS` = les clés de
+  `GROUPES` (`ConditionsContrat.tsx`) sauf « Le lieu » (territoire, point de vente,
+  CA : propres au dossier). Une case grise cliquable avec son origine (réseau,
+  📍 lieu, défaut, ce candidat, Cockpit) et « ✎ » ; vide = « À fixer dans les
+  Conditions du contrat → » en rouge, et sous le formulaire la liste des
+  conditions à fixer, cliquables. Un clic → `onConditions(cle, portee)` →
+  `allerConditions` (App) : Générer et la fiche se ferment, Légal → Contrats →
+  « Conditions du contrat » s'ouvre (`conditionsCible`) à la portée d'où vient la
+  valeur (`opp:<id>` si « 📍 lieu », sinon le réseau), la ligne en évidence et
+  son champ prêt. Même chose depuis l'assistant franchisé (étape 1, « Variables
+  générales » : chaque ligne cliquable) et Documents → Modèles.
+- **Points de vente du réseau** (`reseau_points_vente`, `reseau_franchises`) :
+  `GET /reseau/boutiques` (`reseau_boutiques`, `lib/newsletters.php`) = les
+  boutiques ACTIVES du Cockpit (`/stores`, statut « Ouvert » = `shops.active`) et,
+  parmi elles, celles sous franchise — l'API ne rend pas ce drapeau : il est lu
+  dans la table `shops` du même serveur (`is_franchise`, celle que l'API lit).
+  Origine « Cockpit » (info-bulle : les boutiques comptées) ; Cockpit muet ou
+  drapeau illisible = la condition du réseau, dit en ambre. Générer ET l'assistant.
+- **Annexe 1 — zone de chalandise d'ici** : sous « Territoire concédé »,
+  « 🗺 Zone de chalandise · codes postaux (N) » ouvre `ZoneDip` (couche
+  zIndex + 10, Échap la ferme seule) = LE MÊME `ZoneChalandise` qu'« Éditer
+  l'emplacement », pour l'emplacement du candidat (`ecrireZone`, un code dans une
+  seule zone, conflit nommé) ; enregistrée, le texte du territoire est recomposé.
+  Candidat sans emplacement : dit (« rattachez-le d'abord »). Le DIP (ou une zone
+  retouchée d'ici) prend la zone d'AUJOURD'HUI avant la valeur retenue.
+- **Carte de l'annexe 1** : `<div data-carte="zone"></div>` (lib v16) remplacé à
+  la génération par `carteZoneHtml` (`carteZone.ts`) — SVG dessiné depuis les
+  contours des codes postaux (`contoursCp.ts`, aucun serveur de tuiles : net à
+  l'impression, lisible hors ligne) : la zone en bordeaux (bord plein = exclusif,
+  pointillés = non exclusif), les codes voisins en gris, l'emplacement, l'échelle,
+  le nord ; légende ; puis « Codes postaux du territoire » (code · commune ·
+  localités · province, table bpost). Pas de zone = pas de carte ; la colonne de
+  l'annexe dit « 🗺 carte · N codes » / « ⚠ zone à tracer » / « ⚠ sans
+  emplacement ».
+- **Deuxième personne** (lib v16) : `deuxieme_personne` (oui / non, défaut non —
+  un interrupteur dans Générer) et `civilite_2`, `nom_2`, `naissance_2`,
+  `adresse_domicile_2`, `email_2`, `telephone_2` (montrés et requis seulement
+  quand c'est oui, `PERSONNE_2`). Le DIP : son identification sous celle du
+  candidat (« Les deux personnes désignées ci-dessus présentent ensemble leur
+  candidature… »), son nom à la signature ; l'annexe 13 : sa ligne, sa propre
+  déclaration de réception, sa signature, « en autant d'exemplaires originaux que
+  de parties ». Le pied « Paraphe des parties » de CHAQUE document du dossier lui
+  donne une case (« Le second Candidat », `paraphe2`, appliqué à la génération).
+- **Annexe 7 générée avec le DIP ≠ contrat** : le suivi légal (`legal_suivi`) et
+  « Remettre au DIP » reconnaissent le projet de contrat du dossier à un DIP classé
+  à la MÊME étape dans les dix minutes ; seule, l'annexe 7 est le contrat (avant,
+  générer le DIP marquait « Contrat de franchise ✓ » dans l'assistant et le suivi).
 
 ## TF Buddy — référentiel de formation (annexe 9 du DIP)
 

@@ -2542,11 +2542,16 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
  * (4) quand une convention de prêt accompagne le pacte (signature, paraphe) ; compte
  * de tiers de l'avocat au lieu du compte CARPA ; les clauses « à confirmer » par
  * l'avocat (6.2.4, prêt considéré comme remboursé, paiement sous 45 jours) en rouge.
+ * 16 (client, 31 oct. 2026 : « rajouter la possibilité d'une deuxième personne dans le
+ * DIP ») : `deuxieme_personne` (oui / non) et ses variables `*_2` — identification en
+ * tête du DIP, signature, et accusé de réception (annexe 13 : sa ligne, sa déclaration,
+ * sa signature ; « en autant d'exemplaires que de parties »). Annexe 1 : la carte de la
+ * zone de chalandise (`<div data-carte="zone">`, dessinée à la génération, carteZone.ts).
  */
-const DIP_LIB_VERSION = 15;
+const DIP_LIB_VERSION = 16;
 const DIP_ANCIENS = [
-    'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9'],
-    'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438'],
+    'dip' => ['621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
+    'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
@@ -2556,7 +2561,7 @@ const DIP_ANCIENS = [
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
-    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
@@ -8668,12 +8673,12 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
         $docs = $st->fetchAll();
     } catch (Throwable $e) { /* pas de documents */ }
     // L'annexe 7 générée AVEC le DIP (le projet de contrat du dossier) se reconnaît
-    // à un DIP classé dans les dix minutes ; seule, c'est le contrat.
+    // à un DIP classé à la même étape dans les dix minutes ; seule, c'est le contrat.
     $datesDip = [];
-    foreach ($docs as $d) if ($codeDe((int) ($d['template_id'] ?? 0)) === 'dip') $datesDip[] = strtotime((string) $d['created_at']) ?: 0;
+    foreach ($docs as $d) if ($codeDe((int) ($d['template_id'] ?? 0)) === 'dip') $datesDip[] = [strtotime((string) $d['created_at']) ?: 0, (string) ($d['stage_label'] ?? '')];
     $avecDip = static function (array $d) use ($datesDip): bool {
         $t = strtotime((string) $d['created_at']) ?: 0;
-        foreach ($datesDip as $x) if (abs($t - $x) <= 600) return true;
+        foreach ($datesDip as [$x, $e]) if (abs($t - $x) <= 600 && $e === (string) ($d['stage_label'] ?? '')) return true;
         return false;
     };
     $partent = []; $restent = 0;
@@ -15664,6 +15669,10 @@ try {
     }
     if ($method === 'GET' && $path === '/cockpit/magasins') {
         out(nl_magasins(!empty($_GET['frais'])));
+    }
+    // DIP : points de vente du réseau (boutiques actives) et sous franchise.
+    if ($method === 'GET' && $path === '/reseau/boutiques') {
+        out(reseau_boutiques(!empty($_GET['frais'])));
     }
     if ($method === 'PUT' && $path === '/nl/reglages') {
         $b = body();

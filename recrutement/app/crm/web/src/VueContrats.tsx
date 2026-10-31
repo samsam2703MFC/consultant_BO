@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -66,6 +66,9 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   /** Assistant, étape Countdown et PIN : ouvrir le countdown, dire le résultat d'un envoi. */
   onCountdown?: (id: number) => void
   onFlash?: (ok: boolean, m: string) => void
+  /** Venu de la génération : la condition à fixer (clé, portée « reseau » | « opp:<id> »). */
+  cible?: { cle: string; portee: string; t: number } | null
+  onConditions?: (cle: string, portee: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -129,7 +132,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         {onglet === 'suivi' && <span style={{ fontSize: 13, color: MUT }}>{lignes.length}</span>}
       </div>
       {onglets}
-      {onglet === 'conditions' ? <ConditionsContrat /> : (<>
+      {onglet === 'conditions' ? <ConditionsContrat cible={cible} /> : (<>
         {dipIdx < 0 && <div style={{ fontSize: 13, color: '#A4520F', marginBottom: 10 }}>⚠ Aucune étape du parcours ne s'appelle « DIP » : seuls les documents générés et les envois DocuSign sont suivis.</div>}
         {sigIdx < 0 && <div style={{ fontSize: 13, color: '#A4520F', marginBottom: 10 }}>⚠ Aucune étape du parcours ne s'appelle « Signature » : la signature ne se lit pas.</div>}
         {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Les documents générés n'ont pas pu être lus ({erreur}).</div>}
@@ -193,7 +196,8 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onAvenant={(nom) => { const l = lignes.find((x) => x.c.name === nom); if (l) onGenerer(demandeAvenant(l)) }}
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
-          onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash} />
+          onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}
+          onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined} />
       )}
     </div>
   )

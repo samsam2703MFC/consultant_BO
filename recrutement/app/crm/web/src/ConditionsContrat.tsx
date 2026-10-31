@@ -45,12 +45,15 @@ export function defsConditions(modeles: DocTemplate[]): Map<string, { label: str
 
 export const nomLieu = (o: Opportunity) => [o.city, o.spot].filter((x) => (x ?? '').trim()).join(' — ') || `Emplacement ${o.id}`
 
-export default function ConditionsContrat() {
+export default function ConditionsContrat({ cible }: { cible?: { cle: string; portee: string; t: number } | null } = {}) {
   const [modeles, setModeles] = useState<DocTemplate[]>([])
   const [lieux, setLieux] = useState<Opportunity[]>([])
   const [termes, setTermes] = useState<DocTermes | null>(null)
   const [erreur, setErreur] = useState(false)
-  const [portee, setPortee] = useState('reseau')
+  const [portee, setPortee] = useState(cible?.portee || 'reseau')
+  // Venu de la génération (« à fixer », « ✎ ») : la condition visée, mise en évidence.
+  const [vise, setVise] = useState(cible?.cle ?? '')
+  useEffect(() => { if (cible) { setPortee(cible.portee || 'reseau'); setVise(cible.cle) } }, [cible?.t])   // eslint-disable-line react-hooks/exhaustive-deps
   const [saisie, setSaisie] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
@@ -62,6 +65,13 @@ export default function ConditionsContrat() {
   }, [])
 
   const defs = useMemo(() => defsConditions(modeles), [modeles])
+  // La condition visée vient à l'écran, son champ prêt à la saisie.
+  useEffect(() => {
+    if (!vise || !defs.size || !termes) return
+    const el = document.getElementById('cond-' + vise)
+    el?.scrollIntoView({ block: 'center' })
+    el?.querySelector('input')?.focus()
+  }, [vise, defs.size, termes, portee])
   const groupes = GROUPES.map((g) => ({ ...g, cles: g.cles.filter((k) => defs.has(k)) })).filter((g) => g.cles.length)
 
   const lieuId = portee.startsWith('opp:') ? portee.slice(4) : ''
@@ -122,7 +132,7 @@ export default function ConditionsContrat() {
               const herite = lieuId ? (reseau[k] || d.defaut) : d.defaut
               const adaptee = !!lieuId && !!v.trim()
               return (
-                <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)' }}>
+                <div key={k} id={'cond-' + k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 14px', borderTop: '1px solid rgba(60,60,67,.05)', background: k === vise ? '#FBF3F4' : undefined }}>
                   <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title={k}>{d.label}</span>
                   <span style={{ width: 420, flex: '0 0 auto' }}>
                     <input style={{ ...input, borderColor: adaptee ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} value={v}

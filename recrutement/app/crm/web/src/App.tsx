@@ -2378,6 +2378,8 @@ export default function App() {
   /** L'agence affichée (l'adresse la suit). */
   const [agenceSel, setAgenceSel] = useState<number | null>(null)
   const [contratsOnglet, setContratsOnglet] = useState<'suivi' | 'conditions'>(() => (routeSection('contrats') || 'suivi') as 'suivi' | 'conditions')
+  /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
+  const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
   const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || 'docs') as OngletRegistre)
   /** Documents de la marque expirés ou à renouveler (pastille du menu Légal). */
   const [legalRenouveler, setLegalRenouveler] = useState(0)
@@ -2813,6 +2815,19 @@ export default function App() {
   /** Ouvre l'écran Countdown sur un projet (vue Franchisés, assistant franchisé). */
   const allerCountdown = (id: number) => { setCdnSel(id); aller('countdown') }
   /** Une génération demandée par Contrats, Franchisés ou l'assistant : LA fenêtre Générer. */
+  /** Une condition du contrat manque ou se modifie (fenêtre Générer) : Légal → Contrats →
+   *  Conditions du contrat, sur cette clé et à la portée d'où vient sa valeur. */
+  const allerConditions = (cle: string, portee: string) => {
+    setGenDossier(null)
+    fermerParcours()
+    setContratsOnglet('conditions')
+    setConditionsCible({ cle, portee, t: Date.now() })
+    aller('contrats')
+  }
+  /** Téléphone ou sexe (de la civilité) tapés à la génération d'un document quand la
+   *  fiche ne les avait pas : ils y retournent (la sauvegarde suit). */
+  const completerFiche = (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) =>
+    set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, ...(patch.phone && !(x.phone ?? '').trim() ? { phone: patch.phone } : {}), ...(patch.gender && !x.gender ? { gender: patch.gender } : {}) } : x)) }))
   const demanderGeneration = (d: DemandeGeneration) => {
     const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
     const t = parCode(d.code)
@@ -3492,13 +3507,13 @@ export default function App() {
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
             <VueContrats candidates={s.candidates} stages={s.stages} phases={phases} onOuvrir={ouvrirParcours}
-              onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev}
-              onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} />
+              onglet={contratsOnglet} onOnglet={setContratsOnglet} templates={templates} rev={contratsRev} cible={conditionsCible}
+              onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions} />
           )}
           {/* ---- SUIVI CANDIDAT FRANCHISÉ : où en est chaque franchisé (grille ↔ countdown et tâches) ---- */}
           {s.view === 'franchises' && (
             <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev}
-              onOuvrir={ouvrirParcours} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash}
+              onOuvrir={ouvrirParcours} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
@@ -3853,7 +3868,7 @@ export default function App() {
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} />}
 
-          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} />}
+          {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} />}
 
           {s.view === 'rendezvous' && (
             <Appointments
@@ -4561,6 +4576,8 @@ export default function App() {
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
             etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), ok: !!o.marketFull } : null }}
             onClose={() => setGenDossier(null)}
+            onConditions={allerConditions}
+            onFiche={completerFiche}
             onDone={async (ids) => {
               const signer = genDossier.signer
               setGenDossier(null)

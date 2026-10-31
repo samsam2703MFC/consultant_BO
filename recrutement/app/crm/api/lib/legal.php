@@ -361,8 +361,13 @@ function legal_suivi(): array
         // DIP, contrat, contrat d'associé, convention de prêt, pacte d'actionnaires : date du
         // dernier généré ; avenants : leur nombre (un avenant régénéré garde son nom
         // « Avenant n° N — … » : compté une fois).
+        // L'annexe 7 générée AVEC le DIP (le projet de contrat du dossier : un DIP classé à la
+        // même étape dans les dix minutes) n'est pas le contrat : seule, elle l'est.
         $q = db()->query("SELECT d.prospect, t.code, MAX(d.created_at) le, COUNT(DISTINCT d.name) n FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id
-                           WHERE t.code IN ('dip', 'dip-annexe-7', 'contrat-associe', 'avenant-contrat', 'convention-pret', 'pacte-actionnaires') AND d.prospect IS NOT NULL AND d.prospect <> '' GROUP BY d.prospect, t.code");
+                           WHERE t.code IN ('dip', 'dip-annexe-7', 'contrat-associe', 'avenant-contrat', 'convention-pret', 'pacte-actionnaires') AND d.prospect IS NOT NULL AND d.prospect <> ''
+                             AND NOT (t.code = 'dip-annexe-7' AND EXISTS (SELECT 1 FROM crm_documents d2 JOIN crm_doc_templates t2 ON t2.id = d2.template_id
+                                       WHERE t2.code = 'dip' AND d2.prospect = d.prospect AND d2.stage_label <=> d.stage_label AND ABS(TIMESTAMPDIFF(SECOND, d2.created_at, d.created_at)) <= 600))
+                           GROUP BY d.prospect, t.code");
         $cle = ['dip' => 'dip', 'dip-annexe-7' => 'contrat', 'contrat-associe' => 'associe', 'avenant-contrat' => 'avenantLe', 'convention-pret' => 'pret', 'pacte-actionnaires' => 'pacte'];
         foreach ($q->fetchAll() as $r) {
             $p = (string) $r['prospect'];

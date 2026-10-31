@@ -16,7 +16,7 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; oppId?: number | null; portal?: PortalProfile | null }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; oppId?: number | null; portal?: PortalProfile | null }
 
 /** Sources de variables + clé suggérée pour l'insertion assistée. */
 const SOURCES: { value: string; label: string; key?: string }[] = [
@@ -97,9 +97,13 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 const btn = (): React.CSSProperties => ({ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
-export default function Documents({ candidates, stages, user, onReglages }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
+export default function Documents({ candidates, stages, user, onReglages, onConditions, onFiche }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
   /** Ouvre un onglet des Paramètres : l'IA (intégrations) ou les modèles (documents). */
-  onReglages?: (onglet: 'integrations' | 'documents') => void }) {
+  onReglages?: (onglet: 'integrations' | 'documents') => void
+  /** Une condition du contrat à fixer : Légal → Contrats → Conditions du contrat. */
+  onConditions?: (cle: string, portee: string) => void
+  /** Téléphone ou civilité tapés à la génération quand la fiche ne les avait pas. */
+  onFiche?: (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) => void }) {
   const [sub, setSub] = useState<'lexique' | 'modeles'>('lexique')
   const [types, setTypes] = useState<DocType[]>([])
   const [templates, setTemplates] = useState<DocTemplate[]>([])
@@ -235,7 +239,7 @@ export default function Documents({ candidates, stages, user, onReglages }: { ca
       {dossier && (
         <GenererDossier modele={dossier} tous={templates} candidats={candidates} etapes={stages.map((st) => st.name)}
           etape={dossier.stages?.[0]?.stageLabel} user={user} layout={withDocBreaks(settings.docLayout, settings.docBreakChapters, settings.docBreakSubchapters)}
-          onClose={() => setDossier(null)}
+          onClose={() => setDossier(null)} onConditions={onConditions} onFiche={onFiche}
           onDone={() => { setDossier(null); setSub('lexique'); loadDocs() }} />
       )}
       {generating && (

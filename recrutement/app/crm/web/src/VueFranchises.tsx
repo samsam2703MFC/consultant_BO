@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -61,6 +61,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   onFlash: (ok: boolean, m: string) => void
   lieuCle: (c: Candidate) => string
   lieuLabel: (c: Candidate) => string
+  onConditions?: (cle: string, portee: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -358,7 +359,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       {assistant !== null && (
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
-          onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash}
+          onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
           onAvenant={(nom) => {
             const docs = suivi?.docs[nom] ?? {}
             const c = candidates.find((x) => x.name === nom)

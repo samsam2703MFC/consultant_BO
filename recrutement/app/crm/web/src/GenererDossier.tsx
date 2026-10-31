@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, type BoutiquesReseau, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
-import { texteTerritoire } from './contoursCp'
+import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
+import { carteZoneHtml, MARQUE_CARTE } from './carteZone'
 import { autoValue, applyLayout, conditionsDe, effectiveVars, expandDocCharts, mergeDocStrict, nombreFr, sanitizeDocHtml, type DocVar } from './docmerge'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
+import { GROUPES } from './ConditionsContrat'
+import ZoneChalandise from './ZoneChalandise'
 
 /**
  * Générer un modèle ET ses annexes en un seul geste (le DIP et ses huit
@@ -26,6 +29,21 @@ const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid tra
 const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '11px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 type VarDossier = DocVar & { docs: string[] }
+
+/** Les conditions du contrat (client, 31 oct. 2026 : « elles doivent venir du référentiel ;
+ *  si manquant on clique et on est redirigé vers le référentiel, même chose pour l'éditer ») :
+ *  lues dans Légal → Contrats → Conditions du contrat, JAMAIS saisies ici. Le groupe
+ *  « Le lieu » (territoire = la zone de chalandise, point de vente, CA) reste propre au
+ *  dossier. */
+const CLES_DU_LIEU = new Set(['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'])
+export const CLES_CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles).filter((k) => !CLES_DU_LIEU.has(k)))
+/** Comptées par l'API (boutiques actives du Cockpit), la condition du réseau à défaut. */
+export const CLES_COCKPIT: Record<string, 'pointsVente' | 'franchises'> = { reseau_points_vente: 'pointsVente', reseau_franchises: 'franchises' }
+/** La deuxième personne du DIP (co-candidat) : ses champs n'existent que si elle est là. */
+const PERSONNE_2 = ['civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 'email_2', 'telephone_2']
+const CIVILITES = ['Madame', 'Monsieur']
+/** Civilité lue sur la fiche (sexe) — comme le téléphone et l'e-mail. */
+export const civiliteDe = (g?: string | null) => (g === 'femme' ? 'Madame' : g === 'homme' ? 'Monsieur' : '')
 
 /** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
 export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
@@ -69,7 +87,65 @@ export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
   tous.filter((x) => x.annexeDe === t.id && x.active !== false)
     .sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99) || a.name.localeCompare(b.name))
 
-export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone }: {
+/** Deux personnes présentent la candidature : le pied « Paraphe des parties » de chaque
+ *  document leur donne une case chacune (« Le Candidat » · « Le second Candidat »). */
+export const paraphe2 = (html: string, v: Record<string, string>): string =>
+  (v.deuxieme_personne ?? '').trim().toLowerCase() !== 'oui' ? html
+    : html.replace(/<div class="doc-paraphe"[^>]*>[\s\S]*?<\/table>\s*<\/div>/g, (bloc) => (bloc.includes('<th>Le Candidat</th>')
+      ? bloc.replace('<th>Le Candidat</th>', '<th>Le Candidat</th><th>Le second Candidat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
+      : bloc))
+
+/** La zone de chalandise de l'emplacement du candidat, éditée depuis la génération du DIP
+ *  (annexe 1 « Territoire concédé ») : le MÊME outil qu'« Éditer l'emplacement », la même
+ *  écriture (une zone par emplacement, un code postal dans une seule zone). */
+function ZoneDip({ opp, zones, zIndex, onClose, onSaved }: {
+  opp: Opportunity
+  zones: ZoneLieu[]
+  zIndex: number
+  onClose: () => void
+  onSaved: (cps: ZoneCp[], exclusif: boolean) => void
+}) {
+  const sienne = zones.find((z) => z.oppId === opp.id)
+  const [cps, setCps] = useState<ZoneCp[]>(sienne?.cps ?? [])
+  const [exclusif, setExclusif] = useState(sienne?.exclusif ?? true)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const nom = [opp.city, opp.spot].filter((x) => (x ?? '').trim()).join(' — ') || `Emplacement ${opp.id}`
+  const enregistrer = async () => {
+    setBusy(true); setMsg('')
+    const r = await ecrireZone(opp.id, cps, exclusif)
+    setBusy(false)
+    if (r.ok) { onSaved(cps, exclusif); return }
+    setMsg(r.conflits?.length ? `⚠ Déjà dans une autre zone : ${r.conflits.map((c) => `${c.cp} (${c.lieu})`).join(', ')}` : '⚠ Zone non enregistrée — réessayez.')
+  }
+  return (
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
+      <div onClick={() => { if (!busy) onClose() }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)' }} />
+      <div className="crm-modal-card" role="dialog" aria-modal="true" aria-label="Zone de chalandise"
+        style={{ position: 'relative', width: '100%', maxWidth: 'min(1180px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>Annexe 1 · Territoire concédé</div>
+            <div style={{ fontSize: '18px', fontWeight: 600, marginTop: 2 }}>Zone de chalandise — {nom}</div>
+          </div>
+          <button onClick={onClose} disabled={busy} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
+        </div>
+        <ZoneChalandise nom={(opp.city ?? '').trim()} centre={opp.lat != null && opp.lng != null ? [opp.lat, opp.lng] : null}
+          cps={cps} exclusif={exclusif} autres={zones.filter((z) => z.oppId !== opp.id)}
+          onChange={(c, e) => { setCps(c); setExclusif(e) }} />
+        {msg && <div style={{ fontSize: '12.5px', color: ACCENT, marginTop: 10 }}>{msg}</div>}
+        <div style={{ display: 'flex', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
+          <button onClick={() => void enregistrer()} disabled={busy} style={{ ...primary, flex: 1, opacity: busy ? .6 : 1 }}>
+            {busy ? 'Enregistrement…' : `Enregistrer la zone (${cps.length} code${cps.length > 1 ? 's' : ''} postal${cps.length > 1 ? 'aux' : ''}) et l’utiliser dans le DIP`}
+          </button>
+          <button onClick={onClose} disabled={busy} style={btn}>Annuler</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone, onConditions, onFiche }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
   tous: DocTemplate[]
@@ -93,6 +169,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   zIndex?: number
   onClose: () => void
   onDone: (ids: number[], prospect: string) => void
+  /** Une condition du contrat manque ou se modifie : ouvrir Légal → Contrats → Conditions
+   *  du contrat sur cette clé (portée « reseau » ou « opp:<id> »). */
+  onConditions?: (cle: string, portee: string) => void
+  /** Téléphone ou civilité tapés ici quand la fiche ne les avait pas : ils y retournent. */
+  onFiche?: (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) => void
 }) {
   const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
   const docs = useMemo(() => [modele, ...annexes, ...(avec ?? []).filter((t) => t.id !== modele.id)], [modele, annexes, avec])
@@ -128,8 +209,29 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Budget indicatif (annexe 11) : le CA à maturité = le CA de son emplacement (Emplacements → le lieu → CA,
   // celui de l'étude de faisabilité), quand le lieu n'a pas sa propre condition.
   const aBudget = docs.some((d) => d.body.includes('data-budget'))
+  const aTerritoire = docs.some((d) => /\{\{\s*territoire\s*\}\}/.test(d.body))
   const [opps, setOpps] = useState<Opportunity[] | null>(null)
-  useEffect(() => { if (aBudget) void lireOpportunites().then(setOpps) }, [aBudget])
+  useEffect(() => { if (aBudget || aTerritoire) void lireOpportunites().then(setOpps) }, [aBudget, aTerritoire])
+  // Points de vente du réseau (DIP) : les boutiques actives du Cockpit.
+  const aCockpit = docs.some((d) => /\{\{\s*reseau_(points_vente|franchises)\s*\}\}/.test(d.body))
+  const [boutiques, setBoutiques] = useState<BoutiquesReseau | null>(null)
+  useEffect(() => { if (aCockpit) void lireBoutiquesReseau().then(setBoutiques) }, [aCockpit])
+  const duCockpit: Record<string, string> = {}
+  if (boutiques?.ok) for (const [k, c] of Object.entries(CLES_COCKPIT)) { const n = boutiques[c]; if (n != null) duCockpit[k] = String(n) }
+  // Zone de chalandise de l'emplacement du candidat (annexe 1) : éditée d'ici.
+  const [zoneOuverte, setZoneOuverte] = useState(false)
+  const [zoneEditee, setZoneEditee] = useState(false)
+  const oppCand = cand?.oppId ? opps?.find((x) => x.id === cand.oppId) ?? null : null
+  // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
+  const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
+  const [contours, setContours] = useState<Contour[] | null>(null)
+  useEffect(() => { if (aCarte) void chargerContours().then(setContours).catch(() => setContours([])) }, [aCarte])
+  const carte = useMemo(() => {
+    const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
+    if (!z?.cps.length || !contours?.length) return ''
+    const lieu = oppCand ? (oppCand.city ?? '').trim() : (cand?.zone ?? '')
+    return carteZoneHtml({ cps: z.cps, exclusif: z.exclusif, lieu, centre: oppCand?.lat != null && oppCand?.lng != null ? [oppCand.lat, oppCand.lng] : null, contours, table: tableCp })
+  }, [cand?.oppId, cand?.zone, zones, contours, oppCand, tableCp])
   const deLaZoneBase: Record<string, string> = (() => {
     const z = cand?.oppId ? zones?.find((x) => x.oppId === cand.oppId) : undefined
     if (!z?.cps.length) return {} as Record<string, string>
@@ -145,7 +247,35 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const ini = prospect.trim().split(/\s+/).map((m) => m[0] ?? '').join('').normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3)
     return `DIP-${d.getFullYear()}-${p(d.getMonth() + 1)}${p(d.getDate())}${ini ? '-' + ini : ''}`
   })()
-  const source = (k: string): string => initiales?.[k] ? '' : retenues[k] ? 'ce candidat' : duLieu[k] ? 'lieu' : deLaZone[k] ? (k === 'ca_maturite' ? 'emplacement' : 'zone') : duReseau[k] ? 'réseau' : ''
+  // Générer le DIP lui-même prend les conditions d'AUJOURD'HUI ; le contrat, plus tard,
+  // reprend celles de SON DIP (valeurs retenues) — les documents ne se contredisent pas.
+  const estDip = modele.code === 'dip'
+  const deLaFiche = (k: string): string => (k === 'civilite' ? civiliteDe(cand?.gender) : '')
+  /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
+  const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
+    const k = v.key
+    const a = auto(v.source)
+    if (a !== null && a !== '') return { val: a, src: '' }
+    if (initiales?.[k]) return { val: initiales[k], src: '' }
+    if (deLaFiche(k)) return { val: deLaFiche(k), src: 'fiche' }
+    if (CLES_CONDITIONS.has(k)) {
+      if (!estDip && retenues[k] && !CLES_COCKPIT[k]) return { val: retenues[k], src: 'ce candidat' }
+      if (duCockpit[k]) return { val: duCockpit[k], src: 'Cockpit' }
+      if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
+      if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
+      return { val: v.defaultValue ?? '', src: v.defaultValue ? 'défaut' : '' }
+    }
+    // Le DIP (ou une zone tout juste retouchée d'ici) prend la zone d'AUJOURD'HUI.
+    if (k === 'territoire' && (estDip || zoneEditee) && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
+    if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
+    if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
+    if (deLaZone[k]) return { val: deLaZone[k], src: k === 'ca_maturite' ? 'emplacement' : 'zone' }
+    if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
+    if (prev) return { val: prev, src: '' }
+    if (k === 'dip_numero') return { val: numeroDip, src: '' }
+    return { val: v.defaultValue ?? '', src: '' }
+  }
+  const source = (k: string): string => { const v = vars.find((x) => x.key === k); return v ? propose(v).src : '' }
   // Variables de condition (<section data-si>) : un choix dans une liste.
   const choix = useMemo(() => {
     const out: Record<string, string[]> = {}
@@ -174,14 +304,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   useEffect(() => {
     setValues((prev) => {
       const next: Record<string, string> = {}
-      for (const v of vars) {
-        const a = auto(v.source)
-        next[v.key] = (a !== null && a !== '') ? a : (initiales?.[v.key] ?? retenues[v.key] ?? duLieu[v.key] ?? deLaZone[v.key] ?? duReseau[v.key] ?? prev[v.key] ?? (v.key === 'dip_numero' ? numeroDip : undefined) ?? v.defaultValue ?? '')
-      }
+      for (const v of vars) next[v.key] = propose(v, prev[v.key]).val
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps])
+  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, boutiques, zoneEditee])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -199,11 +326,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const t = e.target as HTMLElement | null
       e.stopImmediatePropagation(); e.preventDefault()
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
+      if (zoneOuverte) { setZoneOuverte(false); return }
       onClose()
     }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
-  }, [onClose])
+  }, [onClose, zoneOuverte])
 
   // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul (ou avec
   // le contrat d'associé), non.
@@ -211,10 +339,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const bud = useBudget(aBudget)
-  const contenu = (d: DocTemplate) => sanitizeDocHtml(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu))
+  const contenu = (d: DocTemplate) => sanitizeDocHtml(paraphe2(mergeDocStrict(expandDocCharts(d.body, valeursRendu), valeursRendu), valeursRendu)).replace(MARQUE_CARTE, () => carte)
   const html = useMemo(() => applyLayout(layout, contenu(docs[Math.min(onglet, docs.length - 1)])),   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud])
-  const manque = vars.filter((v) => v.required && !(values[v.key] ?? '').trim())
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte])
+  const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
+  const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
+  const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
+  const manqueCond = manque.filter((v) => CLES_CONDITIONS.has(v.key))
+  const manqueSaisie = manque.filter((v) => !CLES_CONDITIONS.has(v.key))
+  /** Ouvrir les Conditions du contrat sur cette clé, à la portée d'où vient sa valeur. */
+  const versConditions = (k: string) => onConditions?.(k, source(k) === 'lieu' && cand?.oppId ? `opp:${cand.oppId}` : 'reseau')
   // Délai légal (art. X.27 CDE) : le contrat se conclut 31 jours au moins après la remise du DIP.
   // Seulement pour un contrat (pas pour le DIP lui-même, ni un avenant : le contrat est déjà signé).
   const estContrat = docs.some((d) => d.code === 'dip-annexe-7' || d.code === 'contrat-associe') && !annexes.length
@@ -237,6 +371,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         ? { txt: '📎 étude jointe', ton: 'ok', titre: `Étude de marché complète de ${etude.lieu}` }
         : { txt: '⚠ pas d’étude', ton: 'ko', titre: `${etude.lieu} n’a pas d’étude complète : Emplacements → le lieu → Étude complète.` }
     }
+    if (d.body.includes('data-carte="zone"')) {
+      if (!cand) return { txt: '🗺 carte du lieu', ton: 'neutre' }
+      if (!cand.oppId) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement : la carte de son territoire ne peut pas être dessinée.' }
+      const n = zones?.find((x) => x.oppId === cand.oppId)?.cps.length ?? 0
+      if (!n) return { txt: '⚠ zone à tracer', ton: 'ko', titre: 'Son emplacement n’a pas de zone de chalandise : « 🗺 Zone de chalandise · codes postaux » sous « Territoire concédé ».' }
+      return carte ? { txt: `🗺 carte · ${n} codes`, ton: 'ok', titre: 'La carte de la zone et la liste de ses codes postaux' } : { txt: '🗺 carte…', ton: 'neutre' }
+    }
     if (d.body.includes('data-budget')) {
       if (bud === undefined) return { txt: 'référentiel…', ton: 'neutre' }
       if (!bud) return { txt: '⚠ référentiel', ton: 'ko', titre: 'Le compte de résultat du référentiel n’a pas pu être lu (Implantations → Référentiel).' }
@@ -258,8 +399,19 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (busy || bloque || !prospect.trim()) return
     setBusy(true)
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
-    const manuelles = Object.fromEntries(vars.filter((v) => v.source === 'manual' && !v.key.startsWith('avenant_')).map((v) => [v.key, values[v.key] ?? '']))
+    // Une variable lue sur la fiche (téléphone…) mais tapée ici parce que la fiche était vide
+    // est retenue aussi : le contrat la reprendra.
+    const manuelles = Object.fromEntries(vars.filter((v) => (v.source === 'manual' || !(auto(v.source) ?? '').trim()) && !v.key.startsWith('avenant_')).map((v) => [v.key, values[v.key] ?? '']))
     await retenirDocValeurs(prospect, manuelles)
+    // Ce que la fiche n'avait pas retourne sur la fiche : téléphone, sexe (de la civilité).
+    if (cand && onFiche) {
+      const patch: { phone?: string; gender?: 'homme' | 'femme' } = {}
+      const tel = (values.telephone ?? '').trim()
+      if (tel && !(cand.phone ?? '').trim()) patch.phone = tel
+      const civ = (values.civilite ?? '').trim().toLowerCase()
+      if (!cand.gender && (civ === 'madame' || civ === 'monsieur')) patch.gender = civ === 'madame' ? 'femme' : 'homme'
+      if (patch.phone || patch.gender) onFiche(cand.name, patch)
+    }
     const ids: number[] = []
     for (const d of docs) {
       const nom = d.code === 'avenant-contrat' ? `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `${d.name} — ${prospect}`
@@ -319,30 +471,78 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Aucune variable.</div>}
               {vars.map((v) => {
+                const k = v.key
+                if (PERSONNE_2.includes(k) && !deux) return null
                 const a = auto(v.source)
-                const vide = v.required && !(values[v.key] ?? '').trim()
+                const val = values[k] ?? ''
+                const req = requise(v)
+                const vide = req && !val.trim()
+                const p = propose(v)
+                const src = p.val === val ? p.src : ''
+                const cond = CLES_CONDITIONS.has(k)
+                const ORIG: Record<string, [string, string]> = {
+                  fiche: ['fiche', 'Lu sur la fiche du candidat'],
+                  'ce candidat': ['ce candidat', 'Valeur déjà retenue pour ce candidat (son DIP)'],
+                  lieu: ['📍 lieu', 'Condition adaptée pour son emplacement (Légal → Contrats → Conditions du contrat)'],
+                  zone: ['🗺 zone', 'Zone de chalandise de son emplacement'],
+                  emplacement: ['📍 emplacement', 'CA de son emplacement (Emplacements → le lieu → CA)'],
+                  'réseau': ['réseau', 'Condition du réseau (Légal → Contrats → Conditions du contrat)'],
+                  'défaut': ['défaut', 'Valeur par défaut du modèle : elle se fixe dans Légal → Contrats → Conditions du contrat'],
+                  Cockpit: ['Cockpit', `${boutiques?.pointsVente ?? 0} boutiques actives (Cockpit) : ${(boutiques?.boutiques ?? []).map((b) => b.nom + (b.franchise ? ' · franchise' : '')).join(', ')}${boutiques?.lu ? ' — lu le ' + dateCourte(boutiques.lu) : ''}`],
+                }
+                const o = src ? ORIG[src] : undefined
+                const zoneN = k === 'territoire' && cand?.oppId ? (zones?.find((x) => x.oppId === cand.oppId)?.cps.length ?? 0) : 0
+                const cockpitKo = !!CLES_COCKPIT[k] && aCockpit && boutiques != null && !duCockpit[k]
                 return (
-                  <div key={v.key}>
+                  <div key={k}>
                     <label style={{ ...label, display: 'flex', gap: 6, alignItems: 'baseline' }} title={'Utilisée dans : ' + v.docs.join(', ')}>
-                      <span style={{ flex: 1, minWidth: 0 }}>{v.label || v.key}{v.required && <span style={{ color: ACCENT }}> *</span>}</span>
-                      {a === null && source(v.key) && (values[v.key] ?? '') === (retenues[v.key] ?? duLieu[v.key] ?? deLaZone[v.key] ?? duReseau[v.key]) && (
-                        <span style={{ fontSize: '10px', color: ['lieu', 'zone', 'emplacement'].includes(source(v.key)) ? ACCENT : '#86868B', fontWeight: 600, flex: '0 0 auto' }}
-                          title={source(v.key) === 'ce candidat' ? 'Valeur déjà retenue pour ce candidat (son DIP)' : source(v.key) === 'lieu' ? 'Condition adaptée pour son emplacement' : source(v.key) === 'zone' ? 'Zone de chalandise de son emplacement (Emplacements → Éditer)' : source(v.key) === 'emplacement' ? 'CA de son emplacement (Emplacements → le lieu → CA)' : 'Condition du réseau (Légal → Conditions du contrat)'}>
-                          {source(v.key) === 'lieu' ? '📍 lieu' : source(v.key) === 'zone' ? '🗺 zone' : source(v.key) === 'emplacement' ? '📍 emplacement' : source(v.key)}
-                        </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>{v.label || k}{req && k !== 'deuxieme_personne' && <span style={{ color: ACCENT }}> *</span>}</span>
+                      {a === null && o && (
+                        <span style={{ fontSize: '10px', color: ['lieu', 'zone', 'emplacement'].includes(src) ? ACCENT : '#86868B', fontWeight: 600, flex: '0 0 auto' }} title={o[1]}>{o[0]}</span>
                       )}
                       {docs.length > 1 && <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
                     </label>
-                    {choix[v.key]
-                      ? <select style={{ ...input, appearance: 'auto' }} value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))}>
-                          {!choix[v.key].includes(values[v.key] ?? '') && <option value={values[v.key] ?? ''}>{values[v.key] || '— choisir —'}</option>}
-                          {choix[v.key].map((o) => <option key={o} value={o}>{o}</option>)}
-                        </select>
-                      : v.key.endsWith('_texte')
-                        ? <textarea rows={8} style={{ ...input, resize: 'vertical', lineHeight: 1.45, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
-                            value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />
-                        : <input style={{ ...input, background: a !== null ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
-                          value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} />}
+                    {k === 'deuxieme_personne'
+                      ? <button type="button" role="switch" aria-checked={deux} onClick={() => setValues((x) => ({ ...x, deuxieme_personne: deux ? 'non' : 'oui' }))}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, fontSize: '13px', color: '#1D1D1F', textAlign: 'left' }}>
+                          <span style={{ width: 46, height: 27, borderRadius: 14, background: deux ? ACCENT : '#E5E5EA', position: 'relative', flex: '0 0 auto', transition: 'background .15s' }}>
+                            <span style={{ position: 'absolute', top: 2, left: deux ? 21 : 2, width: 23, height: 23, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left .15s' }} />
+                          </span>
+                          {deux ? 'Oui — deux personnes' : 'Non — une seule personne'}
+                        </button>
+                      : cond
+                        ? <button type="button" onClick={() => versConditions(k)} disabled={!onConditions}
+                            title={!onConditions ? undefined : vide ? 'À fixer dans Légal → Contrats → Conditions du contrat' : 'Modifier dans Légal → Contrats → Conditions du contrat'}
+                            style={{ ...input, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', background: '#F8F8FA', cursor: onConditions ? 'pointer' : 'default', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.1)' }}>
+                            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', color: vide ? ACCENT : '#1D1D1F', fontWeight: vide ? 600 : 400 }}>{val || 'À fixer dans les Conditions du contrat →'}</span>
+                            {onConditions && !vide && <span aria-hidden style={{ flex: '0 0 auto', width: 18, textAlign: 'center', color: '#86868B' }}>✎</span>}
+                          </button>
+                        : (k === 'civilite' || k === 'civilite_2')
+                          ? <select style={{ ...input, appearance: 'auto', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))}>
+                              {!CIVILITES.includes(val) && <option value={val}>{val || '— choisir —'}</option>}
+                              {CIVILITES.map((c) => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                          : choix[k]
+                            ? <select style={{ ...input, appearance: 'auto' }} value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))}>
+                                {!choix[k].includes(val) && <option value={val}>{val || '— choisir —'}</option>}
+                                {choix[k].map((c) => <option key={c} value={c}>{c}</option>)}
+                              </select>
+                            : k.endsWith('_texte') || k === 'territoire'
+                              ? <textarea rows={k === 'territoire' ? 3 : 8} style={{ ...input, resize: 'vertical', lineHeight: 1.45, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                                  value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} />
+                              : <input style={{ ...input, background: a !== null && a !== '' ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                                  value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} />}
+                    {cockpitKo && <div style={{ fontSize: '11.5px', color: AMBRE, marginTop: 4 }}>⚠ {boutiques?.ok ? 'Le Cockpit ne dit pas quelles boutiques sont franchisées' : 'Cockpit injoignable'} : valeur des Conditions du contrat.</div>}
+                    {k === 'territoire' && (
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>
+                        <button type="button" onClick={() => setZoneOuverte(true)} disabled={!oppCand}
+                          style={{ ...btn, padding: '6px 12px', fontSize: '12px', opacity: oppCand ? 1 : .55, cursor: oppCand ? 'pointer' : 'default' }}>
+                          🗺 Zone de chalandise · codes postaux{zoneN ? ` (${zoneN})` : ''}
+                        </button>
+                        {cand && !cand.oppId && <span style={{ fontSize: '11.5px', color: AMBRE }}>⚠ Candidat sans emplacement : rattachez-le d’abord (fiche → Profil → Emplacement visé).</span>}
+                        {cand?.oppId && opps && !oppCand && <span style={{ fontSize: '11.5px', color: AMBRE }}>⚠ Emplacement introuvable.</span>}
+                      </div>
+                    )}
                   </div>
                 )
               })}
@@ -388,7 +588,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         {(manque.length > 0 || aFaire.length > 0 || delai) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
             {delai && <div style={{ color: ACCENT, fontWeight: 600 }}>⚠ {delai}</div>}
-            {manque.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manque.map((v) => v.label || v.key).join(' · ')}</div>}
+            {manqueSaisie.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manqueSaisie.map((v) => v.label || v.key).join(' · ')}</div>}
+            {manqueCond.length > 0 && (
+              <div style={{ color: ACCENT }}>À fixer dans les Conditions du contrat : {manqueCond.map((v, i) => (
+                <span key={v.key}>{i > 0 && ' · '}{onConditions
+                  ? <button type="button" onClick={() => versConditions(v.key)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{v.label || v.key}</button>
+                  : (v.label || v.key)}</span>
+              ))}</div>
+            )}
             {aFaire.length > 0 && <div style={{ color: AMBRE }}>⚠ {aFaire.map((a) => `Annexe ${a.annexeNo} : ${etat(a).txt.replace('⚠ ', '')}`).join(' · ')}</div>}
           </div>
         )}
@@ -400,6 +607,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           <button onClick={onClose} style={btn}>Annuler</button>
         </div>
       </div>
+      {zoneOuverte && oppCand && (
+        <ZoneDip opp={oppCand} zones={zones ?? []} zIndex={zIndex + 10} onClose={() => setZoneOuverte(false)}
+          onSaved={(cps, exclusif) => {
+            setZones((zs) => [...(zs ?? []).filter((z) => z.oppId !== oppCand.id), { oppId: oppCand.id, lieu: oppCand.city ?? '', exclusif, cps }])
+            setZoneEditee(true)
+            setZoneOuverte(false)
+          }} />
+      )}
     </div>
   )
 }
