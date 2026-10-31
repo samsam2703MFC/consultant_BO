@@ -374,6 +374,19 @@
   n'écrit que dans ces cas) — et `saveAppointmentNotify` envoie
   `notifyCandidate` en POST comme en PUT (le PUT répond aussi `notified`).
   Modifier une date dans l'agenda écrivait au candidat sans le dire.
+- **Confirmation par SMS** (client, oct. 2026 : « rajouter confirmation de
+  contact par SMS ») : sous la case de l'e-mail, « Confirmer aussi par SMS »
+  (« Prévenir aussi par SMS » pour une annulation), dans les mêmes cas
+  (création, horaire ou statut changé ; pas pour « Terminé »), cochée comme
+  l'e-mail. Texte FIXE dans la langue du candidat (`rdv.sms`, `rdv.sms.modif`,
+  `rdv.sms.annule` + `rdv.sms.tel` / `.visio` / `.lieu`, `langue.tsx` — relu,
+  jamais d'IA, tout en GSM-7 : 1 SMS), modifiable (zone de texte, compteur
+  `coutSms`, « ↺ Texte proposé »). Il part APRÈS l'enregistrement du
+  rendez-vous par `POST /sms` (fil de la fiche, copie de supervision, accusé de
+  réception), étiqueté « Rendez-vous ». Grisée avec sa raison : SMS non
+  connecté, aucun numéro, numéro fixe (`e164` / `smsMobile`, exportés de
+  `PremierMailGroupe.tsx`, la règle de `sms_mobile`). Props `telephone` /
+  `smsPret` (fiche et écran Rendez-vous).
 - Dans la liste de l'agenda, « Confirmé / Terminé » sont du suivi interne
   (`notifyCandidate: false`) ; « Annulé » ouvre le formulaire, case
   « Prévenir le candidat de l'annulation ». **Supprimer** ne prévient plus

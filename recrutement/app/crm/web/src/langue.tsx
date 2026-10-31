@@ -134,6 +134,14 @@ const D = {
   'rdv.annexe': { fr: 'Vous trouverez ci-joint le document utile à cet échange.\n\n', nl: 'In bijlage vindt u het document voor dit gesprek.\n\n', en: 'Please find attached the document for this meeting.\n\n' },
   'rdv.visio': { fr: 'en visioconférence', nl: 'via videogesprek', en: 'by video call' },
   'rdv.apreciser': { fr: 'à préciser', nl: 'nog te bepalen', en: 'to be confirmed' },
+  // SMS de rendez-vous (formulaire de rendez-vous, case « par SMS ») — tout en GSM-7 (1 SMS).
+  'rdv.sms': { fr: "Bonjour {prenom}, votre rendez-vous avec L'Atelier By est confirmé : {quand}{ou}. Au plaisir de vous voir !", nl: "Beste {prenom}, uw afspraak met L'Atelier By is bevestigd: {quand}{ou}. Tot dan!", en: "Hello {prenom}, your appointment with L'Atelier By is confirmed: {quand}{ou}. See you soon!" },
+  'rdv.sms.modif': { fr: "Bonjour {prenom}, votre rendez-vous avec L'Atelier By est déplacé : {quand}{ou}. Au plaisir de vous voir !", nl: "Beste {prenom}, uw afspraak met L'Atelier By is verplaatst: {quand}{ou}. Tot dan!", en: "Hello {prenom}, your appointment with L'Atelier By has been moved: {quand}{ou}. See you soon!" },
+  'rdv.sms.annule': { fr: "Bonjour {prenom}, votre rendez-vous avec L'Atelier By du {quand} est annulé. Nous revenons vers vous très vite.", nl: "Beste {prenom}, uw afspraak met L'Atelier By van {quand} is geannuleerd. We nemen snel contact met u op.", en: "Hello {prenom}, your appointment with L'Atelier By on {quand} is cancelled. We will get back to you soon." },
+  'rdv.sms.a': { fr: ' à ', nl: ' om ', en: ' at ' },
+  'rdv.sms.tel': { fr: ', nous vous appellerons', nl: ', wij bellen u', en: ', we will call you' },
+  'rdv.sms.visio': { fr: ', en visio : {lien}', nl: ', via video: {lien}', en: ', by video: {lien}' },
+  'rdv.sms.lieu': { fr: ', {lieu}', nl: ', {lieu}', en: ', {lieu}' },
   'sign.objet': { fr: 'À signer : {doc}', nl: 'Te ondertekenen: {doc}', en: 'To sign: {doc}' },
   'pj.preparation': { fr: 'Préparation — ', nl: 'Voorbereiding — ', en: 'Preparation — ' },
 } as const

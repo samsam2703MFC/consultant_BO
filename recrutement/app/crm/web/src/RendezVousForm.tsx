@@ -9,14 +9,24 @@
  * l'agenda ne connaissait ni l'étape ni la langue. Une seule fenêtre
  * désormais, et une seule règle : dès qu'un e-mail peut partir au candidat,
  * une case le dit, et c'est elle qui décide.
+ *
+ * Confirmation par SMS (client, oct. 2026 : « rajouter confirmation de contact
+ * par SMS ») : une seconde case, sous celle de l'e-mail, dans les mêmes cas
+ * (création, horaire ou statut changé). Texte FIXE dans la langue du candidat
+ * (`rdv.sms*`, langue.tsx — relu, jamais d'IA, tout en GSM-7 : 1 SMS), modifiable
+ * avant l'envoi ; il part par POST /sms (fil de la fiche, copie de supervision,
+ * accusé de réception), étiqueté « Rendez-vous ». Grisée, avec sa raison, sans
+ * SMS connecté, sans numéro ou sur un fixe (`smsMobile`, la règle du serveur).
  */
 import { useEffect, useState } from 'react'
 import FrDateTimeInput from './FrDateTimeInput'
 import {
-  APPT_TYPES, listDocuments, locationText, saveAppointmentNotify,
+  APPT_TYPES, listDocuments, locationText, saveAppointmentNotify, sendSms, telLisible,
   type AppLocation, type Appointment, type ApptStatus, type ApptType, type DocItem,
 } from './api'
-import { nomLangue, type Lang } from './langue'
+import { fixe, localeOf, nomLangue, type Lang } from './langue'
+import { coutSms } from './EcrireGroupe'
+import { e164, smsMobile } from './PremierMailGroupe'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
@@ -44,10 +54,14 @@ export type RendezVousCible =
   | { kind: 'modifier'; appt: Appointment; statut?: ApptStatus }
 type Nouveau = Extract<RendezVousCible, { kind: 'nouveau' }>
 
-export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDefaut = true, avertissement, onClose, onDone }: {
+export function RendezVousForm({ cible, email, telephone, smsPret = false, lang = 'fr', lieux, prevenirParDefaut = true, avertissement, onClose, onDone }: {
   cible: RendezVousCible
   /** E-mail du candidat : sans lui, rien ne peut lui partir. */
   email?: string | null
+  /** Téléphone de la fiche : la confirmation par SMS y part (un mobile seulement). */
+  telephone?: string | null
+  /** SMS connecté (Paramètres → Intégrations → SMS). */
+  smsPret?: boolean
   /** Langue du candidat : la confirmation part dans sa langue (serveur). */
   lang?: Lang
   lieux: AppLocation[]
@@ -84,6 +98,13 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
   const [hoteTel, setHoteTel] = useState(a?.hostPhone ?? '')
   const [notes, setNotes] = useState(a?.notes ?? '')
   const [prevenir, setPrevenir] = useState(!!email && prevenirParDefaut)
+  // SMS : un mobile, et le SMS connecté. Cochée comme l'e-mail.
+  const numero = e164(telephone ?? '')
+  const smsRaison = !smsPret ? 'SMS non connecté — Paramètres → Intégrations → SMS' : !numero ? 'Aucun numéro de téléphone sur sa fiche' : !smsMobile(numero) ? `${telLisible(numero)} est un fixe : un SMS n’y arrive pas` : ''
+  const smsPossible = !!candidat && !smsRaison
+  const [parSms, setParSms] = useState(smsPossible && prevenirParDefaut)
+  const [smsTexte, setSmsTexte] = useState('')
+  const [smsEdite, setSmsEdite] = useState(false)
   const [docs, setDocs] = useState<DocItem[]>([])
   const [joints, setJoints] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
@@ -102,6 +123,21 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
   const changeVisible = nouveau || debut !== versSaisie(a!.startsAt) || statut !== a!.status
   const mailPossible = !!candidat && !!email
   const joli = (() => { try { return new Date(debut).toLocaleString('fr-BE', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return debut } })()
+  // Le SMS proposé, dans sa langue : confirmé / déplacé / annulé, la date, et où.
+  const heureChangee = !nouveau && debut !== versSaisie(a!.startsAt)
+  const smsVisible = statut !== 'termine'
+  const smsAuto = (() => {
+    const d = new Date(debut)
+    const quand = isNaN(d.getTime()) ? debut
+      : d.toLocaleDateString(localeOf(lang), { weekday: 'long', day: '2-digit', month: '2-digit' }) + fixe('rdv.sms.a', lang) + d.toLocaleTimeString(localeOf(lang), { hour: '2-digit', minute: '2-digit' })
+    const ou = type === 'telephone' ? fixe('rdv.sms.tel', lang)
+      : type === 'visio' ? (visio.trim() ? fixe('rdv.sms.visio', lang, { lien: visio.trim() }) : '')
+        : lieu.trim() ? fixe('rdv.sms.lieu', lang, { lieu: lieu.trim() }) : ''
+    const cle = statut === 'annule' && !nouveau ? 'rdv.sms.annule' : heureChangee ? 'rdv.sms.modif' : 'rdv.sms'
+    return fixe(cle, lang, { prenom: candidat.split(/\s+/)[0] ?? '', quand, ou })
+  })()
+  useEffect(() => { if (!smsEdite) setSmsTexte(smsAuto) }, [smsAuto, smsEdite])
+  const cout = coutSms(smsTexte)
 
   const valider = async () => {
     if (!titre.trim()) { setErr('Le titre est requis.'); return }
@@ -125,6 +161,13 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
     if (notified === true) bits.push(joints.length ? `${candidat} prévenu(e) avec ${joints.length} annexe${joints.length > 1 ? 's' : ''}` : `${candidat} prévenu(e)`)
     else if (demande) bits.push(`l'e-mail à ${candidat} n'est pas parti`)
     if (hoteMail.trim()) bits.push(`${hote.trim() || "la personne d'accueil"} a été prévenu(e)`)
+    // Le SMS ne part qu'une fois le rendez-vous enregistré.
+    if (changeVisible && smsVisible && smsPossible && parSms && smsTexte.trim()) {
+      setBusy(true)
+      const r = await sendSms(candidat, smsTexte.trim(), 'sms', ['Rendez-vous'])
+      setBusy(false)
+      bits.push(r.ok ? `SMS envoyé au ${telLisible(r.to || numero)}` : `le SMS n'est pas parti (${r.error || 'refusé'})`)
+    }
     onDone(bits.join(' — ') + '.', { id, debut, candidat })
   }
 
@@ -224,6 +267,39 @@ export function RendezVousForm({ cible, email, lang = 'fr', lieux, prevenirParDe
                   </span>
                 </span>
               </label>
+              {smsVisible && (
+                <div style={{ marginTop: 12 }}>
+                  <label title={smsPossible ? 'Un SMS court dans sa langue, en plus de l’e-mail' : smsRaison}
+                    style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: smsPossible ? 'pointer' : 'default', opacity: smsPossible ? 1 : 0.55 }}>
+                    <input type="checkbox" checked={parSms && smsPossible} disabled={!smsPossible}
+                      onChange={(e) => setParSms(e.target.checked)}
+                      style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
+                    <span style={{ fontSize: '13px', fontWeight: 600 }}>
+                      {statut === 'annule' && !nouveau ? 'Prévenir aussi par SMS' : 'Confirmer aussi par SMS'}
+                      <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
+                        {smsPossible
+                          ? <>Au <b>{telLisible(numero)}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b></> : null}</>
+                          : <>{smsRaison}.</>}
+                      </span>
+                    </span>
+                  </label>
+                  {parSms && smsPossible && (
+                    <div style={{ marginTop: 8, marginLeft: 25 }}>
+                      <textarea className="crm-in" rows={3} value={smsTexte} aria-label="Texte du SMS"
+                        onChange={(e) => { setSmsTexte(e.target.value); setSmsEdite(true) }}
+                        style={{ ...fld, padding: '9px 11px', fontSize: '13px', lineHeight: 1.45, resize: 'vertical' }} />
+                      <div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: '11.5px', marginTop: 4 }}>
+                        <span style={{ color: cout.parts > 1 ? '#A4520F' : '#86868B', fontWeight: cout.parts > 1 ? 600 : 400 }}
+                          title={cout.unicode ? 'Un caractère spécial fait passer la limite à 70 caractères par SMS' : undefined}>
+                          {cout.parts > 1 ? '⚠ ' : ''}{cout.parts} SMS · {[...smsTexte].length} car.
+                        </span>
+                        {smsEdite && <button type="button" onClick={() => setSmsEdite(false)}
+                          style={{ border: 'none', background: 'none', color: ACCENT, fontSize: '11.5px', cursor: 'pointer', padding: 0, fontFamily: FONT }}>↺ Texte proposé</button>}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {prevenir && mailPossible && statut !== 'annule' && (
                 <div style={{ marginTop: 12 }}>
                   <label style={lbl}>Annexes à joindre <span style={{ color: '#AEAEB2', fontWeight: 400 }}>({joints.length} sur 10 au plus)</span></label>

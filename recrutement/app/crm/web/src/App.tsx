@@ -3841,7 +3841,7 @@ export default function App() {
           {s.view === 'rendezvous' && (
             <Appointments
               onReglages={() => allerReglages('integrations')}
-              candidates={s.candidates} stages={s.stages}
+              candidates={s.candidates} stages={s.stages} smsPret={!!settings?.smsConfigured}
               onFlash={showFlash}
             />
           )}
@@ -5237,7 +5237,7 @@ export default function App() {
         const c = s.candidates.find((x) => x.name === f.candidat)
         return (
           <RendezVousForm
-            cible={f.cible} email={c?.email || null} lang={langOf(c?.lang)}
+            cible={f.cible} email={c?.email || null} telephone={c?.phone || null} smsPret={!!settings?.smsConfigured} lang={langOf(c?.lang)}
             lieux={settings?.apptLocations ?? []} prevenirParDefaut={f.prevenir ?? true} avertissement={f.avertissement}
             onClose={() => setRdvForm(null)}
             onDone={(msg, r) => {

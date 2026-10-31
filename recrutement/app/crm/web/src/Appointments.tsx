@@ -11,7 +11,7 @@ import { langOf } from './langue'
 const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
-export type ProspectLite = { name: string; zone: string; stageIdx?: number; email?: string | null; lang?: string | null }
+export type ProspectLite = { name: string; zone: string; stageIdx?: number; email?: string | null; phone?: string | null; lang?: string | null }
 
 const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] = [
   { value: 'prevu', label: 'Prévu', bg: '#F2F2F7', fg: '#5A5A5F' },
@@ -42,8 +42,10 @@ export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
 
-export default function Appointments({ candidates, onReglages, onFlash }: {
+export default function Appointments({ candidates, onReglages, onFlash, smsPret }: {
   candidates: ProspectLite[]; stages: Stage[]
+  /** SMS connecté : la confirmation d'un rendez-vous peut aussi partir par SMS. */
+  smsPret?: boolean
   /** Paramètres → Intégrations (Google Agenda) — un seul endroit pour ce réglage. */
   onReglages?: () => void
   onFlash?: (ok: boolean, msg: string) => void
@@ -248,7 +250,7 @@ export default function Appointments({ candidates, onReglages, onFlash }: {
         return (
           <RendezVousForm
             cible={{ kind: 'modifier', appt: edition.appt, statut: edition.statut }}
-            email={c?.email || null} lang={langOf(c?.lang)} lieux={locations}
+            email={c?.email || null} telephone={c?.phone || null} smsPret={smsPret} lang={langOf(c?.lang)} lieux={locations}
             onClose={() => setEdition(null)}
             onDone={async (msg) => { setEdition(null); onFlash?.(true, msg); await reload() }}
           />

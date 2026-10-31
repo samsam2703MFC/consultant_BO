@@ -60,7 +60,7 @@ const ko = (n: number) => n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1).replac
 const cle = (c: Candidate) => (c.email ?? '').trim().toLowerCase()
 
 /** Le numéro d'une fiche en E.164 — même lecture que sms_e164 (lib/sms.php). */
-function e164(raw: string): string {
+export function e164(raw: string): string {
   let t = raw.trim().replace(/[^\d+]/g, '')
   if (!t) return ''
   if (t.startsWith('+')) return t.length >= 9 ? t : ''
@@ -69,7 +69,7 @@ function e164(raw: string): string {
   return t.length < 8 ? '' : '+32' + t
 }
 /** Un SMS peut-il y arriver ? Même règle que sms_mobile (lib/sms.php) : BE, FR, NL, LU = mobiles seulement. */
-function smsMobile(n: string): boolean {
+export function smsMobile(n: string): boolean {
   if (n.startsWith('+32')) return /^\+324\d{8}$/.test(n)
   if (n.startsWith('+33')) return /^\+33[67]\d{8}$/.test(n)
   if (n.startsWith('+31')) return /^\+316\d{8}$/.test(n)
