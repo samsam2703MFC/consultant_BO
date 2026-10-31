@@ -3248,6 +3248,16 @@
   rien de ce qui n'est rattaché qu'au nom : c'est dit dans la liste manuelle.
 - Journal d'audit **pseudonymisé** (« candidat effacé », détail vidé) + une
   ligne `candidate_erased` sans donnée personnelle.
+- **Depuis GitHub, sans écran** (client, 31 oct. 2026 : « effacer tous les tests
+  avec <son adresse> ») : workflow **« Effacer un candidat (test) »**
+  (`effacer-candidat.yml`, Run workflow : adresse, mode `simulation` / `effacer`)
+  → `tools/effacer-candidat.php` par SSH/stdin : les fiches de l'adresse, les
+  homonymes qui ne la portent pas (ce qui n'est rattaché qu'au nom reste alors),
+  puis **`candidat_effacement()` lui-même** — la MÊME règle que le bouton de la
+  fiche (pierre tombale `crm_erased` comprise : un import Meta silencieux ne la
+  recrée pas ; une demande directe de la page franchise, si). Le script charge
+  `index.php` en bibliothèque : garde `PHP_SAPI === 'cli' && CRM_CLI_LIB=1`
+  juste avant le routeur (`return`). `simulation` n'écrit rien.
 
 ## Remettre le dossier au DIP (31 oct. 2026)
 

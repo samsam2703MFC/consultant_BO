@@ -11816,6 +11816,11 @@ function imap_fetch(): array
     return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
 }
 
+// Outils en ligne de commande (tools/*.php envoyés par un workflow, ex. « Effacer un
+// candidat de test ») : ils chargent les fonctions de l'API sans la router —
+// seulement en CLI et avec CRM_CLI_LIB=1, jamais sous le serveur web.
+if (PHP_SAPI === 'cli' && getenv('CRM_CLI_LIB') === '1') return;
+
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = preg_replace('#^.*/api#', '', $path);
 $path = '/' . trim($path, '/');
