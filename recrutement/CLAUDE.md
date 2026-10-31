@@ -623,11 +623,16 @@
 - **Étude de faisabilité = le Scouting du BO consultant, RECOPIÉ** (vue
   `scouting`, `VueScouting.tsx`, chargé à la demande) : le code du BO tel quel —
   écran `web/src/scouting/scouting.js` + `scouting-tpl.js` + `scouting-bo.css`
-  (une instance par session, la carte gardée d'un affichage à l'autre),
+  + `scouting-plan-i18n.js` (une instance par session, la carte gardée d'un
+  affichage à l'autre),
   serveur `api/lib/scouting/{osm,google_api,dossier,pdf,routes}.php` (routes
   `/scouting/*` du BO, sous l'API du CRM). **Le BO a retiré l'écran le
-  31/10/2026** (après vérification que la copie était complète) : ces fichiers
-  sont désormais la SEULE version, on les modifie ici. L'ancien script de
+  31/10/2026** : ces fichiers sont désormais la SEULE version, on les modifie
+  ici. La copie suit la version EN PRODUCTION du BO (sa branche livrée,
+  `claude/deploiement-application-serveur-lmz1bm`), pas sa branche `main`, qui
+  était en retard : dossier d'implantation et plan d'expansion en français OU
+  en néerlandais (sélecteur FR | NL `.sc-seg`, `scouting-plan-i18n.js`,
+  `scoutingPlanLib` dans `dossier.php`, pied de PDF `genereLib`). L'ancien script de
   recopie (`tools/scouting-recopie.py`) est retiré — il relisait des sources du
   BO qui n'existent plus, et le relancer contre un BO ancien écraserait le
   CRM. Adaptations faites à la copie : API du CRM, Leaflet du CRM sur
