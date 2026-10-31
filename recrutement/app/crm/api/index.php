@@ -8133,6 +8133,7 @@ function ensure_crm_marketing_schema(): void
     crm_questionnaire_franchise_2026_10();
     crm_questionnaire_photo_2026_10();
     crm_etape1_formulaire_2026_10();
+    crm_etape1_espace_2026_10();
     crm_meta_connexion_2026_10();
     crm_sms_nl_2026_10();
     crm_sms_premier_2026_10();
@@ -9548,6 +9549,74 @@ function crm_etape1_formulaire_2026_10(): void
         setting_put('etape1_formulaire_2026_10', '1');
         audit_log('stage1_email_form_2026_10', 'settings', 'Dossier reçu', ['acces_portail' => $acces !== '']);
     } catch (Throwable $e) { error_log('etape1_formulaire_2026_10: ' . $e->getMessage()); }
+}
+
+/**
+ * L'espace candidat n'existe plus (client, oct. 2026 : « oui, nettoie le modèle
+ * de l'étape 1 ») : les lignes du modèle de l'étape 1 qui citent
+ * {acces_portail} {portail} {login} {mdp} {lien_direct} sont RETIRÉES en base
+ * (corps de l'e-mail et de la relance ; dans un objet, la seule variable). Elles
+ * ne partaient déjà plus (retirées à la composition) ; le modèle relu dans les
+ * Paramètres ne les montre plus. Les traductions NL / EN suivent : la même
+ * coupe est faite dans la traduction existante, rangée sous le nouveau texte
+ * français avec la même origine (une traduction relue reste relue) — sinon le
+ * candidat néerlandophone ne recevait plus rien (pas de français en silence,
+ * crédit d'IA épuisé). Ancien texte gardé dans `etape1_avant_espace_2026_10`,
+ * bilan dans `etape1_espace_2026_10_bilan`, `state_rev` avancé (un onglet
+ * ouvert recharge au lieu de réécrire l'ancien texte). Reprise UNIQUE (drapeau
+ * `etape1_espace_2026_10`).
+ */
+function crm_sans_espace_lignes(string $s): string
+{
+    $s = (string) preg_replace('/^[^\n]*\{(acces_portail|portail|login|mdp|lien_direct)\}[^\n]*(\r?\n|$)/m', '', $s);
+    $s = (string) preg_replace("/(\r?\n[ \t]*){3,}/", "\n\n", $s);
+    return trim($s);
+}
+function crm_sans_espace_mots(string $s): string
+{
+    return trim((string) preg_replace('/\s*\{(acces_portail|portail|login|mdp|lien_direct)\}/', '', $s));
+}
+function crm_etape1_espace_2026_10(): void
+{
+    try {
+        if (setting('etape1_espace_2026_10') === '1') return;
+        $pdo = db();
+        $r = $pdo->query('SELECT id, email_subject, email_body, remind_subject, remind_body, sms_body FROM crm_stages ORDER BY position LIMIT 1')->fetch();
+        if (!$r) { setting_put('etape1_espace_2026_10', '1'); return; }
+        $re = '/\{(acces_portail|portail|login|mdp|lien_direct)\}/';
+        $bilan = ['champs' => [], 'traductions' => 0, 'traductions_perdues' => [], 'sms_a_revoir' => (bool) preg_match($re, (string) ($r['sms_body'] ?? ''))];
+        $avant = []; $sets = []; $vals = [];
+        foreach (['email_body' => 'lignes', 'remind_body' => 'lignes', 'email_subject' => 'mots', 'remind_subject' => 'mots'] as $col => $mode) {
+            $old = (string) ($r[$col] ?? '');
+            if (!preg_match($re, $old)) continue;
+            $new = $mode === 'lignes' ? crm_sans_espace_lignes($old) : crm_sans_espace_mots($old);
+            $avant[$col] = $old;
+            $sets[] = "$col = ?"; $vals[] = $new;
+            $bilan['champs'][] = $col;
+            // La traduction suit : même coupe, rangée sous le nouveau français (la clé du cache).
+            foreach (['nl', 'en'] as $lang) {
+                if ($new === '' || tr_lookup($pdo, $new, $lang)) continue;
+                $t = tr_lookup($pdo, trim($old), $lang) ?? tr_lookup($pdo, $old, $lang);
+                if (!$t) continue;
+                $nt = $mode === 'lignes' ? crm_sans_espace_lignes((string) $t['txt']) : crm_sans_espace_mots((string) $t['txt']);
+                if ($nt !== '' && tr_invariants($nt) === tr_invariants($new)) {
+                    tr_store($pdo, $new, $lang, $nt, (string) ($t['origin'] ?? 'ia'), (string) ($t['updated_by'] ?? '') ?: 'nettoyage espace candidat (oct. 2026)');
+                    $bilan['traductions']++;
+                } else {
+                    $bilan['traductions_perdues'][] = "$col/$lang";
+                }
+            }
+        }
+        if ($sets) {
+            if (setting('etape1_avant_espace_2026_10') === null) setting_put('etape1_avant_espace_2026_10', json_encode($avant, JSON_UNESCAPED_UNICODE));
+            $vals[] = (int) $r['id'];
+            $pdo->prepare('UPDATE crm_stages SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($vals);
+            crm_bump_state_rev();
+            audit_log('stage1_sans_espace_2026_10', 'settings', 'Dossier reçu', $bilan);
+        }
+        setting_put('etape1_espace_2026_10_bilan', json_encode(['le' => date('Y-m-d H:i:s')] + $bilan, JSON_UNESCAPED_UNICODE));
+        setting_put('etape1_espace_2026_10', '1');
+    } catch (Throwable $e) { error_log('etape1_espace_2026_10: ' . $e->getMessage()); }
 }
 
 /**

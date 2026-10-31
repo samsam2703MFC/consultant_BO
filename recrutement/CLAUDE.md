@@ -3174,6 +3174,18 @@
   des Fichiers, le bouton « Se connecter » de la page franchise et sa fenêtre
   « Votre espace candidat est créé » (`POST /lead` ne rend plus `account` ni
   `portalUrl`).
+- **Modèle de l'étape 1 nettoyé en base** (client : « oui, nettoie le modèle de
+  l'étape 1 ») : `crm_etape1_espace_2026_10()` (drapeau `etape1_espace_2026_10`,
+  appelée par `ensure_crm_marketing_schema`) retire UNE fois les lignes qui
+  citent ces variables du corps de l'e-mail et de la relance (dans un objet, la
+  seule variable — `crm_sans_espace_lignes` / `_mots`) ; les traductions NL / EN
+  existantes subissent la MÊME coupe et sont rangées sous le nouveau français
+  avec leur origine (une traduction relue reste relue ; refusée si ses
+  variables ne correspondent plus — dit dans le bilan) ; ancien texte dans
+  `etape1_avant_espace_2026_10`, bilan dans `etape1_espace_2026_10_bilan`
+  (`sms_a_revoir` si le SMS en cite une : il n'est pas touché), `state_rev`
+  avancé. Les autres étapes ne sont pas réécrites (la composition retire déjà
+  ces lignes).
 - **RESTE** (le questionnaire en dépend) : la page publique `#q=` est servie par
   l'application de l'espace candidat (`app/web` `PublicForm`, `app/api`
   `/public/form`) à l'adresse `crm_portal_url()` / `portal_url()` ; les créneaux
