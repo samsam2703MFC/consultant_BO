@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, mergeDocStrict, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts } from './docmerge'
 import LoginGate from './LoginGate'
@@ -1853,6 +1853,9 @@ export default function App() {
     const name = `${tpl.name} — ${c.name}`
     const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(tpl.body, values), values))) })
     if (id == null) { setGenBusy(false); showFlash(false, 'Échec de la génération du document.'); return }
+    // Le PDF plat du document, rendu et vérifié tout de suite : c'est lui qui part, jamais le HTML.
+    const pdf = await preparerPdf(id)
+    if (!pdf.ok) { setGenBusy(false); showFlash(false, `« ${tpl.name} » généré, mais son PDF n’a pas pu être produit : ${pdf.err ?? 'échec'}. Il ne partira pas tant que ce n’est pas réglé.`); return }
     if (sign) {
       if (!c.email) { setGenBusy(false); showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
       const r = await sendToDocuSign({ documentId: id, signerEmail: c.email, signerName: c.name, prospect: c.name, subject: fixe('sign.objet', c.lang, { doc: name }) })
@@ -1880,7 +1883,9 @@ export default function App() {
       const allVars = effectiveVars(t.body, t.variables)
       const values = resolveDocValues(allVars, { name: c.name, zone: c.zone, email: c.email, phone: c.phone, portal: c.portal }, stageName, user?.name ?? '')
       if (missingRequired(allVars, values).length) continue
-      await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(t.body, values), values))) })
+      const id = await saveDocument({ templateId: t.id, typeId: t.typeId, name: `${t.name} — ${c.name}`, prospect: c.name, stageLabel: stageName, status: 'genere', body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(mergeDocStrict(expandDocCharts(t.body, values), values))) })
+      // Son PDF tout de suite : l'e-mail d'étape le joint (un échec y est dit et bloque l'envoi).
+      if (id != null) await preparerPdf(id)
     }
   }
   const advanceStage = async () => {
@@ -5009,7 +5014,9 @@ export default function App() {
                             {/* Lire la pièce AVANT qu'elle parte (client, oct. 2026). */}
                             {f.key ? <VoirPiece on={ongletPv === 'pj:' + f.key} onClick={() => setPvOnglet('pj:' + f.key)} /> : <span style={{ width: 82, flex: '0 0 auto' }} />}
                             <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
-                            <span style={{ fontSize: '11px', color: '#86868B' }}>{ko(f.size)}</span>
+                            {f.erreur
+                              ? <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#9B2C2C' }} title="Le document ne part jamais en HTML : régénérez-le, ou décochez-le pour envoyer le reste">⚠ PDF impossible : {f.erreur}</span>
+                              : <span style={{ fontSize: '11px', color: '#86868B' }}>{ko(f.size)}</span>}
                             <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5A5A5F', background: '#F2F2F7', borderRadius: 6, padding: '2px 8px' }}>{source(f.origine)}</span>
                             {/* Annexe réservée à une langue : celle du candidat, ou
                                 la française faute de version dans la sienne — dit,

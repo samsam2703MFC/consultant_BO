@@ -1807,7 +1807,9 @@ export type MailAttachment = { name: string; size: number; origine: 'candidat' |
   /** Identité stable de la pièce (`doc:<id>`, `sf:<id>`, `tf:<id>`) : c'est elle qu'on renvoie dans `attachKeys` pour la garder. */
   key: string
   /** Langue réservée de l'annexe d'étape ('' = toutes) ; `repli` = 'fr' : version française envoyée faute de version dans la langue du candidat. */
-  lang?: string; repli?: string }
+  lang?: string; repli?: string
+  /** Document généré dont le PDF n'a pas pu être fait : la raison — l'e-mail ne partira pas tant qu'il est coché. */
+  erreur?: string }
 /** Adresse qui OUVRE une pièce jointe par sa clé (`sf:` annexe d'étape, `tf:`
  *  annexe de modèle, `doc:` document) — le contenu qui partira avec l'e-mail. */
 export const urlPiece = (key: string) => `${BASE}/pieces/voir?key=${encodeURIComponent(key)}`
@@ -2777,7 +2779,30 @@ export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
 export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
 export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; aRenouveler: number; avertissement?: string }
-export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string; associe?: string; avenants?: number; avenantLe?: string; pret?: string; pacte?: string }>; docusign: Record<string, { le: string; doc: string }[]>; remise?: Record<string, string>; pretMarque?: Record<string, boolean> }
+/** Pièces signées déposées à la main (DocuSign hors API) : DIP signé, scan de la confirmation de remise, contrat signé. */
+export type PieceLegaleCle = 'dip-docusign' | 'dip-remise' | 'contrat-docusign'
+export type PieceLegale = { id: number; le: string; nom: string; url: string }
+export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string; associe?: string; avenants?: number; avenantLe?: string; pret?: string; pacte?: string }>; docusign: Record<string, { le: string; doc: string; signe?: boolean }[]>; remise?: Record<string, string>; pretMarque?: Record<string, boolean>
+  pieces?: Record<string, Partial<Record<PieceLegaleCle, PieceLegale>>> }
+/** Dépose une pièce signée : elle rejoint les documents du candidat, renommée « <candidat> <n° DIP> - DocuSign ». */
+export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle, f: File): Promise<{ ok: boolean; nom?: string; erreur?: string }> {
+  // Par morceaux de 1,5 Mo (la limite d'envoi de PHP en production est basse : un DIP signé
+  // ou un scan la dépasse) — le serveur rassemble le fichier au dernier morceau.
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const total = Math.max(1, Math.ceil(f.size / MORCEAU))
+  for (let n = 0; n < total; n++) {
+    const fd = new FormData()
+    fd.append('prospect', prospect); fd.append('piece', piece); fd.append('id', id); fd.append('n', String(n)); fd.append('total', String(total))
+    fd.append('taille', String(f.size)); fd.append('nom', f.name); fd.append('morceau', f.slice(n * MORCEAU, (n + 1) * MORCEAU), 'morceau')
+    try {
+      const r = await apiFetch('/legal/piece', { method: 'POST', body: fd })
+      const d = await r.json().catch(() => null) as { ok?: boolean; nom?: string; message?: string; error?: string } | null
+      if (!r.ok || !d?.ok) return { ok: false, erreur: d?.message || d?.error || `HTTP ${r.status}` }
+      if (n === total - 1) return { ok: true, nom: d.nom }
+    } catch { return { ok: false, erreur: 'serveur injoignable' } }
+  }
+  return { ok: false, erreur: 'envoi incomplet' }
+}
 export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
 export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
 export const creerLegalDoc = (d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>('/legal/docs', 'POST', d)
@@ -2856,3 +2881,33 @@ export const envoyerAccesApp = (projet: number, b: { email?: string; mail: boole
   agJson<CdnProjet & { mail: string | null; sms: string | null; avertissement?: string }>(`/countdown/projets/${projet}/acces`, 'POST', b)
 export const nouveauPinApp = (projet: number) => agJson<CdnProjet>(`/countdown/projets/${projet}/pin`, 'POST', {})
 export const deconnecterAppareil = (id: number) => agJson<{ ok: boolean }>(`/countdown/acces/${id}`, 'DELETE')
+
+/* ---- PDF des documents générés (lib/docpdf.php) ----
+ * Le serveur rend chaque document en PDF PLAT, le vérifie et le garde : c'est ce PDF —
+ * jamais le HTML — qui part en pièce jointe et qu'on charge dans DocuSign. */
+export type PdfPret = { ok: boolean; pages?: number; octets?: number; moteur?: string; err?: string; nom?: string }
+/** Rendre et vérifier le PDF d'un document tout de suite (à la génération). */
+export async function preparerPdf(id: number): Promise<PdfPret> {
+  try {
+    const r = await apiFetch(`/documents/${id}/pdf`, { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return d && typeof d === 'object' ? d as PdfPret : { ok: false, err: `HTTP ${r.status}` }
+  } catch { return { ok: false, err: 'serveur injoignable' } }
+}
+/** L'adresse du PDF d'un ou plusieurs documents (un seul fichier, dans l'ordre donné). */
+export const urlPdf = (ids: number[], nom?: string, dl = false) =>
+  `${BASE}/documents/pdf?ids=${ids.join(',')}${nom ? `&nom=${encodeURIComponent(nom)}` : ''}${dl ? '&dl=1' : ''}`
+/** Télécharge le PDF (un fichier) ; renvoie la raison d'un échec, sinon null. */
+export async function telechargerPdf(ids: number[], nom: string): Promise<string | null> {
+  try {
+    const r = await apiFetch(`/documents/pdf?ids=${ids.join(',')}&nom=${encodeURIComponent(nom)}&dl=1`)
+    if (!r.ok) { const d = await r.json().catch(() => null) as { message?: string } | null; return d?.message || `HTTP ${r.status}` }
+    const b = await r.blob()
+    const u = URL.createObjectURL(b)
+    const a = document.createElement('a')
+    a.href = u; a.download = nom.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf'
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(u), 30_000)
+    return null
+  } catch { return 'serveur injoignable' }
+}

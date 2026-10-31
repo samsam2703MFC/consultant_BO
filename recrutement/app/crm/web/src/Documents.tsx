@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   listDocTypes, listTemplates,
-  listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument,
+  listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument, telechargerPdf,
   uploadDocument, analyzeDocument, sendToDocuSign, getSettings,
   type DocType, type DocTemplate, type DocItem, type DocFull, type DocStatus,
   type DocAI, type AiSettings,
@@ -545,7 +545,8 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
         <div style={{ flex: 1 }} />
         <button onClick={analyze} disabled={busy} style={{ ...btn(), color: ACCENT, borderColor: 'rgba(141,29,44,.3)', opacity: busy ? 0.6 : 1 }}>{busy ? 'Analyse…' : (ai ? 'Ré-interpréter (IA)' : 'Interpréter (IA)')}</button>
         <button onClick={sign} disabled={busy} style={{ ...btn(), opacity: busy ? 0.6 : 1 }} title="Envoyer à signer via DocuSign">✍ Envoyer à signer</button>
-        {!isFile && <button onClick={() => printAsPdf(doc.name, doc.body)} style={btn()} title="Aperçu A4 imprimable → enregistrer en PDF">🖨 PDF</button>}
+        {!isFile && <button onClick={async () => { const e = await telechargerPdf([doc.id], doc.name); if (e) setErr('PDF impossible : ' + e) }} style={btn()} title="Le PDF plat rendu par le serveur — celui qui part en pièce jointe et qu'on charge dans DocuSign">⬇ PDF</button>}
+        {!isFile && <button onClick={() => printAsPdf(doc.name, doc.body)} style={btn()} title="Imprimer depuis le navigateur">🖨</button>}
         <button onClick={download} style={btn()}>{isFile ? 'Ouvrir le fichier' : 'Télécharger (.html)'}</button>
       </div>
 

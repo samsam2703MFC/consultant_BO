@@ -24,14 +24,14 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  creerCountdown, envoyerAccesApp, lireBoutiquesReseau, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, majCountdown, nouveauPinApp, retenirDocValeurs,
-  type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocTemplate, type DocTermes, type LegalSuivi,
+  creerCountdown, deposerPieceLegale, envoyerAccesApp, lireBoutiquesReseau, lireCountdown, lireCountdowns, lireDocTermes, lireDocValeurs, listDocuments, majCountdown, nouveauPinApp, retenirDocValeurs, telechargerPdf,
+  type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocItem, type DocTemplate, type DocTermes, type LegalSuivi, type PieceLegaleCle,
 } from './api'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
-import { DocumentsGeneres } from './DocumentsGeneres'
+import { DocumentsGeneres, dossiersDe } from './DocumentsGeneres'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
 export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean }
@@ -150,6 +150,45 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   const dsDip = ds.filter((x) => /\bdip\b|pr[ée]contractuel/i.test(x.doc))
   const dsContrat = ds.filter((x) => /contrat/i.test(x.doc) && !/associ/i.test(x.doc))
   const dernier = <T,>(l: T[]) => l[l.length - 1]
+  // Pièces signées déposées à la main (DocuSign se fait hors du CRM) : DIP signé, scan de la
+  // confirmation de remise, contrat signé — renommées par le serveur.
+  const pcs = (c && suivi?.pieces?.[c.name]) || {}
+  const [docsCand, setDocsCand] = useState<DocItem[]>([])
+  useEffect(() => { setDocsCand([]); if (c) void listDocuments({ prospect: c.name }).then(setDocsCand) }, [c?.name, suivi])   // eslint-disable-line react-hooks/exhaustive-deps
+  const dossierDip = dossiersDe(docsCand, templates).find((d) => d.tpl?.code === 'dip') ?? null
+  const [depot, setDepot] = useState<{ cle: PieceLegaleCle | 'pdf'; msg?: string } | null>(null)
+  const deposer = async (cle: PieceLegaleCle, f: File | undefined) => {
+    if (!c || !f) return
+    setDepot({ cle })
+    const r = await deposerPieceLegale(c.name, cle, f)
+    setDepot(r.ok ? null : { cle, msg: r.erreur })
+    if (r.ok) { onFlash?.(true, `« ${r.nom} » déposé dans les documents de ${c.name}.`); onMaj?.() }
+  }
+  const pdfDip = async () => {
+    if (!c || !dossierDip) return
+    setDepot({ cle: 'pdf' })
+    const num = !vide(vals.dip_numero) ? vals.dip_numero.trim() : 'DIP'
+    const err = await telechargerPdf([dossierDip.principal, ...dossierDip.annexes].map((d) => d.id), `${c.name} ${num} - DIP`)
+    setDepot(err ? { cle: 'pdf', msg: err } : null)
+  }
+  /** Une pièce à déposer : son état, le fichier déposé (ouvrable), le bouton de dépôt. */
+  const Depot = ({ cle, titre, accept, aide }: { cle: PieceLegaleCle; titre: string; accept: string; aide: string }) => {
+    const p = pcs[cle]
+    return (
+      <div style={carte}>
+        <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title={aide}>{titre}</div>
+        {p
+          ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT, overflowWrap: 'anywhere' }}>✓ <a href={p.url} target="_blank" rel="noreferrer" style={{ color: VERT }}>{p.nom}</a> · {court(deIso(p.le))}</div>
+          : <div style={{ fontSize: 13, color: MUT }}>Pas encore déposé</div>}
+        <label style={{ ...btn(false, depot?.cle !== cle), display: 'inline-block', marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
+          {depot?.cle === cle && !depot.msg ? 'Dépôt…' : p ? '↻ Remplacer' : '⬆ Déposer le fichier'}
+          <input type="file" accept={accept} style={{ display: 'none' }} disabled={depot?.cle === cle && !depot.msg}
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void deposer(cle, f) }} />
+        </label>
+        {depot?.cle === cle && depot.msg && <div style={{ fontSize: 12, color: ACCENT, marginTop: 6 }}>⚠ {depot.msg}</div>}
+      </div>
+    )
+  }
 
   const faits = [!!docs.dip, !!remise, delaiPasse, aContrat && (!associeOui || !!docs.associe) && docsPret, estSigne, !!cdn?.ouverture && !!cdn?.accesEnvoye]
   // Une étape dépassée (DIP → signature) est faite, même sans trace dans le CRM (dossier d'avant).
@@ -316,7 +355,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     if (!c) return ''
     switch (n) {
       case 0: return docs.dip ? `Généré le ${jm(deIso(docs.dip))}${nbAnnexes ? ` · ${nbAnnexes} annexes` : ''}` : 'à générer'
-      case 1: return remise ? `Remis le ${jm(remise)} · DocuSign ${dsDip.length ? '✓' : 'à envoyer'}` : 'date de remise à enregistrer'
+      case 1: return remise ? `Remis le ${jm(remise)} · DocuSign ${dsDip.length ? '✓' : 'à déposer'}` : 'date de remise à enregistrer'
       case 2: return !fin ? 'part de la remise' : delaiPasse ? `Écoulé le ${jm(fin)}` : `J-${ecart(auj, fin)} · le ${jm(fin)}`
       case 3: return docs.contrat ? `Généré le ${jm(deIso(docs.contrat))}` : `Contrat${associeOui ? ' + associé' : ''}${pret ? ' + prêt' : ''}`
       case 4: return estSigne ? (signeLe ? `Signé le ${jm(signeLe)}` : 'Signé') : dsContrat.length ? `DocuSign le ${jm(deIso(dernier(dsContrat).le))}` : 'DocuSign, puis signé'
@@ -360,12 +399,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     docStd(0, dDip, `DIP${nbAnnexes ? ` + ${nbAnnexes} annexes` : ''}`, faits[0], I_PILE)
     // 2. Remise et DocuSign
     etape(1, remise, remise ? `remis le ${jm(remise)}` : faits[1] ? 'avant le CRM' : 'date de remise à enregistrer')
-    docStd(1, remise, 'Accusé de réception signé', faits[1], I_PLUME, 'à enregistrer')
+    const dScan = pcs['dip-remise'] ? deIso(pcs['dip-remise'].le) : null
+    if (dScan) doc(1, dScan, 'Confirmation de remise (scan)', 'f', '✓', I_PLUME)
+    else if (remise) doc(1, null, 'Confirmation de remise (scan)', 'a', 'à déposer', I_PLUME)
+    else docStd(1, null, 'Confirmation de remise (scan)', faits[1], I_PLUME, 'à déposer')
     const dDs = dsDip.length ? deIso(dernier(dsDip).le) : null
-    if (dDs) doc(1, dDs, 'DIP envoyé par DocuSign', 'f', '✓', I_ENVOI)
-    else if (aContrat || estSigne) doc(1, null, 'DIP envoyé par DocuSign', 'f', '✓', I_ENVOI)
-    else if (remise) doc(1, null, 'DIP envoyé par DocuSign', 'a', `avant le ${jm(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}`, I_ENVOI)
-    else docStd(1, null, 'DIP envoyé par DocuSign', false, I_ENVOI, 'à envoyer')
+    if (dDs) doc(1, dDs, 'DIP signé (DocuSign)', 'f', '✓', I_ENVOI)
+    else if (aContrat || estSigne) doc(1, null, 'DIP signé (DocuSign)', 'f', '✓', I_ENVOI)
+    else if (remise) doc(1, null, 'DIP signé (DocuSign)', 'a', `avant le ${jm(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}`, I_ENVOI)
+    else docStd(1, null, 'DIP signé (DocuSign)', false, I_ENVOI, 'à déposer')
     // 3. Délai de 31 jours
     etape(2, fin, fin && remise ? `du ${jm(remise)} au ${jm(fin)} · aucun document` : 'art. X.27 · aucun document')
     if (remise && fin) L.push({ t: 'barre' })
@@ -382,7 +424,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     // 5. Signature (+ avenants)
     const dDsC = dsContrat.length ? deIso(dernier(dsContrat).le) : null
     etape(4, signeLe, estSigne ? (signeLe ? `signé le ${jm(signeLe)}` : 'signé') : fin && !delaiPasse ? `au plus tôt le ${jm(fin)}` : 'à faire signer')
-    docStd(4, dDsC, 'Contrat envoyé par DocuSign', !!dDsC || estSigne, I_ENVOI, 'à envoyer')
+    docStd(4, dDsC, 'Contrat signé (DocuSign)', !!dDsC || estSigne, I_ENVOI, 'à déposer')
     docStd(4, signeLe, 'Contrat signé', estSigne, I_PLUME, 'à signer')
     if (docs.avenants) doc(4, deIso(docs.avenantLe), `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''}`, 'f', '✓')
     else doc(4, null, 'Avenants', 's', 'si besoin')
@@ -634,12 +676,17 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   {msg && <div style={{ fontSize: 12, marginTop: 6, color: msg.startsWith('✓') ? VERT : ACCENT }}>{msg}</div>}
                 </div>
                 <div style={carte}>
-                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Signature électronique (DocuSign)</div>
-                  {dsDip.length
-                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✍ « {dernier(dsDip).doc} » envoyé le {court(deIso(dernier(dsDip).le))}</div>
-                    : <div style={{ fontSize: 13, color: AMBRE }}>{remise ? `⚠ Pas encore envoyé — au plus tard le ${court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}` : 'Pas encore envoyé'}</div>}
-                  <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
+                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le dossier entier en un PDF plat (DIP et annexes) : c'est lui qu'on charge dans DocuSign">PDF du DIP pour DocuSign</div>
+                  {dossierDip
+                    ? <div style={{ fontSize: 13, color: '#1D1D1F' }}>DIP + {dossierDip.annexes.length} annexes · {court(deIso(dossierDip.principal.createdAt))}</div>
+                    : <div style={{ fontSize: 13, color: AMBRE }}>Le DIP n’est pas encore généré (étape 1)</div>}
+                  {!pcs['dip-docusign'] && remise && <div style={{ fontSize: 12, color: AMBRE, marginTop: 3 }}>Signature DocuSign au plus tard le {court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}</div>}
+                  <button type="button" disabled={!dossierDip || depot?.cle === 'pdf'} onClick={() => void pdfDip()} style={{ ...btn(true, !!dossierDip && depot?.cle !== 'pdf'), marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
+                    {depot?.cle === 'pdf' && !depot.msg ? 'PDF…' : '⬇ Télécharger le PDF'}</button>
+                  {depot?.cle === 'pdf' && depot.msg && <div style={{ fontSize: 12, color: ACCENT, marginTop: 6 }}>⚠ PDF impossible : {depot.msg}</div>}
                 </div>
+                <Depot cle="dip-docusign" titre="DIP signé (DocuSign)" accept="application/pdf,.pdf" aide="Le PDF signé téléchargé de DocuSign : il est renommé « candidat n° du DIP - DocuSign.pdf » et classé dans ses documents" />
+                <Depot cle="dip-remise" titre="Confirmation de remise (scan)" accept="application/pdf,.pdf,image/jpeg,image/png" aide="Le scan de l'accusé de réception signé (annexe 13) : PDF, JPG ou PNG" />
               </div>
             </>)}
 
@@ -734,13 +781,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             {c && vue === 4 && (<>
               {tete(4, 'Signature du contrat', etat(estSigne, estSigne ? `Contrat signé${signeLe ? ` le ${jourLong(signeLe)}` : ''}` : aContrat ? 'Contrat généré, à faire signer' : 'Le contrat n’est pas encore généré (étape 4)'))}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                <div style={carte}>
-                  <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Envoi pour signature (DocuSign)</div>
-                  {dsContrat.length
-                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✍ « {dernier(dsContrat).doc} » envoyé le {court(deIso(dernier(dsContrat).le))}</div>
-                    : <div style={{ fontSize: 13, color: aContrat ? AMBRE : MUT }}>Pas encore envoyé</div>}
-                  <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Fiche → Documents → ✍ À signer">Ouvrir la fiche ↗</button>
-                </div>
+                <Depot cle="contrat-docusign" titre="Contrat signé (DocuSign)" accept="application/pdf,.pdf" aide="Le contrat signé téléchargé de DocuSign : renommé « candidat n° du DIP - Contrat - DocuSign.pdf » (le PDF du contrat à charger dans DocuSign : étape 4, « ⬇ PDF »)" />
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Contrat signé</div>
                   {estSigne

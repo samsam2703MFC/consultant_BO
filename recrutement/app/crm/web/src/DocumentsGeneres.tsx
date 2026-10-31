@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getDocument, listDocuments, type DocItem, type DocTemplate } from './api'
+import { getDocument, listDocuments, telechargerPdf, type DocItem, type DocTemplate } from './api'
 import { FitPreview, printAsPdf } from './Documents'
 
 /* Les documents GÉNÉRÉS pour un candidat, à lire et imprimer là où on les fabrique
@@ -91,6 +91,13 @@ export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { d
     return () => window.removeEventListener('keydown', k, true)
   }, [onClose])
   const pret = docs.every((d) => corps[d.id] != null)
+  const [charge, setCharge] = useState<'tout' | 'un' | null>(null)
+  const pdf = async (ids: number[], n: string, quoi: 'tout' | 'un') => {
+    setCharge(quoi)
+    const err = await telechargerPdf(ids, n)
+    setCharge(null)
+    if (err) window.alert('PDF impossible : ' + err)
+  }
   const titre = (d: DocItem, i: number) => (i === 0 ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
   const courant = docs[Math.min(onglet, docs.length - 1)]
   const nom = `${nomDossier(dossier)} — ${prospect}`
@@ -103,13 +110,13 @@ export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { d
             <div style={{ fontSize: 17, fontWeight: 600 }}>{nomDossier(dossier)} · {prospect}</div>
             <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{[`généré le ${dateCourte(dossier.principal.createdAt)}`, dossier.principal.stageLabel, dossier.principal.createdBy].filter(Boolean).join(' · ')}</div>
           </div>
+          <button disabled={!!charge} onClick={() => void pdf(docs.map((d) => d.id), nom, 'tout')} style={{ ...bouton(true), opacity: charge ? .55 : 1 }}
+            title="Le PDF plat rendu par le serveur — celui qui part en pièce jointe et qu'on charge dans DocuSign">{charge === 'tout' ? 'PDF…' : `⬇ PDF${docs.length > 1 ? ` du dossier (${docs.length})` : ''}`}</button>
           {docs.length > 1 && (
-            <button disabled={!pret} onClick={() => printAsPdf(nom, fusionnerDocs(docs.map((d) => corps[d.id] ?? '')))} style={{ ...bouton(true), opacity: pret ? 1 : .55 }}
-              title="Le dossier entier en un PDF (« Enregistrer au format PDF » dans la boîte d'impression)">🖨 PDF du dossier ({docs.length})</button>
+            <button disabled={!!charge} onClick={() => void pdf([courant.id], courant.name, 'un')} style={{ ...bouton(), opacity: charge ? .55 : 1 }}>{charge === 'un' ? 'PDF…' : '⬇ Ce document'}</button>
           )}
-          <button disabled={corps[courant.id] == null} onClick={() => printAsPdf(`${courant.name}`, corps[courant.id] ?? '')} style={{ ...bouton(docs.length === 1), opacity: corps[courant.id] != null ? 1 : .55 }}>
-            🖨 {docs.length > 1 ? 'Ce document' : 'PDF'}
-          </button>
+          <button disabled={!pret} onClick={() => printAsPdf(nom, fusionnerDocs(docs.map((d) => corps[d.id] ?? '')))} style={{ ...bouton(), opacity: pret ? 1 : .55 }}
+            title="Imprimer depuis le navigateur">🖨</button>
           <button onClick={onClose} aria-label="Fermer" style={{ ...bouton(), padding: '6px 11px', fontSize: 15 }}>✕</button>
         </div>
         {docs.length > 1 && (
@@ -139,6 +146,7 @@ export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zInde
   const [docs, setDocs] = useState<DocItem[] | null>(null)
   const [lu, setLu] = useState<DossierGenere | null>(null)
   const [tout, setTout] = useState(false)
+  const [charge, setCharge] = useState<number | null>(null)
   useEffect(() => {
     let vivant = true
     if (!prospect.trim()) { setDocs([]); return }
@@ -166,10 +174,13 @@ export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zInde
                 <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{[`généré le ${dateCourte(d.principal.createdAt)}`, d.principal.stageLabel].filter(Boolean).join(' · ')}</span>
               </span>
               <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>
-              <button onClick={async () => {
-                const l = await Promise.all(pieces.map((x) => getDocument(x.id)))
-                printAsPdf(`${nomDossier(d)} — ${prospect}`, fusionnerDocs(l.map((f) => f?.body ?? '')))
-              }} style={bouton()} title={pieces.length > 1 ? 'Le dossier entier en un PDF' : 'Imprimer en PDF'}>🖨 PDF</button>
+              <button disabled={charge === d.principal.id} onClick={async () => {
+                setCharge(d.principal.id)
+                const err = await telechargerPdf(pieces.map((x) => x.id), `${nomDossier(d)} — ${prospect}`)
+                setCharge(null)
+                if (err) window.alert('PDF impossible : ' + err)
+              }} style={{ ...bouton(), opacity: charge === d.principal.id ? .55 : 1 }}
+                title={pieces.length > 1 ? 'Le dossier entier en un PDF plat (celui qu’on charge dans DocuSign)' : 'Le PDF plat du document'}>{charge === d.principal.id ? 'PDF…' : '⬇ PDF'}</button>
             </div>
           )
         })}

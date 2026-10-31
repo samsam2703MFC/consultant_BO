@@ -75,25 +75,29 @@ export function carteZoneHtml(o: {
   const km = [20, 10, 5, 2, 1].find((k) => k * pxKm <= W * 0.22) ?? 1
   const lg = km * pxKm
 
-  const t = (x: string, y: string, txt: string, taille: number, couleur: string, gras = false) =>
-    `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${taille}" font-weight="${gras ? 600 : 400}" fill="${couleur}" stroke="#fff" stroke-width="${gras ? 4 : 3}" paint-order="stroke" style="font-family:inherit">${esc(txt)}</text>`
+  // Le halo blanc est un texte À PART dessous (pas de paint-order : les moteurs PDF anciens
+  // l'ignorent et le trait blanc recouvrirait les lettres).
+  const t = (x: string, y: string, txt: string, taille: number, couleur: string, gras = false, ancre = 'middle') => {
+    const a = `x="${x}" y="${y}" text-anchor="${ancre}" dominant-baseline="central" font-size="${taille}" font-weight="${gras ? 600 : 400}" style="font-family:Arial,Helvetica,sans-serif"`
+    return `<text ${a} fill="#fff" stroke="#fff" stroke-width="${gras ? 4 : 3}" stroke-linejoin="round">${esc(txt)}</text><text ${a} fill="${couleur}">${esc(txt)}</text>`
+  }
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-height:150mm;background:#FBFBFD;border:.3mm solid rgba(35,34,32,.24)" role="img" aria-label="${zone.length ? 'Carte du territoire concédé' : 'Carte de l’emplacement'}">`
     + `<clipPath id="cadre-zone"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#cadre-zone)">`
     + voisins.map((c) => `<path d="${chemin(c)}" fill="#F2F2F7" stroke="#C7C7CC" stroke-width="1"/>`).join('')
-    + zone.map((c) => `<path d="${chemin(c)}" fill="rgba(141,29,44,.16)" stroke="rgba(141,29,44,.55)" stroke-width="1"/>`).join('')
+    + zone.map((c) => `<path d="${chemin(c)}" fill="${RUBIS}" fill-opacity=".16" stroke="${RUBIS}" stroke-opacity=".55" stroke-width="1"/>`).join('')
     + (bord ? `<path d="${bord}" fill="none" stroke="${RUBIS}" stroke-width="3.5" stroke-linecap="round"${o.exclusif === false ? ' stroke-dasharray="10 7"' : ''}/>` : '')
     + voisins.filter((c) => dedans(c.lat, c.lng)).map((c) => t(X(c.lng), Y(c.lat), c.cp, 12, '#8E8E93')).join('')
     + zone.map((c) => t(X(c.lng), Y(c.lat), c.cp, 17, '#6E1622', true)).join('')
     + (o.centre
       ? `<circle cx="${X(o.centre[1])}" cy="${Y(o.centre[0])}" r="9" fill="${RUBIS}" stroke="#fff" stroke-width="3"/>`
-        + `<text x="${(+X(o.centre[1]) + 16).toFixed(1)}" y="${Y(o.centre[0])}" dominant-baseline="central" font-size="17" font-weight="600" fill="#1D1D1F" stroke="#fff" stroke-width="4" paint-order="stroke" style="font-family:inherit">${esc(o.lieu)}</text>`
+        + t((+X(o.centre[1]) + 16).toFixed(1), Y(o.centre[0]), o.lieu, 17, '#1D1D1F', true, 'start')
       : '')
     + `</g>`
     + `<g transform="translate(24,${H - 30})"><rect x="-8" y="-20" width="${(lg + 70).toFixed(0)}" height="36" fill="#fff" opacity=".85"/>`
     + `<path d="M0,0H${lg.toFixed(1)}M0,-6V6M${lg.toFixed(1)},-6V6" stroke="#1D1D1F" stroke-width="2.5"/>`
-    + `<text x="${(lg + 10).toFixed(1)}" y="0" dominant-baseline="central" font-size="15" fill="#1D1D1F" style="font-family:inherit">${km} km</text></g>`
-    + `<g transform="translate(${W - 34},40)"><path d="M0,-22L9,6L0,0L-9,6Z" fill="#1D1D1F"/><text x="0" y="22" text-anchor="middle" font-size="15" font-weight="600" fill="#1D1D1F" style="font-family:inherit">N</text></g>`
+    + `<text x="${(lg + 10).toFixed(1)}" y="5" font-size="15" fill="#1D1D1F" style="font-family:Arial,Helvetica,sans-serif">${km} km</text></g>`
+    + `<g transform="translate(${W - 34},40)"><path d="M0,-22L9,6L0,0L-9,6Z" fill="#1D1D1F"/><text x="0" y="24" text-anchor="middle" font-size="15" font-weight="600" fill="#1D1D1F" style="font-family:Arial,Helvetica,sans-serif">N</text></g>`
     + `</svg>`
 
   if (!zone.length) {

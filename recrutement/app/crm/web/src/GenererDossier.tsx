@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, type BoutiquesReseau, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -189,6 +189,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [values, setValues] = useState<Record<string, string>>({})
   const [onglet, setOnglet] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [pdfAvance, setPdfAvance] = useState<string | null>(null)
   const [deja, setDeja] = useState<DocItem[]>([])
   // Valeurs déjà saisies pour CE candidat (son DIP, son contrat) : elles
   // reviennent telles quelles, les documents ne peuvent pas se contredire.
@@ -462,7 +463,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
       ids.push(id)
     }
+    // Le PDF de chaque document, rendu et vérifié TOUT DE SUITE par le serveur (client,
+    // 31 oct. 2026 : « un PDF plat et propre avant envoi ») : un échec se voit ici, pas
+    // le jour de l'envoi. Les documents restent classés ; l'envoi refusera un document sans PDF.
+    const ko: string[] = []
+    for (let i = 0; i < ids.length; i++) {
+      setPdfAvance(`PDF ${i + 1}/${ids.length}…`)
+      const r = await preparerPdf(ids[i])
+      if (!r.ok) ko.push(`« ${docs[i]?.name ?? ids[i]} » : ${r.err ?? 'échec'}`)
+    }
+    setPdfAvance(null)
     setBusy(false)
+    if (ko.length) window.alert(`Documents classés, mais ${ko.length} PDF n’ont pas pu être produits — ils ne partiront pas tant que ce n’est pas réglé :\n\n${ko.join('\n')}`)
     onDone(ids, prospect)
   }
   const imprimerTout = () => {
@@ -471,7 +483,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }
   const ton = (t: 'ok' | 'ko' | 'neutre') => t === 'ok' ? { background: '#E7F2EA', color: VERT } : t === 'ko' ? { background: '#FBF3E6', color: AMBRE } : { background: '#F2F2F7', color: '#5A5A5F' }
   const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
-  const libelleBouton = busy ? 'Génération…'
+  const libelleBouton = busy ? (pdfAvance ?? 'Génération…')
     : (annexes.length ? `Générer ${nomCourt(modele, modele) === 'DIP' ? 'le DIP' : 'le document'} et ses ${annexes.length} annexes` : docs.length > 1 ? `Générer les ${docs.length} documents` : 'Générer')
       + (signer && !busy ? ' — puis à signer' : '')
 

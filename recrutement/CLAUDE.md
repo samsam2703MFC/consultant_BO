@@ -2688,7 +2688,81 @@
 - `LectureDossier` (z-index 256, Échap = elle seule) : un onglet par document
   (« DIP · Annexe 1… »), l'aperçu A4 (`FitPreview`), « 🖨 PDF du dossier (N) » =
   `fusionnerDocs` (l'en-tête du premier, le corps de chacun, un saut de page entre
-  eux, un seul pied « Paraphe des parties »), « 🖨 Ce document ».
+  eux, un seul pied « Paraphe des parties »), « 🖨 Ce document ». Depuis le PDF
+  serveur (section suivante) : « ⬇ PDF » / « ⬇ PDF du dossier (N) » = LE fichier
+  plat qui part (`telechargerPdf`), « 🖨 » reste l'impression du navigateur.
+
+## PDF plat et vérifié de chaque document généré (31 oct. 2026)
+
+- Client : « le générateur de contrat doit sortir un PDF plat et propre avant
+  envoi, sinon tu auras des échecs idiots en production ». Avant, un document
+  généré partait en FICHIER HTML (pièce jointe « DIP — X.html », HTML envoyé à
+  DocuSign). **`lib/docpdf.php`** : le SERVEUR rend le PDF (`docpdf_rendre`), le
+  vérifie (`docpdf_verifier` : %PDF, %%EOF, pages, pas chiffré ; `docpdf_trous` :
+  une variable `{{ … }}` restée vide = refus « Régénérez ») et le garde
+  (`crm_doc_pdf`, clé = empreinte du HTML : un document retouché est rendu à
+  nouveau ; effacé avec le document, l'effacement RGPD et la remise au DIP).
+- **Moteurs** (`docpdf_moteur`) : Chromium s'il existe (`CRM_CHROMIUM` pour les
+  essais locaux : celui de Playwright), sinon **wkhtmltopdf 0.12.6.1 « with
+  patched qt » — le SEUL en production** (diagnostic du 31/10 : pas de Chromium,
+  `pdfinfo`/`pdftotext`/`pdftoppm` présents). Ce WebKit ancien ignore variables
+  CSS, flexbox, `calc()`, pied fixe répété et SVG intégré : `docpdf_papier` en
+  fait une version qu'il lit — variables résolues (`docpdf_variables_css`),
+  `calc`/`max` évalués, flexbox doublé en `-webkit-box`, `background-size` à part,
+  la carte SVG de l'annexe 1 en IMAGE SVG (data:) à 160 mm, logo et polices
+  intégrés en data: APRÈS les variables (`docpdf_integrer` : un « ;base64 »
+  coupait la déclaration `--logo`), « Paraphe des parties » + « n / N » en VRAI
+  pied de page (`--footer-html`, répété sur chaque feuille ; marge basse 32 mm).
+  Plusieurs documents = un seul fichier (wkhtmltopdf : plusieurs `page`, n° de
+  page continus ; Chromium : `docpdf_fusionner`). Contrôlé sur le serveur : DIP
+  43 pages en 1,1 s, dossier 49 pages en 1,2 s, paraphe et n° sur chaque page,
+  aucun mot hors de la feuille, carte dessinée.
+- **Rendu À LA GÉNÉRATION** : Générer (« PDF 3/14… » sur le bouton), la
+  génération d'un modèle depuis la fiche et la génération automatique à l'étape
+  appellent `POST /documents/{id}/pdf` (`preparerPdf`) — un échec se dit TOUT DE
+  SUITE (alerte ; les documents restent classés). `GET /documents/{id}/pdf` et
+  `GET /documents/pdf?ids=…&nom=…&dl=1` (le dossier en un fichier) servent le PDF.
+- **Envois** : `doc_piece_pdf` — `stage_document_attachments`,
+  `single_document_attachment`, `piece_par_cle('doc:')` joignent « <nom>.pdf »
+  (application/pdf), JAMAIS le HTML ; PDF impossible = une pièce SANS contenu qui
+  porte `erreur` : l'aperçu de l'e-mail la dit en rouge (« ⚠ PDF impossible : … »,
+  `MailAttachment.erreur`), `msg_create` REFUSE l'envoi (statut échec, « PDF
+  impossible — « X » : raison ») tant qu'elle est cochée. DocuSign
+  (`docusign_resolve_doc`) reçoit le PDF, sinon 422.
+- Diagnostic des données → `tools/diag-pdf.php` (moteurs du serveur, page de
+  test) et `tools/diag-docpdf.php` : la lib du DÉPÔT + un DIP d'exemple
+  (`tools/fixtures/docpdf-exemple.json`, données FICTIVES « Claire Test ») rendus
+  par le moteur de production — pages, paraphe et n° par page, mots hors feuille,
+  vignettes PNG (lignes « PNG … » en base64). Rien n'est écrit. On valide un
+  changement de `docpdf_papier` AVANT de le mettre en ligne en poussant la
+  branche et en lançant ce diagnostic dessus.
+
+## DocuSign à la main : DIP signé, scan de remise, contrat signé (31 oct. 2026)
+
+- Client : « l'envoi par DocuSign ne se fait pas par API ; une fois signé par
+  DocuSign j'upload le fichier, renommé automatiquement « xxxx numéro DIP -
+  DocuSign.pdf » ; rajouter aussi le scan de la confirmation de remise du DIP ».
+- `LEGAL_PIECES` (`lib/legal.php`) : `dip-docusign` « DIP signé (DocuSign) » (PDF),
+  `dip-remise` « Confirmation de remise du DIP (scan) » (PDF, JPG, PNG),
+  `contrat-docusign` « Contrat signé (DocuSign) » (PDF). `POST /legal/piece` —
+  PAR MORCEAUX de 1,5 Mo (`deposerPieceLegale`, comme les Fichiers : la limite
+  d'envoi de PHP en production est basse), type reconnu au CONTENU, rangé dans
+  les documents du candidat à son étape (DIP / Signature), nommé « <candidat>
+  <n° du DIP> - DocuSign » / « - Confirmation de remise » / « - Contrat -
+  DocuSign » (n° = `dip_numero` retenu, sinon « DIP »), statut « signé »,
+  colonne `crm_documents.piece` (`legal_schema_v` = 3). Une pièce signée n'est
+  JAMAIS jointe à un e-mail d'étape (`piece IS NULL`).
+- `legal_suivi` rend `pieces` (la dernière de chaque sorte : id, date, nom,
+  fichier) et compte le DIP / contrat signé déposé dans `docusign` (les écrans
+  qui lisaient les envois DocuSign par API le voient sans changement).
+- Assistant franchisé, étape 2 « Remise et DocuSign » : « PDF du DIP pour
+  DocuSign » (« ⬇ Télécharger le PDF » = le dossier DIP + annexes en un fichier,
+  « <candidat> <n° DIP> - DIP.pdf ») · « DIP signé (DocuSign) » · « Confirmation
+  de remise (scan) » — chaque carte : ✓ nom (ouvrable) · date, « ⬆ Déposer le
+  fichier » / « ↻ Remplacer ». Étape 5 : « Contrat signé (DocuSign) » (le PDF du
+  contrat se télécharge à l'étape 4). Frise : « Confirmation de remise (scan) » et
+  « DIP signé (DocuSign) » (ambre « avant le … » trois jours après la remise),
+  « Contrat signé (DocuSign) ». Franchisés : « Déposer le DIP signé (DocuSign) ».
 
 ## TF Buddy — référentiel de formation (annexe 9 du DIP)
 

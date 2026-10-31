@@ -13,7 +13,7 @@ if (!isset($FIX) || !is_array($FIX)) { echo "  exemple absent\n"; return; }
 $m = docpdf_moteur();
 echo '  Moteur : ' . ($m ? $m['type'] . ' · ' . $m['bin'] : 'aucun') . "\n";
 $noms = ['DIP', 'Annexe 1 (carte)', 'Annexe 11 (budget)', 'Annexe 13 (accusé)'];
-$vignettes = ['DIP' => [1, 2, 3], 'Annexe 1 (carte)' => [1, 2], 'Annexe 11 (budget)' => [1], 'Annexe 13 (accusé)' => [1, 2]];
+$vignettes = ['DIP' => [1], 'Annexe 1 (carte)' => [1]];
 $tmp = sys_get_temp_dir();
 foreach ($FIX as $i => $html) {
     $nom = $noms[$i] ?? "doc $i";

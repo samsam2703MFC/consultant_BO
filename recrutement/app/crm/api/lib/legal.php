@@ -71,6 +71,15 @@ function legal_schema(): void
             setting_put('legal_schema_v', '2');
         } catch (Throwable $e) { error_log('legal_schema v2 : ' . $e->getMessage()); }
     }
+    // v3 : crm_documents.piece — ce qu'est un fichier déposé du parcours légal (DIP signé
+    // par DocuSign, scan de la confirmation de remise, contrat signé), lu par le suivi.
+    if (setting('legal_schema_v') === '2') {
+        try {
+            $cols = array_column(db()->query('SHOW COLUMNS FROM crm_documents')->fetchAll(), 'Field');
+            if (!in_array('piece', $cols, true)) db()->exec('ALTER TABLE crm_documents ADD COLUMN piece VARCHAR(40) NULL');
+            setting_put('legal_schema_v', '3');
+        } catch (Throwable $e) { error_log('legal_schema v3 : ' . $e->getMessage()); }
+    }
     if (setting('legal_docs_2026_10') === null) {
         try {
             if (!(int) db()->query('SELECT COUNT(*) FROM crm_legal_docs')->fetchColumn()) {
@@ -395,13 +404,107 @@ function legal_suivi(): array
             else $remise[(string) $r['prospect']] = (string) $r['valeur'];
         }
     } catch (Throwable $e) { /* table absente */ }
-    return ['docs' => (object) $docs, 'docusign' => (object) $signatures, 'remise' => (object) $remise, 'pretMarque' => (object) $pret];
+    // Pièces signées déposées (DocuSign se fait à la main) : la dernière de chaque sorte, avec
+    // son fichier. Un DIP / contrat signé déposé compte aussi comme son « DocuSign » (les écrans
+    // lisent `docusign` : le DIP signé, puis le contrat signé, y figurent).
+    $pieces = [];
+    try {
+        legal_schema();
+        $q = db()->query("SELECT id, prospect, piece, name, file_path, created_at FROM crm_documents WHERE piece IS NOT NULL AND prospect IS NOT NULL ORDER BY created_at, id");
+        foreach ($q->fetchAll() as $r) {
+            $p = (string) $r['prospect'];
+            $pieces[$p][(string) $r['piece']] = ['id' => (int) $r['id'], 'le' => (string) $r['created_at'], 'nom' => (string) $r['name'], 'url' => (string) $r['file_path']];
+            if ($r['piece'] === 'dip-docusign') $signatures[$p][] = ['le' => (string) $r['created_at'], 'doc' => 'DIP signé (DocuSign)', 'signe' => true];
+            if ($r['piece'] === 'contrat-docusign') $signatures[$p][] = ['le' => (string) $r['created_at'], 'doc' => 'Contrat signé (DocuSign)', 'signe' => true];
+        }
+    } catch (Throwable $e) { /* colonne absente */ }
+    return ['docs' => (object) $docs, 'docusign' => (object) $signatures, 'remise' => (object) $remise, 'pretMarque' => (object) $pret, 'pieces' => (object) $pieces];
+}
+
+/**
+ * Les pièces SIGNÉES du parcours légal, déposées à la main (client, 31 oct. 2026 :
+ * « l'envoi par DocuSign ne se fait pas par API ; une fois signé par DocuSign j'upload le
+ * fichier, renommé automatiquement « xxxx numéro DIP - DocuSign.pdf » ; rajouter aussi le
+ * scan de la confirmation de remise du DIP »). Clé => [libellé, suffixe du nom, étape
+ * (motif du nom), types acceptés].
+ */
+const LEGAL_PIECES = [
+    'dip-docusign'     => ['DIP signé (DocuSign)', 'DocuSign', '/\bdip\b/i', ['pdf']],
+    'dip-remise'       => ['Confirmation de remise du DIP (scan)', 'Confirmation de remise', '/\bdip\b/i', ['pdf', 'jpg', 'jpeg', 'png']],
+    'contrat-docusign' => ['Contrat signé (DocuSign)', 'Contrat - DocuSign', '/signature/i', ['pdf']],
+];
+
+/**
+ * POST /legal/piece — dépôt PAR MORCEAUX de 1,5 Mo (multipart : id, n, total, taille, nom,
+ * prospect, piece, morceau) : la limite d'envoi de PHP en production est basse, un DIP signé
+ * ou un scan la dépasse. Au dernier morceau le fichier rejoint les documents du candidat, à
+ * son étape, renommé « <candidat> <n° du DIP> - DocuSign.pdf ».
+ */
+function legal_piece_deposer(?string $user): array
+{
+    legal_schema();
+    $nom = trim((string) ($_POST['prospect'] ?? ''));
+    $piece = (string) ($_POST['piece'] ?? '');
+    $id = (string) ($_POST['id'] ?? '');
+    $n = (int) ($_POST['n'] ?? -1);
+    $total = (int) ($_POST['total'] ?? 0);
+    $taille = (int) ($_POST['taille'] ?? 0);
+    if (!isset(LEGAL_PIECES[$piece])) return ['code' => 422, 'error' => 'piece', 'message' => 'Pièce inconnue.'];
+    [$libelle, $suffixe, $motif, $types] = LEGAL_PIECES[$piece];
+    if (!preg_match('/^[a-f0-9]{32}$/', $id) || $n < 0 || $total < 1 || $n >= $total || $total > 40 || $taille < 1) return ['code' => 422, 'error' => 'morceau', 'message' => 'Envoi incomplet.'];
+    if ($taille > 40 * 1024 * 1024) return ['code' => 422, 'error' => 'taille', 'message' => 'Fichier trop lourd (40 Mo au plus).'];
+    $st = db()->prepare('SELECT COUNT(*) FROM crm_candidates WHERE name = ?');
+    $st->execute([$nom]);
+    if ($nom === '' || !(int) $st->fetchColumn()) return ['code' => 404, 'error' => 'introuvable', 'message' => 'Candidat introuvable.'];
+    $m = $_FILES['morceau'] ?? null;
+    if (!$m || ($m['error'] ?? 1) !== UPLOAD_ERR_OK) {
+        $trop = $m && in_array($m['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
+        return ['code' => 422, 'error' => 'fichier', 'message' => $trop ? 'Morceau refusé par le serveur (limite ' . ini_get('upload_max_filesize') . ').' : 'Aucun fichier reçu.'];
+    }
+    $tmp = sys_get_temp_dir() . '/legal-piece-' . $id . '.part';
+    $bout = (string) file_get_contents((string) $m['tmp_name']);
+    if ($n === 0) file_put_contents($tmp, $bout);
+    elseif (is_file($tmp)) file_put_contents($tmp, $bout, FILE_APPEND);
+    else return ['code' => 422, 'error' => 'morceau', 'message' => 'Envoi interrompu : recommencez.'];
+    if ($n < $total - 1) return ['ok' => true, 'suite' => true];
+    // Dernier morceau : le fichier complet, vérifié.
+    $data = (string) @file_get_contents($tmp);
+    @unlink($tmp);
+    if (strlen($data) !== $taille) return ['code' => 422, 'error' => 'taille', 'message' => 'Fichier incomplet : recommencez.'];
+    $vrai = str_starts_with($data, '%PDF-') ? 'pdf' : (str_starts_with($data, "\xFF\xD8\xFF") ? 'jpg' : (str_starts_with($data, "\x89PNG") ? 'png' : ''));
+    if ($vrai === '' || !in_array($vrai, $types, true)) {
+        return ['code' => 422, 'error' => 'type', 'message' => $libelle . ' : ' . (count($types) > 1 ? 'un PDF, un JPG ou un PNG' : 'un PDF') . ' est attendu.'];
+    }
+    // Le nom : « <candidat> <n° du DIP> - DocuSign » (n° retenu à la génération du DIP).
+    $num = '';
+    try {
+        $q = db()->prepare("SELECT valeur FROM crm_doc_valeurs WHERE prospect = ? AND var_key = 'dip_numero'");
+        $q->execute([$nom]);
+        $num = trim((string) ($q->fetchColumn() ?: ''));
+    } catch (Throwable $e) { /* pas de valeurs retenues */ }
+    if ($num === '' || preg_match('/^\[.*\]$/', $num)) $num = 'DIP';
+    $etape = '';
+    foreach (db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN) as $e) {
+        if (preg_match($motif, (string) $e)) { $etape = (string) $e; break; }
+    }
+    $dir = __DIR__ . '/../../uploads/documents';
+    if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return ['code' => 500, 'error' => 'dossier', 'message' => 'Dossier des documents inaccessible.'];
+    $fichier = bin2hex(random_bytes(6)) . '.' . $vrai;
+    if (@file_put_contents("$dir/$fichier", $data) === false) return ['code' => 500, 'error' => 'ecriture', 'message' => 'Fichier non enregistré (dossier des documents en lecture seule).'];
+    $libNom = mb_substr("$nom $num - $suffixe", 0, 200);
+    $mime = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][$vrai];
+    db()->prepare("INSERT INTO crm_documents (name, prospect, stage_label, status, body, file_path, mime, source_kind, created_by, piece) VALUES (?,?,?,'signe','',?,?,'televerse',?,?)")
+        ->execute([$libNom, $nom, $etape !== '' ? $etape : null, '/crm/uploads/documents/' . $fichier, $mime, $user !== null ? mb_substr($user, 0, 160) : null, $piece]);
+    $docId = (int) db()->lastInsertId();
+    audit_log('legal_piece', 'document', $libNom, ['piece' => $piece]);
+    return ['ok' => true, 'id' => $docId, 'nom' => "$libNom.$vrai"];
 }
 
 function legal_route(string $method, string $path): ?array
 {
     $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
     if ($method === 'GET' && $path === '/legal/suivi') return legal_suivi();
+    if ($method === 'POST' && $path === '/legal/piece') { $u = crm_current_user(); return $code(legal_piece_deposer($u['name'] ?? null)); }
     if ($path === '/legal/docs') {
         if ($method === 'GET') return legal_docs();
         if ($method === 'POST') return $code(legal_doc_enregistrer(null, body()));

@@ -22,6 +22,7 @@ require_once __DIR__ . '/lib/meta_graph.php';
 require_once __DIR__ . '/lib/formulaires.php';
 require_once __DIR__ . '/lib/projets.php';
 require_once __DIR__ . '/lib/newsletters.php';
+require_once __DIR__ . '/lib/docpdf.php';
 $config = require __DIR__ . '/config.php';
 
 // Dedicated session name so the consultant login never collides with the
@@ -4992,9 +4993,10 @@ function docusign_resolve_doc(array $b): ?array
             $ext = strtolower(pathinfo((string) $d['fileUrl'], PATHINFO_EXTENSION)) ?: 'pdf';
             return ['data' => (string) file_get_contents($path), 'name' => $name, 'ext' => $ext];
         }
-        $html = (string) ($d['body'] ?? '');
-        if (trim($html) === '') return null;
-        return ['data' => "<!doctype html><meta charset=\"utf-8\">\n" . $html, 'name' => $name, 'ext' => 'html'];
+        // Document généré : son PDF plat et vérifié, jamais le HTML (DocuSign le rendrait à sa façon).
+        $r = docpdf_document((int) $b['documentId']);
+        if (!$r['ok']) return ['erreur' => (string) $r['err'], 'name' => $name];
+        return ['data' => (string) $r['pdf'], 'name' => $name, 'ext' => 'pdf'];
     }
     if (!empty($b['stageFileId'])) {
         $st = db()->prepare('SELECT name, file_path FROM crm_stage_files WHERE id = ?');
@@ -5018,6 +5020,7 @@ function docusign_send(array $b): array
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_signer'], 422);
     $doc = docusign_resolve_doc($b);
     if (!$doc) out(['error' => 'document_introuvable'], 404);
+    if (!empty($doc['erreur'])) out(['error' => 'PDF impossible : ' . $doc['erreur']], 422);
 
     $err = null;
     $tok = docusign_token($err);
@@ -7596,13 +7599,29 @@ function premier_mail_etats(PDO $pdo): array
  * Plafonné à ~18 Mo cumulés pour rester livrable.
  * @return array<int, array{filename:string, mime:string, data:string}>
  */
+/**
+ * La pièce jointe d'un document GÉNÉRÉ : son PDF plat et vérifié (`lib/docpdf.php`).
+ * PDF impossible → une pièce SANS contenu qui porte `erreur` : l'aperçu la montre en
+ * rouge et l'envoi est refusé (msg_create, DocuSign) — un document ne part jamais en HTML.
+ */
+function doc_piece_pdf(int $id, string $name): array
+{
+    $r = docpdf_document($id);
+    if (!$r['ok']) return ['filename' => docpdf_nom_fichier($name), 'mime' => 'application/pdf', 'data' => '', 'key' => 'doc:' . $id, 'erreur' => (string) $r['err']];
+    return ['filename' => docpdf_nom_fichier($name), 'mime' => 'application/pdf', 'data' => (string) $r['pdf'], 'key' => 'doc:' . $id];
+}
+
 function stage_document_attachments(string $prospect, string $stageLabel): array
 {
     if (trim($prospect) === '' || trim($stageLabel) === '') return [];
     $out = [];
     $total = 0;
     $max = 18 * 1024 * 1024;
-    $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ? ORDER BY id');
+    // Les pièces SIGNÉES déposées (DIP / contrat signés par DocuSign, scan de la confirmation
+    // de remise — colonne `piece`) sont des archives : jamais rejointes à un e-mail d'étape.
+    static $aPiece = null;
+    if ($aPiece === null) { try { $aPiece = (bool) db()->query("SHOW COLUMNS FROM crm_documents LIKE 'piece'")->fetch(); } catch (Throwable $e) { $aPiece = false; } }
+    $st = db()->prepare('SELECT id, name, body, file_path, mime, template_id FROM crm_documents WHERE prospect = ? AND stage_label = ?' . ($aPiece ? ' AND piece IS NULL' : '') . ' ORDER BY id');
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
     $vus = [];       // un même fichier (ex. certificats : annexe 2 du DIP ET annexe du contrat) ne part qu'une fois
@@ -7617,12 +7636,11 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
             $ext = pathinfo((string) $d['file_path'], PATHINFO_EXTENSION);
             $fname = ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) ? "$name.$ext" : $name;
             $mime = (string) ($d['mime'] ?: 'application/octet-stream');
-        } else {                                                     // document généré (corps HTML)
-            $html = (string) ($d['body'] ?? '');
-            if (trim($html) === '') continue;
-            $data = "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
-            $fname = "$name.html";
-            $mime = 'text/html';
+        } else {                                                     // document généré : son PDF, jamais le HTML
+            if (trim((string) ($d['body'] ?? '')) === '') continue;
+            $pj = doc_piece_pdf((int) $d['id'], $name);
+            if (!empty($pj['erreur'])) { $out[] = $pj; continue; }
+            [$data, $fname, $mime] = [$pj['data'], $pj['filename'], $pj['mime']];
         }
         $total += strlen($data);
         if ($total > $max) break;
@@ -7658,7 +7676,13 @@ function piece_par_cle(string $cle): ?array
 {
     if (!preg_match('/^(sf|tf|doc|etude):(\d+)$/', $cle, $m)) return null;
     $id = (int) $m[2];
-    if ($m[1] === 'doc') return single_document_attachment($id)[0] ?? null;
+    if ($m[1] === 'doc') {
+        $a = single_document_attachment($id)[0] ?? null;
+        // PDF impossible : on montre la raison (l'envoi, lui, est refusé).
+        if ($a && !empty($a['erreur'])) return ['filename' => 'pdf-impossible.html', 'mime' => 'text/html; charset=utf-8',
+            'data' => '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#9B2C2C;padding:20px">⚠ PDF impossible — ' . htmlspecialchars((string) $a['erreur']) . '</body>'];
+        return $a;
+    }
     if ($m[1] === 'etude') return etude_par_opp($id)[0] ?? null;
     ensure_upload_fallback_schema();
     $table = $m[1] === 'sf' ? 'crm_stage_files' : 'crm_template_files';
@@ -7695,13 +7719,8 @@ function single_document_attachment(int $id): array
             $out[] = ['filename' => $fname, 'mime' => (string) ($d['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'doc:' . $id];
         }
     } else {
-        $html = (string) ($d['body'] ?? '');
-        if (trim($html) !== '') {
-            $data = preg_match('/<!doctype|<html/i', $html)
-                ? $html
-                : "<!doctype html><meta charset=\"utf-8\"><title>" . htmlspecialchars($name) . "</title>\n" . $html;
-            $out[] = ['filename' => "$name.html", 'mime' => 'text/html', 'data' => $data, 'key' => 'doc:' . $id];
-        }
+        // Document généré : son PDF (rendu et vérifié par le serveur), jamais le HTML.
+        if (trim((string) ($d['body'] ?? '')) !== '') $out[] = doc_piece_pdf($id, $name);
     }
     $tplId = isset($d['template_id']) && $d['template_id'] !== null ? (int) $d['template_id'] : 0;
     if ($out && $tplId > 0) {
@@ -7766,7 +7785,7 @@ function stage_attachments_list(?string $prospect, ?string $stageLabel, ?int $st
     $add = function (array $items, string $origine) use (&$out) {
         foreach ($items as $a) {
             $out[] = ['name' => (string) $a['filename'], 'size' => strlen((string) $a['data']), 'origine' => $origine, 'key' => (string) ($a['key'] ?? ''),
-                      'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? '')];
+                      'lang' => (string) ($a['lang'] ?? ''), 'repli' => (string) ($a['repli'] ?? ''), 'erreur' => (string) ($a['erreur'] ?? '')];
         }
     };
     if ($f['docs'] && $prospect !== null && $stageLabel !== null && $stageLabel !== '') {
@@ -8436,6 +8455,8 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     $ajoute('Photo du candidat', 'crm_cand_photos', "cand_id IN ($idsIn)", $ids);
     if ($nomsSurs) {
         $nIn = $in($nomsSurs);
+        // Les PDF rendus des documents (crm_doc_pdf) avant les documents qu'ils désignent.
+        $ajoute('Documents', 'crm_doc_pdf', "doc_id IN (SELECT id FROM crm_documents WHERE prospect IN ($nIn))", $nomsSurs);
         $ajoute('Documents', 'crm_documents', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Valeurs du DIP et du contrat', 'crm_doc_valeurs', "prospect IN ($nIn)", $nomsSurs);
         // Countdown d'ouverture (un par candidat, par son NOM) : ses points et
@@ -8778,6 +8799,7 @@ function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
         if ($partent) {
             $ids = array_map(fn ($d) => $d['id'], $partent);
             $pdo->prepare('DELETE FROM crm_documents WHERE prospect = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')->execute(array_merge([$nom], $ids));
+            docpdf_oublier($ids);
         }
         if ($valeursPartent) {
             $cles = array_map(fn ($v) => $v['cle'], $valeursPartent);
@@ -11305,7 +11327,15 @@ function msg_create(array $b, ?string $user): array
             if (isset($vus[$k])) return false;
             $vus[$k] = true; return true;
         }));
-        $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body, $lang), $cc);
+        // Un document généré dont le PDF n'a pas pu être fait : l'e-mail NE PART PAS (il
+        // partirait sans sa pièce, ou avec un HTML). La raison est dite.
+        $sansPdf = array_values(array_filter($annexes, fn ($a) => !empty($a['erreur'])));
+        if ($sansPdf) {
+            $sent = false;
+            $error = 'PDF impossible — ' . implode(' · ', array_map(fn ($a) => '« ' . preg_replace('/\.pdf$/', '', (string) $a['filename']) . ' » : ' . $a['erreur'], array_slice($sansPdf, 0, 3)));
+        } else {
+            $sent = smtp_send($to, $subject !== '' ? $subject : '(sans objet)', $body, $error, $annexes, mail_html_for($body, $lang), $cc);
+        }
         $status = $sent ? 'envoye' : 'echec';
     }
 
@@ -14547,6 +14577,51 @@ try {
         echo $pdf->Output('S');
         exit;
     }
+    /* PDF d'un document généré (lib/docpdf.php) : POST = le rendre et le vérifier tout de
+       suite (à la génération : « PDF plat et propre AVANT envoi ») ; GET = le fichier. */
+    if ($method === 'POST' && preg_match('#^/documents/(\d+)/pdf$#', $path, $m)) {
+        $r = docpdf_document((int) $m[1], !empty($_GET['forcer']));
+        unset($r['pdf']);
+        out($r, $r['ok'] ? 200 : 422);
+    }
+    /* Le PDF d'un ou plusieurs documents (le dossier : DIP puis ses annexes), un seul
+       fichier. ?ids=1,2,3 · ?nom= (nom du fichier) · ?dl=1 (téléchargement). */
+    if ($method === 'GET' && ($path === '/documents/pdf' || preg_match('#^/documents/(\d+)/pdf$#', $path, $m))) {
+        $ids = isset($m[1]) ? [(int) $m[1]] : array_values(array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))))) ;
+        $ids = array_slice(array_values(array_unique($ids)), 0, 40);
+        if (!$ids) out(['error' => 'ids'], 422);
+        if (count($ids) === 1) {
+            $r = docpdf_document($ids[0]);
+            if (!$r['ok']) out(['error' => 'pdf', 'message' => $r['err']], 422);
+            [$pdf, $nom] = [(string) $r['pdf'], (string) $r['nom']];
+        } else {
+            $st = db()->prepare('SELECT id, name, body, file_path FROM crm_documents WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $st->execute($ids);
+            $par = [];
+            foreach ($st->fetchAll() as $d) $par[(int) $d['id']] = $d;
+            $corps = [];
+            foreach ($ids as $id) {
+                $d = $par[$id] ?? null;
+                if (!$d || !empty($d['file_path']) || trim((string) $d['body']) === '') out(['error' => 'pdf', 'message' => "Document $id introuvable ou déposé (pas généré)."], 422);
+                if ($t = docpdf_trous((string) $d['body'])) out(['error' => 'pdf', 'message' => '« ' . $d['name'] . ' » : variables non remplies (' . implode(', ', array_slice($t, 0, 6)) . ').'], 422);
+                $corps[] = (string) $d['body'];
+            }
+            $err = null;
+            $pdf = docpdf_rendre($corps, $err);
+            if ($pdf === null) out(['error' => 'pdf', 'message' => $err], 422);
+            $v = docpdf_verifier($pdf);
+            if (!$v['ok']) out(['error' => 'pdf', 'message' => $v['err']], 422);
+            $nom = (string) ($par[$ids[0]]['name'] ?? 'dossier');
+        }
+        $nom = trim((string) ($_GET['nom'] ?? '')) ?: $nom;
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . strlen($pdf));
+        header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode(docpdf_nom_fichier($nom)));
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        echo $pdf;
+        exit;
+    }
     if ($method === 'GET' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
         $d = document_get((int) $m[1]);
         if (!$d) out(['error' => 'not_found'], 404);
@@ -15133,6 +15208,7 @@ try {
     }
     if ($method === 'DELETE' && preg_match('#^/documents/(\d+)$#', $path, $m)) {
         db()->prepare('DELETE FROM crm_documents WHERE id = ?')->execute([(int) $m[1]]);
+        docpdf_oublier([(int) $m[1]]);
         out(['ok' => true]);
     }
 

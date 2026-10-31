@@ -118,7 +118,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         : auDip && !c.closed ? { k: 'c', txt: 'à faire', sous: `${nbAnnexes ? `+ ${nbAnnexes} annexes` : ''}` } : { k: '', txt: '' })
       // 2. Remise et DocuSign (envoi pour signature sous trois jours)
       const dsAttente = !!remise && !dsDip.length && !contrat && !estSigne
-      cels.push(remise ? (dsAttente ? { k: 'a', txt: jm(remise), sous: 'DocuSign', tip: `DIP remis le ${court(remise)} · DocuSign pas encore envoyé (au plus tard le ${court(plus(remise, 3))})` }
+      cels.push(remise ? (dsAttente ? { k: 'a', txt: jm(remise), sous: 'DocuSign', tip: `DIP remis le ${court(remise)} · DIP signé (DocuSign) pas encore déposé (au plus tard le ${court(plus(remise, 3))})` }
         : { k: 'f', txt: jm(remise), sous: dsDip.length ? 'DocuSign ✓' : undefined, tip: `DIP remis le ${court(remise)}` })
         : dipGenere && !c.closed ? { k: 'c', txt: 'à remettre' } : { k: '', txt: '' })
       // 3. 31 jours
@@ -149,10 +149,10 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       let action = ''; let quand = ''
       switch (prochain) {
         case 0: action = `Générer le DIP${nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''}`; quand = `étape ${i + 1}/${N}`; break
-        case 1: action = remise ? 'Envoyer le DIP par DocuSign' : 'Remettre le DIP'; quand = remise ? `au plus tard le ${jm(plus(remise, 3))}` : dipGenere ? `DIP généré le ${jm(dipGenere)}` : ''; break
+        case 1: action = remise ? 'Déposer le DIP signé (DocuSign)' : 'Remettre le DIP'; quand = remise ? `au plus tard le ${jm(plus(remise, 3))}` : dipGenere ? `DIP généré le ${jm(dipGenere)}` : ''; break
         case 2: action = 'Délai légal en cours'; quand = fin ? `signature possible le ${jm(fin)} · J-${ecart(auj, fin)}` : 'date de remise à enregistrer'; break
         case 3: action = contrat ? 'Générer la convention de prêt et le pacte' : `Générer le contrat${pret ? ' + prêt' : ''}`; quand = fin ? `signature possible depuis le ${jm(fin)}` : ''; break
-        case 4: action = 'Faire signer le contrat'; quand = dsContrat.length ? `DocuSign envoyé le ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : contrat ? `contrat généré le ${jm(contrat)}` : ''; break
+        case 4: action = 'Faire signer le contrat'; quand = dsContrat.length ? `signé (DocuSign) déposé le ${jm(jour(dsContrat[dsContrat.length - 1].le))}` : contrat ? `contrat généré le ${jm(contrat)}` : ''; break
         case 5: action = !cdn ? 'Créer le countdown' : !cdn.ouverture ? 'Poser la date d’ouverture' : 'Envoyer l’accès à l’app (PIN)'; quand = !cdn ? (signe ? `signé le ${jm(signe)}` : '') : cdn.ouverture ? `ouverture le ${jm(ouv)}` : `countdown créé le ${jm(jour(cdn.creeLe))}`; break
         case 6: action = cdn && cdn.retard > 0 ? `${cdn.retard} point${cdn.retard > 1 ? 's' : ''} du countdown en retard` : cdn?.prochain ? cdn.prochain.titre : 'Ouverture à venir'
           quand = cdn?.prochain && !(cdn.retard > 0) ? `le ${jm(jour(cdn.prochain.date))}` : ouv ? `ouverture le ${jm(ouv)} · J-${ecart(auj, ouv)}` : ''; break
