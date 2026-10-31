@@ -635,6 +635,30 @@ async function effacementAppel(method: 'GET' | 'POST', email: string, name: stri
 export const simulerEffacement = (email: string, name: string) => effacementAppel('GET', email, name)
 export const effacerCandidat = (email: string, name: string) => effacementAppel('POST', email, name)
 
+/** « Remettre le dossier au DIP » (administrateur) : ce qui partirait, puis le geste. */
+export type RemiseDip = {
+  ok: boolean; applique?: boolean; error?: string | null; message?: string
+  tout?: boolean; dip?: number; etapeDip?: string; cible?: number; stageIdx?: number; closed?: boolean
+  documents: { id: number; nom: string; etape: string; le: string }[]; documentsGardes?: number
+  valeurs: { cle: string; libelle: string }[]
+  countdown: { id: number; nom: string; ouverture: string; points: number; appareils: number } | null
+  docusign: string[]; reste: string[]
+}
+async function remiseDipAppel(method: 'GET' | 'POST', name: string, tout: boolean): Promise<RemiseDip> {
+  const vide: RemiseDip = { ok: false, documents: [], valeurs: [], countdown: null, docusign: [], reste: [] }
+  try {
+    const r = method === 'GET'
+      ? await apiFetch('/candidates/remise-dip?' + new URLSearchParams({ name, tout: tout ? '1' : '0' }).toString())
+      : await apiFetch('/candidates/remise-dip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, tout }) })
+    const d = await r.json().catch(() => null)
+    if (!d) return { ...vide, error: `HTTP ${r.status}`, message: r.status === 403 ? 'Réservé à un administrateur.' : `Réponse inattendue du serveur (HTTP ${r.status}).` }
+    if (d.error === 'forbidden') return { ...vide, error: 'forbidden', message: 'Réservé à un administrateur.' }
+    return { ...vide, ...d, documents: d.documents ?? [], valeurs: d.valeurs ?? [], countdown: d.countdown ?? null, docusign: d.docusign ?? [], reste: d.reste ?? [] }
+  } catch { return { ...vide, error: 'network', message: 'Connexion impossible.' } }
+}
+export const simulerRemiseDip = (name: string, tout: boolean) => remiseDipAppel('GET', name, tout)
+export const remettreAuDip = (name: string, tout: boolean) => remiseDipAppel('POST', name, tout)
+
 export async function createCandidate(data: {
   firstName: string; lastName: string; email?: string; phone?: string; postalCode?: string; localite?: string
   leadStatus?: string; source?: string; campaignId?: number | null

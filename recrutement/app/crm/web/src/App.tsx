@@ -73,6 +73,7 @@ import EcrireGroupe, { coutSms } from './EcrireGroupe'
 import Fichiers from './Fichiers'
 import Newsletters from './Newsletters'
 import EffacerCandidat from './EffacerCandidat'
+import RemiseDip, { debutRemise } from './RemiseDip'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
@@ -471,6 +472,8 @@ export default function App() {
   const [retenir, setRetenir] = useState<{ cand: Candidate; opp: Opportunity } | null>(null)
   // Effacement RGPD en cours de confirmation (fiche → Profil, administrateur).
   const [effacer, setEffacer] = useState<{ nom: string; email: string } | null>(null)
+  /** « Remettre le dossier au DIP » : le nom du candidat visé. */
+  const [remiseDip, setRemiseDip] = useState<string | null>(null)
   /** Même lieu ? Par identifiant d'abord ; sinon par le libellé complet
    *  (« Namur — Rue de Fer 10 »), sinon par la ville seule (« Namur ») — les
    *  fiches anciennes ne portent souvent que la ville. */
@@ -859,6 +862,7 @@ export default function App() {
       // fenêtre de renvoi resurgissait sur le candidat suivant.
       if (retenir) return                        // RetenirCandidat gère Échap lui-même
       if (effacer) return                        // EffacerCandidat aussi
+      if (remiseDip) return                      // RemiseDip aussi
       if (renvoiForm) return                     // RenvoiQuestionnaire aussi
       if (resendIdx != null) { setResendIdx(null); return }
       if (formFill) { setFormFill(null); return }
@@ -1414,7 +1418,7 @@ export default function App() {
     const suiv = ici + 1 < N ? s.stages[ici + 1] : null
     return suiv?.needsAppointment && affichee === ici ? ici + 1 : affichee
   }
-  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const ouvrirParcours = (idx: number) => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setWizCand(idx); setFicheVue(null); set({ openCand: idx, stageModalOpen: false, viewStage: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /**
    * Écran Leads : ouvre la fiche d'un lead d'après son e-mail (comparé comme le
    * lien #candidat=, minuscules et sans espaces). Plusieurs fiches pour une
@@ -1557,7 +1561,7 @@ export default function App() {
     showFlash(true, `Fiche de ${nom} complétée${o ? ` — ${oppName(o)}` : !v.zone ? ' — emplacement en attente' : ''}. Elle est ouverte : appelez, puis validez l'étape.`)
     return null
   }
-  const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
+  const fermerParcours = () => { setResendIdx(null); setRenvoiForm(null); setRdvForm(null); setEffacer(null); setRemiseDip(null); setWizCand(null); setFicheVue(null); set({ openCand: null, showClosure: false, closureNote: '', closureReason: '' }) }
   /** Arrêter (ou clôturer) : une seule fenêtre, ouverte depuis la fiche. */
   const ouvrirArret = (kind: 'stop' | 'abouti') => {
     setClosureKind(kind)
@@ -3105,8 +3109,15 @@ export default function App() {
                   {user?.role === 'admin' && (
                     <div style={{ marginTop: 26, paddingTop: 14, borderTop: '1px solid rgba(155,44,44,.18)' }}>
                       <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 600, marginBottom: 8 }}>Zone sensible</div>
+                      {s.stages.some((st) => /\bdip\b/.test(st.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) && (
+                        <button onClick={() => setRemiseDip(w.name)}
+                          title="Après des essais ou pour reprendre un dossier : retire le contrat et ce qui suit le DIP (documents, valeurs retenues, countdown et son PIN, envois DocuSign notés) et ramène l'étape. Rien n'est envoyé au candidat."
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
+                          ↩ Remettre le dossier au DIP
+                        </button>
+                      )}
                       <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
-                        title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, son espace candidat et ses demandes reçues."
+                        title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, ses documents, son countdown (code PIN compris) et ses demandes reçues."
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                         🗑 Effacer ce candidat (RGPD)
                       </button>
@@ -4459,6 +4470,47 @@ export default function App() {
             showFlash(true, `${nom} a été effacé du CRM.`)
           }} />
       )}
+      {remiseDip && (() => {
+        const c = s.candidates.find((x) => x.name === remiseDip)
+        if (!c) return null
+        return (
+          <RemiseDip nom={c.name} etapes={s.stages.map((st) => st.name)} stageIdx={clamp(c.stageIdx, N)} dates={c.stageDates} jalons={c.jalons}
+            onClose={() => setRemiseDip(null)}
+            onFait={(r) => {
+              // Le serveur a retiré documents, valeurs, countdown et envois DocuSign
+              // notés ; la fiche ramène ici l'étape, ses dates et ses cases.
+              const nom = c.name
+              const debut = debutRemise(r)
+              const avant = clamp(c.stageIdx, N)
+              const recule = r.cible != null && avant > r.cible
+              setRemiseDip(null)
+              set((st) => ({ candidates: st.candidates.map((x) => {
+                if (x.name !== nom) return x
+                const dates = { ...(x.stageDates ?? {}) }
+                for (const k of Object.keys(dates)) if (Number(k) >= debut) delete dates[k]
+                const jalons = { ...(x.jalons ?? {}) }
+                for (const k of Object.keys(jalons)) if (Number(k) >= debut) delete jalons[k]
+                return { ...x, stageDates: dates, jalons, lastActivityAt: nowDb(),
+                  ...(recule ? { stageIdx: r.cible as number, stageChangedAt: nowDb(), waiting: false } : {}) }
+              }) }))
+              setFicheVue(null)
+              setContratsRev((v) => v + 1)
+              const parts = [
+                r.documents.length ? `${r.documents.length} document${r.documents.length > 1 ? 's' : ''} (${r.documents.map((d) => d.nom).join(' ; ')})` : '',
+                r.valeurs.length ? `${r.valeurs.length} valeur${r.valeurs.length > 1 ? 's' : ''} retenue${r.valeurs.length > 1 ? 's' : ''}` : '',
+                r.countdown ? `le countdown « ${r.countdown.nom} » et son code PIN` : '',
+                r.docusign.length ? `${r.docusign.length} envoi${r.docusign.length > 1 ? 's' : ''} DocuSign noté${r.docusign.length > 1 ? 's' : ''}` : '',
+              ].filter(Boolean)
+              void sendMessage({
+                prospect: nom, direction: 'sortant', channel: 'note',
+                subject: `Dossier remis au DIP (${r.tout ? 'depuis' : 'après'} le DIP)`,
+                body: `${recule ? `Le dossier était à l'étape ${avant + 1} · ${s.stages[avant]?.name ?? ''} ; il revient à l'étape ${(r.cible ?? 0) + 1} · ${s.stages[r.cible ?? 0]?.name ?? ''}. ` : ''}${parts.length ? `Retirés : ${parts.join(', ')}.` : ''}${user?.name ? ` Par ${user.name}.` : ''} Rien n'a été envoyé au candidat.`,
+                tags: ["Retour d'étape"],
+              }).then(() => rafraichirFil(nom))
+              showFlash(true, `${nom} : dossier remis au DIP — rien n'a été envoyé.`)
+            }} />
+        )
+      })()}
       {retenir && (
         <RetenirCandidat
           candidat={retenir.cand}

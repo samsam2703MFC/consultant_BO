@@ -800,6 +800,19 @@ function cdn_passe(bool $force = false): array
     return ['passe' => true] + $bilan;
 }
 
+/** Supprime un countdown et tout ce qui s'y rattache (points et leurs annexes,
+ *  appareils connectés, notifications, journal) : le PIN ne marche plus.
+ *  Utilisé par « Supprimer » (admin) et « Remettre le dossier au DIP ». */
+function cdn_projet_supprimer(int $id): void
+{
+    $pdo = db();
+    $ids = $pdo->prepare('SELECT id FROM crm_cdn_points WHERE projet_id = ?'); $ids->execute([$id]);
+    $pts = array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN));
+    if ($pts) $pdo->exec("DELETE FROM crm_cdn_pieces WHERE cible = 'point' AND cible_id IN (" . implode(',', $pts) . ')');
+    foreach (['crm_cdn_points', 'crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) $pdo->prepare("DELETE FROM $t WHERE projet_id = ?")->execute([$id]);
+    $pdo->prepare('DELETE FROM crm_cdn_projets WHERE id = ?')->execute([$id]);
+}
+
 /* ---------- Routes du CRM (session) ---------- */
 
 function countdown_route(string $method, string $path, array $user): ?array
@@ -824,12 +837,7 @@ function countdown_route(string $method, string $path, array $user): ?array
         }
         if ($method === 'DELETE') {
             if (empty($user['role']) || $user['role'] !== 'admin') { http_response_code(403); return ['error' => 'admin']; }
-            $pdo = db();
-            $ids = $pdo->prepare('SELECT id FROM crm_cdn_points WHERE projet_id = ?'); $ids->execute([$id]);
-            $pts = array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN));
-            if ($pts) $pdo->exec("DELETE FROM crm_cdn_pieces WHERE cible = 'point' AND cible_id IN (" . implode(',', $pts) . ')');
-            foreach (['crm_cdn_points', 'crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) $pdo->prepare("DELETE FROM $t WHERE projet_id = ?")->execute([$id]);
-            $pdo->prepare('DELETE FROM crm_cdn_projets WHERE id = ?')->execute([$id]);
+            cdn_projet_supprimer($id);
             return ['ok' => true] + cdn_projets();
         }
         return null;

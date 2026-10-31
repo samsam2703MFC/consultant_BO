@@ -8433,6 +8433,17 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
         $nIn = $in($nomsSurs);
         $ajoute('Documents', 'crm_documents', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Valeurs du DIP et du contrat', 'crm_doc_valeurs', "prospect IN ($nIn)", $nomsSurs);
+        // Countdown d'ouverture (un par candidat, par son NOM) : ses points et
+        // leurs annexes, les appareils connectés à l'app (PIN), les abonnements
+        // aux notifications, le journal des coches — puis le dossier lui-même.
+        // Dans cet ordre : les enfants avant le projet qu'ils désignent.
+        $cdnP = "SELECT id FROM crm_cdn_projets WHERE prospect IN ($nIn)";
+        $ajoute('Countdown (points et annexes)', 'crm_cdn_pieces', "cible = 'point' AND cible_id IN (SELECT id FROM crm_cdn_points WHERE projet_id IN ($cdnP))", $nomsSurs);
+        $ajoute('Countdown (points et annexes)', 'crm_cdn_points', "projet_id IN ($cdnP)", $nomsSurs);
+        foreach (['crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) {
+            $ajoute("Countdown (appareils, notifications, journal)", $t, "projet_id IN ($cdnP)", $nomsSurs);
+        }
+        $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_projets', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Rappels', 'crm_reminders', "candidate IN ($nIn)", $nomsSurs);
         $ajoute('Rendez-vous', 'crm_appointments', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Immersion (évaluations)', 'crm_immersion_evals', "day_id IN (SELECT id FROM crm_immersion_days WHERE candidate IN ($nIn))", $nomsSurs);
@@ -8591,6 +8602,204 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
     // Trace sans donnée personnelle.
     audit_log('candidate_erased', 'candidate', 'candidat effacé', ['elements' => array_sum($resume), 'categories' => count($resume)]);
     return ['ok' => true, 'applique' => true, 'candidat' => $qui, 'blocages' => [], 'efface' => $resume, 'manuel' => $manuel, 'rev' => $rev];
+}
+
+/**
+ * « Remettre le dossier au DIP » (fiche → Profil → Zone sensible, administrateur) :
+ * défait ce qui suit le DIP — après des essais, ou un dossier à reprendre.
+ *
+ * $tout = false (« Après le DIP ») : le DIP, ses annexes, son n° et sa date de
+ *   remise RESTENT ; partent le contrat (généré seul), le contrat d'associé, la
+ *   convention de prêt, le pacte, les avenants, tout document classé à une
+ *   étape suivante, les valeurs retenues qui ne servent qu'au contrat (société,
+ *   associé, prêt…), le countdown et son PIN, les envois DocuSign notés pour
+ *   ces documents.
+ * $tout = true (« Depuis le DIP ») : en plus, le DIP, ses annexes, toutes les
+ *   valeurs retenues et tous les envois DocuSign notés.
+ *
+ * Ce que porte la fiche (étape, dates d'étape, cases cochées) est ramené par
+ * l'écran, dans l'état (comme « Ramener le dossier à cette étape ») : `cible`
+ * dit l'étape visée. Les e-mails et SMS déjà partis restent au fil : ils sont
+ * partis. Simulation ($appliquer = false) = la liste exacte, rien d'écrit.
+ */
+function candidat_remise_dip(string $nom, bool $tout, bool $appliquer): array
+{
+    $pdo = db();
+    $nom = trim($nom);
+    if ($nom === '') return ['ok' => false, 'error' => 'bad_body', 'message' => 'Candidat manquant.'];
+    $st = $pdo->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE name = ?');
+    $st->execute([$nom]);
+    $fiches = $st->fetchAll();
+    if (!$fiches) return ['ok' => false, 'error' => 'not_found', 'message' => 'Fiche introuvable.'];
+    // Documents, valeurs et countdown se rattachent au NOM : deux fiches du même
+    // nom partageraient ce qui part.
+    if (count($fiches) > 1) return ['ok' => false, 'error' => 'homonyme', 'message' => "Deux fiches portent le nom « $nom » : renommez l'une d'elles d'abord (onglet Profil)."];
+
+    $plat = static fn (string $s): string => strtolower(strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'É' => 'e', 'È' => 'e', 'à' => 'a', 'â' => 'a', 'ç' => 'c', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ù' => 'u']));
+    try { $etapes = array_map('strval', $pdo->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN)); }
+    catch (Throwable $e) { $etapes = []; }
+    $dip = null;
+    foreach ($etapes as $i => $n) { if (preg_match('/\bdip\b/', $plat($n))) { $dip = (int) $i; break; } }
+    if ($dip === null) return ['ok' => false, 'error' => 'sans_dip', 'message' => "Aucune étape du parcours ne s'appelle « DIP » (Paramètres → Étapes du parcours)."];
+    $nomDip = $etapes[$dip];
+    $suivantes = array_slice($etapes, $dip + 1);
+    // Étape visée : celle qui suit le DIP (« après ») ou le DIP lui-même (« depuis »),
+    // seulement si le dossier est plus loin.
+    $cible = $tout ? $dip : min($dip + 1, max(0, count($etapes) - 1));
+
+    // Modèles : la famille du DIP (le DIP et ses annexes, l'annexe 7 = le contrat)
+    // et les documents du contrat.
+    $tpl = []; $dipTpl = null;
+    try {
+        foreach ($pdo->query('SELECT id, code, annexe_de FROM crm_doc_templates')->fetchAll() as $t) {
+            $tpl[(int) $t['id']] = ['code' => (string) ($t['code'] ?? ''), 'de' => (int) ($t['annexe_de'] ?? 0)];
+            if (($t['code'] ?? '') === 'dip') $dipTpl = (int) $t['id'];
+        }
+    } catch (Throwable $e) { /* colonnes d'annexe absentes : pas de DIP en base */ }
+    $codeDe = static fn (int $id): string => $tpl[$id]['code'] ?? '';
+    $famDip = static fn (int $id): bool => $id > 0 && ($codeDe($id) === 'dip' || str_starts_with($codeDe($id), 'dip-annexe-') || ($dipTpl && ($tpl[$id]['de'] ?? 0) === $dipTpl));
+    $CONTRAT = ['contrat-associe', 'convention-pret', 'pacte-actionnaires', 'avenant-contrat'];
+
+    // Documents du candidat.
+    $docs = [];
+    try {
+        $st = $pdo->prepare('SELECT id, template_id, name, stage_label, created_at, file_path FROM crm_documents WHERE prospect = ? ORDER BY created_at, id');
+        $st->execute([$nom]);
+        $docs = $st->fetchAll();
+    } catch (Throwable $e) { /* pas de documents */ }
+    // L'annexe 7 générée AVEC le DIP (le projet de contrat du dossier) se reconnaît
+    // à un DIP classé dans les dix minutes ; seule, c'est le contrat.
+    $datesDip = [];
+    foreach ($docs as $d) if ($codeDe((int) ($d['template_id'] ?? 0)) === 'dip') $datesDip[] = strtotime((string) $d['created_at']) ?: 0;
+    $avecDip = static function (array $d) use ($datesDip): bool {
+        $t = strtotime((string) $d['created_at']) ?: 0;
+        foreach ($datesDip as $x) if (abs($t - $x) <= 600) return true;
+        return false;
+    };
+    $partent = []; $restent = 0;
+    foreach ($docs as $d) {
+        $tid = (int) ($d['template_id'] ?? 0);
+        $code = $codeDe($tid);
+        $etape = trim((string) ($d['stage_label'] ?? ''));
+        $apres = $etape !== '' && in_array($etape, $suivantes, true);
+        if ($tout) $part = $apres || $famDip($tid) || in_array($code, $CONTRAT, true) || $etape === $nomDip;
+        elseif (in_array($code, $CONTRAT, true)) $part = true;
+        elseif ($code === 'dip-annexe-7') $part = $apres || !$avecDip($d);
+        else $part = $apres && !$famDip($tid);
+        if ($part) $partent[] = ['id' => (int) $d['id'], 'nom' => (string) $d['name'], 'etape' => $etape, 'le' => (string) $d['created_at'], 'fichier' => (string) ($d['file_path'] ?? '')];
+        else $restent++;
+    }
+
+    // Valeurs retenues : « depuis » = toutes ; « après » = celles qui ne servent
+    // pas au DIP lui-même (ses annexes hors annexe 7), sa date de remise et son n°.
+    $vals = [];
+    try {
+        $st = $pdo->prepare('SELECT var_key, valeur FROM crm_doc_valeurs WHERE prospect = ?');
+        $st->execute([$nom]);
+        foreach ($st->fetchAll() as $r) $vals[(string) $r['var_key']] = (string) $r['valeur'];
+    } catch (Throwable $e) { /* table absente */ }
+    $libelles = [];
+    $clesDip = ['date_signature_dip' => true, 'dip_numero' => true];
+    try {
+        foreach ($pdo->query('SELECT template_id, var_key, label FROM crm_doc_variables ORDER BY position, id')->fetchAll() as $v) {
+            $k = (string) $v['var_key'];
+            if (!isset($libelles[$k]) && trim((string) $v['label']) !== '') $libelles[$k] = trim((string) $v['label']);
+            $tid = (int) $v['template_id'];
+            if ($famDip($tid) && $codeDe($tid) !== 'dip-annexe-7') $clesDip[$k] = true;
+        }
+    } catch (Throwable $e) { /* pas de variables */ }
+    // Libellés courts : sans les exemples ni renvois entre parenthèses.
+    $libelles = array_map(static function (string $l): string {
+        $c = $l;
+        do { $avant = $c; $c = (string) preg_replace('/\s*\([^()]*\)/u', '', $c); } while ($c !== $avant);
+        return trim($c) !== '' ? trim($c) : $l;
+    }, $libelles);
+    $libelles = array_merge($libelles, ['pacte_pret' => 'Prêt de la marque', 'associe_contrat' => "Contrat d'associé (oui / non)", 'date_signature_dip' => 'Date de remise du DIP', 'dip_numero' => 'N° du DIP']);
+    $valeursPartent = [];
+    foreach ($vals as $k => $v) {
+        if ($tout || !isset($clesDip[$k])) $valeursPartent[] = ['cle' => $k, 'libelle' => $libelles[$k] ?? $k];
+    }
+
+    // Countdown et son PIN.
+    $cdn = null;
+    try {
+        $st = $pdo->prepare('SELECT p.id, p.nom, p.ouverture, (SELECT COUNT(*) FROM crm_cdn_points x WHERE x.projet_id = p.id) points,
+                                    (SELECT COUNT(*) FROM crm_cdn_acces a WHERE a.projet_id = p.id) appareils
+                               FROM crm_cdn_projets p WHERE p.prospect = ?');
+        $st->execute([$nom]);
+        $r = $st->fetch();
+        if ($r) $cdn = ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'ouverture' => (string) ($r['ouverture'] ?? ''), 'points' => (int) $r['points'], 'appareils' => (int) $r['appareils']];
+    } catch (Throwable $e) { /* pas de countdown */ }
+
+    // Envois DocuSign notés au fil (« Signature demandée — <document> ») : ceux des
+    // documents qui partent (« après » : tout sauf le DIP).
+    $ds = [];
+    try {
+        $st = $pdo->prepare("SELECT id, subject FROM crm_messages WHERE prospect = ? AND tags LIKE '%DocuSign%'");
+        $st->execute([$nom]);
+        foreach ($st->fetchAll() as $m) {
+            $doc = preg_replace('/^Signature demandée — /u', '', (string) $m['subject']);
+            if ($tout || !preg_match('/\bdip\b|pr[ée]contractuel/iu', $doc)) $ds[] = ['id' => (int) $m['id'], 'doc' => $doc];
+        }
+    } catch (Throwable $e) { /* pas de messages */ }
+
+    $reste = ["Les e-mails et SMS déjà partis restent au fil (ils sont partis)."];
+    if ($ds) $reste[] = "DocuSign : annulez chez DocuSign l'enveloppe envoyée, si elle est partie.";
+    try {
+        $st = $pdo->prepare('SELECT city, spot FROM crm_cd_opportunities WHERE assigned_candidate_id = ?');
+        $st->execute([(int) $fiches[0]['id']]);
+        foreach ($st->fetchAll() as $o) {
+            $lieu = trim(trim((string) $o['city']) . ' — ' . trim((string) ($o['spot'] ?? '')), ' —');
+            $reste[] = "Il reste retenu pour « $lieu » : « Libérer » dans Gérer les emplacements, si besoin.";
+        }
+    } catch (Throwable $e) { /* colonne absente */ }
+    try {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM crm_appointments WHERE prospect = ? AND starts_at >= NOW()');
+        $st->execute([$nom]);
+        $n = (int) $st->fetchColumn();
+        if ($n) $reste[] = "$n rendez-vous à venir restent à l'agenda (écran Rendez-vous).";
+    } catch (Throwable $e) { /* pas d'agenda */ }
+
+    $bilan = ['ok' => true, 'applique' => false, 'tout' => $tout, 'dip' => $dip, 'etapeDip' => $nomDip, 'cible' => $cible,
+        'stageIdx' => (int) $fiches[0]['stage_idx'], 'closed' => (int) $fiches[0]['closed'] === 1,
+        'documents' => array_map(fn ($d) => ['id' => $d['id'], 'nom' => $d['nom'], 'etape' => $d['etape'], 'le' => $d['le']], $partent),
+        'documentsGardes' => $restent, 'valeurs' => $valeursPartent, 'countdown' => $cdn,
+        'docusign' => array_map(fn ($x) => $x['doc'], $ds), 'reste' => $reste];
+    if (!$appliquer) return $bilan;
+    if ($bilan['closed']) return ['ok' => false, 'error' => 'clos', 'message' => "Le parcours est arrêté : rouvrez-le d'abord (barre du bas de la fiche)."] + $bilan;
+
+    $pdo->beginTransaction();
+    try {
+        if ($partent) {
+            $ids = array_map(fn ($d) => $d['id'], $partent);
+            $pdo->prepare('DELETE FROM crm_documents WHERE prospect = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')->execute(array_merge([$nom], $ids));
+        }
+        if ($valeursPartent) {
+            $cles = array_map(fn ($v) => $v['cle'], $valeursPartent);
+            $pdo->prepare('DELETE FROM crm_doc_valeurs WHERE prospect = ? AND var_key IN (' . implode(',', array_fill(0, count($cles), '?')) . ')')->execute(array_merge([$nom], $cles));
+        }
+        if ($ds) {
+            $ids = array_map(fn ($x) => $x['id'], $ds);
+            $pdo->prepare('DELETE FROM crm_messages WHERE prospect = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')')->execute(array_merge([$nom], $ids));
+        }
+        if ($cdn) {
+            require_once __DIR__ . '/lib/countdown.php';
+            cdn_projet_supprimer($cdn['id']);
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('remise au DIP : ' . $e->getMessage());
+        return ['ok' => false, 'error' => 'server_error', 'message' => "La remise au DIP a échoué ; rien n'a été modifié."] + $bilan;
+    }
+    // Fichiers déposés (documents téléversés à une étape suivante) : après le commit.
+    foreach ($partent as $d) {
+        if ($d['fichier'] === '') continue;
+        $f = __DIR__ . '/../uploads/documents/' . basename($d['fichier']);
+        if (is_file($f)) @unlink($f);
+    }
+    audit_log('candidate_reset_dip', 'candidate', $nom, ['mode' => $tout ? 'depuis' : 'apres', 'documents' => count($partent), 'valeurs' => count($valeursPartent), 'countdown' => $cdn ? 1 : 0, 'docusign' => count($ds)]);
+    return ['applique' => true] + $bilan;
 }
 
 /**
@@ -13551,6 +13760,15 @@ try {
         $r = candidat_effacement((string) ($b['email'] ?? ''), (string) ($b['name'] ?? ''), $method === 'POST');
         $code = $r['ok'] ? 200 : (($r['error'] ?? '') === 'not_found' ? 404 : (($r['error'] ?? '') === 'blocked' ? 409 : 500));
         out($r, $method === 'GET' && ($r['error'] ?? '') === 'blocked' ? 200 : $code);
+    }
+
+    // « Remettre le dossier au DIP » : GET = ce qui partirait, POST = on le retire.
+    if (($method === 'GET' || $method === 'POST') && $path === '/candidates/remise-dip') {
+        require_crm_admin();
+        $b = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: 'null', true) ?: []) : $_GET;
+        $r = candidat_remise_dip((string) ($b['name'] ?? ''), !empty($b['tout']) && (string) $b['tout'] !== '0', $method === 'POST');
+        $err = (string) ($r['error'] ?? '');
+        out($r, ($r['ok'] ?? false) ? 200 : ($err === 'not_found' ? 404 : ($err === 'server_error' ? 500 : 409)));
     }
 
     if (($method === 'GET' || $method === 'POST') && $path === '/candidates/link-opps') {

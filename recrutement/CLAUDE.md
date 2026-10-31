@@ -2887,7 +2887,10 @@
   l'adresse), rappels, rendez-vous (+ événements Google, puis réécriture des
   « ⏰ rappels » du jour), questionnaires (réponses, liens, file de score),
   conversation portail, immersion, suivi automatique, couleur d'agenda, compte
-  espace candidat et ses tables, `crm_fl_leads`.
+  espace candidat et ses tables, `crm_fl_leads`, et son **countdown**
+  (`crm_cdn_*` : points et leurs annexes, appareils connectés, abonnements,
+  notifications, journal, le projet — son code PIN ne marche plus ; il
+  restait seul dans la liste avant le 31 oct. 2026).
 - **Pierres tombales** — sinon un importeur recrée la donnée : `crm_fl_meta_leads`
   passe au statut terminal `efface` (nom/e-mail/téléphone vidés ; le
   rattrapage Meta ne reprend que `recu`/`erreur`) ; les e-mails relevés par
@@ -2902,6 +2905,43 @@
   rien de ce qui n'est rattaché qu'au nom : c'est dit dans la liste manuelle.
 - Journal d'audit **pseudonymisé** (« candidat effacé », détail vidé) + une
   ligne `candidate_erased` sans donnée personnelle.
+
+## Remettre le dossier au DIP (31 oct. 2026)
+
+- Client : « je vais faire des tests ; est-ce que j'ai la possibilité après
+  d'effacer le parcours post DIP d'un candidat ? » — fiche → onglet Profil →
+  « Zone sensible » → **« ↩ Remettre le dossier au DIP »**, administrateur
+  seulement (à côté de « Effacer ce candidat »), visible quand une étape
+  s'appelle « DIP ». Fenêtre `RemiseDip.tsx` (z-index 262, Échap = elle seule) :
+  deux portées — **« Après le DIP »** (défaut : le DIP, ses annexes, son n° et
+  sa date de remise RESTENT) · **« Depuis le DIP »** (ils repartent aussi) ;
+  la simulation liste exactement ce qui part, on tape le nom pour confirmer.
+  Rien n'est envoyé au candidat.
+- Serveur : `candidat_remise_dip()` (`GET /candidates/remise-dip?name=&tout=`
+  = simulation, `POST` = écriture, `require_crm_admin`, une transaction) retire
+  · les **documents** du candidat (`crm_documents`, fichiers déposés compris) :
+  contrat d'associé, convention de prêt, pacte, avenants, tout document classé
+  à une étape APRÈS le DIP, et l'annexe 7 générée SEULE (= le contrat ; celle
+  générée avec le DIP se reconnaît à un DIP classé dans les dix minutes) ;
+  « depuis » : aussi le DIP, ses annexes et ce qui est classé à l'étape DIP ;
+  · les **valeurs retenues** (`crm_doc_valeurs`) : « après » = celles qui ne
+  servent pas au DIP lui-même (variables du DIP et de ses annexes hors
+  annexe 7, `date_signature_dip`, `dip_numero` gardées) ; « depuis » = toutes ;
+  · le **countdown** et son PIN (`cdn_projet_supprimer`, `countdown.php`, la
+  même suppression que l'écran Countdown) ;
+  · les **envois DocuSign notés au fil** (« Signature demandée — … ») des
+  documents qui partent (« après » : sauf le DIP) — l'enveloppe chez DocuSign,
+  elle, s'annule à la main (dit dans la fenêtre).
+  Refus : fiche introuvable (404), deux fiches du même nom (tout se rattache au
+  NOM), pas d'étape « DIP », parcours arrêté (« rouvrez-le d'abord ») — 409.
+  Audit `candidate_reset_dip` (portée, nombres).
+- L'écran ramène ce que porte la fiche, dans l'état (comme `ramenerEtape`) :
+  étape → celle qui suit le DIP (« après ») ou le DIP (« depuis ») si le
+  dossier est plus loin (`cible`), dates d'étape et **cases cochées** de ces
+  étapes retirées (`debutRemise`), note « Dossier remis au DIP » au fil
+  (étiquette « Retour d'étape » : d'où, vers où, ce qui est parti, qui).
+  Restent : e-mails et SMS déjà partis, rendez-vous, emplacement retenu (dits
+  dans la fenêtre).
 
 ## Retenir le candidat final d'un emplacement
 
