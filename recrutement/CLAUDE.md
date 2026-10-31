@@ -2631,7 +2631,18 @@
   `templates_all` et `read_state`, bilan `…_bilan` lu par le diagnostic des
   données) : plus dans la fiche ni dans Générer ; rien n'est effacé, il se
   réactive dans Paramètres → Documents.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (19) + `DIP_ANCIENS`
+- **Version 20 : texte français corrigé** (client, 31 oct. 2026 : « corrige le texte
+  français ») — erreurs du texte source relevées à la traduction NL : contrat art. 15.4
+  (« mention du droit du Franchiseur »), art. 8.3.4 (« à première demande du
+  Franchiseur »), art. 19 (phrase tronquée → « tribunaux de l'entreprise francophones du
+  siège social du Franchiseur, même en cas de référé… »), « bases de données des marques
+  Benelux », « légitimement » ; DIP : « article I.11, 2° » (×3), « signée par ASIMA »,
+  « signé le 25/08/2022 avec JDSO FOOD », « dans la base de données des marques Benelux »,
+  « état général du marché (article X.28 du CDE). », « franchisés du Réseau », « Point de
+  Vente » au lieu de « restaurant » (§ III.2), perspective d'ouverture sans redite. La NL du
+  DIP suit (`DIP_ANCIENS_NL`). Restent au client / à l'avocat : la forme juridique d'ASIMA
+  (bv ?), la relecture juridique de la NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (20) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
