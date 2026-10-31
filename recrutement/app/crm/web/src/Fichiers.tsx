@@ -377,7 +377,7 @@ export default function Fichiers(p: {
             <label style={{ display: 'block', fontSize: '11.5px', color: MUT, margin: '12px 0 4px' }}>Dossier</label>
             <select value={choisi.dossier} onChange={(e) => maj(choisi, { dossier: e.target.value as DossierProjet })}
               style={{ width: '100%', border: `1px solid ${LIGNE}`, borderRadius: 8, padding: '7px 9px', fontSize: '12.5px', fontFamily: 'inherit' }}>
-              {DOSSIERS.map((d) => <option key={d.k} value={d.k}>{d.icone} {d.label}</option>)}
+              {DOSSIERS.map((d) => <option key={d.k} value={d.k}>{d.label}</option>)}
             </select>
             <div style={{ fontSize: '11.5px', color: MUT, marginTop: 8, lineHeight: 1.5 }}>{VIS[choisi.visible].aide}{choisi.dossier === 'plans' ? ' Un plan n’est jamais visible avant la signature.' : ''}</div>
             {choisi.source !== 'emplacement' && (

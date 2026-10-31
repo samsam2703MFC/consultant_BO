@@ -862,3 +862,9 @@ export const scoutingUrl = (p: { lat?: number | null; lng?: number | null; cp?: 
   const s = q.toString()
   return './#scouting=' + pt + (s ? '&' + s : '')
 }
+
+/** Emojis au trait (client, oct. 2026 : « éviter les icônes et emojis en
+ *  couleur ») : la police monochrome du CRM (styles.css) les dessine, sauf
+ *  ceux suivis du sélecteur U+FE0F, que le navigateur repasse en couleur.
+ *  Pour un texte venu de la base (icône d'un type de newsletter…). */
+export const mono = (s: string | null | undefined): string => (s || '').replace(/\uFE0F/g, '')

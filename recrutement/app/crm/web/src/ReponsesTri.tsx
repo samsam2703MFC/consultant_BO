@@ -215,7 +215,7 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
             <input type="checkbox" checked={arretes} onChange={(e) => { setArretes(e.target.checked); setSel(new Set()) }} style={{ accentColor: ACCENT }} />Avec les dossiers arrêtés
           </label>
           <select value={lieu} onChange={(e) => { setLieu(e.target.value); setSel(new Set()) }} aria-label="Lieu" style={{ ...champ, maxWidth: 220 }}>
-            <option value="">📍 Tous les lieux</option>
+            <option value="">Tous les lieux</option>
             {lieux.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Nom, e-mail, lieu…" style={{ ...champ, width: 200 }} />

@@ -148,11 +148,11 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
     <div style={{ display: 'grid', gap: 14 }}>
       <div className="crm-ml-cartes" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
         {carteModele(dip, '📄', 'DIP — Document d’information précontractuelle', { annexes: annexes.length })}
-        {carteModele(contrat, '✍️', 'Contrat de franchise', { annexes: annexesContrat.length + 2 })}
+        {carteModele(contrat, '✍', 'Contrat de franchise', { annexes: annexesContrat.length + 2 })}
         {carteModele(associe, '🤝', 'Contrat d’associé', { annexes: 0 })}
         {carteModele(avenant, '📝', 'Avenant au contrat', { annexes: 0 })}
         {carteModele(convention, '🏦', 'Convention de prêt avec garantie', { annexes: 0 })}
-        {carteModele(pacte, '⚖️', 'Pacte d’actionnaires', { annexes: 0 })}
+        {carteModele(pacte, '⚖', 'Pacte d’actionnaires', { annexes: 0 })}
       </div>
 
       {/* Annexes du DIP */}

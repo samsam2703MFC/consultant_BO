@@ -130,7 +130,7 @@ export function VueCandidats(p: {
           </div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <select value={p.lieuFiltre} onChange={(e) => p.onLieu(e.target.value)} aria-label="Lieu" style={{ ...champ, flex: '1 1 auto' }}>
-              <option value="">📍 Tous les lieux</option>
+              <option value="">Tous les lieux</option>
               {p.lieux.map((l) => <option key={l.k} value={l.k}>{l.label} ({l.n})</option>)}
             </select>
             {p.lignes.length > 0 && <button type="button" style={icone} onClick={() => p.onEcrire(p.lignes.map((l) => l.c))} title={`Écrire (e-mail ou SMS) aux ${p.lignes.length} de la liste affichée — les sans-adresse sont nommés avant l'envoi`} aria-label={`Écrire aux ${p.lignes.length}`}>✉</button>}

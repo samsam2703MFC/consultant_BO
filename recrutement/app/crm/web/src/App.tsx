@@ -5942,7 +5942,7 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
       <div className="crm-sheet" style={{ position: 'relative', width: 'min(560px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(0,0,0,.3)', animation: 'crmUp .22s ease' }}>
         <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(60,60,67,.14)', margin: '0 auto 14px' }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div style={{ fontSize: '17px', fontWeight: 600, color: '#1D1D1F' }}>✏️ Note rapide</div>
+          <div style={{ fontSize: '17px', fontWeight: 600, color: '#1D1D1F' }}>✏ Note rapide</div>
           <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

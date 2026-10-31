@@ -100,7 +100,7 @@ export default function ConditionsContrat() {
           <option value="reseau">Tout le réseau — tous les DIP</option>
           {lieux.map((o) => {
             const n = nAdaptes(o.id)
-            return <option key={o.id} value={`opp:${o.id}`}>📍 {nomLieu(o)}{n ? ` — ${n} adaptée${n > 1 ? 's' : ''}` : ''}{o.archived && !o.assignedCandidateId ? ' (archivé)' : ''}</option>
+            return <option key={o.id} value={`opp:${o.id}`}>{nomLieu(o)}{n ? ` — ${n} adaptée${n > 1 ? 's' : ''}` : ''}{o.archived && !o.assignedCandidateId ? ' (archivé)' : ''}</option>
           })}
         </select>
       </div>

@@ -339,7 +339,7 @@ export function FicheCandidat({
             </div>
           </div>
           {c.phone ? <a href={`tel:${c.phone}`} className="crm-fiche-act" style={{ ...ic, textDecoration: 'none' }}>📞 Appeler</a> : null}
-          <button onClick={onEcrire} className="crm-fiche-act" style={ic}>✉️ Écrire</button>
+          <button onClick={onEcrire} className="crm-fiche-act" style={ic}>✉ Écrire</button>
           <button onClick={onClose} aria-label="Fermer" className="crm-fiche-x" style={{ ...ic, padding: '0 11px' }}>✕</button>
         </div>
 
@@ -377,7 +377,7 @@ export function FicheCandidat({
                 📵 Dernier SMS non reçu · {libelleSmsStatut(c.smsNonDelivre.statut)}
               </div>
             )}
-            <Ligne icone="✉️" texte={c.email || '—'} />
+            <Ligne icone="✉" texte={c.email || '—'} />
             <Ligne icone="📍" texte={c.zone || 'En attente'} />
             {profil && (
               <button onClick={() => setOnglet('profil')}
@@ -921,7 +921,7 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
       case 'presence': b = <><button onClick={() => onCase(x.k, { type: 'presence', valeur: 'present' })} disabled={busy} style={btn(VERT)}>✓ Présent</button>
         <button onClick={() => onCase(x.k, { type: 'presence', valeur: 'absent' })} disabled={busy} style={btn('#9B2C2C')}>Annulé</button></>; break
       case 'resume': b = <button onClick={() => ouvrir(x.k, 'resume')} disabled={busy} style={btn(ACCENT)}>✎ Rédiger le résumé</button>; break
-      case 'remis': b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Remis</button><button onClick={onEcrire} disabled={busy} style={btn()}>✉️ Envoyer</button></>; break
+      case 'remis': b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Remis</button><button onClick={onEcrire} disabled={busy} style={btn()}>✉ Envoyer</button></>; break
       case 'montant': b = <button onClick={() => ouvrir(x.k, 'montant')} disabled={busy} style={btn(ACCENT)}>Saisir la date{' '}et le montant</button>; break
       case 'formulaire': case 'immersion': b = main; break
       default: b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Cocher</button><button onClick={() => ouvrir(x.k, 'mot')} disabled={busy} style={btn()}>+ un mot</button></>

@@ -675,7 +675,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         <div style={{ flex: '0 1 300px', minWidth: 240 }}>
           <div style={{ ...groupe, marginBottom: 6 }}>Sa fiche</div>
           {ligne('📍', c.oppId != null ? libelle : '', c.oppId != null ? 'emplacement plus actif' : libelle ? `À rattacher — ${libelle}` : 'À rattacher')}
-          {ligne('✉️', (c.email || '').trim(), 'e-mail manquant')}
+          {ligne('✉', (c.email || '').trim(), 'e-mail manquant')}
           {ligne('📞', (c.phone || '').trim(), 'téléphone manquant')}
           {ligne('🏷', (c.postalCode || '').trim() ? lieuDeVieTexte(tableCp, c.postalCode, c.localite) : '', 'code postal manquant')}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
@@ -949,7 +949,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             {!diag.ok ? <div style={{ color: '#9B2C2C' }}>Diagnostic impossible : {diag.error}</div> : <>
               {(diag.constats ?? []).map((c, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
-                  <span style={{ flex: '0 0 auto', width: 18 }}>{c.niveau === 'ok' ? '✅' : c.niveau === 'alerte' ? '⚠️' : '❌'}</span>
+                  <span style={{ flex: '0 0 auto', width: 18 }}>{c.niveau === 'ok' ? '✅' : c.niveau === 'alerte' ? '⚠' : '❌'}</span>
                   <span><b>{c.titre}</b> — <span style={{ color: c.niveau === 'erreur' ? '#9B2C2C' : '#5A5A5F' }}>{c.detail}</span></span>
                 </div>
               ))}
@@ -958,7 +958,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                   <div style={{ ...groupe, marginBottom: 6 }}>Leads sans e-mail ou en erreur, relus chez Meta à l'instant</div>
                   {(diag.leads ?? []).map((l) => (
                     <div key={l.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderTop: '1px solid rgba(60,60,67,.05)' }}>
-                      <span style={{ flex: '0 0 auto', width: 18 }}>{l.niveau === 'ok' ? '✅' : l.niveau === 'alerte' ? '⚠️' : '❌'}</span>
+                      <span style={{ flex: '0 0 auto', width: 18 }}>{l.niveau === 'ok' ? '✅' : l.niveau === 'alerte' ? '⚠' : '❌'}</span>
                       <span style={{ minWidth: 0 }}>
                         <b>{l.nom || `lead ${l.id}`}</b>{l.formulaire ? <span style={{ color: '#86868B' }}> · « {l.formulaire} »</span> : null}
                         <span style={{ display: 'block', color: l.niveau === 'erreur' ? '#9B2C2C' : '#5A5A5F' }}>{l.cause}</span>

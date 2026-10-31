@@ -254,7 +254,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
     else setMsg({ ok: false, text: r.error || 'Échec du téléversement.' })
   }
   return (
-    <Section icon="🖋️" title="Contenus de la landing (offre, chiffres, équipe)" status={<Dot on={configured} />}
+    <Section icon="🖋" title="Contenus de la landing (offre, chiffres, équipe)" status={<Dot on={configured} />}
       help={<>Ces trois sections de la <b>page franchise</b> se gèrent ici, en FR et NL — aucun code, aucune migration. « Rétablir » recharge le contenu d'origine du site (il faut ensuite <b>Enregistrer</b>). Vider une liste masque la section correspondante sur la page. La carte <b>mise en avant</b> (rubis, sur 2 colonnes) est celle cochée « accent » ; le <b>dernier</b> chiffre clé est affiché en rubis ; l'avatar est le texte du rond (2-3 lettres — « net » affiche l'icône réseau).</>}>
 
       <div style={lcHead}>Ce que nous offrons <span style={{ color: '#AEAEB2', fontWeight: 400 }}>{offer.length}/9</span></div>
@@ -756,7 +756,7 @@ function SitePhotosBlock() {
   }
   const thumb = (src: string) => (/^(https?:)?\//.test(src) ? src : '/franchise-landing/' + src)
   return (
-    <Section icon="🖼️" title="Carrousel photos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
+    <Section icon="🖼" title="Carrousel photos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
       help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>crm_fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
       {!ready && (
         <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5A5A5F' }}>
@@ -1184,7 +1184,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
   }
 
   return (
-    <Section icon="✉️" title="E-mail (envoi & réception)" status={<Dot on={!!settings.smtpConfigured} />}
+    <Section icon="✉" title="E-mail (envoi & réception)" status={<Dot on={!!settings.smtpConfigured} />}
       help={<>Connecte votre boîte e-mail au CRM. <b>SMTP</b> = envoi (e-mails d'étape, invitations RDV, rappels) ; <b>IMAP</b> = réception (les réponses des candidats remontent dans la Messagerie). <b>Port/Sécurité</b> : 587=STARTTLS, 465=SSL (réglé automatiquement). Le mot de passe est stocké côté serveur et jamais réaffiché. Utilisez « Envoyer un test » pour valider.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
@@ -1286,7 +1286,7 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
   const test = async () => { setBusy(true); const r = await testWebPush(); setBusy(false); setMsg(r.ok ? { ok: true, text: `Push de test envoyé à ${r.sent ?? 0} appareil(s).` } : { ok: false, text: 'Échec du push de test.' }) }
   return (
     <Section icon="🔔" title="Notifications" status={<Dot on={on} />}
-      help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠️ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
+      help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F' }}>Notifications à l'arrivée d'un e-mail</div>
@@ -1750,7 +1750,7 @@ function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved:
     if (r) { onSaved(r); setMsg({ ok: true, text: 'Mise en page e-mail enregistrée.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="✉️" title="Mise en page des e-mails" status={<Dot on={htmlOn} />}
+    <Section icon="✉" title="Mise en page des e-mails" status={<Dot on={htmlOn} />}
       help={<>Vos e-mails d'étape et invitations RDV partent habillés de la charte L'Atelier By. <b>Attention :</b> les messageries (Gmail, Outlook, Apple Mail) ne comprennent <b>pas</b> le même CSS que les documents PDF — d'où une mise en page e-mail <b>dédiée</b> (tableaux HTML, styles en ligne). Placez <code>{'{{contenu}}'}</code> à l'endroit du texte et <code>{'{{logo}}'}</code> pour le logo. Le texte que vous tapez reste en clair ; il est converti en paragraphes puis inséré ici. Champ vide = habillage par défaut. Vous pouvez aussi tout désactiver pour repasser en texte brut.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
@@ -1838,7 +1838,7 @@ function DocusignBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (
     if (r) { setKey(''); onSaved(r); setMsg({ ok: true, text: 'DocuSign enregistré.' }) } else setMsg({ ok: false, text: 'Échec de l\'enregistrement.' })
   }
   return (
-    <Section icon="✍️" title="Signature électronique (DocuSign)" status={<Dot on={!!settings.dsConfigured} />}
+    <Section icon="✍" title="Signature électronique (DocuSign)" status={<Dot on={!!settings.dsConfigured} />}
       help={<>Permet d'envoyer un document <b>à signer</b> en 1 clic (bouton « ✍ Envoyer à signer »). On relie votre compte DocuSign via une app <b>JWT</b> : Integration Key, User ID, Account ID, Base API, et la clé privée RSA. <b>Démo</b> pour tester, <b>Production</b> pour le réel. Après enregistrement, cliquez « Autoriser l'accès » une fois (consentement).</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>

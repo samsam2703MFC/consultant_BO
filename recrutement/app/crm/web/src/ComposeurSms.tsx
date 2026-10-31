@@ -1,6 +1,6 @@
 /**
  * Écrire un SMS à UN candidat — un seul composeur, deux entrées : la fenêtre
- * « ✉️ Écrire » (choix « 💬 Envoyer un SMS ») et la réponse sous les bulles du
+ * « ✉ Écrire » (choix « 💬 Envoyer un SMS ») et la réponse sous les bulles du
  * Fil de la fiche (réponses SMS, maquette validée par le client, oct. 2026).
  *
  * Modèles « intelligents » (client : « une drop list de templates qui
@@ -128,7 +128,7 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <select value={modeleId} onChange={(e) => choisirModele(Number(e.target.value))} aria-label="Modèle de SMS"
             style={{ ...input, flex: 1, minWidth: 0, appearance: 'auto', cursor: 'pointer', ...(compact ? { padding: '7px 10px', fontSize: '12.5px' } : {}) }}>
-            <option value={0}>{compact ? 'Modèle ▾ — ou écrivez' : '✍ Nouveau message'}</option>
+            <option value={0}>{compact ? 'Modèle ▾ — ou écrivez' : 'Nouveau message'}</option>
             {modelesSms.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
           {modeleId > 0 && (

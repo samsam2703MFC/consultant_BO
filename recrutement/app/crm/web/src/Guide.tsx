@@ -18,7 +18,7 @@ const GUIDE: Group[] = [
       { q: 'Comment écrire à plusieurs candidats ?', a: "Filtrez la liste (périmètre, lieu, recherche) puis « ✉ Écrire à ces N » : un seul composeur, e-mail ou SMS, dans la langue de chacun. Les candidats sans adresse sont nommés avant l'envoi.", where: 'Parcours → Écrire à ces N', kw: 'groupe diffusion newsletter sms plusieurs repertoire' },
       { q: 'Comment faire avancer un candidat ?', a: "Ouvrez sa fiche : « Valider l'étape » en bas (grisé avec sa raison s'il manque une pièce requise). L'e-mail de l'étape s'affiche en aperçu avant de partir.", where: 'Fiche → Valider l’étape', kw: 'valider etape avancer pipeline' },
       { q: 'Comment consigner un appel ?', a: "« 📞 Appel » dans le fil de la fiche : vous dites ce qui s'est passé (a répondu, en attente, pas de réponse) et le CRM pose la relance suivante.", where: 'Fiche → Fil → Appel', kw: 'appel telephone relance rappel' },
-      { q: 'Écrire, renvoyer, rendez-vous : quelle différence ?', a: "« ✉️ Écrire » (en haut de la fiche) = un message libre. « ↻ Renvoyer l'e-mail » = le message de l'étape. « 📅 Rendez-vous » = la fenêtre de rendez-vous, qui envoie UNE confirmation au candidat (avec le .ics).", where: 'Fiche', kw: 'ecrire renvoyer email rendez-vous message' },
+      { q: 'Écrire, renvoyer, rendez-vous : quelle différence ?', a: "« ✉ Écrire » (en haut de la fiche) = un message libre. « ↻ Renvoyer l'e-mail » = le message de l'étape. « 📅 Rendez-vous » = la fenêtre de rendez-vous, qui envoie UNE confirmation au candidat (avec le .ics).", where: 'Fiche', kw: 'ecrire renvoyer email rendez-vous message' },
       { q: 'Comment arrêter un parcours ?', a: "« ⛔ Arrêter le parcours » (toujours en bas à droite de la fiche) : motif, note, et e-mail facultatif au candidat. L'onglet « Le garder autrement » laisse le parcours ouvert avec un statut (Newsletter, À recontacter…).", where: 'Fiche → Arrêter le parcours', kw: 'abandon arreter cloturer motif garder autrement' },
       { q: 'Dans quelle langue part le courrier ?', a: "Dans celle du candidat (FR, NL ou EN), réglée sur sa fiche (onglet Profil). Les modèles s'écrivent en français ; leurs traductions se relisent dans Paramètres → Étapes du parcours → 2. Envois → 🌐 Traductions.", where: 'Fiche → Profil', kw: 'langue neerlandais anglais traduction nl en' },
     ],
@@ -77,14 +77,14 @@ const GUIDE: Group[] = [
     ],
   },
   {
-    icon: '🏗️', title: 'Implantations',
+    icon: '🏗', title: 'Implantations',
     intro: "Le dossier financier et technique d'un point de vente (menu du compte → Implantations).",
     items: [
       { q: 'Comment est structuré un dossier d’implantation ?', a: "Implantation, Investissement, Exploitation : le référentiel réseau sert de base, un devis ou une facture le remplace ligne à ligne. « Dossier complet » et « Dossier 1 page » produisent le PDF pour le banquier ; « Dossier type » la première présentation au candidat (sans étude de marché ni catalogue, exploitation sur 3 ans).", where: 'Menu du compte → Implantations', kw: 'implantation dossier type budget apport endettement pdf banquier candidat présentation' },
     ],
   },
   {
-    icon: '⚙️', title: 'Paramètres', view: 'settings',
+    icon: '⚙', title: 'Paramètres', view: 'settings',
     intro: "Six onglets ; chaque réglage n'existe qu'à un seul endroit. La recherche en tête des Paramètres trouve un réglage par mot-clé.",
     items: [
       { q: 'Où est quoi ?', a: "Étapes du parcours (e-mails, pièces, rendez-vous, phases, traductions) · Formulaires · Page franchise · Documents & mise en page (modèles, papier, e-mails) · Paramètres généraux (contacts, lieux, motifs d'arrêt, leads sans réponse, campagnes) · Intégrations (e-mail, SMS, connexion Facebook / Instagram, Google, IA, DocuSign). Les leads Facebook / Instagram eux-mêmes — formulaires à valider, liste, import — ont leur onglet, Leads.", kw: 'parametres onglets reglages ou' },

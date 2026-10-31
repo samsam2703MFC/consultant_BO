@@ -111,7 +111,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
         ))}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
           <select value={lieu} onChange={(e) => setLieu(e.target.value)} aria-label="Lieu" style={{ ...champ, maxWidth: 220 }}>
-            <option value="">📍 Tous les lieux</option>
+            <option value="">Tous les lieux</option>
             {lieux.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Nom, e-mail, lieu…" style={{ ...champ, width: 220 }} />

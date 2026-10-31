@@ -283,7 +283,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
             <select value={lieu} onChange={(e) => setLieu(e.target.value)} disabled={!!envoi || termine} aria-label="Lieu"
               title="Les dossiers ouverts de ce lieu"
               style={{ flex: '0 1 320px', minWidth: 0, border: `1px solid ${lieu ? ACCENT : 'rgba(60,60,67,.16)'}`, background: '#fff', color: '#1D1D1F', borderRadius: 8, padding: '6px 10px', fontSize: '13px', fontFamily: 'inherit', cursor: 'pointer' }}>
-              <option value="">📍 Tous les lieux ({renvoi.tous.length})</option>
+              <option value="">Tous les lieux ({renvoi.tous.length})</option>
               {lieux.map((l) => <option key={l.k} value={l.k}>{l.label} ({l.n})</option>)}
             </select>
           </div>

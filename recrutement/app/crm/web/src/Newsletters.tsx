@@ -18,7 +18,7 @@ import {
   listNlTypes, creerNlType, majNlType, supprimerNlType, ordreNlTypes, calendrierNl, listNlEditions, creerNlEdition, getNlEdition,
   type NlType, type NlRecurrence, type NlPublic, type NlOccurrence, type NlEdition, type NlStatut,
 } from './api'
-import type { Candidate } from './data'
+import { mono, type Candidate } from './data'
 import NewsletterEditeur, { PUBLICS } from './NewsletterEditeur'
 import NlListe, { type NlChoix } from './NlListe'
 
@@ -221,7 +221,7 @@ export default function Newsletters(p: {
                               className="crm-nl-ligne"
                               style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: '4px 6px', margin: '0 -6px', borderRadius: 8, fontFamily: 'inherit', cursor: busy ? 'wait' : 'pointer', textAlign: 'left', fontSize: '13.5px', color: o.statut === 'envoyee' || o.statut === 'manquee' ? '#A9A399' : '#1D1D1F' }}>
                               <span style={{ width: 8, height: 8, borderRadius: '50%', flex: '0 0 auto', background: st.puce, border: st.bord ? `1.5px solid ${st.bord}` : 'none', boxSizing: 'border-box' }} />
-                              <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 14 }}>{t?.icone || '✉️'}</span>
+                              <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 14 }}>{mono(t?.icone) || '✉'}</span>
                               <span style={{ width: 22, flex: '0 0 auto', fontSize: 12, color: MUT, textAlign: 'right' }}>{Number(o.date.slice(8, 10))}</span>
                               <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.titre}</span>
                               <span className="crm-nl-quand" style={{ width: 150, flex: '0 0 auto', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{quandCourt(t, o)}</span>
@@ -242,7 +242,7 @@ export default function Newsletters(p: {
                   {listeTypes.filter((t) => t.actif).map((t) => (
                     <button type="button" key={t.id} onClick={() => creerPonctuelle(t)} className="crm-nl-ligne"
                       style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: '8px 10px', borderRadius: 8, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer', textAlign: 'left' }}>
-                      <span style={{ width: 22, textAlign: 'center' }}>{t.icone || '✉️'}</span>{t.nom}
+                      <span style={{ width: 22, textAlign: 'center' }}>{mono(t.icone) || '✉'}</span>{t.nom}
                     </button>
                   ))}
                 </div>
@@ -264,7 +264,7 @@ export default function Newsletters(p: {
                       <button type="button" key={e.id} onClick={() => setCible({ kind: 'edition', edition: e })} className="crm-nl-ligne"
                         style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', height: 52, border: 'none', borderBottom: `1px solid ${LIGNE}`, background: 'none', fontFamily: 'inherit', fontSize: '13.5px', cursor: 'pointer', textAlign: 'left', padding: '0 6px' }}>
                         <span style={{ width: 92, flex: '0 0 auto', fontSize: 12.5, color: MUT }}>{e.envoyeeLe ? new Date(e.envoyeeLe.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</span>
-                        <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 15 }}>{t?.icone || '✉️'}</span>
+                        <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 15 }}>{mono(t?.icone) || '✉'}</span>
                         <span style={{ flex: 1, minWidth: 0, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.titre}</span>
                         <span style={{ width: 130, flex: '0 0 auto', fontSize: 12.5, color: MUT, textAlign: 'right' }}>{e.envoyes} destinataire{e.envoyes > 1 ? 's' : ''}</span>
                         <span style={{ width: 80, flex: '0 0 auto', fontSize: 12.5, textAlign: 'right', color: e.echecs ? '#9B2C2C' : PALE }}>{e.echecs ? `${e.echecs} échec${e.echecs > 1 ? 's' : ''}` : ''}</span>
@@ -300,7 +300,7 @@ function CalendrierCote({ types, occ, annee }: { types: NlType[]; occ: NlOccurre
           return (
             <div key={t.id} style={{ padding: '4px 0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
-                <span style={{ width: 22, textAlign: 'center' }}>{t.icone || '✉️'}</span>
+                <span style={{ width: 22, textAlign: 'center' }}>{mono(t.icone) || '✉'}</span>
                 <span style={{ flex: 1, fontWeight: 600 }}>{t.nom}</span>
                 <span style={{ color: MUT, fontSize: 12 }}>{du.length} en {annee}</span>
               </div>
@@ -366,7 +366,7 @@ function ListeTypes(p: {
               style={{ display: 'flex', alignItems: 'center', gap: 16, minHeight: 58, borderBottom: `1px solid ${LIGNE}`, fontSize: '13.5px', cursor: 'pointer',
                 opacity: t.actif ? (glisse === t.id ? 0.4 : 1) : 0.5, boxShadow: cible === t.id && glisse !== t.id ? `inset 0 2px 0 ${ACCENT}` : 'none' }}>
               <span title="Glisser pour réordonner" style={{ width: 14, flex: '0 0 auto', color: '#C9C3BA', fontSize: 15, cursor: 'grab', letterSpacing: -2 }}>⠿</span>
-              <span style={{ width: 26, flex: '0 0 auto', textAlign: 'center', fontSize: 17 }}>{t.icone || '✉️'}</span>
+              <span style={{ width: 26, flex: '0 0 auto', textAlign: 'center', fontSize: 17 }}>{mono(t.icone) || '✉'}</span>
               <span className="crm-nl-t-nom" style={col('1.3 1 0', { fontWeight: 600 })}>{t.nom}{!t.actif && <span style={{ fontWeight: 500, color: MUT }}> · archivé</span>}</span>
               <span className="crm-nl-t-info" style={col('1.2 1 0', { color: MUT })}>{recurrenceLabel(t.recurrence)}</span>
               <span className="crm-nl-t-info" style={col('1 1 0', { color: MUT })}>{publicLabel(t.pour)}</span>
@@ -392,7 +392,7 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
   onFlash: (ok: boolean, m: string) => void; onStructure: (t: NlType) => void
 }) {
   const [nom, setNom] = useState(type?.nom ?? '')
-  const [icone, setIcone] = useState(type?.icone ?? '✉️')
+  const [icone, setIcone] = useState(mono(type?.icone ?? '✉'))
   const [pour, setPour] = useState<NlPublic[]>(type?.pour ?? ['en_cours'])
   const [rec, setRec] = useState<NlRecurrence>(type?.recurrence ?? { mode: 'periode', tous: 12, mois: new Date().getMonth() + 1, jour: 15 })
   const [objet, setObjet] = useState(type?.objet ?? '')

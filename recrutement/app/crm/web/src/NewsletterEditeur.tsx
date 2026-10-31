@@ -20,7 +20,7 @@ import {
   type NlBloc, type NlBlocType, type NlEdition, type NlType, type NlApercu, type NlMagasins, type NlPublic, type NlIndicateur, type NlEnvoi,
   contactsAgencesNl, type AgenceContactNl,
 } from './api'
-import { aSigne, FORMULES, type Candidate } from './data'
+import { aSigne, FORMULES, mono, type Candidate } from './data'
 import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
@@ -232,7 +232,7 @@ export default function NewsletterEditeur(p: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <button type="button" onClick={retour} style={{ border: 'none', background: 'none', color: MUT, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>‹ Newsletters</button>
         <b style={{ fontSize: 17, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '0 1 auto' }}>
-          {p.cible.kind === 'type' ? <>Structure · {p.cible.type.icone} {p.cible.type.nom}</> : <>{p.type?.icone} {titre}</>}
+          {p.cible.kind === 'type' ? <>Structure · {mono(p.cible.type.icone)} {p.cible.type.nom}</> : <>{mono(p.type?.icone)} {titre}</>}
         </b>
         <span style={{ fontSize: 11.5, color: sauve === 'erreur' ? ROUGE : PALE, flex: '0 0 auto' }}>
           {sauve === 'encours' ? 'enregistrement…' : sauve === 'ok' ? '✓ enregistré' : sauve === 'erreur' ? '⚠ non enregistré' : ''}
@@ -270,7 +270,7 @@ export default function NewsletterEditeur(p: {
                 className="crm-nl-pal-it"
                 style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: `1px solid ${LIGNE}`, borderRadius: 9, padding: '9px 11px', fontSize: 13, marginBottom: 7, background: '#fff', cursor: 'grab', fontFamily: 'inherit', textAlign: 'left', color: '#1D1D1F' }}>
                 <span style={{ color: '#C9C3BA', fontSize: 13, letterSpacing: -2 }}>⠿</span>
-                <span style={{ width: 20, textAlign: 'center', fontSize: 14, flex: '0 0 auto' }}>{x.icone}</span>
+                <span style={{ width: 20, textAlign: 'center', fontSize: 14, flex: '0 0 auto' }}>{mono(x.icone)}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>{x.label}</span>
               </button>
             ))}
@@ -389,7 +389,7 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
       </>}
       {type && <>
         <label style={lab}>Type</label>
-        <div style={{ fontSize: 13 }}>{type.icone} {type.nom}</div>
+        <div style={{ fontSize: 13 }}>{mono(type.icone)} {type.nom}</div>
       </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignItems: 'flex-start' }}>
         {type && <button type="button" onClick={onGarder} title="Les prochaines éditions de ce type partiront de ces blocs et de cet objet"
@@ -799,7 +799,7 @@ function EnvoiNl(p: {
               if (!l && !lieuK) setPour((xs) => (xs.length > 1 ? xs.filter((k) => k !== 'lieu') : xs.map((k) => (k === 'lieu' ? 'en_cours' : k))))
             }}
               style={{ flex: '0 1 320px', minWidth: 0, border: `1px solid ${lieu ? ACCENT : 'rgba(60,60,67,.16)'}`, background: '#fff', color: '#1D1D1F', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
-              <option value="">📍 Tous les lieux</option>
+              <option value="">Tous les lieux</option>
               {lieux.map((x) => <option key={x.k} value={x.k}>{x.label} ({x.n})</option>)}
             </select>
           </div>

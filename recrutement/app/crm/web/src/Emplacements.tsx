@@ -302,7 +302,7 @@ export default function Emplacements({ onOpenImplantation }: { onOpenImplantatio
                 return (
                   <div style={{ gridColumn: '1 / -1', background: '#F5F5F7', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '13px 15px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#5A5A5F' }}>🏗️ Chiffres du dossier d'implantation <span style={{ color: '#AEAEB2', fontWeight: 400 }}>· {impl.code}</span></span>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#5A5A5F' }}>🏗 Chiffres du dossier d'implantation <span style={{ color: '#AEAEB2', fontWeight: 400 }}>· {impl.code}</span></span>
                       {onOpenImplantation && (
                         <button onClick={() => onOpenImplantation(impl.id)}
                           style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>

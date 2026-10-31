@@ -49,6 +49,22 @@
   d'aide ouverts À LA DEMANDE (« ? », « i ») et l'écran Aide. Le contenu
   imprimé ou envoyé (dossier d'implantation, e-mails, questionnaires) n'est pas
   concerné. Ne pas en remettre.
+- **Aucun emoji ni icône en couleur** (client, 31 oct. 2026 : « éviter les
+  icônes et emojis en couleur, garder un style épuré type Apple ») : les emojis
+  du CRM sont dessinés AU TRAIT, dans la couleur du texte, par **Noto Emoji**
+  (OFL, `src/fonts/NotoEmoji-*.woff2`) rangée DANS la famille `'Inter'` par
+  `unicode-range` (`styles.css`) — toute pile qui commence par `'Inter'` en
+  profite, rien à changer ailleurs. Deux morceaux : `NotoEmoji-crm` (ceux du
+  code + quelques courants, ~85 Ko, chargé d'office) et `NotoEmoji-autres`
+  (chargé seulement quand un texte saisi en contient) ; les flèches restent au
+  texte. **Jamais de U+FE0F** (le sélecteur invisible de « ✉️ », « ⚠️ »…) : le
+  navigateur repasse alors l'emoji en couleur — retiré du code ; une icône
+  venue de la base passe par `mono()` (`data.ts`). **Pas d'emoji dans un
+  `<option>`** (menu natif du Mac : toujours en couleur). Une nouvelle icône =
+  un symbole au trait ou un SVG en `currentColor`, jamais une image en couleur.
+  Nouvel emoji dans le code : `tools/emoji-mono.py` régénère les deux morceaux
+  et leurs plages. Le contenu envoyé ou imprimé (e-mails, newsletters,
+  documents) et les pages publiques ne sont pas concernés.
 
 ## Badges de fraîcheur (pipeline + localisation)
 
