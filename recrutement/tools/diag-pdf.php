@@ -48,3 +48,12 @@ foreach ($essais as $nom => $bin) {
     @shell_exec('rm -rf ' . escapeshellarg($profil));
 }
 @unlink($h);
+// Le PHP du SITE (Apache / FPM) : shell_exec y est-il permis ? (le rendu PDF des documents en dépend)
+foreach (array_merge(glob('/etc/php/*/apache2/php.ini') ?: [], glob('/etc/php/*/fpm/php.ini') ?: [], glob('/etc/php/*/fpm/pool.d/*.conf') ?: [], glob('/etc/php/*/apache2/conf.d/*.ini') ?: []) as $ini) {
+    foreach (file($ini, FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+        if (preg_match('/^\s*(php_admin_value\[)?(disable_functions|open_basedir)\]?\s*=\s*(.*)$/', $l, $m)) {
+            echo "  $ini : {$m[2]} = " . (trim($m[3]) === '' ? '(vide)' : trim($m[3])) . (stripos($m[3], 'shell_exec') !== false ? '  ⚠ shell_exec DÉSACTIVÉ' : '') . "\n";
+        }
+    }
+}
+echo '  /tmp inscriptible : ' . (is_writable(sys_get_temp_dir()) ? 'oui' : 'non') . "\n";
