@@ -2793,7 +2793,14 @@
   « Présentation du point de vente (DIP) » (`DocumentsEmplacement.tsx`) — par vue,
   vignettes (✕ = retirer de la présentation, la photo reste dans 📁 Fichiers → Photos),
   « ＋ Ajouter » (JPEG, PNG, WEBP ; dépôt par morceaux), « Photos du projet… » (une photo
-  déjà dans le Drive). Enregistré TOUT DE SUITE (pas le bouton « Enregistrer »). La vue
+  déjà dans le Drive). **Recadrage à l'import** (client : « faire un cropping pour avoir
+  le bon format à l'import de la photo, plus un resize, pour que la photo ne soit pas
+  trop grosse ») : `RecadrerPhoto.tsx` (portail dans `<body>`, z-index 270 : sinon sous
+  la carte Leaflet de la fiche ; Échap = elle seule) — format Paysage 3:2 (défaut ;
+  4:3 pour « Situation »), 4:3, Carré, Portrait 3:4 ; glisser pour cadrer, curseur ou
+  molette pour zoomer, grille des tiers ; sortie JPEG 0,85 de 1600 px au plus sur le
+  grand côté (jamais agrandie ; taille affichée) — plusieurs photos choisies d'un coup
+  passent une à une (« Photo 2 sur 3 »), « Annuler » abandonne le reste. Enregistré TOUT DE SUITE (pas le bouton « Enregistrer »). La vue
   vit dans **`crm_proj_vues`** (ref `pf:`/`lf:`/`om:` → `exterieur` · `situation` ·
   `interieur` · `preplan`, table du CRM seul, `proj_vue_poser`) ; `GET /projets/{opp}`
   la rend (`vue`), le dépôt (`vue` au dernier morceau) et `PUT /projets/{opp}/fichiers`

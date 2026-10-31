@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { deposerFichierProjet, listFichiersProjet, majFichierProjet, urlFichierProjet, type FichierProjet, type VueProjet } from './api'
 import { PRES_MAX_PAR_VUE, VUES_PHOTO, type VuePhoto } from './presentation'
+import RecadrerPhoto from './RecadrerPhoto'
 
 const ACCENT = '#8D1D2C'
 const MUT = '#86868B'
@@ -29,7 +30,9 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
   const lire = () => void listFichiersProjet(oppId).then((f) => { if (f) setFichiers(f); else setErreur('Les documents de l’emplacement n’ont pas pu être lus.') })
   useEffect(() => { setFichiers(null); setErreur(''); lire() }, [oppId])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const deposer = async (files: FileList | null, vue: VueProjet) => {
+  // Une photo choisie passe d'abord par le recadrage (format, puis 1600 px au plus) ; plusieurs : une à une.
+  const [aRecadrer, setARecadrer] = useState<{ vue: VuePhoto; files: File[]; i: number } | null>(null)
+  const deposer = async (files: FileList | File[] | null, vue: VueProjet) => {
     if (!files?.length) return
     setErreur('')
     for (const f of Array.from(files)) {
@@ -59,7 +62,7 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
       {VUES_PHOTO.map(({ v, l }) => {
         const ps = fichiers.filter((f) => f.vue === v && estImage(f)).sort((a, b) => a.at.localeCompare(b.at))
         return <LigneVue key={v} oppId={oppId} vue={v} libelle={l} photos={ps} libres={photosLibres} occupe={occupe === v}
-          onDeposer={(fl) => void deposer(fl, v)} onRetirer={(ref) => void poserVue(ref, '')} onChoisir={(ref) => void poserVue(ref, v)} />
+          onDeposer={(fl) => { if (fl?.length) setARecadrer({ vue: v, files: Array.from(fl), i: 0 }) }} onRetirer={(ref) => void poserVue(ref, '')} onChoisir={(ref) => void poserVue(ref, v)} />
       })}
 
       <span style={{ fontSize: '12px', color: SEC, fontWeight: 600, marginTop: 6 }}
@@ -80,6 +83,16 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
           libelle={preplans.length ? '↻ Nouvelle version du pré-plan' : '＋ Déposer le pré-plan'} />
       </div>
       {erreur && <div style={{ fontSize: '12px', color: '#9B2C2C' }}>⚠ {erreur}</div>}
+      {aRecadrer && (
+        <RecadrerPhoto key={`${aRecadrer.vue}-${aRecadrer.i}`} fichier={aRecadrer.files[aRecadrer.i]} titre={VUES_PHOTO.find((x) => x.v === aRecadrer.vue)?.l ?? ''}
+          format={aRecadrer.vue === 'situation' ? '4:3' : '3:2'} position={aRecadrer.files.length > 1 ? `Photo ${aRecadrer.i + 1} sur ${aRecadrer.files.length}` : undefined}
+          onAnnuler={() => setARecadrer(null)}
+          onValider={(f) => {
+            const { vue, files, i } = aRecadrer
+            setARecadrer(i + 1 < files.length ? { vue, files, i: i + 1 } : null)
+            void deposer([f], vue)
+          }} />
+      )}
     </div>
   )
 }
