@@ -2876,7 +2876,28 @@
 - **Version 27** : annexe 11 — « Le chiffre d'affaires de la cinquième année, celle d'un Point de
   Vente arrivé à maturité, est le chiffre d'affaires potentiel retenu pour ce Point de Vente à
   l'issue de la pré-étude de marché (annexe 4) » (FR + NL) ; le montant est celui validé sur la fiche.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (27) + `DIP_ANCIENS`
+- **Version 28 : « Période de lancement » du contrat** (client, 1er nov. 2026 : « Période de
+  lancement et garant d'ouverture » + la clause qui la verrouille ; choix : contrat seul, article
+  4.5, prolongation à la charge du franchisé, le garant évalue pour le parcours tremplin) :
+  **article 4.5** à la fin de l'article 4 (aucun article renuméroté) — 4.5.1 objet (les six
+  premières semaines, « Période de Lancement ») · 4.5.2 garant d'ouverture à temps plein, compris
+  dans la redevance forfaitaire initiale · 4.5.3 paramètres fixés par le franchiseur (volumes par
+  famille, assortiment, horaires, effectif minimum par créneau, présentation), demande d'adaptation
+  tranchée sous 48 h · 4.5.4 fin : six semaines, ou plus tôt si rupture avant 17 h sous
+  `lancement_rupture_max`, production à ± `lancement_ecart_production`, panier et tickets / heure au
+  niveau cible communiqué avant l'ouverture ; présence réduite dès la 4e semaine · 4.5.5
+  prolongation par semaine, au plus `lancement_prolongation_max`, **à la charge du franchisé** ·
+  4.5.6 évaluation écrite du franchisé pour le **parcours tremplin**, EN ROUGE (terme à définir,
+  à confirmer par l'avocat) · 4.5.7 manquement au sens de **12.1.2** (avec mise en demeure ; la
+  liste de 12.1.2 cite 4.5). **4.3.3** « Aide à l'ouverture » renvoie à 4.5 (l'« animateur 4 jours »
+  le contredisait). **Art. 8.1** : la redevance forfaitaire initiale comprend aussi le garant pendant
+  les six premières semaines. 8.1 et la liste de 12.1.2 changent AUSSI dans leur citation par le
+  DIP. **NL** : même squelette et mêmes variables (« Lanceringsperiode », « openingsbegeleider »,
+  « springplanktraject »), défauts NL, à relire par le juriste. Groupe « Période de lancement » des
+  Conditions du contrat ; `lancement_rupture_max` SANS défaut (à fixer avant le prochain DIP), les
+  deux autres avec celui du texte (10 %, quatre semaines). Le texte explicatif de la période
+  (procédure d'ouverture) n'est ni dans le DIP ni dans le contrat.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (28) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

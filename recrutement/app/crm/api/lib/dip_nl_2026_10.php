@@ -365,6 +365,7 @@ return [
 <li><em>artikel 4.4.1 van de Overeenkomst betreffende de IT-bijstand en de gegevens;</em></li>
 <li><em>artikel 4.4.2 van de Overeenkomst betreffende de animatie van het Netwerk;</em></li>
 <li><em>artikel 4.4.3 van de Overeenkomst betreffende de bezoeken en onderzoeken;</em></li>
+<li><em>artikel 4.5 van de Overeenkomst betreffende de lanceringsperiode;</em></li>
 <li><em>artikel 5.1.1 van de Overeenkomst betreffende de algemene eerbiediging van het imago van het Merk en van de Knowhow;</em></li>
 <li><em>artikel 5.1.2 van de Overeenkomst betreffende de verkoop en de verkoopbevordering;</em></li>
 <li><em>artikel 5.2.1 van de Overeenkomst betreffende de administratieve vergunningen en aangiften;</em></li>
@@ -579,7 +580,7 @@ return [
 <h4>1 - Forfaitaire initiële vergoeding</h4>
 <p class="dip-intro">Artikel 8.1 van de Overeenkomst:</p>
 <p><em>“De forfaitaire initiële vergoeding is een immaterieel element, dat voor de Franchisenemer het onmiddellijke voordeel inhoudt van de inspanningen en investeringen die de Franchisegever aan de uitwerking en de vervolmaking van zijn Knowhow heeft gewijd, en stemt overeen met het recht om het Verkooppunt te openen gedurende de duur van de rechten die uit de Overeenkomst voortvloeien.</em></p>
-<p><em>De forfaitaire initiële vergoeding omvat de initiële opleiding van de Franchisenemer en van de Verantwoordelijke(n) zoals omschreven in artikel 4.1.1 van de Overeenkomst.</em></p>
+<p><em>De forfaitaire initiële vergoeding omvat de initiële opleiding van de Franchisenemer en van de Verantwoordelijke(n) zoals omschreven in artikel 4.1.1 van de Overeenkomst, alsook de terbeschikkingstelling van de openingsbegeleider gedurende de eerste zes (6) weken van de lanceringsperiode bepaald in artikel 4.5 van de Overeenkomst.</em></p>
 <p><em>De forfaitaire initiële vergoeding, waarvan het bedrag in artikel 26.1.1 hierna is bepaald, is door de Franchisenemer verschuldigd door het loutere feit van zijn toetreding tot het Netwerk, en dit vanaf de inwerkingtreding van de Overeenkomst.</em></p>
 <p><em>De forfaitaire initiële vergoeding is rechtstreeks verbonden met de duur van de Overeenkomst. De forfaitaire initiële vergoeding blijft evenwel definitief verworven door de Franchisegever, ongeacht het lot van de Overeenkomst, aangezien de rechten die de tegenprestatie van de forfaitaire initiële vergoeding vormen, ontstaan bij de loutere ondertekening van de Overeenkomst voor de duur ervan, ongeacht of zij nadien al dan niet blijven voortbestaan. In geen geval kan de Franchisenemer de terugbetaling ervan eisen.</em></p>
 <p><em>In geval van overdracht van het Verkooppunt in welke vorm ook, en met name in geval van overdracht van de handelszaak of van overdracht van de meerderheid van de aandelen van de vennootschap die eigenaar is van het Verkooppunt in het kader van de artikelen 10 en 11 van de Overeenkomst, wordt uitdrukkelijk overeengekomen dat de overnemer aan de Franchisegever de forfaitaire initiële vergoeding betaalt waarvan het bedrag in artikel 26.1.2 van de Overeenkomst is bepaald, en dat hem voor het Verkooppunt, in het kader van de overname, het voordeel van een nieuwe franchiseovereenkomst wordt toegekend, volgens de op die datum geldende normen en juridische voorwaarden, na bespreking van die voorwaarden tussen de Partijen, voor een nieuwe duur van negen (9) jaar.”</em></p>
@@ -813,7 +814,7 @@ NLHTML,
     ],
     'dip-annexe-7' => [
         'nom' => 'Franchiseovereenkomst',
-        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
+        'defauts' => ['lancement_ecart_production' => '10 % (tien procent)', 'lancement_prolongation_max' => 'vier (4) weken', 'droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
@@ -1084,7 +1085,7 @@ NLHTML,
 <p><em>Onderhoud van de inrichting en de aankleding van het Verkooppunt</em></p>
 <p>Om de eenvormigheid van het Netwerk, zijn identiteit en zijn reputatie te waarborgen, verbindt de Franchisenemer zich ertoe om tijdens de uitvoering van de Overeenkomst de vloeren, de muren, het schilderwerk alsook het Meubilair en de andere inrichtings- en aankledingselementen dan het Meubilair te onderhouden en in perfecte staat van onderhoud te houden.</p>
 <p class="dip-l3"><u>4.3.3 Hulp bij de opening van het Verkooppunt</u></p>
-<p>De Franchisegever kan gedurende maximaal 4 (vier) dagen bij de opening van het Verkooppunt een begeleider van het Netwerk ter beschikking van de Franchisenemer stellen, die met name tot taak heeft hem bij te staan bij de toepassing van de Knowhow, overeenkomstig het Operationeel Handboek.</p>
+<p>De opening van het Verkooppunt wordt gevolgd door de lanceringsperiode bepaald in artikel 4.5 van de Overeenkomst, gedurende welke de Franchisegever een openingsbegeleider ter beschikking van de Franchisenemer stelt, die tot taak heeft hem bij te staan bij de toepassing van de Knowhow, overeenkomstig het Operationeel Handboek.</p>
 <h4>4.4 Commerciële bijstand en permanente ondersteuning</h4>
 <p class="dip-l3"><u>4.4.1 Informaticabijstand en gegevens</u></p>
 <p>De Franchisegever wijst de Franchisenemer een of meer softwareprogramma's aan die door hemzelf of door een of meer derden zijn ontwikkeld, op de markt beschikbaar zijn en waarvan het gebruik vereist is om het imago van het Merk te waarborgen.</p>
@@ -1130,6 +1131,28 @@ NLHTML,
 <p>Na afloop van het bezoek vult de vertegenwoordiger van de Franchisegever een bezoekformulier in, dat door de Franchisenemer wordt ondertekend. Bij weigering van ondertekening brengt de Franchisegever het bezoekverslag ter Kennis van de Franchisenemer, die op zijn beurt zijn opmerkingen ter Kennis kan brengen binnen tien (10) dagen na de Kennisgeving van het verslag. Bij gebrek aan opmerkingen binnen die termijn worden de bewoordingen van het verslag voor juist gehouden en kunnen zij door de Franchisenemer niet meer worden betwist.</p>
 <p>(b) <em>Enquêtes</em></p>
 <p>De Franchisenemer aanvaardt, in het belang van het Netwerk en van de exploitatie van het Verkooppunt, dat de Franchisegever naar eigen goeddunken enquêtes kan houden bij de klanten van het Verkooppunt door middel van alle vragenlijsten en volgens alle in dergelijke aangelegenheden gebruikelijke middelen, zoals, zonder dat deze opsomming exhaustief is, een peiling, een telefonische enquête, een per post of elektronisch verzonden vragenlijst of een onlineformulier op het internet.</p>
+<h4>4.5 Lanceringsperiode</h4>
+<p class="dip-l3"><u>4.5.1 Voorwerp</u></p>
+<p>De Franchisenemer erkent dat de eerste zes (6) weken van de uitbating van het Verkooppunt een lanceringsperiode vormen die bepalend is voor de duurzame prestaties van het Verkooppunt (de “Lanceringsperiode”).</p>
+<p class="dip-l3"><u>4.5.2 Openingsbegeleider</u></p>
+<p>Tijdens de Lanceringsperiode stelt de Franchisegever de Franchisenemer, in het Verkooppunt en voltijds, een openingsbegeleider ter beschikking die belast is met de toepassing van de procedures van het Netwerk, overeenkomstig het Operationeel Handboek. Deze dienst is begrepen in de forfaitaire initiële vergoeding bedoeld in artikel 8.1 van de Overeenkomst.</p>
+<p class="dip-l3"><u>4.5.3 Exploitatieparameters</u></p>
+<p>Tijdens de Lanceringsperiode worden de volgende exploitatieparameters door de Franchisegever bepaald: productievolumes per productfamilie, assortiment, openingsuren, minimale personeelsbezetting per tijdvak en presentatienormen. De Franchisenemer, die verantwoordelijk blijft voor de uitbating van het Verkooppunt en voor zijn personeel, verbindt zich ertoe ze volledig toe te passen en ze niet op eigen initiatief te verminderen of te wijzigen.</p>
+<p>Elk verzoek tot aanpassing wordt aan de openingsbegeleider gericht en door de Franchisegever binnen achtenveertig (48) uur beslecht.</p>
+<p class="dip-l3"><u>4.5.4 Einde van de Lanceringsperiode</u></p>
+<p class="dip-intro">De Lanceringsperiode eindigt na afloop van zes (6) weken, of op een eerdere datum indien het Verkooppunt de volgende prestatie-indicatoren bereikt:</p>
+<ul>
+<li>een percentage uitverkochte producten vóór 17 uur lager dan {{ lancement_rupture_max }};</li>
+<li>een afwijking tussen de gerealiseerde en de geplande productie binnen een marge van plus of min {{ lancement_ecart_production }};</li>
+<li>een gemiddeld winkelmandje en een aantal tickets per uur op het streefniveau dat de Franchisegever vóór de opening heeft meegedeeld.</li>
+</ul>
+<p>Wanneer deze indicatoren vóór het einde van de zes (6) weken worden bereikt, kan de aanwezigheid van de openingsbegeleider vanaf de vierde week worden verminderd.</p>
+<p class="dip-l3"><u>4.5.5 Verlenging</u></p>
+<p>Indien deze indicatoren na afloop van de zes (6) weken niet zijn bereikt, wordt de Lanceringsperiode verlengd met periodes van één (1) week tot zij bereikt zijn, met een maximum van {{ lancement_prolongation_max }} extra, en analyseert de Franchisegever de oorzaak ervan met de Franchisenemer. De kosten van de verlenging zijn ten laste van de Franchisenemer.</p>
+<p class="dip-l3"><u>4.5.6 Evaluatie van de Franchisenemer</u></p>
+<p style="color:#B42318">Na afloop van de Lanceringsperiode bezorgt de openingsbegeleider de Franchisegever een schriftelijke evaluatie van de Franchisenemer, waarvan een kopie aan de Franchisenemer wordt meegedeeld. Met deze evaluatie wordt rekening gehouden voor de toegang van de Franchisenemer tot het springplanktraject van het Netwerk.</p>
+<p class="dip-l3"><u>4.5.7 Tekortkoming</u></p>
+<p>De niet-naleving door de Franchisenemer van de tijdens de Lanceringsperiode vastgestelde exploitatieparameters vormt een tekortkoming aan zijn contractuele verplichtingen in de zin van artikel 12.1.2 van de Overeenkomst.</p>
 <h3>5 EXPLOITATIE VAN HET VERKOOPPUNT</h3>
 <h4>5.1 Naleving van het Merkimago en van de Knowhow</h4>
 <p class="dip-l3"><u>5.1.1 Algemene naleving van het Merkimago en van de Knowhow</u></p>
@@ -1297,7 +1320,7 @@ NLHTML,
 <p>De betaling van de forfaitaire initiële vergoeding en van de in dit artikel bedongen vergoedingen is een essentiële verbintenis van de Franchisenemer krachtens de Overeenkomst. De in dit artikel bedongen prijzen zijn niet voor vermindering vatbaar.</p>
 <h4>8.1 Forfaitaire initiële vergoeding</h4>
 <p>De forfaitaire initiële vergoeding is een immaterieel element dat voor de Franchisenemer het onmiddellijke voordeel inhoudt van de inspanningen en investeringen die de Franchisegever heeft besteed aan de uitwerking en de vervolmaking van zijn Knowhow, en stemt overeen met het recht om het Verkooppunt te openen gedurende de duur van de uit de Overeenkomst voortvloeiende rechten.</p>
-<p>De forfaitaire initiële vergoeding omvat de initiële opleiding van de Franchisenemer en van de Verantwoordelijke(n) zoals bepaald in artikel 4.1.1 van de Overeenkomst.</p>
+<p>De forfaitaire initiële vergoeding omvat de initiële opleiding van de Franchisenemer en van de Verantwoordelijke(n) zoals bepaald in artikel 4.1.1 van de Overeenkomst, alsook de terbeschikkingstelling van de openingsbegeleider gedurende de eerste zes (6) weken van de lanceringsperiode bepaald in artikel 4.5 van de Overeenkomst.</p>
 <p>De forfaitaire initiële vergoeding, waarvan het bedrag is bepaald in artikel 26.1.1 hierna, is door de Franchisenemer verschuldigd door het loutere feit van zijn toetreding tot het Netwerk, en dit vanaf de inwerkingtreding van de Overeenkomst.</p>
 <p>De forfaitaire initiële vergoeding is rechtstreeks verbonden met de duur van de Overeenkomst. De forfaitaire initiële vergoeding blijft evenwel definitief verworven door de Franchisegever, ongeacht het lot van de Overeenkomst, aangezien de rechten die de tegenprestatie van de forfaitaire initiële vergoeding vormen, ontstaan bij de loutere ondertekening van de Overeenkomst voor de duur ervan, ongeacht of zij nadien al dan niet blijven voortbestaan. De Franchisenemer kan in geen geval de terugbetaling ervan eisen.</p>
 <p>In geval van hernieuwing van de Overeenkomst is de Franchisenemer een hernieuwingsvergoeding verschuldigd die overeenstemt met 1/3 van het bedrag van de forfaitaire initiële vergoeding die geldt op het ogenblik van de hernieuwing.</p>
@@ -1402,6 +1425,7 @@ NLHTML,
 <li>artikel 4.4.1 van de Overeenkomst betreffende de informaticabijstand en de gegevens;</li>
 <li>artikel 4.4.2 van de Overeenkomst betreffende de animatie van het Netwerk;</li>
 <li>artikel 4.4.3 van de Overeenkomst betreffende de bezoeken en onderzoeken;</li>
+<li>artikel 4.5 van de Overeenkomst betreffende de lanceringsperiode;</li>
 <li>artikel 5.1.1 van de Overeenkomst betreffende de algemene eerbiediging van het imago van het Merk en van de Knowhow;</li>
 <li>artikel 5.1.2 van de Overeenkomst betreffende de verkoop en de verkoopbevordering;</li>
 <li>artikel 5.2.1 van de Overeenkomst betreffende de administratieve vergunningen en aangiften;</li>
