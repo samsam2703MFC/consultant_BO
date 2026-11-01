@@ -3,10 +3,10 @@ import { lireReseau, ecrireAnnexeReseau, listZones, type Reseau, type ZoneLieu }
 import { chargerContours, type Contour } from './contoursCp'
 import { useTableCp } from './cpBelgique'
 import { chargerPopulationCp, habitants } from './populationCp'
-import { STATUTS, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
+import { STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
 
 /* Développement → Réseau (client, 1er nov. 2026 ; maquette A) : la carte des codes postaux des
- * magasins ouverts, en ouverture, en recherche, puis le tableau en trois sections. Tout est lu
+ * magasins ouverts, en travaux, signés, en prospection (le Type de la fiche), puis le tableau par section. Tout est lu
  * (Cockpit, emplacements, countdowns, dossiers d'implantation) — rien ne se saisit ici. Le même
  * contenu devient l'annexe 6 du DIP (maquette C) : « 🖨 Annexe 6 du DIP » en montre l'aperçu. */
 
@@ -23,7 +23,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [contours, setContours] = useState<Contour[] | null>(null)
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
-  const [voir, setVoir] = useState<Record<Statut, boolean>>({ ouvert: true, ouverture: true, recherche: true })
+  const [voir, setVoir] = useState<Record<Statut, boolean>>(TOUS_STATUTS)
   const [avecZones, setAvecZones] = useState(lire(CLE_ZONES) !== '0')
   const [occupe, setOccupe] = useState(false)
   const [apercu, setApercu] = useState(false)
@@ -49,8 +49,9 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const r = d
   const [a3, a2, a1] = r.annees
   const periode = periodeAn(r.moisClos)
-  const nb: Record<Statut, number> = { ouvert: r.ouverts.length, ouverture: r.ouverture.length, recherche: r.recherche.length }
-  const sansCp = [...r.ouverts.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) })), ...r.ouverture.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) })), ...r.recherche.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) }))].filter((x) => !x.cp).map((x) => x.n)
+  const nb = (s: Statut) => nbStatut(r, s)
+  const lieux = [...r.travaux, ...r.signes, ...r.prospection]
+  const sansCp = [...r.ouverts.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) })), ...lieux.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) }))].filter((x) => !x.cp).map((x) => x.n)
 
   const penCsv = (oppId: number | null, cp: string, ville: string, clients: number | null) => {
     const h = zoneDe(oppId, cp, ville).hab
@@ -60,8 +61,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
     const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
     const lignes = [['Section', 'Magasin', 'Code postal', 'CA potentiel', `CA ${a3}`, `CA ${a2}`, `CA ${a1}`, `CA ${r.annee} (${periode})`, `${r.annee - 1} mêmes mois`, 'Franchisé depuis', 'Habitants (zone)', 'Codes postaux', 'Clients uniques / mois', 'Pénétration (%)'].join(';')]
     for (const o of r.ouverts) lignes.push(['Ouvert', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', o.ans[a3] ?? '', o.ans[a2] ?? '', o.ans[a1] ?? '', o.ytd ?? '', o.ytdRef ?? '', o.depuis ?? '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
-    for (const o of r.ouverture) lignes.push(['En ouverture', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
-    for (const o of r.recherche) lignes.push(['En recherche', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
+    for (const st of ['travaux', 'signe', 'prospection'] as const) for (const o of lieuxDe(r, st)) lignes.push([STATUTS[st].fr, o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' }))
     a.download = `reseau-${r.lu.slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
@@ -122,7 +122,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
       <span style={{ width: COL.pen, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: clients && z.hab ? ENCRE : MUT, fontWeight: clients && z.hab ? 600 : 400 }} title="Clients uniques par mois ÷ habitants de la zone">{clients && z.hab ? `${((clients / z.hab) * 100).toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %` : '—'}</span>
     </>)
   }
-  const aValider = [...r.ouverts, ...r.ouverture, ...r.recherche].filter((x) => !x.valide).length
+  const aValider = [...r.ouverts, ...lieux].filter((x) => !x.valide).length
   const vide = <span style={{ width: COL.a, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>
   const section = (s: Statut, contenu: React.ReactNode, n: number) => voir[s] && (
     <div key={s}>
@@ -136,7 +136,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   return (
     <div style={{ fontSize: 13, color: ENCRE }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }} title="Magasins ouverts (Cockpit), en ouverture (emplacements attribués, countdowns), en recherche (emplacements disponibles). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }} title="Les sections suivent le Type de la fiche emplacement : Ouvert (ou boutique du Cockpit reliée), En travaux, Signé, Prospection (et Disponible). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
         <span style={{ flex: 1 }} />
         <button type="button" style={bouton} disabled={occupe} onClick={() => void charger(true)} title={`Relire le Cockpit (lu le ${r.lu.slice(8, 10)}/${r.lu.slice(5, 7)} à ${r.lu.slice(11, 16)})`}>{occupe ? '…' : '↻ Cockpit'}</button>
         <button type="button" style={{ ...bouton, ...(avecZones ? { background: ACCENT, color: '#fff' } : {}) }} aria-pressed={avecZones}
@@ -149,7 +149,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
         {(Object.keys(STATUTS) as Statut[]).map((s) => (
           <button key={s} type="button" aria-pressed={voir[s]} onClick={() => setVoir({ ...voir, [s]: !voir[s] })}
             style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: voir[s] ? 1 : 0.45, borderRadius: 6 }}>
-            <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb[s]}</b>
+            <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb(s)}</b>
           </button>
         ))}
         {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 6, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
@@ -176,25 +176,22 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <span style={{ ...th, width: COL.val, textAlign: 'right' }} title="Code postal et CA potentiel validés dans la fiche de l’emplacement (un clic sur la ligne l’ouvre)">Validé</span>
           </div>
           {section('ouvert', r.ouverts.map((o) => ligne('o' + (o.id || 'opp' + o.oppId),
-            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Magasin en activité (signé) » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
+            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Ouvert » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
               : (o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
             <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
               {ca(o.ans[a3] ?? null, COL.a)}{ca(o.ans[a2] ?? null, COL.a)}{ca(o.ans[a1] ?? null, COL.a)}{ca(o.ytd, COL.an, periode)}
               <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
             o.oppId ? () => p.onEmplacement(o.oppId as number) : () => p.onNouvelEmplacement({ city: o.ville || o.nom, postalCode: o.cp || cpDeVille(o.ville, table), storeId: o.id }),
             o.oppId ? 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation' : 'Aucun emplacement relié : créer sa fiche (code postal, CA potentiel, validation)')), r.ouverts.length)}
-          {section('ouverture', r.ouverture.map((o) => ligne('v' + o.oppId,
+          {(['travaux', 'signe', 'prospection'] as const).map((st) => section(st, lieuxDe(r, st).map((o) => ligne(st[0] + o.oppId,
             <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>
-              {o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer'}{o.candidat ? ` · ${o.candidat}` : ''}
+              {st === 'prospection'
+                ? (o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat') + (o.candidat ? ` · retenu : ${o.candidat}` : '')
+                : (o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer') + (o.candidat ? ` · ${o.candidat}` : '')}
               {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>Countdown ›</button>}</div></>,
-            <>{cp(o.cp, o.ville, 'ouverture')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
+            <>{cp(o.cp, o.ville, st)}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
               <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
-            () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation')), r.ouverture.length)}
-          {section('recherche', r.recherche.map((o) => ligne('r' + o.oppId,
-            <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>{o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat'}</div></>,
-            <>{cp(o.cp, o.ville, 'recherche')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
-              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
-            () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation')), r.recherche.length)}
+            () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : Type, code postal, CA potentiel, validation')), lieuxDe(r, st).length))}
         </div>
       </div>
       {apercu && <ApercuAnnexe d={r} contours={contours ?? []} zones={zones} onFermer={() => setApercu(false)} onMaj={(a) => setD({ ...r, annexe: a })} onFlash={p.onFlash} />}
@@ -202,7 +199,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   )
 }
 
-/** L'annexe 6 telle que le DIP la contiendra (FR | NL), et ce qu'elle montre (en ouverture, en recherche). */
+/** L'annexe 6 telle que le DIP la contiendra (FR | NL), et ce qu'elle montre (en travaux et signés, prospection). */
 function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | null; onFermer: () => void; onMaj: (a: Reseau['annexe']) => void; onFlash: (ok: boolean, t: string) => void }) {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
   const table = useTableCp()
@@ -228,8 +225,8 @@ function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | n
           <span style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 8, padding: 2 }}>
             {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
           </span>
-          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements attribués et les countdowns"><input type="checkbox" checked={p.d.annexe.ouverture} onChange={() => void basculer('ouverture')} /> En ouverture</label>
-          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements disponibles"><input type="checkbox" checked={p.d.annexe.recherche} onChange={() => void basculer('recherche')} /> En recherche</label>
+          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « En travaux » et « Signé »"><input type="checkbox" checked={p.d.annexe.ouverture} onChange={() => void basculer('ouverture')} /> En travaux et signés</label>
+          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « Prospection » et « Disponible »"><input type="checkbox" checked={p.d.annexe.recherche} onChange={() => void basculer('recherche')} /> Prospection</label>
           <span style={{ flex: 1 }} />
           <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => cadre.current?.contentWindow?.print()}>🖨 Imprimer</button>
           <button type="button" style={{ ...bouton, width: 32, padding: '7px 0' }} onClick={p.onFermer} aria-label="Fermer">✕</button>

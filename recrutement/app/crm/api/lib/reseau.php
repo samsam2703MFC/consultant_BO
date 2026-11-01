@@ -11,9 +11,9 @@ declare(strict_types=1);
  *  · Ouverts      = les boutiques « Ouvert » du Cockpit (`/stores`), leur CA mensuel (`/stores/perf`)
  *                   additionné par année civile ; « cette année » = les mois CLOS de l'année ; la date
  *                   d'ouverture (`opened`) donne « depuis » ; franchise lue dans `shops.is_franchise`.
- *  · En ouverture = les emplacements attribués (candidat retenu) ou qui ont un countdown, pas encore
- *                   ouverts au Cockpit ; la date d'ouverture vient du countdown.
- *  · En recherche = les emplacements actifs restants, avec leurs candidats en cours.
+ *  · Les autres sections suivent le TYPE de la fiche : En travaux (works) · Signé (signed, ou un
+ *                   countdown) · Prospection (prospect / avail actifs) ; la date d'ouverture vient du
+ *                   countdown. Type « Ouvert » sans boutique reliée = parmi les ouverts.
  *  · CA potentiel = le CA plan du dossier d'implantation, sinon le CA saisi sur l'emplacement.
  * Une boutique ouverte est reliée à son emplacement par la ville (« Hannut » = « Hannut — Place … »).
  */
@@ -83,7 +83,7 @@ function reseau_schema(): void
         le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
 }
 
-/** Statut forcé d'un emplacement dans le Réseau (fiche) : ouverture · recherche · hors ; absent = déduit. */
+/** « Hors du réseau » choisi sur la fiche (statut 'hors') ; les anciens « ouverture / recherche » sont ignorés. */
 function reseau_statuts(): array
 {
     reseau_schema();
@@ -128,10 +128,10 @@ function reseau_valider(array $b): array
         if ($n > 0) db()->prepare('INSERT INTO crm_reseau_clients (opp_id, clients, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE clients = VALUES(clients), par = VALUES(par), le = NOW()')->execute([(int) $mc[1], $n, $par]);
         else db()->prepare('DELETE FROM crm_reseau_clients WHERE opp_id = ?')->execute([(int) $mc[1]]);
     }
-    // Statut dans le Réseau choisi sur la fiche : '' = déduit (attribué / countdown → en ouverture, sinon en recherche).
+    // Seul choix de la fiche : « Hors du réseau » ('hors') ; '' = la section suit le Type de l'emplacement.
     if (preg_match('/^opp:(\d+)$/', $cle, $ms) && array_key_exists('statut', $b)) {
         $st = (string) $b['statut'];
-        if (in_array($st, ['ouverture', 'recherche', 'hors'], true)) db()->prepare('INSERT INTO crm_reseau_statut (opp_id, statut, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE statut = VALUES(statut), par = VALUES(par), le = NOW()')->execute([(int) $ms[1], $st, $par]);
+        if ($st === 'hors') db()->prepare('INSERT INTO crm_reseau_statut (opp_id, statut, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE statut = VALUES(statut), par = VALUES(par), le = NOW()')->execute([(int) $ms[1], $st, $par]);
         else db()->prepare('DELETE FROM crm_reseau_statut WHERE opp_id = ?')->execute([(int) $ms[1]]);
     }
     // Fiche d'un emplacement : la boutique du Cockpit qui l'exploite (lien seul, sans valeurs).
@@ -278,42 +278,49 @@ function reseau_vue(bool $frais = false): array
     }
     usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
 
-    $ouverture = $recherche = [];
+    // Les sections suivent le TYPE de la fiche (client, 1er nov. 2026 : « unifier les statuts du tableau
+    // avec la liste de la fiche emplacement : ouvert, en travaux, signé, prospection ») ; « Disponible »
+    // compte comme prospection ; un countdown (créé à la signature) range un emplacement resté
+    // « Disponible / Prospection » parmi les signés. Seul choix gardé sur la fiche : « Hors du réseau ».
+    $travaux = $signes = $prospection = [];
     foreach ($opps as $o) {
         $id = (int) $o['id'];
         if (isset($oppsOuverts[$id])) continue;
-        $force = $statuts[$id] ?? '';
+        $force = ($statuts[$id] ?? '') === 'hors' ? 'hors' : '';
         if ($force === 'hors') continue;
         $c = $cdn[$id] ?? null;
         $retenu = (int) ($o['assigned_candidate_id'] ?? 0);
+        $kind = (string) ($o['kind'] ?? '');
         $v = $valides['opp:' . $id] ?? null;
         $propCp = trim((string) ($o['postal_code'] ?? ''));
         $propPot = $potentiel($o);
-        $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']),
+        $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']), 'kind' => $kind,
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
-            'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => $force, 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
+            'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => '', 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
                 'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
-        // Type « Magasin en activité (signé) » sans boutique du Cockpit reliée : un magasin ouvert
-        // (sans chiffres tant que la boutique n'est pas reliée), sauf statut choisi sur la fiche.
-        if ($force === '' && (string) ($o['kind'] ?? '') === 'open') {
-            $ouverts[] = $base + ['id' => '', 'lie' => false, 'statutForce' => '',
+        // Type « Ouvert » sans boutique du Cockpit reliée : un magasin ouvert (sans chiffres tant que
+        // la boutique n'est pas reliée).
+        if ($kind === 'open') {
+            $ouverts[] = $base + ['id' => '', 'lie' => false,
                 'ans' => array_map(fn () => null, array_combine($annees, $annees)), 'ytd' => null, 'ytdRef' => null,
                 'depuis' => null, 'ouvertLe' => '', 'franchise' => null, 'exploitant' => '', 'sansCockpit' => true];
             continue;
         }
-        if ($force === 'ouverture' || ($force === '' && ($retenu || $c))) {
-            $ouverture[] = $base + ['candidat' => $retenu ? ($nomsRetenus[$retenu] ?? '') : (string) ($c['prospect'] ?? ''),
-                'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null];
-        } elseif ($force === 'recherche' || (int) $o['archived'] === 0) {
-            $recherche[] = $base + ['candidats' => $cands[$id]['n'] ?? 0, 'etape' => isset($cands[$id]) ? $cands[$id]['etape'] + 1 : null];
-        }
+        $ligne = $base + ['candidat' => $retenu ? ($nomsRetenus[$retenu] ?? '') : (string) ($c['prospect'] ?? ''),
+            'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null,
+            'candidats' => $cands[$id]['n'] ?? 0, 'etape' => isset($cands[$id]) ? $cands[$id]['etape'] + 1 : null];
+        if ($kind === 'works') $travaux[] = $ligne;
+        elseif ($kind === 'signed' || $c) $signes[] = $ligne;
+        elseif ((int) $o['archived'] === 0 || $retenu) $prospection[] = $ligne;
     }
     usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
-    usort($ouverture, fn ($a, $b) => [$a['ouverture'] ?? '9999', $a['nom']] <=> [$b['ouverture'] ?? '9999', $b['nom']]);
-    usort($recherche, fn ($a, $b) => [-($a['etape'] ?? 0), $a['nom']] <=> [-($b['etape'] ?? 0), $b['nom']]);
+    $parDate = fn ($a, $b) => [$a['ouverture'] ?? '9999', $a['nom']] <=> [$b['ouverture'] ?? '9999', $b['nom']];
+    usort($travaux, $parDate);
+    usort($signes, $parDate);
+    usort($prospection, fn ($a, $b) => [-($a['etape'] ?? 0), $a['nom']] <=> [-($b['etape'] ?? 0), $b['nom']]);
 
     return ['ok' => true, 'cockpit' => is_array($stores), 'erreur' => $e1 ?: $e2, 'annees' => $annees, 'annee' => $an, 'moisClos' => $moisClos,
-        'hors' => array_keys(array_filter($statuts, fn ($x) => $x === 'hors')), 'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'ouverture' => $ouverture, 'recherche' => $recherche,
+        'hors' => array_keys(array_filter($statuts, fn ($x) => $x === 'hors')), 'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'travaux' => $travaux, 'signes' => $signes, 'prospection' => $prospection,
         'annexe' => reseau_annexe_reglage(), 'lu' => date('Y-m-d H:i:s')];
 }
 

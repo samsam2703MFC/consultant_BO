@@ -17,13 +17,15 @@ import { calculerDossier } from './implref'
 const ACCENT = '#8D1D2C'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
-// list-box options for the `kind` enum
+// list-box options for the `kind` enum — les MÊMES mots et couleurs que les statuts du Réseau
+// (`STATUTS`, reseau.ts ; client, 1er nov. 2026 : « ouvert, en travaux, signé, prospection ») ;
+// « Disponible » = prospection proposée sur la page franchise.
 export const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] = [
-  { value: 'avail', label: 'Disponible', bg: '#F7EFE6', fg: '#6b4420' },
-  { value: 'prospect', label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
-  { value: 'signed', label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
-  { value: 'works', label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
-  { value: 'open', label: 'Magasin en activité (signé)', bg: '#1A6629', fg: '#FFFFFF' },
+  { value: 'avail', label: 'Disponible', bg: '#EAF0FB', fg: '#2457A6' },
+  { value: 'prospect', label: 'Prospection', bg: '#EAF0FB', fg: '#2457A6' },
+  { value: 'signed', label: 'Signé', bg: '#FBF0DC', fg: '#A0610A' },
+  { value: 'works', label: 'En travaux', bg: '#F6E3E6', fg: ACCENT },
+  { value: 'open', label: 'Ouvert', bg: '#E3F1E6', fg: '#1A6629' },
 ]
 const kindStyle = (k: string): React.CSSProperties => {
   const o = KINDS.find((x) => x.value === k)

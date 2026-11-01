@@ -56,7 +56,7 @@ export default function BlocReseau(p: {
       setD(r ?? 'erreur')
       if (!r) return
       const id = p.opp.id
-      const ligne = id ? [...r.ouverts, ...r.ouverture, ...r.recherche].find((x) => x.oppId === id) : undefined
+      const ligne = id ? [...r.ouverts, ...r.travaux, ...r.signes, ...r.prospection].find((x) => x.oppId === id) : undefined
       // boutique reliée ; à défaut, celle de la même ville qui n'est reliée à aucun autre emplacement
       const norm = (t: string) => t.split(/\s+[—–-]\s+|,/)[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
       const fin = (t: string) => norm(t.split(/\s+[—–-]\s+/).pop() ?? '')
@@ -67,7 +67,7 @@ export default function BlocReseau(p: {
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
       // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
       const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: ligne?.statutForce ?? (id && r.hors?.includes(id) ? 'hors' : ''), valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: id && r.hors?.includes(id) ? 'hors' : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
@@ -81,9 +81,6 @@ export default function BlocReseau(p: {
   const anRef = String(d.annees[d.annees.length - 1])
   const comparer = d.ouverts.filter((o) => (o.ans[anRef] ?? 0) > 0).map((o) => ({ nom: o.ville || o.nom, ca: o.ans[anRef] as number })).slice(0, 4)
   const peutEstimer = p.cps.length > 0 || !!centre
-  // le statut que le Réseau déduirait sans choix manuel
-  const auto = p.opp.id ? (d.ouverture.some((x) => x.oppId === p.opp.id && !x.statutForce) ? 'en ouverture' : d.recherche.some((x) => x.oppId === p.opp.id && !x.statutForce) ? 'en recherche' : '') : ''
-  const autoTxt = auto
   // boutiques ouvertes : celles déjà reliées à un autre emplacement sont nommées
   const autres = new Map(d.ouverts.filter((o) => o.oppId && o.oppId !== p.opp.id && o.lie).map((o) => [o.id, o.oppId]))
   return (
@@ -101,17 +98,10 @@ export default function BlocReseau(p: {
           {d.ouverts.filter((o) => o.id).map((o) => <option key={o.id} value={o.id}>{o.nom}{o.exploitant ? ` (${o.exploitant})` : ''}{autres.has(o.id) ? ' · reliée à un autre emplacement' : ''}</option>)}
         </select>
       </label>
-      {!v.storeId && (
-        <label>
-          <span style={lab} title="Ouvert = une boutique du Cockpit reliée (ci-dessus). Automatique : en ouverture si un candidat est retenu ou un countdown existe, sinon en recherche.">Statut dans le réseau</span>
-          <select value={v.statut} onChange={(e) => maj({ statut: e.target.value })} style={champ}>
-            <option value="">Automatique{autoTxt ? ` (${autoTxt})` : ''}</option>
-            <option value="ouverture">En ouverture</option>
-            <option value="recherche">En recherche</option>
-            <option value="hors">Hors du réseau (pas affiché)</option>
-          </select>
-        </label>
-      )}
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5 }} title="Le statut dans le Réseau est le Type de la fiche (Ouvert, En travaux, Signé, Prospection) ; une boutique du Cockpit reliée la range parmi les ouverts.">
+        <input type="checkbox" checked={v.statut === 'hors'} onChange={(e) => maj({ statut: e.target.checked ? 'hors' : '' })} />
+        Hors du réseau (pas affiché dans Réseau ni dans l’annexe 6)
+      </label>
       <div style={{ fontSize: 12.5 }}>
         <span style={lab}>Code postal</span>
         {cp ? <span>{cp}{info ? ` · ${info.commune} · ${info.province}` : ''}{!info && <span style={{ color: AMBRE }}> · ⚠ inconnu de la liste bpost</span>}</span>

@@ -3,18 +3,28 @@ import type { TableCp } from './cpBelgique'
 import type { Reseau, ZoneLieu } from './api'
 
 /* Développement → Réseau (client, 1er nov. 2026) : la carte des codes postaux des magasins
- * ouverts, en ouverture, en recherche, et le tableau en trois sections — maquette A à l'écran,
+ * ouverts, en travaux, signés, en prospection (le Type de la fiche emplacement), et le tableau par section — maquette A à l'écran,
  * maquette C dans l'annexe 6 du DIP (« le CA avec évolution en % »). Une seule source pour les
  * deux : `lireReseau` (serveur, `lib/reseau.php`), la carte `carteReseauSvg`, l'annexe
  * `annexeReseauHtml` (remplace `<section data-reseau="annexe"></section>` à la génération). */
 
-export type Statut = 'ouvert' | 'ouverture' | 'recherche'
+/* Les statuts du Réseau = les Types de la fiche emplacement (client, 1er nov. 2026 : « unifier les
+ * statuts du tableau avec la liste de la fiche : ouvert, en travaux, signé, prospection ») — mêmes
+ * mots, mêmes couleurs que `KINDS` (Emplacements.tsx). « Disponible » compte comme prospection. */
+export type Statut = 'ouvert' | 'travaux' | 'signe' | 'prospection'
 // `zone` = la zone de chalandise sur la carte (client, 1er nov. 2026 : « plus marquées au niveau couleur »).
 export const STATUTS: Record<Statut, { c: string; bg: string; zone: string; fr: string; nl: string }> = {
-  ouvert: { c: '#1A6629', bg: '#E3F1E6', zone: '#9CCFA7', fr: 'Magasins ouverts', nl: 'Open winkels' },
-  ouverture: { c: '#8D1D2C', bg: '#F6E3E6', zone: '#E3A2AC', fr: 'En ouverture', nl: 'In opening' },
-  recherche: { c: '#2457A6', bg: '#EAF0FB', zone: '#A7C0EA', fr: 'En recherche', nl: 'Op zoek' },
+  ouvert: { c: '#1A6629', bg: '#E3F1E6', zone: '#9CCFA7', fr: 'Ouvert', nl: 'Open' },
+  travaux: { c: '#8D1D2C', bg: '#F6E3E6', zone: '#E3A2AC', fr: 'En travaux', nl: 'In werken' },
+  signe: { c: '#A0610A', bg: '#FBF0DC', zone: '#EBC37F', fr: 'Signé', nl: 'Ondertekend' },
+  prospection: { c: '#2457A6', bg: '#EAF0FB', zone: '#A7C0EA', fr: 'Prospection', nl: 'Prospectie' },
 }
+export const TOUS_STATUTS: Record<Statut, boolean> = { ouvert: true, travaux: true, signe: true, prospection: true }
+/** Les lignes d'une section (les ouverts ont leurs propres colonnes : chiffres du Cockpit). */
+export const lieuxDe = (d: Reseau, s: Exclude<Statut, 'ouvert'>) => (s === 'travaux' ? d.travaux : s === 'signe' ? d.signes : d.prospection)
+export const nbStatut = (d: Reseau, s: Statut) => (s === 'ouvert' ? d.ouverts.length : lieuxDe(d, s).length)
+/** Ce que l'annexe 6 du DIP montre : ouverts toujours, travaux + signés (« ouverture »), prospection (« recherche »). */
+export const voirAnnexe = (d: Reseau): Record<Statut, boolean> => ({ ouvert: true, travaux: d.annexe.ouverture, signe: d.annexe.ouverture, prospection: d.annexe.recherche })
 export const MARQUE_RESEAU = /<section data-reseau="annexe"><\/section>/g
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -34,11 +44,12 @@ export function cpDeVille(ville: string, table: TableCp | null): string {
 
 export type PointReseau = { cp: string; statut: Statut; nom: string }
 /** Les points de la carte (un par magasin / emplacement qui a un code postal connu). */
-export function pointsReseau(d: Reseau, table: TableCp | null, voir: Record<Statut, boolean> = { ouvert: true, ouverture: true, recherche: true }): PointReseau[] {
+export function pointsReseau(d: Reseau, table: TableCp | null, voir: Record<Statut, boolean> = TOUS_STATUTS): PointReseau[] {
   const out: PointReseau[] = []
   if (voir.ouvert) for (const o of d.ouverts) { const cp = o.cp || cpDeVille(o.ville, table); if (cp) out.push({ cp, statut: 'ouvert', nom: o.nom }) }
-  if (voir.ouverture) for (const o of d.ouverture) { const cp = o.cp || cpDeVille(o.ville, table); if (cp) out.push({ cp, statut: 'ouverture', nom: o.ville || o.nom }) }
-  if (voir.recherche) for (const o of d.recherche) { const cp = o.cp || cpDeVille(o.ville, table); if (cp) out.push({ cp, statut: 'recherche', nom: o.ville || o.nom }) }
+  for (const s of ['travaux', 'signe', 'prospection'] as const) if (voir[s]) for (const o of lieuxDe(d, s)) {
+    const cp = o.cp || cpDeVille(o.ville, table); if (cp) out.push({ cp, statut: s, nom: o.ville || o.nom })
+  }
   return out
 }
 
@@ -48,8 +59,7 @@ export function zonesReseau(d: Reseau, zones: ZoneLieu[] | null, voir: Record<St
   if (!zones) return m
   const st = new Map<number, Statut>()
   if (voir.ouvert) for (const o of d.ouverts) if (o.oppId) st.set(o.oppId, 'ouvert')
-  if (voir.ouverture) for (const o of d.ouverture) st.set(o.oppId, 'ouverture')
-  if (voir.recherche) for (const o of d.recherche) st.set(o.oppId, 'recherche')
+  for (const s of ['travaux', 'signe', 'prospection'] as const) if (voir[s]) for (const o of lieuxDe(d, s)) st.set(o.oppId, s)
   for (const z of zones) { const s = st.get(z.oppId); if (s) for (const c of z.cps) m.set(c.cp, s) }
   return m
 }
@@ -147,16 +157,17 @@ export const periodeAn = (moisClos: number, lang: 'fr' | 'nl' = 'fr') => (moisCl
 /**
  * L'annexe 6 du DIP (maquette C) : la carte, la légende, puis le tableau par section — magasin ·
  * CP · CA potentiel · CA N-3, N-2, N-1 et l'année en cours (mois clos) AVEC l'évolution en % · depuis.
- * Les sections « en ouverture » et « en recherche » suivent le réglage de l'écran Réseau.
+ * Les sections « en travaux · signés » (réglage « ouverture ») et « prospection » (« recherche »)
+ * suivent le réglage de l'écran Réseau.
  */
 export function annexeReseauHtml(d: Reseau | null, o: { contours: Contour[]; table: TableCp | null; zones: ZoneLieu[] | null; lang: 'fr' | 'nl'; date: string }): string {
   const nl = o.lang === 'nl'
   const L = (fr: string, n: string) => (nl ? n : fr)
   if (!d) return `<p>${L('Les chiffres du réseau n’ont pas pu être lus (Cockpit) : régénérez le document.', 'De cijfers van het netwerk konden niet worden gelezen (Cockpit): genereer het document opnieuw.')}</p>`
-  const voir: Record<Statut, boolean> = { ouvert: true, ouverture: d.annexe.ouverture, recherche: d.annexe.recherche }
+  const voir = voirAnnexe(d)
   const pts = pointsReseau(d, o.table, voir)
   const carte = o.contours.length ? carteReseauSvg({ points: pts, zones: zonesReseau(d, o.zones, voir), contours: o.contours, W: 1000, H: 520, taille: 15, aria: L('Carte du réseau', 'Kaart van het netwerk') }) : ''
-  const nb = (s: Statut) => (s === 'ouvert' ? d.ouverts.length : s === 'ouverture' ? d.ouverture.length : d.recherche.length)
+  const nb = (s: Statut) => nbStatut(d, s)
   const legende = (Object.keys(STATUTS) as Statut[]).filter((s) => voir[s]).map((s) =>
     `<span style="margin-right:5mm;white-space:nowrap"><span style="display:inline-block;width:3mm;height:3mm;border-radius:.6mm;background:${STATUTS[s].c};vertical-align:middle;margin-right:1.5mm"></span>${nl ? STATUTS[s].nl : STATUTS[s].fr} (${nb(s)})</span>`).join('')
   const [a3, a2, a1] = d.annees
@@ -175,9 +186,9 @@ export function annexeReseauHtml(d: Reseau | null, o: { contours: Contour[]; tab
     `<tr><td>${esc(m.nom)}${m.franchise === false ? `<br><span style="font-size:8pt;color:#86868B">${L('en propre', 'eigen winkel')}</span>` : ''}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>`
     + cellCa(m.ans[a3] ?? null, null) + cellCa(m.ans[a2] ?? null, m.ans[a3] ?? null) + cellCa(m.ans[a1] ?? null, m.ans[a2] ?? null) + cellCa(m.ytd, m.ytdRef)
     + `<td style="text-align:right">${m.depuis ?? '—'}</td></tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
-  if (voir.ouverture) lignes += sec('ouverture') + (d.ouverture.length ? d.ouverture.map((m) =>
+  for (const s of ['travaux', 'signe'] as const) if (voir[s]) lignes += sec(s) + (lieuxDe(d, s).length ? lieuxDe(d, s).map((m) =>
     `<tr><td>${esc(m.nom)}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}<td style="text-align:right">${m.ouverture ? esc(m.ouverture.slice(0, 4)) : '—'}</td></tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
-  if (voir.recherche) lignes += sec('recherche') + (d.recherche.length ? d.recherche.map((m) =>
+  if (voir.prospection) lignes += sec('prospection') + (d.prospection.length ? d.prospection.map((m) =>
     `<tr><td>${esc(m.nom)}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}${vide}</tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
   const note = L(`* ${d.annee} : ${p || 'aucun mois clos'}, comparé aux mêmes mois de ${d.annee - 1}. Chiffres d’affaires hors TVA issus du Cockpit du réseau, par année civile ; l’évolution compare chaque année à la précédente. Le CA potentiel est l’estimation du dossier d’implantation de l’emplacement : ce n’est ni une prévision, ni une garantie de chiffre d’affaires.`,
     `* ${d.annee}: ${p || 'geen afgesloten maand'}, vergeleken met dezelfde maanden van ${d.annee - 1}. Omzet exclusief btw uit de Cockpit van het netwerk, per kalenderjaar; de evolutie vergelijkt elk jaar met het vorige. Het omzetpotentieel is de raming uit het vestigingsdossier van de locatie: het is noch een prognose, noch een omzetgarantie.`)

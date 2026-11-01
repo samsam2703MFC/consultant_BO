@@ -3009,11 +3009,11 @@ export type ReseauPropose = { cp: string; cpSource: '' | 'cockpit' | 'emplacemen
 type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose; clients?: number | null; statutForce?: string }
 export type ReseauOuvert = ReseauValidation & { lie?: boolean; id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
   ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string; sansCockpit?: boolean }
-export type ReseauOuverture = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null }
-export type ReseauRecherche = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidats: number; etape: number | null }
+/** Un emplacement en travaux, signé ou en prospection (la section suit le Type de la fiche). */
+export type ReseauLieu = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; kind: OppKind; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null; candidats: number; etape: number | null }
 export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }
 export type Reseau = { ok: boolean; hors?: number[]; cockpit: boolean; erreur: string | null; annees: number[]; annee: number; moisClos: number; nbEtapes: number
-  franchiseLue: boolean; ouverts: ReseauOuvert[]; ouverture: ReseauOuverture[]; recherche: ReseauRecherche[]; annexe: ReseauAnnexe; lu: string }
+  franchiseLue: boolean; ouverts: ReseauOuvert[]; travaux: ReseauLieu[]; signes: ReseauLieu[]; prospection: ReseauLieu[]; annexe: ReseauAnnexe; lu: string }
 /** null = lecture impossible. */
 export async function lireReseau(frais = false): Promise<Reseau | null> {
   try {

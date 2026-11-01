@@ -748,16 +748,16 @@
   `ytdRef`) ; « depuis » = l'année de `opened` ; franchise / CP lus dans `shops` (même serveur) quand
   la colonne existe ; exploitant = `fr` du Cockpit. Une boutique est reliée à son emplacement par la
   ville (`reseau_ville`) : CA potentiel et CP de l'emplacement.
-  · En ouverture = emplacements attribués ou qui ont un countdown, pas encore ouverts (date
-  d'ouverture du countdown). En recherche = emplacements actifs restants (candidats en cours,
-  étape la plus haute). CA potentiel = CA plan du dossier d'implantation, sinon CA saisi
+  · Les autres sections = le TYPE de la fiche (voir « Statuts du Réseau = Type de la fiche ») :
+  En travaux · Signé (date d'ouverture du countdown) · Prospection (candidats en cours, étape la plus
+  haute). CA potentiel = CA plan du dossier d'implantation, sinon CA saisi
   (`reseau_montant`, la lecture de Générer).
-  · Réglage `reseau_annexe` {ouverture, recherche} : ce que montre l'annexe 6 (défaut : ouverts +
-  en ouverture, pas « en recherche »).
+  · Réglage `reseau_annexe` {ouverture, recherche} : ce que montre l'annexe 6 — `ouverture` = En
+  travaux + Signés, `recherche` = Prospection (défaut : ouverts + travaux + signés, pas la prospection).
 - **Écran** `VueReseau.tsx` (vue `reseau`, `#/reseau`, menu Développement, barre de commande) :
-  puces des trois statuts (cachent / montrent), « ↻ Cockpit », « 🗺 Zones de chalandise » (poste,
+  puces des quatre statuts (cachent / montrent), « ↻ Cockpit », « 🗺 Zones de chalandise » (poste,
   `atelierby.crm.reseauZones`), « ⬇ Exporter » (CSV), « 🖨 Annexe 6 du DIP » (aperçu FR | NL, cases
-  En ouverture / En recherche, imprimer) ; la carte, puis le tableau à colonnes FIXES (code postal
+  « En travaux et signés » / « Prospection », imprimer) ; la carte, puis le tableau à colonnes FIXES (code postal
   170 · potentiel 104 · CA par année 104 avec % · année en cours 116 « janv.–oct. » · depuis 108) ;
   un clic ouvre l'emplacement, « Countdown › ». Un lieu sans code postal est NOMMÉ sous la carte.
 - **Valider code postal et CA potentiel = la fiche de l'emplacement** (client, 1er nov. 2026 : « pour
@@ -801,19 +801,23 @@
   `ReseauEd.clients`), table `crm_reseau_clients` (opp_id, clients ; serveur seul), `clients` de
   `PUT /reseau/valider` (vide = retiré), rendu `clients` sur chaque ligne ; la colonne Pénétration
   affiche alors clients ÷ habitants en %. Le Cockpit ne connaît pas les clients uniques.
-  · **Statut d'un emplacement dans le Réseau** (client : « comment on édite le statut des
-  magasins ») : Ouvert = une boutique du Cockpit reliée (liste « Boutique du Cockpit ») ; sinon
-  « Statut dans le réseau » sur la fiche : Automatique (en ouverture si un candidat est retenu ou
-  qu'un countdown existe, sinon en recherche) · En ouverture · En recherche · Hors du réseau (pas
-  affiché). Table `crm_reseau_statut` (opp_id, statut), `statut` de `PUT /reseau/valider` ('' =
-  automatique) ; `statutForce` sur la ligne, `hors` = les emplacements masqués.
-  · **Type « Magasin en activité (signé) »** (client, 1er nov. 2026 : « Type (affiché) : rajoute magasin
-  en activité (signé) ») : valeur `open` de `crm_cd_opportunities.kind` (`KINDS`, `OppKind` ; l'ENUM
-  est élargi par `opp_ensure_market_columns`, `schema.sql` / `atelierby_db.sql` aussi ; NL « Winkel in
-  bedrijf (ondertekend) »). Réseau : un emplacement de ce type SANS boutique du Cockpit reliée est
-  rangé dans « Magasins ouverts » (sans chiffres, « Boutique du Cockpit à relier » en ambre,
-  `sansCockpit`) ; relié, c'est la ligne de la boutique. Page franchise : pas de punaise pour lui (le
-  magasin ouvert vient de `shops`). Jamais proposé sur la page franchise (seul « Disponible »).
+  · **Statuts du Réseau = Type de la fiche** (client, 1er nov. 2026 : « unifier les statuts du tableau
+  avec ceux de la liste de la fiche emplacement : ouvert, en travaux, signé, prospection ») : MÊMES mots,
+  MÊMES couleurs — `STATUTS` (`reseau.ts` : ouvert vert `#1A6629` · travaux bordeaux `#8D1D2C` · signé
+  ambre `#A0610A` · prospection bleu `#2457A6`) et `KINDS` (`Emplacements.tsx` : Disponible ·
+  Prospection · Signé · En travaux · Ouvert ; NL `KINDS_NL` Beschikbaar · Prospectie · Ondertekend · In
+  werken · Open ; `STATUT` de `VueLieux.tsx`). Serveur (`reseau_vue`) : boutique du Cockpit reliée OU
+  Type `open` → Ouverts (`open` sans boutique : sans chiffres, « Boutique du Cockpit à relier » en
+  ambre, `sansCockpit`) · `works` → `travaux` · `signed`, ou un countdown (créé à la signature) →
+  `signes` · `prospect` / `avail` actifs (ou avec un candidat retenu) → `prospection` ; lignes
+  `ReseauLieu` (kind, candidat, ouverture, countdownId, candidats, étape). Pour changer le statut :
+  le Type de la fiche. Seul autre choix sur la fiche (bloc Réseau) : la case « Hors du réseau »
+  (`crm_reseau_statut` = 'hors', `statut` de `PUT /reseau/valider`, '' = retiré ; `hors` = les
+  emplacements masqués) ; les anciens choix « En ouverture / En recherche » sont ignorés.
+  · **Type « Ouvert »** (il s'appelait « Magasin en activité (signé) », client, 1er nov. 2026) : valeur
+  `open` de `crm_cd_opportunities.kind` (l'ENUM est élargi par `opp_ensure_market_columns`,
+  `schema.sql` / `atelierby_db.sql` aussi). Page franchise : pas de punaise pour lui (le magasin
+  ouvert vient de `shops`). Jamais proposé sur la page franchise (seul « Disponible »).
 
 ## Estimer via le Scouting, pré-étude PDF (fiche de l'emplacement, 1er nov. 2026)
 

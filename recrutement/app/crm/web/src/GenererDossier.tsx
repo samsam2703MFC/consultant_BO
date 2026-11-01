@@ -128,7 +128,7 @@ export const paraphe2 = (html: string, v: Record<string, string>): string =>
         ? bloc.replace('<th>De Kandidaat</th>', '<th>De Kandidaat</th><th>De tweede Kandidaat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
         : bloc))
 /** Statut d'un emplacement dans la langue du document (page « Présentation du projet »). */
-const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', signed: 'Huurovereenkomst ondertekend', works: 'Werken in uitvoering', open: 'Winkel in bedrijf (ondertekend)' }
+const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', signed: 'Ondertekend', works: 'In werken', open: 'Open' }
 
 /** La zone de chalandise de l'emplacement du candidat, éditée depuis la génération du DIP
  *  (annexe 1 « Territoire concédé ») : le MÊME outil qu'« Éditer l'emplacement », la même
@@ -566,7 +566,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (reseau === undefined) return { txt: '🗺 réseau…', ton: 'neutre' }
       if (reseau === null) return { txt: '⚠ réseau illisible', ton: 'ko', titre: 'Le réseau (Cockpit, emplacements) n’a pas pu être lu : l’annexe 6 le dira. Réessayez (Développement → Réseau).' }
       return { txt: `🗺 ${reseau.ouverts.length} ouvert${reseau.ouverts.length > 1 ? 's' : ''}${reseau.erreur ? ' · ⚠' : ''}`, ton: reseau.erreur ? 'ko' : 'ok',
-        titre: `La carte et le tableau du réseau (Développement → Réseau) : ${reseau.ouverts.length} magasins ouverts avec leur CA par année et l’évolution en %${reseau.annexe.ouverture ? `, ${reseau.ouverture.length} en ouverture` : ''}${reseau.annexe.recherche ? `, ${reseau.recherche.length} en recherche` : ''}.${reseau.erreur ? ` Cockpit : ${reseau.erreur}` : ''}` }
+        titre: `La carte et le tableau du réseau (Développement → Réseau) : ${reseau.ouverts.length} magasins ouverts avec leur CA par année et l’évolution en %${reseau.annexe.ouverture ? `, ${reseau.travaux.length} en travaux, ${reseau.signes.length} signés` : ''}${reseau.annexe.recherche ? `, ${reseau.prospection.length} en prospection` : ''}.${reseau.erreur ? ` Cockpit : ${reseau.erreur}` : ''}` }
     }
     const sorte = sorteEtude(d, annexes.length > 0)
     if (sorte) {

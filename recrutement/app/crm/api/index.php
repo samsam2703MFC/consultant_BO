@@ -1351,7 +1351,7 @@ function opp_ensure_market_columns(): void
         // « Candidats par emplacement » ne peut rien placer.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'lat'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
-        // Type « Magasin en activité (signé) » (client, 1er nov. 2026) : la valeur `open` de l'ENUM.
+        // Type « Ouvert » (ex « Magasin en activité (signé) ») (client, 1er nov. 2026) : la valeur `open` de l'ENUM.
         $col = db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'kind'")->fetch();
         if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'open'") === false) {
             db()->exec("ALTER TABLE crm_cd_opportunities MODIFY kind ENUM('avail','signed','works','prospect','open') NOT NULL");
