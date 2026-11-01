@@ -2780,9 +2780,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // contrat), le nom de domaine, la formation du cessionnaire, le stock de départ (Conditions
 // du contrat), l'indexation (art. 26.5 : première actualisation, mois de l'indice — à la
 // génération) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
-const DIP_LIB_VERSION = 23;
+const DIP_LIB_VERSION = 24;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac']];
 const DIP_ANCIENS_NOMS_NL = [];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2829,24 +2829,24 @@ function dip_nl_poser(int $id, string $code, array $t): string
     return $faits ? implode(' + ', $faits) : 'à jour';
 }
 const DIP_ANCIENS = [
-    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
+    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7', '64203af6af26861d7536eff51b7451c692a26199'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72'],
-    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662'],
+    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
-    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
-const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)']];
+const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'ref_territoire' => ['l’annexe « Zone de chalandise »']];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
@@ -2988,6 +2988,13 @@ function crm_dip_maj(): void
             }
             $bilan[$m['code']] = 'mis à jour';
         }
+        // v24 (client, 1er nov. 2026 : « territoire concédé et zone de chalandise sont la même annexe ») :
+        // le renvoi du contrat devient « l'annexe 1 « Territoire concédé » » — seulement là où il disait
+        // encore l'ancien défaut, en FR comme en NL (une valeur choisie par le client reste)
+        try {
+            $pdo->prepare("UPDATE crm_doc_variables SET default_value = ? WHERE var_key = 'ref_territoire' AND default_value = ?")->execute(['l’annexe 1 « Territoire concédé »', 'l’annexe « Zone de chalandise »']);
+            if (doc_var_nl_col()) $pdo->prepare("UPDATE crm_doc_variables SET default_value_nl = ? WHERE var_key = 'ref_territoire' AND default_value_nl = ?")->execute(['bijlage 1 “Toegekend grondgebied”', 'de bijlage “Verzorgingsgebied”']);
+        } catch (Throwable $e) { error_log('dip_maj ref_territoire: ' . $e->getMessage()); }
         // v22 (client, 1er nov. 2026) : l'annexe 4 joint la PRÉ-étude, le contrat l'étude CERTIFIÉE —
         // seulement là où le réglage est encore celui d'avant (complète / aucune)
         try {

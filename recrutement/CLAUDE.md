@@ -2823,8 +2823,21 @@
   ⚠ pas de pré-étude » sur l'annexe 4 ; contrat seul : « Annexe du contrat : … » sous le
   formulaire. Localisations : « Pré-étude (annexe 4 du DIP) » urgente dès l'étape 5, « Étude
   certifiée » dès l'étape 7. Texte de l'annexe à faire relire (avocat).
+- **Version 24 : une seule série d'annexes, DIP et contrat** (client, 1er nov. 2026 : « rajouter une
+  annexe 14 pour l'étude de marché certifiée (à cocher pour contrat) » ; « territoire concédé et zone
+  de chalandise sont la même annexe ») : liste des annexes du DIP — « ANNEXE 1 : TERRITOIRE CONCÉDÉ
+  (ZONE DE CHALANDISE) », « ANNEXE 14 : ÉTUDE DE MARCHÉ CERTIFIÉE (JOINTE AU CONTRAT DE FRANCHISE LORS
+  DE SA SIGNATURE) » ; accusé de réception (annexe 13, toujours la DERNIÈRE feuille du DIP : l'annexe
+  14 ne part qu'avec le contrat) — case « Annexe 14 · Étude de marché certifiée, à cocher à la
+  signature du contrat de franchise » ; contrat — « ANNEXE 1 : TERRITOIRE CONCÉDÉ (ZONE DE
+  CHALANDISE) » avec la MÊME carte que l'annexe 1 du DIP (`data-carte="zone"`), « ANNEXE 14 : ÉTUDE DE
+  MARCHÉ CERTIFIÉE » ; `ref_territoire` = « l'annexe 1 « Territoire concédé » » (NL « bijlage 1
+  “Toegekend grondgebied” », l'ancien défaut remplacé en base seulement s'il était encore celui de la
+  lib). FR + NL. Les numéros d'annexe du contrat choisis dans le Registre légal (1 à 20) restent une
+  liste à part : « Modèle de pratique comptable » y est l'annexe 5 du contrat alors que l'annexe 5 du
+  DIP = les bilans — à harmoniser si la série unique doit valoir partout.
 - **Version 23** : annexe 6 = le réseau (voir « Développement → Réseau et annexe 6 du DIP »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (23) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (24) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -3118,15 +3131,9 @@
   annexe du DIP → « DIP · Annexe n° N » (NL « DIP · Bijlage nr. N ») ; fichier du contrat
   (`dip-annexe-7`, nommé « Annexe N — … » par le registre légal) → « Contrat de franchise · Annexe n°
   N » ; étude de marché d'un modèle (`etude_libelle`) : la pré-étude = « DIP · Annexe n° 4 », la
-  certifiée = « Contrat de franchise · Annexe n° N » — **son numéro parmi les annexes du contrat**
-  (client : « rajouter le numéro d'annexe pour Étude de marché certifiée ») : réglage
-  `contrat_annexe_etude` (`legal_etude_cert_no`, `lib/legal.php` : sans réglage, le premier numéro
-  qu'aucun document du registre n'a pris, ENREGISTRÉ aussitôt), `GET|PUT /legal/etude-cert`, choisi
-  dans Registre légal → Documents de la marque, liste « Étude de marché certifiée — Annexe N du
-  contrat » au-dessus du tableau (« ⚠ numéro pris » si un document l'a aussi ; ses listes « Annexe du
-  contrat » disent « · étude certifiée ») ; Générer écrit le numéro dans le titre de l'annexe du
-  contrat (« ANNEXE N : ÉTUDE DE MARCHÉ CERTIFIÉE », NL « BIJLAGE N: GECERTIFICEERDE MARKTSTUDIE »,
-  `numeroterEtude`). `annexe_marquer` pose l'étiquette
+  certifiée = « Contrat de franchise · Annexe n° 14 » (l'annexe 14, voir « Version 24 » ;
+  `LEGAL_ETUDE_CERT`, `legal_etude_cert_no`, `GET /legal/etude-cert`). Registre légal : les listes
+  « Annexe du contrat » disent « · territoire concédé » (1) et « · étude certifiée » (14). `annexe_marquer` pose l'étiquette
   (`docpdf_tampon`, `lib/docpdf.php`) et le préfixe du nom (« Annexe 4 — Pré-étude de marché —
   Tubize.pdf ») ; appelé par `template_annex_files`, `etude_par_opp` et `piece_par_cle` (`tf:`,
   `etude:`, `?lang=nl`) : e-mails, aperçus, Générer et le PDF du dossier portent la même mention (une

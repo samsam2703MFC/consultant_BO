@@ -177,22 +177,13 @@ function legal_annexes(): array
 }
 
 /**
- * Numéro de l'étude de marché certifiée parmi les annexes du contrat (client, 1er nov. 2026 :
- * « rajouter le numéro d'annexe pour l'étude de marché certifiée ») — réglage
- * `contrat_annexe_etude`, choisi dans le Registre légal comme ceux des documents de la marque. Sans
- * réglage : le premier numéro qu'aucun document n'a pris, ENREGISTRÉ tout de suite (il ne bouge plus).
+ * Numéro de l'étude de marché certifiée : l'ANNEXE 14, dans la même série que celles du DIP (client,
+ * 1er nov. 2026 : « rajouter une annexe 14 pour l'étude de marché certifiée, à cocher pour le
+ * contrat » ; « territoire concédé et zone de chalandise sont la même annexe » — l'annexe 1). Le
+ * texte (lib v24 : liste des annexes du DIP, accusé de réception, contrat) porte ce numéro.
  */
-function legal_etude_cert_no(): int
-{
-    $n = (int) (setting('contrat_annexe_etude') ?? 0);
-    if ($n >= 1 && $n <= LEGAL_CONTRAT_MAX) return $n;
-    $pris = [];
-    try { $pris = array_map('intval', db()->query('SELECT contrat_annexe FROM crm_legal_docs WHERE contrat_annexe IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN)); } catch (Throwable $e) { /* registre absent */ }
-    for ($n = 1; $n <= LEGAL_CONTRAT_MAX && in_array($n, $pris, true); $n++);
-    $n = min($n, LEGAL_CONTRAT_MAX);
-    try { setting_put('contrat_annexe_etude', (string) $n); } catch (Throwable $e) { /* réglage non écrit : on le recalculera */ }
-    return $n;
-}
+const LEGAL_ETUDE_CERT = 14;
+function legal_etude_cert_no(): int { return LEGAL_ETUDE_CERT; }
 
 function legal_docs(): array
 {
@@ -745,17 +736,7 @@ function legal_route(string $method, string $path): ?array
     $code = static function (array $r): array { if (isset($r['code']) && is_int($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
     if ($method === 'GET' && preg_match('#^/legal/annexe-lire/([a-z0-9-]+)$#', $path, $m)) return $code(legal_annexe_lire($m[1]));
     if ($method === 'GET' && $path === '/legal/suivi') return legal_suivi();
-    if ($path === '/legal/etude-cert') {
-        if ($method === 'GET') return ['ok' => true, 'annexe' => legal_etude_cert_no()];
-        if ($method === 'PUT') {
-            $n = (int) (body()['annexe'] ?? 0);
-            if ($n < 1 || $n > LEGAL_CONTRAT_MAX) { http_response_code(422); return ['error' => 'annexe', 'message' => 'Numéro d’annexe entre 1 et ' . LEGAL_CONTRAT_MAX . '.']; }
-            setting_put('contrat_annexe_etude', (string) $n);
-            if (function_exists('audit_log')) { audit_log('legal_doc', 'legal', 'Étude de marché certifiée', 'annexe ' . $n . ' du contrat'); }
-            return ['ok' => true, 'annexe' => $n];
-        }
-        return null;
-    }
+    if ($method === 'GET' && $path === '/legal/etude-cert') return ['ok' => true, 'annexe' => legal_etude_cert_no()];
     if ($method === 'POST' && $path === '/legal/piece') { $u = crm_current_user(); return $code(legal_piece_deposer($u['name'] ?? null)); }
     if ($path === '/legal/docs') {
         if ($method === 'GET') return legal_docs();

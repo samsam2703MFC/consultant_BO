@@ -19,7 +19,7 @@ declare(strict_types=1);
 return [
     'dip' => [
         'nom' => 'DIP — Precontractueel informatiedocument',
-        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'de bijlage “Verzorgingsgebied”'],
+        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
@@ -703,7 +703,7 @@ return [
 <p>De Franchisegever houdt zich ter beschikking van de Franchisenemer, zelfstandig handelaar, indien deze dat nodig zou achten, om hem, in de maand die volgt op de datum van dit document en vóór de ondertekening van de overeenkomst, de informatie te verstrekken die de kandidaat zou vragen om zijn toestemming tot de aan de Kandidaat voorgestelde Overeenkomst te verduidelijken en te vervolmaken.</p>
 <p class="dip-intro"><strong><u>IV - LIJST VAN DE BIJLAGEN </u></strong></p>
 <p><strong>BIJLAGE 0</strong>: VOORSTELLING VAN HET PROJECT</p>
-<p><strong>BIJLAGE 1</strong>: TOEGEKEND GRONDGEBIED</p>
+<p><strong>BIJLAGE 1</strong>: TOEGEKEND GRONDGEBIED (VERZORGINGSGEBIED)</p>
 <p><strong>BIJLAGE 2</strong>: REGISTRATIECERTIFICATEN VAN HET MERK</p>
 <p><strong>BIJLAGE 3</strong>: ALGEMENE MARKTSITUATIE EN ONTWIKKELINGSPERSPECTIEVEN</p>
 <p><strong>BIJLAGE 4</strong>: SITUATIE VAN DE LOKALE MARKT EN ONTWIKKELINGSPERSPECTIEVEN ERVAN</p>
@@ -716,6 +716,7 @@ return [
 <p><strong>BIJLAGE 11</strong>: INDICATIEF BUDGET OVER VIJF JAAR</p>
 <p><strong>BIJLAGE 12</strong>: ZOEKEN NAAR SUBSIDIES EN OVERHEIDSSTEUN</p>
 <p><strong>BIJLAGE 13</strong>: ONTVANGSTBEVESTIGING VAN HET DIP</p>
+<p><strong>BIJLAGE 14</strong>: GECERTIFICEERDE MARKTSTUDIE (BIJ DE ONDERTEKENING BIJ DE FRANCHISEOVEREENKOMST GEVOEGD)</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -816,7 +817,7 @@ NLHTML,
     ],
     'dip-annexe-7' => [
         'nom' => 'Franchiseovereenkomst',
-        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'de bijlage “Verzorgingsgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
+        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
@@ -1624,9 +1625,10 @@ NLHTML,
 <p>De Franchisenemer erkent het DIP nr. {{ dip_numero }} persoonlijk te hebben ontvangen en ondertekend op: {{ date_signature_dip }}.</p>
 <p>Opgemaakt in één origineel exemplaar</p>
 <p class="dip-intro"><strong>De Franchisegever De Franchisenemer De Vennoot</strong></p>
-<h2>BIJLAGE VERZORGINGSGEBIED</h2>
+<h2>BIJLAGE 1: TOEGEKEND GRONDGEBIED (VERZORGINGSGEBIED)</h2>
 <p>{{ territoire }}</p>
-<h2>BIJLAGE GECERTIFICEERDE MARKTSTUDIE</h2>
+<div data-carte="zone"></div>
+<h2>BIJLAGE 14: GECERTIFICEERDE MARKTSTUDIE</h2>
 <section data-si="dans_dossier="><p data-etude="certifiee">De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, is bij deze bijlage gevoegd en maakt er integrerend deel van uit. De Franchisenemer en de Vennoot erkennen ze vóór de ondertekening van de Overeenkomst te hebben ontvangen en er kennis van te hebben genomen.</p></section>
 <section data-si="dans_dossier=oui"><p>De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, zal bij de ondertekening bij de Overeenkomst worden gevoegd en er integrerend deel van uitmaken.</p></section>
 <p>Deze studie vormt noch een omzetgarantie, noch een verbintenis van de Franchisegever over de rentabiliteit van het Verkooppunt (artikel II.2.3).</p>
@@ -1991,7 +1993,7 @@ NLHTML,
 <p class="dip-intro">Ontvangen bijlagen:</p>
 <table>
 <tr><td style="width:8mm">☐</td><td>Bijlage 0</td><td>Voorstelling van het project</td></tr>
-<tr><td style="width:8mm">☐</td><td>Bijlage 1</td><td>Grondgebied</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 1</td><td>Toegekend grondgebied (verzorgingsgebied)</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 2</td><td>Merkcertificaten</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 3</td><td>Algemene marktsituatie en ontwikkelingsperspectieven</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 4</td><td>Lokale marktsituatie en ontwikkelingsperspectieven</td></tr>
@@ -2004,6 +2006,7 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 11</td><td>Indicatief budget over vijf jaar</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 12</td><td>Zoeken naar subsidies en overheidssteun</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 13</td><td>Deze ontvangstbevestiging</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 14</td><td>Gecertificeerde marktstudie, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“DIP nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>

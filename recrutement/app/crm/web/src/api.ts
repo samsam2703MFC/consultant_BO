@@ -2888,9 +2888,8 @@ export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle
 export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
 export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
 export const creerLegalDoc = (d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>('/legal/docs', 'POST', d)
-/** Numéro de l'étude de marché certifiée parmi les annexes du contrat (Registre légal). */
+/** Numéro de l'étude de marché certifiée (l'annexe 14, même série que le DIP). */
 export const lireEtudeCert = () => agJson<{ ok: boolean; annexe: number }>('/legal/etude-cert')
-export const ecrireEtudeCert = (annexe: number) => agJson<{ ok: boolean; annexe: number }>('/legal/etude-cert', 'PUT', { annexe })
 export const majLegalDoc = (id: number, d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'PUT', d)
 export const retirerLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'DELETE')
 export const joindreLegalDoc = (id: number, annexe?: string) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/annexe`, 'POST', annexe ? { annexe } : {})
