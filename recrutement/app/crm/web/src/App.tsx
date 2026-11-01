@@ -533,6 +533,7 @@ export default function App() {
   const [implFocus, setImplFocus] = useState<string | null>(null)
   /** Emplacement à ouvrir en édition (Générer → CA à maturité d'un lieu sans dossier d'implantation). */
   const [emplEditer, setEmplEditer] = useState<number | null>(null)
+  const [emplDepuisReseau, setEmplDepuisReseau] = useState(false)
   const [emplNouveau, setEmplNouveau] = useState<{ city: string; postalCode: string; storeId: string } | null>(null)
   /* Informer tout un emplacement : la tuile porte le bouton, le composeur
      est le même que celui du Répertoire (un seul texte, deux canaux). */
@@ -3590,7 +3591,7 @@ export default function App() {
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
           )}
           {s.view === 'reseau' && (
-            <VueReseau onEmplacement={(id) => allerEmplacement(id, null)} onCountdown={allerCountdown} onFlash={showFlash}
+            <VueReseau onEmplacement={(id) => { setEmplDepuisReseau(true); allerEmplacement(id, null) }} onCountdown={allerCountdown} onFlash={showFlash}
               onNouvelEmplacement={(v) => { setEmplNouveau(v); aller('emplacements') }} />
           )}
           {s.view === 'countdown' && (
@@ -3962,7 +3963,7 @@ export default function App() {
             </div>
           )}
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
-          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} editer={emplEditer} nouveau={emplNouveau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null) }} />}
+          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} onEmplacement={allerEmplacement} />}
 

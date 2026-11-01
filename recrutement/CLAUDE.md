@@ -774,6 +774,19 @@
   `PUT /reseau/valider` {cle, cp, potentiel, storeId, lienSeul} (le CP validé est aussi écrit sur
   l'emplacement), `DELETE /reseau/valider?cle=`. Les valeurs validées l'emportent (écran Réseau,
   annexe 6) ; colonne FIXE « Validé » de 96 px (« ✓ validé » / « à valider »), « N à valider » au-dessus.
+  · **Ouverte depuis Réseau, la case est cochée d'office** (client, 1er nov. 2026 : « quand je valide un
+  emplacement il reste en à valider » — en production trois fiches avaient été enregistrées sans la
+  case : le lien boutique était écrit, pas la validation) : prop `depuisReseau` d'`Emplacements`
+  (`emplDepuisReseau` d'App, ligne du Réseau ou fiche nouvelle), `validerDefaut` de `BlocReseau` — il
+  faut un code postal sur la fiche. Sans boutique reliée, le bloc propose celle de la même ville.
+  · **Boutique → emplacement par la ville** (`reseau_villes_boutique`) : la zone du Cockpit, puis le nom
+  après le dernier tiret (« Atelier by Berlo - Corbais » → Corbais) ; parmi plusieurs emplacements de
+  même ville, celui déjà validé, puis celui attribué ; un emplacement relié à la main à une autre
+  boutique n'est jamais pris. Diagnostic des données → `tools/diag-reseau.php` (lecture seule).
+  · **Écran sans pourcentage** (client : « retirer les % ») : CA en k€ seulement ; l'évolution en % reste
+  dans l'annexe 6 du DIP (demandée ainsi).
+  · **Zones de chalandise plus marquées** (client : « plus marquées au niveau couleur ») : teinte
+  `STATUTS[s].zone` (plus soutenue que `bg`) et bord extérieur à la couleur du statut (`bordZone`).
 - **Carte et annexe** `reseau.ts` : `carteReseauSvg` (contours des codes postaux, `contoursCp.ts` ;
   code du magasin plein à la couleur du statut, sa zone de chalandise en pâle, étiquettes placées
   sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6

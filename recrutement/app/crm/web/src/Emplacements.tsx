@@ -35,12 +35,14 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation, editer, onEditerLu, nouveau }: {
+export default function Emplacements({ onOpenImplantation, editer, onEditerLu, nouveau, depuisReseau }: {
   onOpenImplantation?: (implId: string) => void
   /** Réseau → une boutique du Cockpit sans emplacement : la fiche s'ouvre préremplie (ville, CP), reliée à la boutique. */
   nouveau?: { city: string; postalCode: string; storeId: string } | null
   /** Emplacement à ouvrir en édition à l'arrivée (Générer → « CA à maturité » d'un lieu sans dossier d'implantation). */
   editer?: number | null
+  /** Ouvert depuis Développement → Réseau : la case « Valider pour le réseau » est cochée d'office. */
+  depuisReseau?: boolean
   onEditerLu?: () => void
 }) {
   const [items, setItems] = useState<Opportunity[]>([])
@@ -75,6 +77,7 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
   // Réseau · annexe 6 du DIP : boutique du Cockpit, CA potentiel, validation (même « Enregistrer »).
   const [reseauEd, setReseauEd] = useState<ReseauEd | null>(null)
   const [storeNouveau, setStoreNouveau] = useState('')
+  const [validerDefaut, setValiderDefaut] = useState(false)
   const [mapsKey, setMapsKey] = useState<string>('')
   // « 📍 Localiser » : coordonnées tirées du code postal (OpenStreetMap, sans clé).
   const [locMsg, setLocMsg] = useState<{ ok: boolean; t: string } | null>(null)
@@ -110,13 +113,13 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
   const openNew = () => setAssistant(true)
-  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(''); void chargerZone(o.id) }
+  const openEdit = (o: Opportunity, reseau = false) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(''); setValiderDefaut(reseau); void chargerZone(o.id) }
   const close = () => { setEditing(null); resetFiles(); setZoneEd(null); setReseauEd(null) }
   // Ouvert depuis Générer : l'emplacement visé s'ouvre en édition dès la première lecture.
   useEffect(() => {
     if (!editer || !lu) return
     const o = items.find((x) => x.id === editer)
-    if (o) openEdit(o)
+    if (o) openEdit(o, !!depuisReseau)
     onEditerLu?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editer, lu, items])
@@ -124,7 +127,7 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
   useEffect(() => {
     if (!nouveau || !lu) return
     setEditing({ city: nouveau.city, postalCode: nouveau.postalCode, spot: '', kind: 'signed' as OppKind, archived: 1, onLanding: false } as Partial<Opportunity>)
-    resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(nouveau.storeId); void chargerZone(undefined)
+    resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(nouveau.storeId); setValiderDefaut(true); void chargerZone(undefined)
     onEditerLu?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nouveau, lu])
@@ -386,7 +389,7 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
 
             {/* Réseau · annexe 6 du DIP : boutique du Cockpit, code postal et CA potentiel validés */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
-              <BlocReseau opp={editing} storeInitial={storeNouveau} valeur={reseauEd} onChange={setReseauEd} />
+              <BlocReseau opp={editing} storeInitial={storeNouveau} validerDefaut={validerDefaut} valeur={reseauEd} onChange={setReseauEd} />
             </div>
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>

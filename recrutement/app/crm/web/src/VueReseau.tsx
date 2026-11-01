@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { lireReseau, ecrireAnnexeReseau, listZones, type Reseau, type ZoneLieu } from './api'
 import { chargerContours, type Contour } from './contoursCp'
 import { useTableCp } from './cpBelgique'
-import { STATUTS, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, evol, evolTxt, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
+import { STATUTS, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
 
 /* Développement → Réseau (client, 1er nov. 2026 ; maquette A) : la carte des codes postaux des
  * magasins ouverts, en ouverture, en recherche, puis le tableau en trois sections. Tout est lu
@@ -61,15 +61,13 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
     a.download = `reseau-${r.lu.slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
 
-  const ca = (v: number | null, ref: number | null, w: number, sous?: string) => {
-    const e = evol(ref, v)
-    return (
-      <span style={{ width: w, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', fontVariantNumeric: 'tabular-nums' }}>
-        {keur(v)}{e != null && <span style={{ fontSize: 11, marginLeft: 4, color: e >= 0 ? '#1A6629' : '#B42318' }}>{evolTxt(e)}</span>}
-        {sous && v != null && v > 0 && <div style={{ fontSize: 10.5, color: MUT }}>{sous}</div>}
-      </span>
-    )
-  }
+  // CA en k€, sans pourcentage (client, 1er nov. 2026 : « retirer les % ») — l'évolution reste dans l'annexe 6.
+  const ca = (v: number | null, w: number, sous?: string) => (
+    <span style={{ width: w, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', fontVariantNumeric: 'tabular-nums' }}>
+      {keur(v)}
+      {sous && v != null && v > 0 && <div style={{ fontSize: 10.5, color: MUT }}>{sous}</div>}
+    </span>
+  )
   const cp = (code: string, ville: string, s: Statut) => {
     const c = code || cpDeVille(ville, table)
     return (
@@ -139,14 +137,14 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a3}</span>
             <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a2}</span>
             <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a1}</span>
-            <span style={{ ...th, width: COL.an, textAlign: 'right' }} title={`Mois clos de ${r.annee}, évolution face aux mêmes mois de ${r.annee - 1}`}>{r.annee}</span>
+            <span style={{ ...th, width: COL.an, textAlign: 'right' }} title={`Mois clos de ${r.annee}`}>{r.annee}</span>
             <span style={{ ...th, width: COL.dep, textAlign: 'right' }}>Franchisé depuis</span>
             <span style={{ ...th, width: COL.val, textAlign: 'right' }} title="Code postal et CA potentiel validés dans la fiche de l’emplacement (un clic sur la ligne l’ouvre)">Validé</span>
           </div>
           {section('ouvert', r.ouverts.map((o) => ligne('o' + o.id,
             <><span style={{ fontWeight: 500 }}>{o.nom}</span>{(o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
             <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
-              {ca(o.ans[a3] ?? null, null, COL.a)}{ca(o.ans[a2] ?? null, o.ans[a3] ?? null, COL.a)}{ca(o.ans[a1] ?? null, o.ans[a2] ?? null, COL.a)}{ca(o.ytd, o.ytdRef, COL.an, periode)}
+              {ca(o.ans[a3] ?? null, COL.a)}{ca(o.ans[a2] ?? null, COL.a)}{ca(o.ans[a1] ?? null, COL.a)}{ca(o.ytd, COL.an, periode)}
               <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span>{etatVal(o)}</>,
             o.oppId ? () => p.onEmplacement(o.oppId as number) : () => p.onNouvelEmplacement({ city: o.ville || o.nom, postalCode: o.cp || cpDeVille(o.ville, table), storeId: o.id }),
             o.oppId ? 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation' : 'Aucun emplacement relié : créer sa fiche (code postal, CA potentiel, validation)')), r.ouverts.length)}

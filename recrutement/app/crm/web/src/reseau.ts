@@ -1,4 +1,4 @@
-import type { Contour } from './contoursCp'
+import { bordZone, type Contour } from './contoursCp'
 import type { TableCp } from './cpBelgique'
 import type { Reseau, ZoneLieu } from './api'
 
@@ -9,10 +9,11 @@ import type { Reseau, ZoneLieu } from './api'
  * `annexeReseauHtml` (remplace `<section data-reseau="annexe"></section>` à la génération). */
 
 export type Statut = 'ouvert' | 'ouverture' | 'recherche'
-export const STATUTS: Record<Statut, { c: string; bg: string; fr: string; nl: string }> = {
-  ouvert: { c: '#1A6629', bg: '#E3F1E6', fr: 'Magasins ouverts', nl: 'Open winkels' },
-  ouverture: { c: '#8D1D2C', bg: '#F6E3E6', fr: 'En ouverture', nl: 'In opening' },
-  recherche: { c: '#2457A6', bg: '#EAF0FB', fr: 'En recherche', nl: 'Op zoek' },
+// `zone` = la zone de chalandise sur la carte (client, 1er nov. 2026 : « plus marquées au niveau couleur »).
+export const STATUTS: Record<Statut, { c: string; bg: string; zone: string; fr: string; nl: string }> = {
+  ouvert: { c: '#1A6629', bg: '#E3F1E6', zone: '#9CCFA7', fr: 'Magasins ouverts', nl: 'Open winkels' },
+  ouverture: { c: '#8D1D2C', bg: '#F6E3E6', zone: '#E3A2AC', fr: 'En ouverture', nl: 'In opening' },
+  recherche: { c: '#2457A6', bg: '#EAF0FB', zone: '#A7C0EA', fr: 'En recherche', nl: 'Op zoek' },
 }
 export const MARQUE_RESEAU = /<section data-reseau="annexe"><\/section>/g
 
@@ -81,8 +82,15 @@ export function carteReseauSvg(o: { points: PointReseau[]; zones: Map<string, St
   const plein = new Map(pts.map((p) => [p.cp, p.statut]))
   const fonds = o.contours.filter(dedans).map((c) => {
     const st = plein.get(c.cp), z = o.zones.get(c.cp)
-    const fill = st ? STATUTS[st].c : z ? STATUTS[z].bg : '#E8E8ED'
+    const fill = st ? STATUTS[st].c : z ? STATUTS[z].zone : '#E8E8ED'
     return `<path d="${chemin(c)}" fill="${fill}" stroke="#fff" stroke-width="${st ? 1 : 0.7}"/>`
+  }).join('')
+  // le bord extérieur de chaque zone, à la couleur de son statut
+  const bords = (Object.keys(STATUTS) as Statut[]).map((s) => {
+    const liste = o.contours.filter((c) => o.zones.get(c.cp) === s && dedans(c))
+    if (!liste.length) return ''
+    const d = bordZone(liste).map(([a, b]) => `M${X(a[1]).toFixed(1)},${Y(a[0]).toFixed(1)}L${X(b[1]).toFixed(1)},${Y(b[0]).toFixed(1)}`).join('')
+    return `<path d="${d}" fill="none" stroke="${STATUTS[s].c}" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>`
   }).join('')
   // Étiquettes : la plus haute d'abord, à droite sinon à gauche, décalée verticalement si elle chevauche.
   const pris: [number, number, number, number][] = []
@@ -110,7 +118,7 @@ export function carteReseauSvg(o: { points: PointReseau[]; zones: Map<string, St
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#FBFBFD" role="img" aria-label="${esc(o.aria ?? 'Carte du réseau')}">`
-    + `<clipPath id="cadre-reseau-${W}"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#cadre-reseau-${W})">${fonds}</g>${etiq}</svg>`
+    + `<clipPath id="cadre-reseau-${W}"><rect width="${W}" height="${H}"/></clipPath><g clip-path="url(#cadre-reseau-${W})">${fonds}${bords}</g>${etiq}</svg>`
 }
 
 /** « 1er novembre 2026 » / « 1 november 2026 » : la date de l'état du réseau. */

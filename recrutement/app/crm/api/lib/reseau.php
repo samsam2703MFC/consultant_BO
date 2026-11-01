@@ -27,6 +27,24 @@ function reseau_ville(string $v): string
     return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $t !== false ? $t : $v));
 }
 
+/**
+ * Villes possibles d'une boutique du Cockpit : sa zone, puis ce que dit son nom après le dernier
+ * tiret (« Atelier by Berlo - Corbais » → « corbais », « Atelier by - Halle » → « halle »).
+ */
+function reseau_villes_boutique(array $s): array
+{
+    $out = [];
+    $z = reseau_ville((string) ($s['zone'] ?? ''));
+    if ($z !== '') $out[] = $z;
+    $nom = trim((string) ($s['nom'] ?? ''));
+    $parts = preg_split('/\s+[—–-]\s+/u', $nom) ?: [];
+    $fin = reseau_ville((string) end($parts));
+    if ($fin !== '' && !in_array($fin, $out, true)) $out[] = $fin;
+    if (count($parts) === 1) $sans = reseau_ville((string) preg_replace('/^\s*l?\W?atelier\s*by\b\s*[—–-]?\s*/iu', '', $nom));
+    if (!empty($sans) && !in_array($sans, $out, true)) $out[] = $sans;
+    return $out;
+}
+
 /** « 640 k€ », « 1,2 M€ », « 640 000 € » → euros (la lecture de Générer). */
 function reseau_montant(?string $txt): float
 {
@@ -179,6 +197,8 @@ function reseau_vue(bool $frais = false): array
     foreach ($opps as $o) $oppParId[(int) $o['id']] = $o;
     $oppsOuverts = [];
     $ouverts = [];
+    $pris = [];                                     // emplacements reliés à la main à une boutique
+    foreach ($valides as $k => $x) if (str_starts_with($k, 'store:') && $x['oppId']) $pris[$x['oppId']] = true;
     foreach (is_array($stores) ? $stores : [] as $s) {
         if (!is_array($s) || ($s['status'] ?? '') !== 'Ouvert') continue;
         $id = (string) ($s['id'] ?? '');
@@ -186,7 +206,17 @@ function reseau_vue(bool $frais = false): array
         $lien = $valides['store:' . $id] ?? null;
         $o = null;
         if ($lien && $lien['oppId'] && isset($oppParId[$lien['oppId']])) $o = $oppParId[$lien['oppId']];
-        else foreach ($oppParVille[reseau_ville($ville)] ?? [] as $c) { if ($o === null || !empty($c['assigned_candidate_id'])) $o = $c; }
+        else {
+            // même ville : de préférence l'emplacement déjà validé pour le réseau, puis celui attribué
+            $rang = fn (array $c): int => (isset($valides['opp:' . (int) $c['id']]) ? 2 : 0) + (!empty($c['assigned_candidate_id']) ? 1 : 0);
+            foreach (reseau_villes_boutique($s) as $k) {
+                foreach ($oppParVille[$k] ?? [] as $c) {
+                    if (isset($pris[(int) $c['id']])) continue;
+                    if ($o === null || $rang($c) > $rang($o)) $o = $c;
+                }
+                if ($o) break;
+            }
+        }
         // la validation vit sur la fiche de l'emplacement (« opp: ») ; à défaut, sur la boutique
         $v = $o && isset($valides['opp:' . (int) $o['id']]) ? $valides['opp:' . (int) $o['id']]
             : ($lien && ($lien['cp'] !== '' || $lien['potentiel'] !== null) ? $lien : null);

@@ -17,7 +17,7 @@ const lab: React.CSSProperties = { display: 'block', fontSize: 12, color: SEC, f
 const SOURCES_POT: Record<string, string> = { implantation: 'CA plan du dossier d’implantation', emplacement: 'CA prévu de la fiche' }
 const dateFr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '')
 
-export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?: string; valeur: ReseauEd | null; onChange: (v: ReseauEd) => void }) {
+export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?: string; validerDefaut?: boolean; valeur: ReseauEd | null; onChange: (v: ReseauEd) => void }) {
   const table = useTableCp()
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [valide, setValide] = useState<ReseauValide | null>(null)
@@ -28,10 +28,17 @@ export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?
       if (!r) return
       const id = p.opp.id
       const ligne = id ? [...r.ouverts, ...r.ouverture, ...r.recherche].find((x) => x.oppId === id) : undefined
-      const store = id ? r.ouverts.find((x) => x.oppId === id)?.id ?? '' : p.storeInitial ?? ''
+      // boutique reliée ; à défaut, celle de la même ville qui n'est reliée à aucun autre emplacement
+      const norm = (t: string) => t.split(/\s+[—–-]\s+|,/)[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+      const fin = (t: string) => norm(t.split(/\s+[—–-]\s+/).pop() ?? '')
+      const ville = norm(p.opp.city ?? '')
+      const memeVille = ville ? r.ouverts.find((x) => !x.lie && (norm(x.ville) === ville || fin(x.nom) === ville))?.id ?? '' : ''
+      const store = id ? r.ouverts.find((x) => x.oppId === id)?.id ?? memeVille : p.storeInitial ?? ''
       setValide(ligne?.valide ?? null); setPropose(ligne?.propose ?? null)
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', valider: !!ligne?.valide, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: !id && !!store })
+      // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
+      const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
