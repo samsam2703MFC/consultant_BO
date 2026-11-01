@@ -182,7 +182,7 @@ function reseau_vue(bool $frais = false): array
     } catch (Throwable $e) { /* pas de table shops ici : franchise inconnue, CP par l'emplacement ou la ville */ }
 
     opp_ensure_market_columns();
-    $opps = $pdo->query('SELECT id, city, spot, postal_code, revenue, archived, assigned_candidate_id FROM crm_cd_opportunities ORDER BY position, id')->fetchAll();
+    $opps = $pdo->query('SELECT id, city, spot, postal_code, revenue, archived, assigned_candidate_id, kind FROM crm_cd_opportunities ORDER BY position, id')->fetchAll();
     $caPlan = [];
     try {
         foreach ($pdo->query('SELECT crm_loc_opp_id AS o, MAX(crm_loc_ca_annuel_plan) AS ca FROM crm_loc WHERE crm_loc_opp_id IS NOT NULL GROUP BY crm_loc_opp_id') as $r) {
@@ -293,6 +293,14 @@ function reseau_vue(bool $frais = false): array
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
             'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => $force, 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
                 'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
+        // Type « Magasin en activité (signé) » sans boutique du Cockpit reliée : un magasin ouvert
+        // (sans chiffres tant que la boutique n'est pas reliée), sauf statut choisi sur la fiche.
+        if ($force === '' && (string) ($o['kind'] ?? '') === 'open') {
+            $ouverts[] = $base + ['id' => '', 'lie' => false, 'statutForce' => '',
+                'ans' => array_map(fn () => null, array_combine($annees, $annees)), 'ytd' => null, 'ytdRef' => null,
+                'depuis' => null, 'ouvertLe' => '', 'franchise' => null, 'exploitant' => '', 'sansCockpit' => true];
+            continue;
+        }
         if ($force === 'ouverture' || ($force === '' && ($retenu || $c))) {
             $ouverture[] = $base + ['candidat' => $retenu ? ($nomsRetenus[$retenu] ?? '') : (string) ($c['prospect'] ?? ''),
                 'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null];
@@ -300,6 +308,7 @@ function reseau_vue(bool $frais = false): array
             $recherche[] = $base + ['candidats' => $cands[$id]['n'] ?? 0, 'etape' => isset($cands[$id]) ? $cands[$id]['etape'] + 1 : null];
         }
     }
+    usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
     usort($ouverture, fn ($a, $b) => [$a['ouverture'] ?? '9999', $a['nom']] <=> [$b['ouverture'] ?? '9999', $b['nom']]);
     usort($recherche, fn ($a, $b) => [-($a['etape'] ?? 0), $a['nom']] <=> [-($b['etape'] ?? 0), $b['nom']]);
 

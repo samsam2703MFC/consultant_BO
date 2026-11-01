@@ -23,6 +23,7 @@ export const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] 
   { value: 'prospect', label: 'Prospection', bg: '#EFEDF6', fg: '#4B3F7A' },
   { value: 'signed', label: 'Bail signé', bg: '#E7F2EA', fg: '#1A6629' },
   { value: 'works', label: 'Travaux en cours', bg: '#F9EEF0', fg: ACCENT },
+  { value: 'open', label: 'Magasin en activité (signé)', bg: '#1A6629', fg: '#FFFFFF' },
 ]
 const kindStyle = (k: string): React.CSSProperties => {
   const o = KINDS.find((x) => x.value === k)

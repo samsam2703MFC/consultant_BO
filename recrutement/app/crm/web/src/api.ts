@@ -9,7 +9,7 @@ export type CrmState = {
 export type CrmUser = { name: string; email: string; role: string }
 export type Session = { authenticated: boolean; user: CrmUser | null }
 
-export type OppKind = 'avail' | 'signed' | 'works' | 'prospect'
+export type OppKind = 'avail' | 'signed' | 'works' | 'prospect' | 'open'
 export type Opportunity = {
   id: number; position: number; city: string; spot: string; postalCode?: string; surface: string
   revenue: string; investment: string; completion: string; status: string
@@ -3008,7 +3008,7 @@ export type ReseauValide = { cp: string; potentiel: number | null; oppId: number
 export type ReseauPropose = { cp: string; cpSource: '' | 'cockpit' | 'emplacement'; potentiel: number | null; potSource: '' | 'implantation' | 'emplacement' }
 type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose; clients?: number | null; statutForce?: string }
 export type ReseauOuvert = ReseauValidation & { lie?: boolean; id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
-  ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string }
+  ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string; sansCockpit?: boolean }
 export type ReseauOuverture = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null }
 export type ReseauRecherche = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidats: number; etape: number | null }
 export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }

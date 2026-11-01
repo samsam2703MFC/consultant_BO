@@ -1351,6 +1351,11 @@ function opp_ensure_market_columns(): void
         // « Candidats par emplacement » ne peut rien placer.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'lat'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
+        // Type « Magasin en activité (signé) » (client, 1er nov. 2026) : la valeur `open` de l'ENUM.
+        $col = db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'kind'")->fetch();
+        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'open'") === false) {
+            db()->exec("ALTER TABLE crm_cd_opportunities MODIFY kind ENUM('avail','signed','works','prospect','open') NOT NULL");
+        }
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
 
@@ -1880,7 +1885,7 @@ function opp_zone_ecrire(int $oppId, array $cps, bool $exclusif): array
 function opp_save(?int $id, array $b): int
 {
     opp_ensure_market_columns();                    // crée postal_code au besoin
-    $kinds = ['avail', 'signed', 'works', 'prospect'];
+    $kinds = ['avail', 'signed', 'works', 'prospect', 'open'];
     $f = [
         'position'   => (int) ($b['position'] ?? 0),
         'city'       => mb_substr(opp_nom_propre((string) ($b['city'] ?? '')), 0, 80),

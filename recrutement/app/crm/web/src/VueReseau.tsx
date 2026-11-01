@@ -175,8 +175,9 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <span style={{ ...th, width: COL.pen, textAlign: 'right' }} title="Clients uniques par mois ÷ habitants de la zone">Pénétration</span>
             <span style={{ ...th, width: COL.val, textAlign: 'right' }} title="Code postal et CA potentiel validés dans la fiche de l’emplacement (un clic sur la ligne l’ouvre)">Validé</span>
           </div>
-          {section('ouvert', r.ouverts.map((o) => ligne('o' + o.id,
-            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{(o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
+          {section('ouvert', r.ouverts.map((o) => ligne('o' + (o.id || 'opp' + o.oppId),
+            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Magasin en activité (signé) » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
+              : (o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
             <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
               {ca(o.ans[a3] ?? null, COL.a)}{ca(o.ans[a2] ?? null, COL.a)}{ca(o.ans[a1] ?? null, COL.a)}{ca(o.ytd, COL.an, periode)}
               <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,

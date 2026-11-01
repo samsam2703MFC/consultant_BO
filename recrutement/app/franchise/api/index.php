@@ -1242,6 +1242,8 @@ if ($method === 'GET' && $path === '/map') {
         // Les magasins OUVERTS ne viennent pas d'ici : ils vivent dans `shops`.
         // Un emplacement du CRM est soit une ouverture engagée, soit une
         // recherche en cours.
+        // Un magasin en activité a déjà sa punaise par `shops` (le Cockpit) : pas une seconde.
+        if ($kind === 'open') continue;
         $famille = ($kind === 'signed' || $kind === 'works') ? 'bientot' : 'recherche';
         $points[] = [
             'ville' => trim((string) $r['city']),

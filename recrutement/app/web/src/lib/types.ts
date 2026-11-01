@@ -86,7 +86,7 @@ export interface Opportunity {
   inv: string
   fin: string
   status: string
-  kind: 'avail' | 'signed' | 'works' | 'prospect'
+  kind: 'avail' | 'signed' | 'works' | 'prospect' | 'open'
   photo?: string | null
   /** Cet emplacement est attribué à CE candidat : c'est sa boutique, plus un souhait. */
   retained?: boolean

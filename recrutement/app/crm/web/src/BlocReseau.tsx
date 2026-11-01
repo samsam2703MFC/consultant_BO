@@ -61,13 +61,13 @@ export default function BlocReseau(p: {
       const norm = (t: string) => t.split(/\s+[—–-]\s+|,/)[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
       const fin = (t: string) => norm(t.split(/\s+[—–-]\s+/).pop() ?? '')
       const ville = norm(p.opp.city ?? '')
-      const memeVille = ville ? r.ouverts.find((x) => !x.lie && (norm(x.ville) === ville || fin(x.nom) === ville))?.id ?? '' : ''
-      const store = id ? r.ouverts.find((x) => x.oppId === id)?.id ?? memeVille : p.storeInitial ?? ''
+      const memeVille = ville ? r.ouverts.find((x) => x.id && !x.lie && (norm(x.ville) === ville || fin(x.nom) === ville))?.id ?? '' : ''
+      const store = id ? r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? memeVille : p.storeInitial ?? ''
       setValide(ligne?.valide ?? null); setPropose(ligne?.propose ?? null)
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
       // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
       const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: ligne?.statutForce ?? (id && r.hors?.includes(id) ? 'hors' : ''), valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id)?.id ?? '')) })
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: ligne?.statutForce ?? (id && r.hors?.includes(id) ? 'hors' : ''), valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
@@ -98,7 +98,7 @@ export default function BlocReseau(p: {
         <span style={lab}>Boutique du Cockpit</span>
         <select value={v.storeId} onChange={(e) => maj({ storeId: e.target.value })} style={champ}>
           <option value="">Aucune (pas encore ouverte)</option>
-          {d.ouverts.map((o) => <option key={o.id} value={o.id}>{o.nom}{o.exploitant ? ` (${o.exploitant})` : ''}{autres.has(o.id) ? ' · reliée à un autre emplacement' : ''}</option>)}
+          {d.ouverts.filter((o) => o.id).map((o) => <option key={o.id} value={o.id}>{o.nom}{o.exploitant ? ` (${o.exploitant})` : ''}{autres.has(o.id) ? ' · reliée à un autre emplacement' : ''}</option>)}
         </select>
       </label>
       {!v.storeId && (

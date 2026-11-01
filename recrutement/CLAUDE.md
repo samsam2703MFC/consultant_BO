@@ -807,6 +807,13 @@
   qu'un countdown existe, sinon en recherche) · En ouverture · En recherche · Hors du réseau (pas
   affiché). Table `crm_reseau_statut` (opp_id, statut), `statut` de `PUT /reseau/valider` ('' =
   automatique) ; `statutForce` sur la ligne, `hors` = les emplacements masqués.
+  · **Type « Magasin en activité (signé) »** (client, 1er nov. 2026 : « Type (affiché) : rajoute magasin
+  en activité (signé) ») : valeur `open` de `crm_cd_opportunities.kind` (`KINDS`, `OppKind` ; l'ENUM
+  est élargi par `opp_ensure_market_columns`, `schema.sql` / `atelierby_db.sql` aussi ; NL « Winkel in
+  bedrijf (ondertekend) »). Réseau : un emplacement de ce type SANS boutique du Cockpit reliée est
+  rangé dans « Magasins ouverts » (sans chiffres, « Boutique du Cockpit à relier » en ambre,
+  `sansCockpit`) ; relié, c'est la ligne de la boutique. Page franchise : pas de punaise pour lui (le
+  magasin ouvert vient de `shops`). Jamais proposé sur la page franchise (seul « Disponible »).
 
 ## Estimer via le Scouting, pré-étude PDF (fiche de l'emplacement, 1er nov. 2026)
 
