@@ -13,12 +13,12 @@ const ENCRE = '#1D1D1F', SEC = '#5A5A5F', MUT = '#86868B', FILET = '#E5E5EA', AC
 const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: ENCRE, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
 const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
-const COL = { cp: 170, pot: 104, a: 104, an: 116, dep: 108 }
+const COL = { cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96 }
 const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
 
-export default function VueReseau(p: { onEmplacement: (oppId: number) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
+export default function VueReseau(p: { onEmplacement: (oppId: number) => void; onNouvelEmplacement: (v: { city: string; postalCode: string; storeId: string }) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [contours, setContours] = useState<Contour[] | null>(null)
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
@@ -79,12 +79,21 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
       </span>
     )
   }
+  // « ✓ validé » / « à valider » : le code postal et le CA potentiel se valident dans la fiche de l'emplacement.
+  const etatVal = (v: { valide: unknown | null }) => (
+    <span style={{ width: COL.val, flex: '0 0 auto', padding: '0 10px', textAlign: 'right' }}>
+      {v.valide
+        ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
+        : <span style={{ fontSize: 11, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
+    </span>
+  )
   const ligne = (cle: string, nom: React.ReactNode, cellules: React.ReactNode, onClick?: () => void, titre?: string) => (
     <div key={cle} onClick={onClick} title={titre} className="crm-res-ligne"
       style={{ display: 'flex', alignItems: 'center', padding: '9px 0', borderTop: '1px solid #F2F2F7', fontSize: 13, cursor: onClick ? 'pointer' : 'default' }}>
       <span style={{ flex: '1 1 auto', minWidth: 180, padding: '0 10px' }}>{nom}</span>{cellules}
     </div>
   )
+  const aValider = [...r.ouverts, ...r.ouverture, ...r.recherche].filter((x) => !x.valide).length
   const vide = <span style={{ width: COL.a, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>
   const section = (s: Statut, contenu: React.ReactNode, n: number) => voir[s] && (
     <div key={s}>
@@ -114,6 +123,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb[s]}</b>
           </button>
         ))}
+        {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 6, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
       </div>
       <div style={{ ...carte, padding: 6 }}>
         {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
@@ -121,7 +131,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
       {sansCp.length > 0 && <div style={{ fontSize: 12, color: AMBRE, marginTop: 6 }}>⚠ Pas sur la carte (code postal inconnu) : {sansCp.join(', ')} — renseignez le code postal de l’emplacement.</div>}
 
       <div style={{ ...carte, marginTop: 16, overflowX: 'auto' }}>
-        <div style={{ minWidth: 980 }}>
+        <div style={{ minWidth: 1080 }}>
           <div style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}` }}>
             <span style={{ ...th, flex: '1 1 auto', minWidth: 180 }}>Magasin</span>
             <span style={{ ...th, width: COL.cp }}>Code postal</span>
@@ -131,25 +141,27 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a1}</span>
             <span style={{ ...th, width: COL.an, textAlign: 'right' }} title={`Mois clos de ${r.annee}, évolution face aux mêmes mois de ${r.annee - 1}`}>{r.annee}</span>
             <span style={{ ...th, width: COL.dep, textAlign: 'right' }}>Franchisé depuis</span>
+            <span style={{ ...th, width: COL.val, textAlign: 'right' }} title="Code postal et CA potentiel validés dans la fiche de l’emplacement (un clic sur la ligne l’ouvre)">Validé</span>
           </div>
           {section('ouvert', r.ouverts.map((o) => ligne('o' + o.id,
             <><span style={{ fontWeight: 500 }}>{o.nom}</span>{(o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
             <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
               {ca(o.ans[a3] ?? null, null, COL.a)}{ca(o.ans[a2] ?? null, o.ans[a3] ?? null, COL.a)}{ca(o.ans[a1] ?? null, o.ans[a2] ?? null, COL.a)}{ca(o.ytd, o.ytdRef, COL.an, periode)}
-              <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span></>,
-            o.oppId ? () => p.onEmplacement(o.oppId as number) : undefined, o.oppId ? 'Ouvrir l’emplacement' : undefined)), r.ouverts.length)}
+              <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span>{etatVal(o)}</>,
+            o.oppId ? () => p.onEmplacement(o.oppId as number) : () => p.onNouvelEmplacement({ city: o.ville || o.nom, postalCode: o.cp || cpDeVille(o.ville, table), storeId: o.id }),
+            o.oppId ? 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation' : 'Aucun emplacement relié : créer sa fiche (code postal, CA potentiel, validation)')), r.ouverts.length)}
           {section('ouverture', r.ouverture.map((o) => ligne('v' + o.oppId,
             <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>
               {o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer'}{o.candidat ? ` · ${o.candidat}` : ''}
               {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>Countdown ›</button>}</div></>,
             <>{cp(o.cp, o.ville, 'ouverture')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
-              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span></>,
-            () => p.onEmplacement(o.oppId), 'Ouvrir l’emplacement')), r.ouverture.length)}
+              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{etatVal(o)}</>,
+            () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation')), r.ouverture.length)}
           {section('recherche', r.recherche.map((o) => ligne('r' + o.oppId,
             <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>{o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat'}</div></>,
             <>{cp(o.cp, o.ville, 'recherche')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
-              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span></>,
-            () => p.onEmplacement(o.oppId), 'Ouvrir l’emplacement')), r.recherche.length)}
+              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{etatVal(o)}</>,
+            () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation')), r.recherche.length)}
         </div>
       </div>
       {apercu && <ApercuAnnexe d={r} contours={contours ?? []} zones={zones} onFermer={() => setApercu(false)} onMaj={(a) => setD({ ...r, annexe: a })} onFlash={p.onFlash} />}

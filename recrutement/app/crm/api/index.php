@@ -16337,10 +16337,10 @@ try {
         out(nl_magasins(!empty($_GET['frais'])));
     }
     // Développement → Réseau (et annexe 6 du DIP) : ouverts, en ouverture, en recherche.
-    if ($path === '/reseau' || $path === '/reseau/annexe') {
+    if ($path === '/reseau' || $path === '/reseau/annexe' || $path === '/reseau/valider') {
         require_once __DIR__ . '/lib/reseau.php';
         $r = reseau_route($method, $path);
-        if ($r !== null) out($r);
+        if ($r !== null) out($r, isset($r['error']) ? (int) ($r['code'] ?? 400) : 200);
     }
     // DIP : points de vente du réseau (boutiques actives) et sous franchise.
     if ($method === 'GET' && $path === '/reseau/boutiques') {

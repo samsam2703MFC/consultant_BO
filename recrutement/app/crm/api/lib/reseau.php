@@ -41,6 +41,66 @@ function reseau_montant(?string $txt): float
     return $v;
 }
 
+/**
+ * Valeurs VALIDÉES à la main (client, 1er nov. 2026 : « pour chaque magasin une fenêtre, type
+ * emplacement, pour valider les codes postaux et le CA potentiel ») : clé `store:<id Cockpit>` ou
+ * `opp:<id emplacement>` ; une boutique peut aussi y être reliée à son emplacement (`opp_id`).
+ * Elles l'emportent sur ce que le CRM propose (emplacement de la même ville, table bpost, dossier
+ * d'implantation), à l'écran comme dans l'annexe 6 du DIP.
+ */
+function reseau_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_valid (
+        cle VARCHAR(40) NOT NULL PRIMARY KEY, cp VARCHAR(8) NULL, potentiel DECIMAL(14,2) NULL, opp_id INT NULL,
+        par VARCHAR(160) NULL, le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+}
+
+function reseau_valides(): array
+{
+    reseau_schema();
+    $out = [];
+    foreach (db()->query('SELECT cle, cp, potentiel, opp_id, par, le FROM crm_reseau_valid') as $r) {
+        $out[(string) $r['cle']] = ['cp' => (string) ($r['cp'] ?? ''), 'potentiel' => $r['potentiel'] !== null ? (float) $r['potentiel'] : null,
+            'oppId' => $r['opp_id'] !== null ? (int) $r['opp_id'] : null, 'par' => (string) ($r['par'] ?? ''), 'le' => (string) $r['le']];
+    }
+    return $out;
+}
+
+/** PUT /reseau/valider {cle, cp, potentiel, oppId?} — un emplacement reçoit aussi le code postal validé. */
+function reseau_valider(array $b): array
+{
+    reseau_schema();
+    $cle = (string) ($b['cle'] ?? '');
+    if (!preg_match('/^(store:[A-Za-z0-9_-]{1,30}|opp:\d{1,10})$/', $cle)) return ['error' => 'cle', 'code' => 422];
+    $cp = trim((string) ($b['cp'] ?? ''));
+    if ($cp !== '' && !preg_match('/^\d{4,5}$/', $cp)) return ['error' => 'cp', 'message' => 'Code postal : 4 chiffres (Belgique).', 'code' => 422];
+    $pot = isset($b['potentiel']) && $b['potentiel'] !== '' && $b['potentiel'] !== null ? max(0, (float) $b['potentiel']) : null;
+    $opp = str_starts_with($cle, 'store:') && !empty($b['oppId']) ? (int) $b['oppId'] : null;
+    $par = (string) (crm_current_user()['name'] ?? '');
+    // Fiche d'un emplacement : la boutique du Cockpit qui l'exploite (lien seul, sans valeurs).
+    if (preg_match('/^opp:(\d+)$/', $cle, $mo) && array_key_exists('storeId', $b)) {
+        $sid = trim((string) $b['storeId']);
+        db()->prepare("DELETE FROM crm_reseau_valid WHERE cle LIKE 'store:%' AND opp_id = ? AND cle <> ?")->execute([(int) $mo[1], 'store:' . $sid]);
+        if ($sid !== '' && preg_match('/^[A-Za-z0-9_-]{1,30}$/', $sid)) {
+            db()->prepare('INSERT INTO crm_reseau_valid (cle, opp_id, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE opp_id = VALUES(opp_id), par = VALUES(par), le = NOW()')
+                ->execute(['store:' . $sid, (int) $mo[1], $par]);
+        }
+        if (!empty($b['lienSeul'])) return reseau_vue();
+    }
+    db()->prepare('INSERT INTO crm_reseau_valid (cle, cp, potentiel, opp_id, par, le) VALUES (?,?,?,?,?,NOW())
+        ON DUPLICATE KEY UPDATE cp = VALUES(cp), potentiel = VALUES(potentiel), opp_id = VALUES(opp_id), par = VALUES(par), le = NOW()')
+        ->execute([$cle, $cp !== '' ? $cp : null, $pot, $opp, $par]);
+    if ($cp !== '' && preg_match('/^opp:(\d+)$/', $cle, $m)) {
+        opp_ensure_market_columns();
+        db()->prepare("UPDATE crm_cd_opportunities SET postal_code = ? WHERE id = ? AND (postal_code IS NULL OR postal_code <> ?)")->execute([$cp, (int) $m[1], $cp]);
+    }
+    audit_log('reseau_valider', 'reseau', $cle, ['cp' => $cp, 'potentiel' => $pot, 'oppId' => $opp]);
+    return reseau_vue();
+}
+
 function reseau_annexe_reglage(): array
 {
     $r = json_decode((string) (setting('reseau_annexe') ?? ''), true);
@@ -114,21 +174,33 @@ function reseau_vue(bool $frais = false): array
 
     $oppParVille = [];
     foreach ($opps as $o) { $k = reseau_ville((string) $o['city']); if ($k !== '') $oppParVille[$k][] = $o; }
+    $valides = reseau_valides();
+    $oppParId = [];
+    foreach ($opps as $o) $oppParId[(int) $o['id']] = $o;
     $oppsOuverts = [];
     $ouverts = [];
     foreach (is_array($stores) ? $stores : [] as $s) {
         if (!is_array($s) || ($s['status'] ?? '') !== 'Ouvert') continue;
         $id = (string) ($s['id'] ?? '');
         $ville = (string) ($s['zone'] ?? '');
+        $lien = $valides['store:' . $id] ?? null;
         $o = null;
-        foreach ($oppParVille[reseau_ville($ville)] ?? [] as $c) { if ($o === null || !empty($c['assigned_candidate_id'])) $o = $c; }
+        if ($lien && $lien['oppId'] && isset($oppParId[$lien['oppId']])) $o = $oppParId[$lien['oppId']];
+        else foreach ($oppParVille[reseau_ville($ville)] ?? [] as $c) { if ($o === null || !empty($c['assigned_candidate_id'])) $o = $c; }
+        // la validation vit sur la fiche de l'emplacement (« opp: ») ; à défaut, sur la boutique
+        $v = $o && isset($valides['opp:' . (int) $o['id']]) ? $valides['opp:' . (int) $o['id']]
+            : ($lien && ($lien['cp'] !== '' || $lien['potentiel'] !== null) ? $lien : null);
         if ($o) $oppsOuverts[(int) $o['id']] = true;
         $sh = $shops[$id] ?? ['fr' => null, 'cp' => ''];
         $ouvert = trim((string) ($s['opened'] ?? ''));
+        $propCp = $sh['cp'] !== '' ? $sh['cp'] : trim((string) ($o['postal_code'] ?? ''));
+        $propPot = $o ? $potentiel($o) : null;
         $ouverts[] = [
-            'id' => $id, 'nom' => (string) ($s['nom'] ?? $ville), 'ville' => $ville,
-            'cp' => $sh['cp'] !== '' ? $sh['cp'] : trim((string) ($o['postal_code'] ?? '')),
-            'oppId' => $o ? (int) $o['id'] : null, 'potentiel' => $o ? $potentiel($o) : null,
+            'id' => $id, 'cle' => 'store:' . $id, 'nom' => (string) ($s['nom'] ?? $ville), 'ville' => $ville,
+            'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp,
+            'oppId' => $o ? (int) $o['id'] : null, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
+            'valide' => $v, 'lie' => (bool) ($lien && $lien['oppId']), 'propose' => ['cp' => $propCp, 'cpSource' => $sh['cp'] !== '' ? 'cockpit' : ($propCp !== '' ? 'emplacement' : ''),
+                'potentiel' => $propPot, 'potSource' => $o ? (isset($caPlan[(int) $o['id']]) ? 'implantation' : ($propPot ? 'emplacement' : '')) : ''],
             'ans' => array_map(fn ($a) => isset($ca[$id]['ans'][$a]) ? round($ca[$id]['ans'][$a]) : null, array_combine($annees, $annees)),
             'ytd' => isset($ca[$id]['ytd']) ? round($ca[$id]['ytd']) : null,
             'ytdRef' => isset($ca[$id]['ytdRef']) ? round($ca[$id]['ytdRef']) : null,
@@ -144,7 +216,13 @@ function reseau_vue(bool $frais = false): array
         if (isset($oppsOuverts[$id])) continue;
         $c = $cdn[$id] ?? null;
         $retenu = (int) ($o['assigned_candidate_id'] ?? 0);
-        $base = ['oppId' => $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']), 'cp' => trim((string) ($o['postal_code'] ?? '')), 'potentiel' => $potentiel($o)];
+        $v = $valides['opp:' . $id] ?? null;
+        $propCp = trim((string) ($o['postal_code'] ?? ''));
+        $propPot = $potentiel($o);
+        $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']),
+            'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
+            'valide' => $v, 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
+                'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
         if ($retenu || $c) {
             $ouverture[] = $base + ['candidat' => $retenu ? ($nomsRetenus[$retenu] ?? '') : (string) ($c['prospect'] ?? ''),
                 'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null];
@@ -163,6 +241,14 @@ function reseau_vue(bool $frais = false): array
 function reseau_route(string $method, string $path): ?array
 {
     if ($method === 'GET' && $path === '/reseau') return reseau_vue(!empty($_GET['frais']));
+    if ($method === 'PUT' && $path === '/reseau/valider') return reseau_valider(body());
+    if ($method === 'DELETE' && $path === '/reseau/valider') {
+        reseau_schema();
+        $cle = (string) ($_GET['cle'] ?? '');
+        db()->prepare('DELETE FROM crm_reseau_valid WHERE cle = ?')->execute([$cle]);
+        audit_log('reseau_valider', 'reseau', $cle, 'validation retirée');
+        return reseau_vue();
+    }
     if ($method === 'PUT' && $path === '/reseau/annexe') {
         $b = body();
         $r = reseau_annexe_reglage();

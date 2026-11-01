@@ -760,6 +760,20 @@
   En ouverture / En recherche, imprimer) ; la carte, puis le tableau à colonnes FIXES (code postal
   170 · potentiel 104 · CA par année 104 avec % · année en cours 116 « janv.–oct. » · depuis 108) ;
   un clic ouvre l'emplacement, « Countdown › ». Un lieu sans code postal est NOMMÉ sous la carte.
+- **Valider code postal et CA potentiel = la fiche de l'emplacement** (client, 1er nov. 2026 : « pour
+  chaque magasin une fenêtre, type emplacement, pour valider les codes postaux et le CA potentiel » —
+  « liée à la fiche de l'emplacement, ça peut être la même ») : un clic sur une ligne du Réseau ouvre
+  « Éditer l'emplacement » ; une boutique du Cockpit sans emplacement ouvre une fiche NOUVELLE
+  préremplie (ville, CP proposé ; Bail signé, archivée) déjà reliée à la boutique (prop `nouveau`
+  d'`Emplacements`, `emplNouveau` d'App). Bloc **« Réseau · annexe 6 du DIP »** (`BlocReseau.tsx`) :
+  boutique du Cockpit reliée (liste, « reliée à un autre emplacement » dit), code postal = celui de
+  la fiche (commune · province bpost), CA potentiel (proposé : CA plan du dossier d'implantation,
+  sinon CA prévu — « ↙ reprendre »), case « Valider le code postal et le CA potentiel pour le
+  réseau » ; enregistré par le MÊME « Enregistrer » (`validerReseau`). Table `crm_reseau_valid`
+  (`cle` = `opp:<id>` : cp, potentiel, par, le ; `store:<id>` : le lien `opp_id` d'une boutique),
+  `PUT /reseau/valider` {cle, cp, potentiel, storeId, lienSeul} (le CP validé est aussi écrit sur
+  l'emplacement), `DELETE /reseau/valider?cle=`. Les valeurs validées l'emportent (écran Réseau,
+  annexe 6) ; colonne FIXE « Validé » de 96 px (« ✓ validé » / « à valider »), « N à valider » au-dessus.
 - **Carte et annexe** `reseau.ts` : `carteReseauSvg` (contours des codes postaux, `contoursCp.ts` ;
   code du magasin plein à la couleur du statut, sa zone de chalandise en pâle, étiquettes placées
   sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import DocumentsEmplacement from './DocumentsEmplacement'
+import BlocReseau, { type ReseauEd } from './BlocReseau'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, getImplantation, localiserLieu, listZones, ecrireZone,
+  getSettings, listImplantations, validerReseau, retirerValidationReseau, getImplantation, localiserLieu, listZones, ecrireZone,
   type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
@@ -34,8 +35,10 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation, editer, onEditerLu }: {
+export default function Emplacements({ onOpenImplantation, editer, onEditerLu, nouveau }: {
   onOpenImplantation?: (implId: string) => void
+  /** Réseau → une boutique du Cockpit sans emplacement : la fiche s'ouvre préremplie (ville, CP), reliée à la boutique. */
+  nouveau?: { city: string; postalCode: string; storeId: string } | null
   /** Emplacement à ouvrir en édition à l'arrivée (Générer → « CA à maturité » d'un lieu sans dossier d'implantation). */
   editer?: number | null
   onEditerLu?: () => void
@@ -69,6 +72,9 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
   const [fullFile, setFullFile] = useState<File | null>(null)
   const [certFile, setCertFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
+  // Réseau · annexe 6 du DIP : boutique du Cockpit, CA potentiel, validation (même « Enregistrer »).
+  const [reseauEd, setReseauEd] = useState<ReseauEd | null>(null)
+  const [storeNouveau, setStoreNouveau] = useState('')
   const [mapsKey, setMapsKey] = useState<string>('')
   // « 📍 Localiser » : coordonnées tirées du code postal (OpenStreetMap, sans clé).
   const [locMsg, setLocMsg] = useState<{ ok: boolean; t: string } | null>(null)
@@ -104,8 +110,8 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
   const openNew = () => setAssistant(true)
-  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); void chargerZone(o.id) }
-  const close = () => { setEditing(null); resetFiles(); setZoneEd(null) }
+  const openEdit = (o: Opportunity) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(''); void chargerZone(o.id) }
+  const close = () => { setEditing(null); resetFiles(); setZoneEd(null); setReseauEd(null) }
   // Ouvert depuis Générer : l'emplacement visé s'ouvre en édition dès la première lecture.
   useEffect(() => {
     if (!editer || !lu) return
@@ -114,6 +120,14 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
     onEditerLu?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editer, lu, items])
+  // Réseau → boutique sans emplacement : une fiche NOUVELLE préremplie, reliée à la boutique.
+  useEffect(() => {
+    if (!nouveau || !lu) return
+    setEditing({ city: nouveau.city, postalCode: nouveau.postalCode, spot: '', kind: 'signed' as OppKind, archived: 1, onLanding: false } as Partial<Opportunity>)
+    resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(nouveau.storeId); void chargerZone(undefined)
+    onEditerLu?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nouveau, lu])
 
   const save = async () => {
     if (!editing || busy) return
@@ -134,6 +148,16 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
         ? `Zone de chalandise : ${r.conflits.map((c) => `${c.cp} est déjà dans la zone de « ${c.lieu} »`).join(' · ')}`
         : `Zone de chalandise non enregistrée (${r.error ?? 'erreur'})`)
       else setZoneEd((z) => z && { ...z, modifiee: false })
+    }
+    // Réseau : la boutique reliée, le CA potentiel et la validation (code postal = celui de la fiche).
+    if (id != null && reseauEd?.modifie) {
+      const pot = reseauEd.potentiel.trim() ? Number(reseauEd.potentiel) : null
+      const cle = 'opp:' + id
+      const r = reseauEd.valider
+        ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId })
+        : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true })
+      if (!r.d) echecs.push(`Réseau : ${r.erreur}`)
+      else if (!reseauEd.valider && reseauEd.etaitValide && !(await retirerValidationReseau(cle))) echecs.push('Réseau : validation non retirée')
     }
     setBusy(false)
     if (echecs.length) {
@@ -360,6 +384,10 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
               )}
             </div>
 
+            {/* Réseau · annexe 6 du DIP : boutique du Cockpit, code postal et CA potentiel validés */}
+            <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
+              <BlocReseau opp={editing} storeInitial={storeNouveau} valeur={reseauEd} onChange={setReseauEd} />
+            </div>
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>

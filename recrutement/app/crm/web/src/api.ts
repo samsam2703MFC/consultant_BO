@@ -3004,10 +3004,13 @@ export async function telechargerPdf(ids: number[], nom: string): Promise<string
 }
 
 /* ---- Développement → Réseau (et annexe 6 du DIP) ---- */
-export type ReseauOuvert = { id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
+export type ReseauValide = { cp: string; potentiel: number | null; oppId: number | null; par: string; le: string }
+export type ReseauPropose = { cp: string; cpSource: '' | 'cockpit' | 'emplacement'; potentiel: number | null; potSource: '' | 'implantation' | 'emplacement' }
+type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose }
+export type ReseauOuvert = ReseauValidation & { lie?: boolean; id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
   ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string }
-export type ReseauOuverture = { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null }
-export type ReseauRecherche = { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidats: number; etape: number | null }
+export type ReseauOuverture = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null }
+export type ReseauRecherche = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidats: number; etape: number | null }
 export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }
 export type Reseau = { ok: boolean; cockpit: boolean; erreur: string | null; annees: number[]; annee: number; moisClos: number; nbEtapes: number
   franchiseLue: boolean; ouverts: ReseauOuvert[]; ouverture: ReseauOuverture[]; recherche: ReseauRecherche[]; annexe: ReseauAnnexe; lu: string }
@@ -3018,6 +3021,21 @@ export async function lireReseau(frais = false): Promise<Reseau | null> {
     if (!r.ok) return null
     const d = await r.json().catch(() => null)
     return d && d.ok ? d as Reseau : null
+  } catch { return null }
+}
+/** Valide (ou corrige) le code postal et le CA potentiel d'une ligne du réseau ; rend le réseau relu. */
+export async function validerReseau(v: { cle: string; cp?: string; potentiel?: number | null; oppId?: number | null; storeId?: string; lienSeul?: boolean }): Promise<{ d: Reseau | null; erreur: string }> {
+  try {
+    const r = await apiFetch('/reseau/valider', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `Échec (HTTP ${r.status}).` }
+  } catch { return { d: null, erreur: 'Réseau indisponible.' } }
+}
+export async function retirerValidationReseau(cle: string): Promise<Reseau | null> {
+  try {
+    const r = await apiFetch('/reseau/valider?cle=' + encodeURIComponent(cle), { method: 'DELETE' })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? d : null
   } catch { return null }
 }
 export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<ReseauAnnexe | null> {
