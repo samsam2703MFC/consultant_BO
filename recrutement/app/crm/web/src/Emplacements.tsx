@@ -155,10 +155,11 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
     // Réseau : la boutique reliée, le CA potentiel et la validation (code postal = celui de la fiche).
     if (id != null && reseauEd?.modifie) {
       const pot = reseauEd.potentiel.trim() ? Number(reseauEd.potentiel) : null
+      const clients = reseauEd.clients.trim() ? Number(reseauEd.clients) : null
       const cle = 'opp:' + id
       const r = reseauEd.valider
-        ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId })
-        : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true })
+        ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId, clients, statut: reseauEd.storeId ? '' : reseauEd.statut })
+        : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true, clients, statut: reseauEd.storeId ? '' : reseauEd.statut })
       if (!r.d) echecs.push(`Réseau : ${r.erreur}`)
       else if (!reseauEd.valider && reseauEd.etaitValide && !(await retirerValidationReseau(cle))) echecs.push('Réseau : validation non retirée')
     }
@@ -389,7 +390,16 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
 
             {/* Réseau · annexe 6 du DIP : boutique du Cockpit, code postal et CA potentiel validés */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>
-              <BlocReseau opp={editing} storeInitial={storeNouveau} validerDefaut={validerDefaut} valeur={reseauEd} onChange={setReseauEd} />
+              <BlocReseau opp={editing} storeInitial={storeNouveau} validerDefaut={validerDefaut} valeur={reseauEd} onChange={setReseauEd}
+                cps={(zoneEd?.cps ?? []).map((c) => c.cp)} aPreEtude={!!editing.marketPre || !!preFile}
+                onPreEtude={async (f) => {
+                  // emplacement déjà créé : enregistrée tout de suite ; nouveau : part avec « Enregistrer »
+                  if (editing.id == null) { setPreFile(f); return null }
+                  const r = await uploadOpportunityMarketFile(editing.id, 'pre', f)
+                  if (!r.ok) return `Pré-étude non enregistrée : ${r.error}`
+                  set({ marketPre: r.file ?? editing.marketPre }); setPreFile(null)
+                  return null
+                }} />
             </div>
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', margin: '18px 0 0', paddingTop: 16 }}>

@@ -3450,45 +3450,62 @@ export class Scouting {
   // Le PDF vient du serveur (même chaîne que l'analyse magasin) ; sans moteur
   // PDF là-bas, ou hors ligne, la fenêtre d'impression produit le même document.
   async telechargerPdf(){
-    let d = this.dossierDonnees();
-    if (!d) return;
+    if (!this.dossierDonnees()) return;
     if (!this.useApi()){ this.imprimerDossier(); return; }
     this.setState({ dossierBusy: true });
-    let avisNote = '';
     try {
-      // l'étude locale en cours a jusqu'à trois minutes ; le dossier part avec elle
-      if (this._etudeP){ await Promise.race([this._etudeP, new Promise(res => setTimeout(res, 190000))]); d = this.dossierDonnees() || d; }
-      if (this._gardeP){ await Promise.race([this._gardeP, new Promise(res => setTimeout(res, 21000))]); d = this.dossierDonnees() || d; }
-      // les avis Google de ce point et de cette étude sont relus au moment du
-      // PDF : le dossier part avec les derniers avis, pas ceux du cache
-      if (this.googleOk()){
-        this.setState({ dossierBusyTxt: 'Relecture des avis Google…' });
-        await Promise.race([this.dossierGoogleCharger(true), new Promise(res => setTimeout(res, 150000))]);
-        this.setState({ dossierBusyTxt: '' });
-        d = this.dossierDonnees() || d;
-        const dg = this.state.dossierGoogle;
-        if (dg && dg.erreur) avisNote = 'avis Google non relus (' + dg.erreur + ')' + (dg.rows.some(f => f.fiche) ? ' : fiches déjà relevées, à leur date' : '');
-      }
-      d.carte = await this.carteStatique();
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 60000);
+      const r = await this.dossierPdfBlob();
+      const url = URL.createObjectURL(r.blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = r.nom; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      this.notify('Dossier PDF téléchargé' + (r.d.lang === 'nl' ? ' en néerlandais' : '') + ' — ' + r.d.commune + (r.note ? ' · ' + r.note : ''));
+    } catch (e) {
+      if (e.message === 'sans_moteur') this.notify('Aucun moteur PDF sur ce serveur : la fenêtre d’impression produit le même document.');
+      else this.notify('PDF impossible (' + (e.name === 'AbortError' ? 'délai dépassé' : e.message) + ') — la fenêtre d’impression prend le relais');
+      this.imprimerDossier();
+    } finally {
+      this.setState({ dossierBusy: false, dossierBusyTxt: '' });
+    }
+  }
+
+  // Le PDF du dossier, rendu par le serveur (même chaîne que l'analyse magasin) : attend l'étude
+  // locale, la page de garde et les avis Google en cours, puis rend { blob, nom, note, d }.
+  // Lu par « PDF » (téléchargement) et par la fiche d'un emplacement (pré-étude enregistrée).
+  // Lève une erreur « sans_moteur » quand le serveur n'a pas de moteur PDF.
+  async dossierPdfBlob(){
+    let d = this.dossierDonnees();
+    if (!d) throw new Error('aucune zone étudiée');
+    let avisNote = '';
+    // l'étude locale en cours a jusqu'à trois minutes ; le dossier part avec elle
+    if (this._etudeP){ this.setState({ dossierBusyTxt: 'Étude locale (entreprises, écoles, flux)…' }); await Promise.race([this._etudeP, new Promise(res => setTimeout(res, 190000))]); d = this.dossierDonnees() || d; }
+    if (this._gardeP){ this.setState({ dossierBusyTxt: 'Temps de trajet (5 et 10 minutes)…' }); await Promise.race([this._gardeP, new Promise(res => setTimeout(res, 21000))]); d = this.dossierDonnees() || d; }
+    // les avis Google de ce point et de cette étude sont relus au moment du
+    // PDF : le dossier part avec les derniers avis, pas ceux du cache
+    if (this.googleOk()){
+      this.setState({ dossierBusyTxt: 'Relecture des avis Google…' });
+      await Promise.race([this.dossierGoogleCharger(true), new Promise(res => setTimeout(res, 150000))]);
+      d = this.dossierDonnees() || d;
+      const dg = this.state.dossierGoogle;
+      if (dg && dg.erreur) avisNote = 'avis Google non relus (' + dg.erreur + ')' + (dg.rows.some(f => f.fiche) ? ' : fiches déjà relevées, à leur date' : '');
+    }
+    this.setState({ dossierBusyTxt: 'Mise en page du PDF…' });
+    d.carte = await this.carteStatique();
+    const ctl = new AbortController();
+    // le serveur essaie jusqu'à cinq moteurs (25 s chacun) avant de répondre « pas de moteur »
+    const t = setTimeout(() => ctl.abort(), 150000);
+    try {
       const r = await fetch(API_BASE + '/scouting/dossier.pdf', {
         method: 'POST', credentials: 'same-origin', signal: ctl.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/pdf' }, body: JSON.stringify(d)
       });
-      clearTimeout(t);
-      if (r.status === 501){ this.notify('Aucun moteur PDF sur ce serveur : la fenêtre d’impression produit le même document.'); this.imprimerDossier(); return; }
+      if (r.status === 501) throw new Error('sans_moteur');
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const url = URL.createObjectURL(await r.blob());
-      const a = document.createElement('a');
-      a.href = url; a.download = (d.lang === 'nl' ? 'vestigingsdossier-' : 'dossier-implantation-') + slugDe(d.commune) + '-' + new Date().toISOString().slice(0, 10) + '.pdf'; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      this.notify('Dossier PDF téléchargé' + (d.lang === 'nl' ? ' en néerlandais' : '') + ' — ' + d.commune + (avisNote ? ' · ' + avisNote : ''));
-    } catch (e) {
-      this.notify('PDF impossible (' + (e.name === 'AbortError' ? 'délai dépassé' : e.message) + ') — la fenêtre d’impression prend le relais');
-      this.imprimerDossier();
+      const nom = (d.lang === 'nl' ? 'vestigingsdossier-' : 'dossier-implantation-') + slugDe(d.commune) + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
+      return { blob: await r.blob(), nom: nom, note: avisNote, d: d };
     } finally {
-      this.setState({ dossierBusy: false, dossierBusyTxt: '' });
+      clearTimeout(t);
+      this.setState({ dossierBusyTxt: '' });
     }
   }
 

@@ -63,3 +63,34 @@ export function bordZone(liste: Contour[]): [number, number][][] {
   }
   return [...cotes.values()].filter((x) => x.n === 1).map((x) => [[x.a[1], x.a[0]], [x.b[1], x.b[0]]])
 }
+
+/** Contour extérieur d'un ensemble de codes, en UN anneau [lat, lng] (le plus grand si la zone
+ * est en plusieurs morceaux) : les côtés du bord (`bordZone`) mis bout à bout. Sert à faire
+ * étudier la zone de chalandise par le Scouting (`evaluateZone`, un polygone). */
+export function contourZone(liste: Contour[]): [number, number][] {
+  const segs = bordZone(liste)
+  if (!segs.length) return []
+  const k = (p: [number, number]) => `${p[0].toFixed(6)},${p[1].toFixed(6)}`
+  const parPoint = new Map<string, number[]>()
+  segs.forEach((s, i) => { for (const p of s) { const c = k(p); const l = parPoint.get(c); if (l) l.push(i); else parPoint.set(c, [i]) } })
+  const pris = new Array(segs.length).fill(false)
+  const anneaux: [number, number][][] = []
+  for (let d = 0; d < segs.length; d++) {
+    if (pris[d]) continue
+    pris[d] = true
+    const ring: [number, number][] = [segs[d][0], segs[d][1]]
+    let bout = segs[d][1]
+    for (let garde = 0; garde < segs.length; garde++) {
+      const suivant = (parPoint.get(k(bout)) ?? []).find((i) => !pris[i])
+      if (suivant === undefined) break
+      pris[suivant] = true
+      const s = segs[suivant]
+      bout = k(s[0]) === k(bout) ? s[1] : s[0]
+      if (k(bout) === k(ring[0])) break
+      ring.push(bout)
+    }
+    if (ring.length >= 3) anneaux.push(ring)
+  }
+  const aire = (r: [number, number][]) => Math.abs(r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[1] * q[0] - q[1] * p[0] }, 0)) / 2
+  return anneaux.sort((a, b) => aire(b) - aire(a))[0] ?? []
+}

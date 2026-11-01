@@ -1510,8 +1510,31 @@ function opp_market_file(int $id, string $slot): array
     $name = $id . '-' . $slot . '-' . bin2hex(random_bytes(4)) . '.pdf';
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) out(['error' => 'save_failed'], 500);
     $web = '/crm/uploads/opportunities/' . $name;
+    $avant = (string) (db()->query("SELECT $col FROM crm_cd_opportunities WHERE id = " . $id)->fetchColumn() ?: '');
     db()->prepare("UPDATE crm_cd_opportunities SET $col = ? WHERE id = ?")->execute([$web, $id]);
+    // L'étude remplacée n'est pas perdue : elle reste dans 📁 Fichiers → Études de marché du lieu.
+    if ($avant !== '' && $avant !== $web) opp_market_garder($id, $slot, $avant);
     return ['ok' => true, 'file' => $web, 'slot' => $slot];
+}
+
+/** Copie une étude remplacée dans les fichiers du projet (dossier « Études de marché »). */
+function opp_market_garder(int $id, string $slot, string $web): void
+{
+    try {
+        $abs = __DIR__ . '/../uploads/opportunities/' . basename($web);
+        if (!is_file($abs)) return;
+        $racine = proj_racine_ecriture();
+        if ($racine === null) return;
+        $dir = "$racine/$id";
+        if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) return;
+        $fichier = bin2hex(random_bytes(16)) . '.pdf';
+        if (!@copy($abs, "$dir/$fichier")) return;
+        $noms = ['pre' => 'Pré-étude de marché', 'full' => 'Étude de marché complète', 'cert' => 'Étude certifiée'];
+        $nom = ($noms[$slot] ?? 'Étude de marché') . ' (remplacée le ' . date('d/m/Y') . ').pdf';
+        proj_schema(db());
+        db()->prepare('INSERT INTO crm_proj_files (opp_id, dossier, nom, chemin, mime, taille, visible, cree_par) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$id, 'etudes', $nom, "$id/$fichier", 'application/pdf', (int) filesize("$dir/$fichier"), 'equipe', (string) (crm_current_user()['name'] ?? '')]);
+    } catch (Throwable $e) { error_log('crm api: étude remplacée non gardée : ' . $e->getMessage()); }
 }
 
 /** Detach a market-study PDF (slot = pre|full|cert) from an opportunity. */
@@ -15031,6 +15054,10 @@ try {
 
     /* --- Scouting (Étude de faisabilité) : le module du BO consultant, recopié --- */
     if (str_starts_with($path, '/scouting')) {
+        // Ces routes appellent OpenStreetMap, Google, Valhalla, un moteur PDF : plusieurs minutes
+        // parfois. La session (déjà lue : compte connecté) est libérée tout de suite, sinon son
+        // verrou bloquait toutes les autres requêtes du même navigateur (PDF de la pré-étude, CRM).
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         require_once __DIR__ . '/lib/scouting/socle.php';
         $r = scouting_route($method, $path);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));

@@ -43,6 +43,21 @@ function rapLogoDataUri(): string
  * fabrication (data-fond, data-marge, data-carte, data-cta) sont neutralisées,
  * ce qui évite de deviner des styles en ligne au risque de casser la page.
  */
+/**
+ * Hauteurs des vignettes « 3 × 5 » des rapports du BO (douze par page). La copie du Scouting
+ * appelait cette fonction sans l'avoir reçue du BO : tout PDF du Scouting (dossier
+ * d'implantation, plan d'expansion) répondait « server_error ». Le Scouting n'a pas de
+ * vignettes : la règle ne s'applique à rien chez lui, elle est gardée pour la feuille commune.
+ */
+if (!function_exists('rapHauteursVignettes')) {
+    function rapHauteursVignettes(): string
+    {
+        return 'table[data-grille="3x5"] tr[data-rangee-fiches]>td{height:66mm}'
+            . 'table[data-grille="3x5"] div[data-fiche]{height:64mm}'
+            . 'table[data-grille="3x5"] div[data-fiche] img{max-height:40mm}';
+    }
+}
+
 function rapPdfHtml(string $html): string
 {
     $html = (string) preg_replace('#<!--ecran-->.*?<!--/ecran-->#s', '', $html);

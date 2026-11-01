@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { lireReseau, type Opportunity, type Reseau, type ReseauValide, type ReseauPropose } from './api'
 import { infoCp, useTableCp } from './cpBelgique'
 import { keur } from './reseau'
+import type { Estimation } from './moteurScouting'
+const EtudePotentiel = lazy(() => import('./EtudePotentiel'))
 
 /* Fiche d'un emplacement → « Réseau · annexe 6 du DIP » (client, 1er nov. 2026 : « une fenêtre de
  * validation du code postal et du CA potentiel par magasin, liée à la fiche de l'emplacement — ça
@@ -9,7 +11,7 @@ import { keur } from './reseau'
  * case « Valider pour le réseau » ; le code postal est celui de la fiche. Enregistré par le MÊME
  * « Enregistrer » que la fiche (`Emplacements.save` → `validerReseau`). */
 
-export type ReseauEd = { storeId: string; potentiel: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
+export type ReseauEd = { storeId: string; potentiel: string; clients: string; statut: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
 
 const SEC = '#5A5A5F', MUT = '#86868B', ACCENT = '#8D1D2C', AMBRE = '#8A6215', VERT = '#1A6629'
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14, color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '9px 11px' }
@@ -17,11 +19,38 @@ const lab: React.CSSProperties = { display: 'block', fontSize: 12, color: SEC, f
 const SOURCES_POT: Record<string, string> = { implantation: 'CA plan du dossier d’implantation', emplacement: 'CA prévu de la fiche' }
 const dateFr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '')
 
-export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?: string; validerDefaut?: boolean; valeur: ReseauEd | null; onChange: (v: ReseauEd) => void }) {
+export default function BlocReseau(p: {
+  opp: Partial<Opportunity>; storeInitial?: string; validerDefaut?: boolean; valeur: ReseauEd | null; onChange: (v: ReseauEd) => void
+  /** Codes postaux de la zone de chalandise (telle qu'à l'écran, même pas encore enregistrée). */
+  cps: string[]; aPreEtude: boolean
+  /** Le PDF du Scouting devient la pré-étude de l'emplacement ; rend une erreur ou null. */
+  onPreEtude: (f: File, est: Estimation) => Promise<string | null>
+}) {
   const table = useTableCp()
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [valide, setValide] = useState<ReseauValide | null>(null)
   const [propose, setPropose] = useState<ReseauPropose | null>(null)
+  // « 🔎 Estimer » : la réponse rapide du Scouting sur la zone de chalandise
+  const [est, setEst] = useState<Estimation | null>(null)
+  const [estMsg, setEstMsg] = useState('')
+  const [estCalc, setEstCalc] = useState(false)
+  const [modale, setModale] = useState(false)
+  const vivant = useRef(true)
+  useEffect(() => () => { vivant.current = false }, [])
+  const centre: [number, number] | null = p.opp.lat != null && p.opp.lng != null ? [Number(p.opp.lat), Number(p.opp.lng)] : null
+  const estimer = async () => {
+    setEstCalc(true); setEstMsg('Chargement du Scouting…'); setEst(null)
+    try {
+      const m = await import('./moteurScouting')
+      const r = await m.etudierZone(p.cps, centre, (t) => vivant.current && setEstMsg(t))
+      if (!vivant.current) return
+      setEst(r.est); setEstMsg('')
+      // le Scouting affine quelques secondes (distances par la route) : on relit
+      let n = 0
+      const t = window.setInterval(() => { const e2 = m.lireEstimation(r.sc, p.cps.length); if (e2 && vivant.current) setEst(e2); if (++n > 20 || !vivant.current) window.clearInterval(t) }, 1000)
+    } catch (e) { if (vivant.current) setEstMsg(`⚠ ${(e as Error).message}`) }
+    finally { if (vivant.current) setEstCalc(false) }
+  }
   useEffect(() => {
     void lireReseau().then((r) => {
       setD(r ?? 'erreur')
@@ -38,7 +67,7 @@ export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
       // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
       const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id)?.id ?? '')) })
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: ligne?.statutForce ?? (id && r.hors?.includes(id) ? 'hors' : ''), valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
@@ -49,6 +78,12 @@ export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?
   const cp = (p.opp.postalCode ?? '').trim()
   const info = infoCp(table, cp)
   const potNum = v.potentiel.trim() ? Number(v.potentiel) : null
+  const anRef = String(d.annees[d.annees.length - 1])
+  const comparer = d.ouverts.filter((o) => (o.ans[anRef] ?? 0) > 0).map((o) => ({ nom: o.ville || o.nom, ca: o.ans[anRef] as number })).slice(0, 4)
+  const peutEstimer = p.cps.length > 0 || !!centre
+  // le statut que le Réseau déduirait sans choix manuel
+  const auto = p.opp.id ? (d.ouverture.some((x) => x.oppId === p.opp.id && !x.statutForce) ? 'en ouverture' : d.recherche.some((x) => x.oppId === p.opp.id && !x.statutForce) ? 'en recherche' : '') : ''
+  const autoTxt = auto
   // boutiques ouvertes : celles déjà reliées à un autre emplacement sont nommées
   const autres = new Map(d.ouverts.filter((o) => o.oppId && o.oppId !== p.opp.id && o.lie).map((o) => [o.id, o.oppId]))
   return (
@@ -66,6 +101,17 @@ export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?
           {d.ouverts.map((o) => <option key={o.id} value={o.id}>{o.nom}{o.exploitant ? ` (${o.exploitant})` : ''}{autres.has(o.id) ? ' · reliée à un autre emplacement' : ''}</option>)}
         </select>
       </label>
+      {!v.storeId && (
+        <label>
+          <span style={lab} title="Ouvert = une boutique du Cockpit reliée (ci-dessus). Automatique : en ouverture si un candidat est retenu ou un countdown existe, sinon en recherche.">Statut dans le réseau</span>
+          <select value={v.statut} onChange={(e) => maj({ statut: e.target.value })} style={champ}>
+            <option value="">Automatique{autoTxt ? ` (${autoTxt})` : ''}</option>
+            <option value="ouverture">En ouverture</option>
+            <option value="recherche">En recherche</option>
+            <option value="hors">Hors du réseau (pas affiché)</option>
+          </select>
+        </label>
+      )}
       <div style={{ fontSize: 12.5 }}>
         <span style={lab}>Code postal</span>
         {cp ? <span>{cp}{info ? ` · ${info.commune} · ${info.province}` : ''}{!info && <span style={{ color: AMBRE }}> · ⚠ inconnu de la liste bpost</span>}</span>
@@ -75,16 +121,46 @@ export default function BlocReseau(p: { opp: Partial<Opportunity>; storeInitial?
         <span style={lab}>CA potentiel (€ HT par an)</span>
         <span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <input value={v.potentiel} onChange={(e) => maj({ potentiel: e.target.value.replace(/[^\d]/g, '') })} inputMode="numeric" placeholder="640000" style={{ ...champ, width: 170 }} />
-          <span style={{ fontSize: 12.5, color: SEC }}>{potNum ? keur(potNum) : ''}</span>
+          <span style={{ fontSize: 12.5, color: SEC, flex: 1 }}>{potNum ? keur(potNum) : ''}</span>
+          <button type="button" onClick={() => void estimer()} disabled={estCalc || !peutEstimer}
+            title={peutEstimer ? `Étude de faisabilité (Scouting) sur ${p.cps.length ? `la zone de chalandise (${p.cps.length} codes postaux)` : 'le rayon autour du lieu'}` : 'Tracez la zone de chalandise ou situez le lieu'}
+            style={{ border: 0, background: ACCENT, color: '#fff', borderRadius: 9, padding: '7px 11px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', opacity: estCalc || !peutEstimer ? 0.6 : 1 }}>{estCalc ? '…' : '🔎 Estimer (Scouting)'}</button>
         </span>
       </label>
+      {(est || estMsg) && (
+        <div style={{ background: '#F8F8FA', borderRadius: 10, padding: '10px 12px', marginTop: -4 }}>
+          {!est ? <div style={{ fontSize: 12, color: estMsg.startsWith('⚠') ? '#B42318' : MUT }}>{estMsg}</div> : <>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontWeight: 600, fontSize: 13 }} title={`${Math.round(est.caTtc).toLocaleString('fr-BE')} € TTC ; HT = TTC ÷ 1,06`}>Scouting : {keur(est.caHt)} HT / an</span>
+              <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 5, padding: '2px 7px', background: est.bloque ? '#FBE4E2' : est.score >= 55 ? '#E3F1E6' : '#FBEBD9', color: est.bloque ? '#B42318' : est.score >= 55 ? VERT : AMBRE }}>score {est.score}</span>
+              <span style={{ flex: 1 }} />
+              <button type="button" onClick={() => maj({ potentiel: String(Math.round(est.caHt / 1000) * 1000) })} style={{ border: 0, background: '#fff', borderRadius: 7, padding: '4px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>↙ Utiliser</button>
+            </div>
+            <div style={{ fontSize: 11.5, color: MUT, marginTop: 4 }}>{est.codes ? `Zone de chalandise · ${est.codes} codes postaux` : 'Rayon autour du lieu'} · {Math.round(est.hh).toLocaleString('fr-BE')} ménages · {est.n} boulangerie{est.n > 1 ? 's' : ''}{est.forts ? ` (${est.forts} fortes)` : ''} · emprise {(est.emprise * 100).toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button type="button" onClick={() => setModale(true)} style={{ border: 0, background: '#F2F2F7', borderRadius: 8, padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>⤢ Voir l’étude</button>
+              <button type="button" onClick={() => setModale(true)} style={{ border: 0, background: '#F2F2F7', borderRadius: 8, padding: '6px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>📄 Créer la pré-étude (PDF)</button>
+            </div>
+          </>}
+        </div>
+      )}
       {propose?.potentiel != null && Math.round(propose.potentiel) !== Math.round(potNum ?? -1) && (
         <div style={{ fontSize: 12, color: MUT, marginTop: -6 }}>Proposé : {Math.round(propose.potentiel).toLocaleString('fr-BE')} €{propose.potSource ? ` (${SOURCES_POT[propose.potSource]})` : ''}
           <button type="button" onClick={() => maj({ potentiel: String(Math.round(propose.potentiel as number)) })} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit', fontWeight: 600 }}>↙ reprendre</button></div>
       )}
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }} title="Le code postal et le CA potentiel ci-dessus font foi à l’écran Réseau et dans l’annexe 6 du DIP">
-        <input type="checkbox" checked={v.valider} disabled={!cp} onChange={(e) => maj({ valider: e.target.checked })} /> Valider le code postal et le CA potentiel pour le réseau
+      <label>
+        <span style={lab} title="Estimation : le Cockpit ne connaît pas les clients uniques. Sert au taux de pénétration de la zone (écran Réseau).">Clients uniques par mois (estimation)</span>
+        <input value={v.clients} onChange={(e) => maj({ clients: e.target.value.replace(/[^\d]/g, '') })} inputMode="numeric" placeholder="à chiffrer" style={{ ...champ, width: 170 }} />
       </label>
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }} title="Le code postal et le CA potentiel ci-dessus font foi à l’écran Réseau et dans l’annexe 6 du DIP">
+        <input type="checkbox" checked={v.valider} disabled={!cp} onChange={(e) => { maj({ valider: e.target.checked }); if (e.target.checked && !p.aPreEtude && peutEstimer) setModale(true) }} /> Valider le code postal et le CA potentiel pour le réseau
+      </label>
+      {modale && (
+        <Suspense fallback={null}>
+          <EtudePotentiel lieu={(p.opp.city ?? '').trim() || 'Emplacement'} cps={p.cps} centre={centre} caFiche={potNum} comparer={comparer} aDejaPreEtude={p.aPreEtude}
+            onUtiliser={(ca) => maj({ potentiel: String(ca) })} onPreEtude={p.onPreEtude} onFermer={() => setModale(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }

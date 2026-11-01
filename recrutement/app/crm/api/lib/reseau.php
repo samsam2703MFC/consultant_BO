@@ -74,6 +74,30 @@ function reseau_schema(): void
     db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_valid (
         cle VARCHAR(40) NOT NULL PRIMARY KEY, cp VARCHAR(8) NULL, potentiel DECIMAL(14,2) NULL, opp_id INT NULL,
         par VARCHAR(160) NULL, le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+    // clients uniques par mois d'un emplacement (estimation saisie sur sa fiche) : le taux de pénétration
+    db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_clients (
+        opp_id INT NOT NULL PRIMARY KEY, clients INT NOT NULL, par VARCHAR(160) NULL,
+        le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+    db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_statut (
+        opp_id INT NOT NULL PRIMARY KEY, statut VARCHAR(12) NOT NULL, par VARCHAR(160) NULL,
+        le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+}
+
+/** Statut forcé d'un emplacement dans le Réseau (fiche) : ouverture · recherche · hors ; absent = déduit. */
+function reseau_statuts(): array
+{
+    reseau_schema();
+    $out = [];
+    foreach (db()->query('SELECT opp_id, statut FROM crm_reseau_statut') as $r) $out[(int) $r['opp_id']] = (string) $r['statut'];
+    return $out;
+}
+
+function reseau_clients(): array
+{
+    reseau_schema();
+    $out = [];
+    foreach (db()->query('SELECT opp_id, clients FROM crm_reseau_clients') as $r) $out[(int) $r['opp_id']] = (int) $r['clients'];
+    return $out;
 }
 
 function reseau_valides(): array
@@ -98,6 +122,18 @@ function reseau_valider(array $b): array
     $pot = isset($b['potentiel']) && $b['potentiel'] !== '' && $b['potentiel'] !== null ? max(0, (float) $b['potentiel']) : null;
     $opp = str_starts_with($cle, 'store:') && !empty($b['oppId']) ? (int) $b['oppId'] : null;
     $par = (string) (crm_current_user()['name'] ?? '');
+    // Clients uniques par mois (estimation de la fiche) : vide = retiré.
+    if (preg_match('/^opp:(\d+)$/', $cle, $mc) && array_key_exists('clients', $b)) {
+        $n = $b['clients'] === null || $b['clients'] === '' ? 0 : max(0, (int) $b['clients']);
+        if ($n > 0) db()->prepare('INSERT INTO crm_reseau_clients (opp_id, clients, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE clients = VALUES(clients), par = VALUES(par), le = NOW()')->execute([(int) $mc[1], $n, $par]);
+        else db()->prepare('DELETE FROM crm_reseau_clients WHERE opp_id = ?')->execute([(int) $mc[1]]);
+    }
+    // Statut dans le Réseau choisi sur la fiche : '' = déduit (attribué / countdown → en ouverture, sinon en recherche).
+    if (preg_match('/^opp:(\d+)$/', $cle, $ms) && array_key_exists('statut', $b)) {
+        $st = (string) $b['statut'];
+        if (in_array($st, ['ouverture', 'recherche', 'hors'], true)) db()->prepare('INSERT INTO crm_reseau_statut (opp_id, statut, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE statut = VALUES(statut), par = VALUES(par), le = NOW()')->execute([(int) $ms[1], $st, $par]);
+        else db()->prepare('DELETE FROM crm_reseau_statut WHERE opp_id = ?')->execute([(int) $ms[1]]);
+    }
     // Fiche d'un emplacement : la boutique du Cockpit qui l'exploite (lien seul, sans valeurs).
     if (preg_match('/^opp:(\d+)$/', $cle, $mo) && array_key_exists('storeId', $b)) {
         $sid = trim((string) $b['storeId']);
@@ -193,6 +229,8 @@ function reseau_vue(bool $frais = false): array
     $oppParVille = [];
     foreach ($opps as $o) { $k = reseau_ville((string) $o['city']); if ($k !== '') $oppParVille[$k][] = $o; }
     $valides = reseau_valides();
+    $clients = reseau_clients();
+    $statuts = reseau_statuts();
     $oppParId = [];
     foreach ($opps as $o) $oppParId[(int) $o['id']] = $o;
     $oppsOuverts = [];
@@ -229,7 +267,7 @@ function reseau_vue(bool $frais = false): array
             'id' => $id, 'cle' => 'store:' . $id, 'nom' => (string) ($s['nom'] ?? $ville), 'ville' => $ville,
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp,
             'oppId' => $o ? (int) $o['id'] : null, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
-            'valide' => $v, 'lie' => (bool) ($lien && $lien['oppId']), 'propose' => ['cp' => $propCp, 'cpSource' => $sh['cp'] !== '' ? 'cockpit' : ($propCp !== '' ? 'emplacement' : ''),
+            'valide' => $v, 'clients' => $o ? ($clients[(int) $o['id']] ?? null) : null, 'lie' => (bool) ($lien && $lien['oppId']), 'propose' => ['cp' => $propCp, 'cpSource' => $sh['cp'] !== '' ? 'cockpit' : ($propCp !== '' ? 'emplacement' : ''),
                 'potentiel' => $propPot, 'potSource' => $o ? (isset($caPlan[(int) $o['id']]) ? 'implantation' : ($propPot ? 'emplacement' : '')) : ''],
             'ans' => array_map(fn ($a) => isset($ca[$id]['ans'][$a]) ? round($ca[$id]['ans'][$a]) : null, array_combine($annees, $annees)),
             'ytd' => isset($ca[$id]['ytd']) ? round($ca[$id]['ytd']) : null,
@@ -244,6 +282,8 @@ function reseau_vue(bool $frais = false): array
     foreach ($opps as $o) {
         $id = (int) $o['id'];
         if (isset($oppsOuverts[$id])) continue;
+        $force = $statuts[$id] ?? '';
+        if ($force === 'hors') continue;
         $c = $cdn[$id] ?? null;
         $retenu = (int) ($o['assigned_candidate_id'] ?? 0);
         $v = $valides['opp:' . $id] ?? null;
@@ -251,12 +291,12 @@ function reseau_vue(bool $frais = false): array
         $propPot = $potentiel($o);
         $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']),
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
-            'valide' => $v, 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
+            'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => $force, 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
                 'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
-        if ($retenu || $c) {
+        if ($force === 'ouverture' || ($force === '' && ($retenu || $c))) {
             $ouverture[] = $base + ['candidat' => $retenu ? ($nomsRetenus[$retenu] ?? '') : (string) ($c['prospect'] ?? ''),
                 'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null];
-        } elseif ((int) $o['archived'] === 0) {
+        } elseif ($force === 'recherche' || (int) $o['archived'] === 0) {
             $recherche[] = $base + ['candidats' => $cands[$id]['n'] ?? 0, 'etape' => isset($cands[$id]) ? $cands[$id]['etape'] + 1 : null];
         }
     }
@@ -264,7 +304,7 @@ function reseau_vue(bool $frais = false): array
     usort($recherche, fn ($a, $b) => [-($a['etape'] ?? 0), $a['nom']] <=> [-($b['etape'] ?? 0), $b['nom']]);
 
     return ['ok' => true, 'cockpit' => is_array($stores), 'erreur' => $e1 ?: $e2, 'annees' => $annees, 'annee' => $an, 'moisClos' => $moisClos,
-        'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'ouverture' => $ouverture, 'recherche' => $recherche,
+        'hors' => array_keys(array_filter($statuts, fn ($x) => $x === 'hors')), 'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'ouverture' => $ouverture, 'recherche' => $recherche,
         'annexe' => reseau_annexe_reglage(), 'lu' => date('Y-m-d H:i:s')];
 }
 

@@ -796,6 +796,51 @@
   contour de code postal qui contient son centre ; ESTIMATION (contours de Voronoï), dite au survol.
   Clients / mois : « à chiffrer » (aucune source encore) ; pénétration = clients ÷ habitants dès qu'ils
   existeront. Export CSV : habitants et codes postaux de la zone.
+  · **Clients uniques par mois = estimation saisie sur la fiche** (client : « le % doit se retrouver
+  dans le tableau ») : champ « Clients uniques par mois (estimation) » du bloc Réseau (`BlocReseau`,
+  `ReseauEd.clients`), table `crm_reseau_clients` (opp_id, clients ; serveur seul), `clients` de
+  `PUT /reseau/valider` (vide = retiré), rendu `clients` sur chaque ligne ; la colonne Pénétration
+  affiche alors clients ÷ habitants en %. Le Cockpit ne connaît pas les clients uniques.
+  · **Statut d'un emplacement dans le Réseau** (client : « comment on édite le statut des
+  magasins ») : Ouvert = une boutique du Cockpit reliée (liste « Boutique du Cockpit ») ; sinon
+  « Statut dans le réseau » sur la fiche : Automatique (en ouverture si un candidat est retenu ou
+  qu'un countdown existe, sinon en recherche) · En ouverture · En recherche · Hors du réseau (pas
+  affiché). Table `crm_reseau_statut` (opp_id, statut), `statut` de `PUT /reseau/valider` ('' =
+  automatique) ; `statutForce` sur la ligne, `hors` = les emplacements masqués.
+
+## Estimer via le Scouting, pré-étude PDF (fiche de l'emplacement, 1er nov. 2026)
+
+- Client : « générer via le Scouting une réponse rapide du potentiel de CA ; si validation, modale
+  et créer une étude de potentiel sur les codes postaux validés, et enregistrer le PDF dans la
+  pré-étude » ; maquette validée (« fais le tout »).
+- **`moteurScouting.ts`** : LA seule instance du Scouting de la session (aussi celle de l'écran
+  Étude de faisabilité, `VueScouting` l'y prend) ; écran pas affiché = montée dans un hôte invisible
+  (Leaflet exige une taille) et reprise telle quelle par l'écran ensuite. `scoutingPret` (attend
+  communes, commerces, grille), `etudierZone(cps, centre)` : contour des codes de la zone
+  (`contourZone`, `contoursCp.ts` : les côtés de `bordZone` mis bout à bout, le plus grand anneau)
+  → `evaluateZone` du Scouting (le modèle d'un polygone dessiné) ; sans zone, le rayon autour du
+  lieu (`evaluate`). `lireEstimation` : CA TTC du modèle, **HT = TTC ÷ 1,06** (TVA boulangerie,
+  `TVA_BOULANGERIE`), score, ménages, marché, boulangeries (fortes), emprise ; relu quelques
+  secondes (le Scouting affine : distances par la route, temps de trajet). `pdfZone(lang)` =
+  `ouvrirDossier` + `dossierPdfBlob()` (scouting.js : la partie de `telechargerPdf` qui attend
+  l'étude locale, les isochrones et les avis Google puis rend le PDF du serveur, sans le
+  télécharger ; 150 s pour la réponse du serveur).
+- **Fiche** (`BlocReseau`) : « 🔎 Estimer (Scouting) » à côté du CA potentiel → encadré « Scouting :
+  N k€ HT / an · score » + « ↙ Utiliser » (le CA arrondi au millier dans le champ, rien n'est écrit
+  avant « Enregistrer »), « ⤢ Voir l'étude », « 📄 Créer la pré-étude (PDF) ». Cocher « Valider »
+  à la main sans pré-étude ouvre la fenêtre.
+- **`EtudePotentiel.tsx`** (portail, z-index 260, Échap = elle seule) : la carte du dossier
+  (`carteStatique`), CA HT et TTC, score, quatre chiffres, comparaison au CA réel du Cockpit (dernière
+  année close), « ↙ Remplacer par … », FR | NL, « 📄 Créer la pré-étude PDF et l'enregistrer » :
+  emplacement existant → `POST /opportunities/{id}/market-file` (slot pre) tout de suite ; nouveau
+  → il part avec « Enregistrer ». Nom : `pre-etude-scouting-<lieu>-<date>.pdf`.
+- **Une étude remplacée n'est plus perdue** : `opp_market_file` copie l'ancienne (pré-étude,
+  complète, certifiée) dans 📁 Fichiers → Études de marché du lieu (`opp_market_garder`,
+  « Pré-étude de marché (remplacée le jj/mm/aaaa).pdf »).
+- **PDF du Scouting réparé** : `pdf.php` appelait `rapHauteursVignettes()` restée dans le BO —
+  tout PDF du Scouting (dossier, plan d'expansion) répondait « server_error » et l'écran
+  basculait sur la fenêtre d'impression. Définie dans `pdf.php` (règles des vignettes, sans effet
+  sur le Scouting).
 - **Carte et annexe** `reseau.ts` : `carteReseauSvg` (contours des codes postaux, `contoursCp.ts` ;
   code du magasin plein à la couleur du statut, sa zone de chalandise en pâle, étiquettes placées
   sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6
