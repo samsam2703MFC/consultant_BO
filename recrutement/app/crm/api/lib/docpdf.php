@@ -346,6 +346,177 @@ function docpdf_unir(array $pdfs, ?string &$err = null): ?string
     }
 }
 
+/* ── « Annexe n° N » sur chaque page d'un fichier joint (client, 1er nov. 2026 : « mettre sur les
+ * PDF la mention annexe n° xx ») ─────────────────────────────────────────────────────────────
+ * Une étiquette (cadre blanc, filet et texte bordeaux) en haut à droite de chaque page des fichiers
+ * joints aux annexes (certificats, bilans, pré-étude du Scouting, annexes du contrat). Deux
+ * méthodes, la meilleure disponible : qpdf (--overlay : le fichier reste du vrai texte), sinon
+ * pdftoppm (poppler, déjà là pour pdfinfo) — chaque page devient une image à 150 ppp, le prix
+ * d'un fichier plus lourd et non sélectionnable. Aucune des deux : le fichier part tel quel
+ * (journal). Résultat gardé dans le dossier temporaire (même fichier + même mention = même PDF).
+ * CRM_TAMPON=qpdf|raster|aucun force la méthode (essais). */
+
+function docpdf_tampon_outil(): ?array
+{
+    $force = getenv('CRM_TAMPON') ?: '';
+    if ($force === 'aucun') return null;
+    $q = trim((string) @shell_exec('command -v qpdf 2>/dev/null'));
+    $r = trim((string) @shell_exec('command -v pdftoppm 2>/dev/null'));
+    if ($force === 'raster') return $r !== '' ? ['raster', $r] : null;
+    if ($q !== '') return ['qpdf', $q];
+    if ($r !== '') return ['raster', $r];
+    return null;
+}
+
+/** Les pages d'un fichier PDF : [largeur, hauteur, rotation] en points (pdfinfo). */
+function docpdf_pages_info(string $fichier): array
+{
+    $bin = trim((string) @shell_exec('command -v pdfinfo 2>/dev/null'));
+    if ($bin === '') return [];
+    $o = (string) @shell_exec('timeout 30 ' . escapeshellarg($bin) . ' -f 1 -l 2000 ' . escapeshellarg($fichier) . ' 2>/dev/null');
+    $pages = [];
+    if (preg_match_all('/^Page\s+(\d+)\s+size:\s+([\d.]+)\s+x\s+([\d.]+)/m', $o, $m, PREG_SET_ORDER)) {
+        foreach ($m as $x) $pages[(int) $x[1]] = [(float) $x[2], (float) $x[3], 0];
+    }
+    if (preg_match_all('/^Page\s+(\d+)\s+rot:\s+(\d+)/m', $o, $m, PREG_SET_ORDER)) {
+        foreach ($m as $x) if (isset($pages[(int) $x[1]])) $pages[(int) $x[1]][2] = ((int) $x[2]) % 360;
+    }
+    ksort($pages);
+    return array_values($pages);
+}
+
+/** Le dessin de l'étiquette (opérateurs PDF) pour une page affichée de W × H points. */
+function docpdf_tampon_dessin(string $texte, float $W, float $H): string
+{
+    $t = (string) @iconv('UTF-8', 'Windows-1252//TRANSLIT', $texte);
+    $t = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $t);
+    $taille = 8.5;
+    $larg = 0;
+    foreach (str_split((string) @iconv('UTF-8', 'Windows-1252//TRANSLIT', $texte)) as $c) {
+        $larg += ctype_upper($c) || ctype_digit($c) ? 0.66 : ($c === ' ' || $c === '.' || $c === "\xB7" ? 0.29 : 0.55);
+    }
+    $larg *= $taille;
+    $bw = $larg + 14; $bh = 17; $r = 3.5;
+    $x = $W - 28 - $bw; $y = $H - 12 - $bh;
+    $k = 0.5523 * $r;
+    $f = fn ($v) => rtrim(rtrim(number_format($v, 2, '.', ''), '0'), '.');
+    // cadre aux coins arrondis
+    $path = sprintf('%s %s m %s %s l %s %s %s %s %s %s c %s %s l %s %s %s %s %s %s c %s %s l %s %s %s %s %s %s c %s %s l %s %s %s %s %s %s c h',
+        $f($x + $r), $f($y), $f($x + $bw - $r), $f($y),
+        $f($x + $bw - $r + $k), $f($y), $f($x + $bw), $f($y + $r - $k), $f($x + $bw), $f($y + $r),
+        $f($x + $bw), $f($y + $bh - $r),
+        $f($x + $bw), $f($y + $bh - $r + $k), $f($x + $bw - $r + $k), $f($y + $bh), $f($x + $bw - $r), $f($y + $bh),
+        $f($x + $r), $f($y + $bh),
+        $f($x + $r - $k), $f($y + $bh), $f($x), $f($y + $bh - $r + $k), $f($x), $f($y + $bh - $r),
+        $f($x), $f($y + $r),
+        $f($x), $f($y + $r - $k), $f($x + $r - $k), $f($y), $f($x + $r), $f($y));
+    return "q 1 1 1 rg 0.553 0.114 0.173 RG 0.8 w $path B "
+        . 'BT /FT ' . $f($taille) . ' Tf 0.553 0.114 0.173 rg ' . $f($x + 7) . ' ' . $f($y + 5.6) . " Td ($t) Tj ET Q\n";
+}
+
+/** Un PDF minimal écrit à la main : pages [W, H, contenu, image?] (image = JPEG pleine page). */
+function docpdf_pdf_simple(array $pages): string
+{
+    $objs = [];  // n° => corps
+    $objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    $objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    $kids = [];
+    $n = 4;
+    foreach ($pages as $p) {
+        [$W, $H, $contenu] = $p;
+        $res = '/Font << /FT 3 0 R >>';
+        if (!empty($p[3])) {
+            [$jpeg, $iw, $ih, $gris] = $p[3];
+            $img = $n++;
+            $objs[$img] = ['<< /Type /XObject /Subtype /Image /Width ' . $iw . ' /Height ' . $ih . ' /ColorSpace /' . ($gris ? 'DeviceGray' : 'DeviceRGB')
+                . ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen($jpeg) . ' >>', $jpeg];
+            $res .= ' /XObject << /Im ' . $img . ' 0 R >>';
+            $contenu = 'q ' . $W . ' 0 0 ' . $H . " 0 0 cm /Im Do Q\n" . $contenu;
+        }
+        $c = $n++;
+        $objs[$c] = ['<< /Length ' . strlen($contenu) . ' >>', $contenu];
+        $pg = $n++;
+        $objs[$pg] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' . $W . ' ' . $H . '] /Resources << ' . $res . ' >> /Contents ' . $c . ' 0 R >>';
+        $kids[] = $pg . ' 0 R';
+    }
+    $objs[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . count($kids) . ' >>';
+    ksort($objs);
+    $out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+    $pos = [];
+    foreach ($objs as $i => $o) {
+        $pos[$i] = strlen($out);
+        $out .= $i . " 0 obj\n" . (is_array($o) ? $o[0] . "\nstream\n" . $o[1] . "\nendstream" : $o) . "\nendobj\n";
+    }
+    $xref = strlen($out);
+    $max = max(array_keys($objs));
+    $out .= "xref\n0 " . ($max + 1) . "\n0000000000 65535 f \n";
+    for ($i = 1; $i <= $max; $i++) $out .= isset($pos[$i]) ? sprintf("%010d 00000 n \n", $pos[$i]) : "0000000000 65535 f \n";
+    return $out . "trailer\n<< /Size " . ($max + 1) . " /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n";
+}
+
+/** Le PDF avec « $texte » en haut à droite de chaque page ; le fichier d'origine si rien ne marche. */
+function docpdf_tampon(string $pdf, string $texte, ?string &$methode = null): string
+{
+    $methode = '';
+    $texte = trim($texte);
+    if ($texte === '' || !str_starts_with($pdf, '%PDF-')) return $pdf;
+    $o = docpdf_tampon_outil();
+    if (!$o) { error_log('docpdf: tampon « ' . $texte . ' » impossible — ni qpdf ni pdftoppm sur le serveur'); return $pdf; }
+    $cache = sys_get_temp_dir() . '/crm-tampon-' . sha1($o[0] . "\0" . $texte . "\0" . $pdf) . '.pdf';
+    if (is_file($cache) && filesize($cache) > 0) { $methode = $o[0]; return (string) file_get_contents($cache); }
+    $in = tempnam(sys_get_temp_dir(), 'tamp') . '.pdf';
+    $tmp = [$in];
+    file_put_contents($in, $pdf);
+    try {
+        $pages = docpdf_pages_info($in);
+        if (!$pages) return $pdf;
+        $res = '';
+        if ($o[0] === 'qpdf') {
+            // une page de tampon par page du fichier, à sa taille AFFICHÉE (qpdf redresse la rotation)
+            $tp = [];
+            foreach ($pages as [$w, $h, $rot]) {
+                [$W, $H] = in_array($rot, [90, 270], true) ? [$h, $w] : [$w, $h];
+                $tp[] = [$W, $H, docpdf_tampon_dessin($texte, $W, $H)];
+            }
+            $st = tempnam(sys_get_temp_dir(), 'tamp') . '.pdf';
+            $out = tempnam(sys_get_temp_dir(), 'tamp') . '.pdf';
+            $tmp[] = $st; $tmp[] = $out;
+            file_put_contents($st, docpdf_pdf_simple($tp));
+            @shell_exec('timeout 60 ' . escapeshellarg($o[1]) . ' --warning-exit-0 ' . escapeshellarg($in) . ' --overlay ' . escapeshellarg($st) . ' -- ' . escapeshellarg($out) . ' 2>&1');
+            $res = is_file($out) ? (string) file_get_contents($out) : '';
+        } else {
+            $dir = sys_get_temp_dir() . '/tamp-' . bin2hex(random_bytes(6));
+            @mkdir($dir);
+            @shell_exec('timeout 120 ' . escapeshellarg($o[1]) . ' -r 150 -jpeg -jpegopt quality=82 ' . escapeshellarg($in) . ' ' . escapeshellarg($dir . '/p') . ' 2>&1');
+            $imgs = glob($dir . '/p*.jpg') ?: [];
+            natsort($imgs);
+            $pp = [];
+            foreach (array_values($imgs) as $i => $f) {
+                $g = @getimagesize($f);
+                $jpeg = (string) file_get_contents($f);
+                @unlink($f);
+                if (!$g || $jpeg === '') continue;
+                // taille affichée de la page : celle de pdfinfo (rotation comprise), sinon l'image à 150 ppp
+                [$w, $h, $rot] = $pages[$i] ?? [$g[0] * 72 / 150, $g[1] * 72 / 150, 0];
+                [$W, $H] = in_array($rot, [90, 270], true) ? [$h, $w] : [$w, $h];
+                $W = round($W, 2); $H = round($H, 2);
+                $pp[] = [$W, $H, docpdf_tampon_dessin($texte, $W, $H), [$jpeg, $g[0], $g[1], ($g['channels'] ?? 3) === 1]];
+            }
+            @rmdir($dir);
+            if (count($pp) === count($pages)) $res = docpdf_pdf_simple($pp);
+        }
+        if ($res === '' || !str_starts_with($res, '%PDF-') || !docpdf_pdf_lisible($res)) {
+            error_log('docpdf: tampon « ' . $texte . ' » impossible (' . $o[0] . ') — fichier joint tel quel');
+            return $pdf;
+        }
+        @file_put_contents($cache, $res);
+        $methode = $o[0];
+        return $res;
+    } finally {
+        foreach ($tmp as $f) @unlink($f);
+    }
+}
+
 /** Un fichier joint se lit-il comme PDF ? (pdfinfo s'il existe ; sinon on le croit sur parole.) */
 function docpdf_pdf_lisible(string $pdf): bool
 {
@@ -375,10 +546,13 @@ function docpdf_nb_pages(string $pdf): int
 }
 
 /** Une image jointe (JPEG, PNG, WebP) en page HTML : elle prend place dans le dossier. */
-function docpdf_page_image(string $data, string $mime, string $nom): string
+function docpdf_page_image(string $data, string $mime, string $nom, string $annexe = ''): string
 {
+    // « Annexe n° N » en haut à droite, comme sur les fichiers PDF joints (docpdf_tampon)
+    $etiq = $annexe !== '' ? '<div style="text-align:right;margin:0 0 3mm"><span style="display:inline-block;border:.3mm solid #8D1D2C;border-radius:1.2mm;padding:1mm 2.5mm;color:#8D1D2C;font:bold 8.5pt Arial,Helvetica,sans-serif">'
+        . htmlspecialchars($annexe) . '</span></div>' : '';
     return '<!doctype html><html><head><meta charset="utf-8"><title>' . htmlspecialchars($nom) . '</title></head>'
-        . '<body style="margin:0;padding:0 18mm"><img alt="' . htmlspecialchars($nom) . '" src="data:' . $mime . ';base64,' . base64_encode($data)
+        . '<body style="margin:0;padding:0 18mm">' . $etiq . '<img alt="' . htmlspecialchars($nom) . '" src="data:' . $mime . ';base64,' . base64_encode($data)
         . '" style="display:block;max-width:174mm;max-height:240mm;margin:0 auto"></body></html>';
 }
 
@@ -418,7 +592,7 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
                 $pdfs[] = $data;
                 $info['pieces'][] = $nom;
             } elseif (preg_match('#^image/(jpeg|png|webp|gif)$#', (string) ($p['mime'] ?? ''))) {
-                $morceaux[$i]['html'][] = docpdf_page_image($data, (string) $p['mime'], $nom);
+                $morceaux[$i]['html'][] = docpdf_page_image($data, (string) $p['mime'], $nom, (string) ($p['annexe'] ?? ''));
                 $info['pieces'][] = $nom;
             } else {
                 $info['manquees'][] = $nom;

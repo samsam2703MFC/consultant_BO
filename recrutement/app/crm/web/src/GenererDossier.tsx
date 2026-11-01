@@ -549,7 +549,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrou(verrouDip(d?.pieces?.[p])) })
     return () => { vivant = false }
   }, [verrouillable, prospect])
-  const etude = cand && etudeDe ? etudeDe(cand) : null
+  // l'étude part avec l'emplacement RATTACHÉ (opp_id : la règle du serveur) — lu ici, sinon par l'appelant
+  const etude = cand?.oppId != null && oppCand?.id === cand.oppId
+    ? { lieu: nomOpp(oppCand), pre: !!oppCand.marketPre, full: !!oppCand.marketFull, cert: !!oppCand.marketCert }
+    : cand && etudeDe ? etudeDe(cand) : null
 
   /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
   const etat = (d: DocTemplate): { txt: string; ton: 'ok' | 'ko' | 'neutre'; titre?: string } => {
@@ -865,7 +868,15 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               // la langue du document (client, 1er nov. 2026 : « vraiment montrer les annexes en
               // PDF, de la langue du candidat ») ; la page de l'annexe reste à un clic.
               const d = docs[Math.min(onglet, docs.length - 1)]
-              const pl = d ? piecesDeLangue(d.annexes, langDoc) : []
+              // Les fichiers du modèle (tf:) puis l'étude de marché de l'emplacement qu'il emporte —
+              // l'annexe 4 = la pré-étude du Scouting (client, 1er nov. 2026 : « c'est la pré-étude ») ;
+              // chaque fichier porte « Annexe n° … » en haut de ses pages (posé par le serveur).
+              const sorteE = d ? sorteEtude(d, annexes.length > 0) : ''
+              const etudeKey = sorteE && etude?.[sorteE] && cand?.oppId != null ? `etude:${cand.oppId}${sorteE === 'full' ? '' : ':' + sorteE}` : ''
+              const pl: { id: string; key: string; name: string; lang?: string; repli?: boolean }[] = [
+                ...(d ? piecesDeLangue(d.annexes, langDoc) : []).map((p) => ({ id: 'tf' + p.id, key: 'tf:' + p.id, name: p.name, lang: p.lang, repli: p.repli })),
+                ...(etudeKey && sorteE ? [{ id: etudeKey, key: etudeKey, name: `${ETUDES[sorteE].long[0].toUpperCase()}${ETUDES[sorteE].long.slice(1)}${sorteE === 'pre' ? ' (Scouting)' : ''} — ${etude?.lieu ?? ''}` }] : []),
+              ]
               const v = pl.length && vuePiece >= 0 ? pl[Math.min(vuePiece, pl.length - 1)] : null
               const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 6, padding: '4px 9px', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1D1D1F' : '#F2F2F7', color: actif ? '#fff' : '#1D1D1F', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
               return (
@@ -886,14 +897,22 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         </button>
                       ))}
                       <button onClick={() => setVuePiece(-1)} style={puce(vuePiece < 0)}>Page de l’annexe</button>
-                      {v && <a href={urlPiece('tf:' + v.id)} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: '#5A5A5F', marginLeft: 'auto', textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>}
+                      {v && <a href={urlPiece(v.key) + (langDoc === 'nl' ? '&lang=nl' : '')} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: '#5A5A5F', marginLeft: 'auto', textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>}
                     </div>
                   )}
                   {v?.repli && <div style={{ fontSize: '11.5px', color: AMBRE, marginBottom: 6, flex: '0 0 auto' }}>⚠ Version française : pas de version en {langDoc.toUpperCase()} pour ce fichier (Registre légal → « Version NL »).</div>}
+                  {sorteE && cand && !etudeKey && (
+                    <div style={{ fontSize: '12px', color: '#B42318', background: '#FDF0EF', border: '1px solid rgba(180,35,24,.2)', borderRadius: 8, padding: '7px 10px', marginBottom: 8, flex: '0 0 auto' }}>
+                      ⚠ {cand.oppId == null ? `Le candidat n’est rattaché à aucun emplacement : la ${ETUDES[sorteE].long} ne peut pas être jointe.` : `${etude?.lieu ?? 'L’emplacement'} n’a pas de ${ETUDES[sorteE].long}`}
+                      {cand.oppId != null && sorteE === 'pre' && ' : Emplacements → Éditer → « 🔎 Estimer (Scouting) » → « Créer la pré-étude (PDF) ».'}
+                      {cand.oppId != null && sorteE !== 'pre' && ' : Emplacements → Éditer → Études de marché.'}
+                      {cand.oppId != null && onEmplacement && <button type="button" onClick={() => onEmplacement(cand.oppId as number, null)} style={{ border: 'none', background: 'none', color: '#B42318', textDecoration: 'underline', cursor: 'pointer', font: 'inherit', padding: 0, marginLeft: 6 }}>Ouvrir l’emplacement →</button>}
+                    </div>
+                  )}
                   {d?.pieceExigee && pl.length === 0 && <div style={{ fontSize: '12px', color: '#B42318', background: '#FDF0EF', border: '1px solid rgba(180,35,24,.2)', borderRadius: 8, padding: '7px 10px', marginBottom: 8, flex: '0 0 auto' }}>⚠ Aucun fichier déposé{(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} pour cette annexe : Registre légal → le document → « Annexe du DIP » (ou Paramètres → Documents → « {d.name} » → Pièces jointes).</div>}
                   <div style={{ flex: '1 1 auto', minHeight: 0 }}>
                     {v
-                      ? <iframe key={v.id} src={urlPiece('tf:' + v.id)} title={v.name} style={{ width: '100%', height: '100%', minHeight: 420, border: '1px solid rgba(60,60,67,.12)', borderRadius: 8, background: '#F8F8FA' }} />
+                      ? <iframe key={v.id} src={urlPiece(v.key) + (langDoc === 'nl' ? '&lang=nl' : '')} title={v.name} style={{ width: '100%', height: '100%', minHeight: 420, border: '1px solid rgba(60,60,67,.12)', borderRadius: 8, background: '#F8F8FA' }} />
                       : <FitPreview html={html} />}
                   </div>
                 </>

@@ -2340,13 +2340,13 @@ function etude_emplacement_piece(string $prospect, string $sorte = 'full'): arra
         $st->execute([$prospect]);
         $opp = (int) ($st->fetchColumn() ?: 0);
     } catch (Throwable $e) { return []; }
-    return $opp > 0 ? etude_par_opp($opp, $sorte) : [];
+    return $opp > 0 ? etude_par_opp($opp, $sorte, candidate_lang($prospect)) : [];
 }
 
 /** Libellé d'une étude de marché de l'emplacement, par sorte. */
 const ETUDE_NOMS = ['pre' => 'Pré-étude de marché', 'full' => 'Étude de marché', 'cert' => 'Étude de marché certifiée'];
 
-function etude_par_opp(int $opp, string $sorte = 'full'): array
+function etude_par_opp(int $opp, string $sorte = 'full', string $lang = 'fr'): array
 {
     if (!isset(ETUDE_NOMS[$sorte])) return [];
     try {
@@ -2363,8 +2363,9 @@ function etude_par_opp(int $opp, string $sorte = 'full'): array
     if ($data === '') return [];
     $ville = trim((string) ($o['city'] ?? ''));
     // clé d'avant gardée pour l'étude complète (« etude:<opp> ») : un aperçu ouvert retrouve sa pièce
-    return [['filename' => ETUDE_NOMS[$sorte] . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data,
-        'key' => 'etude:' . $opp . ($sorte === 'full' ? '' : ':' . $sorte)]];
+    $nomEtude = $lang === 'nl' ? (['pre' => 'Marktvooronderzoek', 'full' => 'Marktstudie', 'cert' => 'Gecertificeerde marktstudie'][$sorte]) : ETUDE_NOMS[$sorte];
+    return [annexe_marquer(['filename' => $nomEtude . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data,
+        'key' => 'etude:' . $opp . ($sorte === 'full' ? '' : ':' . $sorte)], etude_libelle($sorte, $lang))];
 }
 
 /**
@@ -2387,6 +2388,66 @@ function etude_valeur($sorte): int
 {
     if ($sorte === true) return 1;
     return ['full' => 1, 'pre' => 2, 'cert' => 3][(string) $sorte] ?? 0;
+}
+
+/**
+ * « Annexe n° N » d'un fichier joint à un modèle (client, 1er nov. 2026 : « mettre sur les PDF la
+ * mention annexe n° xx ») — posée en haut de chaque page par `docpdf_tampon`. Fichier du contrat de
+ * franchise (`dip-annexe-7`, nommé « Annexe N — … » par le registre légal) → « Contrat de franchise
+ * · Annexe n° N » ; fichier d'une annexe du DIP → « DIP · Annexe n° N » ; $nom vide pour l'étude de
+ * marché que le modèle emporte (la certifiée du contrat a son libellé). '' : rien à poser.
+ */
+function annexe_libelle(int $tplId, string $nom, string $lang): string
+{
+    static $tpl = [];
+    if ($tplId <= 0) return '';
+    if (!array_key_exists($tplId, $tpl)) {
+        try {
+            $st = db()->prepare('SELECT t.code, t.annexe_no, t.annexe_de, p.code AS pcode, p.name AS pname FROM crm_doc_templates t LEFT JOIN crm_doc_templates p ON p.id = t.annexe_de WHERE t.id = ?');
+            $st->execute([$tplId]);
+            $tpl[$tplId] = $st->fetch() ?: null;
+        } catch (Throwable $e) { $tpl[$tplId] = null; }
+    }
+    $t = $tpl[$tplId];
+    if (!$t) return '';
+    $nl = $lang === 'nl';
+    if ((string) $t['code'] === 'dip-annexe-7') {
+        $c = $nl ? 'Franchiseovereenkomst' : 'Contrat de franchise';
+        if ($nom === '') return $c . ' · ' . ($nl ? 'Gecertificeerde marktstudie' : 'Étude de marché certifiée');
+        if (preg_match('/^\s*(?:annexe|bijlage)\s+(?:n°\s*|nr\.?\s*)?(\d+)/iu', $nom, $m)) return $c . ' · ' . ($nl ? 'Bijlage nr. ' : 'Annexe n° ') . (int) $m[1];
+        return $c . ' · ' . ($nl ? 'Bijlage' : 'Annexe');
+    }
+    if ($t['annexe_de'] !== null && $t['annexe_no'] !== null) {
+        $p = (string) $t['pcode'] === 'dip' ? 'DIP' : trim((string) $t['pname']);
+        return ($p !== '' ? $p . ' · ' : '') . ($nl ? 'Bijlage nr. ' : 'Annexe n° ') . (int) $t['annexe_no'];
+    }
+    return '';
+}
+
+/** La mention de l'étude de marché d'une sorte : celle du modèle qui l'emporte (pré-étude = annexe 4 du DIP). */
+function etude_libelle(string $sorte, string $lang): string
+{
+    try {
+        $st = db()->prepare('SELECT id FROM crm_doc_templates WHERE joint_etude = ? ORDER BY active DESC, id LIMIT 1');
+        $st->execute([etude_valeur($sorte)]);
+        $id = (int) ($st->fetchColumn() ?: 0);
+    } catch (Throwable $e) { $id = 0; }
+    return $id > 0 ? annexe_libelle($id, '', $lang) : '';
+}
+
+/** Un fichier joint à une annexe, marqué : « Annexe n° N » sur ses pages (PDF) et devant son nom. */
+function annexe_marquer(array $piece, string $libelle): array
+{
+    if ($libelle === '') return $piece;
+    if (str_starts_with((string) ($piece['data'] ?? ''), '%PDF-') && function_exists('docpdf_tampon')) {
+        $piece['data'] = docpdf_tampon((string) $piece['data'], $libelle);
+    }
+    $piece['annexe'] = $libelle;
+    // devant le nom du fichier : « Annexe 4 — Pré-étude de marché — Tubize.pdf » (pas deux fois)
+    $court = str_replace(['n° ', 'nr. '], '', (string) preg_replace('/^.*·\s*/u', '', $libelle));
+    $nom = (string) ($piece['filename'] ?? '');
+    if (preg_match('/\d/', $court) && !preg_match('/^\s*(annexe|bijlage)\b/iu', $nom)) $piece['filename'] = $court . ' — ' . $nom;
+    return $piece;
 }
 
 /**
@@ -7971,12 +8032,13 @@ function piece_par_cle(string $cle): ?array
             'data' => '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#9B2C2C;padding:20px">⚠ PDF impossible — ' . htmlspecialchars((string) $a['erreur']) . '</body>'];
         return $a;
     }
-    if ($m[1] === 'etude') return etude_par_opp($id, ($m[3] ?? '') !== '' ? $m[3] : 'full')[0] ?? null;
+    $langVue = in_array($_GET['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $_GET['lang'] : 'fr';
+    if ($m[1] === 'etude') return etude_par_opp($id, ($m[3] ?? '') !== '' ? $m[3] : 'full', $langVue)[0] ?? null;
     ensure_upload_fallback_schema();
     $table = $m[1] === 'sf' ? 'crm_stage_files' : 'crm_template_files';
     $dossier = $m[1] === 'sf' ? 'stage-files' : 'template-files';
     try {
-        $st = db()->prepare("SELECT name, file_path, mime, data FROM $table WHERE id = ? LIMIT 1");
+        $st = db()->prepare('SELECT name, file_path, mime, data' . ($m[1] === 'tf' ? ', template_id' . (template_files_lang_col() ? ', lang' : '') : '') . " FROM $table WHERE id = ? LIMIT 1");
         $st->execute([$id]);
         $r = $st->fetch();
     } catch (Throwable $e) { return null; }
@@ -7986,7 +8048,12 @@ function piece_par_cle(string $cle): ?array
     $name = trim((string) ($r['name'] ?? '')) ?: 'annexe';
     $ext = pathinfo((string) (($r['file_path'] ?? '') ?: $name), PATHINFO_EXTENSION);
     if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-    return ['filename' => $name, 'mime' => (string) ($r['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    $piece = ['filename' => $name, 'mime' => (string) ($r['mime'] ?: 'application/octet-stream'), 'data' => $data];
+    if ($m[1] === 'tf') {
+        $lf = stage_file_lang_clean($r['lang'] ?? '');
+        $piece = annexe_marquer($piece, annexe_libelle((int) ($r['template_id'] ?? 0), $name, $lf !== '' ? $lf : $langVue));
+    }
+    return $piece;
 }
 
 /** Un document précis (par id), prêt à joindre à un e-mail — + annexes de son modèle. */
@@ -11713,8 +11780,9 @@ function template_annex_files(int $templateId, string $prefix = '', ?string $lan
         $name = trim((string) ($f['name'] ?? '')) ?: 'annexe';
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
-        $out[] = ['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id'],
-                  'lang' => stage_file_lang_clean($f['lang'] ?? ''), 'repli' => (string) ($f['repli'] ?? '')];
+        $lf = stage_file_lang_clean($f['lang'] ?? '');
+        $out[] = annexe_marquer(['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id'],
+                  'lang' => $lf, 'repli' => (string) ($f['repli'] ?? '')], annexe_libelle($templateId, $name, $lf !== '' ? $lf : ($lang ?? 'fr')));
     }
     return $out;
 }

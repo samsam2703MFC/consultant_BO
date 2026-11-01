@@ -3112,6 +3112,28 @@
   pdfinfo) ou un assemblage impossible : le dossier part SANS ce fichier, dit dans l'en-tête
   `X-Pieces-Manquantes` et au journal. Les e-mails ne changent pas (le PDF de chaque
   document + les fichiers en pièces jointes à part).
+- **« Annexe n° N » sur chaque fichier joint** (client, 1er nov. 2026 : « mettre sur les PDF la
+  mention annexe n° xx ») : une étiquette (cadre blanc, filet et texte bordeaux) en haut à droite de
+  CHAQUE page des fichiers d'annexe — `annexe_libelle($tpl, $nom, $lang)` (`index.php`) : fichier d'une
+  annexe du DIP → « DIP · Annexe n° N » (NL « DIP · Bijlage nr. N ») ; fichier du contrat
+  (`dip-annexe-7`, nommé « Annexe N — … » par le registre légal) → « Contrat de franchise · Annexe n°
+  N » ; étude de marché d'un modèle (`etude_libelle`) : la pré-étude = « DIP · Annexe n° 4 », la
+  certifiée = « Contrat de franchise · Étude de marché certifiée ». `annexe_marquer` pose l'étiquette
+  (`docpdf_tampon`, `lib/docpdf.php`) et le préfixe du nom (« Annexe 4 — Pré-étude de marché —
+  Tubize.pdf ») ; appelé par `template_annex_files`, `etude_par_opp` et `piece_par_cle` (`tf:`,
+  `etude:`, `?lang=nl`) : e-mails, aperçus, Générer et le PDF du dossier portent la même mention (une
+  image jointe au dossier : l'étiquette au-dessus, `docpdf_page_image`). Méthode : **qpdf** (`--overlay`
+  d'une page d'étiquette écrite à la main, `docpdf_pdf_simple`, à la taille AFFICHÉE de chaque page —
+  le fichier reste du texte), sinon **pdftoppm** (pages en JPEG 150 ppp + étiquette, PDF écrit à la
+  main), sinon le fichier part tel quel (journal) ; résultat gardé dans le dossier temporaire
+  (`crm-tampon-<empreinte>.pdf`) ; `CRM_TAMPON=qpdf|raster|aucun` pour les essais. Le diagnostic PDF
+  dit la méthode du serveur.
+- **Annexe 4 = la pré-étude du Scouting** (client, 1er nov. 2026 : « ANNEXE 4 : état du marché local…
+  c'est la pré-étude (scouting PDF) ») : Générer, onglet « Annexe 4 » → la pré-étude de l'emplacement
+  RATTACHÉ (`opp_id`, la règle du serveur ; lue dans `oppCand`) en iframe (« 📄 Pré-étude de marché
+  (Scouting) — <lieu> », « Page de l'annexe », « ↗ Ouvrir dans un onglet ») ; sans pré-étude : en rouge
+  « Emplacements → Éditer → « 🔎 Estimer (Scouting) » → « Créer la pré-étude (PDF) » » + « Ouvrir
+  l'emplacement → ». Même chose pour toute annexe qui emporte une étude.
 - Diagnostic des données → `tools/diag-pdf.php` (moteurs du serveur, pdfunite, page de
   test) et `tools/diag-docpdf.php` : la lib du DÉPÔT + un DIP d'exemple
   (`tools/fixtures/docpdf-exemple.json`, données FICTIVES « Claire Test ») rendus

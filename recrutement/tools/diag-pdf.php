@@ -7,7 +7,7 @@
  * test avec ce que nos documents utilisent (@page, n° de page, pied fixe).
  * Aucune donnée : une page de test écrite ici.
  */
-$cmds = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', '/usr/local/bin/wkhtmltopdf', 'wkhtmltopdf', 'xvfb-run', 'pdfinfo', 'pdfunite', 'qpdf', 'gs'];
+$cmds = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', '/usr/local/bin/wkhtmltopdf', 'wkhtmltopdf', 'xvfb-run', 'pdfinfo', 'pdfunite', 'pdftoppm', 'qpdf', 'gs'];
 foreach ($cmds as $c) {
     $p = trim((string) @shell_exec('command -v ' . escapeshellarg($c) . ' 2>/dev/null'));
     if ($p === '' && $c[0] === '/' && is_executable($c)) $p = $c;
@@ -15,6 +15,8 @@ foreach ($cmds as $c) {
     $v = trim((string) @shell_exec('timeout 10 ' . escapeshellarg($p) . ' --version 2>&1 | head -1'));
     echo "  $c : $p · " . ($v ?: '?') . "\n";
 }
+$q = trim((string) @shell_exec('command -v qpdf 2>/dev/null')); $r = trim((string) @shell_exec('command -v pdftoppm 2>/dev/null'));
+echo '  Tampon « Annexe n° » sur les fichiers joints : ' . ($q !== '' ? 'qpdf (le fichier reste du texte)' : ($r !== '' ? 'pdftoppm (pages en images 150 ppp — installer qpdf pour garder le texte)' : 'IMPOSSIBLE (ni qpdf ni pdftoppm)')) . "\n";
 echo '  shell_exec : ' . (function_exists('shell_exec') ? 'oui' : 'non') . ' · disable_functions (CLI) : ' . (ini_get('disable_functions') ?: '—') . "\n";
 
 $html = '<!doctype html><html><head><meta charset="utf-8"><style>'
