@@ -32,6 +32,7 @@ import { applyLayout, appliquerSi, corpsModele, expandDocCharts, mergeDoc, nomMo
 import { CONDS_CHAINE, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, type DossierChaine } from './chaine'
 import { aSigne, clamp, type Candidate, type Stage } from './data'
 import { MARQUE_PRESENTATION, presentationHtml } from './presentation'
+import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
 
 const MUT = '#86868B'
 const SEC = '#5A5A5F'
@@ -105,6 +106,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
   const [termes, setTermes] = useState<DocTermes | null>(null)
   const [generes, setGeneres] = useState<DocItem[] | null>(null)
   const [apercu, setApercu] = useState<DocTemplate | null>(null)
+  const [annexeVars, setAnnexeVars] = useState<string | null>(null)
   const [tout, setTout] = useState(false)
   useEffect(() => { void lireDocTermes().then(setTermes); void listDocuments().then(setGeneres) }, [])
   // Annexe 9 (TF Buddy) et 11 (budget) : lus d'avance, l'aperçu et le PDF les développent.
@@ -264,7 +266,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
               <div style={titreBloc}>Annexes du DIP <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{annexes.length}</span></div>
               <div className="crm-ml-tete" style={tete}>
                 <span style={{ width: 70, flex: '0 0 auto' }}>N°</span><span style={{ flex: '1 1 auto' }}>Annexe</span>
-                <span style={{ width: 170, flex: '0 0 auto' }}>Contenu</span><span style={{ width: 240, flex: '0 0 auto' }}>Alimentée par le registre</span>
+                <span style={{ width: 170, flex: '0 0 auto' }}>Contenu</span><span style={{ width: 128, flex: '0 0 auto' }}>Variables</span><span style={{ width: 240, flex: '0 0 auto' }}>Alimentée par le registre</span>
               </div>
               {annexes.map((a) => {
                 const pieces = a.annexes?.length ?? 0
@@ -277,6 +279,14 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
                     <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>Annexe {a.annexeNo}</span>
                     <span style={{ flex: '1 1 auto', minWidth: 0 }}>{a.name.replace(/^DIP · Annexe \d+ — /, '')}</span>
                     {contenu}
+                    <span style={{ width: 128, flex: '0 0 auto' }}>{(() => {
+                      const av = ANNEXE_VARS.find((x) => x.code === a.code)
+                      if (!av) return null
+                      const cles = av.champs.filter((c) => !c.cle.endsWith('.nl'))
+                      const ok = cles.filter((c) => (termes?.reseau?.[c.cle] ?? '').trim()).length
+                      return <button type="button" onClick={() => setAnnexeVars(av.code)} title="Les données de l’annexe (les mêmes pour chaque DIP), lues dans le certificat déposé"
+                        style={{ width: 120, border: 'none', borderRadius: 5, padding: '3px 6px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : { background: '#E3F1E6', color: VERT }) }}>⚙ {ok}/{cles.length} variables</button>
+                    })()}</span>
                     <span className="crm-ml-c" style={{ width: 240, flex: '0 0 auto', fontSize: 11.5, color: regs.length ? '#1D1D1F' : '#C7C7CC' }}>
                       {regs.length ? regs.map((x) => `${x.nom}${x.jointAuDip ? ' 📎' : ' (fichier à déposer)'}`).join(' · ') : '—'}
                     </span>
@@ -338,6 +348,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
         : <Donnees chaine={chaine} templates={templates} variables={variables} reseau={reseau} cand={cand} vals={valsDossier} vise={vise} setVise={setVise} />}
 
       {apercu && <Apercu modele={apercu} variables={varsApercu} reseau={reseau} layout={layout} onClose={() => setApercu(null)} onImprimer={(lg) => printAsPdf(nomModele(apercu, lg), applyLayout(layout, rendreModele(apercu, varsApercu, reseau, false, lg), lg))} />}
+      {annexeVars && <VariablesAnnexe code={annexeVars} onClose={() => setAnnexeVars(null)} onSaved={() => { void lireDocTermes().then(setTermes) }} />}
     </div>
   )
 }

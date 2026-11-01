@@ -11,6 +11,7 @@ import { lireTraductions } from './langue'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
+import VariablesAnnexe, { ANNEXE_VARS, CLES_ANNEXE } from './VariablesAnnexe'
 
 /**
  * Générer un modèle ET ses annexes en un seul geste (le DIP et ses huit
@@ -226,6 +227,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [onglet, setOnglet] = useState(0)
   /** Dans l'aperçu d'une annexe qui porte des fichiers : la page de l'annexe (-1) ou un fichier. */
   const [vuePiece, setVuePiece] = useState(0)
+  /** Fenêtre « Variables de l'annexe » ouverte (code du modèle de l'annexe). */
+  const [annexeVars, setAnnexeVars] = useState<string | null>(null)
+  /** Les conditions générales (les mêmes pour chaque DIP) : repliées. */
+  const [pliCond, setPliCond] = useState(true)
   useEffect(() => { setVuePiece(0) }, [onglet, langDoc])
   const [busy, setBusy] = useState(false)
   const [pdfAvance, setPdfAvance] = useState<string | null>(null)
@@ -371,6 +376,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }
       return { val: '', src: '' }
     }
+    // Données d'une annexe (la marque : annexe 2) — les mêmes pour chaque DIP, jamais saisies ici.
+    if (CLES_ANNEXE.has(k)) {
+      if (langDoc === 'nl' && duReseau[k + '.nl']) return { val: duReseau[k + '.nl'], src: 'annexe' }
+      return { val: duReseau[k] ?? '', src: duReseau[k] ? 'annexe' : '' }
+    }
     if (CLES_CONDITIONS.has(k)) {
       if (!estDip && retenues[k] && !CLES_COCKPIT[k]) return { val: retenues[k], src: 'ce candidat' }
       if (duCockpit[k]) return { val: duCockpit[k], src: 'Cockpit' }
@@ -489,7 +499,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
   const manque = vars.filter((v) => requise(v) && !(values[v.key] ?? '').trim())
   const manqueCond = manque.filter((v) => CLES_CONDITIONS.has(v.key))
-  const manqueSaisie = manque.filter((v) => !CLES_CONDITIONS.has(v.key) && v.key !== 'ca_maturite')
+  const manqueSaisie = manque.filter((v) => !CLES_CONDITIONS.has(v.key) && !CLES_ANNEXE.has(v.key) && v.key !== 'ca_maturite')
+  /** Les annexes dont des variables manquent (annexe 2 : la marque). */
+  const manqueAnnexe = ANNEXE_VARS.filter((a) => manque.some((v) => CLES_ANNEXE.get(v.key)?.code === a.code))
   const manqueEmpl = manque.some((v) => v.key === 'ca_maturite')
   /** Ouvrir les Conditions du contrat sur cette clé, à la portée d'où vient sa valeur. */
   const versConditions = (k: string) => onConditions?.(k, source(k) === 'lieu' && oppId ? `opp:${oppId}` : 'reseau')
@@ -557,6 +569,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (tfb?.ok && tfb.competences.length) return { txt: `🔗 TF Buddy · ${tfb.competences.length}`, ton: 'ok', titre: `Compétences (${tfb.competences.length}) et évaluations (${tfb.formations.length}) lues dans Franchise Buddy${tfb.at ? ` le ${new Date(tfb.at.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}${tfb.perime ? ` — dernière lecture : ${tfb.erreur}` : ''}` }
       return { txt: '⚠ liste du modèle', ton: 'neutre', titre: `TF Buddy n’a pas répondu (${tfb?.erreur || 'lecture impossible'}) : l’annexe garde la liste de compétences du modèle.` }
     }
+    const av = ANNEXE_VARS.find((a) => a.code === d.code)
+    if (av && n > 0 && manqueAnnexe.some((a) => a.code === av.code)) return { txt: '⚠ variables', ton: 'ko', titre: `Variables de l’annexe ${av.no} à compléter (lues dans le certificat) : onglet « Annexe ${av.no} » → « Variables de l’annexe »` }
     if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Aucun fichier${(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} : Registre légal → le document → « Annexe du DIP », ou Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
     if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}${pl.some((p) => p.repli) ? ' · FR' : ''}`, ton: pl.some((p) => p.repli) ? 'neutre' : 'ok', titre: pl.map((a) => `${a.name}${a.lang ? ` (${a.lang.toUpperCase()})` : ''}${a.repli ? ' — version française, pas de version en ' + langDoc.toUpperCase() : ''}`).join(' · ') }
     return { txt: '✓ texte', ton: 'ok' }
@@ -661,7 +675,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '2px 0 8px' }}>Variables</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Aucune variable.</div>}
-              {vars.map((v) => {
+              {(() => {
+                const champ = (v: VarDossier) => {
                 const k = v.key
                 if (PERSONNE_2.includes(k) && !deux) return null
                 const a = auto(v.source)
@@ -747,7 +762,26 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                     )}
                   </div>
                 )
-              })}
+                }
+                const conds = vars.filter((v) => CLES_CONDITIONS.has(v.key))
+                const nVide = conds.filter((v) => requise(v) && !(values[v.key] ?? '').trim()).length
+                return (
+                  <>
+                    {vars.filter((v) => !CLES_CONDITIONS.has(v.key) && !CLES_ANNEXE.has(v.key)).map(champ)}
+                    {conds.length > 0 && (
+                      <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, marginTop: 4 }}>
+                        <button type="button" onClick={() => setPliCond((x) => !x)} title="Les mêmes pour chaque DIP : elles se règlent dans Légal → Contrats → Conditions du contrat (par lieu si besoin), rien à saisir ici"
+                          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'none', padding: '9px 10px', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', color: '#1D1D1F', textAlign: 'left' }}>
+                          <span style={{ width: 12, flex: '0 0 auto', color: '#86868B' }}>{pliCond ? '▸' : '▾'}</span>
+                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>Conditions générales du réseau</span>
+                          <span style={{ width: 84, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...(nVide ? { background: '#FDF0EF', color: '#B42318' } : { background: '#F2F2F7', color: '#5A5A5F' }) }}>{nVide ? `${nVide} à fixer` : `${conds.length} ✓`}</span>
+                        </button>
+                        {!pliCond && <div style={{ padding: '2px 10px 10px', display: 'flex', flexDirection: 'column', gap: 9 }}>{conds.map(champ)}</div>}
+                      </div>
+                    )}
+                  </>
+                )
+              })()}
             </div>
 
             {annexes.length > 0 && (
@@ -806,8 +840,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 6, padding: '4px 9px', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1D1D1F' : '#F2F2F7', color: actif ? '#fff' : '#1D1D1F', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
               return (
                 <>
-                  {pl.length > 0 && (
+                  {(pl.length > 0 || ANNEXE_VARS.some((a) => a.code === d?.code)) && (
                     <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8, flex: '0 0 auto' }}>
+                      {(() => {
+                        const av = ANNEXE_VARS.find((a) => a.code === d?.code)
+                        if (!av) return null
+                        const cles = av.champs.filter((c) => !c.cle.endsWith('.nl'))
+                        const ok = cles.filter((c) => (duReseau[c.cle] ?? '').trim()).length
+                        return <button type="button" onClick={() => setAnnexeVars(av.code)} title="Les données de l’annexe (les mêmes pour chaque DIP), lues dans le certificat"
+                          style={{ ...puce(false), fontWeight: 600, ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : {}) }}>⚙ Variables de l’annexe {ok}/{cles.length}</button>
+                      })()}
                       {pl.map((p, k) => (
                         <button key={p.id} onClick={() => setVuePiece(k)} style={puce(vuePiece === k || (vuePiece >= pl.length && k === pl.length - 1))} title={p.name}>
                           📄 {p.name}{p.lang ? ` · ${p.lang.toUpperCase()}` : ''}
@@ -860,6 +902,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                   : (v.label || v.key)}</span>
               ))}</div>
             )}
+            {manqueAnnexe.length > 0 && (
+              <div style={{ color: ACCENT }}>À compléter dans l’annexe : {manqueAnnexe.map((a, i) => (
+                <span key={a.code}>{i > 0 && ' · '}<button type="button" onClick={() => setAnnexeVars(a.code)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Annexe {a.no} — variables ({a.titre.toLowerCase()})</button></span>
+              ))}</div>
+            )}
             {aFaire.length > 0 && <div style={{ color: AMBRE }}>⚠ {aFaire.map((a) => `Annexe ${a.annexeNo} : ${etat(a).txt.replace('⚠ ', '')}`).join(' · ')}</div>}
           </div>
         )}
@@ -871,6 +918,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           <button onClick={onClose} style={btn}>Annuler</button>
         </div>
       </div>
+      {annexeVars && <VariablesAnnexe code={annexeVars} zIndex={zIndex + 10} onClose={() => setAnnexeVars(null)} onSaved={() => { void lireDocTermes().then(setTermes) }} />}
       {zoneOuverte && oppCand && (
         <ZoneDip opp={oppCand} zones={zones ?? []} zIndex={zIndex + 10} onClose={() => setZoneOuverte(false)}
           onSaved={(cps, exclusif) => {

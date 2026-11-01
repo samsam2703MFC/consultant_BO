@@ -2110,6 +2110,18 @@ export async function ecrireChaine(chaine: MaillonChaine[]): Promise<{ ok: true;
   } catch { return { ok: false, error: 'reseau' } }
 }
 /** portee = 'reseau' ou 'opp:<id>' ; une valeur vide revient au réseau (ou au défaut du modèle). */
+/** Ce qu'on lit dans les fichiers d'une annexe à pièce (annexe 2 : certificats de marque). */
+export type LectureAnnexe = {
+  ok: boolean; cles: string[]; champs: Record<string, string>; outil: boolean
+  fichiers: { nom: string; key: string; lang: string; lisible: boolean; champs: Record<string, string>; extrait: string }[]
+}
+export async function lireAnnexe(code: string): Promise<LectureAnnexe | null> {
+  try {
+    const r = await apiFetch(`/legal/annexe-lire/${encodeURIComponent(code)}`)
+    if (!r.ok) return null
+    return await r.json() as LectureAnnexe
+  } catch { return null }
+}
 export async function ecrireDocTermes(portee: string, valeurs: Record<string, string>): Promise<DocTermes | null> {
   try {
     const r = await apiFetch('/doc-termes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ portee, valeurs }) })

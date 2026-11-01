@@ -575,9 +575,111 @@ function legal_piece_deposer(?string $user): array
     return ['ok' => true, 'id' => $docId, 'nom' => "$libNom.$vrai"];
 }
 
+/**
+ * Variables d'une annexe à pièce (client, 1er nov. 2026 : « les variables de la marque ne sont
+ * pas des variables de contrat : les mettre dans l'annexe, avec lecture du PDF qui reconnaît
+ * les champs »). Annexe 2 « Certificats d'enregistrement de la marque » : office, titulaire,
+ * date, numéro, classes — les MÊMES pour chaque DIP, rangées comme valeurs du réseau
+ * (`crm_doc_termes`, portée « reseau » ; `<clé>.nl` pour l'office en néerlandais), jamais
+ * demandées dans Générer. Ici : le texte du certificat (pdftotext) et ce qu'on y reconnaît.
+ */
+const LEGAL_VARS_ANNEXE = ['dip-annexe-2' => ['marque_office', 'marque_titulaire', 'marque_date', 'marque_numero', 'marque_classes']];
+
+/** Le texte d'un PDF (pdftotext de poppler, présent en production). '' si illisible. */
+function legal_pdf_texte(string $pdf): string
+{
+    if (!str_starts_with($pdf, '%PDF-')) return '';
+    $bin = trim((string) @shell_exec('command -v pdftotext 2>/dev/null'));
+    if ($bin === '') return '';
+    $f = tempnam(sys_get_temp_dir(), 'lgtxt') . '.pdf';
+    file_put_contents($f, $pdf);
+    $t = (string) @shell_exec('timeout 30 ' . escapeshellarg($bin) . ' -layout -enc UTF-8 ' . escapeshellarg($f) . ' - 2>/dev/null');
+    @unlink($f);
+    return trim($t);
+}
+
+/** Une date lue (« 12/03/2023 », « 2023-03-12 », « 12 mars 2023 », « 12 March 2023 », « 12 maart 2023 ») → jj/mm/aaaa. */
+function legal_date_lue(string $s): string
+{
+    $s = trim($s);
+    if (preg_match('#\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b#', $s, $m)) return sprintf('%02d/%02d/%04d', $m[1], $m[2], $m[3]);
+    if (preg_match('#\b(\d{4})-(\d{2})-(\d{2})\b#', $s, $m)) return "$m[3]/$m[2]/$m[1]";
+    $mois = ['janv' => 1, 'jan' => 1, 'fév' => 2, 'fev' => 2, 'feb' => 2, 'mars' => 3, 'mar' => 3, 'maa' => 3, 'avr' => 4, 'apr' => 4, 'mai' => 5, 'may' => 5, 'mei' => 5,
+        'juin' => 6, 'jun' => 6, 'juil' => 7, 'jul' => 7, 'aoû' => 8, 'aou' => 8, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'okt' => 10, 'nov' => 11, 'déc' => 12, 'dec' => 12];
+    if (preg_match('#\b(\d{1,2})(?:er)?\s+([[:alpha:]éûè]{3,9})\.?\s+(\d{4})\b#u', $s, $m)) {
+        $k = mb_strtolower($m[2]);
+        foreach ($mois as $p => $n) if (str_starts_with($k, $p)) return sprintf('%02d/%02d/%04d', $m[1], $n, $m[3]);
+    }
+    return '';
+}
+
+/**
+ * Les champs d'un certificat d'enregistrement de marque (EUIPO, OBPI/BOIP). Les certificats
+ * portent les codes INID de l'OMPI — (111) n° d'enregistrement, (210) n° de dépôt, (151) date
+ * d'enregistrement, (220) date de dépôt, (732) titulaire, (511) classes —, sinon les libellés
+ * (FR, NL, EN). Rien n'est sûr : l'écran montre ce qui est lu, à vérifier avant d'enregistrer.
+ */
+function legal_lire_marque(string $t): array
+{
+    $champs = [];
+    $tx = str_replace(["\r", "\f"], ["\n", "\n"], $t);
+    $apres = static function (array $motifs) use ($tx): string {
+        foreach ($motifs as $re) if (preg_match($re, $tx, $m)) return trim(preg_replace('/\s+/', ' ', $m[1]));
+        return '';
+    };
+    $num = $apres(['#\(\s*111\s*\)\s*[:\-]?\s*(?:[^\n\d]{0,40})?([0-9][0-9 .]{4,14}[0-9])#u', '#\(\s*210\s*\)\s*[:\-]?\s*(?:[^\n\d]{0,40})?([0-9][0-9 .]{4,14}[0-9])#u',
+        '#(?:num[ée]ro\s+(?:d[\'’]enregistrement|de\s+(?:la\s+)?marque|de\s+d[ée]p[ôo]t)|registration\s+(?:no\.?|number)|trade\s*mark\s+(?:no\.?|number)|inschrijvingsnummer|depotnummer)\s*[:.]?\s*([0-9][0-9 .]{4,14}[0-9])#iu']);
+    if ($num !== '') $champs['marque_numero'] = preg_replace('/[ .]/', '', $num);
+    $date = '';
+    foreach (['#\(\s*151\s*\)[^\n]{0,60}#u', '#(?:date\s+d[\'’]enregistrement|registration\s+date|date\s+of\s+registration|inschrijvingsdatum|datum\s+van\s+inschrijving)[^\n]{0,60}#iu', '#\(\s*220\s*\)[^\n]{0,60}#u', '#(?:date\s+de\s+d[ée]p[ôo]t|filing\s+date|depotdatum)[^\n]{0,60}#iu'] as $re) {
+        if (preg_match($re, $tx, $m) && ($date = legal_date_lue($m[0])) !== '') break;
+    }
+    if ($date !== '') $champs['marque_date'] = $date;
+    $tit = $apres(['#\(\s*732\s*\)\s*[:\-]?\s*(?:[^\n]{0,30}(?:titulaire|proprietor|owner|houder)[^\n]*\n\s*)?([^\n]{3,120})#iu',
+        '#(?:titulaire|proprietor|owner|houder)\s*[:\n]\s*([^\n]{3,120})#iu']);
+    if ($tit !== '') $champs['marque_titulaire'] = trim(preg_replace('#\s{2,}.*$#', '', $tit), " ,;");
+    $cl = [];
+    if (preg_match_all('#(?:\(\s*511\s*\)|classes?|klassen?|nice)\s*[:\-]?\s*([0-9]{1,2}(?:\s*(?:,|;|et|and|en|-|/)\s*[0-9]{1,2})*)#iu', $tx, $mm)) {
+        foreach ($mm[1] as $g) foreach (preg_split('#\D+#', $g) as $n) { $n = (int) $n; if ($n >= 1 && $n <= 45) $cl[$n] = true; }
+    }
+    if (preg_match_all('#^\s*(?:Classe|Class|Klasse)\s+([0-9]{1,2})\b#imu', $tx, $mm)) foreach ($mm[1] as $n) { $n = (int) $n; if ($n >= 1 && $n <= 45) $cl[$n] = true; }
+    if ($cl) { ksort($cl); $champs['marque_classes'] = implode(', ', array_keys($cl)); }
+    if (preg_match('#EUIPO|OHMI|European\s+Union\s+Intellectual|Union\s+europ[ée]enne\s+pour\s+la\s+propri[ée]t[ée]|Bureau\s+voor\s+Intellectuele\s+Eigendom\s+van\s+de\s+Europese#iu', $tx)) {
+        $champs['marque_office'] = 'l’Office de l’Union européenne pour la propriété intellectuelle (EUIPO)';
+        $champs['marque_office.nl'] = 'het Bureau voor Intellectuele Eigendom van de Europese Unie (EUIPO)';
+    } elseif (preg_match('#BOIP|OBPI|BBIE|Benelux#iu', $tx)) {
+        $champs['marque_office'] = 'l’Office Benelux de la Propriété intellectuelle (OBPI)';
+        $champs['marque_office.nl'] = 'het Benelux-Bureau voor de Intellectuele Eigendom (BBIE)';
+    }
+    return $champs;
+}
+
+/** Les fichiers d'une annexe (son modèle par code) lus : texte et champs reconnus, fichier par fichier. */
+function legal_annexe_lire(string $code): array
+{
+    if (!isset(LEGAL_VARS_ANNEXE[$code])) return ['code' => 404, 'error' => 'annexe'];
+    $st = db()->prepare('SELECT id FROM crm_doc_templates WHERE code = ? ORDER BY active DESC, id LIMIT 1');
+    $st->execute([$code]);
+    $tpl = (int) ($st->fetchColumn() ?: 0);
+    if ($tpl <= 0) return ['code' => 404, 'error' => 'modele'];
+    $outil = trim((string) @shell_exec('command -v pdftotext 2>/dev/null')) !== '';
+    $fichiers = [];
+    $champs = [];
+    foreach (template_annex_files($tpl) as $p) {
+        $data = (string) ($p['data'] ?? '');
+        $txt = legal_pdf_texte($data);
+        $lu = $txt !== '' ? legal_lire_marque($txt) : [];
+        foreach ($lu as $k => $v) $champs[$k] ??= $v;   // le premier fichier qui le dit
+        $fichiers[] = ['nom' => (string) $p['filename'], 'key' => (string) $p['key'], 'lang' => (string) ($p['lang'] ?? ''),
+            'lisible' => $txt !== '', 'champs' => $lu, 'extrait' => mb_substr($txt, 0, 1800)];
+    }
+    return ['ok' => true, 'code' => $code, 'cles' => LEGAL_VARS_ANNEXE[$code], 'champs' => $champs, 'fichiers' => $fichiers, 'outil' => $outil];
+}
+
 function legal_route(string $method, string $path): ?array
 {
-    $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
+    $code = static function (array $r): array { if (isset($r['code']) && is_int($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
+    if ($method === 'GET' && preg_match('#^/legal/annexe-lire/([a-z0-9-]+)$#', $path, $m)) return $code(legal_annexe_lire($m[1]));
     if ($method === 'GET' && $path === '/legal/suivi') return legal_suivi();
     if ($method === 'POST' && $path === '/legal/piece') { $u = crm_current_user(); return $code(legal_piece_deposer($u['name'] ?? null)); }
     if ($path === '/legal/docs') {

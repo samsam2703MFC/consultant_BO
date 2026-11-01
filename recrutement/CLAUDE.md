@@ -2646,14 +2646,33 @@
   « me sortir tous les champs à compléter ») — la marque (`marque_office`,
   `marque_titulaire`, `marque_date`, `marque_numero`, `marque_classes` : définition du DIP,
   définition « Marque » et art. II.1 du contrat ; l'ancien texte disait « numéro
-  020230282ATELIERBY dans les classes Marque figurative », à vérifier sur le certificat),
-  `nom_domaine`, `formation_cessionnaire` (art. 26.3.1 C), `stock_depart` (DIP chapitre
-  III) : groupe « La marque », « Formation » et « Montants » des Conditions du contrat (vides
-  = « À fixer », la génération attend) ; l'indexation (art. 26.5 : `indexation_debut`,
-  `indexation_indice`) se saisit à la génération (« [-] » dans le projet joint au DIP) ;
-  « [dénomination sociale du Franchisé] » lit `franchise_denomination`. Restent des blancs
-  VOULUS : le bail type de l'annexe 10 ([montant], [IBAN]…, à remplir avec le bailleur),
-  les « Fait à ……… » des signatures, l'acte d'adhésion (annexe 2 du pacte).
+  020230282ATELIERBY dans les classes Marque figurative »), `nom_domaine` (groupe
+  « Contrat »), `formation_cessionnaire` (« Formation », art. 26.3.1 C), `stock_depart`
+  (« Montants », DIP chapitre III) des Conditions du contrat (vides = « À fixer ») ;
+  l'indexation (art. 26.5 : `indexation_debut`, `indexation_indice`, « [-] » dans le projet
+  joint au DIP) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
+  Restent des blancs VOULUS : le bail type de l'annexe 10 ([montant], [IBAN]…, à remplir avec
+  le bailleur), les « Fait à ……… » des signatures, l'acte d'adhésion (annexe 2 du pacte).
+- **Variables d'ANNEXE : la marque** (client, 1er nov. 2026 : « les variables de la marque
+  ne sont pas des variables de contrat : les mettre dans l'annexe, dans une fenêtre variables
+  de l'annexe, avec lecture du PDF qui reconnaît les champs » ; « les variables du DIP sont
+  seulement celles de ce DIP, pas des données générales identiques à chaque DIP ») :
+  `VariablesAnnexe.tsx` (`ANNEXE_VARS`, `CLES_ANNEXE` : annexe 2 → les cinq `marque_*` + l'office
+  en NL `marque_office.nl`), z-index au-dessus de Générer, Échap = elle seule — les certificats
+  déposés pour l'annexe (lisible / « scan · illisible » / N champs reconnus, « Texte » = ce que
+  pdftotext en tire, 👁 Voir), puis chaque variable : valeur · ce qui est LU (« ↙ » pour
+  reprendre, « Reprendre tout ce qui est lu »). Lecture : `GET /legal/annexe-lire/<code>`
+  (`legal_annexe_lire`, `legal_lire_marque`, `lib/legal.php`) — codes INID de l'OMPI des
+  certificats EUIPO / OBPI ((111) n°, (151) date d'enregistrement, (220) dépôt, (732)
+  titulaire, (511) classes), sinon les libellés FR / NL / EN ; office reconnu (EUIPO, OBPI) avec
+  son nom FR et NL ; date en jj/mm/aaaa, classes « 30, 35, 43 » (neutres en NL). Rangées comme
+  valeurs du réseau (`crm_doc_termes` « reseau ») mais HORS des Conditions du contrat. Dans
+  Générer : jamais un champ ; manquantes = « À compléter dans l'annexe : Annexe 2 — variables
+  … » et « ⚠ variables » dans la colonne de l'annexe ; bouton « ⚙ Variables de l'annexe n/5 »
+  dans l'onglet de l'annexe ; aussi Registre légal → DIP et contrat (colonne FIXE « Variables »
+  de 128 px des annexes du DIP). **Les conditions générales du réseau** sont REPLIÉES dans
+  Générer (« Conditions générales du réseau · N à fixer / N ✓ ») : le formulaire ne montre que
+  ce qui est propre au dossier ; les conditions manquantes restent nommées en bas.
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (21) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
