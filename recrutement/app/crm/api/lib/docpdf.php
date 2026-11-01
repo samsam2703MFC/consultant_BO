@@ -143,7 +143,7 @@ function docpdf_paraphe(string $html): array
 }
 
 /** La page de pied donnée à wkhtmltopdf : le paraphe (s'il y en a un) et « n / N ». */
-function docpdf_pied_html(string $paraphe): string
+function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0): string
 {
     return '<!doctype html><html><head><meta charset="utf-8"><style>'
         . 'html,body{margin:0;padding:0}body{padding:0 22mm 0 23.6mm;font:8pt/1.3 "DejaVu Sans",Arial,Helvetica,sans-serif;color:#555}'
@@ -154,7 +154,7 @@ function docpdf_pied_html(string $paraphe): string
         . '.doc-paraphe td{height:7.8mm}'
         . '</style><script>function n(){var v={},q=document.location.search.substring(1).split("&");'
         . 'for(var i in q){var z=q[i].split("=",2);v[z[0]]=decodeURIComponent(z[1]||"")}'
-        . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page||"")+" / "+(v.topage||"")}</script></head>'
+        . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page?(parseInt(v.page,10)+' . $decalage . '):"")+" / "+(' . ($total > 0 ? $total : '(v.topage||"")') . ')}</script></head>'
         . '<body onload="n()"><div class="l"><div class="c">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
 }
 
@@ -230,7 +230,9 @@ function docpdf_chromium(string $bin, string $fichier, string $sortie, string &$
  * ne rend. $html : un HTML ou une liste (le dossier : DIP puis annexes, chacun repart à
  * une nouvelle page).
  */
-function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteur = null): ?string
+/** $num : ['decalage' => n, 'total' => N] — « n / N » d'un morceau dans un dossier plus grand
+ *  (wkhtmltopdf ; les fichiers des annexes s'intercalent entre les morceaux). */
+function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteur = null, array $num = []): ?string
 {
     $err = null;
     $m = docpdf_moteur();
@@ -261,7 +263,9 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             // Un seul pied pour tout le fichier (celui du premier document : le DIP et ses
             // annexes ont les mêmes parties) ; « n / N » compte tout le fichier.
             $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
-            file_put_contents($pied, $pieds[0]);
+            file_put_contents($pied, ($num && $pieds[0] !== '')
+                ? docpdf_pied_html(docpdf_paraphe($docs[0])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0))
+                : $pieds[0]);
             $tmp[] = $pied;
             $bas = str_contains($pieds[0], 'doc-paraphe') ? 32 : 14;
             // Options globales, puis chaque page avec SES options (un pied par objet : wkhtmltopdf
@@ -297,6 +301,169 @@ function docpdf_fusionner(array $docs): string
     $classe = preg_match('#<body([^>]*)>#i', $docs[0], $m) ? $m[1] : '';
     return '<!doctype html><html lang="fr">' . $tete . '<body' . $classe . '>'
         . implode('<div style="break-before:page;page-break-before:always"></div>', $corps) . '</body></html>';
+}
+
+/**
+ * Outil qui met plusieurs PDF bout à bout (les fichiers joints aux annexes du DIP : certificats
+ * de marque, bilans, étude de marché). pdfunite (poppler, déjà là pour pdfinfo), sinon qpdf,
+ * sinon Ghostscript. CRM_PDFUNITE pour un autre chemin (essais locaux).
+ */
+function docpdf_outil_fusion(): ?array
+{
+    $env = getenv('CRM_PDFUNITE');
+    if ($env && is_executable($env)) return ['pdfunite', $env];
+    foreach (['pdfunite', 'qpdf', 'gs'] as $c) {
+        $p = trim((string) @shell_exec('command -v ' . escapeshellarg($c) . ' 2>/dev/null'));
+        if ($p !== '') return [$c, $p];
+    }
+    return null;
+}
+
+/** Plusieurs PDF (contenus) en un seul, dans l'ordre. */
+function docpdf_unir(array $pdfs, ?string &$err = null): ?string
+{
+    $pdfs = array_values(array_filter($pdfs, fn ($p) => is_string($p) && $p !== ''));
+    if (count($pdfs) === 1) return $pdfs[0];
+    $o = docpdf_outil_fusion();
+    if (!$o) { $err = 'Aucun outil pour assembler des PDF sur le serveur (pdfunite, qpdf ou gs).'; return null; }
+    $tmp = [];
+    $sortie = tempnam(sys_get_temp_dir(), 'docpdfu') . '.pdf';
+    try {
+        foreach ($pdfs as $p) { $f = tempnam(sys_get_temp_dir(), 'docpdfu') . '.pdf'; file_put_contents($f, $p); $tmp[] = $f; }
+        $args = implode(' ', array_map('escapeshellarg', $tmp));
+        $cmd = match ($o[0]) {
+            'qpdf' => escapeshellarg($o[1]) . ' --empty --pages ' . $args . ' -- ' . escapeshellarg($sortie),
+            'gs' => escapeshellarg($o[1]) . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -sOutputFile=' . escapeshellarg($sortie) . ' ' . $args,
+            default => escapeshellarg($o[1]) . ' ' . $args . ' ' . escapeshellarg($sortie),
+        };
+        $msg = (string) @shell_exec('timeout ' . DOCPDF_DELAI . ' ' . $cmd . ' 2>&1');
+        $pdf = is_file($sortie) ? (string) file_get_contents($sortie) : '';
+        if ($pdf === '' || !str_starts_with($pdf, '%PDF-')) { $err = 'Assemblage des PDF impossible (' . $o[0] . ')' . (trim($msg) !== '' ? ' : ' . mb_substr(preg_replace('/\s+/', ' ', trim($msg)), 0, 200) : '.'); return null; }
+        return $pdf;
+    } finally {
+        foreach ($tmp as $f) @unlink($f);
+        @unlink($sortie);
+    }
+}
+
+/** Un fichier joint se lit-il comme PDF ? (pdfinfo s'il existe ; sinon on le croit sur parole.) */
+function docpdf_pdf_lisible(string $pdf): bool
+{
+    if (!str_starts_with($pdf, '%PDF-')) return false;
+    $bin = trim((string) @shell_exec('command -v pdfinfo 2>/dev/null'));
+    if ($bin === '') return true;
+    $f = tempnam(sys_get_temp_dir(), 'docpdfl') . '.pdf';
+    file_put_contents($f, $pdf);
+    $o = (string) @shell_exec('timeout 20 ' . escapeshellarg($bin) . ' ' . escapeshellarg($f) . ' 2>/dev/null');
+    @unlink($f);
+    return (bool) preg_match('/^Pages:\s+[1-9]/m', $o);
+}
+
+/** Nombre de pages d'un PDF (pdfinfo s'il existe : les PDF venus d'ailleurs compressent leurs objets). */
+function docpdf_nb_pages(string $pdf): int
+{
+    $bin = trim((string) @shell_exec('command -v pdfinfo 2>/dev/null'));
+    if ($bin !== '') {
+        $f = tempnam(sys_get_temp_dir(), 'docpdfp') . '.pdf';
+        file_put_contents($f, $pdf);
+        $o = (string) @shell_exec('timeout 20 ' . escapeshellarg($bin) . ' ' . escapeshellarg($f) . ' 2>/dev/null');
+        @unlink($f);
+        if (preg_match('/^Pages:\s+(\d+)/m', $o, $m)) return (int) $m[1];
+    }
+    if (preg_match_all('#/Type\s*/Page(?!s)#', $pdf) > 0) return preg_match_all('#/Type\s*/Page(?!s)#', $pdf);
+    return preg_match('#/Count\s+(\d+)#', $pdf, $m) ? (int) $m[1] : 1;
+}
+
+/** Une image jointe (JPEG, PNG, WebP) en page HTML : elle prend place dans le dossier. */
+function docpdf_page_image(string $data, string $mime, string $nom): string
+{
+    return '<!doctype html><html><head><meta charset="utf-8"><title>' . htmlspecialchars($nom) . '</title></head>'
+        . '<body style="margin:0;padding:0 18mm"><img alt="' . htmlspecialchars($nom) . '" src="data:' . $mime . ';base64,' . base64_encode($data)
+        . '" style="display:block;max-width:174mm;max-height:240mm;margin:0 auto"></body></html>';
+}
+
+/**
+ * LE dossier en un PDF : chaque document généré (DIP, annexes, contrat…) PUIS les fichiers
+ * joints à son modèle dans la langue du document (client, 1er nov. 2026 : « dans les annexes,
+ * vraiment montrer les annexes en PDF, de la langue du candidat ») — certificats de marque,
+ * état du marché, bilans, annexes du contrat — et l'étude de marché de l'emplacement pour un
+ * modèle qui la joint. Les documents se rendent par morceaux (entre deux fichiers joints) ;
+ * « n / N » compte tout le fichier. $docs = lignes de crm_documents (id, name, body,
+ * template_id, lang, prospect). $info reçoit les pièces jointes et celles qui manquent.
+ */
+function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?string
+{
+    $info = ['pieces' => [], 'manquees' => []];
+    $morceaux = [['html' => [], 'apres' => []]];
+    $etudeVue = false;
+    $fusion = docpdf_outil_fusion() !== null;
+    foreach ($docs as $d) {
+        $i = count($morceaux) - 1;
+        $morceaux[$i]['html'][] = (string) $d['body'];
+        $tpl = (int) ($d['template_id'] ?? 0);
+        if ($tpl <= 0 || !function_exists('template_annex_files')) continue;
+        $lang = trim((string) ($d['lang'] ?? '')) ?: 'fr';
+        $pieces = template_annex_files($tpl, '', $lang);
+        if (!$etudeVue && function_exists('template_joint_etude') && template_joint_etude($tpl)) {
+            $etudeVue = true;
+            $pieces = array_merge($pieces, etude_emplacement_piece((string) ($d['prospect'] ?? '')));
+        }
+        $pdfs = [];
+        foreach ($pieces as $p) {
+            $data = (string) ($p['data'] ?? '');
+            $nom = (string) ($p['filename'] ?? 'pièce');
+            if (str_starts_with($data, '%PDF-')) {
+                if (!$fusion || !docpdf_pdf_lisible($data)) { $info['manquees'][] = $nom . ($fusion ? ' (fichier illisible)' : ''); continue; }
+                $pdfs[] = $data;
+                $info['pieces'][] = $nom;
+            } elseif (preg_match('#^image/(jpeg|png|webp|gif)$#', (string) ($p['mime'] ?? ''))) {
+                $morceaux[$i]['html'][] = docpdf_page_image($data, (string) $p['mime'], $nom);
+                $info['pieces'][] = $nom;
+            } else {
+                $info['manquees'][] = $nom;
+            }
+        }
+        if ($pdfs) { $morceaux[$i]['apres'] = $pdfs; $morceaux[] = ['html' => [], 'apres' => []]; }
+    }
+    $morceaux = array_values(array_filter($morceaux, fn ($m) => $m['html'] || $m['apres']));
+    // Sans fichier PDF joint : un seul rendu, comme avant.
+    if (count($morceaux) === 1 && !$morceaux[0]['apres']) return docpdf_rendre($morceaux[0]['html'], $err);
+    // 1er passage : les pages de chaque morceau, pour numéroter tout le fichier.
+    $rendus = [];
+    $total = 0;
+    foreach ($morceaux as $k => $m) {
+        if ($m['html']) {
+            $pdf = docpdf_rendre($m['html'], $err);
+            if ($pdf === null) return null;
+            $rendus[$k] = ['pdf' => $pdf, 'pages' => docpdf_nb_pages($pdf)];
+            $total += $rendus[$k]['pages'];
+        }
+        foreach ($m['apres'] as $p) $total += docpdf_nb_pages($p);
+    }
+    // 2e passage avec « n / N » du dossier entier (wkhtmltopdf), puis l'assemblage.
+    $tout = [];
+    $deja = 0;
+    $wk = (docpdf_moteur()['type'] ?? '') === 'wk';
+    foreach ($morceaux as $k => $m) {
+        if ($m['html']) {
+            $pdf = $rendus[$k]['pdf'];
+            if ($wk && count($morceaux) > 1) {
+                $pdf = docpdf_rendre($m['html'], $err, $moteur, ['decalage' => $deja, 'total' => $total]);
+                if ($pdf === null) return null;
+            }
+            $tout[] = $pdf;
+            $deja += $rendus[$k]['pages'];
+        }
+        foreach ($m['apres'] as $p) { $tout[] = $p; $deja += docpdf_nb_pages($p); }
+    }
+    $pdf = docpdf_unir($tout, $err);
+    if ($pdf !== null) return $pdf;
+    // L'assemblage a échoué : le dossier part sans ses fichiers plutôt que pas du tout (dit).
+    error_log('docpdf: assemblage impossible — ' . $err);
+    $info['manquees'] = array_merge($info['manquees'], $info['pieces']);
+    $info['pieces'] = [];
+    $err = null;
+    return docpdf_rendre(array_merge(...array_map(fn ($m) => $m['html'], $morceaux)), $err);
 }
 
 /** Un PDF « propre » : en-tête, fin de fichier, au moins une page, pas chiffré. */

@@ -2638,9 +2638,15 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // marques, « (article X.28 du CDE). », « légitimement », « franchisés du Réseau »,
 // « Point de Vente » au lieu de « restaurant », perspective d'ouverture sans redite ; la NL
 // du DIP suit (15.4 cité, I.11, JDSO, Verkooppunt, merkendatabank).
-const DIP_LIB_VERSION = 20;
+// v21 (1er nov. 2026, client : « me sortir tous les champs à compléter ») : les trous
+// « [A COMPLETER] » du DIP et du contrat deviennent des variables — la marque (office,
+// titulaire, date, numéro, classes ; définition du DIP, définition « Marque » et art. II.1 du
+// contrat), le nom de domaine, la formation du cessionnaire, le stock de départ (Conditions
+// du contrat), l'indexation (art. 26.5 : première actualisation, mois de l'indice — à la
+// génération) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
+const DIP_LIB_VERSION = 21;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a']];
 const DIP_ANCIENS_NOMS_NL = [];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2687,14 +2693,14 @@ function dip_nl_poser(int $id, string $code, array $t): string
     return $faits ? implode(' + ', $faits) : 'à jour';
 }
 const DIP_ANCIENS = [
-    'dip' => ['3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
+    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
-    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715'],
+    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
@@ -15106,12 +15112,16 @@ try {
         $ids = isset($m[1]) ? [(int) $m[1]] : array_values(array_filter(array_map('intval', explode(',', (string) ($_GET['ids'] ?? ''))))) ;
         $ids = array_slice(array_values(array_unique($ids)), 0, 40);
         if (!$ids) out(['error' => 'ids'], 422);
-        if (count($ids) === 1) {
+        // ?pieces=1 : les fichiers joints aux modèles (certificats, bilans, étude…) suivent
+        // chaque document, dans sa langue — d'office pour un dossier de plusieurs documents.
+        $avecPieces = count($ids) > 1 || !empty($_GET['pieces']);
+        if (!$avecPieces) {
             $r = docpdf_document($ids[0]);
             if (!$r['ok']) out(['error' => 'pdf', 'message' => $r['err']], 422);
             [$pdf, $nom] = [(string) $r['pdf'], (string) $r['nom']];
         } else {
-            $st = db()->prepare('SELECT id, name, body, file_path FROM crm_documents WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $colLang = in_array('lang', array_column(db()->query('SHOW COLUMNS FROM crm_documents')->fetchAll(), 'Field'), true) ? ', lang' : '';
+            $st = db()->prepare("SELECT id, name, body, file_path, template_id, prospect$colLang FROM crm_documents WHERE id IN (" . implode(',', array_fill(0, count($ids), '?')) . ')');
             $st->execute($ids);
             $par = [];
             foreach ($st->fetchAll() as $d) $par[(int) $d['id']] = $d;
@@ -15120,16 +15130,22 @@ try {
                 $d = $par[$id] ?? null;
                 if (!$d || !empty($d['file_path']) || trim((string) $d['body']) === '') out(['error' => 'pdf', 'message' => "Document $id introuvable ou déposé (pas généré)."], 422);
                 if ($t = docpdf_trous((string) $d['body'])) out(['error' => 'pdf', 'message' => '« ' . $d['name'] . ' » : variables non remplies (' . implode(', ', array_slice($t, 0, 6)) . ').'], 422);
-                $corps[] = (string) $d['body'];
+                $corps[] = $d;
             }
             $err = null;
-            $pdf = docpdf_rendre($corps, $err);
+            $infoPieces = [];
+            $pdf = docpdf_dossier($corps, $err, $infoPieces);
             if ($pdf === null) out(['error' => 'pdf', 'message' => $err], 422);
             $v = docpdf_verifier($pdf);
             if (!$v['ok']) out(['error' => 'pdf', 'message' => $v['err']], 422);
             $nom = (string) ($par[$ids[0]]['name'] ?? 'dossier');
         }
         $nom = trim((string) ($_GET['nom'] ?? '')) ?: $nom;
+        if (!empty($infoPieces['manquees'])) {
+            error_log('docpdf: pièces non jointes au dossier — ' . implode(' · ', $infoPieces['manquees']));
+            header('X-Pieces-Manquantes: ' . rawurlencode(implode(' · ', $infoPieces['manquees'])));
+        }
+        if (!empty($infoPieces['pieces'])) header('X-Pieces: ' . count($infoPieces['pieces']));
         header('Content-Type: application/pdf');
         header('Content-Length: ' . strlen($pdf));
         header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode(docpdf_nom_fichier($nom)));

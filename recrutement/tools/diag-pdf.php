@@ -7,7 +7,7 @@
  * test avec ce que nos documents utilisent (@page, n° de page, pied fixe).
  * Aucune donnée : une page de test écrite ici.
  */
-$cmds = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', '/usr/local/bin/wkhtmltopdf', 'wkhtmltopdf', 'xvfb-run', 'pdfinfo', 'qpdf', 'gs'];
+$cmds = ['chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', '/usr/local/bin/wkhtmltopdf', 'wkhtmltopdf', 'xvfb-run', 'pdfinfo', 'pdfunite', 'qpdf', 'gs'];
 foreach ($cmds as $c) {
     $p = trim((string) @shell_exec('command -v ' . escapeshellarg($c) . ' 2>/dev/null'));
     if ($p === '' && $c[0] === '/' && is_executable($c)) $p = $c;

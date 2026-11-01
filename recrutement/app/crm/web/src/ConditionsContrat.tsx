@@ -16,12 +16,13 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 
 /** Les conditions, dans l'ordre du contrat. Les données du candidat et des parties n'y sont pas. */
 export const GROUPES: { titre: string; cles: string[] }[] = [
-  { titre: 'Montants', cles: ['droit_entree', 'acompte_droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire'] },
+  { titre: 'Montants', cles: ['droit_entree', 'acompte_droit_entree', 'droit_entree_cession', 'com_lancement', 'garantie_bancaire', 'stock_depart'] },
   { titre: 'Budget indicatif', cles: ['croissance_ca'] },
   { titre: 'Redevances', cles: ['redevance_marque', 'redevance_assistance', 'redevance_marketing', 'redevance_caisse', 'redevance_cashdro', 'com_numerique'] },
-  { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique'] },
+  { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique', 'formation_cessionnaire'] },
   { titre: 'Contrat', cles: ['delai_mobilier', 'ref_territoire'] },
   { titre: 'Bail commercial', cles: ['bail_preavis', 'bail_paliers', 'bail_deduction', 'bail_preemption_delai', 'bail_financement_delai', 'bail_permis_delai'] },
+  { titre: 'La marque', cles: ['marque_office', 'marque_titulaire', 'marque_date', 'marque_numero', 'marque_classes', 'nom_domaine'] },
   { titre: 'Le franchiseur (ASIMA)', cles: ['franchiseur_siege', 'franchiseur_bce', 'franchiseur_representant'] },
   { titre: 'Convention de prêt', cles: ['pret_taux'] },
   { titre: 'Pacte d’actionnaires', cles: ['pacte_part_franchiseur', 'pacte_part_franchise', 'pacte_seuil_impaye', 'pacte_multiple_ebe', 'pacte_duree'] },

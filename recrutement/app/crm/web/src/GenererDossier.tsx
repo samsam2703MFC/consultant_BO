@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -224,6 +224,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [stageName, setStageName] = useState(etape ?? etapes[cand?.stageIdx ?? 0] ?? etapes[0] ?? '')
   const [values, setValues] = useState<Record<string, string>>({})
   const [onglet, setOnglet] = useState(0)
+  /** Dans l'aperçu d'une annexe qui porte des fichiers : la page de l'annexe (-1) ou un fichier. */
+  const [vuePiece, setVuePiece] = useState(0)
+  useEffect(() => { setVuePiece(0) }, [onglet, langDoc])
   const [busy, setBusy] = useState(false)
   const [pdfAvance, setPdfAvance] = useState<string | null>(null)
   const [deja, setDeja] = useState<DocItem[]>([])
@@ -518,7 +521,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 
   /** Ce que porte chaque annexe en plus de son texte, et ce qui lui manque. */
   const etat = (d: DocTemplate): { txt: string; ton: 'ok' | 'ko' | 'neutre'; titre?: string } => {
-    const n = d.annexes?.length ?? 0
+    const pl = piecesDeLangue(d.annexes, langDoc)
+    const n = pl.length
     if (d.body.includes('data-presentation="magasin"')) {
       if (!cand) return { txt: '📷 photos du lieu', ton: 'neutre' }
       if (photosPres === null) return { txt: '📷 photos…', ton: 'neutre' }
@@ -553,8 +557,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (tfb?.ok && tfb.competences.length) return { txt: `🔗 TF Buddy · ${tfb.competences.length}`, ton: 'ok', titre: `Compétences (${tfb.competences.length}) et évaluations (${tfb.formations.length}) lues dans Franchise Buddy${tfb.at ? ` le ${new Date(tfb.at.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}${tfb.perime ? ` — dernière lecture : ${tfb.erreur}` : ''}` }
       return { txt: '⚠ liste du modèle', ton: 'neutre', titre: `TF Buddy n’a pas répondu (${tfb?.erreur || 'lecture impossible'}) : l’annexe garde la liste de compétences du modèle.` }
     }
-    if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
-    if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}`, ton: 'ok', titre: (d.annexes ?? []).map((a) => a.name).join(' · ') }
+    if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Aucun fichier${(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} : Registre légal → le document → « Annexe du DIP », ou Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
+    if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}${pl.some((p) => p.repli) ? ' · FR' : ''}`, ton: pl.some((p) => p.repli) ? 'neutre' : 'ok', titre: pl.map((a) => `${a.name}${a.lang ? ` (${a.lang.toUpperCase()})` : ''}${a.repli ? ' — version française, pas de version en ' + langDoc.toUpperCase() : ''}`).join(' · ') }
     return { txt: '✓ texte', ton: 'ok' }
   }
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
@@ -771,7 +775,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name.replace(/^DIP · Annexe \d+ — /, '')}</span>
                         <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...ton(e.ton) }}>{e.txt}</span>
                         <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
-                          {(d.annexes?.length ?? 0) > 0 && <a href={urlPiece('tf:' + d.annexes![0].id)} target="_blank" rel="noreferrer" title="Ouvrir la pièce jointe" onClick={(ev) => ev.stopPropagation()} style={{ textDecoration: 'none' }}>👁</a>}
+                          {piecesDeLangue(d.annexes, langDoc).length > 0 && <a href={urlPiece('tf:' + piecesDeLangue(d.annexes, langDoc)[0].id)} target="_blank" rel="noreferrer" title="Ouvrir la pièce jointe dans un onglet" onClick={(ev) => ev.stopPropagation()} style={{ textDecoration: 'none' }}>👁</a>}
                         </span>
                       </div>
                     )
@@ -792,7 +796,37 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                 ))}
               </div>
             )}
-            <div style={{ flex: '1 1 auto', minHeight: 0 }}><FitPreview html={html} /></div>
+            {(() => {
+              // L'annexe qui porte des fichiers (certificats, bilans…) : le FICHIER lui-même, dans
+              // la langue du document (client, 1er nov. 2026 : « vraiment montrer les annexes en
+              // PDF, de la langue du candidat ») ; la page de l'annexe reste à un clic.
+              const d = docs[Math.min(onglet, docs.length - 1)]
+              const pl = d ? piecesDeLangue(d.annexes, langDoc) : []
+              const v = pl.length && vuePiece >= 0 ? pl[Math.min(vuePiece, pl.length - 1)] : null
+              const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 6, padding: '4px 9px', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1D1D1F' : '#F2F2F7', color: actif ? '#fff' : '#1D1D1F', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+              return (
+                <>
+                  {pl.length > 0 && (
+                    <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8, flex: '0 0 auto' }}>
+                      {pl.map((p, k) => (
+                        <button key={p.id} onClick={() => setVuePiece(k)} style={puce(vuePiece === k || (vuePiece >= pl.length && k === pl.length - 1))} title={p.name}>
+                          📄 {p.name}{p.lang ? ` · ${p.lang.toUpperCase()}` : ''}
+                        </button>
+                      ))}
+                      <button onClick={() => setVuePiece(-1)} style={puce(vuePiece < 0)}>Page de l’annexe</button>
+                      {v && <a href={urlPiece('tf:' + v.id)} target="_blank" rel="noreferrer" style={{ fontSize: '11.5px', color: '#5A5A5F', marginLeft: 'auto', textDecoration: 'none' }}>↗ Ouvrir dans un onglet</a>}
+                    </div>
+                  )}
+                  {v?.repli && <div style={{ fontSize: '11.5px', color: AMBRE, marginBottom: 6, flex: '0 0 auto' }}>⚠ Version française : pas de version en {langDoc.toUpperCase()} pour ce fichier (Registre légal → « Version NL »).</div>}
+                  {d?.pieceExigee && pl.length === 0 && <div style={{ fontSize: '12px', color: '#B42318', background: '#FDF0EF', border: '1px solid rgba(180,35,24,.2)', borderRadius: 8, padding: '7px 10px', marginBottom: 8, flex: '0 0 auto' }}>⚠ Aucun fichier déposé{(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} pour cette annexe : Registre légal → le document → « Annexe du DIP » (ou Paramètres → Documents → « {d.name} » → Pièces jointes).</div>}
+                  <div style={{ flex: '1 1 auto', minHeight: 0 }}>
+                    {v
+                      ? <iframe key={v.id} src={urlPiece('tf:' + v.id)} title={v.name} style={{ width: '100%', height: '100%', minHeight: 420, border: '1px solid rgba(60,60,67,.12)', borderRadius: 8, background: '#F8F8FA' }} />
+                      : <FitPreview html={html} />}
+                  </div>
+                </>
+              )
+            })()}
           </div>
         </div>
         {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0) && (
@@ -832,7 +866,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
           <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
-          <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints)' : 'Aperçu A4 → PDF'}
+          <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>
           <button onClick={onClose} style={btn}>Annuler</button>
         </div>

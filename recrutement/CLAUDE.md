@@ -2642,7 +2642,19 @@
   Vente » au lieu de « restaurant » (§ III.2), perspective d'ouverture sans redite. La NL du
   DIP suit (`DIP_ANCIENS_NL`). Restent au client / à l'avocat : la forme juridique d'ASIMA
   (bv ?), la relecture juridique de la NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (20) + `DIP_ANCIENS`
+- **Version 21 : les « à compléter » deviennent des variables** (client, 1er nov. 2026 :
+  « me sortir tous les champs à compléter ») — la marque (`marque_office`,
+  `marque_titulaire`, `marque_date`, `marque_numero`, `marque_classes` : définition du DIP,
+  définition « Marque » et art. II.1 du contrat ; l'ancien texte disait « numéro
+  020230282ATELIERBY dans les classes Marque figurative », à vérifier sur le certificat),
+  `nom_domaine`, `formation_cessionnaire` (art. 26.3.1 C), `stock_depart` (DIP chapitre
+  III) : groupe « La marque », « Formation » et « Montants » des Conditions du contrat (vides
+  = « À fixer », la génération attend) ; l'indexation (art. 26.5 : `indexation_debut`,
+  `indexation_indice`) se saisit à la génération (« [-] » dans le projet joint au DIP) ;
+  « [dénomination sociale du Franchisé] » lit `franchise_denomination`. Restent des blancs
+  VOULUS : le bail type de l'annexe 10 ([montant], [IBAN]…, à remplir avec le bailleur),
+  les « Fait à ……… » des signatures, l'acte d'adhésion (annexe 2 du pacte).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (21) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2911,7 +2923,26 @@
   `MailAttachment.erreur`), `msg_create` REFUSE l'envoi (statut échec, « PDF
   impossible — « X » : raison ») tant qu'elle est cochée. DocuSign
   (`docusign_resolve_doc`) reçoit le PDF, sinon 422.
-- Diagnostic des données → `tools/diag-pdf.php` (moteurs du serveur, page de
+- **Les fichiers des annexes DANS le dossier** (client, 1er nov. 2026 : « dans les annexes,
+  vraiment montrer les annexes en PDF, de la langue du candidat ») :
+  · Générer : l'onglet d'une annexe qui porte des fichiers (certificats de marque, état du
+  marché, bilans, annexes du contrat) montre LE fichier (iframe `urlPiece('tf:…')`), une
+  puce par fichier, « Page de l'annexe », « ↗ Ouvrir dans un onglet » — dans la langue du
+  document (`piecesDeLangue`, `api.ts` = la règle de `tr_annexes_langue` : toutes langues +
+  la sienne, sinon la française, dite en ambre) ; sans fichier : « ⚠ Aucun fichier
+  déposé… » en rouge avec le remède. La colonne de l'annexe compte les fichiers de SA langue.
+  · Le PDF du dossier (`GET /documents/pdf?ids=…`, d'office pour plusieurs documents ;
+  `&pieces=1` pour un seul — `telechargerPdf` / `urlPdf` le passent) : `docpdf_dossier`
+  (`lib/docpdf.php`) met après chaque document les fichiers de son modèle dans SA langue
+  (`template_annex_files($tpl, '', $lang)`) et l'étude de marché d'un modèle qui la joint ;
+  une image devient une page, un PDF est inséré tel quel. Rendu par morceaux (entre deux
+  fichiers PDF), 2 passages pour que « n / N » compte tout le fichier (wkhtmltopdf :
+  `docpdf_pied_html($paraphe, $decalage, $total)`), assemblage par `docpdf_unir` (pdfunite,
+  sinon qpdf, sinon gs ; `CRM_PDFUNITE` en essai). Un fichier illisible (`docpdf_pdf_lisible`,
+  pdfinfo) ou un assemblage impossible : le dossier part SANS ce fichier, dit dans l'en-tête
+  `X-Pieces-Manquantes` et au journal. Les e-mails ne changent pas (le PDF de chaque
+  document + les fichiers en pièces jointes à part).
+- Diagnostic des données → `tools/diag-pdf.php` (moteurs du serveur, pdfunite, page de
   test) et `tools/diag-docpdf.php` : la lib du DÉPÔT + un DIP d'exemple
   (`tools/fixtures/docpdf-exemple.json`, données FICTIVES « Claire Test ») rendus
   par le moteur de production — pages, paraphe et n° par page, mots hors feuille,

@@ -1840,6 +1840,18 @@ export type MailAttachment = { name: string; size: number; origine: 'candidat' |
 /** Adresse qui OUVRE une pièce jointe par sa clé (`sf:` annexe d'étape, `tf:`
  *  annexe de modèle, `doc:` document) — le contenu qui partira avec l'e-mail. */
 export const urlPiece = (key: string) => `${BASE}/pieces/voir?key=${encodeURIComponent(key)}`
+/**
+ * Les pièces jointes d'un modèle que reçoit un document dans SA langue — la règle de
+ * `tr_annexes_langue` (serveur) : « toutes langues » + celles de sa langue ; sans version dans
+ * sa langue alors que d'autres sont réservées, la française (`repli`).
+ */
+export function piecesDeLangue(files: TemplateFile[] | undefined, lang: string): (TemplateFile & { repli?: boolean })[] {
+  const f = files ?? []
+  const tout = f.filter((x) => !x.lang)
+  const sienne = f.filter((x) => x.lang === lang)
+  if (sienne.length || lang === 'fr') return [...tout, ...sienne]
+  return [...tout, ...f.filter((x) => x.lang === 'fr').map((x) => ({ ...x, repli: true }))]
+}
 
 /** L'accusé automatique d'une nouvelle demande, tel que l'API de la page
  *  franchise le compose (candidat d'exemple, rien n'est envoyé ni écrit). */
@@ -2959,11 +2971,12 @@ export async function preparerPdf(id: number): Promise<PdfPret> {
 }
 /** L'adresse du PDF d'un ou plusieurs documents (un seul fichier, dans l'ordre donné). */
 export const urlPdf = (ids: number[], nom?: string, dl = false) =>
-  `${BASE}/documents/pdf?ids=${ids.join(',')}${nom ? `&nom=${encodeURIComponent(nom)}` : ''}${dl ? '&dl=1' : ''}`
-/** Télécharge le PDF (un fichier) ; renvoie la raison d'un échec, sinon null. */
+  `${BASE}/documents/pdf?ids=${ids.join(',')}&pieces=1${nom ? `&nom=${encodeURIComponent(nom)}` : ''}${dl ? '&dl=1' : ''}`
+/** Télécharge le PDF (un fichier, les fichiers joints aux annexes compris, dans la langue de
+ *  chaque document) ; renvoie la raison d'un échec, sinon null. */
 export async function telechargerPdf(ids: number[], nom: string): Promise<string | null> {
   try {
-    const r = await apiFetch(`/documents/pdf?ids=${ids.join(',')}&nom=${encodeURIComponent(nom)}&dl=1`)
+    const r = await apiFetch(`/documents/pdf?ids=${ids.join(',')}&pieces=1&nom=${encodeURIComponent(nom)}&dl=1`)
     if (!r.ok) { const d = await r.json().catch(() => null) as { message?: string } | null; return d?.message || `HTTP ${r.status}` }
     const b = await r.blob()
     const u = URL.createObjectURL(b)
