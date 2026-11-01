@@ -2860,7 +2860,7 @@ export type LegalCategorie = 'marque' | 'societe' | 'finances' | 'marche' | 'ass
 export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
 export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; nomNl: string; fichierNl: string; mimeNl: string; tailleNl: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
-export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; aRenouveler: number; avertissement?: string }
+export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; etudeCert?: number; aRenouveler: number; avertissement?: string }
 /** Pièces signées déposées à la main (DocuSign hors API) : DIP signé, scan de la confirmation de remise, contrat signé. */
 export type PieceLegaleCle = 'dip-docusign' | 'dip-remise' | 'contrat-docusign'
 export type PieceLegale = { id: number; le: string; nom: string; url: string }
@@ -2888,6 +2888,9 @@ export async function deposerPieceLegale(prospect: string, piece: PieceLegaleCle
 export const lireLegalDocs = () => agJson<LegalDocs>('/legal/docs')
 export const lireLegalSuivi = () => agJson<LegalSuivi>('/legal/suivi')
 export const creerLegalDoc = (d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>('/legal/docs', 'POST', d)
+/** Numéro de l'étude de marché certifiée parmi les annexes du contrat (Registre légal). */
+export const lireEtudeCert = () => agJson<{ ok: boolean; annexe: number }>('/legal/etude-cert')
+export const ecrireEtudeCert = (annexe: number) => agJson<{ ok: boolean; annexe: number }>('/legal/etude-cert', 'PUT', { annexe })
 export const majLegalDoc = (id: number, d: Partial<LegalDoc>) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'PUT', d)
 export const retirerLegalDoc = (id: number) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}`, 'DELETE')
 export const joindreLegalDoc = (id: number, annexe?: string) => agJson<LegalDocs & { ok: boolean }>(`/legal/docs/${id}/annexe`, 'POST', annexe ? { annexe } : {})

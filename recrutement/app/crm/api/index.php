@@ -2413,7 +2413,10 @@ function annexe_libelle(int $tplId, string $nom, string $lang): string
     $nl = $lang === 'nl';
     if ((string) $t['code'] === 'dip-annexe-7') {
         $c = $nl ? 'Franchiseovereenkomst' : 'Contrat de franchise';
-        if ($nom === '') return $c . ' · ' . ($nl ? 'Gecertificeerde marktstudie' : 'Étude de marché certifiée');
+        if ($nom === '') {   // l'étude certifiée : son numéro parmi les annexes du contrat (Registre légal)
+            try { require_once __DIR__ . '/lib/legal.php'; $n = legal_etude_cert_no(); } catch (Throwable $e) { $n = 0; }
+            return $c . ' · ' . ($n ? ($nl ? 'Bijlage nr. ' : 'Annexe n° ') . $n : ($nl ? 'Gecertificeerde marktstudie' : 'Étude de marché certifiée'));
+        }
         if (preg_match('/^\s*(?:annexe|bijlage)\s+(?:n°\s*|nr\.?\s*)?(\d+)/iu', $nom, $m)) return $c . ' · ' . ($nl ? 'Bijlage nr. ' : 'Annexe n° ') . (int) $m[1];
         return $c . ' · ' . ($nl ? 'Bijlage' : 'Annexe');
     }

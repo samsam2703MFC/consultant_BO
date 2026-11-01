@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -506,13 +506,20 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }, [langDoc, bud])
   /** La version (FR / NL) du modèle employée pour ce document et sa langue réelle. */
   const version = (d: DocTemplate) => corpsModele(d, langDoc)
+  // Le numéro de l'étude de marché certifiée parmi les annexes du contrat (Registre légal) : écrit
+  // dans le titre de son annexe (« ANNEXE 6 : ÉTUDE DE MARCHÉ CERTIFIÉE »), comme sur ses pages.
+  const [noEtude, setNoEtude] = useState<number | null>(null)
+  const aEtudeCert = docs.some((d) => /ÉTUDE DE MARCHÉ CERTIFIÉE|GECERTIFICEERDE MARKTSTUDIE/.test(d.body + (d.bodyNl ?? '')))
+  useEffect(() => { if (aEtudeCert) void lireEtudeCert().then((r) => setNoEtude(r.d?.annexe ?? null)) }, [aEtudeCert])
+  const numeroterEtude = (h: string) => noEtude == null ? h
+    : h.replace(/ANNEXE ÉTUDE DE MARCHÉ CERTIFIÉE/g, `ANNEXE ${noEtude} : ÉTUDE DE MARCHÉ CERTIFIÉE`).replace(/BIJLAGE GECERTIFICEERDE MARKTSTUDIE/g, `BIJLAGE ${noEtude}: GECERTIFICEERDE MARKTSTUDIE`)
   const contenu = (d: DocTemplate) => {
     const { body, lang } = version(d)
-    return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(body, valeursRendu, lang), valeursRendu, lang), valeursRendu))
+    return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl, noEtude])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'

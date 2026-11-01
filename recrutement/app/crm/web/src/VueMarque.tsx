@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from 'react'
 import ModelesLegaux from './ModelesLegaux'
 import type { Candidate, Stage } from './data'
 import {
-  lireLegalDocs, creerLegalDoc, majLegalDoc, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc, retirerLegalDocNl,
+  lireLegalDocs, creerLegalDoc, majLegalDoc, ecrireEtudeCert, retirerLegalDoc, deposerLegalDoc, joindreLegalDoc, detacherLegalDoc, urlLegalDoc, retirerLegalDocNl,
   type LegalDoc, type LegalDocs, type LegalCategorie, type LegalEtat, type DocTemplate,
 } from './api'
 
@@ -139,6 +139,18 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
         {chip('renouveler', 'À renouveler', docs.filter((x) => dans(x, 'renouveler')).length)}
         {chip('a_deposer', 'À déposer', docs.filter((x) => x.etat === 'a_deposer').length)}
         {chip('ok', 'À jour', docs.filter((x) => x.etat === 'ok').length)}
+        {d?.contrat && d.etudeCert != null && (
+          <label style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#1D1D1F' }}
+            title="L’étude de marché certifiée de l’emplacement du candidat (Emplacements → Éditer → Études de marché) part avec le contrat : son numéro parmi les annexes du contrat, écrit sur chacune de ses pages">
+            Étude de marché certifiée
+            <select value={d.etudeCert} aria-label="Numéro d’annexe de l’étude de marché certifiée"
+              onChange={async (e) => { const n = Number(e.target.value); const r = await ecrireEtudeCert(n); if (r.d) { setD({ ...d, etudeCert: r.d.annexe }); setFlash({ ok: true, t: `L’étude de marché certifiée est l’annexe ${r.d.annexe} du contrat.` }) } else setFlash({ ok: false, t: r.erreur }) }}
+              style={{ border: `1px solid ${LIGNE}`, borderRadius: 6, padding: '3px 6px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff' }}>
+              {numerosContrat.map((n) => { const autre = docs.find((y) => y.contratAnnexe === n); return <option key={n} value={n}>{`Annexe ${n} du contrat${autre ? ' · prise' : ''}`}</option> })}
+            </select>
+            {docs.some((y) => y.contratAnnexe === d.etudeCert) && <span style={{ color: '#B42318', fontWeight: 600 }} title={`« ${docs.find((y) => y.contratAnnexe === d.etudeCert)?.nom} » porte aussi ce numéro`}>⚠ numéro pris</span>}
+          </label>
+        )}
       </div>
       {edit && !edit.id && <FormDoc init={edit} annexes={annexesPiece} numeros={d?.contrat ? numerosContrat : []} onAnnuler={() => setEdit(null)} onEnregistrer={async (x) => {
         const r = await creerLegalDoc(x); if (!r.d) return r.erreur
@@ -195,7 +207,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                     <option value={0}>—</option>
                     {numerosContrat.map((n) => {
                       const autre = docs.find((y) => y.id !== x.id && y.contratAnnexe === n)
-                      return <option key={n} value={n}>{`Annexe ${n}${autre ? ' · prise' : ''}`}</option>
+                      return <option key={n} value={n}>{`Annexe ${n}${autre ? ' · prise' : d?.etudeCert === n ? ' · étude certifiée' : ''}`}</option>
                     })}
                   </select>
                   <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>

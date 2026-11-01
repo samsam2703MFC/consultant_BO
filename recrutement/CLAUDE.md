@@ -3118,7 +3118,15 @@
   annexe du DIP → « DIP · Annexe n° N » (NL « DIP · Bijlage nr. N ») ; fichier du contrat
   (`dip-annexe-7`, nommé « Annexe N — … » par le registre légal) → « Contrat de franchise · Annexe n°
   N » ; étude de marché d'un modèle (`etude_libelle`) : la pré-étude = « DIP · Annexe n° 4 », la
-  certifiée = « Contrat de franchise · Étude de marché certifiée ». `annexe_marquer` pose l'étiquette
+  certifiée = « Contrat de franchise · Annexe n° N » — **son numéro parmi les annexes du contrat**
+  (client : « rajouter le numéro d'annexe pour Étude de marché certifiée ») : réglage
+  `contrat_annexe_etude` (`legal_etude_cert_no`, `lib/legal.php` : sans réglage, le premier numéro
+  qu'aucun document du registre n'a pris, ENREGISTRÉ aussitôt), `GET|PUT /legal/etude-cert`, choisi
+  dans Registre légal → Documents de la marque, liste « Étude de marché certifiée — Annexe N du
+  contrat » au-dessus du tableau (« ⚠ numéro pris » si un document l'a aussi ; ses listes « Annexe du
+  contrat » disent « · étude certifiée ») ; Générer écrit le numéro dans le titre de l'annexe du
+  contrat (« ANNEXE N : ÉTUDE DE MARCHÉ CERTIFIÉE », NL « BIJLAGE N: GECERTIFICEERDE MARKTSTUDIE »,
+  `numeroterEtude`). `annexe_marquer` pose l'étiquette
   (`docpdf_tampon`, `lib/docpdf.php`) et le préfixe du nom (« Annexe 4 — Pré-étude de marché —
   Tubize.pdf ») ; appelé par `template_annex_files`, `etude_par_opp` et `piece_par_cle` (`tf:`,
   `etude:`, `?lang=nl`) : e-mails, aperçus, Générer et le PDF du dossier portent la même mention (une
