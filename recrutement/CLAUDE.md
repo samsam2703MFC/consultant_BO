@@ -787,6 +787,15 @@
   dans l'annexe 6 du DIP (demandée ainsi).
   · **Zones de chalandise plus marquées** (client : « plus marquées au niveau couleur ») : teinte
   `STATUTS[s].zone` (plus soutenue que `bg`) et bord extérieur à la couleur du statut (`bordZone`).
+  · **Habitants · Clients / mois · Pénétration** (client, 1er nov. 2026 : « le nombre de personnes qui
+  habitent dans les codes postaux, et le nombre de clients mensuels uniques — on ne sait pas encore
+  chiffrer — pour un taux de pénétration par zone ») : trois colonnes FIXES (104 · 104 · 92) de chaque
+  ligne. Habitants = Σ des codes postaux de la zone de chalandise de l'emplacement (« N CP »), sinon du
+  code postal du lieu seul (« CP seul », ambre) — `populationCp.ts` : la grille 1 km² du recensement
+  2021 (`public/geo/population_grid_2021.json`, celle du Scouting), chaque maille rangée dans le
+  contour de code postal qui contient son centre ; ESTIMATION (contours de Voronoï), dite au survol.
+  Clients / mois : « à chiffrer » (aucune source encore) ; pénétration = clients ÷ habitants dès qu'ils
+  existeront. Export CSV : habitants et codes postaux de la zone.
 - **Carte et annexe** `reseau.ts` : `carteReseauSvg` (contours des codes postaux, `contoursCp.ts` ;
   code du magasin plein à la couleur du statut, sa zone de chalandise en pâle, étiquettes placées
   sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6
