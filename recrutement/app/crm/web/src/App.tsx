@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -560,7 +560,16 @@ export default function App() {
   const [compose, setCompose] = useState<string | null>(null)
   const [candMsgs, setCandMsgs] = useState<Message[]>([])
   const [openStageEmail, setOpenStageEmail] = useState<number | null>(null)
-  const [templates, setTemplates] = useState<DocTemplate[]>([])
+  const [templates, setTemplatesEtat] = useState<DocTemplate[]>([])
+  // 'lecture' tant que la première lecture n'est pas revenue, 'echec' si elle a raté : une lecture ratée n'est jamais « aucun modèle »
+  const [templatesLus, setTemplatesLus] = useState<'lecture' | 'ok' | 'echec'>('lecture')
+  const setTemplates = (t: DocTemplate[]) => { setTemplatesEtat(t); setTemplatesLus('ok') }
+  // une seconde tentative après 4 s (une mise en ligne en cours fait rater la première), puis « Réessayer »
+  const relireTemplates = () => {
+    setTemplatesLus('lecture')
+    void lireTemplates().then((t) => t ?? new Promise<DocTemplate[] | null>((ok) => setTimeout(() => { void lireTemplates().then(ok) }, 4000)))
+      .then((t) => { if (t) setTemplates(t); else setTemplatesLus('echec') })
+  }
   const [genBusy, setGenBusy] = useState(false)
   // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
   // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
@@ -950,7 +959,7 @@ export default function App() {
     reloadStageFiles()
     reloadStageModules()
     listAnsweredForms().then(setAnsweredForms)
-    listTemplates().then(setTemplates)
+    relireTemplates()
     listNlTypes().then((d) => { if (d) setNlAPreparer(d.aPreparer) })
   }, [auth])
   const doLogout = async () => { await logout(); loaded.current = false; setUser(null); setAuth('out') }
@@ -3613,7 +3622,7 @@ export default function App() {
               onEffacerTest={user?.role === 'admin' ? effacerCandidatTest : undefined} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
-            templates={templates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
+            templates={templates} templatesLus={templatesLus} onRelireModeles={relireTemplates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
             onOuvrir={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `« ${nom} » n’est plus dans les fiches.`) }}
             onReglages={() => allerReglages('documents')} onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
             stages={s.stages} candidates={s.candidates} onModeles={() => { void listTemplates().then(setTemplates) }} />}

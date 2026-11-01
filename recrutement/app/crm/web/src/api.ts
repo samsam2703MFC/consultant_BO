@@ -1078,12 +1078,17 @@ export async function addDocType(key: string, label: string): Promise<number | n
 }
 
 export async function listTemplates(): Promise<DocTemplate[]> {
+  return (await lireTemplates()) ?? []
+}
+
+/** Les modèles de documents ; null = la lecture a échoué (jamais « aucun modèle »). */
+export async function lireTemplates(): Promise<DocTemplate[] | null> {
   try {
     const r = await apiFetch('/doc-templates')
-    if (!r.ok) return []
+    if (!r.ok) return null
     const d = await r.json()
-    return (d && Array.isArray(d.templates)) ? d.templates : []
-  } catch { return [] }
+    return (d && Array.isArray(d.templates)) ? d.templates : null
+  } catch { return null }
 }
 
 export async function saveTemplate(id: number | null, data: Partial<DocTemplate>): Promise<number | null> {

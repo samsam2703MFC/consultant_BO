@@ -38,7 +38,7 @@ const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); ret
 type Filtre = 'tous' | 'renouveler' | 'a_deposer' | 'ok'
 
 export type OngletRegistre = 'docs' | 'modeles'
-export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], layout, onOuvrir, onReglages, onConditions, stages, candidates, onModeles }: {
+export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], templatesLus = 'ok', onRelireModeles, layout, onOuvrir, onReglages, onConditions, stages, candidates, onModeles }: {
   /** Chaîne des contrats : étapes (déclencheurs), candidats (dossier simulé), relire les modèles après enregistrement. */
   stages?: Stage[]; candidates?: Candidate[]; onModeles?: () => void
   onCompte?: (n: number) => void
@@ -46,6 +46,9 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
   onglet?: OngletRegistre
   onOnglet?: (o: OngletRegistre) => void
   templates?: DocTemplate[]
+  /** Où en est la lecture des modèles (une lecture ratée n'est jamais « introuvables »). */
+  templatesLus?: 'lecture' | 'ok' | 'echec'
+  onRelireModeles?: () => void
   layout?: string
   onOuvrir?: (nom: string) => void
   onReglages?: () => void
@@ -132,7 +135,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
         ))}
       </div>
       {onglet === 'modeles' ? (
-        <ModelesLegaux templates={templates} docsRegistre={docs} layout={layout}
+        <ModelesLegaux templates={templates} templatesLus={templatesLus} onRelireModeles={onRelireModeles} docsRegistre={docs} layout={layout}
           onOuvrir={(n) => onOuvrir?.(n)} onReglages={() => onReglages?.()} onConditions={() => onConditions?.()}
           stages={stages} candidates={candidates} onModeles={onModeles} />
       ) : <>

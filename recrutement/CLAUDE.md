@@ -2853,6 +2853,13 @@
   modèle comptable ne tournait plus sur une base neuve (`legal_schema_v` === '2' jamais vu) :
   `>= 2`. Registre → DIP et contrat : « Annexes du contrat » rangées par numéro (1 · 2 · 14 · 15 ·
   16…). Les conventions de prêt et pacte gardent LEURS annexes (1 à 4 / 1 à 3) : autres documents.
+- **Modèles lus = jamais « introuvables » sur un échec** (client, 1er nov. 2026 : Registre légal → DIP et
+  contrat disait « ⚠ Les modèles du DIP et du contrat de franchise sont introuvables » alors qu'ils
+  étaient en base — la lecture de `/doc-templates` avait raté pendant une mise en ligne, et `listTemplates`
+  rendait `[]`) : `lireTemplates` (`api.ts`, null = échec), `relireTemplates` (App : seconde tentative
+  après 4 s), état `templatesLus` ('lecture' · 'ok' · 'echec', props de `VueMarque` / `ModelesLegaux`) →
+  « Lecture des modèles… » puis « n'ont pas pu être lus » + « ↻ Réessayer » ; « introuvables » seulement
+  quand la lecture a réussi sans eux. Diagnostic des données : lectures de `/doc-templates` (journal d'accès).
 - **Version 23** : annexe 6 = le réseau (voir « Développement → Réseau et annexe 6 du DIP »).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (25) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
