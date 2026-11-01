@@ -2925,8 +2925,15 @@
   lue par le formulaire ET l'étiquette d'origine — source auto (fiche : nom,
   e-mail, téléphone…) → initiales → **fiche** (`civilite` ← sexe de la fiche,
   `civiliteDe`) → conditions → valeur retenue → lieu → zone → réseau → défaut.
-  Civilité = liste Madame / Monsieur. Ce qui est tapé quand la fiche était vide
-  (téléphone, civilité) RETOURNE sur la fiche à la génération (`onFiche` →
+  Civilité = liste Madame / Monsieur. **Naissance et domicile sur la fiche** (client, 1er nov.
+  2026 : « ces données doivent être reprises dans la fiche candidat ») : onglet Profil →
+  « Adresse du domicile », « Date de naissance » (champ date), « Lieu de naissance » —
+  `crm_candidates.naissance_date` (DATE), `naissance_lieu`, `adresse` (auto-migration ;
+  `naissanceDate` / `naissanceLieu` / `adresse` dans `read_state`/`write_state`, **clé absente
+  = conservés**). Générer en compose `naissance` (`naissanceDe` : « né / née / né(e) le 1er mars
+  1990 à Namur », NL « geboren op 1 maart 1990 te Namen ») et `adresse_domicile` (source
+  « fiche »). Ce qui est tapé quand la fiche était vide
+  (téléphone, civilité, naissance — relue par `lireNaissance` —, adresse) RETOURNE sur la fiche à la génération (`onFiche` →
   `completerFiche`, App ; la sauvegarde suit) et est retenu pour le candidat (une
   variable auto vide se retient comme une manuelle).
 - **Conditions du contrat en lecture seule** : `CLES_CONDITIONS` = les clés de

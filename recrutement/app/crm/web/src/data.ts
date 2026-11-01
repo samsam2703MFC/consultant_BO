@@ -131,6 +131,8 @@ export type Candidate = {
    *  la province, elle, se déduit du code (cpBelgique.ts). Absente = le
    *  serveur conserve celle qu'il a. */
   localite?: string
+  /** Identité pour le DIP et le contrat (date AAAA-MM-JJ, lieu, adresse du domicile) — absents = conservés. */
+  naissanceDate?: string; naissanceLieu?: string; adresse?: string
   /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
    *  choisie, absente = le serveur conserve la sienne. */
   formule?: Formule | null

@@ -52,6 +52,27 @@ const PERSONNE_2 = ['civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 
 const CIVILITES = ['Madame', 'Monsieur']
 /** Civilité lue sur la fiche (sexe) — comme le téléphone et l'e-mail. */
 export const civiliteDe = (g?: string | null) => (g === 'femme' ? 'Madame' : g === 'homme' ? 'Monsieur' : '')
+/** Ce que Générer renvoie sur la fiche quand elle ne l'avait pas. */
+export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string }
+/** « né le 2 octobre 1992 à Namur » (FR) · « geboren op 2 oktober 1992 te Namen » (NL), depuis la fiche. */
+export function naissanceDe(c: { naissanceDate?: string; naissanceLieu?: string; gender?: string } | null | undefined, lang: 'fr' | 'nl'): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(c?.naissanceDate ?? '')
+  if (!m) return ''
+  const d = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
+  const lieu = (c?.naissanceLieu ?? '').trim()
+  if (lang === 'nl') return `geboren op ${d}${lieu ? ` te ${lieu}` : ''}`
+  const ne = c?.gender === 'femme' ? 'née' : c?.gender === 'homme' ? 'né' : 'né(e)'
+  return `${ne} le ${d.replace(/^1 /, '1er ')}${lieu ? ` à ${lieu}` : ''}`
+}
+/** L'inverse : « né le 2 octobre 1992 à Namur », « 02/10/1992 à Namur », « geboren op … te … » → date et lieu. */
+export function lireNaissance(t: string): { date: string; lieu: string } | null {
+  const m = /(\d{1,2}(?:er)?\s+[A-Za-zÀ-ÿ]+\.?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s*,?\s+(?:à|a|te|in)\s+(.+))?\s*$/i.exec((t ?? '').trim())
+  if (!m) return null
+  const d = dateFr(m[1])
+  if (!d || isNaN(d.getTime())) return null
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return { date: iso, lieu: (m[2] ?? '').trim().replace(/[.;]+$/, '') }
+}
 
 /** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
 export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
@@ -220,7 +241,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
    *  du contrat sur cette clé (portée « reseau » ou « opp:<id> »). */
   onConditions?: (cle: string, portee: string) => void
   /** Téléphone ou civilité tapés ici quand la fiche ne les avait pas : ils y retournent. */
-  onFiche?: (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) => void
+  onFiche?: (nom: string, patch: PatchFiche) => void
   /** Le CA de l'emplacement manque ou se corrige : ouvrir son dossier d'implantation, sinon l'emplacement. */
   onEmplacement?: (oppId: number, implId: string | null) => void
 }) {
@@ -389,7 +410,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Générer le DIP lui-même prend les conditions d'AUJOURD'HUI ; le contrat, plus tard,
   // reprend celles de SON DIP (valeurs retenues) — les documents ne se contredisent pas.
   const estDip = modele.code === 'dip'
-  const deLaFiche = (k: string): string => (k === 'civilite' ? civiliteDe(cand?.gender) : '')
+  // Données de la fiche (client, 1er nov. 2026 : « ces données doivent être reprises dans la fiche candidat »).
+  const deLaFiche = (k: string): string =>
+    k === 'civilite' ? civiliteDe(cand?.gender)
+      : k === 'naissance' ? naissanceDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
+        : k === 'adresse_domicile' ? (cand?.adresse ?? '').trim()
+          : ''
   /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
@@ -634,12 +660,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     await retenirDocValeurs(prospect, manuelles)
     // Ce que la fiche n'avait pas retourne sur la fiche : téléphone, sexe (de la civilité).
     if (cand && onFiche) {
-      const patch: { phone?: string; gender?: 'homme' | 'femme' } = {}
+      const patch: PatchFiche = {}
       const tel = (values.telephone ?? '').trim()
       if (tel && !(cand.phone ?? '').trim()) patch.phone = tel
       const civ = (values.civilite ?? '').trim().toLowerCase()
       if (!cand.gender && (civ === 'madame' || civ === 'monsieur')) patch.gender = civ === 'madame' ? 'femme' : 'homme'
-      if (patch.phone || patch.gender) onFiche(cand.name, patch)
+      if (!cand.naissanceDate) {
+        const n = lireNaissance(values.naissance ?? '')
+        if (n) { patch.naissanceDate = n.date; if (n.lieu && !(cand.naissanceLieu ?? '').trim()) patch.naissanceLieu = n.lieu }
+      }
+      const adr = (values.adresse_domicile ?? '').trim()
+      if (adr && !(cand.adresse ?? '').trim()) patch.adresse = adr
+      if (Object.keys(patch).length) onFiche(cand.name, patch)
     }
     const ids: number[] = []
     for (const d of docs) {

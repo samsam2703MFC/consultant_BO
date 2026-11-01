@@ -8592,6 +8592,11 @@ function ensure_crm_marketing_schema(): void
         // « Nouveau candidat ») ou ville d'un formulaire Meta. La province ne
         // se stocke pas : elle se déduit du code postal (be_province).
         'localite'    => "ADD COLUMN localite    VARCHAR(80)  NOT NULL DEFAULT ''",
+        // Identité pour le DIP et le contrat (client, 1er nov. 2026 : « ces données doivent être
+        // reprises dans la fiche candidat ») : date et lieu de naissance, adresse du domicile.
+        'naissance_date' => 'ADD COLUMN naissance_date DATE NULL',
+        'naissance_lieu' => "ADD COLUMN naissance_lieu VARCHAR(120) NOT NULL DEFAULT ''",
+        'adresse'        => "ADD COLUMN adresse        VARCHAR(255) NOT NULL DEFAULT ''",
         'lead_status' => "ADD COLUMN lead_status VARCHAR(60)  NOT NULL DEFAULT ''",
         'source'      => "ADD COLUMN source      VARCHAR(120) NOT NULL DEFAULT ''",
         'campaign_id' => 'ADD COLUMN campaign_id INT UNSIGNED NULL',
@@ -17536,6 +17541,9 @@ function read_state(): array
             'notesText'  => (string) ($c['notes_text'] ?? ''),
             'postalCode' => (string) ($c['postal_code'] ?? ''),
             'localite'   => (string) ($c['localite'] ?? ''),
+            'naissanceDate' => (string) ($c['naissance_date'] ?? ''),
+            'naissanceLieu' => (string) ($c['naissance_lieu'] ?? ''),
+            'adresse'    => (string) ($c['adresse'] ?? ''),
             'createdBy'  => (string) ($c['created_by'] ?? ''),
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             // Badges de fraîcheur : dernière validation d'étape (vide = jamais).
@@ -17646,7 +17654,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat,formule FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat,formule,naissance_date,naissance_lieu,adresse FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -17739,7 +17747,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat','formule'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat','formule','naissance_date','naissance_lieu','adresse'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -17842,6 +17850,10 @@ function write_state(array $st): int
                 array_key_exists('formule', $c)
                     ? (in_array((int) ($c['formule'] ?? 0), [1, 2, 3], true) ? (int) $c['formule'] : null)
                     : (isset($prev['formule']) && $prev['formule'] !== null ? (int) $prev['formule'] : null),
+                // Naissance et domicile (DIP, contrat) : clé absente = conservés.
+                array_key_exists('naissanceDate', $c) ? crm_date_or_null($c['naissanceDate']) : (($prev['naissance_date'] ?? null) ?: null),
+                mb_substr(trim((string) (array_key_exists('naissanceLieu', $c) ? ($c['naissanceLieu'] ?? '') : ($prev['naissance_lieu'] ?? ''))), 0, 120),
+                mb_substr(trim((string) (array_key_exists('adresse', $c) ? ($c['adresse'] ?? '') : ($prev['adresse'] ?? ''))), 0, 255),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :

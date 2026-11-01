@@ -7,7 +7,7 @@ import {
   type DocAI, type AiSettings,
 } from './api'
 import type { PortalProfile } from './data'
-import GenererDossier, { annexesDe, aussiSeul } from './GenererDossier'
+import GenererDossier, { annexesDe, aussiSeul, type PatchFiche } from './GenererDossier'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, langDocDe, nomModele, rendreDoc } from './docmerge'
 
@@ -16,7 +16,7 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; oppId?: number | null; portal?: PortalProfile | null; /** langue de la fiche : le document se génère en NL pour un néerlandophone */ lang?: string }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; naissanceDate?: string; naissanceLieu?: string; adresse?: string; oppId?: number | null; portal?: PortalProfile | null; /** langue de la fiche : le document se génère en NL pour un néerlandophone */ lang?: string }
 
 /** Sources de variables + clé suggérée pour l'insertion assistée. */
 const SOURCES: { value: string; label: string; key?: string }[] = [
@@ -103,7 +103,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
   /** Une condition du contrat à fixer : Légal → Contrats → Conditions du contrat. */
   onConditions?: (cle: string, portee: string) => void
   /** Téléphone ou civilité tapés à la génération quand la fiche ne les avait pas. */
-  onFiche?: (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) => void
+  onFiche?: (nom: string, patch: PatchFiche) => void
   onEmplacement?: (oppId: number, implId: string | null) => void }) {
   const [sub, setSub] = useState<'lexique' | 'modeles'>('lexique')
   const [types, setTypes] = useState<DocType[]>([])

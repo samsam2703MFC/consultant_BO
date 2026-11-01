@@ -34,7 +34,7 @@ import LoginGate from './LoginGate'
 import Emplacements from './Emplacements'
 import Documents from './Documents'
 import { tplStageLinks } from './DocSettings'
-import GenererDossier, { annexesDe } from './GenererDossier'
+import GenererDossier, { annexesDe, type PatchFiche } from './GenererDossier'
 import Appointments from './Appointments'
 import { Indicateurs } from './Dashboard'
 import GuideCenter from './Guide'
@@ -2913,10 +2913,12 @@ export default function App() {
     setConditionsCible({ cle, portee, t: Date.now() })
     aller('contrats')
   }
-  /** Téléphone ou sexe (de la civilité) tapés à la génération d'un document quand la
+  /** Téléphone, sexe (de la civilité), naissance ou domicile tapés à la génération d'un document quand la
    *  fiche ne les avait pas : ils y retournent (la sauvegarde suit). */
-  const completerFiche = (nom: string, patch: { phone?: string; gender?: 'homme' | 'femme' }) =>
-    set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, ...(patch.phone && !(x.phone ?? '').trim() ? { phone: patch.phone } : {}), ...(patch.gender && !x.gender ? { gender: patch.gender } : {}) } : x)) }))
+  const completerFiche = (nom: string, patch: PatchFiche) =>
+    set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, ...(patch.phone && !(x.phone ?? '').trim() ? { phone: patch.phone } : {}), ...(patch.gender && !x.gender ? { gender: patch.gender } : {}),
+      ...(patch.naissanceDate && !x.naissanceDate ? { naissanceDate: patch.naissanceDate } : {}), ...(patch.naissanceLieu && !(x.naissanceLieu ?? '').trim() ? { naissanceLieu: patch.naissanceLieu } : {}),
+      ...(patch.adresse && !(x.adresse ?? '').trim() ? { adresse: patch.adresse } : {}) } : x)) }))
   const demanderGeneration = (d: DemandeGeneration) => {
     const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
     const t = parCode(d.code)
@@ -3146,6 +3148,22 @@ export default function App() {
                             <div>
                               <label style={coordLbl}>Province</label>
                               <ChampProvince cp={w.postalCode ?? ''} province={lieuDeVie(tableCp, w.postalCode, w.localite).province} style={coordIn} />
+                            </div>
+                            {/* Identité reprise par le DIP et le contrat (Générer) — et ce qui y est tapé revient ici. */}
+                            <div style={{ gridColumn: '1 / -1' }}>
+                              <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Adresse du domicile</label>
+                              <input className="crm-in" style={coordIn} value={w.adresse ?? ''} maxLength={255} placeholder={`Rue de la Station 1, ${(w.postalCode ?? '').trim() || '1480'} ${lieuDeVie(tableCp, w.postalCode, w.localite).localite || 'Tubize'}`}
+                                onChange={(e) => patchCand((c) => { c.adresse = e.target.value })} />
+                            </div>
+                            <div>
+                              <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Date de naissance</label>
+                              <input type="date" className="crm-in" style={coordIn} value={w.naissanceDate ?? ''} max={new Date().toISOString().slice(0, 10)}
+                                onChange={(e) => patchCand((c) => { c.naissanceDate = e.target.value })} />
+                            </div>
+                            <div>
+                              <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Lieu de naissance</label>
+                              <input className="crm-in" style={coordIn} value={w.naissanceLieu ?? ''} maxLength={120} placeholder="Namur"
+                                onChange={(e) => patchCand((c) => { c.naissanceLieu = e.target.value })} />
                             </div>
                             {/* Profil : sexe + tranche d'âge — badges à sélection unique
                                 (re-cliquer désélectionne), alignés sur leur propre ligne. */}
