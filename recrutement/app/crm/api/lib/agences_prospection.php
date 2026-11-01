@@ -391,6 +391,12 @@ function agp_modele_defaut(): array
             'nl' => ['objet' => 'Op zoek naar handelspanden — L’Atelier By',
                 'texte' => "{salutation}\n\nL’Atelier By, een Belgisch netwerk van ambachtelijke bakkerijen in franchise, zoekt handelspanden voor zijn volgende openingen, onder meer in uw regio ({ville}).\n\nIn bijlage vindt u onze voorstelling en wat wij zoeken: oppervlakte, ligging en de steden waar wij ons willen vestigen.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."],
         ],
+        // Le SMS qui suit l'e-mail (client, 1er nov. 2026 : « Bonjour, je vous ai envoyé un mail ; si pas
+        // visible, aller voir dans vos spams. Merci, Pierre »). Tout en GSM-7 (apostrophe droite) : 1 SMS.
+        'sms' => [
+            'fr' => ['texte' => "Bonjour, je vous ai envoyé un e-mail. S'il n'est pas visible, regardez dans vos spams. Merci, Pierre"],
+            'nl' => ['texte' => 'Goedendag, ik heb u een e-mail gestuurd. Niet gezien? Kijk dan even in uw spam. Bedankt, Pierre'],
+        ],
         'brochure' => [
             'fr' => ['titre' => 'Nous recherchons des locaux commerciaux',
                 'intro' => 'L’Atelier By est un réseau belge de boulangeries artisanales (sucré, salé, à emporter) qui se développe en franchise. Pour nos prochaines ouvertures, nous recherchons des locaux commerciaux et serions heureux de recevoir vos propositions.',
@@ -412,7 +418,7 @@ function agp_modele(): array
     $d = agp_modele_defaut();
     $r = json_decode((string) (setting('agences_prospection') ?? ''), true);
     if (!is_array($r)) return $d + ['defaut' => true];
-    foreach (['mail', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
+    foreach (['mail', 'sms', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
         $v = $r[$bloc][$l][$k] ?? null;
         if (is_string($v) && trim($v) !== '') $d[$bloc][$l][$k] = $v;
         elseif ($k === 'contact' && is_string($v)) $d[$bloc][$l][$k] = $v;
@@ -424,7 +430,7 @@ function agp_modele_ecrire(array $b): array
 {
     $d = agp_modele_defaut();
     $out = [];
-    foreach (['mail', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
+    foreach (['mail', 'sms', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
         $out[$bloc][$l][$k] = mb_substr(trim((string) ($b[$bloc][$l][$k] ?? '')), 0, 6000);
     }
     setting_put('agences_prospection', json_encode($out, JSON_UNESCAPED_UNICODE));
@@ -530,9 +536,12 @@ function agp_envoyer(array $b): array
     $ids = array_slice(array_values(array_filter(array_map('intval', (array) ($b['contacts'] ?? [])))), 0, 10);
     if (!$ids) return ['error' => 'personne', 'message' => 'Choisissez au moins un contact.', 'code' => 422];
     $brochure = !array_key_exists('brochure', $b) || !empty($b['brochure']);
+    // Le SMS « je vous ai envoyé un e-mail » : seulement après un e-mail PARTI, vers un mobile.
+    $avecSms = !empty($b['sms']) && sms_configured();
+    if ($avecSms && function_exists('msgs_canal_sms')) msgs_canal_sms();
     $modele = agp_modele();
     $moi = (string) (crm_current_user()['name'] ?? '');
-    $q = db()->prepare('SELECT c.*, a.nom AS agence, a.ville AS ville, a.id AS aid, a.statut AS astatut FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id
+    $q = db()->prepare('SELECT c.*, a.nom AS agence, a.ville AS ville, a.id AS aid, a.statut AS astatut, a.telephone AS atel FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id
         WHERE c.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
     $q->execute($ids);
     $res = ['ok' => true, 'resultats' => []];
@@ -540,7 +549,10 @@ function agp_envoyer(array $b): array
         [$lang, $o, $t] = agp_composer($c, $modele, $moi);
         $a = strtolower(trim((string) ($c['email'] ?? '')));
         $r = ['id' => (int) $c['id'], 'agence' => (string) $c['agence'], 'email' => $a, 'lang' => $lang];
-        if ($apercu) { $res['resultats'][] = $r + ['objet' => $o, 'texte' => $t]; continue; }
+        $smsTxt = trim((string) ($modele['sms'][$lang]['texte'] ?? ''));
+        $num = sms_e164((string) (($c['telephone'] ?? '') ?: ($c['atel'] ?? '')));
+        $smsEtat = $num === '' ? 'sans_numero' : (sms_mobile($num) ? 'pret' : 'fixe');
+        if ($apercu) { $res['resultats'][] = $r + ['objet' => $o, 'texte' => $t, 'smsTexte' => $smsTxt, 'smsNum' => $num, 'smsEtat' => $smsEtat]; continue; }
         if ($a === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) { $res['resultats'][] = $r + ['statut' => 'sans_email']; continue; }
         if ((string) ($c['nl_stop'] ?? '') !== '' || (string) ($c['nl_choix'] ?? '') === 'non') { $res['resultats'][] = $r + ['statut' => 'exclu']; continue; }
         $pj = [];
@@ -560,7 +572,27 @@ function agp_envoyer(array $b): array
             db()->prepare('UPDATE crm_agence_contacts SET prospecte_le = NOW() WHERE id = ?')->execute([(int) $c['id']]);
             db()->prepare("UPDATE crm_agences SET statut = IF(statut = 'a_contacter', 'actif', statut), updated_at = NOW() WHERE id = ?")->execute([(int) $c['aid']]);
         }
-        $res['resultats'][] = $r + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP')];
+        $sms = null;
+        if ($ok && $avecSms && $smsTxt !== '') {
+            if ($smsEtat !== 'pret') $sms = $smsEtat;
+            else {
+                $s = sms_api_send($num, $smsTxt, false, true);
+                $sms = $s['ok'] ? 'envoye' : 'echec';
+                if ($s['ok']) {
+                    // la copie de supervision, comme tous les SMS du CRM
+                    $bcc = sms_copie_numero(db());
+                    if ($bcc !== '' && $bcc !== $num) sms_api_send($bcc, sms_copie_texte((string) $c['agence'], $num, $smsTxt));
+                }
+                try {
+                    // dans le fil de l'agence (rangé par l'adresse du contact)
+                    db()->prepare("INSERT INTO crm_messages (prospect, direction, channel, to_addr, subject, body, status, error, tags, created_by) VALUES (NULL,'sortant','sms',?,?,?,?,?,?,?)")
+                        ->execute([$a, mb_substr('SMS envoyé au ' . $num, 0, 255), $smsTxt, $s['ok'] ? 'envoye' : 'echec', $s['ok'] ? null : (string) ($s['error'] ?? 'échec'),
+                            mb_substr('Agence,' . str_replace(',', ' ', (string) $c['agence']) . ',SMS', 0, 255), $moi]);
+                    if ($s['ok'] && function_exists('sms_suivi_poser')) sms_suivi_poser(db(), (int) db()->lastInsertId(), $s);
+                } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
+            }
+        }
+        $res['resultats'][] = $r + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'sms' => $sms, 'smsNum' => $num];
     }
     return $res;
 }
@@ -579,6 +611,7 @@ function agences_prospection_route(string $method, string $path): ?array
         if ($method === 'PUT') return agp_modele_ecrire(body());
     }
     if ($method === 'POST' && $path === '/agences/envoi') return $code(agp_envoyer(body()));
+    if ($method === 'GET' && $path === '/agences/sms-pret') return ['pret' => sms_configured()];
     if ($method === 'GET' && $path === '/agences/brochure') {
         $lang = ($_GET['lang'] ?? '') === 'nl' ? 'nl' : 'fr';
         if (!empty($_GET['html'])) { header('Content-Type: text/html; charset=utf-8'); header('Content-Security-Policy: sandbox'); echo docpdf_integrer(agp_brochure_html($lang)); exit; }

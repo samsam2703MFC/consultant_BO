@@ -2829,7 +2829,7 @@ export type AgenceLigne = Agence & { contacts: AgenceContact[]; biens: Partial<R
 export type AgenceMail = { id: number; sens: 'entrant' | 'sortant'; de: string; a: string; objet: string; texte: string; statut: string; erreur: string; lu: boolean; par: string; le: string }
 export type AgenceFiche = { agence: Agence; contacts: AgenceContact[]; biens: AgenceBien[]; mails: AgenceMail[] }
 export type AgenceARattacher = { cle: string; domaine: string; adresses: string[]; n: number; dernier: string; objet: string }
-export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string; agenceProvince?: string }
+export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string; agenceProvince?: string; agenceTel?: string }
 
 async function agJson<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
   try {
@@ -2869,14 +2869,19 @@ export const majPisteAgence = (id: string, p: { email?: string; ecarte?: boolean
 export const creerAgencesDepuisPistes = (ids: string[]) => agJson<{ ok: boolean; creees: number; deja: number; sansEmail: number }>('/agences/pistes/creer', 'POST', { ids })
 export type ModeleAgences = {
   mail: Record<'fr' | 'nl', { objet: string; texte: string }>
+  /** Le SMS « je vous ai envoyé un e-mail » qui suit l'e-mail. */
+  sms: Record<'fr' | 'nl', { texte: string }>
   brochure: Record<'fr' | 'nl', { titre: string; intro: string; criteres: string; conclusion: string; contact: string }>
   emplacements?: { ville: string; secteur: string; surface: string; cp: string; zone: string[] }[]
 }
 export const lireModeleAgences = () => agJson<ModeleAgences>('/agences/modele')
-export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, brochure: m.brochure })
-export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string }
-export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false) =>
-  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu })
+export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, sms: m.sms, brochure: m.brochure })
+export const smsPretAgences = () => agJson<{ pret: boolean }>('/agences/sms-pret')
+export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string
+  /** SMS : après l'envoi, son sort ; à l'aperçu, son texte et l'état du numéro. */
+  sms?: 'envoye' | 'echec' | 'fixe' | 'sans_numero' | null; smsNum?: string; smsTexte?: string; smsEtat?: 'pret' | 'fixe' | 'sans_numero' }
+export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false, sms = false) =>
+  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu, sms })
 export const urlBrochureAgences = (lang: 'fr' | 'nl', html = false) => `${BASE}/agences/brochure?lang=${lang}${html ? '&html=1' : ''}`
 
 /* ---- Développement → Étude de faisabilité (Scouting) : réglages ---- */

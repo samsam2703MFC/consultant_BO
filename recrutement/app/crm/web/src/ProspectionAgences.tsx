@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   chercherEmailsPistes, contactsAgencesNl, creerAgencesDepuisPistes, ecrireModeleAgences, envoyerAgences, lireModeleAgences,
-  listerPistesAgences, majPisteAgence, rechercherAgences, urlBrochureAgences,
+  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences,
   type AgenceContactNl, type EnvoiAgenceResultat, type ModeleAgences, type PisteAgence, type PistesAgences,
 } from './api'
 import { chargerCp } from './cpBelgique'
+import { coutSms } from './EcrireGroupe'
+import { e164, smsMobile } from './PremierMailGroupe'
 
 /*
  * Développement → Agences : prospection (client, 1er nov. 2026 : « récupérer les agences
@@ -294,6 +296,8 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const [onglet, setOnglet] = useState<'fr' | 'nl'>('fr')
   const [editBrochure, setEditBrochure] = useState(false)
   const [brochure, setBrochure] = useState(true)
+  const [smsPret, setSmsPret] = useState<boolean | null>(null)
+  const [avecSms, setAvecSms] = useState(true)
   const [modifie, setModifie] = useState(false)
   const [apercu, setApercu] = useState<EnvoiAgenceResultat | null>(null)
   const [encours, setEncours] = useState<null | { fait: number; total: number }>(null)
@@ -303,9 +307,13 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   useEffect(() => {
     void contactsAgencesNl().then((r) => { if (r.d) setContacts(r.d.contacts); else setErreur(r.erreur) })
     void lireModeleAgences().then((r) => { if (r.d) setModele(r.d); else setErreur(r.erreur) })
+    void smsPretAgences().then((r) => setSmsPret(!!r.d?.pret))
   }, [])
 
   const exclu = (c: AgenceContactNl) => !c.email ? 'sans e-mail' : c.nlStop ? 'désinscrit' : c.nlChoix === 'non' ? 'ne reçoit pas' : ''
+  /** Le numéro du SMS : celui du contact, sinon celui de l'agence ; 'mobile' | 'fixe' | ''. */
+  const tel = (c: AgenceContactNl) => { const n = e164(c.telephone || c.agenceTel || ''); return { n, etat: !n ? '' : smsMobile(n) ? 'mobile' : 'fixe' } }
+  const sms = avecSms && !!smsPret
   const recent = (c: AgenceContactNl) => !!c.prospecteLe && Date.now() - new Date(c.prospecteLe.replace(' ', 'T')).getTime() < PROSPECTE_JOURS * 86400_000
   const t = sansAccent(cherche)
   const vue = useMemo(() => (contacts ?? []).filter((c) => {
@@ -323,6 +331,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const toutCoche = cochables.length > 0 && cochables.every((c) => coche.has(c.id))
 
   const majMail = (k: 'objet' | 'texte', v: string) => { setModifie(true); setModele((m) => m && { ...m, mail: { ...m.mail, [onglet]: { ...m.mail[onglet], [k]: v } } }) }
+  const majSms = (v: string) => { setModifie(true); setModele((m) => m && { ...m, sms: { ...m.sms, [onglet]: { texte: v } } }) }
   const majBro = (k: keyof ModeleAgences['brochure']['fr'], v: string) => { setModifie(true); setModele((m) => m && { ...m, brochure: { ...m.brochure, [onglet]: { ...m.brochure[onglet], [k]: v } } }) }
   const enregistrer = async (): Promise<boolean> => {
     if (!modele || !modifie) return true
@@ -334,20 +343,21 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const voirApercu = async () => {
     const c = choisis.find((x) => (x.lang === 'nl' ? 'nl' : 'fr') === onglet) ?? choisis[0]
     if (!c || !(await enregistrer())) return
-    const r = await envoyerAgences([c.id], brochure, true)
+    const r = await envoyerAgences([c.id], brochure, true, sms)
     if (r.d?.resultats[0]) setApercu(r.d.resultats[0]); else setErreur(r.erreur)
   }
   const envoyer = async () => {
     const ids = choisis.filter((c) => !exclu(c)).map((c) => c.id)
     if (!ids.length) return
     const dejaRecents = choisis.filter(recent).length
-    if (!window.confirm(`Envoyer l’e-mail à ${ids.length} contact${ids.length > 1 ? 's' : ''} d’agence (${nFr} en français, ${nNl} en néerlandais)${brochure ? ', brochure jointe' : ''} ?` + (dejaRecents ? `\n\n${dejaRecents} ont déjà reçu cet e-mail ces ${PROSPECTE_JOURS} derniers jours.` : ''))) return
+    const mobiles = choisis.filter((c) => !exclu(c) && tel(c).etat === 'mobile').length
+    if (!window.confirm(`Envoyer l’e-mail à ${ids.length} contact${ids.length > 1 ? 's' : ''} d’agence (${nFr} en français, ${nNl} en néerlandais)${brochure ? ', brochure jointe' : ''}${sms ? `, puis un SMS aux ${mobiles} mobile${mobiles > 1 ? 's' : ''}` : ''} ?` + (dejaRecents ? `\n\n${dejaRecents} ont déjà reçu cet e-mail ces ${PROSPECTE_JOURS} derniers jours.` : ''))) return
     if (!(await enregistrer())) return
     stop.current = false
     const tous: EnvoiAgenceResultat[] = []
     for (let i = 0; i < ids.length && !stop.current; i += 5) {
       setEncours({ fait: i, total: ids.length })
-      const r = await envoyerAgences(ids.slice(i, i + 5), brochure)
+      const r = await envoyerAgences(ids.slice(i, i + 5), brochure, false, sms)
       if (!r.d) { setErreur(r.erreur); break }
       tous.push(...r.d.resultats)
     }
@@ -392,6 +402,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
             <span style={{ flex: '1 1 auto', minWidth: 0 }}>Agence</span>
             <span style={col(200)}>E-mail</span>
             <span style={col(34)}>Lg</span>
+            <span style={col(54)} title="Le SMS ne part que vers un mobile (numéro du contact, sinon de l'agence)">SMS</span>
             <span style={col(86)}>Contactée</span>
           </div>
           <div style={{ overflow: 'auto', flex: '1 1 auto' }}>
@@ -408,6 +419,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                       </span>
                       <span style={{ ...col(200), color: x ? AMBRE : SEC }}>{x && !c.email ? x : c.email}{x && c.email ? ` · ${x}` : ''}</span>
                       <span style={col(34)}><span style={badge(c.lang === 'nl' ? '#FFF4D6' : '#EEF2FA', c.lang === 'nl' ? '#8A5A00' : '#2457A6', 30)}>{c.lang === 'nl' ? 'NL' : 'FR'}</span></span>
+                      <span style={col(54)} title={tel(c).n || 'Aucun numéro'}>{tel(c).etat === 'mobile' ? <span style={badge('#E3F1E6', VERT, 50)}>mobile</span> : tel(c).etat === 'fixe' ? <span style={badge('#F2F2F7', MUT, 50)}>fixe</span> : <span style={{ color: MUT, fontSize: '11.5px' }}>—</span>}</span>
                       <span style={{ ...col(86), fontSize: '11.5px', color: recent(c) ? AMBRE : MUT }}>{c.prospecteLe ? new Date(c.prospecteLe.replace(' ', 'T')).toLocaleDateString('fr-BE') : '—'}</span>
                     </label>
                   )
@@ -432,6 +444,25 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
               <input value={m.mail[onglet].objet} onChange={(e) => majMail('objet', e.target.value)} style={champ} />
               <label style={lbl} title="{salutation} = « Bonjour Marie, » ou « Madame, Monsieur, » (NL : « Beste Marie, » / « Geachte heer, mevrouw, ») · {agence} · {ville} · {prenom} · {nom} · {moi} = vous">Texte</label>
               <textarea value={m.mail[onglet].texte} onChange={(e) => majMail('texte', e.target.value)} rows={14} style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
+
+              <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 600, opacity: smsPret === false ? .5 : 1 }}
+                  title="Un SMS part juste après l’e-mail, seulement vers un numéro mobile">
+                  <input type="checkbox" checked={sms} disabled={!smsPret} onChange={(e) => setAvecSms(e.target.checked)} /> + SMS « je vous ai envoyé un e-mail »
+                </label>
+                {smsPret === false && <div style={{ fontSize: '12px', color: AMBRE, marginTop: 4 }}>⚠ SMS non connecté : Paramètres → Intégrations → SMS.</div>}
+                {sms && (() => {
+                  const k = coutSms(m.sms[onglet].texte)
+                  return (
+                    <div style={{ marginTop: 6 }}>
+                      <textarea value={m.sms[onglet].texte} onChange={(e) => majSms(e.target.value)} rows={3} style={{ ...champ, resize: 'vertical' }} />
+                      <div style={{ fontSize: '11.5px', color: k.parts > 1 ? AMBRE : MUT, marginTop: 3 }}>
+                        {m.sms[onglet].texte.length} caractères · {k.parts} SMS{k.unicode ? ' (un caractère spécial fait passer à 70 par SMS)' : ''} · {choisis.filter((c) => !exclu(c) && tel(c).etat === 'mobile').length} mobile(s) parmi les cochés
+                      </div>
+                    </div>
+                  )
+                })()}
+              </div>
 
               <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -469,6 +500,12 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '12.5px', lineHeight: 1.5 }}>{apercu.texte}</div>
                   {brochure && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {apercu.lang === 'nl' ? 'L’Atelier By - Gezochte handelspanden.pdf' : 'L’Atelier By - Locaux recherchés.pdf'}</div>}
+                  {sms && (
+                    <div style={{ marginTop: 10, borderTop: `1px solid ${LIGNE}`, paddingTop: 8 }}>
+                      <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>SMS · {apercu.smsEtat === 'pret' ? apercu.smsNum : apercu.smsEtat === 'fixe' ? `${apercu.smsNum} est un fixe : pas de SMS` : 'aucun numéro : pas de SMS'}</div>
+                      {apercu.smsEtat === 'pret' && <div style={{ display: 'inline-block', background: '#E9E9EF', borderRadius: 12, padding: '7px 11px', fontSize: '12.5px', maxWidth: 360 }}>{apercu.smsTexte}</div>}
+                    </div>
+                  )}
                 </div>
               )}
             </>
@@ -483,8 +520,10 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
           const ok = resultats.filter((r) => r.statut === 'envoye').length
           const ko = resultats.filter((r) => r.statut === 'echec')
           const autres = resultats.filter((r) => r.statut === 'sans_email' || r.statut === 'exclu')
+          const smsOk = resultats.filter((r) => r.sms === 'envoye').length
+          const smsKo = resultats.filter((r) => r.sms === 'echec').length
           return <span style={{ fontSize: '12.5px', color: ko.length ? AMBRE : VERT }} title={ko.map((r) => `${r.agence} : ${r.erreur}`).join('\n')}>
-            ✓ {ok} envoyé{ok > 1 ? 's' : ''}{ko.length ? ` · ⚠ ${ko.length} échec${ko.length > 1 ? 's' : ''} (${ko.slice(0, 3).map((r) => r.agence).join(', ')})` : ''}{autres.length ? ` · ${autres.length} écarté${autres.length > 1 ? 's' : ''}` : ''}
+            ✓ {ok} envoyé{ok > 1 ? 's' : ''}{ko.length ? ` · ⚠ ${ko.length} échec${ko.length > 1 ? 's' : ''} (${ko.slice(0, 3).map((r) => r.agence).join(', ')})` : ''}{autres.length ? ` · ${autres.length} écarté${autres.length > 1 ? 's' : ''}` : ''}{sms ? ` · ${smsOk} SMS${smsKo ? `, ⚠ ${smsKo} SMS en échec` : ''}` : ''}
           </span>
         })()}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8 }}>

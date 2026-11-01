@@ -781,6 +781,14 @@
   contacté il y a moins de 90 jours est signalé à la confirmation. Les réponses arrivent par la relève
   IMAP, rangées sur l'agence. Ligne « répondez STOP » au bas du mail type : un STOP se pose à la main
   (« Ne reçoit pas » sur le contact).
+- **SMS après l'e-mail** (client, 1er nov. 2026 : « rajouter envoyer un SMS : Bonjour, je vous ai envoyé
+  un mail ; si pas visible, aller voir dans vos spams. Merci, Pierre ») : case « + SMS » de l'Envoi
+  (cochée d'office, grisée sans SMS connecté), texte FR / NL éditable (bloc `sms` du réglage
+  `agences_prospection`, tout en GSM-7 : 1 SMS ; compteur `coutSms`). Il ne part qu'APRÈS un e-mail
+  parti et seulement vers un MOBILE (numéro du contact, sinon de l'agence — `sms_e164`, `sms_mobile` ;
+  colonne FIXE « SMS » de 54 px : mobile / fixe / —), avec accusé de réception et la copie de
+  supervision (`sms_copie_numero`) ; trace `crm_messages` canal `sms` (`to_addr` = l'e-mail du contact :
+  il apparaît dans le fil de l'agence, étiquettes « Agence,<nom>,SMS »). `GET /agences/sms-pret`.
 
 ## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
 

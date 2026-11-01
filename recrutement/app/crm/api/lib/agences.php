@@ -210,7 +210,7 @@ function ag_fiche(int $id): ?array
     $mails = [];
     if ($w !== '0') {
         $q = db()->prepare("SELECT id, direction, from_addr, to_addr, subject, body, status, error, tags, read_at, created_by, created_at FROM crm_messages
-                             WHERE channel = 'email' AND hidden = 0 AND $w ORDER BY created_at DESC, id DESC LIMIT 100");
+                             WHERE channel IN ('email','sms') AND hidden = 0 AND $w ORDER BY created_at DESC, id DESC LIMIT 100");
         $q->execute($val);
         foreach ($q->fetchAll() as $r) {
             $mails[] = ['id' => (int) $r['id'], 'sens' => (string) $r['direction'], 'de' => (string) ($r['from_addr'] ?? ''), 'a' => (string) ($r['to_addr'] ?? ''),
@@ -411,7 +411,7 @@ function agences_route(string $method, string $path): ?array
 {
     ag_schema();
     // Prospection : recherche Google, e-mails des sites, brochure, envoi groupé.
-    if (preg_match('#^/agences/(recherche|pistes|modele|envoi|brochure)(/|$)#', $path)) {
+    if (preg_match('#^/agences/(recherche|pistes|modele|envoi|brochure|sms-pret)(/|$)#', $path)) {
         require_once __DIR__ . '/agences_prospection.php';
         agp_schema();
         return agences_prospection_route($method, $path);
@@ -464,10 +464,11 @@ function agences_route(string $method, string $path): ?array
     }
     if ($method === 'GET' && $path === '/agences/contacts') {
         // pour la newsletter « nouvelles localisations » : chaque contact avec son agence
-        $q = db()->query('SELECT c.*, a.nom AS agence, a.type AS agence_type, a.statut AS agence_statut, a.ville AS agence_ville, a.cp AS agence_cp FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id ORDER BY a.nom, c.nom');
+        $q = db()->query('SELECT c.*, a.nom AS agence, a.type AS agence_type, a.statut AS agence_statut, a.ville AS agence_ville, a.cp AS agence_cp, a.telephone AS agence_tel FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id ORDER BY a.nom, c.nom');
         return ['contacts' => array_map(fn ($r) => ag_contact_json($r) + ['agence' => (string) $r['agence'], 'agenceType' => (string) $r['agence_type'],
             'agenceStatut' => (string) $r['agence_statut'], 'agenceVille' => (string) ($r['agence_ville'] ?? ''),
-            'agenceProvince' => (string) ($r['agence_cp'] ?? '') !== '' && function_exists('be_province') ? be_province((string) $r['agence_cp']) : ''], $q->fetchAll())];
+            'agenceProvince' => (string) ($r['agence_cp'] ?? '') !== '' && function_exists('be_province') ? be_province((string) $r['agence_cp']) : '',
+            'agenceTel' => (string) ($r['agence_tel'] ?? '')], $q->fetchAll())];
     }
     return null;
 }
