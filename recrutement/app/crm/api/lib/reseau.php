@@ -81,6 +81,22 @@ function reseau_schema(): void
     db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_statut (
         opp_id INT NOT NULL PRIMARY KEY, statut VARCHAR(12) NOT NULL, par VARCHAR(160) NULL,
         le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+    // l'exploitant d'un magasin (client, 1er nov. 2026 : « dans le tableau des magasins, le nom du
+    // propriétaire et le mail de contact » — l'annexe 6 du DIP n'a plus de liste « entreprises du réseau »)
+    db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_contact (
+        opp_id INT NOT NULL PRIMARY KEY, proprietaire VARCHAR(190) NULL, email VARCHAR(190) NULL, par VARCHAR(160) NULL,
+        le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+}
+
+/** L'exploitant de chaque emplacement : [opp_id => ['proprietaire' => …, 'email' => …]]. */
+function reseau_contacts(): array
+{
+    reseau_schema();
+    $out = [];
+    foreach (db()->query('SELECT opp_id, proprietaire, email FROM crm_reseau_contact') as $r) {
+        $out[(int) $r['opp_id']] = ['proprietaire' => (string) ($r['proprietaire'] ?? ''), 'email' => (string) ($r['email'] ?? '')];
+    }
+    return $out;
 }
 
 /** « Hors du réseau » choisi sur la fiche (statut 'hors') ; les anciens « ouverture / recherche » sont ignorés. */
@@ -127,6 +143,14 @@ function reseau_valider(array $b): array
         $n = $b['clients'] === null || $b['clients'] === '' ? 0 : max(0, (int) $b['clients']);
         if ($n > 0) db()->prepare('INSERT INTO crm_reseau_clients (opp_id, clients, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE clients = VALUES(clients), par = VALUES(par), le = NOW()')->execute([(int) $mc[1], $n, $par]);
         else db()->prepare('DELETE FROM crm_reseau_clients WHERE opp_id = ?')->execute([(int) $mc[1]]);
+    }
+    // L'exploitant du magasin (propriétaire et e-mail de contact) : vides = retirés.
+    if (preg_match('/^opp:(\d+)$/', $cle, $mx) && (array_key_exists('proprietaire', $b) || array_key_exists('contactEmail', $b))) {
+        $pr = mb_substr(trim((string) ($b['proprietaire'] ?? '')), 0, 190);
+        $em = mb_strtolower(trim((string) ($b['contactEmail'] ?? '')));
+        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return ['error' => 'email', 'message' => 'E-mail de contact de l’exploitant illisible.', 'code' => 422];
+        if ($pr !== '' || $em !== '') db()->prepare('INSERT INTO crm_reseau_contact (opp_id, proprietaire, email, par, le) VALUES (?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE proprietaire = VALUES(proprietaire), email = VALUES(email), par = VALUES(par), le = NOW()')->execute([(int) $mx[1], $pr !== '' ? $pr : null, $em !== '' ? $em : null, $par]);
+        else db()->prepare('DELETE FROM crm_reseau_contact WHERE opp_id = ?')->execute([(int) $mx[1]]);
     }
     // Seul choix de la fiche : « Hors du réseau » ('hors') ; '' = la section suit le Type de l'emplacement.
     if (preg_match('/^opp:(\d+)$/', $cle, $ms) && array_key_exists('statut', $b)) {
@@ -230,6 +254,7 @@ function reseau_vue(bool $frais = false): array
     foreach ($opps as $o) { $k = reseau_ville((string) $o['city']); if ($k !== '') $oppParVille[$k][] = $o; }
     $valides = reseau_valides();
     $clients = reseau_clients();
+    $contacts = reseau_contacts();
     $statuts = reseau_statuts();
     $oppParId = [];
     foreach ($opps as $o) $oppParId[(int) $o['id']] = $o;
@@ -273,7 +298,8 @@ function reseau_vue(bool $frais = false): array
             'ytd' => isset($ca[$id]['ytd']) ? round($ca[$id]['ytd']) : null,
             'ytdRef' => isset($ca[$id]['ytdRef']) ? round($ca[$id]['ytdRef']) : null,
             'depuis' => preg_match('/^(\d{4})/', $ouvert, $m) ? (int) $m[1] : null, 'ouvertLe' => $ouvert,
-            'franchise' => $sh['fr'], 'exploitant' => (string) ($s['fr'] ?? ''),
+            'franchise' => $sh['fr'], 'exploitant' => is_string($s['fr'] ?? null) ? (string) $s['fr'] : '',
+            'proprietaire' => $o ? ($contacts[(int) $o['id']]['proprietaire'] ?? '') : '', 'contactEmail' => $o ? ($contacts[(int) $o['id']]['email'] ?? '') : '',
         ];
     }
     usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
@@ -296,7 +322,8 @@ function reseau_vue(bool $frais = false): array
         $propPot = $potentiel($o);
         $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']), 'kind' => $kind,
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
-            'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => '', 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
+            'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => '',
+            'proprietaire' => $contacts[$id]['proprietaire'] ?? '', 'contactEmail' => $contacts[$id]['email'] ?? '', 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
                 'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
         // Type « Ouvert » sans boutique du Cockpit reliée : un magasin ouvert (sans chiffres tant que
         // la boutique n'est pas reliée).
@@ -319,9 +346,16 @@ function reseau_vue(bool $frais = false): array
     usort($signes, $parDate);
     usort($prospection, fn ($a, $b) => [-($a['etape'] ?? 0), $a['nom']] <=> [-($b['etape'] ?? 0), $b['nom']]);
 
+    $parOpp = [];
+    foreach ($valides as $k => $v) {
+        if (str_starts_with((string) $k, 'opp:') && (int) substr((string) $k, 4) > 0) $parOpp[(int) substr((string) $k, 4)] = ['cp' => $v['cp'], 'potentiel' => $v['potentiel'], 'le' => $v['le']];
+    }
     return ['ok' => true, 'cockpit' => is_array($stores), 'erreur' => $e1 ?: $e2, 'annees' => $annees, 'annee' => $an, 'moisClos' => $moisClos,
         'hors' => array_keys(array_filter($statuts, fn ($x) => $x === 'hors')), 'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'travaux' => $travaux, 'signes' => $signes, 'prospection' => $prospection,
-        'annexe' => reseau_annexe_reglage(), 'lu' => date('Y-m-d H:i:s')];
+        'annexe' => reseau_annexe_reglage(), 'lu' => date('Y-m-d H:i:s'),
+        // CA potentiel et code postal VALIDÉS de chaque emplacement (fiche → bloc Réseau), qu'il soit
+        // dans une section ou non : Générer en tire le CA à maturité du DIP (annexes 0 et 11).
+        'valides' => (object) $parOpp];
 }
 
 function reseau_route(string $method, string $path): ?array

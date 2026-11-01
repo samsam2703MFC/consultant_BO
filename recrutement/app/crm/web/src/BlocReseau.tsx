@@ -11,7 +11,7 @@ const EtudePotentiel = lazy(() => import('./EtudePotentiel'))
  * case « Valider pour le réseau » ; le code postal est celui de la fiche. Enregistré par le MÊME
  * « Enregistrer » que la fiche (`Emplacements.save` → `validerReseau`). */
 
-export type ReseauEd = { storeId: string; potentiel: string; clients: string; statut: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
+export type ReseauEd = { storeId: string; potentiel: string; clients: string; proprietaire: string; contactEmail: string; statut: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
 
 const SEC = '#5A5A5F', MUT = '#86868B', ACCENT = '#8D1D2C', AMBRE = '#8A6215', VERT = '#1A6629'
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14, color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '9px 11px' }
@@ -67,7 +67,7 @@ export default function BlocReseau(p: {
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
       // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
       const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', statut: id && r.hors?.includes(id) ? 'hors' : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', proprietaire: ligne?.proprietaire ?? '', contactEmail: ligne?.contactEmail ?? '', statut: id && r.hors?.includes(id) ? 'hors' : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
@@ -78,6 +78,7 @@ export default function BlocReseau(p: {
   const cp = (p.opp.postalCode ?? '').trim()
   const info = infoCp(table, cp)
   const potNum = v.potentiel.trim() ? Number(v.potentiel) : null
+  const exploitantCockpit = d.ouverts.find((x) => x.id && x.id === v.storeId)?.exploitant ?? ''
   const anRef = String(d.annees[d.annees.length - 1])
   const comparer = d.ouverts.filter((o) => (o.ans[anRef] ?? 0) > 0).map((o) => ({ nom: o.ville || o.nom, ca: o.ans[anRef] as number })).slice(0, 4)
   const peutEstimer = p.cps.length > 0 || !!centre
@@ -142,6 +143,17 @@ export default function BlocReseau(p: {
         <span style={lab} title="Estimation : le Cockpit ne connaît pas les clients uniques. Sert au taux de pénétration de la zone (écran Réseau).">Clients uniques par mois (estimation)</span>
         <input value={v.clients} onChange={(e) => maj({ clients: e.target.value.replace(/[^\d]/g, '') })} inputMode="numeric" placeholder="à chiffrer" style={{ ...champ, width: 170 }} />
       </label>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <label style={{ flex: '1 1 200px' }}>
+          <span style={lab} title="Annexe 6 du DIP et écran Réseau : la société ou la personne qui exploite le magasin">Propriétaire / exploitant</span>
+          <input value={v.proprietaire} onChange={(e) => maj({ proprietaire: e.target.value })} placeholder={exploitantCockpit || 'Nom de la société ou de la personne'} style={champ} />
+        </label>
+        <label style={{ flex: '1 1 200px' }}>
+          <span style={lab}>E-mail de contact</span>
+          <input type="email" value={v.contactEmail} onChange={(e) => maj({ contactEmail: e.target.value.trim() })} placeholder="contact@…" style={champ} />
+        </label>
+      </div>
+      {v.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contactEmail) && <div style={{ fontSize: 12, color: AMBRE, marginTop: -6 }}>⚠ E-mail de contact illisible : il ne sera pas enregistré.</div>}
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13 }} title="Le code postal et le CA potentiel ci-dessus font foi à l’écran Réseau et dans l’annexe 6 du DIP">
         <input type="checkbox" checked={v.valider} disabled={!cp} onChange={(e) => { maj({ valider: e.target.checked }); if (e.target.checked && !p.aPreEtude && peutEstimer) setModale(true) }} /> Valider le code postal et le CA potentiel pour le réseau
       </label>

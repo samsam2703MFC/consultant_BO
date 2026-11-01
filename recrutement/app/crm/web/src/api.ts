@@ -3013,14 +3013,18 @@ export async function telechargerPdf(ids: number[], nom: string): Promise<string
 /* ---- Développement → Réseau (et annexe 6 du DIP) ---- */
 export type ReseauValide = { cp: string; potentiel: number | null; oppId: number | null; par: string; le: string }
 export type ReseauPropose = { cp: string; cpSource: '' | 'cockpit' | 'emplacement'; potentiel: number | null; potSource: '' | 'implantation' | 'emplacement' }
-type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose; clients?: number | null; statutForce?: string }
+type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose; clients?: number | null; statutForce?: string
+  /** L'exploitant du magasin, saisi sur la fiche de l'emplacement (annexe 6 du DIP). */
+  proprietaire?: string; contactEmail?: string }
 export type ReseauOuvert = ReseauValidation & { lie?: boolean; id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
   ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string; sansCockpit?: boolean }
 /** Un emplacement en travaux, signé ou en prospection (la section suit le Type de la fiche). */
 export type ReseauLieu = ReseauValidation & { oppId: number; nom: string; ville: string; cp: string; kind: OppKind; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null; candidats: number; etape: number | null }
 export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }
 export type Reseau = { ok: boolean; hors?: number[]; cockpit: boolean; erreur: string | null; annees: number[]; annee: number; moisClos: number; nbEtapes: number
-  franchiseLue: boolean; ouverts: ReseauOuvert[]; travaux: ReseauLieu[]; signes: ReseauLieu[]; prospection: ReseauLieu[]; annexe: ReseauAnnexe; lu: string }
+  franchiseLue: boolean; ouverts: ReseauOuvert[]; travaux: ReseauLieu[]; signes: ReseauLieu[]; prospection: ReseauLieu[]; annexe: ReseauAnnexe; lu: string
+  /** CA potentiel et code postal validés de chaque emplacement (clé = son id), dans une section ou non. */
+  valides?: Record<string, { cp: string; potentiel: number | null; le: string }> }
 /** null = lecture impossible. */
 export async function lireReseau(frais = false): Promise<Reseau | null> {
   try {
@@ -3031,7 +3035,7 @@ export async function lireReseau(frais = false): Promise<Reseau | null> {
   } catch { return null }
 }
 /** Valide (ou corrige) le code postal et le CA potentiel d'une ligne du réseau ; rend le réseau relu. */
-export async function validerReseau(v: { cle: string; cp?: string; potentiel?: number | null; oppId?: number | null; storeId?: string; lienSeul?: boolean; clients?: number | null; statut?: string }): Promise<{ d: Reseau | null; erreur: string }> {
+export async function validerReseau(v: { cle: string; cp?: string; potentiel?: number | null; oppId?: number | null; storeId?: string; lienSeul?: boolean; clients?: number | null; statut?: string; proprietaire?: string; contactEmail?: string }): Promise<{ d: Reseau | null; erreur: string }> {
   try {
     const r = await apiFetch('/reseau/valider', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
     const d = await r.json().catch(() => null)

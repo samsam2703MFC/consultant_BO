@@ -319,7 +319,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Annexe 6 : le réseau (magasins ouverts et leur CA par année, en ouverture…), lu au Cockpit.
   const aReseau = docs.some((d) => d.body.includes('data-reseau="annexe"') || (d.bodyNl ?? '').includes('data-reseau="annexe"'))
   const [reseau, setReseau] = useState<Reseau | null | undefined>(undefined)
-  useEffect(() => { if (aReseau) void lireReseau().then((r) => setReseau(r)) }, [aReseau])
+  // … et le CA potentiel VALIDÉ de l'emplacement (fiche → bloc Réseau) : il fait le CA à maturité.
+  const aCaMaturite = docs.some((d) => d.variables.some((v) => v.key === 'ca_maturite')) || aPres
+  const attendReseau = aReseau || (aCaMaturite && !!oppId)
+  useEffect(() => { if (attendReseau) void lireReseau().then((r) => setReseau(r)) }, [attendReseau])
   const [contours, setContours] = useState<Contour[] | null>(null)
   useEffect(() => { if (aCarte || aReseau) void chargerContours().then(setContours).catch(() => setContours([])) }, [aCarte, aReseau])
   // La carte : la zone de chalandise de l'emplacement ; à défaut les codes postaux cités dans le
@@ -346,7 +349,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // d'implantation, sinon le CA saisi sur l'emplacement (« 640 k€ », « 1,2 M€ », « 640 000 € »).
   const montant = (txt?: string) => { const t = (txt ?? '').toLowerCase(); const n = nombreFr(t); return /\d\s*k/.test(t) ? n * 1000 : /\d\s*(m€|m\b|million)/.test(t) ? n * 1e6 : n }
   const implCand = oppId ? impls?.find((x) => x.oppId === oppId) : undefined
+  // Client, 1er nov. 2026 (Anderlues : le DIP comptait 600 000 € quand la fiche disait 1 618 000 €) :
+  // le CA potentiel VALIDÉ sur la fiche de l'emplacement (bloc Réseau, modifiable à tout moment) passe d'abord.
+  const valideReseau = oppId && reseau ? reseau.valides?.[String(oppId)] ?? [...reseau.ouverts, ...reseau.travaux, ...reseau.signes, ...reseau.prospection].find((x) => x.oppId === oppId)?.valide ?? null : null
   const caEmpl: { val: string; quoi: string } | null = (() => {
+    if (valideReseau?.potentiel && valideReseau.potentiel > 0) return { val: String(Math.round(valideReseau.potentiel)), quoi: `CA potentiel validé sur la fiche de l’emplacement${valideReseau.le ? ` le ${valideReseau.le.slice(8, 10)}/${valideReseau.le.slice(5, 7)}/${valideReseau.le.slice(0, 4)}` : ''}` }
     if (implCand?.caPlan && implCand.caPlan > 0) return { val: String(Math.round(implCand.caPlan)), quoi: `CA plan du dossier d’implantation ${implCand.code}` }
     const n = montant(oppCand?.revenue)
     return n > 0 ? { val: String(Math.round(n)), quoi: `CA saisi sur l’emplacement (${(oppCand?.revenue ?? '').trim()})` } : null
@@ -464,7 +471,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       return next
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, impls, boutiques, zoneEditee, langDoc])
+  }, [candIdx, prospect, stageName, vars, retenues, termes, zones, tableCp, opps, impls, boutiques, zoneEditee, langDoc, reseau])
 
   // Déjà généré pour ce candidat ? Une nouvelle génération ajoute une version.
   useEffect(() => {
@@ -599,7 +606,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (d.body.includes('data-budget')) {
       if (bud === undefined) return { txt: 'référentiel…', ton: 'neutre' }
       if (!bud) return { txt: '⚠ référentiel', ton: 'ko', titre: 'Le compte de résultat du référentiel n’a pas pu être lu (Implantations → Référentiel).' }
-      if (!(nombreFr(values.ca_maturite) > 0)) return { txt: '⚠ CA de l’emplacement', ton: 'ko', titre: 'Le CA à maturité vient de l’emplacement : renseignez le CA plan de son dossier d’implantation (ou le CA prévu de l’emplacement).' }
+      if (!(nombreFr(values.ca_maturite) > 0)) return { txt: '⚠ CA de l’emplacement', ton: 'ko', titre: 'Le CA à maturité vient de l’emplacement : validez son CA potentiel (fiche de l’emplacement → bloc Réseau), sinon le CA plan de son dossier d’implantation ou le CA prévu.' }
       return { txt: '📊 budget 5 ans', ton: 'ok', titre: `CA de la 5e année : ${values.ca_maturite} € HT, ${values.croissance_ca || '7,5'} % par an` }
     }
     if (d.body.includes('data-tfbuddy')) {
@@ -761,7 +768,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         </button>
                       : k === 'ca_maturite'
                         ? <button type="button" onClick={versEmplacement} disabled={!oppId || !onEmplacement}
-                            title={!oppCand ? undefined : caEmpl ? caEmpl.quoi + (onEmplacement ? ' — modifier sur l’emplacement' : '') : 'À renseigner sur l’emplacement : le CA plan de son dossier d’implantation'}
+                            title={!oppCand ? undefined : caEmpl ? caEmpl.quoi + (onEmplacement ? ' — modifier sur l’emplacement' : '') : 'À renseigner sur l’emplacement : son CA potentiel (bloc Réseau), sinon le CA plan de son dossier d’implantation'}
                             style={{ ...input, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', background: '#F8F8FA', cursor: oppId && onEmplacement ? 'pointer' : 'default', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.1)' }}>
                             <span style={{ flex: 1, minWidth: 0, color: vide ? ACCENT : '#1D1D1F', fontWeight: vide ? 600 : 400 }}>
                               {val ? `${Math.round(nombreFr(val)).toLocaleString('fr-BE')} € HT par an` : !oppCand ? 'Candidat sans emplacement : rattachez-le d’abord' : 'À renseigner sur l’emplacement →'}
@@ -972,7 +979,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (aReseau && (reseau === undefined || contours === null))} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>

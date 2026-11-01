@@ -2780,9 +2780,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // contrat), le nom de domaine, la formation du cessionnaire, le stock de départ (Conditions
 // du contrat), l'indexation (art. 26.5 : première actualisation, mois de l'indice — à la
 // génération) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
-const DIP_LIB_VERSION = 25;
+const DIP_LIB_VERSION = 27;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061']];
 const DIP_ANCIENS_NOMS_NL = [];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2835,11 +2835,12 @@ const DIP_ANCIENS = [
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
-    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72'],
+    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72', 'a529c76f36942ee5ce3debdc390add7351729ed3'],
     'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f', '81fa54bd085313d16c76f8f370bfb9bb2129a1f7'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
+    'dip-annexe-11' => ['39058d8541e8c740b31b49badf8eebdc0cd23419'],
     'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
     'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c'],

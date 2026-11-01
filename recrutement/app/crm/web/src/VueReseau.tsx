@@ -14,7 +14,7 @@ const ENCRE = '#1D1D1F', SEC = '#5A5A5F', MUT = '#86868B', FILET = '#E5E5EA', AC
 const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: ENCRE, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
 const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
-const COL = { cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96, hab: 104, cli: 104, pen: 92 }
+const COL = { exp: 200, cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96, hab: 104, cli: 104, pen: 92 }
 const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
@@ -59,9 +59,9 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   }
   const exporter = () => {
     const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
-    const lignes = [['Section', 'Magasin', 'Code postal', 'CA potentiel', `CA ${a3}`, `CA ${a2}`, `CA ${a1}`, `CA ${r.annee} (${periode})`, `${r.annee - 1} mêmes mois`, 'Franchisé depuis', 'Habitants (zone)', 'Codes postaux', 'Clients uniques / mois', 'Pénétration (%)'].join(';')]
-    for (const o of r.ouverts) lignes.push(['Ouvert', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', o.ans[a3] ?? '', o.ans[a2] ?? '', o.ans[a1] ?? '', o.ytd ?? '', o.ytdRef ?? '', o.depuis ?? '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
-    for (const st of ['travaux', 'signe', 'prospection'] as const) for (const o of lieuxDe(r, st)) lignes.push([STATUTS[st].fr, o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
+    const lignes = [['Section', 'Magasin', 'Exploitant', 'E-mail de contact', 'Code postal', 'CA potentiel', `CA ${a3}`, `CA ${a2}`, `CA ${a1}`, `CA ${r.annee} (${periode})`, `${r.annee - 1} mêmes mois`, 'Franchisé depuis', 'Habitants (zone)', 'Codes postaux', 'Clients uniques / mois', 'Pénétration (%)'].join(';')]
+    for (const o of r.ouverts) lignes.push(['Ouvert', o.nom, o.proprietaire || o.exploitant, o.contactEmail ?? '', o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', o.ans[a3] ?? '', o.ans[a2] ?? '', o.ans[a1] ?? '', o.ytd ?? '', o.ytdRef ?? '', o.depuis ?? '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
+    for (const st of ['travaux', 'signe', 'prospection'] as const) for (const o of lieuxDe(r, st)) lignes.push([STATUTS[st].fr, o.nom, o.proprietaire || (st === 'prospection' ? '' : o.candidat), o.contactEmail ?? '', o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', '', zoneDe(o.oppId, o.cp, o.ville).hab ?? '', zoneDe(o.oppId, o.cp, o.ville).cps.join(' '), o.clients ?? '', penCsv(o.oppId, o.cp, o.ville, o.clients ?? null)].map(q).join(';'))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' }))
     a.download = `reseau-${r.lu.slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
@@ -89,6 +89,12 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
       {v.valide
         ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
         : <span style={{ fontSize: 11, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
+    </span>
+  )
+  const expl = (nom?: string, mail?: string) => (
+    <span style={{ width: COL.exp, flex: '0 0 auto', padding: '0 10px', minWidth: 0, overflow: 'hidden' }}>
+      <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: nom ? '#1D1D1F' : MUT }} title={nom || 'À renseigner sur la fiche de l’emplacement'}>{nom || '—'}</div>
+      {mail && <a href={'mailto:' + mail} onClick={(e) => e.stopPropagation()} style={{ display: 'block', fontSize: 11, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={mail}>{mail}</a>}
     </span>
   )
   const ligne = (cle: string, nom: React.ReactNode, cellules: React.ReactNode, onClick?: () => void, titre?: string) => (
@@ -160,9 +166,10 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
       {sansCp.length > 0 && <div style={{ fontSize: 12, color: AMBRE, marginTop: 6 }}>⚠ Pas sur la carte (code postal inconnu) : {sansCp.join(', ')} — renseignez le code postal de l’emplacement.</div>}
 
       <div style={{ ...carte, marginTop: 16, overflowX: 'auto' }}>
-        <div style={{ minWidth: 1400 }}>
+        <div style={{ minWidth: 1600 }}>
           <div style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}` }}>
             <span style={{ ...th, flex: '1 1 auto', minWidth: 180 }}>Magasin</span>
+            <span style={{ ...th, width: COL.exp }} title="Propriétaire / exploitant et e-mail de contact, saisis sur la fiche de l’emplacement (bloc Réseau)">Exploitant</span>
             <span style={{ ...th, width: COL.cp }}>Code postal</span>
             <span style={{ ...th, width: COL.pot, textAlign: 'right' }} title="CA plan du dossier d’implantation, sinon CA prévu de l’emplacement">CA potentiel</span>
             <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a3}</span>
@@ -178,7 +185,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
           {section('ouvert', r.ouverts.map((o) => ligne('o' + (o.id || 'opp' + o.oppId),
             <><span style={{ fontWeight: 500 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Ouvert » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
               : (o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
-            <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
+            <>{expl(o.proprietaire || o.exploitant, o.contactEmail)}{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
               {ca(o.ans[a3] ?? null, COL.a)}{ca(o.ans[a2] ?? null, COL.a)}{ca(o.ans[a1] ?? null, COL.a)}{ca(o.ytd, COL.an, periode)}
               <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
             o.oppId ? () => p.onEmplacement(o.oppId as number) : () => p.onNouvelEmplacement({ city: o.ville || o.nom, postalCode: o.cp || cpDeVille(o.ville, table), storeId: o.id }),
@@ -189,7 +196,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
                 ? (o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat') + (o.candidat ? ` · retenu : ${o.candidat}` : '')
                 : (o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer') + (o.candidat ? ` · ${o.candidat}` : '')}
               {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>Countdown ›</button>}</div></>,
-            <>{cp(o.cp, o.ville, st)}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
+            <>{expl(o.proprietaire || (st === 'prospection' ? '' : o.candidat), o.contactEmail)}{cp(o.cp, o.ville, st)}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
               <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>{penet(o.oppId, o.cp, o.ville, o.clients ?? null)}{etatVal(o)}</>,
             () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : Type, code postal, CA potentiel, validation')), lieuxDe(r, st).length))}
         </div>

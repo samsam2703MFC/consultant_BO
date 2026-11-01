@@ -176,20 +176,22 @@ export function annexeReseauHtml(d: Reseau | null, o: { contours: Contour[]; tab
     const e = evolTxt(evol(ref, v), o.lang)
     return `<td style="text-align:right;white-space:nowrap">${keur(v, o.lang)}${e ? `<br><span style="font-size:8pt;color:${(evol(ref, v) ?? 0) >= 0 ? '#1A6629' : '#B42318'}">${e}</span>` : ''}</td>`
   }
-  const tete = `<thead><tr><td><strong>${L('Magasin', 'Winkel')}</strong></td><td><strong>${L('Code postal', 'Postcode')}</strong></td><td style="text-align:right"><strong>${L('CA potentiel', 'Omzetpotentieel')}</strong></td>`
+  // L'exploitant (client, 1er nov. 2026 : la liste « entreprises du réseau » rejoint le tableau des magasins)
+  const exp = (nom: string, mail: string) => `<td style="word-break:break-word">${nom ? esc(nom) : '—'}${mail ? `<br><span style="font-size:8pt;color:#5A5A5F">${esc(mail)}</span>` : ''}</td>`
+  const tete = `<thead><tr><td><strong>${L('Magasin', 'Winkel')}</strong></td><td><strong>${L('Exploitant', 'Uitbater')}</strong></td><td><strong>${L('Code postal', 'Postcode')}</strong></td><td style="text-align:right"><strong>${L('CA potentiel', 'Omzetpotentieel')}</strong></td>`
     + `<td style="text-align:right"><strong>${a3}</strong></td><td style="text-align:right"><strong>${a2}</strong></td><td style="text-align:right"><strong>${a1}</strong></td>`
     + `<td style="text-align:right"><strong>${d.annee}*</strong></td><td style="text-align:right"><strong>${L('Depuis', 'Sinds')}</strong></td></tr></thead>`
-  const sec = (s: Statut) => `<tr><td colspan="8" style="background:#F8F8FA;color:${STATUTS[s].c}"><strong>${nl ? STATUTS[s].nl : STATUTS[s].fr} (${nb(s)})</strong></td></tr>`
+  const sec = (s: Statut) => `<tr><td colspan="9" style="background:#F8F8FA;color:${STATUTS[s].c}"><strong>${nl ? STATUTS[s].nl : STATUTS[s].fr} (${nb(s)})</strong></td></tr>`
   const vide = '<td style="text-align:right">—</td>'
   const ville = (v: string, cp: string) => `${esc(cp || cpDeVille(v, o.table) || '—')}${v ? ` <span style="color:#5A5A5F">${esc(v)}</span>` : ''}`
   let lignes = sec('ouvert') + (d.ouverts.length ? d.ouverts.map((m) =>
-    `<tr><td>${esc(m.nom)}${m.franchise === false ? `<br><span style="font-size:8pt;color:#86868B">${L('en propre', 'eigen winkel')}</span>` : ''}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>`
+    `<tr><td>${esc(m.nom)}${m.franchise === false ? `<br><span style="font-size:8pt;color:#86868B">${L('en propre', 'eigen winkel')}</span>` : ''}</td>${exp(m.proprietaire || m.exploitant, m.contactEmail ?? '')}<td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>`
     + cellCa(m.ans[a3] ?? null, null) + cellCa(m.ans[a2] ?? null, m.ans[a3] ?? null) + cellCa(m.ans[a1] ?? null, m.ans[a2] ?? null) + cellCa(m.ytd, m.ytdRef)
-    + `<td style="text-align:right">${m.depuis ?? '—'}</td></tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
+    + `<td style="text-align:right">${m.depuis ?? '—'}</td></tr>`).join('') : `<tr><td colspan="9">—</td></tr>`)
   for (const s of ['travaux', 'signe'] as const) if (voir[s]) lignes += sec(s) + (lieuxDe(d, s).length ? lieuxDe(d, s).map((m) =>
-    `<tr><td>${esc(m.nom)}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}<td style="text-align:right">${m.ouverture ? esc(m.ouverture.slice(0, 4)) : '—'}</td></tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
+    `<tr><td>${esc(m.nom)}</td>${exp(m.proprietaire || m.candidat, m.contactEmail ?? '')}<td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}<td style="text-align:right">${m.ouverture ? esc(m.ouverture.slice(0, 4)) : '—'}</td></tr>`).join('') : `<tr><td colspan="9">—</td></tr>`)
   if (voir.prospection) lignes += sec('prospection') + (d.prospection.length ? d.prospection.map((m) =>
-    `<tr><td>${esc(m.nom)}</td><td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}${vide}</tr>`).join('') : `<tr><td colspan="8">—</td></tr>`)
+    `<tr><td>${esc(m.nom)}</td>${exp(m.proprietaire ?? '', m.contactEmail ?? '')}<td>${ville(m.ville, m.cp)}</td><td style="text-align:right">${keur(m.potentiel, o.lang)}</td>${vide}${vide}${vide}${vide}${vide}</tr>`).join('') : `<tr><td colspan="9">—</td></tr>`)
   const note = L(`* ${d.annee} : ${p || 'aucun mois clos'}, comparé aux mêmes mois de ${d.annee - 1}. Chiffres d’affaires hors TVA issus du Cockpit du réseau, par année civile ; l’évolution compare chaque année à la précédente. Le CA potentiel est l’estimation du dossier d’implantation de l’emplacement : ce n’est ni une prévision, ni une garantie de chiffre d’affaires.`,
     `* ${d.annee}: ${p || 'geen afgesloten maand'}, vergeleken met dezelfde maanden van ${d.annee - 1}. Omzet exclusief btw uit de Cockpit van het netwerk, per kalenderjaar; de evolutie vergelijkt elk jaar met het vorige. Het omzetpotentieel is de raming uit het vestigingsdossier van de locatie: het is noch een prognose, noch een omzetgarantie.`)
   return `<p>${L(`État du réseau au ${esc(o.date)}.`, `Toestand van het netwerk op ${esc(o.date)}.`)}</p>`

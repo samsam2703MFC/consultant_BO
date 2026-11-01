@@ -815,12 +815,6 @@ DIPHTML,
 <h1>ANNEXE 6 : LISTE DES ENTREPRISES APPARTENANT AU RÉSEAU</h1>
 <h2>Les points de vente du réseau</h2>
 <section data-reseau="annexe"></section>
-<h2>Les entreprises du réseau</h2>
-<p class="dip-intro"><strong>Berdiff </strong></p>
-<p class="dip-intro"><strong>JDSO</strong></p>
-<p class="dip-intro"><strong>Max &amp; Sandra </strong></p>
-<p class="dip-intro"><strong>Sweet &amp; Cake</strong></p>
-<p class="dip-intro"><strong>Antalarmo</strong></p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -1940,7 +1934,7 @@ DIPHTML,
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>ANNEXE 11 : BUDGET INDICATIF SUR CINQ ANS</h1>
-<p>Trame remise au Candidat pour être complétée avec son expert-comptable. Elle applique au chiffre d’affaires de chaque année les ratios moyens du référentiel du Réseau L’ATELIER BY, en pourcentage du chiffre d’affaires hors taxes. Le chiffre d’affaires de la cinquième année est celui d’un Point de Vente arrivé à maturité ; les années précédentes s’en déduisent par la progression annuelle indiquée.</p>
+<p>Trame remise au Candidat pour être complétée avec son expert-comptable. Elle applique au chiffre d’affaires de chaque année les ratios moyens du référentiel du Réseau L’ATELIER BY, en pourcentage du chiffre d’affaires hors taxes. Le chiffre d’affaires de la cinquième année, celle d’un Point de Vente arrivé à maturité, est le chiffre d’affaires potentiel retenu pour ce Point de Vente à l’issue de la pré-étude de marché (annexe 4) ; les années précédentes s’en déduisent par la progression annuelle indiquée.</p>
 <section data-budget="5ans"><p><strong>[Le tableau se calcule à la génération du document, à partir du référentiel du Réseau.]</strong></p></section>
 <p><strong>Avertissement.</strong> Ces montants sont des hypothèses de calcul et non des prévisions. Ils ne constituent ni une étude de marché, ni un compte prévisionnel, ni un engagement du Franchiseur sur le chiffre d’affaires ou la rentabilité du Point de Vente. Ils s’arrêtent à l’excédent brut d’exploitation : les charges financières (crédit, leasing), les amortissements et les impôts restent à calculer. Le Candidat établit ses propres comptes prévisionnels avec son expert-comptable, sous sa seule responsabilité.</p>
 </div>

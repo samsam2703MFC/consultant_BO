@@ -857,9 +857,20 @@
   sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6
   du DIP** (lib v23, FR + NL) : « Les points de vente du réseau » + `<section data-reseau="annexe">`
   (remplacée à la génération par la carte, la légende, le tableau — CA par année AVEC l'évolution
-  en %, note : CA hors TVA du Cockpit, potentiel = estimation, ni prévision ni garantie), puis « Les
-  entreprises du réseau » (la liste d'avant, gardée). Générer : « 🗺 N ouverts » dans la colonne de
-  l'annexe, bouton grisé tant que le réseau se lit.
+  en %, note : CA hors TVA du Cockpit, potentiel = estimation, ni prévision ni garantie). Générer :
+  « 🗺 N ouverts » dans la colonne de l'annexe, bouton grisé tant que le réseau se lit.
+- **Exploitant de chaque magasin, plus de liste « Les entreprises du réseau »** (client, 1er nov.
+  2026 : « retirer Berdiff, JDSO, Max & Sandra, Sweet & Cake, Antalarmo de l'annexe 6, mais dans le
+  tableau des magasins avec le nom du propriétaire et l'e-mail de contact » ; lib **v26**, FR + NL) :
+  l'annexe 6 s'arrête au tableau ; colonne « Exploitant » (NL « Uitbater ») après « Magasin » — nom,
+  e-mail dessous. Saisis sur la fiche de l'emplacement, bloc Réseau : « Propriétaire / exploitant »
+  et « E-mail de contact » (`BlocReseau`, enregistrés par le même « Enregistrer » →
+  `PUT /reseau/valider` {proprietaire, contactEmail} ; clés absentes = conservés, les deux vides =
+  retirés, e-mail illisible = 422). Table `crm_reseau_contact` (opp_id, proprietaire, email, par, le ;
+  serveur seul). Lus sur chaque ligne (`proprietaire`, `contactEmail`) ; à défaut : l'exploitant du
+  Cockpit (`fr`) pour un ouvert, le candidat retenu pour travaux / signés. Écran Réseau : colonne
+  FIXE « Exploitant » de 200 px (e-mail en lien `mailto`), export CSV « Exploitant », « E-mail de
+  contact ».
 
 ## Légal : suivi des contrats et registre légal (oct. 2026)
 
@@ -2861,7 +2872,11 @@
   « Lecture des modèles… » puis « n'ont pas pu être lus » + « ↻ Réessayer » ; « introuvables » seulement
   quand la lecture a réussi sans eux. Diagnostic des données : lectures de `/doc-templates` (journal d'accès).
 - **Version 23** : annexe 6 = le réseau (voir « Développement → Réseau et annexe 6 du DIP »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (25) + `DIP_ANCIENS`
+- **Version 26** : annexe 6 sans « Les entreprises du réseau » (l'exploitant passe dans le tableau).
+- **Version 27** : annexe 11 — « Le chiffre d'affaires de la cinquième année, celle d'un Point de
+  Vente arrivé à maturité, est le chiffre d'affaires potentiel retenu pour ce Point de Vente à
+  l'issue de la pré-étude de marché (annexe 4) » (FR + NL) ; le montant est celui validé sur la fiche.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (27) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -2972,7 +2987,14 @@
   d'avant ne portent que « Hannut ». Il porte les conditions du lieu, la zone, la
   carte et le CA.
 - **CA à maturité (annexe 11) = le CA de l'emplacement, jamais saisi dans
-  Générer** (client, 31 oct. 2026 : « vient des données de l'emplacement ») : le
+  Générer** (client, 31 oct. 2026 : « vient des données de l'emplacement ») :
+  d'abord le **CA potentiel VALIDÉ sur la fiche de l'emplacement** (bloc Réseau —
+  client, 1er nov. 2026 : « le DIP d'Anderlues calcule sur 600 000 alors que la
+  pré-étude dit un autre montant ; se caler à la pré-étude, le champ, qui reste
+  éditable à tout moment » ; `GET /reseau` → `valides` {oppId: {cp, potentiel,
+  le}}, tous les emplacements, dans une section ou non ; Générer lit le réseau dès
+  qu'un document porte `ca_maturite` ou la page de présentation, bouton grisé tant
+  qu'il se lit) — il fait aussi le « CA cible à maturité » de l'annexe 0 ; sinon le
   « CA plan » de son dossier d'implantation (`GET /implantations` → `caPlan`, ce
   qu'« Éditer l'emplacement » montre quand le dossier existe), sinon le « CA
   prévu » saisi sur l'emplacement (« 640 k€ » lu ×1000) ; une ancienne condition

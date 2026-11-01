@@ -160,9 +160,10 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
       const pot = reseauEd.potentiel.trim() ? Number(reseauEd.potentiel) : null
       const clients = reseauEd.clients.trim() ? Number(reseauEd.clients) : null
       const cle = 'opp:' + id
+      const contact = { proprietaire: reseauEd.proprietaire.trim(), contactEmail: reseauEd.contactEmail.trim() }
       const r = reseauEd.valider
-        ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId, clients, statut: reseauEd.storeId ? '' : reseauEd.statut })
-        : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true, clients, statut: reseauEd.storeId ? '' : reseauEd.statut })
+        ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId, clients, statut: reseauEd.storeId ? '' : reseauEd.statut, ...contact })
+        : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true, clients, statut: reseauEd.storeId ? '' : reseauEd.statut, ...contact })
       if (!r.d) echecs.push(`Réseau : ${r.erreur}`)
       else if (!reseauEd.valider && reseauEd.etaitValide && !(await retirerValidationReseau(cle))) echecs.push('Réseau : validation non retirée')
     }
