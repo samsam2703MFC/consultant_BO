@@ -122,7 +122,7 @@ function ag_contact_json(array $r): array
     return ['id' => (int) $r['id'], 'agenceId' => (int) $r['agence_id'], 'prenom' => (string) $r['prenom'], 'nom' => (string) $r['nom'],
         'fonction' => (string) ($r['fonction'] ?? ''), 'email' => (string) ($r['email'] ?? ''), 'telephone' => (string) ($r['telephone'] ?? ''),
         'lang' => (string) $r['lang'], 'nlChoix' => (string) ($r['nl_choix'] ?? ''), 'nlStop' => (string) ($r['nl_stop'] ?? ''),
-        'notes' => (string) ($r['notes'] ?? '')];
+        'notes' => (string) ($r['notes'] ?? ''), 'prospecteLe' => (string) ($r['prospecte_le'] ?? '')];
 }
 
 function ag_bien_json(array $r): array
@@ -410,6 +410,12 @@ function ag_ecrire(int $id, array $b): array
 function agences_route(string $method, string $path): ?array
 {
     ag_schema();
+    // Prospection : recherche Google, e-mails des sites, brochure, envoi groupé.
+    if (preg_match('#^/agences/(recherche|pistes|modele|envoi|brochure)(/|$)#', $path)) {
+        require_once __DIR__ . '/agences_prospection.php';
+        agp_schema();
+        return agences_prospection_route($method, $path);
+    }
     $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
     if ($path === '/agences') {
         if ($method === 'GET') return ag_liste();
@@ -458,9 +464,10 @@ function agences_route(string $method, string $path): ?array
     }
     if ($method === 'GET' && $path === '/agences/contacts') {
         // pour la newsletter « nouvelles localisations » : chaque contact avec son agence
-        $q = db()->query('SELECT c.*, a.nom AS agence, a.type AS agence_type, a.statut AS agence_statut, a.ville AS agence_ville FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id ORDER BY a.nom, c.nom');
+        $q = db()->query('SELECT c.*, a.nom AS agence, a.type AS agence_type, a.statut AS agence_statut, a.ville AS agence_ville, a.cp AS agence_cp FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id ORDER BY a.nom, c.nom');
         return ['contacts' => array_map(fn ($r) => ag_contact_json($r) + ['agence' => (string) $r['agence'], 'agenceType' => (string) $r['agence_type'],
-            'agenceStatut' => (string) $r['agence_statut'], 'agenceVille' => (string) ($r['agence_ville'] ?? '')], $q->fetchAll())];
+            'agenceStatut' => (string) $r['agence_statut'], 'agenceVille' => (string) ($r['agence_ville'] ?? ''),
+            'agenceProvince' => (string) ($r['agence_cp'] ?? '') !== '' && function_exists('be_province') ? be_province((string) $r['agence_cp']) : ''], $q->fetchAll())];
     }
     return null;
 }

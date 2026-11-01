@@ -2822,14 +2822,14 @@ export async function reglagesNl(p: { cockpitApi: string }) { return nlJson<NlMa
 export type AgenceType = 'agence' | 'promoteur' | 'autre'
 export type AgenceStatut = 'actif' | 'a_contacter' | 'pause'
 export type BienStatut = 'propose' | 'a_etudier' | 'visite' | 'retenu' | 'refuse'
-export type AgenceContact = { id: number; agenceId: number; prenom: string; nom: string; fonction: string; email: string; telephone: string; lang: string; nlChoix: string; nlStop: string; notes: string }
+export type AgenceContact = { id: number; agenceId: number; prenom: string; nom: string; fonction: string; email: string; telephone: string; lang: string; nlChoix: string; nlStop: string; notes: string; prospecteLe?: string }
 export type AgenceBien = { id: number; agenceId: number; contactId: number | null; titre: string; adresse: string; cp: string; ville: string; surface: number | null; loyer: number | null; prix: number | null; lien: string; statut: BienStatut; msgId: number | null; oppId: number | null; lat: number | null; lng: number | null; notes: string; par: string; creeLe: string; majLe: string }
 export type Agence = { id: number; nom: string; type: AgenceType; site: string; domaine: string; email: string; telephone: string; adresse: string; cp: string; ville: string; zone: string; statut: AgenceStatut; notes: string; creeLe: string; majLe: string }
 export type AgenceLigne = Agence & { contacts: AgenceContact[]; biens: Partial<Record<BienStatut, number>>; mails: { n: number; nonLus: number; dernier: string } }
 export type AgenceMail = { id: number; sens: 'entrant' | 'sortant'; de: string; a: string; objet: string; texte: string; statut: string; erreur: string; lu: boolean; par: string; le: string }
 export type AgenceFiche = { agence: Agence; contacts: AgenceContact[]; biens: AgenceBien[]; mails: AgenceMail[] }
 export type AgenceARattacher = { cle: string; domaine: string; adresses: string[]; n: number; dernier: string; objet: string }
-export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string }
+export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string; agenceProvince?: string }
 
 async function agJson<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
   try {
@@ -2854,6 +2854,30 @@ export const ecrireAgence = (id: number, p: { contacts: number[]; objet: string;
   agJson<{ ok: boolean; sent: number; failed: number; errors: { email: string; error: string }[]; sansEmail: string[]; fiche: AgenceFiche }>(`/agences/${id}/ecrire`, 'POST', p)
 export const agenceLue = (id: number) => agJson<{ ok: boolean }>(`/agences/${id}/lu`, 'POST', {})
 export const contactsAgencesNl = () => agJson<{ contacts: AgenceContactNl[] }>('/agences/contacts')
+
+/* ---- Agences : prospection (Google, e-mails des sites, brochure, envoi groupé) ---- */
+export type PisteAgence = { id: string; nom: string; adresse: string; cp: string; ville: string; province: string; lang: string; site: string; telephone: string
+  note: number | null; avis: number | null; email: string; emailEtat: '' | 'trouve' | 'absent' | 'erreur' | 'sans_site' | 'manuel'; emailsAutres: string
+  agenceId: number | null; creee: boolean; ecarte: boolean; trouveLe: string }
+export type PistesAgences = { pistes: PisteAgence[]; google: boolean
+  recherches: { n: number; dernier: string; erreurs: number; communes: { commune: string; cp: string; n: number; le: string; erreur: string }[] } }
+export type RechercheAgences = { ok: boolean; nouvelles: number; trouvees: number; erreurs: string[]; communes: { nom: string; cp: string; n?: number; nouvelles?: number; erreur?: string | null; passee?: boolean }[] }
+export const rechercherAgences = (communes: { cp: string; nom: string }[], forcer = false) => agJson<RechercheAgences>('/agences/recherche', 'POST', { communes, forcer })
+export const listerPistesAgences = () => agJson<PistesAgences>('/agences/pistes')
+export const chercherEmailsPistes = (ids: string[]) => agJson<{ ok: boolean; resultats: { id: string; email: string; emailsAutres: string; emailEtat: PisteAgence['emailEtat'] }[] }>('/agences/pistes/emails', 'POST', { ids })
+export const majPisteAgence = (id: string, p: { email?: string; ecarte?: boolean }) => agJson<{ ok: boolean }>('/agences/pistes/maj', 'POST', { id, ...p })
+export const creerAgencesDepuisPistes = (ids: string[]) => agJson<{ ok: boolean; creees: number; deja: number; sansEmail: number }>('/agences/pistes/creer', 'POST', { ids })
+export type ModeleAgences = {
+  mail: Record<'fr' | 'nl', { objet: string; texte: string }>
+  brochure: Record<'fr' | 'nl', { titre: string; intro: string; criteres: string; conclusion: string; contact: string }>
+  emplacements?: { ville: string; secteur: string; surface: string; cp: string; zone: string[] }[]
+}
+export const lireModeleAgences = () => agJson<ModeleAgences>('/agences/modele')
+export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, brochure: m.brochure })
+export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string }
+export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false) =>
+  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu })
+export const urlBrochureAgences = (lang: 'fr' | 'nl', html = false) => `${BASE}/agences/brochure?lang=${lang}${html ? '&html=1' : ''}`
 
 /* ---- Développement → Étude de faisabilité (Scouting) : réglages ---- */
 export type ScoutingReglages = { google: { configure: boolean; langue: string; empreinte: string | null }; source: '' | 'crm' | 'bo' | 'env'; secteurs: number; zones: number }

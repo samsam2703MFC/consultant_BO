@@ -735,6 +735,53 @@
   bouton ; NL / EN fournis (« ia », à relire). « ✉ Newsletter » en tête de
   l'écran Agences ouvre les Newsletters.
 
+## Agences : trouver les agences de toute la Belgique et leur écrire (1er nov. 2026)
+
+- Client : « récupérer les agences immobilières et créer les fiches ; leur envoyer un mail type
+  (français ou néerlandais) avec une annexe — brochure de présentation et ce qu'on cherche comme
+  emplacement » ; « même pour toute la Belgique » ; choix : Google autour des lieux, PDF généré par
+  le CRM, envoi groupé + fil. Serveur `lib/agences_prospection.php` (chargé par `agences_route`
+  pour `/agences/(recherche|pistes|modele|envoi|brochure)`), écran `ProspectionAgences.tsx`
+  (`TrouverAgences`, `EnvoiAgences`), boutons « 🔎 Trouver » et « ✉ Envoi » en tête de l'écran Agences.
+- **Trouver** : Google Places (la clé du Scouting, `GoogleApi::config()`), « agence immobilière à
+  <commune> » / « immokantoor in <commune> » (langue d'après le CP), `includedType`
+  real_estate_agency, 3 pages au plus (60) par commune ; l'écran envoie les communes de la table
+  bpost (`chargerCp`, une par commune, le plus petit CP) par lots de 4 — « Toute la Belgique » ou une
+  province ; barre d'avancement, « ■ Arrêter ». Résultats dans **`crm_agence_pistes`** (clé = fiche
+  Google : jamais en double ; nom, adresse, CP, ville, province `be_province`, langue `agp_lang_cp` —
+  1500-3999 et 8000-9999 = NL, sinon FR —, site, téléphone, note) ; chaque commune cherchée dans
+  `crm_agence_recherches` : passée pendant 30 jours sauf « Refaire » (une recherche nationale
+  reprend où elle s'est arrêtée). Coût : 1 à 3 appels Google par commune (~580 communes).
+  `GOOGLE_PLACES_BASE` pour les essais.
+- **E-mail** (Google ne le donne pas) : « 🔎 Chercher les e-mails » → `POST /agences/pistes/emails`
+  (6 par appel) — page d'accueil du site puis jusqu'à deux pages « contact » (`agp_email_du_site` :
+  mailto, texte, « [at] » ; images, sentry/wix, no-reply écartés ; même domaine et info@/contact@
+  d'abord, les autres au survol). Lecture prudente `agp_lire_page` : http(s), ports 80/443, IP
+  PUBLIQUE seulement (résolue puis épinglée, redirections suivies à la main), 6 s, 600 Ko
+  (`AGP_LOCAL_OK=1` : essais locaux seulement). États : trouvé · introuvable sur le site · site
+  illisible · pas de site ; un clic sur l'e-mail le corrige (`/agences/pistes/maj`, « manuel »).
+- **Créer** : cases cochées → `POST /agences/pistes/creer` : fiche d'agence (statut « à contacter »,
+  zone = province, note Google, `crm_agences.place_id`) + un contact « Agence » (e-mail, téléphone,
+  langue) ; une agence déjà connue (même fiche Google, même domaine ou même nom) n'est pas recréée
+  (« Déjà connue »). « Écarter » range une piste à part. Rien n'est créé sans clic.
+- **Brochure PDF** (`GET /agences/brochure?lang=fr|nl`, session ; `agp_brochure_html` →
+  `docpdf_rendre`) : logo, titre, présentation, « Ce que nous cherchons » (un critère par ligne),
+  « Où nous cherchons » = les emplacements Disponible / Prospection ni archivés ni attribués
+  (`agp_emplacements` : ville, secteur, surface, codes postaux de la zone de chalandise), conclusion
+  et contact (vide = nom et adresse d'envoi du CRM) — TOUJOURS à jour. Textes FR / NL éditables
+  (« ✎ Texte de la brochure »), réglage `agences_prospection` (`GET|PUT /agences/modele`). Les critères
+  par défaut (70-150 m², vitrine, extraction/four, stationnement, bail) sont une PROPOSITION à relire.
+- **Envoi** (`EnvoiAgences`) : contacts des agences (Jamais contactées par défaut · Déjà · Toutes,
+  province, langue, recherche ; sans e-mail / désinscrit / « Ne reçoit pas » grisés), mail type FR | NL
+  éditable (`{salutation}` = « Bonjour Marie, » / « Madame, Monsieur, », NL « Beste Marie, » /
+  « Geachte heer, mevrouw, » ; `{agence}` `{ville}` `{prenom}` `{nom}` `{moi}`), « Joindre la brochure
+  PDF » (celle de SA langue), « 👁 Aperçu » (`apercu: true`, rien ne part), puis `POST /agences/envoi`
+  par lots de 5 : trace dans `crm_messages` (étiquettes « Agence,<nom>,Prospection », le fil de
+  l'agence), `crm_agence_contacts.prospecte_le`, l'agence « à contacter » passe « active ». Un contact
+  contacté il y a moins de 90 jours est signalé à la confirmation. Les réponses arrivent par la relève
+  IMAP, rangées sur l'agence. Ligne « répondez STOP » au bas du mail type : un STOP se pose à la main
+  (« Ne reçoit pas » sur le contact).
+
 ## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
 
 - Client : « un sous-menu Réseau : au-dessus une carte avec les codes postaux des magasins

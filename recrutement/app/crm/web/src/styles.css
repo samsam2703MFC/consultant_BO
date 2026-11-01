@@ -841,3 +841,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-cdn { grid-template-columns: minmax(0, 1fr) !important; }
   .crm-cdn-resume > div { flex: 1 1 45%; border-right: 0 !important; border-bottom: 1px solid rgba(60,60,67,.1); }
 }
+
+/* Agences → Envoi : destinataires et e-mail côte à côte, empilés sur petit écran */
+@media (max-width: 900px) {
+  .crm-envag { grid-template-columns: 1fr !important; overflow: auto !important; }
+  .crm-envag > div:first-child { max-height: 55vh; border-right: none !important; }
+}

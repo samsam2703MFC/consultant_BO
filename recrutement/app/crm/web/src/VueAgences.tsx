@@ -14,6 +14,7 @@
  * bien en un clic (adresse, CP, surface, loyer, prix, lien lus dans le texte).
  */
 import { useEffect, useMemo, useState } from 'react'
+import { EnvoiAgences, TrouverAgences } from './ProspectionAgences'
 import {
   listAgences, lireAgence, creerAgence, majAgence, supprimerAgence, ajouterContactAgence, majContactAgence, retirerContactAgence,
   ajouterBien, majBien, retirerBien, ecrireAgence, agenceLue, localiserLieu,
@@ -111,6 +112,8 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
   const [cherche, setCherche] = useState('')
   const [voirRattacher, setVoirRattacher] = useState(true)
   const [flash, setFlash] = useState('')
+  const [trouver, setTrouver] = useState(false)
+  const [envoi, setEnvoi] = useState(false)
 
   const recharger = async () => {
     const r = await listAgences()
@@ -163,13 +166,17 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
 
   return (
     <div className={'crm-volets' + (detailMobile ? ' crm-volets-detail' : '')}>
+      {trouver && <TrouverAgences onClose={() => setTrouver(false)} onCreees={(n) => { void recharger(); setFlash(`${n} fiche${n > 1 ? 's' : ''} d’agence créée${n > 1 ? 's' : ''}.`) }} />}
+      {envoi && <EnvoiAgences onClose={() => { setEnvoi(false); void recharger() }} onEnvoye={(n) => setFlash(`E-mail envoyé à ${n} agence${n > 1 ? 's' : ''}.`)} />}
       <section className="crm-vliste" aria-label="Agences">
         <div style={{ padding: '14px 14px 10px', borderBottom: `1px solid ${LIGNE}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }} title="Agences immobilières et promoteurs : leurs contacts, les biens qu’ils proposent, les e-mails échangés">Agences</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{liste?.length ?? ''}</span>
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
-              <button type="button" onClick={onNewsletter} style={{ ...bouton, padding: '5px 9px' }} title="La newsletter « Nos nouvelles localisations » aux contacts des agences">✉ Newsletter</button>
+              <button type="button" onClick={() => setTrouver(true)} style={{ ...bouton, padding: '5px 9px' }} title="Chercher les agences immobilières sur Google, commune par commune, et créer leurs fiches">🔎 Trouver</button>
+              <button type="button" onClick={() => setEnvoi(true)} style={{ ...bouton, padding: '5px 9px' }} title="Un e-mail type (FR ou NL selon l’agence) avec la brochure « locaux recherchés » en PDF">✉ Envoi</button>
+              <button type="button" onClick={onNewsletter} style={{ ...bouton, padding: '5px 9px' }} title="La newsletter « Nos nouvelles localisations » aux contacts des agences">Newsletter</button>
               <button type="button" onClick={() => { setSel(null); setNouvelle({ type: 'agence', statut: 'actif' }); onDetailMobile(true) }} style={{ ...boutonPlein, padding: '5px 10px' }}>＋ Agence</button>
             </span>
           </div>
