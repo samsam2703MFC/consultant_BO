@@ -35,7 +35,49 @@ declare(strict_types=1);
 
 const LEGAL_CATEGORIES = ['marque', 'societe', 'finances', 'marche', 'assurances', 'rgpd', 'contrats', 'autre'];
 const LEGAL_MAX_OCTETS = 8 * 1024 * 1024;
-const LEGAL_CONTRAT_MAX = 20;   // numéros d'annexe du contrat proposés
+const LEGAL_CONTRAT_MAX = 30;   // numéros d'annexe proposés pour le contrat
+
+/**
+ * UNE série d'annexes pour le DIP et le contrat (client, 1er nov. 2026 : « série unique de
+ * document, choisis la plus complète ») : 0 à 13 = le DIP, 14 = l'étude certifiée, 15 = la
+ * déclaration d'apport, 16 = le modèle de pratique comptable, puis 17 à 30 libres pour les
+ * autres pièces du contrat. `true` = une pièce du registre peut porter ce numéro sur le contrat ;
+ * `false` = c'est le CRM qui la produit (texte du modèle, carte, étude de l'emplacement…).
+ */
+const LEGAL_SERIE = [
+    0 => ['Présentation du projet', false],
+    1 => ['Territoire concédé (zone de chalandise)', false],
+    2 => ['Certificats d’enregistrement de la marque', true],
+    3 => ['État général du marché', true],
+    4 => ['Pré-étude de marché (état du marché local)', false],
+    5 => ['Bilans et comptes de résultat', true],
+    6 => ['Entreprises du réseau', false],
+    7 => ['Contrat de franchise', false],
+    8 => ['Frais d’aménagement', false],
+    9 => ['Programme de formation', false],
+    10 => ['Cadre de bail commercial', false],
+    11 => ['Budget indicatif sur cinq ans', false],
+    12 => ['Subsides et aides publiques', false],
+    13 => ['Accusé de réception du DIP', false],
+    14 => ['Étude de marché certifiée', false],
+    15 => ['Déclaration d’apport personnel', false],
+    16 => ['Modèle de pratique comptable', true],
+];
+
+/** Un numéro de la série qu'une pièce du registre peut porter sur le contrat. */
+function legal_contrat_libre(int $n): bool
+{
+    if ($n < 1 || $n > LEGAL_CONTRAT_MAX) return false;
+    return LEGAL_SERIE[$n][1] ?? true;
+}
+
+/** La série pour l'écran : [{n, nom, libre}]. */
+function legal_serie(): array
+{
+    $out = [];
+    for ($n = 0; $n <= LEGAL_CONTRAT_MAX; $n++) $out[] = ['n' => $n, 'nom' => LEGAL_SERIE[$n][0] ?? '', 'libre' => legal_contrat_libre($n)];
+    return $out;
+}
 
 /** Les documents attendus, posés UNE fois (sans fichier : « à déposer »). */
 const LEGAL_ATTENDUS = [
@@ -110,17 +152,59 @@ function legal_schema(): void
     }
     // L'annexe 5 du contrat (art. « modèle de pratique comptable présenté en
     // Annexe 5 ») : attendue elle aussi, posée UNE fois.
-    if (setting('legal_contrat_2026_10') === null && setting('legal_schema_v') === '2') {
+    if (setting('legal_contrat_2026_10') === null && (int) setting('legal_schema_v') >= 2) {
         try {
-            $q = db()->prepare('SELECT COUNT(*) FROM crm_legal_docs WHERE contrat_annexe = 5 OR nom LIKE ?');
+            $q = db()->prepare('SELECT COUNT(*) FROM crm_legal_docs WHERE contrat_annexe = 16 OR nom LIKE ?');
             $q->execute(['%pratique comptable%']);
             if (!(int) $q->fetchColumn()) {
                 db()->prepare('INSERT INTO crm_legal_docs (categorie, nom, contrat_annexe, par) VALUES (?,?,?,?)')
-                    ->execute(['finances', 'Modèle de pratique comptable', 5, 'CRM']);
+                    ->execute(['finances', 'Modèle de pratique comptable', 16, 'CRM']);
             }
             setting_put('legal_contrat_2026_10', date('c'));
         } catch (Throwable $e) { error_log('legal_contrat_2026_10 : ' . $e->getMessage()); }
     }
+    if (setting('legal_serie_2026_11') === null) legal_serie_2026_11();
+}
+
+/**
+ * Reprise UNE fois des numéros d'annexe du contrat dans la série unique : le modèle de pratique
+ * comptable (ancienne « annexe 5 du contrat ») → 16 ; un document qui porte le numéro de SON
+ * annexe du DIP (certificats = 2…) le garde ; les autres prennent 17, 18… dans l'ordre de leur
+ * ancien numéro. Les pièces déjà jointes au contrat sont renommées (« Annexe 16 — … »).
+ */
+function legal_serie_2026_11(): void
+{
+    try {
+        $rows = db()->query('SELECT id, nom, annexe_code, contrat_annexe, contrat_tf_id, taille FROM crm_legal_docs WHERE contrat_annexe IS NOT NULL ORDER BY contrat_annexe, id')->fetchAll();
+        $pris = [];
+        $plan = [];
+        foreach ($rows as $r) {
+            $n = (int) $r['contrat_annexe'];
+            if (preg_match('/pratique comptable/iu', (string) $r['nom'])) $neuf = 16;
+            elseif (legal_contrat_libre($n) && $n <= 16 && (string) $r['annexe_code'] === 'dip-annexe-' . $n) $neuf = $n;
+            else $neuf = 0;
+            if ($neuf && !isset($pris[$neuf])) { $pris[$neuf] = true; $plan[(int) $r['id']] = [$n, $neuf, $r]; }
+            else $plan[(int) $r['id']] = [$n, 0, $r];
+        }
+        $suivant = 17;
+        foreach ($plan as $id => [$n, $neuf, $r]) {
+            if ($neuf) continue;
+            while (isset($pris[$suivant]) && $suivant <= LEGAL_CONTRAT_MAX) $suivant++;
+            $neuf = $suivant <= LEGAL_CONTRAT_MAX ? $suivant : 0;
+            if ($neuf) $pris[$neuf] = true;
+            $plan[$id][1] = $neuf;
+        }
+        $bilan = [];
+        foreach ($plan as $id => [$n, $neuf, $r]) {
+            if ($neuf === $n) continue;
+            db()->prepare('UPDATE crm_legal_docs SET contrat_annexe = ? WHERE id = ?')->execute([$neuf ?: null, $id]);
+            if (!$neuf) legal_detacher_contrat($id);
+            elseif (!empty($r['contrat_tf_id']) && (int) $r['taille'] > 0) legal_joindre_contrat($id);
+            $bilan[] = $r['nom'] . ' : ' . $n . ' → ' . ($neuf ?: '—');
+        }
+        setting_put('legal_serie_2026_11', date('c'));
+        setting_put('legal_serie_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('legal_serie_2026_11 : ' . $e->getMessage()); }
 }
 
 /** Le modèle du contrat de franchise (l'annexe 7 du DIP), ou null. */
@@ -194,7 +278,7 @@ function legal_docs(): array
     $nl = (int) (setting('legal_schema_v') ?? 0) >= 4 ? 'nom_nl, fichier_nl_nom, mime_nl, taille_nl' : 'NULL AS nom_nl, NULL AS fichier_nl_nom, NULL AS mime_nl, NULL AS taille_nl';
     $rows = db()->query('SELECT id, categorie, nom, fichier_nom, mime, taille, ' . $nl . ', date_doc, expire_le, rappel_jours, annexe_code, template_file_id, contrat_annexe, contrat_tf_id, notes, par, updated_at FROM crm_legal_docs ORDER BY FIELD(categorie, ' . implode(',', array_map(fn ($c) => "'$c'", LEGAL_CATEGORIES)) . '), nom')->fetchAll();
     $docs = array_map(fn ($r) => legal_json($r, $annexes), $rows);
-    return ['docs' => $docs, 'annexes' => array_values($annexes), 'contrat' => legal_contrat_modele(), 'contratMax' => LEGAL_CONTRAT_MAX, 'etudeCert' => legal_etude_cert_no(),
+    return ['docs' => $docs, 'annexes' => array_values($annexes), 'contrat' => legal_contrat_modele(), 'contratMax' => LEGAL_CONTRAT_MAX, 'etudeCert' => legal_etude_cert_no(), 'serie' => legal_serie(),
         'aRenouveler' => count(array_filter($docs, fn ($d) => in_array($d['etat'], ['expire', 'bientot'], true)))];
 }
 
@@ -214,7 +298,8 @@ function legal_doc_enregistrer(?int $id, array $b): array
     if (array_key_exists('annexe', $b)) $set['annexe_code'] = preg_match('/^dip-annexe-\d{1,2}$/', (string) $b['annexe']) ? (string) $b['annexe'] : null;
     if (array_key_exists('contratAnnexe', $b)) {
         $n = (int) $b['contratAnnexe'];
-        $set['contrat_annexe'] = $n >= 1 && $n <= LEGAL_CONTRAT_MAX ? $n : null;
+        if ($n !== 0 && !legal_contrat_libre($n)) return ['error' => 'annexe', 'message' => 'L’annexe ' . $n . ' (' . (LEGAL_SERIE[$n][0] ?? '') . ') est produite par le CRM : choisissez un autre numéro.', 'code' => 422];
+        $set['contrat_annexe'] = $n !== 0 ? $n : null;
     }
     if (isset($set['nom']) && $set['nom'] === '') return ['error' => 'nom', 'message' => 'Le nom du document est requis.', 'code' => 422];
     if ($id === null) {

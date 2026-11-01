@@ -957,8 +957,9 @@
   modèle — DIP comme contrat.
   · **Annexe du contrat** (client, oct. 2026 : « mettre aussi annexe du
   contrat, de la même façon que celui du DIP ») : colonne FIXE de 166 px à
-  côté, numéro 1 à 20 (`LEGAL_CONTRAT_MAX`, « · prise » quand un autre
-  document l'a) → `legal_joindre_contrat` COPIE le fichier dans les pièces
+  côté, numéro de la SÉRIE UNIQUE (voir « Version 25 » : `LEGAL_SERIE`,
+  1 à 30 `LEGAL_CONTRAT_MAX` ; ceux que le CRM produit sont grisés « (CRM) »
+  et refusés par le serveur, 422 ; « · prise » quand un autre document l'a) → `legal_joindre_contrat` COPIE le fichier dans les pièces
   jointes du modèle du contrat de franchise (`dip-annexe-7`,
   `legal_contrat_modele`), nommée « Annexe N — <document> », rangée à son
   numéro (`position` 1000 + N) ; renuméroter la renomme, « — » la retire
@@ -969,8 +970,8 @@
   contrat (étape Signature) et avec le dossier du DIP (le projet de contrat,
   annexe 7) — `stage_document_attachments` ne joint qu'UNE fois un même
   fichier (empreinte du contenu). Attendu posé UNE fois : « Modèle de
-  pratique comptable » = annexe 5 du contrat (l'article qui la cite ;
-  drapeau `legal_contrat_2026_10`).
+  pratique comptable » = annexe 16 (art. 5.2.7 ; drapeau
+  `legal_contrat_2026_10` — il était l'annexe 5 du contrat avant la série unique).
   · **Onglet « DIP et contrat »** (client, oct. 2026 : « dans le registre légal
   je dois avoir le DIP et le contrat de franchise, avec les variables et ce qui
   a été fait précédemment » ; `ModelesLegaux.tsx`, `#/registre-legal/dip-et-contrat`,
@@ -2833,11 +2834,27 @@
   CHALANDISE) » avec la MÊME carte que l'annexe 1 du DIP (`data-carte="zone"`), « ANNEXE 14 : ÉTUDE DE
   MARCHÉ CERTIFIÉE » ; `ref_territoire` = « l'annexe 1 « Territoire concédé » » (NL « bijlage 1
   “Toegekend grondgebied” », l'ancien défaut remplacé en base seulement s'il était encore celui de la
-  lib). FR + NL. Les numéros d'annexe du contrat choisis dans le Registre légal (1 à 20) restent une
-  liste à part : « Modèle de pratique comptable » y est l'annexe 5 du contrat alors que l'annexe 5 du
-  DIP = les bilans — à harmoniser si la série unique doit valoir partout.
+  lib). FR + NL.
+- **Version 25 : UNE série d'annexes pour le DIP et le contrat** (client, 1er nov. 2026 : « série
+  unique de document, choisis la plus complète ») — 0 à 13 = le DIP (13 = accusé, dernière feuille
+  du DIP), 14 = étude de marché certifiée, **15 = Déclaration d'apport personnel** (texte du
+  contrat, art. 22 ; contrat d'associé : « l'annexe 15 »), **16 = Modèle de pratique comptable**
+  (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 à
+  30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
+  16 « jointe / remis à la signature du contrat ») et l'accusé (annexe 13) a leurs cases « à cocher
+  à la signature » ; titre de l'annexe 1 du DIP « (ZONE DE CHALANDISE) ». Un numéro = la MÊME
+  annexe partout : dans le registre, « Annexe du contrat » propose la série (`LEGAL_SERIE`,
+  `legal_serie()` rendu par `GET /legal/docs` en `serie`, `legal_contrat_libre`) — seuls 2
+  (certificats), 3 (marché général), 5 (bilans), 16 et 17-30 accueillent une pièce du registre, les
+  autres viennent du CRM (texte, carte, étude de l'emplacement) : grisés, 422 au serveur. Reprise
+  UNE fois `legal_serie_2026_11()` (drapeau du même nom, bilan `…_bilan`) : le modèle de pratique
+  comptable 5 → 16, un document au numéro de SON annexe du DIP le garde, les autres → 17, 18… ;
+  les pièces jointes au contrat sont renommées (« Annexe 16 — … », position 1016). Le seed du
+  modèle comptable ne tournait plus sur une base neuve (`legal_schema_v` === '2' jamais vu) :
+  `>= 2`. Registre → DIP et contrat : « Annexes du contrat » rangées par numéro (1 · 2 · 14 · 15 ·
+  16…). Les conventions de prêt et pacte gardent LEURS annexes (1 à 4 / 1 à 3) : autres documents.
 - **Version 23** : annexe 6 = le réseau (voir « Développement → Réseau et annexe 6 du DIP »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (24) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (25) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

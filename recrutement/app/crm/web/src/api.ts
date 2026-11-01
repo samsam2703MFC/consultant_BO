@@ -2860,7 +2860,7 @@ export type LegalCategorie = 'marque' | 'societe' | 'finances' | 'marche' | 'ass
 export type LegalEtat = 'a_deposer' | 'expire' | 'bientot' | 'ok'
 export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fichier: string; mime: string; taille: number; nomNl: string; fichierNl: string; mimeNl: string; tailleNl: number; dateDoc: string; expireLe: string; rappelJours: number; annexe: string; annexeNom: string; jointAuDip: boolean; contratAnnexe: number | null; jointAuContrat: boolean; notes: string; par: string; majLe: string; etat: LegalEtat }
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
-export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; etudeCert?: number; aRenouveler: number; avertissement?: string }
+export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; etudeCert?: number; serie?: { n: number; nom: string; libre: boolean }[]; aRenouveler: number; avertissement?: string }
 /** Pièces signées déposées à la main (DocuSign hors API) : DIP signé, scan de la confirmation de remise, contrat signé. */
 export type PieceLegaleCle = 'dip-docusign' | 'dip-remise' | 'contrat-docusign'
 export type PieceLegale = { id: number; le: string; nom: string; url: string }

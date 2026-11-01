@@ -71,7 +71,11 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
   const vues = docs.filter((x) => dans(x, filtre))
   const annexesPiece = (d?.annexes ?? []).filter((a) => a.piece)
   const annexeLabel = (code: string) => { const m = /dip-annexe-(\d+)/.exec(code); return m ? `Annexe ${m[1]}` : code }
-  const numerosContrat = Array.from({ length: d?.contratMax ?? 20 }, (_, i) => i + 1)
+  // UNE série d'annexes pour le DIP et le contrat : le numéro dit quelle annexe c'est ; ceux que le CRM produit sont grisés
+  const serie = (d?.serie ?? []).filter((x) => x.n >= 1)
+  const numerosContrat = serie.length ? serie : Array.from({ length: d?.contratMax ?? 30 }, (_, i) => ({ n: i + 1, nom: '', libre: true }))
+  const libelleNo = (x: { n: number; nom: string; libre: boolean }, prise = false) =>
+    `Annexe ${x.n}${prise ? ' · prise' : x.nom ? ' · ' + x.nom : ''}${x.libre ? '' : ' (CRM)'}`
   const contratNom = d?.contrat?.nom ?? 'Contrat de franchise'
 
   const deposer = async (f: File) => {
@@ -193,9 +197,9 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                     disabled={!d?.contrat} title={d?.contrat ? (x.contratAnnexe ? `Annexe ${x.contratAnnexe} — ${contratNom}` : 'Pas une annexe du contrat') : 'Le modèle du contrat de franchise est introuvable (Paramètres → Documents)'}
                     style={{ ...champ, padding: '3px 4px', fontSize: 11.5, width: 110, flex: '0 0 auto' }}>
                     <option value={0}>—</option>
-                    {numerosContrat.map((n) => {
-                      const autre = docs.find((y) => y.id !== x.id && y.contratAnnexe === n)
-                      return <option key={n} value={n}>{`Annexe ${n}${autre ? ' · prise' : d?.etudeCert === n ? ' · étude certifiée' : n === 1 ? ' · territoire concédé' : ''}`}</option>
+                    {numerosContrat.map((s) => {
+                      const autre = docs.find((y) => y.id !== x.id && y.contratAnnexe === s.n)
+                      return <option key={s.n} value={s.n} disabled={!s.libre && x.contratAnnexe !== s.n}>{libelleNo(s, !!autre)}</option>
                     })}
                   </select>
                   <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>
@@ -248,7 +252,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
 }
 
 function FormDoc({ init, annexes, numeros = [], onEnregistrer, onAnnuler, onRetirer }: {
-  init: Partial<LegalDoc>; annexes: { code: string; nom: string }[]; numeros?: number[]
+  init: Partial<LegalDoc>; annexes: { code: string; nom: string }[]; numeros?: { n: number; nom: string; libre: boolean }[]
   onEnregistrer: (d: Partial<LegalDoc>) => Promise<string>; onAnnuler: () => void; onRetirer?: () => void
 }) {
   const [v, setV] = useState<Partial<LegalDoc>>(init)
@@ -277,7 +281,7 @@ function FormDoc({ init, annexes, numeros = [], onEnregistrer, onAnnuler, onReti
           <label style={{ flex: '1 1 130px' }}>{lab('Annexe du contrat', 'Le fichier deviendra cette annexe du contrat de franchise')}
             <select value={v.contratAnnexe ?? 0} onChange={(e) => set({ contratAnnexe: Number(e.target.value) || null })} style={champ}>
               <option value={0}>—</option>
-              {numeros.map((n) => <option key={n} value={n}>Annexe {n}</option>)}
+              {numeros.map((s) => <option key={s.n} value={s.n} disabled={!s.libre}>{`Annexe ${s.n}${s.nom ? ' · ' + s.nom : ''}${s.libre ? '' : ' (CRM)'}`}</option>)}
             </select>
           </label>
         )}

@@ -707,6 +707,8 @@ return [
 <p><strong>ANNEXE 12</strong> : RECHERCHE DE SUBSIDES ET D’AIDES PUBLIQUES</p>
 <p><strong>ANNEXE 13</strong> : ACCUSÉ DE RÉCEPTION DU DIP</p>
 <p><strong>ANNEXE 14</strong> : ÉTUDE DE MARCHÉ CERTIFIÉE (JOINTE AU CONTRAT DE FRANCHISE LORS DE SA SIGNATURE)</p>
+<p><strong>ANNEXE 15</strong> : DÉCLARATION D’APPORT PERSONNEL (JOINTE AU CONTRAT DE FRANCHISE LORS DE SA SIGNATURE)</p>
+<p><strong>ANNEXE 16</strong> : MODÈLE DE PRATIQUE COMPTABLE (REMIS À LA SIGNATURE DU CONTRAT DE FRANCHISE)</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -735,7 +737,7 @@ DIPHTML,
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>ANNEXE 1 : TERRITOIRE CONCÉDÉ</h1>
+<h1>ANNEXE 1 : TERRITOIRE CONCÉDÉ (ZONE DE CHALANDISE)</h1>
 <p>{{ territoire }}</p>
 <div data-carte="zone"></div>
 </div>
@@ -1240,7 +1242,7 @@ DIPHTML,
 <p>Le Franchiseur gérera lui les différentes pages en ligne sur les réseaux sociaux (notamment INSTAGRAM, TikTok et FACEBOOK, etc.).</p>
 <p class="dip-l3"><u>5.2.7 Transmission des informations</u></p>
 <p>Afin de permettre au Franchiseur d’avoir connaissance des informations nécessaires à la bonne gestion du Réseau et à la facturation des redevances contractuelles, le Franchisé autorise le Franchiseur à accéder à l’ensemble des informations traitées par le Logiciel, à prendre connaissance, à en conserver une copie, à les traiter et à les exploiter. Ces informations pourront être utilisées par le Franchiseur à des fins d’étude, de gestion, et être communiquées de manière anonyme aux autres franchisés du réseau.</p>
-<p>Le Franchiseur fournira au Franchisé, à la signature du contrat, un modèle de pratique comptable présenté en Annexe 5 dans le cadre de l’exploitation du Point de Vente. Le Franchisé reste néanmoins libre d’organiser sa comptabilité comme il l’entend et le Franchiseur ne pourra en aucun cas être tenu responsable du respect des obligations comptables et fiscales du Franchisé même si ce dernier respecte le modèle de pratique comptable. Ce modèle de pratique comptable pourra être adapté par le Franchiseur.</p>
+<p>Le Franchiseur fournira au Franchisé, à la signature du contrat, un modèle de pratique comptable présenté en Annexe 16 dans le cadre de l’exploitation du Point de Vente. Le Franchisé reste néanmoins libre d’organiser sa comptabilité comme il l’entend et le Franchiseur ne pourra en aucun cas être tenu responsable du respect des obligations comptables et fiscales du Franchisé même si ce dernier respecte le modèle de pratique comptable. Ce modèle de pratique comptable pourra être adapté par le Franchiseur.</p>
 <p>Le Franchisé permettra au Franchiseur de s’adresser directement au comptable du Franchisé afin de relever toute information utile relativement à la comptabilité du Point de Vente. Le Franchisé donnera instruction à son comptable par écrit au plus tard lors de l’entrée en vigueur du Contrat de répondre sans délai aux demandes du Franchiseur. Dans le même sens, le Franchisé s’engage à donner instruction à son comptable de suivre les pratiques comptables recommandées par le Franchiseur lorsque ledit comptable communique des informations au Franchiseur sachant que le Franchisé assume seul ses obligations fiscales et comptables à l’égard des tiers (notamment l’administration fiscale). Le modèle de pratique comptable ne devra être respecté par le Franchisé que dans le cadre de sa communication d’informations au Franchiseur.</p>
 <p>À la date du Contrat, la comptabilité du Franchisé est tenue par la fiduciaire {{ fiduciaire_nom }} ; le comptable en charge du dossier est {{ comptable_nom }} ({{ comptable_contact }}). Le Franchisé informe le Franchiseur par Notification de tout changement de fiduciaire ou de comptable, dans les quinze (15) jours.</p>
 <p>Dans l’hypothèse où les informations du Franchisé ne pourraient être remontées au Franchiseur par le biais du Logiciel, notamment en cas de panne, le Franchisé s’engage à communiquer son Chiffre d’affaires mensuel au Franchiseur tous les 5èmes jours du mois considéré, afin de permettre le calcul des redevances contractuelles. A défaut, il est expressément convenu que les redevances seront calculées sur la base du Chiffre d’affaires réalisé dans le Point de Vente le mois précédent, puis régularisées en fonction du Chiffre d’affaires réel.</p>
@@ -1562,7 +1564,7 @@ DIPHTML,
 <p>L’Associé et le Franchisé s’engagent solidairement dans l’exécution des obligations pesant sur eux au titre du Contrat.</p>
 <h3>22 IDENTIFICATION DES DROITS SOCIAUX DE L’ASSOCIE</h3>
 <p>A la date de signature du Contrat, l’Associé possède {{ associe_parts }} du capital social et des droits de vote du Franchisé.</p>
-<p>L’apport personnel réellement disponible, déclaré par le Franchisé et l’Associé, figure en annexe « Déclaration d’apport personnel ». Les engagements personnels de l’Associé sont précisés dans le contrat d’associé signé le même jour.</p>
+<p>L’apport personnel réellement disponible, déclaré par le Franchisé et l’Associé, figure en annexe 15 « Déclaration d’apport personnel ». Les engagements personnels de l’Associé sont précisés dans le contrat d’associé signé le même jour.</p>
 <h3>23 DESIGNATION DU POINT DE VENTE</h3>
 <p>Le Point de Vente désigne le local situé à l’adresse suivante : {{ pdv_adresse }}, d’une superficie totale de {{ pdv_surface }} m² et d’une surface de vente de {{ pdv_surface_vente }} m².</p>
 <p>Le Point de Vente sera exploité en vertu d’un bail commercial ou professionnel à signer par le Franchisé, soumis aux dispositions en vigueur sur le Territoire, à moins que celui-ci ne soit propriétaire des locaux concernés.</p>
@@ -1645,13 +1647,16 @@ DIPHTML,
 <section data-si="dans_dossier="><p data-etude="certifiee">L’étude de marché certifiée établie pour le Point de Vente est jointe à la présente annexe et en fait partie intégrante. Le Franchisé et l’Associé reconnaissent l’avoir reçue et en avoir pris connaissance avant la signature du Contrat.</p></section>
 <section data-si="dans_dossier=oui"><p>L’étude de marché certifiée établie pour le Point de Vente sera jointe au Contrat lors de sa signature et en fera partie intégrante.</p></section>
 <p>Cette étude ne constitue ni une garantie de chiffre d’affaires ni un engagement du Franchiseur sur la rentabilité du Point de Vente (article II.2.3).</p>
-<h2>ANNEXE DÉCLARATION D’APPORT PERSONNEL</h2>
+<h2>ANNEXE 15 : DÉCLARATION D’APPORT PERSONNEL</h2>
 <p>Le Franchisé et l’Associé déclarent, sous leur responsabilité, que l’apport personnel réellement disponible pour le financement du Point de Vente s’élève, à la date du Contrat, à <strong>{{ apport_montant }}</strong>.</p>
 <p>Composition et origine des fonds : {{ apport_detail }}.</p>
 <p>Les fonds sont déposés auprès de : {{ apport_compte }}.</p>
 <p>Ils certifient que cet apport n’est grevé d’aucun engagement qui n’aurait pas été déclaré au Franchiseur (prêt, garantie, condition de remboursement) et s’engagent à en justifier sur simple demande (extrait de compte, attestation bancaire). Ils reconnaissent que le Franchiseur a apprécié leur candidature au vu de cette déclaration ; une déclaration inexacte pourra être invoquée par le Franchiseur comme un manquement au Contrat.</p>
 <p>Fait à ………………………, le {{ date_contrat }}.</p>
 <table><thead><tr><td><strong>Le Franchisé</strong></td><td><strong>L’Associé</strong></td></tr></thead><tr><td><br>« Lu et approuvé »<br><br><br></td><td><br>« Lu et approuvé »<br><br><br></td></tr></table>
+<h2>ANNEXE 16 : MODÈLE DE PRATIQUE COMPTABLE</h2>
+<section data-si="dans_dossier="><p>Le modèle de pratique comptable visé à l’article 5.2.7 est joint à la présente annexe et en fait partie intégrante.</p></section>
+<section data-si="dans_dossier=oui"><p>Le modèle de pratique comptable visé à l’article 5.2.7 sera remis au Franchisé lors de la signature du Contrat et en fera partie intégrante.</p></section>
 </div>
 <section data-si="dans_dossier=oui"><div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div></section><section data-si="dans_dossier="><div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th><th>L’Associé</th></tr><tr><td></td><td></td><td></td></tr></table></div></section>
 DIPHTML,
@@ -2036,6 +2041,8 @@ DIPHTML,
 <tr><td style="width:8mm">☐</td><td>Annexe 12</td><td>Recherche de subsides et d’aides publiques</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 13</td><td>Le présent accusé de réception</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 14</td><td>Étude de marché certifiée, à cocher à la signature du contrat de franchise</td></tr>
+<tr><td style="width:8mm">☐</td><td>Annexe 15</td><td>Déclaration d’apport personnel, à cocher à la signature du contrat de franchise</td></tr>
+<tr><td style="width:8mm">☐</td><td>Annexe 16</td><td>Modèle de pratique comptable, à cocher à la signature du contrat de franchise</td></tr>
 </table>
 <p>Fait à {{ lieu_remise }}, le {{ date_signature_dip }}, en autant d’exemplaires originaux que de parties, chaque partie reconnaissant avoir reçu le sien.</p>
 <table><thead><tr><td><strong>Le Candidat</strong><br>« Reçu le DIP n° {{ dip_numero }} et ses annexes »</td><td><strong>Pour le Franchiseur</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2081,7 +2088,7 @@ DIPHTML,
 <ul>
 <li>avoir reçu le Document d’Information Précontractuelle n° {{ dip_numero }} et ses annexes le {{ date_signature_dip }}, un mois au moins avant la signature du Contrat et du présent contrat (article X.27 du Code de droit économique) ;</li>
 <li>détenir {{ associe_parts }} du capital social et des droits de vote du Franchisé, et en être le dirigeant tant en droit qu’en fait ;</li>
-<li>que l’apport personnel déclaré dans l’annexe « Déclaration d’apport personnel » du Contrat est exact ;</li>
+<li>que l’apport personnel déclaré dans l’annexe 15 « Déclaration d’apport personnel » du Contrat est exact ;</li>
 <li>n’être lié par aucun engagement de non-concurrence ou d’exclusivité qui l’empêcherait d’exécuter le Contrat.</li>
 </ul>
 <h3>3 SOLIDARITÉ</h3>

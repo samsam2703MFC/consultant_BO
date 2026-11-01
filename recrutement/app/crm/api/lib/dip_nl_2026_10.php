@@ -717,6 +717,8 @@ return [
 <p><strong>BIJLAGE 12</strong>: ZOEKEN NAAR SUBSIDIES EN OVERHEIDSSTEUN</p>
 <p><strong>BIJLAGE 13</strong>: ONTVANGSTBEVESTIGING VAN HET DIP</p>
 <p><strong>BIJLAGE 14</strong>: GECERTIFICEERDE MARKTSTUDIE (BIJ DE ONDERTEKENING BIJ DE FRANCHISEOVEREENKOMST GEVOEGD)</p>
+<p><strong>BIJLAGE 15</strong>: VERKLARING VAN EIGEN INBRENG (BIJ DE ONDERTEKENING BIJ DE FRANCHISEOVEREENKOMST GEVOEGD)</p>
+<p><strong>BIJLAGE 16</strong>: MODEL VAN BOEKHOUDPRAKTIJK (BIJ DE ONDERTEKENING VAN DE FRANCHISEOVEREENKOMST OVERHANDIGD)</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -741,7 +743,7 @@ NLHTML,
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>BIJLAGE 1: TOEGEKEND GRONDGEBIED</h1>
+<h1>BIJLAGE 1: TOEGEKEND GRONDGEBIED (VERZORGINGSGEBIED)</h1>
 <p>{{ territoire }}</p>
 <div data-carte="zone"></div>
 </div>
@@ -1227,7 +1229,7 @@ NLHTML,
 <p>De Franchisegever beheert zelf de verschillende onlinepagina’s op de sociale media (met name INSTAGRAM, TikTok en FACEBOOK, enz.).</p>
 <p class="dip-l3"><u>5.2.7 Overdracht van informatie</u></p>
 <p>Om de Franchisegever in staat te stellen kennis te nemen van de informatie die nodig is voor het goede beheer van het Netwerk en voor de facturatie van de contractuele vergoedingen, machtigt de Franchisenemer de Franchisegever om toegang te hebben tot alle door de Software verwerkte informatie, er kennis van te nemen, er een kopie van te bewaren, ze te verwerken en te exploiteren. Deze informatie kan door de Franchisegever worden gebruikt voor studie- en beheersdoeleinden en op anonieme wijze aan de andere franchisenemers van het netwerk worden meegedeeld.</p>
-<p>De Franchisegever bezorgt de Franchisenemer bij de ondertekening van de overeenkomst een model van boekhoudpraktijk, opgenomen in Bijlage 5, in het kader van de exploitatie van het Verkooppunt. De Franchisenemer blijft niettemin vrij zijn boekhouding te organiseren zoals hij dat wenst en de Franchisegever kan in geen geval aansprakelijk worden gesteld voor de naleving van de boekhoudkundige en fiscale verplichtingen van de Franchisenemer, zelfs indien deze laatste het model van boekhoudpraktijk volgt. Dit model van boekhoudpraktijk kan door de Franchisegever worden aangepast.</p>
+<p>De Franchisegever bezorgt de Franchisenemer bij de ondertekening van de overeenkomst een model van boekhoudpraktijk, opgenomen in Bijlage 16, in het kader van de exploitatie van het Verkooppunt. De Franchisenemer blijft niettemin vrij zijn boekhouding te organiseren zoals hij dat wenst en de Franchisegever kan in geen geval aansprakelijk worden gesteld voor de naleving van de boekhoudkundige en fiscale verplichtingen van de Franchisenemer, zelfs indien deze laatste het model van boekhoudpraktijk volgt. Dit model van boekhoudpraktijk kan door de Franchisegever worden aangepast.</p>
 <p>De Franchisenemer staat de Franchisegever toe zich rechtstreeks tot de boekhouder van de Franchisenemer te wenden om alle nuttige informatie over de boekhouding van het Verkooppunt op te vragen. De Franchisenemer geeft zijn boekhouder uiterlijk bij de inwerkingtreding van de Overeenkomst schriftelijk de instructie om onverwijld op de verzoeken van de Franchisegever te antwoorden. In dezelfde zin verbindt de Franchisenemer zich ertoe zijn boekhouder de instructie te geven de door de Franchisegever aanbevolen boekhoudpraktijken te volgen wanneer die boekhouder informatie aan de Franchisegever meedeelt, met dien verstande dat de Franchisenemer alleen zijn fiscale en boekhoudkundige verplichtingen ten aanzien van derden (met name de belastingadministratie) draagt. Het model van boekhoudpraktijk moet door de Franchisenemer enkel worden nageleefd in het kader van zijn mededeling van informatie aan de Franchisegever.</p>
 <p>Op de datum van de Overeenkomst wordt de boekhouding van de Franchisenemer gevoerd door het boekhoudkantoor {{ fiduciaire_nom }}; de boekhouder die het dossier beheert is {{ comptable_nom }} ({{ comptable_contact }}). De Franchisenemer brengt elke verandering van boekhoudkantoor of boekhouder binnen vijftien (15) dagen per Kennisgeving ter kennis van de Franchisegever.</p>
 <p>Indien de informatie van de Franchisenemer niet via de Software aan de Franchisegever kan worden doorgegeven, met name bij een storing, verbindt de Franchisenemer zich ertoe zijn maandelijkse Omzet telkens op de 5de dag van de betrokken maand aan de Franchisegever mee te delen, om de berekening van de contractuele vergoedingen mogelijk te maken. Bij gebreke daarvan wordt uitdrukkelijk overeengekomen dat de vergoedingen worden berekend op basis van de Omzet die in het Verkooppunt de vorige maand werd gerealiseerd, en vervolgens worden geregulariseerd op basis van de werkelijke Omzet.</p>
@@ -1549,7 +1551,7 @@ NLHTML,
 <p>De Vennoot en de Franchisenemer verbinden zich hoofdelijk tot de uitvoering van de verplichtingen die krachtens de Overeenkomst op hen rusten.</p>
 <h3>22 IDENTIFICATIE VAN DE AANDELEN VAN DE VENNOOT</h3>
 <p>Op de datum van ondertekening van de Overeenkomst bezit de Vennoot {{ associe_parts }} van het maatschappelijk kapitaal en van de stemrechten van de Franchisenemer.</p>
-<p>De werkelijk beschikbare eigen inbreng, verklaard door de Franchisenemer en de Vennoot, is opgenomen in de bijlage “Verklaring van eigen inbreng”. De persoonlijke verbintenissen van de Vennoot worden gepreciseerd in de vennotenovereenkomst die dezelfde dag wordt ondertekend.</p>
+<p>De werkelijk beschikbare eigen inbreng, verklaard door de Franchisenemer en de Vennoot, is opgenomen in bijlage 15 “Verklaring van eigen inbreng”. De persoonlijke verbintenissen van de Vennoot worden gepreciseerd in de vennotenovereenkomst die dezelfde dag wordt ondertekend.</p>
 <h3>23 AANDUIDING VAN HET VERKOOPPUNT</h3>
 <p>Het Verkooppunt is het pand gelegen op het volgende adres: {{ pdv_adresse }}, met een totale oppervlakte van {{ pdv_surface }} m² en een verkoopoppervlakte van {{ pdv_surface_vente }} m².</p>
 <p>Het Verkooppunt wordt uitgebaat krachtens een door de Franchisenemer te ondertekenen handelshuurovereenkomst of huurovereenkomst voor beroepsdoeleinden, onderworpen aan de op het Grondgebied geldende bepalingen, tenzij de Franchisenemer eigenaar is van de betrokken lokalen.</p>
@@ -1632,13 +1634,16 @@ NLHTML,
 <section data-si="dans_dossier="><p data-etude="certifiee">De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, is bij deze bijlage gevoegd en maakt er integrerend deel van uit. De Franchisenemer en de Vennoot erkennen ze vóór de ondertekening van de Overeenkomst te hebben ontvangen en er kennis van te hebben genomen.</p></section>
 <section data-si="dans_dossier=oui"><p>De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, zal bij de ondertekening bij de Overeenkomst worden gevoegd en er integrerend deel van uitmaken.</p></section>
 <p>Deze studie vormt noch een omzetgarantie, noch een verbintenis van de Franchisegever over de rentabiliteit van het Verkooppunt (artikel II.2.3).</p>
-<h2>BIJLAGE VERKLARING VAN EIGEN INBRENG</h2>
+<h2>BIJLAGE 15: VERKLARING VAN EIGEN INBRENG</h2>
 <p>De Franchisenemer en de Vennoot verklaren, onder hun verantwoordelijkheid, dat de eigen inbreng die werkelijk beschikbaar is voor de financiering van het Verkooppunt op de datum van de Overeenkomst <strong>{{ apport_montant }}</strong> bedraagt.</p>
 <p>Samenstelling en herkomst van de middelen: {{ apport_detail }}.</p>
 <p>De middelen zijn gedeponeerd bij: {{ apport_compte }}.</p>
 <p>Zij verklaren dat deze inbreng niet bezwaard is met enige verbintenis die niet aan de Franchisegever werd meegedeeld (lening, waarborg, terugbetalingsvoorwaarde) en verbinden zich ertoe dit op eenvoudig verzoek te staven (rekeninguittreksel, bankattest). Zij erkennen dat de Franchisegever hun kandidatuur op grond van deze verklaring heeft beoordeeld; een onjuiste verklaring kan door de Franchisegever worden ingeroepen als een tekortkoming aan de Overeenkomst.</p>
 <p>Opgemaakt te ………………………, op {{ date_contrat }}.</p>
 <table><thead><tr><td><strong>De Franchisenemer</strong></td><td><strong>De Vennoot</strong></td></tr></thead><tr><td><br>“Gelezen en goedgekeurd”<br><br><br></td><td><br>“Gelezen en goedgekeurd”<br><br><br></td></tr></table>
+<h2>BIJLAGE 16: MODEL VAN BOEKHOUDPRAKTIJK</h2>
+<section data-si="dans_dossier="><p>Het model van boekhoudpraktijk bedoeld in artikel 5.2.7 is bij deze bijlage gevoegd en maakt er integrerend deel van uit.</p></section>
+<section data-si="dans_dossier=oui"><p>Het model van boekhoudpraktijk bedoeld in artikel 5.2.7 wordt bij de ondertekening van de Overeenkomst aan de Franchisenemer overhandigd en zal er integrerend deel van uitmaken.</p></section>
 </div>
 <section data-si="dans_dossier=oui"><div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div></section><section data-si="dans_dossier="><div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th><th>De Vennoot</th></tr><tr><td></td><td></td><td></td></tr></table></div></section>
 NLHTML,
@@ -2007,6 +2012,8 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 12</td><td>Zoeken naar subsidies en overheidssteun</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 13</td><td>Deze ontvangstbevestiging</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 14</td><td>Gecertificeerde marktstudie, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 15</td><td>Verklaring van eigen inbreng, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 16</td><td>Model van boekhoudpraktijk, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“DIP nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2046,7 +2053,7 @@ NLHTML,
 <ul>
 <li>het Precontractueel Informatiedocument (DIP) nr. {{ dip_numero }} en zijn bijlagen te hebben ontvangen op {{ date_signature_dip }}, ten minste één maand vóór de ondertekening van de Overeenkomst en van deze overeenkomst (artikel X.27 van het Wetboek van economisch recht);</li>
 <li>{{ associe_parts }} van het maatschappelijk kapitaal en van de stemrechten van de Franchisenemer te bezitten en er zowel in rechte als in feite de bestuurder van te zijn;</li>
-<li>dat de eigen inbreng die is verklaard in de bijlage “Verklaring van eigen inbreng” bij de Overeenkomst juist is;</li>
+<li>dat de eigen inbreng die is verklaard in bijlage 15 “Verklaring van eigen inbreng” bij de Overeenkomst juist is;</li>
 <li>door geen enkele niet-concurrentie- of exclusiviteitsverbintenis gebonden te zijn die hem zou beletten de Overeenkomst uit te voeren.</li>
 </ul>
 <h3>3 HOOFDELIJKHEID</h3>

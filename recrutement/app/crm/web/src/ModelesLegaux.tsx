@@ -299,24 +299,20 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
           {/* Annexes du contrat */}
           {contrat && (
             <div style={carte}>
-              <div style={titreBloc}>Annexes du contrat <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{annexesContrat.length + 2}</span></div>
-              {annexesContrat.map((x) => (
-                <div key={x.id} className="crm-ml-ligne" style={ligne}>
-                  <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>Annexe {x.contratAnnexe}</span>
+              <div style={titreBloc}>Annexes du contrat <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{annexesContrat.length + 3}</span></div>
+              {/* la série unique (DIP et contrat) : celles que le CRM produit, puis les pièces du registre, par numéro */}
+              {[
+                { n: 1, cle: 'zone', nom: 'Territoire concédé (zone de chalandise)', el: badge('d’après la zone du lieu', '#EAF0FB', '#2457A6', 170), title: 'La carte et les codes postaux de la zone de chalandise de l’emplacement' },
+                { n: 14, cle: 'cert', nom: 'Étude de marché certifiée', el: badge('d’après l’emplacement', '#EAF0FB', '#2457A6', 170), title: 'Le PDF déposé sur l’emplacement du candidat (Emplacements → Éditer → Études de marché), joint au contrat généré seul' },
+                { n: 15, cle: 'apport', nom: 'Déclaration d’apport personnel', el: badge('texte du contrat', '#EAF0FB', '#2457A6', 170), title: 'Rédigée dans le contrat (montant, détail, compte), signée avec lui' },
+                ...annexesContrat.map((x) => ({ n: x.contratAnnexe ?? 0, cle: 'd' + x.id, nom: x.nom, el: x.jointAuContrat ? badge('📎 joint', '#E3F1E6', VERT, 170) : badge('⚠ fichier à déposer', '#FBEBD9', AMBRE, 170), title: undefined as string | undefined })),
+              ].sort((a, b) => a.n - b.n).map((x) => (
+                <div key={x.cle} className="crm-ml-ligne" style={ligne} title={x.title}>
+                  <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>Annexe {x.n}</span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>{x.nom}</span>
-                  {x.jointAuContrat ? badge('📎 joint', '#E3F1E6', VERT, 170) : badge('⚠ fichier à déposer', '#FBEBD9', AMBRE, 170)}
+                  {x.el}
                 </div>
               ))}
-              <div className="crm-ml-ligne" style={ligne}>
-                <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>—</span>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>Zone de chalandise</span>
-                {badge('d’après la zone du lieu', '#EAF0FB', '#2457A6', 170)}
-              </div>
-              <div className="crm-ml-ligne" style={ligne} title="Le PDF déposé sur l'emplacement du candidat (Emplacements → Éditer → Études de marché), joint au contrat généré seul">
-                <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>—</span>
-                <span style={{ flex: '1 1 auto', minWidth: 0 }}>Étude de marché certifiée</span>
-                {badge('d’après l’emplacement', '#EAF0FB', '#2457A6', 170)}
-              </div>
             </div>
           )}
 
