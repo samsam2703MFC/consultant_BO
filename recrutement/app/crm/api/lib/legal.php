@@ -179,6 +179,7 @@ function legal_annexes(): array
 function legal_docs(): array
 {
     legal_schema();
+    legal_reparer_pieces();
     $annexes = legal_annexes();
     // colonnes NL absentes (migration v4 refusée) : le registre se lit quand même, sans version NL
     $nl = (int) (setting('legal_schema_v') ?? 0) >= 4 ? 'nom_nl, fichier_nl_nom, mime_nl, taille_nl' : 'NULL AS nom_nl, NULL AS fichier_nl_nom, NULL AS mime_nl, NULL AS taille_nl';
@@ -215,8 +216,13 @@ function legal_doc_enregistrer(?int $id, array $b): array
         $id = (int) db()->lastInsertId();
         audit_log('legal_doc', 'legal', (string) $set['nom'], 'ajouté');
     } elseif ($set) {
-        // une autre annexe : la pièce jointe à l'ancienne lui est retirée
-        if (array_key_exists('annexe_code', $set)) legal_detacher($id);
+        // une AUTRE annexe : la pièce jointe à l'ancienne lui est retirée (la même : rien —
+        // la fiche du document renvoie son annexe à chaque enregistrement, et la détacher
+        // laissait l'annexe du DIP sans fichier, « ⚠ Aucun fichier déposé »)
+        if (array_key_exists('annexe_code', $set)) {
+            $q = db()->prepare('SELECT annexe_code FROM crm_legal_docs WHERE id = ?'); $q->execute([$id]);
+            if ((string) ($q->fetchColumn() ?: '') !== (string) ($set['annexe_code'] ?? '')) legal_detacher($id);
+        }
         $val = array_values($set); $val[] = $id;
         db()->prepare('UPDATE crm_legal_docs SET ' . implode(', ', array_map(fn ($k) => "$k = ?", array_keys($set))) . ', updated_at = NOW() WHERE id = ?')->execute($val);
         // un nom (FR ou NL) changé : les pièces déjà jointes reprennent le nouveau libellé
@@ -239,7 +245,46 @@ function legal_doc_enregistrer(?int $id, array $b): array
             }
         }
     }
+    // une annexe du DIP choisie (à la création ou ensuite) et un fichier déposé : il y est joint
+    $err = legal_joindre_si_annexe($id);
+    if ($err !== '') return ['ok' => true, 'avertissement' => $err] + legal_docs();
     return ['ok' => true] + legal_docs();
+}
+
+/**
+ * Règle : un document qui a une annexe du DIP ET un fichier y est JOINT. Pose la pièce
+ * quand elle manque (jamais jointe, ou pièce retirée du modèle à la main). Rend '' ou l'erreur.
+ */
+function legal_joindre_si_annexe(int $id): string
+{
+    $q = db()->prepare('SELECT d.annexe_code, d.taille, d.template_file_id, tf.id AS tf FROM crm_legal_docs d LEFT JOIN crm_template_files tf ON tf.id = d.template_file_id WHERE d.id = ?');
+    $q->execute([$id]);
+    $r = $q->fetch();
+    if (!$r || empty($r['annexe_code']) || empty($r['taille'])) return '';
+    if (!empty($r['template_file_id']) && !empty($r['tf'])) return '';
+    return legal_joindre($id);
+}
+
+/**
+ * Réparation à la lecture : chaque document du registre qui a une annexe (DIP ou contrat) et
+ * un fichier, mais dont la pièce manque sur le modèle, y est rejoint. Appelée par le registre
+ * et par la liste des modèles (Générer) — une fois par requête.
+ */
+function legal_reparer_pieces(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    try {
+        legal_schema();
+        ensure_template_files_table();
+        $dip = db()->query("SELECT d.id FROM crm_legal_docs d LEFT JOIN crm_template_files tf ON tf.id = d.template_file_id
+            WHERE d.annexe_code IS NOT NULL AND d.annexe_code <> '' AND d.taille > 0 AND tf.id IS NULL")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($dip as $id) { $e = legal_joindre((int) $id); if ($e !== '') error_log('crm legal: pièce du DIP non jointe (doc ' . $id . ') : ' . $e); }
+        $ctr = db()->query("SELECT d.id FROM crm_legal_docs d LEFT JOIN crm_template_files tf ON tf.id = d.contrat_tf_id
+            WHERE d.contrat_annexe IS NOT NULL AND d.taille > 0 AND tf.id IS NULL")->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ctr as $id) { $e = legal_joindre_contrat((int) $id); if ($e !== '') error_log('crm legal: pièce du contrat non jointe (doc ' . $id . ') : ' . $e); }
+    } catch (Throwable $e) { error_log('crm legal: réparation des pièces : ' . $e->getMessage()); }
 }
 
 /** Retire la pièce que ce document avait posée sur une annexe du DIP. */
@@ -394,7 +439,8 @@ function legal_deposer(int $id, string $lang = 'fr'): array
     audit_log('legal_doc', 'legal', (string) $d['nom'], $nl ? 'nouvelle version NL' : 'nouvelle version');
     // une pièce déjà jointe au DIP suit la nouvelle version (FR ou NL) ; l'annexe du
     // contrat aussi — et un numéro choisi avant le dépôt reçoit son fichier
-    $err = (!empty($d['template_file_id']) || !empty($d['template_file_nl_id'])) && !empty($d['taille']) ? legal_joindre($id) : '';
+    // jointe d'office si une annexe du DIP est choisie (même choisie avant le dépôt)
+    $err = (!empty($d['template_file_id']) || !empty($d['template_file_nl_id'])) && !empty($d['taille']) ? legal_joindre($id) : legal_joindre_si_annexe($id);
     if (!empty($d['contrat_annexe']) && !empty($d['taille'])) {
         $e2 = legal_joindre_contrat($id);
         if ($e2 !== '') $err = trim($err . ' ' . $e2);

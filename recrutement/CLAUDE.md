@@ -822,6 +822,13 @@
   d'annexe ou la retirer détache l'ancienne (`legal_detacher`, seulement une
   pièce en base). Générer le DIP voit alors « 📎 N pièces » au lieu de
   « ⚠ fichier à déposer ».
+  · **Annexe choisie + fichier = joint, toujours** (client, 1er nov. 2026 : « Annexe 2 »
+  choisie, certificat déposé, et Générer disait « ⚠ Aucun fichier déposé ») : enregistrer la
+  fiche du document renvoyait son annexe et la DÉTACHAIT, et une annexe choisie avant le
+  dépôt n'était jamais jointe. Désormais seule une AUTRE annexe détache ; le dépôt et
+  l'enregistrement joignent (`legal_joindre_si_annexe`) ; `legal_reparer_pieces` (lecture du
+  registre ET `templates_all`, une fois par requête) rejoint toute pièce manquante sur son
+  modèle — DIP comme contrat.
   · **Annexe du contrat** (client, oct. 2026 : « mettre aussi annexe du
   contrat, de la même façon que celui du DIP ») : colonne FIXE de 166 px à
   côté, numéro 1 à 20 (`LEGAL_CONTRAT_MAX`, « · prise » quand un autre

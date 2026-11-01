@@ -2206,6 +2206,8 @@ function templates_all(): array
     crm_dip_2026_10();
     crm_dip_maj();
     crm_pacte_associe_retire_2026_10();
+    // un document du Registre légal rattaché à une annexe mais pas joint : il l'est (Générer le voit)
+    try { require_once __DIR__ . '/lib/legal.php'; legal_reparer_pieces(); } catch (Throwable $e) { error_log('crm legal: ' . $e->getMessage()); }
     $tpls = db()->query('SELECT * FROM crm_doc_templates ORDER BY name')->fetchAll();
     $byTpl = [];
     foreach (db()->query('SELECT * FROM crm_doc_variables ORDER BY position, id') as $v) {
