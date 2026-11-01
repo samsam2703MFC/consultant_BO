@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, saveDocument, urlPiece, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
+import { annexeReseauHtml, dateAnnexe, MARQUE_RESEAU } from './reseau'
 import { chargerPhotosPresentation, MARQUE_PRESENTATION, presentationHtml, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
@@ -315,8 +316,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }, [aPres, oppId])
   // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
   const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
+  // Annexe 6 : le réseau (magasins ouverts et leur CA par année, en ouverture…), lu au Cockpit.
+  const aReseau = docs.some((d) => d.body.includes('data-reseau="annexe"') || (d.bodyNl ?? '').includes('data-reseau="annexe"'))
+  const [reseau, setReseau] = useState<Reseau | null | undefined>(undefined)
+  useEffect(() => { if (aReseau) void lireReseau().then((r) => setReseau(r)) }, [aReseau])
   const [contours, setContours] = useState<Contour[] | null>(null)
-  useEffect(() => { if (aCarte) void chargerContours().then(setContours).catch(() => setContours([])) }, [aCarte])
+  useEffect(() => { if (aCarte || aReseau) void chargerContours().then(setContours).catch(() => setContours([])) }, [aCarte, aReseau])
   // La carte : la zone de chalandise de l'emplacement ; à défaut les codes postaux cités dans le
   // texte du territoire ; à défaut l'emplacement et ses environs (zone pas encore tracée).
   const territoireTxt = values.territoire ?? ''
@@ -330,6 +335,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return { html, n: cps.length, deZone: !!zoneOpp?.cps.length }
   }, [zoneOpp, territoireTxt, contours, oppCand, cand?.zone, tableCp, langDoc])
   const carte = carteDe?.html ?? ''
+  const annexeReseau = useMemo(() => (aReseau && reseau !== undefined && contours
+    ? annexeReseauHtml(reseau, { contours, table: tableCp, zones, lang: langDoc, date: dateAnnexe(langDoc) })
+    : ''), [aReseau, reseau, contours, tableCp, zones, langDoc])
   const deLaZoneBase: Record<string, string> = (() => {
     if (!zoneOpp?.cps.length) return {} as Record<string, string>
     return { territoire: texteTerritoire(zoneOpp.cps.map((c) => c.cp), (cp) => tableCp?.get(cp)?.commune, langDoc) }
@@ -501,10 +509,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const contenu = (d: DocTemplate) => {
     const { body, lang } = version(d)
     return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(body, valeursRendu, lang), valeursRendu, lang), valeursRendu))
-      .replace(MARQUE_CARTE, () => carte).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
+      .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, photosPres, infosPres, langDoc, budNl])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
@@ -553,6 +561,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (photosPres.length) return { txt: `📷 ${photosPres.length} photo${photosPres.length > 1 ? 's' : ''}`, ton: 'ok', titre: 'Annexe 0 « Présentation du projet » : la fiche de l’emplacement en bref (CA cible, surface…) et ses photos (extérieur, situation, intérieur, plan)' }
       if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La présentation du projet n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
       return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : l’annexe 0 n’aura que son introduction.' : 'Le candidat n’est rattaché à aucun emplacement : l’annexe 0 n’aura que son introduction.' }
+    }
+    if (d.body.includes('data-reseau="annexe"')) {
+      if (reseau === undefined) return { txt: '🗺 réseau…', ton: 'neutre' }
+      if (reseau === null) return { txt: '⚠ réseau illisible', ton: 'ko', titre: 'Le réseau (Cockpit, emplacements) n’a pas pu être lu : l’annexe 6 le dira. Réessayez (Développement → Réseau).' }
+      return { txt: `🗺 ${reseau.ouverts.length} ouvert${reseau.ouverts.length > 1 ? 's' : ''}${reseau.erreur ? ' · ⚠' : ''}`, ton: reseau.erreur ? 'ko' : 'ok',
+        titre: `La carte et le tableau du réseau (Développement → Réseau) : ${reseau.ouverts.length} magasins ouverts avec leur CA par année et l’évolution en %${reseau.annexe.ouverture ? `, ${reseau.ouverture.length} en ouverture` : ''}${reseau.annexe.recherche ? `, ${reseau.recherche.length} en recherche` : ''}.${reseau.erreur ? ` Cockpit : ${reseau.erreur}` : ''}` }
     }
     const sorte = sorteEtude(d, annexes.length > 0)
     if (sorte) {
@@ -932,7 +946,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (aReseau && (reseau === undefined || contours === null))} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>

@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { lireReseau, ecrireAnnexeReseau, listZones, type Reseau, type ZoneLieu } from './api'
+import { chargerContours, type Contour } from './contoursCp'
+import { useTableCp } from './cpBelgique'
+import { STATUTS, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, evol, evolTxt, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
+
+/* Développement → Réseau (client, 1er nov. 2026 ; maquette A) : la carte des codes postaux des
+ * magasins ouverts, en ouverture, en recherche, puis le tableau en trois sections. Tout est lu
+ * (Cockpit, emplacements, countdowns, dossiers d'implantation) — rien ne se saisit ici. Le même
+ * contenu devient l'annexe 6 du DIP (maquette C) : « 🖨 Annexe 6 du DIP » en montre l'aperçu. */
+
+const ENCRE = '#1D1D1F', SEC = '#5A5A5F', MUT = '#86868B', FILET = '#E5E5EA', ACCENT = '#8D1D2C', AMBRE = '#8A6215'
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: ENCRE, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
+const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
+const COL = { cp: 170, pot: 104, a: 104, an: 116, dep: 108 }
+const CLE_ZONES = 'atelierby.crm.reseauZones'
+const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
+
+export default function VueReseau(p: { onEmplacement: (oppId: number) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
+  const [d, setD] = useState<Reseau | null | 'erreur'>(null)
+  const [contours, setContours] = useState<Contour[] | null>(null)
+  const [zones, setZones] = useState<ZoneLieu[] | null>(null)
+  const [voir, setVoir] = useState<Record<Statut, boolean>>({ ouvert: true, ouverture: true, recherche: true })
+  const [avecZones, setAvecZones] = useState(lire(CLE_ZONES) !== '0')
+  const [occupe, setOccupe] = useState(false)
+  const [apercu, setApercu] = useState(false)
+  const table = useTableCp()
+
+  const charger = async (frais = false) => {
+    setOccupe(true)
+    const r = await lireReseau(frais)
+    setOccupe(false)
+    setD(r ?? 'erreur')
+    if (frais && r) p.onFlash(!r.erreur, r.erreur ? `Cockpit : ${r.erreur}` : 'Chiffres du Cockpit relus.')
+  }
+  useEffect(() => { void charger(); void chargerContours().then(setContours).catch(() => setContours([])); void listZones().then(setZones) }, [])
+
+  const res = d && d !== 'erreur' ? d : null
+  const svg = useMemo(() => (res && contours?.length
+    ? carteReseauSvg({ points: pointsReseau(res, table, voir), zones: avecZones ? zonesReseau(res, zones, voir) : new Map(), contours, W: 1180, H: 470 })
+    : ''), [res, contours, zones, table, voir, avecZones])
+
+  if (d === null) return <div style={{ padding: 30, color: MUT }}>Lecture du réseau…</div>
+  if (d === 'erreur') return <div style={{ padding: 30, color: ACCENT }}>Le réseau n’a pas pu être lu. <button type="button" style={bouton} onClick={() => void charger()}>Réessayer</button></div>
+  const r = d
+  const [a3, a2, a1] = r.annees
+  const periode = periodeAn(r.moisClos)
+  const nb: Record<Statut, number> = { ouvert: r.ouverts.length, ouverture: r.ouverture.length, recherche: r.recherche.length }
+  const sansCp = [...r.ouverts.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) })), ...r.ouverture.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) })), ...r.recherche.map((o) => ({ n: o.nom, cp: o.cp || cpDeVille(o.ville, table) }))].filter((x) => !x.cp).map((x) => x.n)
+
+  const exporter = () => {
+    const q = (v: unknown) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s }
+    const lignes = [['Section', 'Magasin', 'Code postal', 'CA potentiel', `CA ${a3}`, `CA ${a2}`, `CA ${a1}`, `CA ${r.annee} (${periode})`, `${r.annee - 1} mêmes mois`, 'Franchisé depuis'].join(';')]
+    for (const o of r.ouverts) lignes.push(['Ouvert', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', o.ans[a3] ?? '', o.ans[a2] ?? '', o.ans[a1] ?? '', o.ytd ?? '', o.ytdRef ?? '', o.depuis ?? ''].map(q).join(';'))
+    for (const o of r.ouverture) lignes.push(['En ouverture', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', ''].map(q).join(';'))
+    for (const o of r.recherche) lignes.push(['En recherche', o.nom, o.cp || cpDeVille(o.ville, table), o.potentiel ?? '', '', '', '', '', '', ''].map(q).join(';'))
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['﻿' + lignes.join('\n')], { type: 'text/csv;charset=utf-8' }))
+    a.download = `reseau-${r.lu.slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  }
+
+  const ca = (v: number | null, ref: number | null, w: number, sous?: string) => {
+    const e = evol(ref, v)
+    return (
+      <span style={{ width: w, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', fontVariantNumeric: 'tabular-nums' }}>
+        {keur(v)}{e != null && <span style={{ fontSize: 11, marginLeft: 4, color: e >= 0 ? '#1A6629' : '#B42318' }}>{evolTxt(e)}</span>}
+        {sous && v != null && v > 0 && <div style={{ fontSize: 10.5, color: MUT }}>{sous}</div>}
+      </span>
+    )
+  }
+  const cp = (code: string, ville: string, s: Statut) => {
+    const c = code || cpDeVille(ville, table)
+    return (
+      <span style={{ width: COL.cp, flex: '0 0 auto', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+        <span style={{ background: STATUTS[s].bg, color: STATUTS[s].c, borderRadius: 5, padding: '2px 7px', fontSize: 11, fontWeight: 600, width: 46, textAlign: 'center', flex: '0 0 auto' }}>{c || '—'}</span>
+        <span style={{ color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ville}</span>
+      </span>
+    )
+  }
+  const ligne = (cle: string, nom: React.ReactNode, cellules: React.ReactNode, onClick?: () => void, titre?: string) => (
+    <div key={cle} onClick={onClick} title={titre} className="crm-res-ligne"
+      style={{ display: 'flex', alignItems: 'center', padding: '9px 0', borderTop: '1px solid #F2F2F7', fontSize: 13, cursor: onClick ? 'pointer' : 'default' }}>
+      <span style={{ flex: '1 1 auto', minWidth: 180, padding: '0 10px' }}>{nom}</span>{cellules}
+    </div>
+  )
+  const vide = <span style={{ width: COL.a, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>
+  const section = (s: Statut, contenu: React.ReactNode, n: number) => voir[s] && (
+    <div key={s}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#FBFBFD', borderTop: `1px solid ${FILET}`, fontSize: 12, fontWeight: 600 }}>
+        <span style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c }} />{STATUTS[s].fr}<span style={{ color: MUT, fontWeight: 400 }}>{n}</span>
+      </div>
+      {n === 0 ? <div style={{ padding: '10px 10px', color: MUT, fontSize: 12.5, borderTop: '1px solid #F2F2F7' }}>Aucun.</div> : contenu}
+    </div>
+  )
+
+  return (
+    <div style={{ fontSize: 13, color: ENCRE }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }} title="Magasins ouverts (Cockpit), en ouverture (emplacements attribués, countdowns), en recherche (emplacements disponibles). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
+        <span style={{ flex: 1 }} />
+        <button type="button" style={bouton} disabled={occupe} onClick={() => void charger(true)} title={`Relire le Cockpit (lu le ${r.lu.slice(8, 10)}/${r.lu.slice(5, 7)} à ${r.lu.slice(11, 16)})`}>{occupe ? '…' : '↻ Cockpit'}</button>
+        <button type="button" style={{ ...bouton, ...(avecZones ? { background: ACCENT, color: '#fff' } : {}) }} aria-pressed={avecZones}
+          onClick={() => { setAvecZones(!avecZones); ecrire(CLE_ZONES, avecZones ? '0' : '1') }}>🗺 Zones de chalandise</button>
+        <button type="button" style={bouton} onClick={exporter}>⬇ Exporter</button>
+        <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => setApercu(true)}>🖨 Annexe 6 du DIP</button>
+      </div>
+      {r.erreur && <div style={{ fontSize: 12.5, color: AMBRE, background: '#FBEBD9', borderRadius: 9, padding: '8px 12px', marginBottom: 10 }}>⚠ {r.erreur}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+        {(Object.keys(STATUTS) as Statut[]).map((s) => (
+          <button key={s} type="button" aria-pressed={voir[s]} onClick={() => setVoir({ ...voir, [s]: !voir[s] })}
+            style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: voir[s] ? 1 : 0.45, borderRadius: 6 }}>
+            <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb[s]}</b>
+          </button>
+        ))}
+      </div>
+      <div style={{ ...carte, padding: 6 }}>
+        {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
+      </div>
+      {sansCp.length > 0 && <div style={{ fontSize: 12, color: AMBRE, marginTop: 6 }}>⚠ Pas sur la carte (code postal inconnu) : {sansCp.join(', ')} — renseignez le code postal de l’emplacement.</div>}
+
+      <div style={{ ...carte, marginTop: 16, overflowX: 'auto' }}>
+        <div style={{ minWidth: 980 }}>
+          <div style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}` }}>
+            <span style={{ ...th, flex: '1 1 auto', minWidth: 180 }}>Magasin</span>
+            <span style={{ ...th, width: COL.cp }}>Code postal</span>
+            <span style={{ ...th, width: COL.pot, textAlign: 'right' }} title="CA plan du dossier d’implantation, sinon CA prévu de l’emplacement">CA potentiel</span>
+            <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a3}</span>
+            <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a2}</span>
+            <span style={{ ...th, width: COL.a, textAlign: 'right' }}>CA {a1}</span>
+            <span style={{ ...th, width: COL.an, textAlign: 'right' }} title={`Mois clos de ${r.annee}, évolution face aux mêmes mois de ${r.annee - 1}`}>{r.annee}</span>
+            <span style={{ ...th, width: COL.dep, textAlign: 'right' }}>Franchisé depuis</span>
+          </div>
+          {section('ouvert', r.ouverts.map((o) => ligne('o' + o.id,
+            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{(o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
+            <>{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
+              {ca(o.ans[a3] ?? null, null, COL.a)}{ca(o.ans[a2] ?? null, o.ans[a3] ?? null, COL.a)}{ca(o.ans[a1] ?? null, o.ans[a2] ?? null, COL.a)}{ca(o.ytd, o.ytdRef, COL.an, periode)}
+              <span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }} title={o.ouvertLe ? `Ouvert : ${o.ouvertLe}` : ''}>{o.depuis ?? '—'}</span></>,
+            o.oppId ? () => p.onEmplacement(o.oppId as number) : undefined, o.oppId ? 'Ouvrir l’emplacement' : undefined)), r.ouverts.length)}
+          {section('ouverture', r.ouverture.map((o) => ligne('v' + o.oppId,
+            <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>
+              {o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer'}{o.candidat ? ` · ${o.candidat}` : ''}
+              {o.countdownId && <button type="button" onClick={(e) => { e.stopPropagation(); p.onCountdown(o.countdownId as number) }} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit' }}>Countdown ›</button>}</div></>,
+            <>{cp(o.cp, o.ville, 'ouverture')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
+              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span></>,
+            () => p.onEmplacement(o.oppId), 'Ouvrir l’emplacement')), r.ouverture.length)}
+          {section('recherche', r.recherche.map((o) => ligne('r' + o.oppId,
+            <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>{o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat'}</div></>,
+            <>{cp(o.cp, o.ville, 'recherche')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>{vide}{vide}{vide}
+              <span style={{ width: COL.an, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span><span style={{ width: COL.dep, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span></>,
+            () => p.onEmplacement(o.oppId), 'Ouvrir l’emplacement')), r.recherche.length)}
+        </div>
+      </div>
+      {apercu && <ApercuAnnexe d={r} contours={contours ?? []} zones={zones} onFermer={() => setApercu(false)} onMaj={(a) => setD({ ...r, annexe: a })} onFlash={p.onFlash} />}
+    </div>
+  )
+}
+
+/** L'annexe 6 telle que le DIP la contiendra (FR | NL), et ce qu'elle montre (en ouverture, en recherche). */
+function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | null; onFermer: () => void; onMaj: (a: Reseau['annexe']) => void; onFlash: (ok: boolean, t: string) => void }) {
+  const [lang, setLang] = useState<'fr' | 'nl'>('fr')
+  const table = useTableCp()
+  const cadre = useRef<HTMLIFrameElement>(null)
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); p.onFermer() } }
+    window.addEventListener('keydown', f, true)
+    return () => window.removeEventListener('keydown', f, true)
+  }, [p])
+  const date = dateAnnexe(lang)
+  const corps = annexeReseauHtml(p.d, { contours: p.contours, table, zones: p.zones, lang, date })
+  const titre = lang === 'nl' ? 'BIJLAGE 6: LIJST VAN DE ONDERNEMINGEN DIE TOT HET NETWERK BEHOREN' : 'ANNEXE 6 : LISTE DES ENTREPRISES APPARTENANT AU RÉSEAU'
+  const doc = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#1D1D1F}.p{width:178mm;margin:0 auto;padding:12mm 0;font-size:10.5pt;line-height:1.45}h1{font-size:16pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}td{border:.3mm solid rgba(35,34,32,.24);padding:1.6mm 2mm;vertical-align:top}@page{size:A4;margin:14mm}@media print{.p{padding:0}}</style></head><body><div class="p"><h1>${titre}</h1>${corps}</div></body></html>`
+  const basculer = async (k: 'ouverture' | 'recherche') => {
+    const a = await ecrireAnnexeReseau({ [k]: !p.d.annexe[k] })
+    if (a) p.onMaj(a); else p.onFlash(false, 'Réglage non enregistré.')
+  }
+  return (
+    <div className="crm-plein-fond" onClick={p.onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(1100px, 100%)', height: 'min(900px, 100%)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${FILET}`, flexWrap: 'wrap' }}>
+          <b style={{ fontSize: 15, fontWeight: 600 }}>Annexe 6 du DIP</b>
+          <span style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 8, padding: 2 }}>
+            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
+          </span>
+          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements attribués et les countdowns"><input type="checkbox" checked={p.d.annexe.ouverture} onChange={() => void basculer('ouverture')} /> En ouverture</label>
+          <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements disponibles"><input type="checkbox" checked={p.d.annexe.recherche} onChange={() => void basculer('recherche')} /> En recherche</label>
+          <span style={{ flex: 1 }} />
+          <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => cadre.current?.contentWindow?.print()}>🖨 Imprimer</button>
+          <button type="button" style={{ ...bouton, width: 32, padding: '7px 0' }} onClick={p.onFermer} aria-label="Fermer">✕</button>
+        </div>
+        <iframe ref={cadre} title="Annexe 6" srcDoc={doc} style={{ flex: 1, border: 'none', background: '#F2F2F7' }} />
+      </div>
+    </div>
+  )
+}

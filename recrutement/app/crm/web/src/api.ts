@@ -3002,3 +3002,28 @@ export async function telechargerPdf(ids: number[], nom: string): Promise<string
     return null
   } catch { return 'serveur injoignable' }
 }
+
+/* ---- Développement → Réseau (et annexe 6 du DIP) ---- */
+export type ReseauOuvert = { id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
+  ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string }
+export type ReseauOuverture = { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidat: string; ouverture: string | null; countdownId: number | null }
+export type ReseauRecherche = { oppId: number; nom: string; ville: string; cp: string; potentiel: number | null; candidats: number; etape: number | null }
+export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }
+export type Reseau = { ok: boolean; cockpit: boolean; erreur: string | null; annees: number[]; annee: number; moisClos: number; nbEtapes: number
+  franchiseLue: boolean; ouverts: ReseauOuvert[]; ouverture: ReseauOuverture[]; recherche: ReseauRecherche[]; annexe: ReseauAnnexe; lu: string }
+/** null = lecture impossible. */
+export async function lireReseau(frais = false): Promise<Reseau | null> {
+  try {
+    const r = await apiFetch('/reseau' + (frais ? '?frais=1' : ''))
+    if (!r.ok) return null
+    const d = await r.json().catch(() => null)
+    return d && d.ok ? d as Reseau : null
+  } catch { return null }
+}
+export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<ReseauAnnexe | null> {
+  try {
+    const r = await apiFetch('/reseau/annexe', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a) })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.annexe ? d.annexe : null
+  } catch { return null }
+}

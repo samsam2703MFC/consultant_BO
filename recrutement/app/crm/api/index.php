@@ -2688,9 +2688,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // contrat), le nom de domaine, la formation du cessionnaire, le stock de départ (Conditions
 // du contrat), l'indexation (art. 26.5 : première actualisation, mois de l'indice — à la
 // génération) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
-const DIP_LIB_VERSION = 22;
+const DIP_LIB_VERSION = 23;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263']];
 const DIP_ANCIENS_NOMS_NL = [];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2743,7 +2743,7 @@ const DIP_ANCIENS = [
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
     'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
-    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
+    'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72'],
     'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
@@ -16335,6 +16335,12 @@ try {
     }
     if ($method === 'GET' && $path === '/cockpit/magasins') {
         out(nl_magasins(!empty($_GET['frais'])));
+    }
+    // Développement → Réseau (et annexe 6 du DIP) : ouverts, en ouverture, en recherche.
+    if ($path === '/reseau' || $path === '/reseau/annexe') {
+        require_once __DIR__ . '/lib/reseau.php';
+        $r = reseau_route($method, $path);
+        if ($r !== null) out($r);
     }
     // DIP : points de vente du réseau (boutiques actives) et sous franchise.
     if ($method === 'GET' && $path === '/reseau/boutiques') {

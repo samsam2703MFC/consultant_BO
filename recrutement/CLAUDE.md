@@ -735,6 +735,40 @@
   bouton ; NL / EN fournis (« ia », à relire). « ✉ Newsletter » en tête de
   l'écran Agences ouvre les Newsletters.
 
+## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
+
+- Client : « un sous-menu Réseau : au-dessus une carte avec les codes postaux des magasins
+  ouverts, en ouverture, en recherche ; en dessous un tableau en 3 sections — magasin, code postal,
+  CA potentiel, CA N-3, N-2, N-1, cette année, franchisé depuis (année) ; cette section servira
+  aussi d'annexe pour le DIP » ; trois maquettes, **A pour l'écran, C dans le DIP** (« annexe 6
+  c'est parfait », « le CA avec évolution en % »).
+- **Serveur** `lib/reseau.php` (`GET /reseau[?frais=1]`, `PUT /reseau/annexe`), TOUT déduit :
+  · Ouverts = boutiques « Ouvert » du Cockpit (`/stores`) ; CA = `/stores/perf` additionné par année
+  civile (N-3, N-2, N-1) et « cette année » = les mois CLOS (`ytd`, comparé aux mêmes mois de N-1,
+  `ytdRef`) ; « depuis » = l'année de `opened` ; franchise / CP lus dans `shops` (même serveur) quand
+  la colonne existe ; exploitant = `fr` du Cockpit. Une boutique est reliée à son emplacement par la
+  ville (`reseau_ville`) : CA potentiel et CP de l'emplacement.
+  · En ouverture = emplacements attribués ou qui ont un countdown, pas encore ouverts (date
+  d'ouverture du countdown). En recherche = emplacements actifs restants (candidats en cours,
+  étape la plus haute). CA potentiel = CA plan du dossier d'implantation, sinon CA saisi
+  (`reseau_montant`, la lecture de Générer).
+  · Réglage `reseau_annexe` {ouverture, recherche} : ce que montre l'annexe 6 (défaut : ouverts +
+  en ouverture, pas « en recherche »).
+- **Écran** `VueReseau.tsx` (vue `reseau`, `#/reseau`, menu Développement, barre de commande) :
+  puces des trois statuts (cachent / montrent), « ↻ Cockpit », « 🗺 Zones de chalandise » (poste,
+  `atelierby.crm.reseauZones`), « ⬇ Exporter » (CSV), « 🖨 Annexe 6 du DIP » (aperçu FR | NL, cases
+  En ouverture / En recherche, imprimer) ; la carte, puis le tableau à colonnes FIXES (code postal
+  170 · potentiel 104 · CA par année 104 avec % · année en cours 116 « janv.–oct. » · depuis 108) ;
+  un clic ouvre l'emplacement, « Countdown › ». Un lieu sans code postal est NOMMÉ sous la carte.
+- **Carte et annexe** `reseau.ts` : `carteReseauSvg` (contours des codes postaux, `contoursCp.ts` ;
+  code du magasin plein à la couleur du statut, sa zone de chalandise en pâle, étiquettes placées
+  sans chevauchement), `cpDeVille` (table bpost : une boutique sans CP), `annexeReseauHtml`. **Annexe 6
+  du DIP** (lib v23, FR + NL) : « Les points de vente du réseau » + `<section data-reseau="annexe">`
+  (remplacée à la génération par la carte, la légende, le tableau — CA par année AVEC l'évolution
+  en %, note : CA hors TVA du Cockpit, potentiel = estimation, ni prévision ni garantie), puis « Les
+  entreprises du réseau » (la liste d'avant, gardée). Générer : « 🗺 N ouverts » dans la colonne de
+  l'annexe, bouton grisé tant que le réseau se lit.
+
 ## Légal : suivi des contrats et registre légal (oct. 2026)
 
 - Client : « une section légal, contrat et autres » ; propositions validées
@@ -2697,7 +2731,8 @@
   ⚠ pas de pré-étude » sur l'annexe 4 ; contrat seul : « Annexe du contrat : … » sous le
   formulaire. Localisations : « Pré-étude (annexe 4 du DIP) » urgente dès l'étape 5, « Étude
   certifiée » dès l'étape 7. Texte de l'annexe à faire relire (avocat).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (22) + `DIP_ANCIENS`
+- **Version 23** : annexe 6 = le réseau (voir « Développement → Réseau et annexe 6 du DIP »).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (23) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

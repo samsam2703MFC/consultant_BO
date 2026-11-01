@@ -51,6 +51,7 @@ import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
 import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
+import VueReseau from './VueReseau'
 import VueCountdown from './VueCountdown'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
@@ -103,7 +104,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'countdown' | 'franchises' | 'contrats' | 'marque'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'franchises' | 'contrats' | 'marque'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -2970,6 +2971,10 @@ export default function App() {
       { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
         titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
       { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
+      // Réseau (client, 1er nov. 2026) : magasins ouverts, en ouverture, en recherche — et l'annexe 6 du DIP.
+      { k: 'reseau', label: 'Réseau', actif: s.view === 'reseau', onClick: () => aller('reseau'),
+        titre: 'La carte et le tableau des magasins ouverts, en ouverture, en recherche (CA par année) — l’annexe 6 du DIP',
+        icone: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></> },
     ] },
     /* Légal (client, oct. 2026 : « une section légal, contrat et autres ») :
        le suivi DIP → signature et les Conditions du contrat ; le registre des
@@ -3582,6 +3587,9 @@ export default function App() {
           {s.view === 'biens' && (
             <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
+          )}
+          {s.view === 'reseau' && (
+            <VueReseau onEmplacement={(id) => allerEmplacement(id, null)} onCountdown={allerCountdown} onFlash={showFlash} />
           )}
           {s.view === 'countdown' && (
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
@@ -5400,6 +5408,7 @@ export default function App() {
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
+            case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
@@ -6995,6 +7004,7 @@ const LARGEUR_PARCOURS = 1240
 const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
   biens: 1640,
+  reseau: 1480,
   countdown: 1560,
   franchises: 1640,
   contrats: 1320,
