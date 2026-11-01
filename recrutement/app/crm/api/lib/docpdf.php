@@ -395,7 +395,7 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
 {
     $info = ['pieces' => [], 'manquees' => []];
     $morceaux = [['html' => [], 'apres' => []]];
-    $etudeVue = false;
+    $etudeVue = [];
     $fusion = docpdf_outil_fusion() !== null;
     foreach ($docs as $d) {
         $i = count($morceaux) - 1;
@@ -404,9 +404,10 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
         if ($tpl <= 0 || !function_exists('template_annex_files')) continue;
         $lang = trim((string) ($d['lang'] ?? '')) ?: 'fr';
         $pieces = template_annex_files($tpl, '', $lang);
-        if (!$etudeVue && function_exists('template_joint_etude') && template_joint_etude($tpl)) {
-            $etudeVue = true;
-            $pieces = array_merge($pieces, etude_emplacement_piece((string) ($d['prospect'] ?? '')));
+        $sorteEtude = function_exists('etude_pour_document') ? etude_pour_document($tpl, (string) $d['body']) : '';
+        if ($sorteEtude !== '' && !isset($etudeVue[$sorteEtude])) {
+            $etudeVue[$sorteEtude] = true;
+            $pieces = array_merge($pieces, etude_emplacement_piece((string) ($d['prospect'] ?? ''), $sorteEtude));
         }
         $pdfs = [];
         foreach ($pieces as $p) {

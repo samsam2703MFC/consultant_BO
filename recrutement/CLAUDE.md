@@ -2680,7 +2680,24 @@
   de 128 px des annexes du DIP). **Les conditions générales du réseau** sont REPLIÉES dans
   Générer (« Conditions générales du réseau · N à fixer / N ✓ ») : le formulaire ne montre que
   ce qui est propre au dossier ; les conditions manquantes restent nommées en bas.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (21) + `DIP_ANCIENS`
+- **Version 22 : trois études de marché sur l'emplacement** (client, 1er nov. 2026 : « annexe 4 du DIP
+  = pré-étude de marché ; rajouter une annexe pour le contrat avec l'étude de marché certifiée,
+  aussi à uploader dans la fiche de l'emplacement ») : Emplacements → Éditer → Études de marché =
+  Pré-étude (« Annexe 4 du DIP ») · Étude complète · **Étude certifiée** (« Annexe du contrat »,
+  `crm_cd_opportunities.market_cert_file`, slot `cert` de `/opportunities/{id}/market-file`, Fichiers
+  `om:<opp>:cert`, `marketCert`). `crm_doc_templates.joint_etude` dit QUELLE étude part avec un
+  modèle : 0 aucune · 1 complète · 2 pré-étude · 3 certifiée (`template_joint_etude` → '' / full /
+  pre / cert, API `etude`, Paramètres → Documents : liste « Joint l'étude de marché ») ; l'annexe 4
+  passe à 2, le contrat (annexe 7) à 3 (`crm_dip_maj`, seulement depuis l'ancien réglage). Le
+  contrat a une annexe « ÉTUDE DE MARCHÉ CERTIFIÉE » (FR/NL) : généré seul, « jointe à la présente
+  annexe » (`data-etude="certifiee"`) ; dans le DIP (`dans_dossier=oui`) « sera jointe lors de sa
+  signature ». **La certifiée ne part qu'avec un document qui porte ce marqueur**
+  (`etude_pour_document`) : le projet de contrat du DIP ne l'emporte jamais. Clés de pièce
+  `etude:<opp>` (complète), `etude:<opp>:pre`, `etude:<opp>:cert`. Générer : « 📎 pré-étude /
+  ⚠ pas de pré-étude » sur l'annexe 4 ; contrat seul : « Annexe du contrat : … » sous le
+  formulaire. Localisations : « Pré-étude (annexe 4 du DIP) » urgente dès l'étape 5, « Étude
+  certifiée » dès l'étape 7. Texte de l'annexe à faire relire (avocat).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (22) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

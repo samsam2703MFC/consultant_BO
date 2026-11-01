@@ -272,7 +272,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
                 const pieces = a.annexes?.length ?? 0
                 const contenu = a.code === 'dip-annexe-7' ? badge('Le contrat', '#F2F2F7', '#1D1D1F', 170)
                   : a.pieceExigee ? (pieces ? badge(`📎 ${pieces} pièce${pieces > 1 ? 's' : ''}`, '#E3F1E6', VERT, 170) : badge('⚠ fichier à déposer', '#FBEBD9', AMBRE, 170))
-                  : a.jointEtude ? badge('texte + étude de marché', '#EAF0FB', '#2457A6', 170) : badge('texte', '#F2F2F7', SEC, 170)
+                  : a.jointEtude ? badge(a.etude === 'pre' ? 'texte + pré-étude' : 'texte + étude de marché', '#EAF0FB', '#2457A6', 170) : badge('texte', '#F2F2F7', SEC, 170)
                 const regs = docsRegistre.filter((x) => x.annexe === a.code)
                 return (
                   <div key={a.id} className="crm-ml-ligne" style={ligne}>
@@ -299,7 +299,7 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
           {/* Annexes du contrat */}
           {contrat && (
             <div style={carte}>
-              <div style={titreBloc}>Annexes du contrat <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{annexesContrat.length + 1}</span></div>
+              <div style={titreBloc}>Annexes du contrat <span style={{ fontWeight: 400, letterSpacing: 0, textTransform: 'none' }}>{annexesContrat.length + 2}</span></div>
               {annexesContrat.map((x) => (
                 <div key={x.id} className="crm-ml-ligne" style={ligne}>
                   <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>Annexe {x.contratAnnexe}</span>
@@ -311,6 +311,11 @@ export default function ModelesLegaux({ templates, docsRegistre, layout, onOuvri
                 <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>—</span>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>Zone de chalandise</span>
                 {badge('d’après la zone du lieu', '#EAF0FB', '#2457A6', 170)}
+              </div>
+              <div className="crm-ml-ligne" style={ligne} title="Le PDF déposé sur l'emplacement du candidat (Emplacements → Éditer → Études de marché), joint au contrat généré seul">
+                <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>—</span>
+                <span style={{ flex: '1 1 auto', minWidth: 0 }}>Étude de marché certifiée</span>
+                {badge('d’après l’emplacement', '#EAF0FB', '#2457A6', 170)}
               </div>
             </div>
           )}

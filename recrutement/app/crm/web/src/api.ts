@@ -17,7 +17,7 @@ export type Opportunity = {
   /** Candidat retenu : l'emplacement lui est attribué (et archivé pour les autres). */
   assignedCandidateId?: number | null; assignedName?: string; assignedAt?: string
   // Études de marché (PDF) attachées à l'emplacement.
-  marketPre?: string | null; marketFull?: string | null
+  marketPre?: string | null; marketFull?: string | null; marketCert?: string | null
   // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
   // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
   onLanding?: boolean; ready?: boolean
@@ -977,8 +977,9 @@ export async function deleteOpportunity(id: number): Promise<boolean> {
   try { const r = await apiFetch(`/opportunities/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
-/** Téléverse une étude de marché (PDF) pour un emplacement — slot « pre » (pré-étude) ou « full » (étude complète). */
-export async function uploadOpportunityMarketFile(id: number, slot: 'pre' | 'full', file: File): Promise<{ ok: boolean; file?: string; error?: string }> {
+/** Téléverse une étude de marché (PDF) pour un emplacement — « pre » (pré-étude, annexe 4 du DIP), « full » (complète), « cert » (certifiée, annexe du contrat). */
+export type EtudeSlot = 'pre' | 'full' | 'cert'
+export async function uploadOpportunityMarketFile(id: number, slot: EtudeSlot, file: File): Promise<{ ok: boolean; file?: string; error?: string }> {
   try {
     const fd = new FormData(); fd.append('file', file); fd.append('slot', slot)
     const r = await apiFetch(`/opportunities/${id}/market-file`, { method: 'POST', body: fd })
@@ -988,7 +989,7 @@ export async function uploadOpportunityMarketFile(id: number, slot: 'pre' | 'ful
   } catch { return { ok: false, error: 'Réseau indisponible.' } }
 }
 /** Détache l'étude de marché (slot « pre » ou « full ») d'un emplacement. */
-export async function clearOpportunityMarketFile(id: number, slot: 'pre' | 'full'): Promise<boolean> {
+export async function clearOpportunityMarketFile(id: number, slot: EtudeSlot): Promise<boolean> {
   try { const r = await apiFetch(`/opportunities/${id}/market-file/${slot}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
@@ -1040,6 +1041,8 @@ export type DocTemplate = {
    *  joints (certificats, bilans…). jointEtude : part avec l'étude de marché
    *  complète de l'emplacement du candidat. */
   annexeDe?: number | null; annexeNo?: number | null; pieceExigee?: boolean; jointEtude?: boolean
+  /** L'étude de l'emplacement qui part avec ce modèle : pré-étude (annexe 4 du DIP), complète, certifiée (contrat). */
+  etude?: '' | 'pre' | 'full' | 'cert'
   /** Version NÉERLANDAISE (registre légal bilingue) : même squelette, mêmes variables ; vide = pas de version NL. */
   bodyNl?: string; nameNl?: string
 }

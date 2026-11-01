@@ -778,7 +778,7 @@ NLHTML,
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>BIJLAGE 4: LOKALE MARKTSITUATIE EN ONTWIKKELINGSPERSPECTIEVEN</h1>
-<p>Een volledige marktstudie van de regio is bij dit DIP gevoegd.</p>
+<p>De voorafgaande marktstudie die voor de voorgestelde locatie werd opgesteld, is bij dit DIP gevoegd. Zij geeft de situatie van de lokale markt en de ontwikkelingsperspectieven ervan weer in de zin van artikel X.28 van het Wetboek van economisch recht. De gecertificeerde marktstudie zal bij de ondertekening bij de franchiseovereenkomst worden gevoegd.</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
@@ -1623,6 +1623,10 @@ NLHTML,
 <p class="dip-intro"><strong>De Franchisegever De Franchisenemer De Vennoot</strong></p>
 <h2>BIJLAGE VERZORGINGSGEBIED</h2>
 <p>{{ territoire }}</p>
+<h2>BIJLAGE GECERTIFICEERDE MARKTSTUDIE</h2>
+<section data-si="dans_dossier="><p data-etude="certifiee">De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, is bij deze bijlage gevoegd en maakt er integrerend deel van uit. De Franchisenemer en de Vennoot erkennen ze vóór de ondertekening van de Overeenkomst te hebben ontvangen en er kennis van te hebben genomen.</p></section>
+<section data-si="dans_dossier=oui"><p>De gecertificeerde marktstudie die voor het Verkooppunt werd opgesteld, zal bij de ondertekening bij de Overeenkomst worden gevoegd en er integrerend deel van uitmaken.</p></section>
+<p>Deze studie vormt noch een omzetgarantie, noch een verbintenis van de Franchisegever over de rentabiliteit van het Verkooppunt (artikel II.2.3).</p>
 <h2>BIJLAGE VERKLARING VAN EIGEN INBRENG</h2>
 <p>De Franchisenemer en de Vennoot verklaren, onder hun verantwoordelijkheid, dat de eigen inbreng die werkelijk beschikbaar is voor de financiering van het Verkooppunt op de datum van de Overeenkomst <strong>{{ apport_montant }}</strong> bedraagt.</p>
 <p>Samenstelling en herkomst van de middelen: {{ apport_detail }}.</p>

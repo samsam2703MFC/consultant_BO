@@ -1306,6 +1306,7 @@ function opp_row(array $r): array
         // Études de marché (PDF) attachées à l'emplacement (colonnes auto-créées).
         'marketPre'  => $r['market_pre_file'] ?? null,
         'marketFull' => $r['market_full_file'] ?? null,
+        'marketCert' => $r['market_cert_file'] ?? null,
         'archived'   => (int) $r['archived'],
         // Candidat retenu pour cet emplacement (nom relu de sa fiche par opps_all).
         'assignedCandidateId' => isset($r['assigned_candidate_id']) && $r['assigned_candidate_id'] !== null ? (int) $r['assigned_candidate_id'] : null,
@@ -1334,6 +1335,9 @@ function opp_ensure_market_columns(): void
         if (!$has) {
             db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN market_pre_file VARCHAR(255) NULL, ADD COLUMN market_full_file VARCHAR(255) NULL');
         }
+        // Étude de marché CERTIFIÉE (client, 1er nov. 2026) : l'annexe du contrat de franchise.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'market_cert_file'")->fetch();
+        if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN market_cert_file VARCHAR(255) NULL AFTER market_full_file');
         // Code postal de l'emplacement (formulaire Emplacements + carte du portail).
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'postal_code'")->fetch();
         if (!$has) db()->exec("ALTER TABLE crm_cd_opportunities ADD COLUMN postal_code VARCHAR(12) NOT NULL DEFAULT ''");
@@ -1477,11 +1481,17 @@ function crm_ini_bytes($v): float
     return $u === 'g' ? $n * 1073741824 : ($u === 'm' ? $n * 1048576 : ($u === 'k' ? $n * 1024 : $n));
 }
 
-/** Store an uploaded market-study PDF (slot = pre|full) and save its web path. */
+/** Colonne d'une étude de marché de l'emplacement : pre (pré-étude) · full (complète) · cert (certifiée). */
+function opp_market_col(string $slot): string
+{
+    return $slot === 'full' ? 'market_full_file' : ($slot === 'cert' ? 'market_cert_file' : 'market_pre_file');
+}
+
+/** Store an uploaded market-study PDF (slot = pre|full|cert) and save its web path. */
 function opp_market_file(int $id, string $slot): array
 {
     opp_ensure_market_columns();
-    $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
+    $col = opp_market_col($slot);
     if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) {
         // PHP jette un envoi plus gros que post_max_size AVANT nous : $_FILES est
         // vide et l'appelant croyait le fichier parti. On nomme la limite.
@@ -1504,11 +1514,11 @@ function opp_market_file(int $id, string $slot): array
     return ['ok' => true, 'file' => $web, 'slot' => $slot];
 }
 
-/** Detach a market-study PDF (slot = pre|full) from an opportunity. */
+/** Detach a market-study PDF (slot = pre|full|cert) from an opportunity. */
 function opp_market_clear(int $id, string $slot): array
 {
     opp_ensure_market_columns();
-    $col = $slot === 'full' ? 'market_full_file' : 'market_pre_file';
+    $col = opp_market_col($slot);
     db()->prepare("UPDATE crm_cd_opportunities SET $col = NULL WHERE id = ?")->execute([$id]);
     return ['ok' => true, 'slot' => $slot];
 }
@@ -2252,7 +2262,8 @@ function templates_all(): array
         'annexeDe'  => isset($t['annexe_de']) && $t['annexe_de'] !== null ? (int) $t['annexe_de'] : null,
         'annexeNo'  => isset($t['annexe_no']) && $t['annexe_no'] !== null ? (int) $t['annexe_no'] : null,
         'pieceExigee' => (int) ($t['piece_exigee'] ?? 0) === 1,
-        'jointEtude' => (int) ($t['joint_etude'] ?? 0) === 1,
+        'jointEtude' => (int) ($t['joint_etude'] ?? 0) > 0,
+        'etude' => etude_sorte((int) ($t['joint_etude'] ?? 0)),
         'updatedAt' => $t['updated_at'],
     ], $tpls);
 }
@@ -2282,7 +2293,8 @@ function template_annexe_save(int $id, array $b): void
         $sets[] = 'annexe_no = ?'; $args[] = $de > 0 ? $no : null;
     }
     if (array_key_exists('pieceExigee', $b)) { $sets[] = 'piece_exigee = ?'; $args[] = !empty($b['pieceExigee']) ? 1 : 0; }
-    if (array_key_exists('jointEtude', $b)) { $sets[] = 'joint_etude = ?'; $args[] = !empty($b['jointEtude']) ? 1 : 0; }
+    if (array_key_exists('etude', $b)) { $sets[] = 'joint_etude = ?'; $args[] = etude_valeur((string) $b['etude']); }
+    elseif (array_key_exists('jointEtude', $b)) { $sets[] = 'joint_etude = IF(? = 0, 0, IF(joint_etude > 0, joint_etude, 1))'; $args[] = !empty($b['jointEtude']) ? 1 : 0; }
     if (!$sets) return;
     $args[] = $id;
     db()->prepare('UPDATE crm_doc_templates SET ' . implode(', ', $sets) . ' WHERE id = ?')->execute($args);
@@ -2293,42 +2305,72 @@ function template_annexe_save(int $id, array $b): void
  * l'annexe 4 du DIP (« état du marché local »). L'emplacement reste la seule
  * source : rien n'est copié. [] : pas d'emplacement rattaché, ou pas d'étude.
  */
-function etude_emplacement_piece(string $prospect): array
+function etude_emplacement_piece(string $prospect, string $sorte = 'full'): array
 {
     try {
         $st = db()->prepare('SELECT opp_id FROM crm_candidates WHERE name = ? AND opp_id IS NOT NULL ORDER BY id DESC LIMIT 1');
         $st->execute([$prospect]);
         $opp = (int) ($st->fetchColumn() ?: 0);
     } catch (Throwable $e) { return []; }
-    return $opp > 0 ? etude_par_opp($opp) : [];
+    return $opp > 0 ? etude_par_opp($opp, $sorte) : [];
 }
 
-function etude_par_opp(int $opp): array
+/** Libellé d'une étude de marché de l'emplacement, par sorte. */
+const ETUDE_NOMS = ['pre' => 'Pré-étude de marché', 'full' => 'Étude de marché', 'cert' => 'Étude de marché certifiée'];
+
+function etude_par_opp(int $opp, string $sorte = 'full'): array
 {
+    if (!isset(ETUDE_NOMS[$sorte])) return [];
     try {
         opp_ensure_market_columns();
-        $st = db()->prepare('SELECT city, market_full_file FROM crm_cd_opportunities WHERE id = ?');
+        $col = opp_market_col($sorte);
+        $st = db()->prepare("SELECT city, $col AS fichier FROM crm_cd_opportunities WHERE id = ?");
         $st->execute([$opp]);
         $o = $st->fetch();
     } catch (Throwable $e) { return []; }
-    $fp = (string) ($o['market_full_file'] ?? '');
+    $fp = (string) ($o['fichier'] ?? '');
     if (!$o || $fp === '') return [];
     $path = __DIR__ . '/../uploads/opportunities/' . basename($fp);
     $data = is_file($path) ? (string) @file_get_contents($path) : '';
     if ($data === '') return [];
     $ville = trim((string) ($o['city'] ?? ''));
-    return [['filename' => 'Étude de marché' . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data, 'key' => 'etude:' . $opp]];
+    // clé d'avant gardée pour l'étude complète (« etude:<opp> ») : un aperçu ouvert retrouve sa pièce
+    return [['filename' => ETUDE_NOMS[$sorte] . ($ville !== '' ? ' — ' . $ville : '') . '.pdf', 'mime' => 'application/pdf', 'data' => $data,
+        'key' => 'etude:' . $opp . ($sorte === 'full' ? '' : ':' . $sorte)]];
 }
 
-/** Le modèle d'un document part-il avec l'étude de marché de l'emplacement ? */
-function template_joint_etude(int $tplId): bool
+/**
+ * Quelle étude de marché de l'emplacement part avec un document de ce modèle :
+ * '' (aucune) · 'full' (complète) · 'pre' (pré-étude, annexe 4 du DIP) · 'cert' (certifiée,
+ * annexe du contrat). Colonne `joint_etude` : 0 · 1 · 2 · 3.
+ */
+function template_joint_etude(int $tplId): string
 {
-    if ($tplId <= 0) return false;
+    if ($tplId <= 0) return '';
     try {
         $st = db()->prepare('SELECT joint_etude FROM crm_doc_templates WHERE id = ?');
         $st->execute([$tplId]);
-        return (int) ($st->fetchColumn() ?: 0) === 1;
-    } catch (Throwable $e) { return false; }
+        return etude_sorte((int) ($st->fetchColumn() ?: 0));
+    } catch (Throwable $e) { return ''; }
+}
+
+function etude_sorte(int $v): string { return [1 => 'full', 2 => 'pre', 3 => 'cert'][$v] ?? ''; }
+function etude_valeur($sorte): int
+{
+    if ($sorte === true) return 1;
+    return ['full' => 1, 'pre' => 2, 'cert' => 3][(string) $sorte] ?? 0;
+}
+
+/**
+ * L'étude d'un modèle part-elle avec CE document ? La certifiée ne part qu'avec le contrat
+ * généré seul (son annexe porte `data-etude="certifiee"`) : le projet de contrat joint au
+ * DIP (annexe 7) dit qu'elle sera jointe à la signature, sans elle.
+ */
+function etude_pour_document(int $tplId, string $body): string
+{
+    $s = template_joint_etude($tplId);
+    if ($s === 'cert' && strpos($body, 'data-etude="certifiee"') === false) return '';
+    return $s;
 }
 
 function doc_valeurs_schema(): void
@@ -2646,9 +2688,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // contrat), le nom de domaine, la formation du cessionnaire, le stock de départ (Conditions
 // du contrat), l'indexation (art. 26.5 : première actualisation, mois de l'indice — à la
 // génération) ; « [dénomination sociale du Franchisé] » lit `franchise_denomination`.
-const DIP_LIB_VERSION = 21;
+const DIP_LIB_VERSION = 22;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263']];
 const DIP_ANCIENS_NOMS_NL = [];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2699,10 +2741,10 @@ const DIP_ANCIENS = [
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
-    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d'],
+    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4'],
-    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15'],
+    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
@@ -2769,7 +2811,7 @@ function dip_annexe_creer(array $m): string
         'bodyNl' => (string) ($nl['body'] ?? ''), 'nameNl' => (string) ($nl['nom'] ?? ''),
     ]);
     $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
-        ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+        ->execute([(int) $dip['id'], (int) $m['n'], !empty($m['piece']) ? 1 : 0, etude_valeur($m['etude'] ?? 0), $id]);
     dip_nl_defauts($id, (string) $m['code']);
     if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
     return 'créé';
@@ -2854,6 +2896,12 @@ function crm_dip_maj(): void
             }
             $bilan[$m['code']] = 'mis à jour';
         }
+        // v22 (client, 1er nov. 2026) : l'annexe 4 joint la PRÉ-étude, le contrat l'étude CERTIFIÉE —
+        // seulement là où le réglage est encore celui d'avant (complète / aucune)
+        try {
+            $pdo->exec("UPDATE crm_doc_templates SET joint_etude = 2 WHERE code = 'dip-annexe-4' AND joint_etude = 1");
+            $pdo->exec("UPDATE crm_doc_templates SET joint_etude = 3 WHERE code = 'dip-annexe-7' AND joint_etude = 0");
+        } catch (Throwable $e) { error_log('dip_maj etudes: ' . $e->getMessage()); }
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_maj_bilan', json_encode(['version' => DIP_LIB_VERSION, 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('dip_maj: ' . $e->getMessage()); }
@@ -2905,7 +2953,7 @@ function crm_dip_2026_10(): void
             if ($m['code'] === 'dip') { $parent = $id; }   // l'annexe 0 porte aussi n = 0 : le DIP se reconnaît à son code
             else {
                 $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, piece_exigee = ?, joint_etude = ? WHERE id = ?')
-                    ->execute([$parent, (int) $m['n'], !empty($m['piece']) ? 1 : 0, !empty($m['etude']) ? 1 : 0, $id]);
+                    ->execute([$parent, (int) $m['n'], !empty($m['piece']) ? 1 : 0, etude_valeur($m['etude'] ?? 0), $id]);
             }
             dip_nl_defauts($id, (string) $m['code']);
             $ids[$m['code']] = $id;
@@ -7818,7 +7866,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     $st->execute([$prospect, $stageLabel]);
     $tplSeen = [];   // annexes de modèle jointes une seule fois
     $vus = [];       // un même fichier (ex. certificats : annexe 2 du DIP ET annexe du contrat) ne part qu'une fois
-    $etudeVue = false;
+    $etudeVue = [];   // chaque étude (pré-étude, complète, certifiée) une fois
     $lignes = $st->fetchAll();
     // Un DIP (et ses annexes) régénéré : seule la DERNIÈRE version part (client, 31 oct. 2026, en
     // session de test : « quand je regénère le DIP je regénère aussi toutes les annexes ») — sans
@@ -7864,7 +7912,8 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
             $tplSeen[$tplId] = true;
             $pieces = template_annex_files($tplId, '', $langCand);
             // Annexe 4 du DIP : l'étude complète de l'emplacement, une fois.
-            if (!$etudeVue && template_joint_etude($tplId)) { $etudeVue = true; $pieces = array_merge($pieces, etude_emplacement_piece($prospect)); }
+            $sorteEtude = etude_pour_document($tplId, (string) ($d['body'] ?? ''));
+            if ($sorteEtude !== '' && !isset($etudeVue[$sorteEtude])) { $etudeVue[$sorteEtude] = true; $pieces = array_merge($pieces, etude_emplacement_piece($prospect, $sorteEtude)); }
             foreach ($pieces as $a) {
                 $empreinte = md5((string) $a['data']);
                 if (isset($vus[$empreinte])) continue;
@@ -7885,7 +7934,7 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
  */
 function piece_par_cle(string $cle): ?array
 {
-    if (!preg_match('/^(sf|tf|doc|etude):(\d+)$/', $cle, $m)) return null;
+    if (!preg_match('/^(sf|tf|doc|etude):(\d+)(?::(pre|cert))?$/', $cle, $m)) return null;
     $id = (int) $m[2];
     if ($m[1] === 'doc') {
         $a = single_document_attachment($id)[0] ?? null;
@@ -7894,7 +7943,7 @@ function piece_par_cle(string $cle): ?array
             'data' => '<!doctype html><meta charset="utf-8"><body style="font:14px sans-serif;color:#9B2C2C;padding:20px">⚠ PDF impossible — ' . htmlspecialchars((string) $a['erreur']) . '</body>'];
         return $a;
     }
-    if ($m[1] === 'etude') return etude_par_opp($id)[0] ?? null;
+    if ($m[1] === 'etude') return etude_par_opp($id, ($m[3] ?? '') !== '' ? $m[3] : 'full')[0] ?? null;
     ensure_upload_fallback_schema();
     $table = $m[1] === 'sf' ? 'crm_stage_files' : 'crm_template_files';
     $dossier = $m[1] === 'sf' ? 'stage-files' : 'template-files';
@@ -7937,8 +7986,9 @@ function single_document_attachment(int $id): array
     if ($out && $tplId > 0) {
         // les pièces du modèle dans la langue du candidat (FR / NL), le français à défaut
         foreach (template_annex_files($tplId, '', trim((string) ($d['prospect'] ?? '')) !== '' ? candidate_lang((string) $d['prospect']) : null) as $a) $out[] = $a;
-        if (template_joint_etude($tplId) && trim((string) ($d['prospect'] ?? '')) !== '') {
-            foreach (etude_emplacement_piece((string) $d['prospect']) as $a) $out[] = $a;
+        $sorteEtude = etude_pour_document($tplId, (string) ($d['body'] ?? ''));
+        if ($sorteEtude !== '' && trim((string) ($d['prospect'] ?? '')) !== '') {
+            foreach (etude_emplacement_piece((string) $d['prospect'], $sorteEtude) as $a) $out[] = $a;
         }
     }
     return $out;
@@ -12958,7 +13008,7 @@ try {
             db()->prepare('DELETE FROM crm_proj_files WHERE id = ?')->execute([(int) $mm[1]]);
         } elseif (preg_match('/^lf:(\d+)$/', $ref, $mm)) {
             db()->prepare('DELETE FROM crm_loc_files WHERE crm_loc_file_id = ?')->execute([(int) $mm[1]]);
-        } elseif (preg_match('/^om:\d+:(pre|full|photo)$/', $ref, $mm)) {
+        } elseif (preg_match('/^om:\d+:(pre|full|cert|photo)$/', $ref, $mm)) {
             if ($mm[1] === 'photo') db()->prepare('UPDATE crm_cd_opportunities SET photo = NULL WHERE id = ?')->execute([$opp]);
             else opp_market_clear($opp, $mm[1]);
         }
@@ -14827,10 +14877,10 @@ try {
         out(opp_photo((int) $m[1]));
     }
     if ($method === 'POST' && preg_match('#^/opportunities/(\d+)/market-file$#', $path, $m)) {
-        $slot = (($_POST['slot'] ?? 'pre') === 'full') ? 'full' : 'pre';
+        $slot = in_array($_POST['slot'] ?? 'pre', ['full', 'cert'], true) ? (string) $_POST['slot'] : 'pre';
         out(opp_market_file((int) $m[1], $slot));
     }
-    if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)/market-file/(pre|full)$#', $path, $m)) {
+    if ($method === 'DELETE' && preg_match('#^/opportunities/(\d+)/market-file/(pre|full|cert)$#', $path, $m)) {
         out(opp_market_clear((int) $m[1], $m[2]));
     }
 

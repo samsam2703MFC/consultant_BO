@@ -145,9 +145,9 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
     gestes.push({ texte: <>Aucun candidat en cours : lancer ou relier une <b>campagne Facebook</b> à ce lieu</>, bouton: 'Campagnes', onClick: p.onCampagnes, urgent: false })
   }
   if (o && !o.archived) {
-    if (!o.marketPre) gestes.push({ texte: <>Déposer la <b>pré-étude de marché</b></>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
-    // L'étude complète part avec le DIP : à préparer dès qu'un candidat approche du contrat.
-    if (!o.marketFull && bestI >= 4) gestes.push({ texte: <><b>Étude de marché complète</b> à préparer</>, bouton: 'Gérer', onClick: p.onGerer, urgent: true })
+    // La pré-étude part avec le DIP (annexe 4) ; l'étude certifiée avec le contrat (son annexe).
+    if (!o.marketPre) gestes.push({ texte: <>Déposer la <b>pré-étude de marché</b> (annexe 4 du DIP)</>, bouton: 'Gérer', onClick: p.onGerer, urgent: bestI >= 4 })
+    if (!o.marketCert && bestI >= 6) gestes.push({ texte: <><b>Étude de marché certifiée</b> à préparer (annexe du contrat)</>, bouton: 'Gérer', onClick: p.onGerer, urgent: true })
     if (!L.implantation && bestI >= 5) gestes.push({ texte: <>Ouvrir le <b>dossier d'implantation</b></>, bouton: 'Implantations', onClick: () => p.onImplantation(''), urgent: false })
     if (!campActives.length && L.ouverts.length < 3) gestes.push({ texte: <>Peu de candidats et <b>aucune campagne active</b> sur ce lieu</>, bouton: 'Campagnes', onClick: p.onCampagnes, urgent: false })
   }
@@ -227,6 +227,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
               <p style={kick}>Le lieu lui-même</p>
               {coche(!!o.marketPre, 'Pré-étude de marché')}
               {coche(!!o.marketFull, 'Étude de marché complète')}
+              {coche(!!o.marketCert, 'Étude de marché certifiée')}
               {coche(!!o.photo, 'Photo de présentation')}
               {coche(o.onLanding !== false, 'Proposé sur la page franchise')}
               {coche(o.lat != null && o.lng != null, 'Situé sur la carte')}

@@ -193,7 +193,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
                   {parent && <span style={{ fontFamily: FONT }}> · aussi annexe {t.annexeNo ?? '?'} du {parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}</span>}
                   {nPj > 0 && ` · 📎 ${nPj}`}
                   {t.pieceExigee && nPj === 0 && <span style={{ color: '#8A6215', fontFamily: FONT, fontWeight: 600 }}> · ⚠ fichier à déposer</span>}
-                  {t.jointEtude && <span style={{ fontFamily: FONT }}> · étude de l’emplacement jointe</span>}
+                  {t.jointEtude && <span style={{ fontFamily: FONT }}> · {t.etude === 'pre' ? 'pré-étude' : t.etude === 'cert' ? 'étude certifiée' : 'étude'} de l’emplacement jointe</span>}
                 </div>
               </div>
               <div style={{ width: 250, flex: '0 0 auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
@@ -293,7 +293,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
       format: t.format ?? 'pdf', active: t.active ?? true, typeId: t.typeId ?? null,
       body, stages: links, variables: declared, bodyNl, nameNl: t.nameNl ?? '',
       annexeDe: t.annexeDe ?? null, annexeNo: t.annexeDe ? (t.annexeNo ?? 1) : null,
-      pieceExigee: !!t.pieceExigee, jointEtude: !!t.jointEtude,
+      pieceExigee: !!t.pieceExigee, jointEtude: !!t.jointEtude, etude: t.etude || (t.jointEtude ? 'full' : ''),
     })
     setBusy(false)
     if (id == null) { window.alert('Échec de l’enregistrement du modèle.'); return }
@@ -509,9 +509,10 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Sans fichier joint, la génération le signale">
           <input type="checkbox" checked={!!t.pieceExigee} onChange={(e) => set({ pieceExigee: e.target.checked })} /> Exige une pièce jointe
         </label>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Le document part avec l'étude de marché complète de l'emplacement rattaché au candidat (Emplacements → le lieu)">
-          <input type="checkbox" checked={!!t.jointEtude} onChange={(e) => set({ jointEtude: e.target.checked })} /> Joint l’étude de marché de l’emplacement
-        </label>
+        <div style={{ width: 230 }} title="L'étude de l'emplacement rattaché au candidat (Emplacements → Éditer → Études de marché) qui part avec ce document"><label style={label}>Joint l’étude de marché</label>
+          <select style={input} value={t.etude || (t.jointEtude ? 'full' : '')} onChange={(e) => { const v = e.target.value as '' | 'pre' | 'full' | 'cert'; set({ etude: v, jointEtude: v !== '' }) }}>
+            <option value="">Aucune</option><option value="pre">Pré-étude de marché</option><option value="full">Étude de marché complète</option><option value="cert">Étude de marché certifiée</option>
+          </select></div>
       </div>
       {sesAnnexes.length > 0 && (
         <div style={{ marginTop: 12 }}>
@@ -522,7 +523,7 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
                 <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>Annexe {a.annexeNo ?? '?'}</span>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                 <span style={{ width: 150, flex: '0 0 auto', fontSize: '11.5px', color: a.pieceExigee && !(a.annexes?.length) ? '#8A6215' : '#86868B', fontWeight: a.pieceExigee && !(a.annexes?.length) ? 600 : 400 }}>
-                  {a.jointEtude ? 'étude de l’emplacement' : (a.annexes?.length ? `📎 ${a.annexes.length} pièce${a.annexes.length > 1 ? 's' : ''}` : (a.pieceExigee ? '⚠ fichier à déposer' : 'texte'))}
+                  {a.jointEtude ? (a.etude === 'pre' ? 'pré-étude de l’emplacement' : a.etude === 'cert' ? 'étude certifiée' : 'étude de l’emplacement') : (a.annexes?.length ? `📎 ${a.annexes.length} pièce${a.annexes.length > 1 ? 's' : ''}` : (a.pieceExigee ? '⚠ fichier à déposer' : 'texte'))}
                 </span>
               </div>
             ))}

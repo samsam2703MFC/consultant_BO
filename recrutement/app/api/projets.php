@@ -15,7 +15,7 @@
  *   · `pf:<id>`  déposé ici (crm_proj_files, rangé hors du site public) ;
  *   · `lf:<id>`  pièce d'une implantation (crm_loc_files : devis, photos,
  *                annexes) — LE MÊME fichier que l'écran Implantations ;
- *   · `om:<opp>:pre|full|photo`  étude de marché / photo de l'emplacement.
+ *   · `om:<opp>:pre|full|cert|photo`  étude de marché / photo de l'emplacement.
  * Dossier et visibilité des deux dernières sortes : table crm_proj_meta.
  *
  * Visibilité : `equipe` (défaut) · `candidats` (les candidats du lieu le voient
@@ -193,7 +193,7 @@ function proj_entrees(PDO $pdo, int $oppId, string $crmUploads): array
             $st->execute([$oppId]);
             $o = $st->fetch();
             if ($o) {
-                foreach (['pre' => ['market_pre_file', 'etudes', 'Pré-étude de marché'], 'full' => ['market_full_file', 'etudes', 'Étude de marché complète'], 'photo' => ['photo', 'photos', 'Photo de présentation']] as $slot => [$col, $dos, $lib]) {
+                foreach (['pre' => ['market_pre_file', 'etudes', 'Pré-étude de marché'], 'full' => ['market_full_file', 'etudes', 'Étude de marché complète'], 'cert' => ['market_cert_file', 'etudes', 'Étude de marché certifiée'], 'photo' => ['photo', 'photos', 'Photo de présentation']] as $slot => [$col, $dos, $lib]) {
                     $p = (string) ($o[$col] ?? '');
                     if ($p === '' || strpos($p, '/uploads/opportunities/') === false) continue;
                     $abs = rtrim($crmUploads, '/') . '/opportunities/' . basename($p);
@@ -222,7 +222,7 @@ function proj_opp_de(PDO $pdo, string $ref): ?int
             $st->execute([(int) $m[1]]);
             $v = $st->fetchColumn(); return $v === false || $v === null ? null : (int) $v;
         }
-        if (preg_match('/^om:(\d+):(pre|full|photo)$/', $ref, $m)) return (int) $m[1];
+        if (preg_match('/^om:(\d+):(pre|full|cert|photo)$/', $ref, $m)) return (int) $m[1];
     } catch (Throwable $e) {}
     return null;
 }

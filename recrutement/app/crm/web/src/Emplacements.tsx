@@ -4,7 +4,7 @@ import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
   getSettings, listImplantations, getImplantation, localiserLieu, listZones, ecrireZone,
-  type Opportunity, type OppKind, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
+  type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
 import NouvelEmplacement from './NouvelEmplacement'
@@ -67,6 +67,7 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
   // Études de marché en attente d'envoi (jointes à l'enregistrement).
   const [preFile, setPreFile] = useState<File | null>(null)
   const [fullFile, setFullFile] = useState<File | null>(null)
+  const [certFile, setCertFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [mapsKey, setMapsKey] = useState<string>('')
   // « 📍 Localiser » : coordonnées tirées du code postal (OpenStreetMap, sans clé).
@@ -125,6 +126,7 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
     const echecs: string[] = []
     if (id != null && preFile) { const r = await uploadOpportunityMarketFile(id, 'pre', preFile); if (!r.ok) echecs.push(`Pré-étude « ${preFile.name} » : ${r.error}`) }
     if (id != null && fullFile) { const r = await uploadOpportunityMarketFile(id, 'full', fullFile); if (!r.ok) echecs.push(`Étude « ${fullFile.name} » : ${r.error}`) }
+    if (id != null && certFile) { const r = await uploadOpportunityMarketFile(id, 'cert', certFile); if (!r.ok) echecs.push(`Certifiée « ${certFile.name} » : ${r.error}`) }
     // La zone de chalandise part avec le même « Enregistrer ».
     if (id != null && zoneEd?.modifiee) {
       const r = await ecrireZone(id, zoneEd.cps, zoneEd.exclusif)
@@ -138,18 +140,19 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
       alert("L'emplacement est enregistré, mais pas tout :\n\n" + echecs.join('\n') + (echecs.some((e) => !e.startsWith('Zone')) ? '\n\nRéessayez avec un PDF plus léger.' : ''))
       await load()
       const fresh = (await listOpportunities()).find((o) => o.id === id)
-      if (fresh) { setEditing({ ...fresh }); setPhotoFile(null); if (!echecs.some((e) => e.startsWith('Pré-étude'))) setPreFile(null); if (!echecs.some((e) => e.startsWith('Étude'))) setFullFile(null) }
+      if (fresh) { setEditing({ ...fresh }); setPhotoFile(null); if (!echecs.some((e) => e.startsWith('Pré-étude'))) setPreFile(null); if (!echecs.some((e) => e.startsWith('Étude'))) setFullFile(null); if (!echecs.some((e) => e.startsWith('Certifiée'))) setCertFile(null) }
       return
     }
     close()
     await load()
   }
   /** Détache une étude déjà enregistrée (emplacement existant). */
-  const clearMarket = async (slot: 'pre' | 'full') => {
-    if (!editing?.id) { slot === 'pre' ? setPreFile(null) : setFullFile(null); return }
+  const clearMarket = async (slot: EtudeSlot) => {
+    const vider = () => (slot === 'pre' ? setPreFile : slot === 'cert' ? setCertFile : setFullFile)(null)
+    if (!editing?.id) { vider(); return }
     if (await clearOpportunityMarketFile(editing.id, slot)) {
-      set(slot === 'pre' ? { marketPre: null } : { marketFull: null })
-      slot === 'pre' ? setPreFile(null) : setFullFile(null)
+      set(slot === 'pre' ? { marketPre: null } : slot === 'cert' ? { marketCert: null } : { marketFull: null })
+      vider()
     }
   }
   const toggleArchive = async (o: Opportunity) => { await archiveOpportunity(o.id, !o.archived); await load() }
@@ -366,8 +369,9 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu }:
                   style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 11px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <MarketFile title="Pré-étude de marché" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
+                <MarketFile title="Pré-étude de marché" tag="Annexe 4 du DIP" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
                 <MarketFile title="Étude de marché complète" url={editing.marketFull} pending={fullFile} onPick={setFullFile} onClear={() => clearMarket('full')} />
+                <MarketFile title="Étude de marché certifiée" tag="Annexe du contrat" url={editing.marketCert} pending={certFile} onPick={setCertFile} onClear={() => clearMarket('cert')} />
               </div>
             </div>
             {/* Présentation du point de vente (photos pour le DIP) et pré-plan d'architecte : enregistrés tout de suite dans 📁 Fichiers */}
@@ -404,15 +408,16 @@ function Field({ label: l, children }: { label: string; children: React.ReactNod
 }
 
 /** Ligne d'étude de marché : fichier existant (lien) ou en attente, + upload/remplacement/retrait. */
-function MarketFile({ title, url, pending, onPick, onClear }: {
-  title: string; url?: string | null; pending: File | null; onPick: (f: File | null) => void; onClear: () => void
+function MarketFile({ title, tag, url, pending, onPick, onClear }: {
+  title: string; tag?: string; url?: string | null; pending: File | null; onPick: (f: File | null) => void; onClear: () => void
 }) {
   const has = !!url || !!pending
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: '10px 12px' }}>
       <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 8, background: '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>📄</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>{title}</div>
+        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F', display: 'flex', alignItems: 'center', gap: 8 }}>{title}
+          {tag && <span style={{ fontSize: 10.5, fontWeight: 500, color: '#5A5A5F', background: '#F2F2F7', borderRadius: 5, padding: '2px 6px', whiteSpace: 'nowrap' }}>{tag}</span>}</div>
         <div style={{ fontSize: '11.5px', color: '#86868B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {pending
             ? `${pending.name} — à enregistrer`

@@ -4683,7 +4683,7 @@ export default function App() {
             signer={genDossier.signer} avec={(genDossier.avec ?? []).map((id) => templates.find((x) => x.id === id)).filter((x): x is DocTemplate => !!x)}
             initiales={genDossier.initiales} sansDeja={genDossier.sansDeja}
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
-            etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), ok: !!o.marketFull } : null }}
+            etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), pre: !!o.marketPre, full: !!o.marketFull, cert: !!o.marketCert } : null }}
             onClose={() => setGenDossier(null)}
             onConditions={allerConditions}
             onFiche={completerFiche}

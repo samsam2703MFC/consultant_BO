@@ -179,6 +179,18 @@ function ZoneDip({ opp, zones, zIndex, onClose, onSaved }: {
   )
 }
 
+/** Les études de marché de l'emplacement qu'un modèle peut emporter. */
+const ETUDES = {
+  pre: { court: 'pré-étude', long: 'pré-étude de marché', manque: 'pas de pré-étude' },
+  full: { court: 'étude jointe', long: 'étude de marché complète', manque: 'pas d’étude' },
+  cert: { court: 'étude certifiée', long: 'étude de marché certifiée', manque: 'pas d’étude certifiée' },
+} as const
+/** L'étude qui part avec CE document : la certifiée seulement avec le contrat généré seul (son annexe la cite). */
+function sorteEtude(d: DocTemplate, dansDossier: boolean): '' | 'pre' | 'full' | 'cert' {
+  const s = d.etude || (d.jointEtude ? 'full' : '')
+  return s === 'cert' && dansDossier ? '' : s
+}
+
 export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
@@ -191,7 +203,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   user: string
   layout?: string
   /** L'étude de marché complète de l'emplacement du candidat existe-t-elle ? */
-  etudeDe?: (c: ProspectLite) => { lieu: string; ok: boolean } | null
+  etudeDe?: (c: ProspectLite) => { lieu: string; pre: boolean; full: boolean; cert: boolean } | null
   /** « Générer et envoyer à signer » (fiche) : le libellé du bouton le dit. */
   signer?: boolean
   /** Documents générés en même temps (assistant : le contrat ET le contrat d'associé). */
@@ -542,12 +554,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La présentation du projet n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
       return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : l’annexe 0 n’aura que son introduction.' : 'Le candidat n’est rattaché à aucun emplacement : l’annexe 0 n’aura que son introduction.' }
     }
-    if (d.jointEtude) {
-      if (!cand) return { txt: '📎 étude du lieu', ton: 'neutre' }
-      if (!etude) return { txt: '⚠ sans emplacement', ton: 'ko', titre: 'Le candidat n’est rattaché à aucun emplacement : son étude de marché ne peut pas être jointe.' }
-      return etude.ok
-        ? { txt: '📎 étude jointe', ton: 'ok', titre: `Étude de marché complète de ${etude.lieu}` }
-        : { txt: '⚠ pas d’étude', ton: 'ko', titre: `${etude.lieu} n’a pas d’étude complète : Emplacements → le lieu → Étude complète.` }
+    const sorte = sorteEtude(d, annexes.length > 0)
+    if (sorte) {
+      const nom = ETUDES[sorte]
+      if (!cand) return { txt: '📎 ' + nom.court, ton: 'neutre' }
+      if (!etude) return { txt: '⚠ sans emplacement', ton: 'ko', titre: `Le candidat n’est rattaché à aucun emplacement : la ${nom.long} ne peut pas être jointe.` }
+      return etude[sorte]
+        ? { txt: '📎 ' + nom.court, ton: 'ok', titre: `${nom.long[0].toUpperCase()}${nom.long.slice(1)} de ${etude.lieu}, jointe` }
+        : { txt: '⚠ ' + nom.manque, ton: 'ko', titre: `${etude.lieu} n’a pas de ${nom.long} : Emplacements → Éditer → Études de marché.` }
     }
     if (d.body.includes('data-carte="zone"')) {
       if (!cand) return { txt: '🗺 carte du lieu', ton: 'neutre' }
@@ -576,6 +590,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return { txt: '✓ texte', ton: 'ok' }
   }
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
+  // le contrat généré SEUL (étape Signature) emporte l'étude certifiée de l'emplacement : dit sous le formulaire
+  const etudeSeul = annexes.length === 0 && docs[0] && sorteEtude(docs[0], false) ? etat(docs[0]) : null
 
   const generer = async () => {
     if (busy || bloque || verrou || !prospect.trim() || (aPres && photosPres === null)) return
@@ -885,6 +901,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         )}
         {verrou && (
           <div style={{ fontSize: '12.5px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 9, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>
+        )}
+        {etudeSeul && (
+          <div title={etudeSeul.titre} style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', fontWeight: 600, color: etudeSeul.ton === 'ko' ? AMBRE : etudeSeul.ton === 'ok' ? '#1A6629' : '#5A5A5F' }}>
+            {etudeSeul.titre ? `${etudeSeul.ton === 'ko' ? '⚠ ' : '📎 '}Annexe du contrat : ${etudeSeul.titre}` : etudeSeul.txt}
+          </div>
         )}
         {(manque.length > 0 || aFaire.length > 0 || delai) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
