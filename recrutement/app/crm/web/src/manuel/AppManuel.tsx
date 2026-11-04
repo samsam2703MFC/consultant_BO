@@ -11,7 +11,7 @@
  * consultable. `?apercu=<id>` = l'aperçu du brouillon depuis le CRM (session du CRM).
  * Serveur : app/crm/api/lib/manuel.php (routes /mo/*).
  */
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 
 const API = '../api'
 const CLE_JETON = 'atelierby.manuel.jeton'
@@ -153,11 +153,7 @@ export default function AppManuel() {
       </header>
 
       {ecran === 'plan' && !apercuId && (
-        (() => {
-          const pp = { etat, poste, onPoste: (k: string) => { setPoste(k); setEcran('jour') }, onOuvrir: ouvrirPage }
-          const v = /[?&]plan=([abc])/.exec(window.location.search)?.[1] ?? 'a'
-          return v === 'b' ? <PlanTableau {...pp} /> : v === 'c' ? <PlanLignes {...pp} /> : <PlanTuiles {...pp} />
-        })()
+        <PlanJour etat={etat} poste={poste} onPoste={(k) => { setPoste(k); setEcran('jour') }} onOuvrir={ouvrirPage} />
       )}
       {ecran === 'jour' && !apercuId && (
         <MaJournee etat={etat} poste={poste} onPlan={() => setEcran('plan')} cherche={cherche} onCherche={setCherche}
@@ -482,109 +478,11 @@ function Video({ url, onFermer }: { url: string; onFermer: () => void }) {
 
 /* ------------------------------------------------------------------ le plan « type métro » */
 
-/** Une couleur par ligne (poste), comme un plan de métro. */
+/** Une couleur par poste (tuiles du tableau, ligne de « Ma journée »). */
 const COUL_POSTE: Record<string, string> = { vente: '#8D1D2C', production: '#B5762E', traiteur: '#4E7A5A', responsable: '#2F5D8A' }
 const ordreJour = (a: Proc, b: Proc) => MOMENTS_ORDRE.indexOf(a.moment) - MOMENTS_ORDRE.indexOf(b.moment) || (a.heure || '99').localeCompare(b.heure || '99') || a.code.localeCompare(b.code)
 const court = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
 const faitAujourdhui = (etat: Etat, id: number, poste?: string) => etat.execs.some((e) => e.procedureId === id && e.statut === 'fait' && (!poste || e.poste === poste))
-
-/**
- * La première page de la tablette (client : « la première page est le choix du poste dans
- * les tuiles » puis « en type métro, que tout le monde ait toujours la structure en tête ») :
- * une ligne par poste, une station par procédure dans l'ordre de la journée (moments en
- * bandes), une procédure de plusieurs postes = une correspondance. Toucher une ligne (sa
- * tuile) = choisir son poste ; toucher une station = ouvrir la procédure.
- */
-function PlanMetro({ etat, poste, onPoste, onOuvrir }: { etat: Etat; poste: string; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
-  const postes = Object.keys(etat.postes)
-  const cols = etat.procedures.filter((p) => p.postes.length).sort(ordreJour)
-  // largeur de la carte : les stations s'espacent pour tenir dans l'écran (défilement au-delà de 96 px par station)
-  const carteRef = useRef<HTMLDivElement>(null)
-  const [dispo, setDispo] = useState(860)
-  useEffect(() => {
-    const el = carteRef.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => { if (el.clientWidth > 0) setDispo(el.clientWidth) })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const L = 0, T = 214, DY = 92
-  // W = PAD + (n - 1)·CX + CX/2 + 150 = n·CX + 158 (la bande du premier moment ne sort pas à gauche ;
-  // à droite, la place du nom penché de la dernière station)
-  const CX = Math.max(96, Math.min(170, Math.floor((dispo - 158) / Math.max(1, cols.length))))
-  const PAD = Math.ceil(CX / 2) + 8
-  const W = Math.max(320, PAD + Math.max(0, cols.length - 1) * CX + Math.ceil(CX / 2) + 150)
-  const H = T + (postes.length - 1) * DY + 70
-  const xDe = (i: number) => L + PAD + i * CX
-  const yDe = (k: string) => T + postes.indexOf(k) * DY
-  // bandes des moments
-  const bandes: { m: string; a: number; b: number }[] = []
-  cols.forEach((p, i) => { const d = bandes[bandes.length - 1]; if (d && d.m === p.moment) d.b = i; else bandes.push({ m: p.moment, a: i, b: i }) })
-  return (
-    <div className="mo-plan">
-      <div className="mo-plan-tete">
-        <div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Le plan du manuel</div></div>
-      </div>
-      <div className="mo-plan-corps">
-        <div className="mo-plan-tuiles" style={{ paddingTop: T - (DY - 12) / 2 }}>
-          {postes.map((k) => {
-            const l = etat.procedures.filter((p) => p.postes.includes(k))
-            const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
-            return (
-              <button key={k} className={'mo-tuile-ligne' + (k === poste ? ' on' : '')} style={{ height: DY - 12, borderColor: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
-                <i style={{ background: COUL_POSTE[k] }} />
-                <span><b>{etat.postes[k]}</b><small>{l.length ? `${l.length} station${l.length > 1 ? 's' : ''} · ${f} faite${f > 1 ? 's' : ''} aujourd'hui` : 'aucune procédure'}</small></span>
-              </button>
-            )
-          })}
-        </div>
-        <div className="mo-plan-carte" ref={carteRef}>
-          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Plan du manuel opératoire">
-            {bandes.map((b, i) => (
-              <g key={i}>
-                <rect x={xDe(b.a) - CX / 2} y={T - 46} width={(b.b - b.a + 1) * CX} height={H - T + 20} rx={14} fill={i % 2 ? '#F6F1EA' : '#FBF8F3'} />
-                <text x={xDe(b.a) - CX / 2 + 10} y={H - 14} className="mo-plan-moment">{court((etat.moments[b.m] ?? 'Au besoin').toUpperCase(), Math.floor(((b.b - b.a + 1) * CX - 16) / 8.5))}</text>
-              </g>
-            ))}
-            {postes.map((k) => {
-              const xs = cols.map((p, i) => (p.postes.includes(k) ? xDe(i) : null)).filter((x): x is number => x != null)
-              const y = yDe(k)
-              return xs.length
-                ? <line key={k} x1={xs[0]} y1={y} x2={xs[xs.length - 1]} y2={y} stroke={COUL_POSTE[k]} strokeWidth={11} strokeLinecap="round" />
-                : <line key={k} x1={PAD} y1={y} x2={PAD + 120} y2={y} stroke="#D6CDC1" strokeWidth={6} strokeDasharray="2 10" strokeLinecap="round" />
-            })}
-            {cols.map((p, i) => {
-              const x = xDe(i)
-              const ys = p.postes.filter((k) => postes.includes(k)).map(yDe).sort((a, b) => a - b)
-              const fait = faitAujourdhui(etat, p.id)
-              const corresp = ys.length > 1
-              return (
-                <g key={p.id} className="mo-plan-station" onClick={() => onOuvrir(p)} role="button" aria-label={`${p.code} ${p.titre}`}>
-                  <text transform={`translate(${x - 4} ${T - 58}) rotate(-38)`} className="mo-plan-nom">
-                    <tspan className="mo-plan-h">{p.heure ? p.heure + ' ' : ''}</tspan>{court(p.titre, 24)}
-                  </text>
-                  {corresp && <line x1={x} y1={ys[0]} x2={x} y2={ys[ys.length - 1]} stroke="#232220" strokeWidth={6} strokeLinecap="round" />}
-                  {corresp && postes.filter((k) => !p.postes.includes(k)).map(yDe).filter((y) => y > ys[0] && y < ys[ys.length - 1])
-                    .map((y) => <rect key={'p' + y} x={x - 6} y={y - 9} width={12} height={18} rx={3} fill="#FBF8F3" stroke="#232220" strokeWidth={2} />)}
-                  {ys.map((y) => (
-                    <circle key={y} cx={x} cy={y} r={corresp ? 12 : 10} fill={fait ? '#232220' : '#fff'} stroke={corresp ? '#232220' : COUL_POSTE[postes[(y - T) / DY]]} strokeWidth={4.5} />
-                  ))}
-                  {fait && ys.map((y) => <path key={'c' + y} d={`M${x - 5} ${y}l3.5 3.5 6.5-7`} fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />)}
-                  <rect x={x - CX / 2} y={T - 150} width={CX} height={H - T + 140} fill="transparent" />
-                </g>
-              )
-            })}
-          </svg>
-        </div>
-      </div>
-      <div className="mo-plan-legende">
-        <span><i className="st" />Station : une procédure</span>
-        <span><i className="co" />Correspondance : plusieurs postes</span>
-        <span><i className="fa" />Faite aujourd'hui</span>
-      </div>
-    </div>
-  )
-}
 
 /** La ligne du poste en tête de « Ma journée » : où l'on en est dans la journée. */
 function LigneMetro({ etat, poste, liste, onOuvrir }: { etat: Etat; poste: string; liste: Proc[]; onOuvrir: (p: Proc) => void }) {
@@ -612,84 +510,40 @@ function LigneMetro({ etat, poste, liste, onOuvrir }: { etat: Etat; poste: strin
   )
 }
 
-/* ───────────── Maquettes de la première page (choix du client) ───────────── */
-type PlanProps = { etat: Etat; poste: string; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }
-/** Le moment de la journée d'après l'horloge (repère « Maintenant »). */
+/** Le moment de la journée d'après l'horloge (repère « Maintenant » du tableau). */
 function momentCourant(): string {
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes()
   return m < 7 * 60 + 30 ? 'avant' : m < 18 * 60 ? 'service' : 'fermeture'
 }
-const MOMENTS_JOUR = ['avant', 'service', 'rush', 'fermeture']
-const MOMENT_COURT: Record<string, string> = { avant: 'Avant ouv.', service: 'Service', rush: 'Après rush', fermeture: 'Fermeture', semaine: 'La semaine', besoin: 'Au besoin' }
-function StructureJour({ etat }: { etat: Etat }) {
-  const ici = momentCourant()
-  return (
-    <div className="mo-sj">
-      {MOMENTS_JOUR.map((m, i) => (
-        <div key={m} className={'mo-sj-et' + (m === ici ? ' on' : '')}>
-          <span className="mo-sj-n">{i + 1}</span>
-          <span className="mo-sj-t">{etat.moments[m] ?? m}</span>
-          {m === ici && <em>Maintenant</em>}
-        </div>
-      ))}
-    </div>
-  )
-}
 
-/** A — quatre grandes tuiles, la journée en tête. */
-function PlanTuiles({ etat, poste, onPoste }: PlanProps) {
-  const postes = Object.keys(etat.postes)
-  return (
-    <div className="mo-plan">
-      <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Quel est votre poste ?</div></div></div>
-      <StructureJour etat={etat} />
-      <div className="mo-pt-grille">
-        {postes.map((k) => {
-          const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
-          const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
-          const restent = l.filter((p) => !faitAujourdhui(etat, p.id, k))
-          return (
-            <button key={k} className={'mo-pt' + (k === poste ? ' on' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
-              <div className="mo-pt-haut">
-                <b>{etat.postes[k]}</b>
-                <span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span>
-              </div>
-              <div className="mo-pt-barre"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></div>
-              <ol>
-                {restent.slice(0, 4).map((p) => (
-                  <li key={p.id}><span>{p.heure || MOMENT_COURT[p.moment] || ''}</span>{p.titre}</li>
-                ))}
-                {restent.length > 4 && <li className="plus">+ {restent.length - 4} autres</li>}
-                {!restent.length && l.length > 0 && <li className="fini">Tout est fait pour aujourd'hui</li>}
-              </ol>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/** B — le tableau de la journée : postes en lignes, moments en colonnes. */
-function PlanTableau({ etat, poste, onPoste, onOuvrir }: PlanProps) {
+/**
+ * La première page de la tablette (client : « la première page est le choix du poste dans
+ * les tuiles », « que tout le monde ait toujours la structure en tête » ; trois maquettes,
+ * B « tableau » retenu, puis tuiles « plus Apple, plus minimaliste », la 5 « typographique »
+ * retenue) : les postes en lignes, les moments de la journée en colonnes (celui de l'horloge
+ * marqué « Maintenant »), chaque procédure une carte. Toucher un poste = « Ma journée » de ce
+ * poste ; toucher une procédure = sa page.
+ */
+function PlanJour({ etat, poste, onPoste, onOuvrir }: { etat: Etat; poste: string; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
   const postes = Object.keys(etat.postes)
   const moms = MOMENTS_ORDRE.filter((m) => m && etat.procedures.some((p) => p.moment === m && p.postes.length))
   const ici = momentCourant()
   return (
     <div className="mo-plan">
       <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">La journée du magasin</div></div></div>
-      <div className={'mo-tb' + (/[?&]tuile=[456]/.test(window.location.search) ? ' mini' : '')} style={{ gridTemplateColumns: `190px repeat(${moms.length}, minmax(150px, 1fr))` }}>
+      {!etat.procedures.length && <div className="mo-vide">Aucune procédure publiée pour l'instant.</div>}
+      <div className="mo-tb" style={{ gridTemplateColumns: `190px repeat(${Math.max(1, moms.length)}, minmax(150px, 1fr))`, ['--n' as string]: Math.max(1, moms.length) }}>
         <div className="mo-tb-coin">Poste</div>
-        {moms.map((m) => <div key={m} className={'mo-tb-col' + (m === ici ? ' on' : '')}>{etat.moments[m]}{m === ici && <em>Maintenant</em>}</div>)}
+        {moms.length ? moms.map((m) => <div key={m} className={'mo-tb-col' + (m === ici ? ' on' : '')}>{etat.moments[m]}{m === ici && <em>Maintenant</em>}</div>) : <div className="mo-tb-col" />}
         {postes.map((k) => (
           <Fragment key={k}>
-            <TuilePoste etat={etat} k={k} on={k === poste} onPoste={onPoste} onOuvrir={onOuvrir} />
-            {moms.map((m) => (
-              <div key={m} className={'mo-tb-case' + (m === ici ? ' on' : '')}>
+            <TuilePoste etat={etat} k={k} on={k === poste} onPoste={onPoste} />
+            {(moms.length ? moms : ['']).map((m) => (
+              <div key={m} className={'mo-tb-case' + (m && m === ici ? ' on' : '')}>
                 {etat.procedures.filter((p) => p.postes.includes(k) && p.moment === m).sort(ordreJour).map((p) => {
                   const fait = faitAujourdhui(etat, p.id, k)
                   return (
-                    <button key={p.id} className={'mo-tb-p' + (fait ? ' fait' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onOuvrir(p)}>
+                    <button key={p.id} className={'mo-tb-p' + (fait ? ' fait' : '')} onClick={() => onOuvrir(p)}>
                       {p.heure && <span>{p.heure}</span>}{p.titre}{fait && <Ico d={I.check} />}
                     </button>
                   )
@@ -703,120 +557,19 @@ function PlanTableau({ etat, poste, onPoste, onOuvrir }: PlanProps) {
   )
 }
 
-/** C — une ligne droite par poste, noms à l'horizontale. */
-function PlanLignes({ etat, poste, onPoste, onOuvrir }: PlanProps) {
-  const postes = Object.keys(etat.postes)
-  return (
-    <div className="mo-plan">
-      <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Les lignes du magasin</div></div></div>
-      <div className="mo-pl">
-        {postes.map((k) => {
-          const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
-          const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
-          return (
-            <div key={k} className={'mo-pl-rang' + (k === poste ? ' on' : '')}>
-              <button className="mo-pl-poste" style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
-                <b>{etat.postes[k]}</b><span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span><small>Ma journée ›</small>
-              </button>
-              <div className="mo-pl-ligne">
-                {l.length ? <LigneMetro etat={etat} poste={k} liste={l} onOuvrir={onOuvrir} /> : <div className="mo-vide">Aucune procédure publiée pour ce poste.</div>}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-/** Pictogrammes au trait des postes (couleur du texte, jamais d'image en couleur). */
-const PICTO_POSTE: Record<string, string> = {
-  vente: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8',
-  production: 'M3.5 5h17v14h-17zM3.5 9h17M7 12.5h10v3.5H7zM7 7h.01M10 7h.01',
-  traiteur: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
-  responsable: 'M9 3.5h6v3H9zM7 5H5.5v15.5h13V5H17M8.5 13l2.5 2.5 4.5-5',
-}
-/** La tuile d'un poste dans le tableau — trois propositions (?tuile=1|2|3). */
-function TuilePoste({ etat, k, on, onPoste, onOuvrir }: { etat: Etat; k: string; on: boolean; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
-  const v = /[?&]tuile=([1-6])/.exec(window.location.search)?.[1] ?? '0'
+/** La tuile d'un poste : son nom, un trait de sa couleur, la procédure qui vient ensuite, « x sur n ». */
+function TuilePoste({ etat, k, on, onPoste }: { etat: Etat; k: string; on: boolean; onPoste: (k: string) => void }) {
   const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
   const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
   const suivante = l.find((p) => !faitAujourdhui(etat, p.id, k))
-  const st = { ['--coul' as string]: COUL_POSTE[k] }
-  const picto = <svg className="mo-tp-picto" viewBox="0 0 24 24" aria-hidden="true"><path d={PICTO_POSTE[k] ?? PICTO_POSTE.vente} /></svg>
-  if (v === '1') return (
-    <button className={'mo-tp1' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
-      {picto}
-      <b>{etat.postes[k]}</b>
-      <span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span>
-      <div className="mo-tp1-barre"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></div>
-      <small>Ma journée ›</small>
-    </button>
-  )
-  if (v === '2') {
-    const r = 21, c = 2 * Math.PI * r, part = l.length ? f / l.length : 0
-    return (
-      <button className={'mo-tp2' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
-        <div className="mo-tp2-haut">
-          <span className="mo-tp2-ic">{picto}</span>
-          <svg className="mo-tp2-anneau" viewBox="0 0 54 54" aria-hidden="true">
-            <circle cx="27" cy="27" r={r} fill="none" stroke="#EFE9E1" strokeWidth="6" />
-            <circle cx="27" cy="27" r={r} fill="none" stroke={COUL_POSTE[k]} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 27 27)" />
-            <text x="27" y="31.5" textAnchor="middle">{f}/{l.length}</text>
-          </svg>
-        </div>
-        <b>{etat.postes[k]}</b>
-        {suivante ? <span><em>Suivante</em>{suivante.heure ? suivante.heure + ' · ' : ''}{suivante.titre}</span> : <span>{l.length ? 'Tout est fait' : 'Aucune procédure'}</span>}
-      </button>
-    )
-  }
-  if (v === '3') return (
-    <div className={'mo-tp3' + (on ? ' on' : '')} style={st}>
-      <button className="mo-tp3-nom" onClick={() => onPoste(k)}>{picto}<b>{etat.postes[k]}</b><span>›</span></button>
-      <div className="mo-tp3-pts" aria-label={`${f} sur ${l.length} faites`}>{l.map((p) => <i key={p.id} className={faitAujourdhui(etat, p.id, k) ? 'f' : ''} />)}</div>
-      {suivante
-        ? <button className="mo-tp3-suiv" onClick={() => onOuvrir(suivante)}><em>À faire maintenant</em><span>{suivante.heure || MOMENT_COURT[suivante.moment] || ''}</span>{suivante.titre}</button>
-        : <div className="mo-tp3-fini">{l.length ? 'Tout est fait' : 'Aucune procédure'}</div>}
-    </div>
-  )
-  const nb = l.length ? `${f} sur ${l.length}` : 'Aucune procédure'
-  if (v === '4') return (
-    <button className={'mo-tm4' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
-      <span className="mo-tm-nom"><i />{etat.postes[k]}</span>
-      <span className="mo-tm-nb">{nb}</span>
-      <span className="mo-tm-fil"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></span>
-    </button>
-  )
-  if (v === '5') return (
-    <button className={'mo-tm5' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+  return (
+    <button className={'mo-tm5' + (on ? ' on' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] ?? 'var(--accent)' }} onClick={() => onPoste(k)}>
       <span className="mo-tm5-nom">{etat.postes[k]}</span>
       <span className="mo-tm5-trait" />
       {suivante
         ? <span className="mo-tm5-suiv"><small>Ensuite</small>{suivante.heure ? suivante.heure + '  ' : ''}{suivante.titre}</span>
         : <span className="mo-tm5-suiv"><small>{l.length ? 'Tout est fait' : 'Aucune procédure'}</small></span>}
-      <span className="mo-tm-nb">{nb}</span>
-    </button>
-  )
-  if (v === '6') {
-    const r = 23, c = 2 * Math.PI * r, part = l.length ? f / l.length : 0
-    return (
-      <button className={'mo-tm6' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
-        <span className="mo-tm6-anneau">
-          <svg viewBox="0 0 56 56" aria-hidden="true">
-            <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(35,34,32,.08)" strokeWidth="3" />
-            {part > 0 && <circle cx="28" cy="28" r={r} fill="none" stroke={COUL_POSTE[k]} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 28 28)" />}
-          </svg>
-          <svg className="mo-tp-picto" viewBox="0 0 24 24" aria-hidden="true"><path d={PICTO_POSTE[k] ?? PICTO_POSTE.vente} /></svg>
-        </span>
-        <span className="mo-tm-nom">{etat.postes[k]}</span>
-        <span className="mo-tm-nb">{nb}</span>
-      </button>
-    )
-  }
-  return (
-    <button className={'mo-tb-poste' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
-      <b>{etat.postes[k]}</b>
-      <span>{l.length} procédures ›</span>
+      {l.length > 0 && <span className="mo-tm5-nb">{f} sur {l.length}</span>}
     </button>
   )
 }

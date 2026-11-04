@@ -181,32 +181,34 @@ a { color: var(--accent); }
   .mo-pap-pied .mo-bt.g, .mo-signe .mo-pap-pied .mo-bt.g { flex: 0 0 auto; }
 }
 @media (max-width: 560px) {
-  .mo-nav button { padding: 9px 10px; font-size: 14px; }
+  .mo-tete { flex-wrap: wrap; row-gap: 8px; }
+  .mo-nav { order: 3; flex: 1 1 100%; margin-left: 0; }
+  .mo-nav button { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 14px; white-space: nowrap; }
   .mo-fl-carte { flex-wrap: wrap; }
   .mo-h1 { font-size: 26px; }
 }
 
-/* ---------- Le plan « type métro » (première page) ---------- */
+/* ---------- La première page : la journée du magasin (postes × moments) ---------- */
 .mo-plan { padding: 14px 22px 24px; display: flex; flex-direction: column; gap: 10px; }
-.mo-plan-corps { display: flex; gap: 14px; align-items: flex-start; }
-.mo-plan-tuiles { width: 230px; flex: 0 0 230px; display: flex; flex-direction: column; gap: 12px; }
-.mo-tuile-ligne { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1.5px solid var(--line); border-left-width: 8px; border-radius: 16px; background: #fff; padding: 10px 14px; }
-.mo-tuile-ligne.on { background: var(--panel); box-shadow: 0 0 0 2px rgba(35,34,32,.06); }
-.mo-tuile-ligne i { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 8px; }
-.mo-tuile-ligne b { display: block; font-size: 19px; font-weight: 500; }
-.mo-tuile-ligne small { display: block; font-size: 13px; color: var(--ink3); }
-.mo-plan-carte { flex: 1 1 auto; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.mo-plan-carte svg { display: block; }
-.mo-plan-nom { font-size: 14px; fill: var(--ink); font-family: inherit; }
-.mo-plan-h { fill: var(--ink3); }
-.mo-plan-moment { font-size: 11px; letter-spacing: .14em; fill: var(--ink3); font-family: inherit; }
-.mo-plan-station { cursor: pointer; }
-.mo-plan-legende { display: flex; gap: 22px; flex-wrap: wrap; font-size: 13.5px; color: var(--ink3); padding-left: 244px; }
-.mo-plan-legende span { display: inline-flex; align-items: center; gap: 8px; }
-.mo-plan-legende i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; box-sizing: border-box; }
-.mo-plan-legende i.st { border: 4px solid var(--accent); background: #fff; }
-.mo-plan-legende i.co { border: 4px solid var(--ink); background: #fff; }
-.mo-plan-legende i.fa { background: var(--ink); }
+.mo-tb { display: grid; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.mo-tb-coin, .mo-tb-col { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); padding: 8px 12px 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; }
+.mo-tb-col.on { color: var(--accent); font-weight: 500; }
+.mo-tb-col em { font-style: normal; font-size: 10.5px; letter-spacing: .06em; color: var(--accent); font-weight: 500; }
+.mo-tb-case { border-bottom: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 8px; min-height: 96px; }
+.mo-tb-case.on { background: rgba(141,29,44,.035); }
+.mo-tb-p { text-align: left; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px; font-size: 15px; line-height: 1.25; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-height: 44px; }
+.mo-tb-p span { display: block; width: 100%; color: var(--ink3); font-size: 12.5px; letter-spacing: .02em; }
+.mo-tb-p.fait { background: transparent; border-color: transparent; color: var(--ink3); }
+.mo-tb-p .ico { width: 17px; height: 17px; color: var(--ink3); margin-left: auto; align-self: center; }
+/* la tuile du poste : typographique (client : « plus Apple, plus minimaliste ») */
+.mo-tm5 { position: sticky; left: 0; z-index: 1; text-align: left; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--page); padding: 16px 14px 16px 2px; display: flex; flex-direction: column; gap: 6px; }
+.mo-tm5-nom { font-size: 24px; font-weight: 300; letter-spacing: -.02em; color: var(--ink); }
+.mo-tm5.on .mo-tm5-nom { font-weight: 500; }
+.mo-tm5-trait { width: 22px; height: 3px; border-radius: 2px; background: var(--coul); }
+.mo-tm5.on .mo-tm5-trait { width: 44px; }
+.mo-tm5-suiv { font-size: 14.5px; line-height: 1.3; color: var(--ink2); margin-top: 6px; white-space: pre-wrap; }
+.mo-tm5-suiv small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin-bottom: 2px; }
+.mo-tm5-nb { margin-top: auto; font-size: 13px; color: var(--ink3); }
 
 /* le poste choisi, en tête de « Ma journée » */
 .mo-poste { display: inline-flex; align-items: center; gap: 10px; border: 1.5px solid; border-radius: 14px; background: #fff; padding: 8px 14px; min-height: 52px; font-size: 18px; font-weight: 500; }
@@ -237,134 +239,7 @@ a { color: var(--accent); }
 .mo-ligne-parties small { font-size: 12px; color: var(--ink3); }
 
 @media (max-width: 900px) {
-  .mo-plan-corps { flex-direction: column; }
-  .mo-plan-tuiles { width: 100%; flex: 0 0 auto; padding-top: 0 !important; display: grid; grid-template-columns: 1fr 1fr; }
-  .mo-plan-legende { padding-left: 0; }
-  .mo-plan-carte { width: 100%; }
-  .mo-plan-carte svg { width: 100%; height: auto; }
   .mo-ligne-parties span { font-size: 13px; }
+  .mo-tb { grid-template-columns: 150px repeat(var(--n, 5), minmax(140px, 1fr)) !important; }
+  .mo-tm5-nom { font-size: 21px; }
 }
-
-/* ── Maquettes de la première page ── */
-.mo-sj { display: flex; gap: 6px; }
-.mo-sj-et { position: relative; flex: 1 1 0; display: flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 10px; padding: 10px 14px; min-height: 52px; }
-.mo-sj-et.on { background: var(--ink); color: #fff; }
-.mo-sj-n { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; opacity: .7; }
-.mo-sj-t { font-size: 15.5px; line-height: 1.2; }
-.mo-sj-et em { margin-left: auto; font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; background: var(--accent); color: #fff; border-radius: 6px; padding: 3px 7px; }
-.mo-pt-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.mo-pt { text-align: left; border: 1.5px solid var(--line); border-top: 10px solid var(--coul); border-radius: 16px; background: #fff; padding: 14px 18px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 236px; }
-.mo-pt.on { box-shadow: 0 0 0 3px var(--coul); }
-.mo-pt-haut { display: flex; align-items: baseline; gap: 12px; }
-.mo-pt-haut b { font-size: 28px; font-weight: 500; letter-spacing: -.01em; }
-.mo-pt-haut span { margin-left: auto; font-size: 15px; color: var(--ink2); }
-.mo-pt-barre { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; }
-.mo-pt-barre i { display: block; height: 100%; background: var(--coul); }
-.mo-pt ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.mo-pt li { display: flex; gap: 12px; font-size: 16.5px; line-height: 1.3; }
-.mo-pt li span { width: 92px; flex: 0 0 92px; color: var(--ink3); font-size: 14.5px; padding-top: 1px; }
-.mo-pt li.plus, .mo-pt li.fini { color: var(--ink3); font-size: 14.5px; padding-left: 104px; }
-
-.mo-tb { display: grid; gap: 6px; overflow-x: auto; }
-.mo-tb-coin, .mo-tb-col { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); padding: 8px 10px; display: flex; align-items: center; gap: 8px; }
-.mo-tb-coin { align-items: flex-end; }
-.mo-tb-col { flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 4px; }
-.mo-tb-col.on { color: var(--ink); font-weight: 500; }
-.mo-tb-col em { font-style: normal; font-size: 10.5px; background: var(--accent); color: #fff; border-radius: 5px; padding: 2px 6px; }
-.mo-tb-poste { text-align: left; border: 1.5px solid var(--line); border-left: 10px solid var(--coul); border-radius: 14px; background: #fff; padding: 12px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 96px; }
-.mo-tb-poste.on { box-shadow: 0 0 0 3px var(--coul); }
-.mo-tb-poste b { font-size: 21px; font-weight: 500; }
-.mo-tb-poste span { font-size: 13.5px; color: var(--ink3); }
-.mo-tb-case { background: var(--panel); border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 6px; min-height: 96px; }
-.mo-tb-case.on { background: #EFE6DA; }
-.mo-tb-p { text-align: left; border: none; border-left: 5px solid var(--coul); border-radius: 8px; background: #fff; padding: 8px 10px; font-size: 15px; line-height: 1.25; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-.mo-tb-p span { color: var(--ink3); font-size: 13.5px; }
-.mo-tb-p.fait { color: var(--ink3); background: #FAF7F2; }
-.mo-tb-p .ico { width: 17px; height: 17px; color: var(--ok); margin-left: auto; align-self: center; }
-
-.mo-pl { display: flex; flex-direction: column; gap: 10px; }
-.mo-pl-rang { display: flex; gap: 12px; align-items: stretch; background: #fff; border: 1.5px solid var(--line); border-radius: 16px; padding: 8px; }
-.mo-pl-rang.on { box-shadow: 0 0 0 3px var(--sel); }
-.mo-pl-poste { width: 170px; flex: 0 0 170px; text-align: left; border: none; border-left: 10px solid var(--coul); border-radius: 10px; background: var(--panel); padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
-.mo-pl-poste b { font-size: 21px; font-weight: 500; }
-.mo-pl-poste span { font-size: 13.5px; color: var(--ink2); }
-.mo-pl-poste small { font-size: 13px; color: var(--accent); margin-top: 4px; }
-.mo-pl-ligne { flex: 1 1 auto; min-width: 0; }
-.mo-pl-ligne .mo-ligne { padding-top: 24px; }
-
-@media (max-width: 900px) {
-  .mo-pt-grille { grid-template-columns: 1fr; }
-  .mo-sj { flex-wrap: wrap; } .mo-sj-et { flex: 1 1 40%; }
-  .mo-pl-rang { flex-direction: column; } .mo-pl-poste { width: 100%; flex: 0 0 auto; }
-}
-
-/* tuiles de poste — trois propositions */
-.mo-tp-picto { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.mo-tp1 { text-align: left; border: none; border-radius: 16px; background: var(--coul); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
-.mo-tp1.on { box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--coul); }
-.mo-tp1 b { font-size: 24px; font-weight: 500; margin-top: 6px; }
-.mo-tp1 span { font-size: 15px; opacity: .9; }
-.mo-tp1-barre { height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); overflow: hidden; }
-.mo-tp1-barre i { display: block; height: 100%; background: #fff; }
-.mo-tp1 small { margin-top: auto; font-size: 14px; font-weight: 500; }
-
-.mo-tp2 { text-align: left; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-.mo-tp2.on { border-color: var(--coul); box-shadow: 0 0 0 2px var(--coul); }
-.mo-tp2-haut { display: flex; align-items: center; justify-content: space-between; }
-.mo-tp2-ic { width: 48px; height: 48px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--coul); background: color-mix(in srgb, var(--coul) 12%, #fff); }
-.mo-tp2-anneau { width: 54px; height: 54px; }
-.mo-tp2-anneau text { font-size: 13px; font-weight: 500; fill: var(--ink); font-family: inherit; }
-.mo-tp2 b { font-size: 22px; font-weight: 500; }
-.mo-tp2 span { font-size: 14.5px; line-height: 1.3; color: var(--ink2); }
-.mo-tp2 span em { display: block; font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--coul); margin-bottom: 2px; }
-
-.mo-tp3 { border: 1.5px solid var(--line); border-top: 8px solid var(--coul); border-radius: 16px; background: #fff; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
-.mo-tp3.on { box-shadow: 0 0 0 2px var(--coul); }
-.mo-tp3-nom { border: none; background: none; padding: 2px 0; display: flex; align-items: center; gap: 10px; color: var(--coul); min-height: 44px; }
-.mo-tp3-nom b { font-size: 22px; font-weight: 500; color: var(--ink); }
-.mo-tp3-nom span { margin-left: auto; font-size: 22px; color: var(--ink3); }
-.mo-tp3-pts { display: flex; flex-wrap: wrap; gap: 5px; }
-.mo-tp3-pts i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--coul); box-sizing: border-box; }
-.mo-tp3-pts i.f { background: var(--coul); }
-.mo-tp3-suiv { text-align: left; border: none; border-radius: 10px; background: color-mix(in srgb, var(--coul) 10%, #fff); padding: 9px 10px; font-size: 15px; line-height: 1.25; display: flex; flex-direction: column; gap: 2px; }
-.mo-tp3-suiv em { font-style: normal; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--coul); font-weight: 500; }
-.mo-tp3-suiv span { font-size: 13px; color: var(--ink3); }
-.mo-tp3-fini { font-size: 14px; color: var(--ink3); }
-.mo-tp3-nom .mo-tp-picto { flex: 0 0 26px; width: 26px; height: 26px; }
-.mo-tp3-nom { gap: 8px; }
-.mo-tp3-nom b { font-size: 19px; white-space: nowrap; }
-.mo-tp3-nom span { flex: 0 0 auto; }
-
-/* tuiles épurées (style Apple, charte de la marque) et tableau allégé */
-.mo-tb.mini { gap: 0; }
-.mo-tb.mini .mo-tb-coin, .mo-tb.mini .mo-tb-col { padding: 8px 12px 12px; border-bottom: 1px solid var(--line); }
-.mo-tb.mini .mo-tb-col.on { color: var(--accent); }
-.mo-tb.mini .mo-tb-col em { background: none; color: var(--accent); padding: 0; font-weight: 500; letter-spacing: .06em; }
-.mo-tb.mini .mo-tb-case { background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 12px 8px; gap: 8px; }
-.mo-tb.mini .mo-tb-case.on { background: rgba(141,29,44,.035); }
-.mo-tb.mini .mo-tb-p { border: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px; font-size: 15px; font-weight: 400; }
-.mo-tb.mini .mo-tb-p span { display: block; width: 100%; font-size: 12.5px; letter-spacing: .02em; }
-.mo-tb.mini .mo-tb-p.fait { background: transparent; border-color: transparent; color: var(--ink3); }
-.mo-tb.mini .mo-tb-p.fait .ico { color: var(--ink3); }
-.mo-tb.mini > button, .mo-tb.mini > .mo-tm4, .mo-tb.mini > .mo-tm5, .mo-tb.mini > .mo-tm6 { border-bottom: 1px solid var(--line); }
-
-.mo-tm4, .mo-tm5, .mo-tm6 { text-align: left; border: none; background: none; border-radius: 0; padding: 16px 14px 16px 2px; display: flex; flex-direction: column; gap: 6px; justify-content: flex-start; }
-.mo-tm-nom { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 400; letter-spacing: -.01em; color: var(--ink); }
-.mo-tm-nom i { width: 10px; height: 10px; border-radius: 50%; background: var(--coul); flex: 0 0 10px; }
-.mo-tm-nb { font-size: 14px; color: var(--ink3); }
-.mo-tm-fil { height: 2px; background: rgba(35,34,32,.08); border-radius: 1px; overflow: hidden; margin-top: 4px; max-width: 150px; }
-.mo-tm-fil i { display: block; height: 100%; background: var(--coul); }
-.mo-tm4 .mo-tm-nb { padding-left: 20px; }
-.mo-tm4 .mo-tm-fil { margin-left: 20px; }
-.mo-tm4.on .mo-tm-nom, .mo-tm5.on .mo-tm5-nom, .mo-tm6.on .mo-tm-nom { font-weight: 500; }
-
-.mo-tm5-nom { font-size: 24px; font-weight: 300; letter-spacing: -.02em; color: var(--ink); }
-.mo-tm5-trait { width: 22px; height: 3px; border-radius: 2px; background: var(--coul); }
-.mo-tm5-suiv { font-size: 14.5px; line-height: 1.3; color: var(--ink2); margin-top: 6px; white-space: pre-wrap; }
-.mo-tm5-suiv small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin-bottom: 2px; }
-.mo-tm5 .mo-tm-nb { margin-top: auto; font-size: 13px; }
-
-.mo-tm6 { align-items: flex-start; }
-.mo-tm6-anneau { position: relative; width: 56px; height: 56px; color: var(--coul); margin-bottom: 4px; }
-.mo-tm6-anneau svg:first-child { position: absolute; inset: 0; width: 56px; height: 56px; }
-.mo-tm6-anneau .mo-tp-picto { position: absolute; left: 16px; top: 16px; width: 24px; height: 24px; stroke-width: 1.5; }

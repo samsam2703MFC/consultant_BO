@@ -4479,7 +4479,20 @@
   installable), charte de la marque (crème, encre chaude, ruby, Gotham), cibles de 44 px au moins.
   Accès = le **PIN du magasin** (`POST /mo/connexion` : essais limités comme l'app d'ouverture — 5 par
   adresse IP en 15 min, 10 par heure, 50 par jour —, jeton en `X-App-Token` + cookie `mo_app`).
-  « Ma journée » (C) à l'arrivée : postes en bascule (retenu sur l'appareil), les procédures du poste
+  **Première page « Le plan » = la journée du magasin** (client, 4 nov. 2026 : « la première page est
+  le choix du poste dans les tuiles », « que tout le monde ait toujours la structure en tête » ; un plan
+  « métro » essayé puis REFUSÉ — « complètement illisible » : noms penchés, lignes croisées, ne pas le
+  refaire ; trois maquettes, **B « tableau » retenu**, puis tuiles « plus Apple, plus minimaliste, dans
+  le style du design system », **la 5 « typographique » retenue** ; `docs/maquettes/manuel-premiere-page/`) :
+  `PlanJour` — postes en lignes, moments en colonnes (seulement ceux qui ont des procédures ; celui de
+  l'horloge, `momentCourant`, marqué « Maintenant » en bordeaux et à peine teinté), chaque procédure une
+  carte blanche à filet (heure, titre ; faite = grisée avec ✓), filets entre les postes, pas de cases
+  grises. Tuile du poste (`TuilePoste`, `.mo-tm5`, colonne collante) : le nom en grand et léger, un petit
+  trait à la couleur du poste (`COUL_POSTE`), « Ensuite : <heure> <procédure> », « x sur n » ; toucher le
+  poste = « Ma journée » de ce poste, toucher une procédure = sa page. Tablette en portrait : le tableau
+  défile à l'horizontale, la colonne des postes reste en place.
+  « Ma journée » (C) : la ligne du poste en tête (`LigneMetro`, « Vous êtes ici » = la procédure en cours,
+  sinon la première à faire), « Ligne <poste> · Changer de poste » ramène au plan ; les procédures du poste
   par moment et heure, faites (✓ heure · signée par) / en cours (étape n sur N) / à faire,
   « Commencer · Reprendre · Refaire » ; à droite recherche, les quatre parties, « Me former » (les
   formations des procédures du poste), « Nouveau dans le manuel » (publiées depuis 14 jours). « Le
