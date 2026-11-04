@@ -318,10 +318,14 @@ function fmt_rapport_html(string $prospect): string
         . 'td,th{border:.25mm solid #C7C7CC;padding:1.6mm 2mm;text-align:left;vertical-align:top}th{background:#F2F2F7;font-weight:bold}'
         . '.bande{background:#8D1D2C;color:#fff;padding:2mm 3mm;font-weight:bold;margin-top:6mm}.ok{color:#1A6629;font-weight:bold}.rv{color:#A0610A;font-weight:bold}'
         . '.ph td{border:0;padding:1mm;width:33%}.ph img{width:100%;height:48mm;object-fit:cover}.sig img{height:22mm}.gris{color:#86868B}.bloc{page-break-before:always}'
+        // Impression soignée : un titre n'est jamais seul en bas de page, une rangée de photos et le
+        // cadre des signatures ne se coupent pas, l'en-tête du tableau se répète sur la page suivante.
+        . 'h1,h2,.bande{page-break-after:avoid;break-after:avoid}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}'
+        . '.garde{page-break-inside:avoid;break-inside:avoid}.ph,.sig{page-break-inside:avoid;break-inside:avoid}'
         . '</style></head><body>';
     $h .= '<table style="border:0"><tr><td style="border:0">' . $logo . '</td><td style="border:0;text-align:right" class="gris">' . $e($t('edite')) . ' ' . date('d/m/Y') . '</td></tr></table>';
     $h .= '<h1>' . $e($t('rap_titre')) . '</h1><div>' . $e($t('franchise')) . ' : <b>' . $e($c['name']) . '</b>' . ($c['zone'] !== '' ? ' · ' . $e($t('pv')) . ' : ' . $e($c['zone']) : '') . '</div>';
-    $h .= '<h2>' . $e($t('synthese')) . '</h2><table><tr><th>' . $e($t('bloc')) . '</th><th>' . $e($t('formateur')) . '</th><th>' . $e($t('valide')) . '</th><th>' . $e($t('acquis')) . '</th></tr>';
+    $h .= '<h2>' . $e($t('synthese')) . '</h2><table><thead><tr><th>' . $e($t('bloc')) . '</th><th>' . $e($t('formateur')) . '</th><th>' . $e($t('valide')) . '</th><th>' . $e($t('acquis')) . '</th></tr></thead>';
     foreach (fmt_blocs() as $b) {
         $v = $vals[$b['n']] ?? null;
         [$acq, $tot] = fmt_compte($b, $v);
@@ -336,7 +340,7 @@ function fmt_rapport_html(string $prospect): string
         $h .= '<p>' . $e($t('formateur')) . ' : <b>' . $e($v['formateur']) . '</b> (' . $e($lang === 'nl' ? $b['roleNl'] : $b['role']) . ')'
             . ($v['du'] ? ' · ' . $e($t('du')) . ' ' . $date($v['du']) : '') . ($v['au'] ? ' ' . $e($t('au')) . ' ' . $date($v['au']) : '')
             . ($v['heures'] ? ' · ' . $e($v['heures']) . ' ' . $e($t('heures')) : '') . ($v['lieu'] ? ' · ' . $e($t('lieu')) . ' : ' . $e($v['lieu']) : '') . '</p>';
-        $h .= '<table><tr><th>' . $e($t('point')) . '</th><th>' . $e($t('niveau')) . '</th><th>' . $e($t('resultat')) . '</th><th>' . $e($t('commentaire')) . '</th></tr>';
+        $h .= '<table><thead><tr><th>' . $e($t('point')) . '</th><th>' . $e($t('niveau')) . '</th><th>' . $e($t('resultat')) . '</th><th>' . $e($t('commentaire')) . '</th></tr></thead>';
         foreach ($b['items'] as $it) {
             $r = $v['items'][$it['id']] ?? [];
             $etat = (string) ($r['etat'] ?? '');
@@ -349,17 +353,17 @@ function fmt_rapport_html(string $prospect): string
         $phSt->execute([$prospect, $b['n']]);
         $ph = $phSt->fetchAll();
         if ($ph) {
-            $h .= '<h2>' . $e($t('photos')) . '</h2><table class="ph">';
+            $h .= '<div class="garde"><h2>' . $e($t('photos')) . '</h2><table class="ph">';
             foreach (array_chunk($ph, 3) as $ligne) {
                 $h .= '<tr>';
                 foreach ($ligne as $p) $h .= '<td><img src="' . fmt_photo_pdf((string) $p['data']) . '"></td>';
                 $h .= str_repeat('<td></td>', 3 - count($ligne)) . '</tr>';
             }
-            $h .= '</table>';
+            $h .= '</table></div>';
         }
-        $h .= '<h2>' . $e($t('signatures')) . '</h2><table class="sig"><tr>'
+        $h .= '<div class="garde"><h2>' . $e($t('signatures')) . '</h2><table class="sig"><tr>'
             . '<td style="width:50%"><b>' . $e($t('sig_f')) . '</b> · ' . $e($v['formateur']) . ' · ' . $date($v['valide_le']) . '<br>' . (str_starts_with((string) $v['sig_formateur'], 'data:image/png;base64,') ? '<img src="' . $e($v['sig_formateur']) . '">' : '') . '</td>'
-            . '<td><b>' . $e($t('sig_c')) . '</b> · ' . $e($c['name']) . ' · ' . $date($v['valide_le']) . '<br>' . (str_starts_with((string) $v['sig_candidat'], 'data:image/png;base64,') ? '<img src="' . $e($v['sig_candidat']) . '">' : '') . '</td></tr></table></div>';
+            . '<td><b>' . $e($t('sig_c')) . '</b> · ' . $e($c['name']) . ' · ' . $date($v['valide_le']) . '<br>' . (str_starts_with((string) $v['sig_candidat'], 'data:image/png;base64,') ? '<img src="' . $e($v['sig_candidat']) . '">' : '') . '</td></tr></table></div></div>';
     }
     return $h . '</body></html>';
 }

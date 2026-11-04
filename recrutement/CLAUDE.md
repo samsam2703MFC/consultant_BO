@@ -66,6 +66,16 @@
   et leurs plages. Le contenu envoyé ou imprimé (e-mails, newsletters,
   documents) et les pages publiques ne sont pas concernés.
 
+- **Impressions PDF soignées** (client, 4 nov. 2026 : « bien soigner les layouts des impressions PDF par la
+  suite ») : tout PDF produit par le CRM (documents générés, rapports, dossiers, brochures) est RELU page
+  par page avant la mise en ligne (`pdftoppm`, vignettes) — marges sur chaque feuille, n° « n / N »,
+  jamais un titre, une annonce (« … : ») ou un bandeau seul en bas de page (`break-after: avoid`), une
+  rangée de photos, un cadre de signatures ou une ligne de tableau jamais coupés (`break-inside: avoid`,
+  un bloc `.garde` qui tient le titre avec son contenu), l'en-tête d'un tableau répété (`<thead>`), pas
+  de page presque vide. Tester avec le moteur de PRODUCTION (wkhtmltopdf : pas de flexbox, de grid, de
+  variables CSS ni d'`object-fit` — mise en page en tableaux et en mm, images recadrées par GD) ; le
+  diagnostic des données (`tools/diag-docpdf.php`) le permet avant la mise en ligne.
+
 ## Badges de fraîcheur (pipeline + localisation)
 
 - Logique dans `app/crm/web/src/data.ts` (`freshness`, `freshTip`) : point vert < 24 h
