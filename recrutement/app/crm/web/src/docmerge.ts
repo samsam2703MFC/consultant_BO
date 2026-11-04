@@ -586,6 +586,18 @@ const tfbFormations = (r: TfbRef, lang: LangDoc, no = '4'): string => {
   for (const f of r.formations) h += `<tr><td>${escapeHtml(f.code)}</td><td>${escapeHtml(f.nom)}</td><td>${escapeHtml(f.sousCategorie)}</td><td>${escapeHtml(f.description)}</td></tr>\n`
   return h + '</table>\n'
 }
+/* Guide des formations et compétences (v33) : le tableau de suivi et les fiches de validation suivent le
+ * référentiel EN COURS (phase et niveau visé de chaque compétence, réglés dans Application mobile →
+ * Compétences). Le serveur rend leur HTML (GET /formation/referentiel → guide, fmt_guide_html) ; la
+ * section du modèle ne sert que si la lecture a échoué. */
+type GuideFormation = Record<'fr' | 'nl', { suivi: string; fiches: string }>
+let fmtGuide: GuideFormation | null = null
+export const poserFormation = (g: GuideFormation | null) => { fmtGuide = g }
+export function expandFormation(body: string, lang: LangDoc = 'fr'): string {
+  if (!body.includes('data-formation')) return body
+  return body.replace(/<section data-formation="(suivi|fiches)">([\s\S]*?)<\/section>/g, (_m, quoi: 'suivi' | 'fiches', repli: string) =>
+    fmtGuide?.[lang === 'nl' ? 'nl' : 'fr']?.[quoi] || repli)
+}
 export function expandTfbuddy(body: string, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-tfbuddy')) return body
   // data-no : le numéro du titre (« 7. Évaluations… » dans le guide v32) ; absent = 4 (versions d'avant).
@@ -686,7 +698,7 @@ export function expandBudget(body: string, values: Record<string, string>, lang:
 
 export function expandDocCharts(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
-  body = expandBudget(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='), lang), values, lang)
+  body = expandBudget(expandFormation(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='), lang), lang), values, lang)
   if (!/<sc-for\b/i.test(body)) return body
   // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
   // la variable est résolue dans le CSS du document pour le calcul de

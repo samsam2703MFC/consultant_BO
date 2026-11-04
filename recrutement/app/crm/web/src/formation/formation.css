@@ -23,7 +23,19 @@
 .fo-badge.ok { background: #E7F1E8; color: #1A6629; border-color: transparent; }
 .fo-badge.todo { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 .fo-chev { width: 12px; flex: 0 0 auto; color: var(--fnt); font-size: 20px; }
-.fo-rapport { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); display: flex; justify-content: center; }
+.fo-rapport { padding: 22px 20px calc(env(safe-area-inset-bottom, 0px) + 24px); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.fo-pasfini { font-size: 13px; color: var(--ink3); text-align: center; }
+.fo-lien { font-size: 14px; color: var(--accent); text-decoration: none; }
+.fo-phase { margin: 18px 20px 0; padding-bottom: 4px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); border-bottom: 1px solid var(--line); }
+.fo-it-tg { display: flex !important; justify-content: space-between; }
+.fo-niv { display: flex; gap: 4px; }
+.fo-niv button { flex: 1 1 0; min-width: 0; height: 34px; padding: 0 2px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 11px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-niv button.cible { border: 1.5px dashed var(--accent); }
+.fo-niv button.on.ok { background: #1A6629; border-color: #1A6629; color: #fff; }
+.fo-niv button.on.rv { background: #F5ECE2; border-color: #D9B98F; color: #8A5A16; }
+.fo-niv-res { font-size: 12px; color: var(--ink3); }
+.fo-niv-res.ok { color: #1A6629; }
+.fo-niv-res.rv { color: #8A5A16; }
 .fo-rapport a { text-decoration: none; max-width: none; }
 
 /* ---------- Validation d'un bloc ---------- */

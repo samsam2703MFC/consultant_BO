@@ -2,7 +2,8 @@
  * Application de formation L'Atelier By (client, 4 nov. 2026) — UNE adresse, deux rôles choisis
  * par le jeton du lien (ou du QR code) :
  *  - `#f=<jeton>` : le FORMATEUR. Un lien par formateur, pour tous ses blocs et tous ses candidats.
- *    En fin de bloc il confirme chaque compétence (Acquise / À revoir), ajoute au moins une photo,
+ *    En fin de bloc il note le NIVEAU atteint de chaque compétence (Débutant … Expert ; maîtrisée = niveau
+ *    visé atteint — client, 4 nov. 2026), ajoute au moins une photo,
  *    signe, et fait signer le candidat sur le même téléphone. Un bloc validé est verrouillé.
  *  - `#c=<jeton>` : le CANDIDAT. Son avancement bloc par bloc et son rapport PDF.
  * Le jeton est gardé sur l'appareil : l'application installée (écran d'accueil) se rouvre seule.
@@ -11,14 +12,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type Lang = 'fr' | 'nl'
-type Item = { id: string; fr: string; nl: string; dfr: string; dnl: string; nfr: string; nnl: string; fo: string }
-type Resultat = { etat: 'acquis' | 'revoir'; com?: string }
+type Phase = 'pre' | 'ouv' | 'con'
+type Item = { id: string; fr: string; nl: string; dfr: string; dnl: string; fo: string; phase: Phase; niv: number }
+/** Noté par niveau (niveau, cible) ; les validations d'avant les niveaux n'ont que etat. */
+type Resultat = { niveau?: number; cible?: number; etat?: 'acquis' | 'revoir'; com?: string }
 type Validation = {
   items: Record<string, Resultat>; du: string; au: string; heures: string; lieu: string; commentaire: string
   valideLe: string; formateur: string; sigFormateur?: string; sigCandidat?: string
 }
 type Bloc = { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; items: Item[]; formateur: string; photos: number[]; validation: Validation | null }
-type VueC = { role: 'c'; nom: string; lang: string; zone: string; blocs: Bloc[] }
+type VueC = { role: 'c'; nom: string; lang: string; zone: string; blocs: Bloc[]; complet: boolean; manque: string[]; requis: number; acquis: number; continu: number; continuAcquis: number }
 type VueF = { role: 'f'; nom: string; candidats: { nom: string; lang: string; zone: string; blocs: Bloc[] }[] }
 
 const API = '../api'
@@ -35,6 +38,9 @@ const T = {
     valideLe: 'Validé le', verrou: 'Bloc validé et signé. Pour le corriger, demandez à L’Atelier By de le rouvrir.',
     aValider: 'à valider', fait: 'validé', ko: 'Impossible d’enregistrer', retirer: 'Retirer', photoKo: 'Photo refusée (format ou taille).',
     confirmer: 'Valider ce bloc ? Il ne pourra plus être modifié ici.', voirPhoto: 'Photo',
+    niveaux: ['Débutant', 'Notions', 'Base', 'Confirmé', 'Expert'], phases: { pre: 'Pré-ouverture', ouv: 'Ouverture', con: 'Continu' } as Record<Phase, string>,
+    vise: 'visé', niveauAtteint: 'Compétences : niveau atteint', maitrisee: '✓ maîtrisée', auDela: '✓ maîtrisée (au-delà du visé)', sousVise: 'À revoir : en dessous du niveau visé', aNoter: 'à noter',
+    attestation: 'Mon attestation de fin de formation (PDF)', pasFini: 'Attestation disponible à la fin de la formation initiale', requis: 'compétences exigées au niveau visé', continuTxt: 'formation continue',
   },
   nl: {
     titreC: 'Mijn opleiding', titreF: 'Mijn opleidingen', blocs: 'blokken gevalideerd', comp: 'competenties verworven op', aVenir: 'gepland',
@@ -48,6 +54,9 @@ const T = {
     valideLe: 'Gevalideerd op', verrou: 'Blok gevalideerd en ondertekend. Vraag L’Atelier By om het te heropenen om het te corrigeren.',
     aValider: 'te valideren', fait: 'gevalideerd', ko: 'Opslaan mislukt', retirer: 'Verwijderen', photoKo: 'Foto geweigerd (formaat of grootte).',
     confirmer: 'Dit blok valideren? Het kan hier daarna niet meer gewijzigd worden.', voirPhoto: 'Foto',
+    niveaux: ['Beginner', 'Basiskennis', 'Basis', 'Gevorderd', 'Expert'], phases: { pre: 'Vóór de opening', ouv: 'Opening', con: 'Doorlopend' } as Record<Phase, string>,
+    vise: 'beoogd', niveauAtteint: 'Competenties: bereikt niveau', maitrisee: '✓ verworven', auDela: '✓ verworven (boven het beoogde niveau)', sousVise: 'Te herhalen: onder het beoogde niveau', aNoter: 'te noteren',
+    attestation: 'Mijn attest van einde opleiding (PDF)', pasFini: 'Attest beschikbaar aan het einde van de initiële opleiding', requis: 'vereiste competenties op het beoogde niveau', continuTxt: 'permanente opleiding',
   },
 }
 
@@ -114,6 +123,8 @@ function Signature({ titre, nom, valeur, onChange, t }: { titre: string; nom: st
 }
 
 const titreBloc = (b: Bloc, l: Lang) => `${b.n}. ${l === 'nl' ? b.nl : b.fr}`
+/** Acquis = niveau visé atteint ; une validation d'avant les niveaux garde son état. */
+const etatDe = (r?: Resultat) => (r?.niveau && r.cible ? (r.niveau >= r.cible ? 'acquis' : 'revoir') : r?.etat ?? '')
 
 /** Formateur : valider un bloc pour un candidat. */
 function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF['candidats'][number]; bloc: Bloc; tok: string; lang: Lang; retour: () => void; recharger: () => void }) {
@@ -123,7 +134,7 @@ function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF[
   const [au, setAu] = useState(v?.au || auj())
   const [heures, setHeures] = useState(v?.heures || '')
   const [lieu, setLieu] = useState(v?.lieu || '')
-  const [res, setRes] = useState<Record<string, Resultat>>(v?.items || {})
+  const [res, setRes] = useState<Record<string, Resultat>>({})
   const [rem, setRem] = useState(v?.commentaire || '')
   const [photos, setPhotos] = useState<number[]>(bloc.photos)
   const [sigF, setSigF] = useState('')
@@ -132,7 +143,7 @@ function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF[
   const [err, setErr] = useState('')
   const fichier = useRef<HTMLInputElement>(null)
   const ident = { t: tok, prospect: cand.nom, bloc: bloc.n }
-  const manque = bloc.items.filter((i) => !res[i.id]).length
+  const manque = bloc.items.filter((i) => !res[i.id]?.niveau).length
 
   const ajouter = async (fs: FileList | null) => {
     setErr('')
@@ -173,8 +184,8 @@ function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF[
           <div className="fo-k">{t.aConfirmer}</div>
           {bloc.items.map((i) => (
             <div className="fo-it" key={i.id}>
-              <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b><span>{lang === 'nl' ? i.nnl : i.nfr}</span></div>
-              <span className={`fo-res ${v.items[i.id]?.etat === 'acquis' ? 'ok' : 'rv'}`}>{v.items[i.id]?.etat === 'acquis' ? t.acquise : t.revoir}</span>
+              <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b><span>{t.vise} : {t.niveaux[(v.items[i.id]?.cible ?? i.niv) - 1]} · {t.phases[i.phase]}</span></div>
+              <span className={`fo-res ${etatDe(v.items[i.id]) === 'acquis' ? 'ok' : 'rv'}`}>{v.items[i.id]?.niveau ? t.niveaux[v.items[i.id]!.niveau! - 1] : etatDe(v.items[i.id]) === 'acquis' ? t.acquise : t.revoir}</span>
             </div>
           ))}
           {photos.length > 0 && <>
@@ -198,20 +209,23 @@ function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF[
             <label className="court"><span>{t.heures}</span><input inputMode="decimal" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
             <label><span>{t.lieu}</span><input value={lieu} onChange={(e) => setLieu(e.target.value)} /></label>
           </div>
-          <div className="fo-k">{t.aConfirmer}</div>
+          <div className="fo-k">{t.niveauAtteint}</div>
           {bloc.items.map((i) => {
             const r = res[i.id]
-            const poser = (etat: Resultat['etat']) => setRes((x) => ({ ...x, [i.id]: { etat, com: x[i.id]?.com ?? '' } }))
+            const poser = (niveau: number) => setRes((x) => ({ ...x, [i.id]: { niveau, com: x[i.id]?.com ?? '' } }))
+            const ok = r?.niveau ? r.niveau >= i.niv : null
             return (
               <div className="fo-it" key={i.id}>
-                <div className="fo-it-l">
-                  <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b><span>{lang === 'nl' ? i.nnl : i.nfr}</span></div>
-                  <div className="fo-choix">
-                    <button type="button" className={r?.etat === 'acquis' ? 'on ok' : ''} onClick={() => poser('acquis')}>{r?.etat === 'acquis' ? '✓ ' : ''}{t.acquise}</button>
-                    <button type="button" className={r?.etat === 'revoir' ? 'on rv' : ''} onClick={() => poser('revoir')}>{t.revoir}</button>
-                  </div>
+                <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b>
+                  <span className="fo-it-tg"><span>{t.vise} : {t.niveaux[i.niv - 1]}</span><span>{t.phases[i.phase]}</span></span></div>
+                <div className="fo-niv">
+                  {t.niveaux.map((nom, k) => (
+                    <button type="button" key={nom} onClick={() => poser(k + 1)}
+                      className={`${k + 1 === i.niv ? 'cible' : ''} ${r?.niveau === k + 1 ? (ok ? 'on ok' : 'on rv') : ''}`}>{nom}</button>
+                  ))}
                 </div>
-                {r?.etat === 'revoir' && <input className="fo-com" placeholder={t.commentaire} value={r.com ?? ''} onChange={(e) => setRes((x) => ({ ...x, [i.id]: { ...x[i.id], com: e.target.value } }))} />}
+                <div className={`fo-niv-res ${ok === null ? '' : ok ? 'ok' : 'rv'}`}>{ok === null ? t.aNoter : ok ? (r!.niveau! > i.niv ? t.auDela : t.maitrisee) : t.sousVise}</div>
+                {ok === false && <input className="fo-com" placeholder={t.commentaire} value={r?.com ?? ''} onChange={(e) => setRes((x) => ({ ...x, [i.id]: { ...x[i.id], com: e.target.value } }))} />}
               </div>
             )
           })}
@@ -290,24 +304,41 @@ export default function AppFormation() {
 
   if (vue.role === 'c') {
     const valides = vue.blocs.filter((b) => b.validation).length
-    const total = vue.blocs.reduce((s, b) => s + b.items.length, 0)
-    const acquis = vue.blocs.reduce((s, b) => s + (b.validation ? b.items.filter((i) => b.validation!.items[i.id]?.etat === 'acquis').length : 0), 0)
+    const phaseBloc = (b: Bloc): Phase => b.items[0]?.phase ?? 'pre'
     return (
       <div className="ouv">
         <div className="fo-top"><div><h1>{t.titreC}</h1><p>{vue.nom}{vue.zone ? ` · ${vue.zone}` : ''}</p></div>{langs}</div>
         <div className="fo-av">
           <div className="fo-av-n">{valides}<span>/{vue.blocs.length}</span></div>
-          <div className="fo-av-r"><span className="bar"><i style={{ width: `${(valides / Math.max(1, vue.blocs.length)) * 100}%` }} /></span><span>{t.blocs} · {acquis} {t.comp} {total}</span></div>
+          <div className="fo-av-r"><span className="bar"><i style={{ width: `${(valides / Math.max(1, vue.blocs.length)) * 100}%` }} /></span>
+            <span>{t.blocs} · {vue.acquis}/{vue.requis} {t.requis} · {t.continuTxt} {vue.continuAcquis}/{vue.continu}</span></div>
         </div>
-        <ul className="fo-liste">
-          {vue.blocs.map((b) => (
-            <li key={b.n}>
-              <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span className={b.formateur ? '' : 'rouge'}>{b.formateur || t.designer}</span></div>
-              <span className={`fo-badge ${b.validation ? 'ok' : ''}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aVenir}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="fo-rapport"><a className="btn-big" href={`${API}/formation-app/rapport?t=${j!.t}`} target="_blank" rel="noreferrer">{t.rapport}</a></div>
+        {(['pre', 'ouv', 'con'] as Phase[]).map((ph) => {
+          const bs = vue.blocs.filter((b) => phaseBloc(b) === ph)
+          if (!bs.length) return null
+          return (
+            <section key={ph}>
+              <div className="fo-phase">{t.phases[ph]}</div>
+              <ul className="fo-liste">
+                {bs.map((b) => {
+                  const a = b.validation ? b.items.filter((i) => etatDe(b.validation!.items[i.id]) === 'acquis').length : 0
+                  return (
+                    <li key={b.n}>
+                      <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span className={b.formateur ? '' : 'rouge'}>{b.formateur || t.designer}{b.validation ? ` · ${a}/${b.items.length}` : ''}</span></div>
+                      <span className={`fo-badge ${b.validation ? 'ok' : ''}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aVenir}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )
+        })}
+        <div className="fo-rapport">
+          {vue.complet
+            ? <a className="btn-big" href={`${API}/formation-app/attestation?t=${j!.t}`} target="_blank" rel="noreferrer">{t.attestation}</a>
+            : <div className="fo-pasfini">{t.pasFini}{vue.manque.length ? ` : ${vue.manque.join(' · ')}` : ''}</div>}
+          <a className={vue.complet ? 'fo-lien' : 'btn-big'} href={`${API}/formation-app/rapport?t=${j!.t}`} target="_blank" rel="noreferrer">{t.rapport}</a>
+        </div>
       </div>
     )
   }

@@ -3060,7 +3060,15 @@
   (GÉNÉRÉ depuis le référentiel, aucun nom ni budget) — les MÊMES que l'application mobile. Variables
   `formateur_1` … `formateur_10` (manuelles, défaut « …………… », retenues pour le candidat ; PAS dans les
   Conditions du contrat : c'est propre au candidat — elles se posent dans « Application mobile »). FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (32) + `DIP_ANCIENS`
+- **Version 33 : phases, niveaux, bloc 11** (client, 4 nov. 2026 : « dans la gestion de compétences pouvoir
+  noter des niveaux, ensuite si elles sont pré-ouverture, à l'ouverture ou en continu » ; maquette validée,
+  « ok pour les 3 ») : ONZE blocs (11 = Formation continue, 10 formations FO-06, 18, 29, 43, 45, 13, 19, 24,
+  05, 41) ; le tableau de suivi (colonne Phase) et les fiches de validation (Phase · Visé · niveau atteint à
+  entourer 1-5) sont des `<section data-formation="suivi|fiches">` que la génération remplace par le HTML
+  du serveur (`fmt_guide_html`, rendu par `GET /formation/referentiel` → `guide`, posé par `chargerTfbuddy`
+  → `poserFormation`, `expandFormation` dans `expandDocCharts`) : le guide imprimé suit les réglages du CRM ;
+  le contenu de la section (référentiel de départ) ne sert que si la lecture échoue. `formateur_11`. FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (33) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4442,6 +4450,32 @@
   (`fmt_rapport_html` → `docpdf_rendre`) : synthèse, puis par bloc points, remarque, photos (recadrées par GD),
   signatures — dans la langue du candidat (FR / NL, textes fixes `fmt_t`). E-mails des liens : textes fixes
   FR / NL. Effacement RGPD, recommencer et renommage suivent (`crm_fmt_*`).
+- **Niveaux et phases** (client, 4 nov. 2026, maquette validée) : chaque compétence porte une **phase**
+  (`pre` Pré-ouverture · `ouv` Ouverture · `con` Continu) et un **niveau visé** sur l'échelle du référentiel v25
+  (`FMT_NIVEAUX` : 1 Débutant · 2 Notions · 3 Base · 4 Confirmé · 5 Expert ; NL Beginner · Basiskennis ·
+  Basis · Gevorderd · Expert). Défauts dans `formation_blocs.php` (GÉNÉRÉ : blocs 1-9 pré-ouverture, 10
+  ouverture, 11 continu ; niveau visé = la fin de « Base → confirmé » du référentiel, Base pour « formation
+  suivie ») ; réglages du CRM dans `formation_referentiel` (`{id: {phase, niv}}`, seulement les écarts —
+  `fmt_reglages_ecrire`, `GET|PUT /formation/referentiel`). Le formateur note le **niveau atteint** ; un point
+  garde `niveau`, `cible`, `phase` et `etat` (acquis = niveau ≥ visé, `fmt_etat_point`) — un réglage changé
+  ensuite ne réécrit pas une validation. Les validations d'avant (Acquise / À revoir) gardent leur état.
+- **Attestation de fin de formation initiale** (client : « à la fin du cursus, imprimer la preuve que le
+  candidat est passé par toutes les étapes et maîtrise toutes les compétences » ; « avec le détail de chaque
+  formation et compétence, photos, note du formateur ») : `fmt_etat_formation` — achevée quand chaque bloc qui
+  porte une compétence pré-ouverture / ouverture est validé et signé et que chacune est au niveau visé ; la
+  formation continue est comptée, pas exigée (« 3 / 10 »). `fmt_attestation_html` (FR / NL, langue du
+  candidat) : n° `AF-<année>-<mmjj de la dernière validation>-<initiales>`, texte d'attestation (période,
+  heures), 1 · parcours (phase, bloc, formateur, dates, x/y, signatures en vignettes), 2 · compétences par
+  phase (visé, atteint, validée le · par), 3 · formation continue, « Fait à … », cases de signature
+  Franchiseur (`franchiseur_representant`) et Franchisé ; puis, dans le MÊME PDF, le rapport détaillé
+  (chaque formation et compétence avec description, code, phase, visé, atteint, résultat, commentaire,
+  remarque du formateur, photos, signatures). `GET /formation/attestation?prospect=` (CRM) et
+  `GET /formation-app/attestation?t=` (candidat) ; pas achevée = 409 avec ce qui manque.
+- **CRM** : onglets « Candidats · N » / « Compétences · 45 » ; Compétences = puces par phase, recherche,
+  export CSV, par compétence la phase (liste à la couleur de la phase) et le niveau visé (5 cases), « ↺ » =
+  référentiel ; enregistré au clic. Ligne candidat : « Rapport PDF » + « Attestation » (grisée avec ce qui
+  manque au survol). Application : 5 niveaux par compétence (visé en pointillés, vert = maîtrisée, ambre =
+  sous le visé, commentaire alors), candidat : blocs rangés par phase, « Mon attestation de fin de formation ».
 - **Application** (`web/formation/index.html` → `public/formation/`, `src/formation/AppFormation.tsx`,
   `formation.css` sur la charte de `app.css`, manifest + `sw.js` sans cache) : `#f=<jeton>` formateur — ses
   candidats et ses blocs (« à valider » / ✓ date), puis la fiche du bloc : dates, heures, lieu, chaque point
