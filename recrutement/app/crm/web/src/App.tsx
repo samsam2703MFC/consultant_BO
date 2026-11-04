@@ -53,6 +53,7 @@ import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
 import VueReseau from './VueReseau'
 import VueCountdown from './VueCountdown'
+import VueAppMobile from './VueAppMobile'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
 import VueFranchises from './VueFranchises'
@@ -104,7 +105,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'franchises' | 'contrats' | 'marque'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'franchises' | 'contrats' | 'marque'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -3010,6 +3011,9 @@ export default function App() {
       { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
         titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
         icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
+      { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
+        titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
+        icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
     ] },
   ]
   const navBas: EntreeNav[] = [
@@ -3623,6 +3627,10 @@ export default function App() {
           )}
           {s.view === 'countdown' && (
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
+              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
+          )}
+          {s.view === 'appmobile' && (
+            <VueAppMobile candidates={s.candidates} onFlash={showFlash}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
@@ -5440,6 +5448,7 @@ export default function App() {
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
+            case 'goto-appmobile': set({ view: 'appmobile', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
@@ -7036,6 +7045,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   biens: 1640,
   reseau: 1480,
   countdown: 1560,
+  appmobile: 1320,
   franchises: 1640,
   contrats: 1320,
   marque: 1460,

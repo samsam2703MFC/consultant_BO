@@ -2219,14 +2219,28 @@ NLHTML,
     ],
     'guide-formations-competences' => [
         'nom' => 'Gids voor opleidingen en competenties',
-        'defauts' => [],
+        'defauts' => ['formateur_1' => '……………………', 'formateur_2' => '……………………', 'formateur_3' => '……………………', 'formateur_4' => '……………………', 'formateur_5' => '……………………', 'formateur_6' => '……………………', 'formateur_7' => '……………………', 'formateur_8' => '……………………', 'formateur_9' => '……………………', 'formateur_10' => '……………………'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>GIDS VOOR OPLEIDINGEN EN COMPETENTIES</h1>
 <p><strong>Franchisenemer:</strong> {{ nom }}<br><strong>Verkooppunt:</strong> {{ zone }}<br><strong>Datum:</strong> {{ date }}</p>
-<p>Deze gids beschrijft in detail het programma van de initiële opleiding bepaald in artikel 4.1.1 van de Franchiseovereenkomst en beschreven in bijlage 9 van het Precontractueel informatiedocument (DIP): de opleidingsmodules, de te verwerven competenties en de evaluaties die ze valideren. Hij wordt vóór het begin van de opleiding aan de Franchisenemer overhandigd.</p>
-<p>Deze gids is een begeleidingsdocument dat door de Franchisegever wordt bijgehouden op basis van zijn opleidingsreferentiekader. Hij wijzigt geen enkele verbintenis van de Overeenkomst: bij een verschil heeft de Overeenkomst voorrang.</p>
+<p>Deze gids beschrijft in detail het opleidingsprogramma bepaald in artikel 4.1.1 van de Franchiseovereenkomst en beschreven in bijlage 9 van het Precontractueel informatiedocument (DIP): de modules van de initiële opleiding, wie wat opleidt en wanneer, wat inbegrepen is in de instapvergoeding en in de vergoedingen, de catalogus van de opleidingen van het netwerk, de te verwerven competenties en de opleidingsplannen per profiel. Hij wordt vóór het begin van de opleiding aan de Franchisenemer overhandigd.</p>
+<p>Deze gids is een begeleidingsdocument dat door de Franchisegever wordt bijgehouden op basis van zijn opleidingsreferentiekader (versie 25). Hij wijzigt geen enkele verbintenis van de Overeenkomst: bij een verschil heeft de Overeenkomst voorrang.</p>
+<h2>Opvolgingstabel van de opleiding</h2>
+<p>De opleiding is opgebouwd uit tien blokken, elk toevertrouwd aan een opleider. Aan het einde van een blok bevestigt de opleider de verworven competenties en ondertekent hij samen met de Franchisenemer het validatieformulier van het blok (§ 8), op papier of in de opleidingsapp (link en QR-code bezorgd door de Franchisegever).</p>
+<table><thead><tr><td><strong>Blok</strong></td><td><strong>Opleidingen</strong></td><td><strong>Opleider</strong></td><td><strong>Te valideren punten</strong></td><td><strong>Gevalideerd op</strong></td></tr></thead>
+<tr><td><strong>1.</strong> Het netwerk en de franchise</td><td>FO-31, FO-32, FO-35</td><td>{{ formateur_1 }}<br><span style="color:#86868B">Franchisegever</span></td><td>3</td><td>……………</td></tr>
+<tr><td><strong>2.</strong> Vestigingsplaats en openingsstrategie</td><td>FO-33, FO-38</td><td>{{ formateur_2 }}<br><span style="color:#86868B">Ontwikkelingsconsultant</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>3.</strong> Businessplan en financiële sturing</td><td>FO-34</td><td>{{ formateur_3 }}<br><span style="color:#86868B">Financieel consultant</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>4.</strong> Digitale tools</td><td>FO-36</td><td>{{ formateur_4 }}<br><span style="color:#86868B">Digitaal consultant</span></td><td>1</td><td>……………</td></tr>
+<tr><td><strong>5.</strong> Rekrutering en onthaal</td><td>FO-29, FO-30</td><td>{{ formateur_5 }}<br><span style="color:#86868B">HR-consultant</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>6.</strong> Hygiëne, veiligheid, allergenen</td><td>FO-02, FO-16</td><td>{{ formateur_6 }}<br><span style="color:#86868B">Kwaliteitsverantwoordelijke</span></td><td>4</td><td>……………</td></tr>
+<tr><td><strong>7.</strong> Technische productie</td><td>FO-03, FO-07, FO-08, FO-09, FO-12, modules van § 2</td><td>{{ formateur_7 }}<br><span style="color:#86868B">Vakopleider</span></td><td>9</td><td>……………</td></tr>
+<tr><td><strong>8.</strong> Verkoop, kassa, etalage</td><td>FO-01, FO-14, FO-20</td><td>{{ formateur_8 }}<br><span style="color:#86868B">Businesscoach</span></td><td>8</td><td>……………</td></tr>
+<tr><td><strong>9.</strong> Praktijkstage</td><td>FO-37</td><td>{{ formateur_9 }}<br><span style="color:#86868B">Opleidingswinkel van het netwerk</span></td><td>1</td><td>……………</td></tr>
+<tr><td><strong>10.</strong> Opstart van de winkel</td><td>FO-24, FO-27</td><td>{{ formateur_10 }}<br><span style="color:#86868B">Openingsbegeleider (artikel 4.5 van de Overeenkomst)</span></td><td>3</td><td>……………</td></tr>
+</table>
 <h2>1. Organisatie van de initiële opleiding</h2>
 <ul>
 <li>een theoretische opleiding van {{ formation_theorique }};</li>
@@ -2261,86 +2275,382 @@ NLHTML,
 <tr><td>Traiteur</td><td>Poké</td><td>De pokés bereiden volgens het recept.</td><td>4 u</td></tr>
 <tr><td>Traiteur</td><td>Koude salades</td><td>De koude salades bereiden met naleving van het recept van de franchise.</td><td>12 u</td></tr>
 <tr><td></td><td><strong>Totaal</strong></td><td></td><td><strong>184 u</strong></td></tr></table>
-<h2>3. Te verwerven competenties</h2>
-<section data-tfbuddy="competences">
-<p>De Franchisenemer moet alle onderstaande competenties beheersen, verdeeld over vijf blokken.</p>
-<h3>Transversaal</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C001</td><td>Gastvrijheid &amp; attitude van het huis</td><td>Warm en oprecht onthaal, in lijn met L’Atelier</td></tr>
-<tr><td>C002</td><td>Persoonlijke presentatie</td><td>Schoon uniform, onberispelijke hygiëne</td></tr>
-<tr><td>C003</td><td>Stressbeheersing</td><td>Efficiënt en kalm blijven tijdens piekmomenten</td></tr>
-<tr><td>C004</td><td>Persoonlijke hygiëne</td><td>Naleving van de HACCP-basisregels</td></tr>
-<tr><td>C005</td><td>Naleving van de SOP’s</td><td>De gestandaardiseerde procedures toepassen</td></tr>
+<h2>3. Wie leidt wat op, en wanneer</h2>
+<p>De codes verwijzen naar de catalogus van de opleidingen (§ 4).</p>
+<table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Opleiding</strong></td><td><strong>Wie leidt op</strong></td><td><strong>Inbegrepen in</strong></td></tr></thead>
+<tr><td rowspan="9"><strong>Vóór de opening</strong></td><td>Identiteit, franchisemodel, Operationeel handboek (FO-31, FO-32, FO-35)</td><td>Franchisegever</td><td>Instapvergoeding</td></tr>
+<tr><td>Vestigingsplaats, openingsstrategie vanaf D-90 (FO-33, FO-38)</td><td>Ontwikkelingsconsultant</td><td>Instapvergoeding</td></tr>
+<tr><td>Businessplan en financiële afronding (FO-34)</td><td>Financieel consultant</td><td>Instapvergoeding (het financieel plan wordt opgesteld met uw fiscalist, niet inbegrepen)</td></tr>
+<tr><td>Digitale tools: kassa, TF Buddy (FO-36)</td><td>Digitaal consultant</td><td>Instapvergoeding</td></tr>
+<tr><td>Rekrutering, onthaal van nieuwe medewerkers (FO-29, FO-30)</td><td>HR-consultant</td><td>Instapvergoeding</td></tr>
+<tr><td>Hygiëne, HACCP, allergenen (FO-02, FO-16)</td><td>Kwaliteitsverantwoordelijke</td><td>Instapvergoeding</td></tr>
+<tr><td>Technische productie (FO-03, FO-07 tot FO-09, FO-12 en de modules van § 2)</td><td>Vakopleider</td><td>Instapvergoeding</td></tr>
+<tr><td>Verkoop, kassa, etalage (FO-01, FO-14, FO-20)</td><td>Businesscoach</td><td>Instapvergoeding</td></tr>
+<tr><td>Praktijkstage (FO-37)</td><td>Opleidingswinkel van het netwerk</td><td>Instapvergoeding</td></tr>
+<tr><td rowspan="1"><strong>Opening</strong></td><td>Opstart: planning, breuk en onverkochte producten (FO-24, FO-27)</td><td>Openingsbegeleider (artikel 4.5 van de Overeenkomst)</td><td>Instapvergoeding</td></tr>
+<tr><td rowspan="1"><strong>Team</strong></td><td>Verkopers, operatoren, afdelingshoofden (opleidingsplannen van § 6)</td><td>De franchisenemer of zijn verantwoordelijke, met het materiaal van het netwerk; controle door de businesscoach</td><td>Materiaal inbegrepen</td></tr>
+<tr><td rowspan="6"><strong>Permanente opleiding</strong></td><td>Personeelsbeheer, conflicten (FO-06, FO-18)</td><td>Businesscoach</td><td rowspan="6">Bijstandsvergoeding (permanente opleiding, artikel 8.2.2 van de Overeenkomst)</td></tr>
+<tr><td>De juiste medewerker aanwerven (FO-29)</td><td>HR-consultant</td></tr>
+<tr><td>Prospecteren, een klantenbestand opbouwen (FO-43, FO-45)</td><td>Marketingconsultant</td></tr>
+<tr><td>Suggestieve verkoop (FO-13, FO-19)</td><td>Businesscoach</td></tr>
+<tr><td>Uurroosters (FO-24), tijdsbeheer, motivatie (opleiding nog op te zetten)</td><td>Businesscoach, enkel indien nodig</td></tr>
+<tr><td>Budget, resultaten, balans, thesaurie (FO-05, FO-41)</td><td>Financieel consultant <span style="color:#B42318">[TE BEVESTIGEN]</span></td></tr>
 </table>
+<h2>4. Catalogus van de opleidingen van het netwerk</h2>
+<p>Het netwerk biedt 53 opleidingen aan. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.</p>
+<h3>Initiële opleiding van de franchisenemer</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-31</td><td>Identiteit en DNA van L’Atelier By</td><td>Beheer</td><td>Eenmalig</td><td>Franchisegever</td></tr>
+<tr><td>FO-32</td><td>Franchisemodel en contractueel kader</td><td>Beheer</td><td>Eenmalig</td><td>Franchisegever</td></tr>
+<tr><td>FO-33</td><td>Marktstudie en vestigingsplaats</td><td>Beheer</td><td>Eenmalig</td><td>Ontwikkelingsconsultant</td></tr>
+<tr><td>FO-34</td><td>Financiële afronding en businessplan</td><td>Beheer</td><td>Eenmalig</td><td>Financieel consultant</td></tr>
+<tr><td>FO-35</td><td>Operationeel handboek: volledige lezing en praktijkgevallen</td><td>Beheer</td><td>Eenmalig</td><td>Franchisegever</td></tr>
+<tr><td>FO-36</td><td>Digitale tools: TF Buddy en IT-omgeving</td><td>Beheer</td><td>Eenmalig</td><td>Digitaal consultant</td></tr>
+<tr><td>FO-37</td><td>Praktijkstage in een opleidingswinkel (4 tot 6 weken)</td><td>Verkoop · Productie</td><td>Eenmalig</td><td>Opleidingswinkel van het netwerk</td></tr>
+<tr><td>FO-38</td><td>Openingsstrategie, van D-90 tot D</td><td>Beheer</td><td>Eenmalig</td><td>Ontwikkelingsconsultant</td></tr>
+</table>
+<h3>Productie en recepten</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-03</td><td>Productie en signatuurrecepten</td><td>Bakkerij · Patisserie · Traiteur</td><td>Halfjaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-07</td><td>Technische bakkerij</td><td>Bakkerij · Patisserie</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-08</td><td>Technische patisserie</td><td>Patisserie</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-09</td><td>Viennoiserie en bladerdeeg</td><td>Bakkerij · Patisserie</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-11</td><td>Barista en warme dranken</td><td>Verkoop</td><td>Halfjaarlijks</td><td>Vakopleider</td></tr>
+</table>
+<h3>Activiteiten van het verkooppunt</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-10</td><td>Traiteur: koude en warme bereidingen</td><td>Operationeel</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-46</td><td>Click &amp; Collect en levering: voorbereiding en overhandiging</td><td>Operationeel</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-47</td><td>Webshop: beheer van catalogus en onlinevoorraad</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-51</td><td>Broodjeszaak: brood, beleg en formules</td><td>Operationeel</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-52</td><td>Salades en bowls: signatuurcomposities</td><td>Operationeel</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-53</td><td>Kaastoonbank: selectie, bewaring en advies</td><td>Operationeel</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+</table>
+<h3>Verkoop en organisatie</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-01</td><td>Opleiding verkoper (initieel en bijscholing)</td><td>Verkoop</td><td>Halfjaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-04</td><td>Merchandising en klantbeleving</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-05</td><td>Commerciële sturing (franchisenemer, verantwoordelijke)</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-12</td><td>Bakken en ovenbeheer</td><td>Bakkerij · Patisserie</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-13</td><td>Verdiepte adviesverkoop</td><td>Verkoop</td><td>Halfjaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-14</td><td>Afrekenen en kassabeheer</td><td>Verkoop</td><td>Halfjaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-15</td><td>Premium klantenservice</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-17</td><td>Meertalig onthaal (FR, NL, EN)</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-18</td><td>Omgaan met conflicten met klanten</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-19</td><td>Bijverkoop en kruisverkoop</td><td>Verkoop</td><td>Halfjaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-20</td><td>Etalage en visuele merchandising</td><td>Verkoop</td><td>Driemaandelijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-24</td><td>Planning en roosterbeheer</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-25</td><td>Inventaris en voorraadbeheer</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-26</td><td>Ontvangst van goederen en ProdAtelier</td><td>Beheer</td><td>Jaarlijks</td><td>Kwaliteitsverantwoordelijke</td></tr>
+<tr><td>FO-27</td><td>Beheer van breuk en onverkochte producten</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+</table>
+<h3>Hygiëne, veiligheid en conformiteit</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-02</td><td>Hygiëne en HACCP (jaarlijks verplicht)</td><td>Bakkerij · Patisserie · Traiteur · Verkoop</td><td>Jaarlijks</td><td>Kwaliteitsverantwoordelijke</td></tr>
+<tr><td>FO-16</td><td>Allergenen en FIC-regelgeving</td><td>Verkoop · Productie</td><td>Jaarlijks</td><td>Kwaliteitsverantwoordelijke</td></tr>
+<tr><td>FO-44</td><td>Geavanceerde voedingsregelgeving</td><td>Verkoop · Productie</td><td>Jaarlijks</td><td>Kwaliteitsverantwoordelijke</td></tr>
+</table>
+<h3>Leidinggeven</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-21</td><td>Afdelingshoofd verkoop</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-22</td><td>Afdelingshoofd bakkerij-patisserie</td><td>Bakkerij · Patisserie</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-23</td><td>Afdelingshoofd traiteur</td><td>Traiteur</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-28</td><td>Adjunct-manager</td><td>Verkoop · Productie</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+</table>
+<h3>Personeelsbeleid</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-29</td><td>Rekrutering en sourcing</td><td>Beheer</td><td>Jaarlijks</td><td>HR-consultant</td></tr>
+<tr><td>FO-30</td><td>Onthaal van een nieuwe medewerker</td><td>Beheer</td><td>Jaarlijks</td><td>HR-consultant</td></tr>
+</table>
+<h3>Uitwisseling tussen franchisenemers</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-06</td><td>Teamleiding en HR (franchisenemer, verantwoordelijke)</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-48</td><td>Omnichannel onlineverkoop: strategie en sturing</td><td>Strategisch</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+</table>
+<h3>Permanente opleiding</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-39</td><td>Jaarlijkse vakmasterclass</td><td>Bakkerij · Patisserie · Traiteur</td><td>Jaarlijks</td><td>Vakopleider</td></tr>
+<tr><td>FO-40</td><td>Concurrentieanalyse en vergelijking met het netwerk</td><td>Beheer</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+<tr><td>FO-41</td><td>Geavanceerd financieel beheer</td><td>Beheer</td><td>Jaarlijks</td><td>Financieel consultant</td></tr>
+<tr><td>FO-42</td><td>Groei naar meerdere winkels</td><td>Beheer</td><td>Eenmalig</td><td>Franchisegever</td></tr>
+<tr><td>FO-43</td><td>Lokale communicatie en sociale media</td><td>Beheer</td><td>Jaarlijks</td><td>Marketingconsultant</td></tr>
+<tr><td>FO-45</td><td>Commerciële animatie en seizoenen</td><td>Verkoop</td><td>Jaarlijks</td><td>Businesscoach</td></tr>
+</table>
+<h3>Sturing van meerdere winkels</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
+<tr><td>FO-49</td><td>Uitbater van meerdere winkels: bestuur en sturing</td><td>Strategisch</td><td>Jaarlijks</td><td>Directie van de Franchisegever</td></tr>
+<tr><td>FO-50</td><td>Geconsolideerde rapportering en arbitrage tussen winkels</td><td>Strategisch</td><td>Jaarlijks</td><td>Directie van de Franchisegever</td></tr>
+</table>
+<h2>5. Te verwerven competenties</h2>
+<p>56 competenties, verdeeld over 15 families; elke competentie wordt aangeleerd in de vermelde opleiding (§ 4).</p>
 <h3>Verkoop</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C006</td><td>Klantenonthaal</td><td>De klant onthalen, oriënteren en adviseren</td></tr>
-<tr><td>C007</td><td>Bijvullen van de vitrine</td><td>Bijvullen, FIFO, esthetiek van de vitrine</td></tr>
-<tr><td>C008</td><td>Kassabeheer</td><td>Afrekenen, afsluiten, beheer van de betaalmiddelen</td></tr>
-<tr><td>C009</td><td>Ingeven van bestellingen</td><td>De klantenbestellingen ingeven aan de toonbank of per telefoon</td></tr>
-<tr><td>C010</td><td>Taart snijden</td><td>De taarten netjes en regelmatig snijden</td></tr>
-<tr><td>C011</td><td>Klaarmaken van bestellingen</td><td>De volledige bestellingen klaarmaken en in zakken verpakken</td></tr>
-<tr><td>C012</td><td>De telefoon beantwoorden</td><td>Professioneel antwoorden, duidelijke opname van de bestelling</td></tr>
-<tr><td>C013</td><td>Upselling</td><td>Relevante bijkomende verkoop voorstellen</td></tr>
-<tr><td>C014</td><td>Registratie van het afval</td><td>Het afval en de vuilnisbakken registreren volgens de procedure</td></tr>
-<tr><td>C015</td><td>Verpakken van taarten</td><td>De taarten verpakken volgens de standaard van L’Atelier</td></tr>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Klantonthaal binnen 3 seconden</td><td>Oogcontact, glimlach en goedendag binnen 3 seconden bij elke klant die binnenkomt.</td><td>FO-01</td><td>Beginner → ervaren</td></tr>
+<tr><td>Productadvies</td><td>De klant begeleiden, het assortiment uitleggen, het verhaal van het product vertellen, aanraden wat bij hem past.</td><td>FO-01</td><td>Ervaren</td></tr>
+<tr><td>Bijverkoop en kruisverkoop</td><td>Minstens één aanvullend voorstel per klant (drank en gebak, formule).</td><td>FO-01</td><td>Ervaren</td></tr>
+<tr><td>Afrekenen en kassa</td><td>Kassaticket overhandigd, kassaverschil onder 0,5 %, betaalmiddelen, dagafsluiting.</td><td>FO-01</td><td>Beginner → ervaren</td></tr>
+<tr><td>Klantenbinding en getrouwheidsapp</td><td>Inschrijving in de app, activering van het programma, identificatie via NFC of QR, ambassadeursmand.</td><td>FO-01</td><td>Ervaren</td></tr>
+<tr><td>Normen van de klantbeleving</td><td>Onthaal binnen 3 seconden, glimlach, afscheidsformule, altijd een kassaticket: meetbaar met de chronometer.</td><td>FO-04</td><td>Ervaren</td></tr>
+<tr><td>B2B-verkoop traiteur</td><td>Bestellingen per telefoon of e-mail, offertes, opvolging van de levering, facturatie aan professionals.</td><td>FO-15</td><td>Expert</td></tr>
+<tr><td>Omgaan met conflicten met klanten</td><td>Actief luisteren, de-escalatie, commercieel gebaar, doorverwijzing naar de franchisenemer.</td><td>FO-18</td><td>Ervaren</td></tr>
+<tr><td>Etalage en visuele merchandising</td><td>Opbouw ’s ochtends, aanvulling, etikettering volgens de huisstijl, productfoto’s, netheid.</td><td>FO-20</td><td>Ervaren</td></tr>
+</table>
+<h3>Transversaal</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>HACCP en hygiëne</td><td>5M, temperaturen, 14 allergenen, handen wassen, HACCP-fiches; jaarlijks verplichte opleiding.</td><td>FO-02</td><td>Basis → gevalideerd</td></tr>
+<tr><td>First in, first out en houdbaarheidsdata</td><td>Oudste producten vooraan, voortdurende controle van de houdbaarheidsdata, verlopen producten onmiddellijk verwijderen.</td><td>FO-02</td><td>Ervaren</td></tr>
+<tr><td>Merchandising van de toonbank</td><td>Toonbankplan, presentatie naar de klant toe, signalisatie van topproducten, huisstijl van het merk, vernieuwing van de reclame op het verkooppunt.</td><td>FO-04</td><td>Ervaren</td></tr>
+<tr><td>Veiligheid op het werk</td><td>Beschermingsmiddelen, houding en bewegingen, risicovolle toestellen (oven, snijmachine), procedures bij een incident.</td><td>FO-02</td><td>Basis</td></tr>
+<tr><td>Naleving van de regelgeving</td><td>Verplichte aanplakking, allergenen (FIC), etikettering, rechten en plichten van de werkgever.</td><td>FO-16</td><td>Gevalideerd</td></tr>
+<tr><td>Meertalig onthaal</td><td>Onthaal in het Frans, het Nederlands en het Engels, woordenschat van de producten.</td><td>FO-17</td><td>Ervaren</td></tr>
+</table>
+<h3>Productie</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Brood en technische bakkerij</td><td>Kneden, hydratatie, gecontroleerde rijs, vormen, bakken van het signatuurassortiment.</td><td>FO-07</td><td>Basiskennis → ervaren</td></tr>
+<tr><td>Viennoiserie en bladerdeeg</td><td>Toeren, basisdeeg, boter inslaan, signatuurcroissants en -koeken.</td><td>FO-09</td><td>Basiskennis → ervaren</td></tr>
+<tr><td>Technische patisserie</td><td>Crèmes, ganaches, opbouw, glazuren, afwerking van het signatuurassortiment.</td><td>FO-08</td><td>Basis → ervaren</td></tr>
+<tr><td>Salades en koude traiteur</td><td>Samenstelling, bewaring, houdbaarheidsdata, presentatie.</td><td>FO-10</td><td>Basis</td></tr>
+<tr><td>Broodjes en wraps</td><td>Beleg, samenstelling, bewaring, verpakking voor de klant.</td><td>FO-10</td><td>Basis</td></tr>
+<tr><td>Bakken en ovenbeheer</td><td>Bakgolven, ovenprogramma’s, temperatuur en duur, uit de oven halen, beoordeling van het gebakken product.</td><td>FO-12</td><td>Ervaren</td></tr>
 </table>
 <h3>Traiteur</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C016</td><td>Mise en place</td><td>Een volledige werkpost klaarzetten, klaar voor de dienst</td></tr>
-<tr><td>C017</td><td>Bereiding van de Flip Flap-plaquettes</td><td>De Flip Flap-plaquettes samenstellen volgens de technische fiche</td></tr>
-<tr><td>C018</td><td>Samenstellen van pokés</td><td>De pokés samenstellen volgens het recept en de verwachte presentatie</td></tr>
-<tr><td>C019</td><td>Versnijden van zalm</td><td>De zalm versnijden met inachtneming van de hygiëne en de porties</td></tr>
-<tr><td>C020</td><td>Lezen van een receptfiche</td><td>Een receptfiche lezen en uitvoeren zonder eigen interpretatie</td></tr>
-<tr><td>C021</td><td>Samenstellen van salades</td><td>De salades samenstellen conform de technische fiches</td></tr>
-<tr><td>C022</td><td>Garen van voedingsmiddelen in de oven</td><td>Voedingsmiddelen correct garen in de oven</td></tr>
-<tr><td>C023</td><td>Bakken van voedingsmiddelen in de pan</td><td>Het bakken in de pan beheersen</td></tr>
-<tr><td>C024</td><td>Sauzen voor warme gerechten</td><td>Stabiele en smaakvolle warme sauzen maken</td></tr>
-<tr><td>C025</td><td>Mayonaise</td><td>Een stabiele mayonaise maken</td></tr>
-<tr><td>C026</td><td>Klaarmaken van een bestelling volgens bestelbon</td><td>Een bestelling klaarmaken volgens de bestelbon</td></tr>
-<tr><td>C027</td><td>Controle van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata controleren</td></tr>
-<tr><td>C028</td><td>Productetikettering</td><td>De producten correct etiketteren</td></tr>
-<tr><td>C029</td><td>Etikettering van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata nauwgezet etiketteren</td></tr>
-<tr><td>C030</td><td>Versnijden van groenten</td><td>De groenten regelmatig en efficiënt versnijden</td></tr>
-<tr><td>C031</td><td>Samenstellen van bereide gerechten</td><td>De bereide gerechten samenstellen volgens de technische fiche</td></tr>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Koude traiteur</td><td>Broodjes, salades, koude gerechten volgens de recepten en normen van het merk.</td><td>FO-10</td><td>Ervaren</td></tr>
+<tr><td>Warme traiteur</td><td>Bereiden van warme gerechten, presentatie, serveertemperaturen, organisatie van de warme post.</td><td>FO-10</td><td>Ervaren</td></tr>
+<tr><td>B2B-traiteur en evenementen</td><td>Bestellingen van bedrijven, offertes, gegroepeerde leveringen, facturatie aan professionals.</td><td>FO-15</td><td>Expert</td></tr>
 </table>
-<h3>Bakkerij</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C032</td><td>Op plaat leggen</td><td>De producten correct op de bakplaat plaatsen</td></tr>
-<tr><td>C033</td><td>Ordenen van de diepvriescel</td><td>De diepvriescel (negatieve koeling) correct ordenen</td></tr>
-<tr><td>C034</td><td>Ordenen van de koelcel</td><td>De koelcel (positieve koeling) correct ordenen</td></tr>
-<tr><td>C035</td><td>Nappage (glaceren)</td><td>Een propere en gelijkmatige nappage aanbrengen</td></tr>
-<tr><td>C036</td><td>Bereiding van verse room (crème fraîche)</td><td>De verse room correct bereiden</td></tr>
-<tr><td>C037</td><td>Bereiding van banketbakkersroom</td><td>Een conforme banketbakkersroom maken</td></tr>
-<tr><td>C038</td><td>Bereiding van crème chibouste</td><td>Een crème chibouste maken</td></tr>
-<tr><td>C039</td><td>Abricoteren</td><td>De producten abricoteren volgens de standaard</td></tr>
-<tr><td>C040</td><td>Koffiekoeken doreren</td><td>De dorure regelmatig aanbrengen</td></tr>
-<tr><td>C041</td><td>Ovenprogramma’s</td><td>De geschikte ovenprogramma’s gebruiken</td></tr>
-<tr><td>C042</td><td>Controle van het bakken</td><td>Controleren of de producten goed gebakken zijn</td></tr>
-<tr><td>C043</td><td>Beheer van het rijzen</td><td>De rijstijden en rijsomstandigheden beheren</td></tr>
-<tr><td>C044</td><td>Controle van de gerezen producten</td><td>De producten na het rijzen controleren</td></tr>
-<tr><td>C045</td><td>De voorraad scannen</td><td>De voorraden scannen volgens de procedure</td></tr>
-<tr><td>C046</td><td>Chocoladespiegelglazuur</td><td>Een conform spiegelglazuur bereiden</td></tr>
-<tr><td>C047</td><td>Suikerbeslag</td><td>Een suikerbeslag maken</td></tr>
-<tr><td>C048</td><td>Flanbeslag</td><td>Een flanbeslag maken</td></tr>
-<tr><td>C049</td><td>Diverse decoraties</td><td>De afwerkingsdecoraties maken</td></tr>
-<tr><td>C050</td><td>Lezen van de productielijst</td><td>Een productielijst lezen en prioriteren</td></tr>
+<h3>Barista</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Extractie van de espresso</td><td>Maling, aandrukken, extractietijd, watertemperatuur: een conforme espresso.</td><td>FO-11</td><td>Basis → ervaren</td></tr>
+<tr><td>Latte art en melkdranken</td><td>Textuur van de melk, microschuim, motieven (hart, rosetta), dranken uit het assortiment.</td><td>FO-11</td><td>Ervaren</td></tr>
 </table>
-<h3>Management</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C051</td><td>Voorraadbeheer</td><td>Het voorraadbeheer superviseren</td></tr>
-<tr><td>C052</td><td>Leveranciersbestellingen</td><td>De bestellingen bij de leveranciers plaatsen</td></tr>
-<tr><td>C053</td><td>Uurroosters</td><td>De uurroosters van het team opstellen</td></tr>
-<tr><td>C054</td><td>Rekrutering</td><td>Deelnemen aan het rekruteringsproces of het leiden</td></tr>
-<tr><td>C055</td><td>KPI-tabellen</td><td>De KPI-tabellen invullen en interpreteren</td></tr>
-<tr><td>C056</td><td>Opleiding</td><td>De opleiding van de medewerkers verzorgen</td></tr>
-<tr><td>C057</td><td>Kwaliteitscontrole</td><td>De kwaliteitscontrole van de producten en van de dienstverlening superviseren</td></tr>
-<tr><td>C058</td><td>Controle voedselveiligheid</td><td>De toepassing van de voedselveiligheidsregels controleren</td></tr>
-<tr><td>C059</td><td>Interne audit</td><td>Interne audits uitvoeren</td></tr>
-<tr><td>C060</td><td>Teambuilding</td><td>Teambuildingacties organiseren</td></tr>
+<h3>Broodjeszaak</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Broodjeszaak en formules</td><td>Keuze van het brood, bereiding van het beleg, nette samenstelling, middagformules (broodje, drank, dessert), bewaring in de toonbank en rotatie.</td><td>FO-51</td><td>Beginner → ervaren</td></tr>
 </table>
+<h3>Salades en bowls</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Signatuursalades en -bowls</td><td>Signatuurrecepten, sauzen en kruiding, presentatie in de toonbank en op bestelling, afhaalverpakking geschikt voor levering.</td><td>FO-52</td><td>Beginner → ervaren</td></tr>
+</table>
+<h3>Kaas</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Kaastoonbank en advies</td><td>Kennis van het assortiment (families, herkomst, smaakprofielen), koudeketen, productvriendelijk snijden, advies en combinaties (brood, wijn, confituur).</td><td>FO-53</td><td>Ervaren</td></tr>
+</table>
+<h3>Click &amp; Collect en levering</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Voorbereiding van afhaal- en leverbestellingen</td><td>Lezen van de bestelling (app of platform), selectie van de producten van oud naar nieuw, gepaste verpakking (droog, vers, warm), etikettering, wachtzone, statusmelding.</td><td>FO-46</td><td>Beginner → ervaren</td></tr>
+<tr><td>Overhandiging aan de klant of de koerier</td><td>Controle van de identiteit (naam en QR) of van de koerier, eindcontrole, commercieel gebaar, afsluiting met scan van de QR, vraag om een Google-review.</td><td>FO-46</td><td>Ervaren</td></tr>
+<tr><td>Geschillen over onlinebestellingen</td><td>Klacht (ontbrekend of beschadigd product, levering buiten het tijdslot), evenredig commercieel gebaar, doorverwijzing naar het platform, traceerbaarheid in TF Buddy.</td><td>FO-46</td><td>Ervaren → expert</td></tr>
+</table>
+<h3>Webshop</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Beheer van de onlinecatalogus</td><td>Bijwerken van de producten (foto’s, beschrijvingen, prijzen, allergenen), beschikbaarheid, afhaalmomenten, promoties, leveringsplatformen.</td><td>FO-47</td><td>Ervaren → expert</td></tr>
+<tr><td>Sturing van de onlineverkoop</td><td>Bezoekers, conversie, gemiddeld onlinemandje vergeleken met de winkel, tekorten, verkeersbronnen, rendement van de campagnes; maandelijks actieplan.</td><td>FO-48</td><td>Expert</td></tr>
+</table>
+<h3>Voorraad</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Inventaris en voorraadbeheer</td><td>Wekelijkse procedure, waardering, afwijkingen, rotatie, waarschuwingen in TF Buddy.</td><td>FO-25</td><td>Ervaren</td></tr>
+<tr><td>Ontvangst van goederen</td><td>Leveringen van het productieatelier van het netwerk, conformiteit, koudeketen, afwijkingen.</td><td>FO-26</td><td>Ervaren</td></tr>
+<tr><td>Beheer van breuk en onverkochte producten</td><td>Wegen, traceerbaarheid in TF Buddy, oorzakenanalyse, reductieplan, valorisatie van onverkochte producten.</td><td>FO-27</td><td>Ervaren</td></tr>
+</table>
+<h3>Planning</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Planning van de teams</td><td>Prognose van de drukte, bemanning van het team, naleving van het arbeidsrecht, planning in TF Buddy.</td><td>FO-24</td><td>Ervaren</td></tr>
+<tr><td>Opening van de winkel</td><td>Toestellen, HACCP-controle ’s ochtends, toonbank, netheid, briefing van vijf minuten.</td><td>FO-01</td><td>Basis</td></tr>
+<tr><td>Sluiting van de winkel</td><td>Inventaris, telling van de kassa, grondige schoonmaak, beveiliging.</td><td>FO-01</td><td>Basis</td></tr>
+</table>
+<h3>Personeelsbeleid</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Ochtendbriefing</td><td>Vijf minuten: producten van de dag, commerciële prioriteit, energie van het team, informatie van de Franchisegever.</td><td>FO-06</td><td>Ervaren</td></tr>
+<tr><td>Wekelijkse vergadering</td><td>Agenda, leiding, opvolging van de acties, terugblik op de week, planning van de volgende week.</td><td>FO-06</td><td>Ervaren</td></tr>
+<tr><td>Evaluatie van medewerkers</td><td>Evaluatie van de competenties in TF Buddy, halfjaarlijks gesprek, individueel ontwikkelingsplan.</td><td>FO-06</td><td>Expert</td></tr>
+<tr><td>Onthaal van een nieuwe medewerker</td><td>Contract, eerste vijf dagen, traject na 30, 60 en 90 dagen, evaluatie van de proefperiode.</td><td>FO-30</td><td>Ervaren</td></tr>
+<tr><td>Rekrutering en sourcing</td><td>Kandidaten zoeken, gesprekken, selectie op competenties, integratie, werkgeversmerk.</td><td>FO-29</td><td>Ervaren</td></tr>
+<tr><td>Conflictbeheer en arbeidsrecht</td><td>Methode om conflicten op te lossen, Belgisch arbeidsrecht (arbeidsduur, verlof, contracten).</td><td>FO-06</td><td>Expert</td></tr>
+</table>
+<h3>Sturing</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Commerciële sturing van de verkoop</td><td>Gemiddeld ticket, artikelen per ticket, aandeel van de formules in de omzet, verkoop van topproducten vergeleken met het netwerk.</td><td>FO-05</td><td>Ervaren</td></tr>
+<tr><td>Sturing van de productie</td><td>Productieplan, breuk, marge per product, indicatoren van het atelier.</td><td>FO-05</td><td>Ervaren</td></tr>
+<tr><td>Sturing van de traiteur</td><td>B2B-activiteit, traiteurmarge, prognoses, betalingstermijn van professionele klanten.</td><td>FO-05</td><td>Ervaren</td></tr>
+<tr><td>Sturing van de franchise</td><td>Rapportering aan de Franchisegever, vergoedingen, dashboard in TF Buddy, maandelijkse resultatenrekening, vergelijking met het netwerk.</td><td>FO-05</td><td>Expert</td></tr>
+<tr><td>Lezen van het dashboard</td><td>Omzet, ticket, marge, aandeel van de formules, wekelijkse en maandelijkse indicatoren: beslissen op basis van gegevens.</td><td>FO-05</td><td>Ervaren</td></tr>
+<tr><td>Geavanceerd financieel beheer</td><td>Analyse van afwijkingen, optimalisatie van de marge, prijsbeleid, thesaurie.</td><td>FO-41</td><td>Expert</td></tr>
+<tr><td>Groei naar meerdere winkels</td><td>Overgang van één naar twee en daarna drie winkels, delegatie, leidinggevende structuur.</td><td>FO-42</td><td>Expert</td></tr>
+</table>
+<h3>Meerdere winkels</h3>
+<table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
+<tr><td>Delegatie over meerdere vestigingen</td><td>Per winkel een manager laten groeien, bepalen wat gedelegeerd wordt, rapporteringsritueel, controle zonder micromanagement, vertrouwen.</td><td>FO-49</td><td>Expert</td></tr>
+<tr><td>Geconsolideerde rapportering van meerdere winkels</td><td>Wekelijks en maandelijks samengevoegde indicatoren en resultatenrekeningen, geconsolideerd dashboard, verschillen tussen vestigingen, verdeling van middelen.</td><td>FO-50</td><td>Expert</td></tr>
+<tr><td>Mobiliteit van teams tussen winkels</td><td>Vrijwillige rotaties van polyvalente medewerkers, contractueel kader (aanhangsel of mobiliteitsclausule), planning, stimulansen.</td><td>FO-49</td><td>Ervaren → expert</td></tr>
+</table>
+<h2>6. Opleidingsplannen per profiel</h2>
+<h3>Student of flexi-job</h3>
+<p><strong>Formaat:</strong> Zelfstandig traject: vijf videocapsules, een miniboekje, een checklist voor de start en een eindquiz.</p>
+<table><thead><tr><td><strong>Blok</strong></td><td><strong>Inhoud</strong></td><td><strong>Opleidingen</strong></td></tr></thead>
+<tr><td>1. De essentials</td><td>Onthaal van de klant (glimlach, contact)<br>De basis van de verkoop</td><td>FO-01</td></tr>
+<tr><td>2. Commerciële reflexen</td><td>Altijd iets extra voorstellen<br>De klant een vraag stellen</td><td>FO-19</td></tr>
+<tr><td>3. De sleutelproducten</td><td>De bestsellers kennen<br>De producten om in de kijker te zetten</td><td>FO-13</td></tr>
+<tr><td>4. De drukte</td><td>Snel en efficiënt zijn<br>Prioriteiten stellen zonder kwaliteitsverlies</td><td>FO-14</td></tr>
+<tr><td>5. Praktijksituaties</td><td>Eenvoudige rollenspellen<br>Concrete gevallen uit de praktijk</td><td>FO-01</td></tr>
+</table>
+<h3>Verkoper of verkoopster</h3>
+<p><strong>Formaat:</strong> Groepssessies per winkel van één of twee dagen; de franchisenemer neemt deel met zijn team en zorgt voor de opvolging in de winkel.</p>
+<table><thead><tr><td><strong>Blok</strong></td><td><strong>Inhoud</strong></td><td><strong>Opleidingen</strong></td></tr></thead>
+<tr><td>1. De basis van de verkoop</td><td>De vijf stappen van de verkoop<br>Houding, attitude, energie</td><td>FO-01</td></tr>
+<tr><td>2. Bijverkoop</td><td>Systematisch voorstellen<br>Eenvoudige en natuurlijke technieken<br>Het gemiddelde mandje verhogen</td><td>FO-19</td></tr>
+<tr><td>3. Productkennis</td><td>De producten kunnen voorstellen<br>Ze in de verf zetten (versheid, bereiding)</td><td>FO-13</td></tr>
+<tr><td>4. De klantbeleving</td><td>Het onthaal van de klant<br>Het beheer van wachtrijen en drukte<br>Een aangename beleving creëren</td><td>FO-04, FO-15</td></tr>
+<tr><td>5. Moeilijke situaties</td><td>Ontevreden klanten<br>Stress en druk</td><td>FO-18</td></tr>
+<tr><td>6. In de praktijk</td><td>Rollenspellen<br>Echte scenario’s (gehaaste of twijfelende klant)</td><td>FO-13, FO-19</td></tr>
+</table>
+<h3>Uitbater (de franchisenemer)</h3>
+<p><strong>Formaat:</strong> Eén of twee blokken op elke driemaandelijkse ontmoetingsdag van het netwerk, na een individuele diagnose; de zes blokken worden in ongeveer een jaar behandeld.</p>
+<table><thead><tr><td><strong>Blok</strong></td><td><strong>Inhoud</strong></td><td><strong>Opleidingen</strong></td></tr></thead>
+<tr><td>1. Sturing van de zaak</td><td>Lezen van de resultatenrekening<br>Dagelijkse opvolging<br>Kernindicatoren</td><td>FO-05</td></tr>
+<tr><td>2. Beheer van het verkooppunt</td><td>Organisatie van het team<br>Uurroosters en productiviteit<br>Operationele normen</td><td>FO-24, FO-25</td></tr>
+<tr><td>3. Commerciële strategie</td><td>Het aanbod structureren (assortiment, formules, marges)<br>Merchandising<br>In de kijker zetten</td><td>FO-04, FO-20</td></tr>
+<tr><td>4. Groei van de omzet</td><td>Gemiddeld mandje<br>Bijverkoop<br>B2B (bedrijven, scholen)</td><td>FO-15, FO-19</td></tr>
+<tr><td>5. Management en leiderschap</td><td>Motivatie van het team<br>Opleiding van de verkopers<br>Commerciële cultuur</td><td>FO-06, FO-29, FO-30</td></tr>
+<tr><td>6. Lokale marketing</td><td>Aantrekken<br>Klanten binden<br>Lokaal zichtbaar zijn</td><td>FO-43, FO-45</td></tr>
+</table>
+<h3>Uitbater van meerdere winkels</h3>
+<p><strong>Formaat:</strong> Voor de franchisenemer die twee of meer winkels uitbaat, na het plan Uitbater: vier blokken over twee dagen, daarna een individuele begeleiding per kwartaal.</p>
+<table><thead><tr><td><strong>Blok</strong></td><td><strong>Inhoud</strong></td><td><strong>Opleidingen</strong></td></tr></thead>
+<tr><td>1. Bestuur en delegatie</td><td>Een manager per winkel, opgeleid en zelfstandig<br>Wat gedelegeerd wordt, winkel per winkel<br>De rapportering van de manager aan de franchisenemer<br>Controleren zonder micromanagement</td><td>FO-49</td></tr>
+<tr><td>2. Teams over meerdere winkels</td><td>Polyvalente medewerkers<br>Contractueel kader van de mobiliteit<br>Geplande rotaties<br>Gedeelde afwezigheden en verlof</td><td>FO-49</td></tr>
+<tr><td>3. Geconsolideerde financiën</td><td>Maandelijks geconsolideerde resultatenrekening<br>Rendement per winkel<br>Ondermaats presterende winkel: actieplan<br>Verdeling van het marketingbudget</td><td>FO-50</td></tr>
+<tr><td>4. Praktijkgeval op de eigen winkels</td><td>Geconsolideerd dashboard<br>Drie acties op korte termijn<br>Twee werven op lange termijn</td><td>FO-49, FO-50</td></tr>
+</table>
+<section data-tfbuddy="formations" data-no="7"><h2>7. Validatie-evaluaties</h2>
+<p>De validatie-evaluaties worden in TF Buddy geregistreerd.</p>
 </section>
-<section data-tfbuddy="formations"></section>
+<div style="page-break-before:always;break-before:page"></div>
+<h2>8. Validatieformulieren van de blokken</h2>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 1 · HET NETWERK EN DE FRANCHISE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-31, FO-32, FO-35</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_1 }}, Franchisegever</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Identiteit en DNA van L’Atelier By</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Franchisemodel en contractueel kader</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Operationeel handboek: volledige lezing en praktijkgevallen</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_1 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 2 · VESTIGINGSPLAATS EN OPENINGSSTRATEGIE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-33, FO-38</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_2 }}, Ontwikkelingsconsultant</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Marktstudie en vestigingsplaats</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Openingsstrategie, van D-90 tot D</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_2 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 3 · BUSINESSPLAN EN FINANCIËLE STURING</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-34</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_3 }}, Financieel consultant</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Lezen van het dashboard</strong><br><span style="color:#5A5A5F">Omzet, ticket, marge, aandeel van de formules, wekelijkse en maandelijkse indicatoren: beslissen op basis van gegevens.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Sturing van de franchise</strong><br><span style="color:#5A5A5F">Rapportering aan de Franchisegever, vergoedingen, dashboard in TF Buddy, maandelijkse resultatenrekening, vergelijking met het netwerk.</span></td><td>Expert</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_3 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 4 · DIGITALE TOOLS</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-36</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_4 }}, Digitaal consultant</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Digitale tools: TF Buddy en IT-omgeving</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_4 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 5 · REKRUTERING EN ONTHAAL</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-29, FO-30</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_5 }}, HR-consultant</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Rekrutering en sourcing</strong><br><span style="color:#5A5A5F">Kandidaten zoeken, gesprekken, selectie op competenties, integratie, werkgeversmerk.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Onthaal van een nieuwe medewerker</strong><br><span style="color:#5A5A5F">Contract, eerste vijf dagen, traject na 30, 60 en 90 dagen, evaluatie van de proefperiode.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_5 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 6 · HYGIËNE, VEILIGHEID, ALLERGENEN</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-02, FO-16</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_6 }}, Kwaliteitsverantwoordelijke</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>HACCP en hygiëne</strong><br><span style="color:#5A5A5F">5M, temperaturen, 14 allergenen, handen wassen, HACCP-fiches; jaarlijks verplichte opleiding.</span></td><td>Basis → gevalideerd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>First in, first out en houdbaarheidsdata</strong><br><span style="color:#5A5A5F">Oudste producten vooraan, voortdurende controle van de houdbaarheidsdata, verlopen producten onmiddellijk verwijderen.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Veiligheid op het werk</strong><br><span style="color:#5A5A5F">Beschermingsmiddelen, houding en bewegingen, risicovolle toestellen (oven, snijmachine), procedures bij een incident.</span></td><td>Basis</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Naleving van de regelgeving</strong><br><span style="color:#5A5A5F">Verplichte aanplakking, allergenen (FIC), etikettering, rechten en plichten van de werkgever.</span></td><td>Gevalideerd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_6 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 7 · TECHNISCHE PRODUCTIE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-03, FO-07, FO-08, FO-09, FO-12, modules van § 2</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_7 }}, Vakopleider</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Brood en technische bakkerij</strong><br><span style="color:#5A5A5F">Kneden, hydratatie, gecontroleerde rijs, vormen, bakken van het signatuurassortiment.</span></td><td>Basiskennis → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Viennoiserie en bladerdeeg</strong><br><span style="color:#5A5A5F">Toeren, basisdeeg, boter inslaan, signatuurcroissants en -koeken.</span></td><td>Basiskennis → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Technische patisserie</strong><br><span style="color:#5A5A5F">Crèmes, ganaches, opbouw, glazuren, afwerking van het signatuurassortiment.</span></td><td>Basis → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Bakken en ovenbeheer</strong><br><span style="color:#5A5A5F">Bakgolven, ovenprogramma’s, temperatuur en duur, uit de oven halen, beoordeling van het gebakken product.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Koude traiteur</strong><br><span style="color:#5A5A5F">Broodjes, salades, koude gerechten volgens de recepten en normen van het merk.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Warme traiteur</strong><br><span style="color:#5A5A5F">Bereiden van warme gerechten, presentatie, serveertemperaturen, organisatie van de warme post.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Extractie van de espresso</strong><br><span style="color:#5A5A5F">Maling, aandrukken, extractietijd, watertemperatuur: een conforme espresso.</span></td><td>Basis → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Broodjeszaak en formules</strong><br><span style="color:#5A5A5F">Keuze van het brood, bereiding van het beleg, nette samenstelling, middagformules (broodje, drank, dessert), bewaring in de toonbank en rotatie.</span></td><td>Beginner → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Signatuursalades en -bowls</strong><br><span style="color:#5A5A5F">Signatuurrecepten, sauzen en kruiding, presentatie in de toonbank en op bestelling, afhaalverpakking geschikt voor levering.</span></td><td>Beginner → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_7 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 8 · VERKOOP, KASSA, ETALAGE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-01, FO-14, FO-20</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_8 }}, Businesscoach</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Klantonthaal binnen 3 seconden</strong><br><span style="color:#5A5A5F">Oogcontact, glimlach en goedendag binnen 3 seconden bij elke klant die binnenkomt.</span></td><td>Beginner → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Productadvies</strong><br><span style="color:#5A5A5F">De klant begeleiden, het assortiment uitleggen, het verhaal van het product vertellen, aanraden wat bij hem past.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Bijverkoop en kruisverkoop</strong><br><span style="color:#5A5A5F">Minstens één aanvullend voorstel per klant (drank en gebak, formule).</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Afrekenen en kassa</strong><br><span style="color:#5A5A5F">Kassaticket overhandigd, kassaverschil onder 0,5 %, betaalmiddelen, dagafsluiting.</span></td><td>Beginner → ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Klantenbinding en getrouwheidsapp</strong><br><span style="color:#5A5A5F">Inschrijving in de app, activering van het programma, identificatie via NFC of QR, ambassadeursmand.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Etalage en visuele merchandising</strong><br><span style="color:#5A5A5F">Opbouw ’s ochtends, aanvulling, etikettering volgens de huisstijl, productfoto’s, netheid.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Opening van de winkel</strong><br><span style="color:#5A5A5F">Toestellen, HACCP-controle ’s ochtends, toonbank, netheid, briefing van vijf minuten.</span></td><td>Basis</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Sluiting van de winkel</strong><br><span style="color:#5A5A5F">Inventaris, telling van de kassa, grondige schoonmaak, beveiliging.</span></td><td>Basis</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_8 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 9 · PRAKTIJKSTAGE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-37</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_9 }}, Opleidingswinkel van het netwerk</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Praktijkstage in een opleidingswinkel (4 tot 6 weken)</strong></td><td>Gevolgd</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_9 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOK 10 · OPSTART VAN DE WINKEL</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-24, FO-27</td></tr></table>
+<table><tr><td style="width:32%"><strong>Opleider</strong></td><td>{{ formateur_10 }}, Openingsbegeleider (artikel 4.5 van de Overeenkomst)</td></tr><tr><td><strong>Franchisenemer</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Data van de opleiding</strong></td><td>van ……………… tot ……………… · duur: ……… uur</td></tr><tr><td><strong>Plaats</strong></td><td>……………………………………</td></tr></table>
+<h3>Te bevestigen punten</h3>
+<table><thead><tr><td><strong>Competentie of opleiding</strong></td><td><strong>Verwacht niveau</strong></td><td><strong>Verworven</strong></td><td><strong>Te herhalen</strong></td><td><strong>Opmerking</strong></td></tr></thead>
+<tr><td><strong>Planning van de teams</strong><br><span style="color:#5A5A5F">Prognose van de drukte, bemanning van het team, naleving van het arbeidsrecht, planning in TF Buddy.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Beheer van breuk en onverkochte producten</strong><br><span style="color:#5A5A5F">Wegen, traceerbaarheid in TF Buddy, oorzakenanalyse, reductieplan, valorisatie van onverkochte producten.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Inventaris en voorraadbeheer</strong><br><span style="color:#5A5A5F">Wekelijkse procedure, waardering, afwijkingen, rotatie, waarschuwingen in TF Buddy.</span></td><td>Ervaren</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validatie van het blok</h3>
+<p>De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd en dat de punten die als “Verworven” zijn aangevinkt, beheerst worden. Een punt “Te herhalen” wordt opgenomen in de opvolging door de businesscoach. Foto’s van de opleiding worden in de app bij de validatie gevoegd.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>De opleider</strong><br>{{ formateur_10 }}<br>Datum : ………………<br>Handtekening :</td><td style="height:26mm;vertical-align:top"><strong>De Franchisenemer</strong><br>{{ nom }}<br>Datum : ………………<br>Handtekening :</td></tr></table>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,

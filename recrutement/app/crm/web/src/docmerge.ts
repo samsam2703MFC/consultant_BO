@@ -552,7 +552,7 @@ const T: Record<string, { fr: string; nl: string }> = {
   tfbAutres: { fr: 'Autres', nl: 'Overige' },
   domaine: { fr: 'Domaine', nl: 'Domein' }, competence: { fr: 'Compétence', nl: 'Competentie' }, description: { fr: 'Description', nl: 'Beschrijving' },
   verification: { fr: 'Vérification : ', nl: 'Controle: ' },
-  tfbEval: { fr: '4. Évaluations de validation', nl: '4. Validatie-evaluaties' },
+  tfbEval: { fr: 'Évaluations de validation', nl: 'Validatie-evaluaties' },
   tfbEvalIntro: { fr: 'Les compétences sont validées par les évaluations suivantes, enregistrées dans Franchise Buddy.', nl: 'De competenties worden gevalideerd door de volgende evaluaties, geregistreerd in Franchise Buddy.' },
   code: { fr: 'Code', nl: 'Code' }, evaluation: { fr: 'Évaluation', nl: 'Evaluatie' },
   budVide: { fr: '[Chiffre d’affaires à maturité et progression annuelle à saisir.]', nl: '[Omzet op kruissnelheid en jaarlijkse groei in te vullen.]' },
@@ -580,17 +580,18 @@ const tfbCompetences = (r: TfbRef, lang: LangDoc): string => {
   }
   return h
 }
-const tfbFormations = (r: TfbRef, lang: LangDoc): string => {
-  let h = `<h2>${tx('tfbEval', lang)}</h2>\n<p>${tx('tfbEvalIntro', lang)}</p>\n`
+const tfbFormations = (r: TfbRef, lang: LangDoc, no = '4'): string => {
+  let h = `<h2>${no ? `${no}. ` : ''}${tx('tfbEval', lang)}</h2>\n<p>${tx('tfbEvalIntro', lang)}</p>\n`
   h += `<table><thead><tr><td><strong>${tx('code', lang)}</strong></td><td><strong>${tx('evaluation', lang)}</strong></td><td><strong>${tx('domaine', lang)}</strong></td><td><strong>${tx('description', lang)}</strong></td></tr></thead>\n`
   for (const f of r.formations) h += `<tr><td>${escapeHtml(f.code)}</td><td>${escapeHtml(f.nom)}</td><td>${escapeHtml(f.sousCategorie)}</td><td>${escapeHtml(f.description)}</td></tr>\n`
   return h + '</table>\n'
 }
 export function expandTfbuddy(body: string, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-tfbuddy')) return body
-  return body.replace(/<section data-tfbuddy="(\w+)">([\s\S]*?)<\/section>/g, (_m, quoi: string, repli: string) => {
+  // data-no : le numéro du titre (« 7. Évaluations… » dans le guide v32) ; absent = 4 (versions d'avant).
+  return body.replace(/<section data-tfbuddy="(\w+)"(?: data-no="(\d*)")?>([\s\S]*?)<\/section>/g, (_m, quoi: string, no: string | undefined, repli: string) => {
     if (quoi === 'competences') return tfbRef ? tfbCompetences(tfbRef, lang) : repli
-    if (quoi === 'formations') return tfbRef?.formations.length ? tfbFormations(tfbRef, lang) : repli
+    if (quoi === 'formations') return tfbRef?.formations.length ? tfbFormations(tfbRef, lang, no ?? '4') : repli
     return repli
   })
 }

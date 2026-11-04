@@ -1,0 +1,337 @@
+/**
+ * Application de formation L'Atelier By (client, 4 nov. 2026) — UNE adresse, deux rôles choisis
+ * par le jeton du lien (ou du QR code) :
+ *  - `#f=<jeton>` : le FORMATEUR. Un lien par formateur, pour tous ses blocs et tous ses candidats.
+ *    En fin de bloc il confirme chaque compétence (Acquise / À revoir), ajoute au moins une photo,
+ *    signe, et fait signer le candidat sur le même téléphone. Un bloc validé est verrouillé.
+ *  - `#c=<jeton>` : le CANDIDAT. Son avancement bloc par bloc et son rapport PDF.
+ * Le jeton est gardé sur l'appareil : l'application installée (écran d'accueil) se rouvre seule.
+ * Textes fixes FR / NL ci-dessous (relus, jamais d'IA). Règles serveur : api/lib/formation.php.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+type Lang = 'fr' | 'nl'
+type Item = { id: string; fr: string; nl: string; dfr: string; dnl: string; nfr: string; nnl: string; fo: string }
+type Resultat = { etat: 'acquis' | 'revoir'; com?: string }
+type Validation = {
+  items: Record<string, Resultat>; du: string; au: string; heures: string; lieu: string; commentaire: string
+  valideLe: string; formateur: string; sigFormateur?: string; sigCandidat?: string
+}
+type Bloc = { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; items: Item[]; formateur: string; photos: number[]; validation: Validation | null }
+type VueC = { role: 'c'; nom: string; lang: string; zone: string; blocs: Bloc[] }
+type VueF = { role: 'f'; nom: string; candidats: { nom: string; lang: string; zone: string; blocs: Bloc[] }[] }
+
+const API = '../api'
+const T = {
+  fr: {
+    titreC: 'Ma formation', titreF: 'Mes formations', blocs: 'blocs validés', comp: 'compétences acquises sur', aVenir: 'à venir',
+    designer: 'Formateur à désigner', rapport: 'Mon rapport de formation (PDF)', aucun: 'Aucun candidat ne vous est confié pour le moment.',
+    lienKo: 'Ce lien n’est plus valable. Demandez un nouveau lien à L’Atelier By.', reseau: 'Connexion impossible. Vérifiez le réseau puis réessayez.',
+    reessayer: 'Réessayer', candidat: 'Candidat', formateur: 'Formateur', formation: 'Formation', du: 'Du', au: 'Au', heures: 'Heures', lieu: 'Lieu',
+    aConfirmer: 'Compétences à confirmer', acquise: 'Acquise', revoir: 'À revoir', commentaire: 'Commentaire', remarque: 'Remarque générale',
+    photos: 'Photos de la formation (au moins 1)', ajouter: 'Ajouter une photo', signatures: 'Signatures', sigF: 'Le formateur', sigC: 'Le candidat',
+    signer: 'Signer ici', effacer: 'Effacer', valider: 'Valider le bloc', envoi: 'Envoi…', retour: 'Retour',
+    manque: (n: number) => `Encore ${n} point${n > 1 ? 's' : ''} à confirmer`, manquePhoto: 'Ajoutez au moins une photo', manqueSig: 'Les deux signatures sont nécessaires',
+    valideLe: 'Validé le', verrou: 'Bloc validé et signé. Pour le corriger, demandez à L’Atelier By de le rouvrir.',
+    aValider: 'à valider', fait: 'validé', ko: 'Impossible d’enregistrer', retirer: 'Retirer', photoKo: 'Photo refusée (format ou taille).',
+    confirmer: 'Valider ce bloc ? Il ne pourra plus être modifié ici.', voirPhoto: 'Photo',
+  },
+  nl: {
+    titreC: 'Mijn opleiding', titreF: 'Mijn opleidingen', blocs: 'blokken gevalideerd', comp: 'competenties verworven op', aVenir: 'gepland',
+    designer: 'Opleider aan te duiden', rapport: 'Mijn opleidingsrapport (PDF)', aucun: 'Er is u momenteel geen kandidaat toevertrouwd.',
+    lienKo: 'Deze link is niet meer geldig. Vraag een nieuwe link aan L’Atelier By.', reseau: 'Geen verbinding. Controleer het netwerk en probeer opnieuw.',
+    reessayer: 'Opnieuw', candidat: 'Kandidaat', formateur: 'Opleider', formation: 'Opleiding', du: 'Van', au: 'Tot', heures: 'Uren', lieu: 'Plaats',
+    aConfirmer: 'Te bevestigen competenties', acquise: 'Verworven', revoir: 'Te herhalen', commentaire: 'Opmerking', remarque: 'Algemene opmerking',
+    photos: 'Foto’s van de opleiding (minstens 1)', ajouter: 'Foto toevoegen', signatures: 'Handtekeningen', sigF: 'De opleider', sigC: 'De kandidaat',
+    signer: 'Hier tekenen', effacer: 'Wissen', valider: 'Blok valideren', envoi: 'Verzenden…', retour: 'Terug',
+    manque: (n: number) => `Nog ${n} punt${n > 1 ? 'en' : ''} te bevestigen`, manquePhoto: 'Voeg minstens één foto toe', manqueSig: 'Beide handtekeningen zijn nodig',
+    valideLe: 'Gevalideerd op', verrou: 'Blok gevalideerd en ondertekend. Vraag L’Atelier By om het te heropenen om het te corrigeren.',
+    aValider: 'te valideren', fait: 'gevalideerd', ko: 'Opslaan mislukt', retirer: 'Verwijderen', photoKo: 'Foto geweigerd (formaat of grootte).',
+    confirmer: 'Dit blok valideren? Het kan hier daarna niet meer gewijzigd worden.', voirPhoto: 'Foto',
+  },
+}
+
+const lire = (k: string) => { try { return localStorage.getItem(k) || '' } catch { return '' } }
+const ecrire = (k: string, v: string) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k) } catch { /* stockage fermé */ } }
+const dateFr = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+const dateCourte = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : '' }
+const auj = () => new Date().toISOString().slice(0, 10)
+
+/** Le jeton : celui de l'adresse (#f= / #c=), sinon celui gardé sur l'appareil. */
+function jeton(): { role: 'f' | 'c'; t: string } | null {
+  const m = /^#?(f|c)=([0-9a-f]{32})/.exec(location.hash)
+  if (m) { ecrire('atelierby.formation.jeton', `${m[1]}=${m[2]}`); return { role: m[1] as 'f' | 'c', t: m[2] } }
+  const g = /^(f|c)=([0-9a-f]{32})$/.exec(lire('atelierby.formation.jeton'))
+  return g ? { role: g[1] as 'f' | 'c', t: g[2] } : null
+}
+
+async function appel<R>(chemin: string, opts: { method?: string; body?: unknown } = {}): Promise<{ ok: boolean; status: number; data: R | null }> {
+  try {
+    const r = await fetch(API + chemin, { method: opts.method ?? 'GET', headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined, cache: 'no-store' })
+    let data: R | null = null
+    try { data = await r.json() } catch { /* corps vide */ }
+    return { ok: r.ok, status: r.status, data }
+  } catch { return { ok: false, status: 0, data: null } }
+}
+
+/** Réduit une photo de téléphone (3 à 8 Mo) à 1280 px, JPEG : l'envoi reste léger. */
+async function reduire(f: File): Promise<string> {
+  const url = URL.createObjectURL(f)
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url })
+    const r = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight))
+    const c = document.createElement('canvas')
+    c.width = Math.round(img.naturalWidth * r); c.height = Math.round(img.naturalHeight * r)
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    return c.toDataURL('image/jpeg', 0.82)
+  } finally { URL.revokeObjectURL(url) }
+}
+
+/** Zone de signature au doigt (PNG transparent). */
+function Signature({ titre, nom, valeur, onChange, t }: { titre: string; nom: string; valeur: string; onChange: (v: string) => void; t: typeof T.fr }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const dessine = useRef(false)
+  const traits = useRef(0)
+  useEffect(() => {
+    const c = ref.current!
+    const r = window.devicePixelRatio || 1
+    c.width = c.clientWidth * r; c.height = c.clientHeight * r
+    const x = c.getContext('2d')!
+    x.scale(r, r); x.lineWidth = 2.2; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#232220'
+  }, [])
+  const pos = (e: React.PointerEvent) => { const b = ref.current!.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
+  const down = (e: React.PointerEvent) => { e.preventDefault(); ref.current!.setPointerCapture(e.pointerId); dessine.current = true; const [a, b] = pos(e); const x = ref.current!.getContext('2d')!; x.beginPath(); x.moveTo(a, b) }
+  const move = (e: React.PointerEvent) => { if (!dessine.current) return; const [a, b] = pos(e); const x = ref.current!.getContext('2d')!; x.lineTo(a, b); x.stroke(); traits.current++ }
+  const up = () => { if (!dessine.current) return; dessine.current = false; if (traits.current > 4) onChange(ref.current!.toDataURL('image/png')) }
+  const effacer = () => { const c = ref.current!; c.getContext('2d')!.clearRect(0, 0, c.width, c.height); traits.current = 0; onChange('') }
+  return (
+    <div className="fo-sig">
+      <div className="fo-sig-t"><span>{titre} · <b>{nom}</b></span>{valeur && <button type="button" onClick={effacer}>{t.effacer}</button>}</div>
+      <canvas ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
+      {!valeur && <span className="fo-sig-vide">{t.signer}</span>}
+    </div>
+  )
+}
+
+const titreBloc = (b: Bloc, l: Lang) => `${b.n}. ${l === 'nl' ? b.nl : b.fr}`
+
+/** Formateur : valider un bloc pour un candidat. */
+function ValiderBloc({ cand, bloc, tok, lang, retour, recharger }: { cand: VueF['candidats'][number]; bloc: Bloc; tok: string; lang: Lang; retour: () => void; recharger: () => void }) {
+  const t = T[lang]
+  const v = bloc.validation
+  const [du, setDu] = useState(v?.du || auj())
+  const [au, setAu] = useState(v?.au || auj())
+  const [heures, setHeures] = useState(v?.heures || '')
+  const [lieu, setLieu] = useState(v?.lieu || '')
+  const [res, setRes] = useState<Record<string, Resultat>>(v?.items || {})
+  const [rem, setRem] = useState(v?.commentaire || '')
+  const [photos, setPhotos] = useState<number[]>(bloc.photos)
+  const [sigF, setSigF] = useState('')
+  const [sigC, setSigC] = useState('')
+  const [envoi, setEnvoi] = useState(false)
+  const [err, setErr] = useState('')
+  const fichier = useRef<HTMLInputElement>(null)
+  const ident = { t: tok, prospect: cand.nom, bloc: bloc.n }
+  const manque = bloc.items.filter((i) => !res[i.id]).length
+
+  const ajouter = async (fs: FileList | null) => {
+    setErr('')
+    for (const f of Array.from(fs ?? [])) {
+      let data = ''
+      try { data = await reduire(f) } catch { setErr(t.photoKo); continue }
+      const r = await appel<{ id: number }>('/formation-app/photo', { method: 'POST', body: { ...ident, data } })
+      if (r.ok && r.data?.id) setPhotos((p) => [...p, r.data!.id]); else setErr(t.photoKo)
+    }
+    if (fichier.current) fichier.current.value = ''
+  }
+  const retirer = async (id: number) => {
+    const r = await appel('/formation-app/photo', { method: 'DELETE', body: { ...ident, id } })
+    if (r.ok) setPhotos((p) => p.filter((x) => x !== id))
+  }
+  const valider = async () => {
+    if (!window.confirm(t.confirmer)) return
+    setEnvoi(true); setErr('')
+    const r = await appel('/formation-app/valider', { method: 'POST', body: { ...ident, du, au, heures, lieu, commentaire: rem, items: res, sigFormateur: sigF, sigCandidat: sigC } })
+    setEnvoi(false)
+    if (r.ok) { recharger(); retour() } else setErr(`${t.ko} (${(r.data as { error?: string } | null)?.error ?? r.status})`)
+  }
+  const raison = manque ? t.manque(manque) : !photos.length ? t.manquePhoto : !sigF || !sigC ? t.manqueSig : ''
+
+  return (
+    <div className="fo">
+      <div className="fo-tete">
+        <button className="fo-retour" onClick={retour} aria-label={t.retour}>‹</button>
+        <div className="fo-tete-t">
+          <h1>{lang === 'nl' ? 'Blok' : 'Bloc'} {bloc.n} · {lang === 'nl' ? bloc.nl : bloc.fr}</h1>
+          <p>{t.candidat} : {cand.nom}{cand.zone ? ` · ${cand.zone}` : ''} · {t.formateur} : {bloc.formateur}</p>
+        </div>
+      </div>
+      {v ? (
+        <div className="fo-corps">
+          <div className="fo-ok">✓ {t.valideLe} {dateFr(v.valideLe)} · {v.formateur}</div>
+          <p className="fo-note">{t.verrou}</p>
+          <div className="fo-k">{t.aConfirmer}</div>
+          {bloc.items.map((i) => (
+            <div className="fo-it" key={i.id}>
+              <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b><span>{lang === 'nl' ? i.nnl : i.nfr}</span></div>
+              <span className={`fo-res ${v.items[i.id]?.etat === 'acquis' ? 'ok' : 'rv'}`}>{v.items[i.id]?.etat === 'acquis' ? t.acquise : t.revoir}</span>
+            </div>
+          ))}
+          {photos.length > 0 && <>
+            <div className="fo-k">{t.photos}</div>
+            <div className="fo-ph">{photos.map((id) => <img key={id} src={`${API}/formation-app/photo?t=${tok}&id=${id}`} alt={t.voirPhoto} />)}</div>
+          </>}
+          <div className="fo-k">{t.signatures}</div>
+          <div className="fo-sigs-v">
+            {v.sigFormateur && <figure><img src={v.sigFormateur} alt="" /><figcaption>{t.sigF} · {v.formateur}</figcaption></figure>}
+            {v.sigCandidat && <figure><img src={v.sigCandidat} alt="" /><figcaption>{t.sigC} · {cand.nom}</figcaption></figure>}
+          </div>
+        </div>
+      ) : (
+        <div className="fo-corps">
+          <div className="fo-k">{t.formation}</div>
+          <div className="fo-champs">
+            <label><span>{t.du}</span><input type="date" value={du} onChange={(e) => setDu(e.target.value)} /></label>
+            <label><span>{t.au}</span><input type="date" value={au} onChange={(e) => setAu(e.target.value)} /></label>
+          </div>
+          <div className="fo-champs">
+            <label className="court"><span>{t.heures}</span><input inputMode="decimal" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
+            <label><span>{t.lieu}</span><input value={lieu} onChange={(e) => setLieu(e.target.value)} /></label>
+          </div>
+          <div className="fo-k">{t.aConfirmer}</div>
+          {bloc.items.map((i) => {
+            const r = res[i.id]
+            const poser = (etat: Resultat['etat']) => setRes((x) => ({ ...x, [i.id]: { etat, com: x[i.id]?.com ?? '' } }))
+            return (
+              <div className="fo-it" key={i.id}>
+                <div className="fo-it-l">
+                  <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b><span>{lang === 'nl' ? i.nnl : i.nfr}</span></div>
+                  <div className="fo-choix">
+                    <button type="button" className={r?.etat === 'acquis' ? 'on ok' : ''} onClick={() => poser('acquis')}>{r?.etat === 'acquis' ? '✓ ' : ''}{t.acquise}</button>
+                    <button type="button" className={r?.etat === 'revoir' ? 'on rv' : ''} onClick={() => poser('revoir')}>{t.revoir}</button>
+                  </div>
+                </div>
+                {r?.etat === 'revoir' && <input className="fo-com" placeholder={t.commentaire} value={r.com ?? ''} onChange={(e) => setRes((x) => ({ ...x, [i.id]: { ...x[i.id], com: e.target.value } }))} />}
+              </div>
+            )
+          })}
+          <label className="fo-champ"><span>{t.remarque}</span><textarea rows={2} value={rem} onChange={(e) => setRem(e.target.value)} /></label>
+          <div className="fo-k">{t.photos}</div>
+          <div className="fo-ph">
+            {photos.map((id) => (
+              <div key={id} className="fo-ph-c">
+                <img src={`${API}/formation-app/photo?t=${tok}&id=${id}`} alt={t.voirPhoto} />
+                <button type="button" onClick={() => retirer(id)} aria-label={t.retirer}>×</button>
+              </div>
+            ))}
+            <button type="button" className="fo-ph-add" onClick={() => fichier.current?.click()} aria-label={t.ajouter}>
+              <svg viewBox="0 0 24 24" className="ico"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+              <span>{t.ajouter}</span>
+            </button>
+            <input ref={fichier} type="file" accept="image/*" multiple hidden onChange={(e) => ajouter(e.target.files)} />
+          </div>
+          <div className="fo-k">{t.signatures}</div>
+          <Signature titre={t.sigF} nom={bloc.formateur} valeur={sigF} onChange={setSigF} t={t} />
+          <Signature titre={t.sigC} nom={cand.nom} valeur={sigC} onChange={setSigC} t={t} />
+          {err && <div className="fo-err">{err}</div>}
+          <div className="fo-bas">
+            {raison && <div className="fo-raison">{raison}</div>}
+            <button className="btn-big" disabled={!!raison || envoi} onClick={valider}>{envoi ? t.envoi : t.valider}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function AppFormation() {
+  const j = useMemo(jeton, [])
+  const [lang, setLang] = useState<Lang>((lire('atelierby.formation.lang') as Lang) || (navigator.language?.startsWith('nl') ? 'nl' : 'fr'))
+  const [vue, setVue] = useState<VueC | VueF | null>(null)
+  const [etat, setEtat] = useState<'lecture' | 'ok' | 'lien' | 'reseau'>('lecture')
+  const [ouvert, setOuvert] = useState<{ cand: string; bloc: number } | null>(null)
+  const t = T[lang]
+
+  const charger = useCallback(async () => {
+    if (!j) { setEtat('lien'); return }
+    const r = await appel<VueC | VueF>(`/formation-app/vue?t=${j.t}`)
+    if (r.ok && r.data) {
+      setVue(r.data); setEtat('ok')
+      if (r.data.role === 'c' && !lire('atelierby.formation.lang')) setLang(r.data.lang === 'nl' ? 'nl' : 'fr')
+    } else setEtat(r.status === 403 ? 'lien' : 'reseau')
+  }, [j])
+  useEffect(() => { charger() }, [charger])
+  useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => { /* installation facultative */ }) }, [])
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
+  const choisirLang = (l: Lang) => { setLang(l); ecrire('atelierby.formation.lang', l) }
+
+  const langs = (
+    <div className="langs">{(['fr', 'nl'] as Lang[]).map((l) => <button key={l} className={l === lang ? 'on' : ''} onClick={() => choisirLang(l)}>{l.toUpperCase()}</button>)}</div>
+  )
+
+  if (etat !== 'ok' || !vue) {
+    return (
+      <div className="pin">
+        <img className="pin-logo" src="../img/logo.png" alt="L'Atelier By" />
+        {etat === 'lecture' ? <p>…</p> : <>
+          <p className="fo-msg">{etat === 'lien' ? t.lienKo : t.reseau}</p>
+          {etat === 'reseau' && <button className="btn-big" onClick={() => { setEtat('lecture'); charger() }}>{t.reessayer}</button>}
+        </>}
+        {langs}
+      </div>
+    )
+  }
+
+  if (vue.role === 'f' && ouvert) {
+    const cand = vue.candidats.find((c) => c.nom === ouvert.cand)
+    const bloc = cand?.blocs.find((b) => b.n === ouvert.bloc)
+    if (cand && bloc) return <ValiderBloc cand={cand} bloc={bloc} tok={j!.t} lang={lang} retour={() => setOuvert(null)} recharger={charger} />
+  }
+
+  if (vue.role === 'c') {
+    const valides = vue.blocs.filter((b) => b.validation).length
+    const total = vue.blocs.reduce((s, b) => s + b.items.length, 0)
+    const acquis = vue.blocs.reduce((s, b) => s + (b.validation ? b.items.filter((i) => b.validation!.items[i.id]?.etat === 'acquis').length : 0), 0)
+    return (
+      <div className="ouv">
+        <div className="fo-top"><div><h1>{t.titreC}</h1><p>{vue.nom}{vue.zone ? ` · ${vue.zone}` : ''}</p></div>{langs}</div>
+        <div className="fo-av">
+          <div className="fo-av-n">{valides}<span>/{vue.blocs.length}</span></div>
+          <div className="fo-av-r"><span className="bar"><i style={{ width: `${(valides / Math.max(1, vue.blocs.length)) * 100}%` }} /></span><span>{t.blocs} · {acquis} {t.comp} {total}</span></div>
+        </div>
+        <ul className="fo-liste">
+          {vue.blocs.map((b) => (
+            <li key={b.n}>
+              <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span className={b.formateur ? '' : 'rouge'}>{b.formateur || t.designer}</span></div>
+              <span className={`fo-badge ${b.validation ? 'ok' : ''}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aVenir}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="fo-rapport"><a className="btn-big" href={`${API}/formation-app/rapport?t=${j!.t}`} target="_blank" rel="noreferrer">{t.rapport}</a></div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="ouv">
+      <div className="fo-top"><div><h1>{t.titreF}</h1><p>{t.formateur} · {vue.nom}</p></div>{langs}</div>
+      {!vue.candidats.length && <p className="vide">{t.aucun}</p>}
+      {vue.candidats.map((c) => (
+        <section key={c.nom} className="fo-cand">
+          <h2>{c.nom}<span>{c.zone}</span></h2>
+          <ul className="fo-liste">
+            {c.blocs.map((b) => (
+              <li key={b.n}>
+                <button className="fo-l-btn" onClick={() => setOuvert({ cand: c.nom, bloc: b.n })}>
+                  <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span>{b.fo}</span></div>
+                  <span className={`fo-badge ${b.validation ? 'ok' : 'todo'}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aValider}</span>
+                  <span className="fo-chev">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}

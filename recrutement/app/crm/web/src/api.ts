@@ -3096,3 +3096,16 @@ export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<Rese
     return r.ok && d?.annexe ? d.annexe : null
   } catch { return null }
 }
+
+/* ============ Application mobile : formation des candidats franchisés (lib/formation.php) ============ */
+export type FmtBlocCand = { n: number; formateur: string; source: '' | 'candidat' | 'reseau'; email: string; lien: string; valideLe: string; acquis: number; total: number; photos: number }
+export type FmtCandidat = { nom: string; email: string; lang: string; zone: string; etape: number; etapeNom: string; lien: string; valides: number; blocs: FmtBlocCand[] }
+export type FmtSuivi = { blocs: { n: number; titre: string; role: string; fo: string; points: number }[]; candidats: FmtCandidat[]; formateurs: { nom: string; email: string; lien: string }[]; adresse: string }
+export const lireFormation = () => agJson<FmtSuivi>('/formation/suivi')
+export const suivreFormation = (prospect: string) => agJson<{ ok: boolean }>('/formation/suivi', 'POST', { prospect })
+export const poserFormateur = (prospect: string, bloc: number, nom: string, email?: string) =>
+  agJson<{ ok: boolean }>('/formation/formateur', 'PUT', email === undefined ? { prospect, bloc, nom } : { prospect, bloc, nom, email })
+export const envoyerLienFormation = (p: { role: 'c'; prospect: string } | { role: 'f'; nom: string }) => agJson<{ ok: boolean; error?: string }>('/formation/envoyer', 'POST', p)
+export const nouveauLienFormation = (p: { role: 'c'; prospect: string } | { role: 'f'; nom: string }) => agJson<{ ok: boolean }>('/formation/nouveau-lien', 'POST', p)
+export const rouvrirBlocFormation = (prospect: string, bloc: number) => agJson<{ ok: boolean }>('/formation/rouvrir', 'POST', { prospect, bloc })
+export const urlRapportFormation = (prospect: string, dl = false) => `${BASE}/formation/rapport?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`
