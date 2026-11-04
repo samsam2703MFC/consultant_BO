@@ -1031,6 +1031,11 @@ export type TemplateVar = { key: string; label: string; source: VarSource | stri
 export type TemplateFile = { id: number; name: string; fileUrl: string; mime: string | null; createdAt?: string; /** '' = toutes les langues, sinon fr / nl / en */ lang?: string }
 /** Lien modèle↔étape : le document apparaît dans le panneau de cette étape. */
 export type TplStageLink = { stageLabel: string; required: boolean; trigger: 'manuel' | 'entree_etape' }
+/** Rang d'une annexe dans le dossier : son numéro, sauf l'accusé de réception (annexe 13) qui reste la
+ *  DERNIÈRE feuille du DIP, après les annexes 17 à 20 (v29). */
+export const rangAnnexe = (t?: { code?: string | null; annexeNo?: number | null }) =>
+  t?.code === 'dip-annexe-13' ? 1000 : (t?.annexeNo ?? 99)
+
 export type DocTemplate = {
   id: number; typeId: number | null; name: string; body: string
   code?: string; description?: string; format?: 'pdf' | 'html'; active?: boolean

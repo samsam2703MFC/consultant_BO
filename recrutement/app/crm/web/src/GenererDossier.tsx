@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -137,7 +137,7 @@ export const aussiSeul = (t: DocTemplate, tous: DocTemplate[]): boolean => {
 /** Annexes d'un modèle, actives, dans l'ordre de leur numéro. */
 export const annexesDe = (t: DocTemplate, tous: DocTemplate[]) =>
   tous.filter((x) => x.annexeDe === t.id && x.active !== false)
-    .sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99) || a.name.localeCompare(b.name))
+    .sort((a, b) => rangAnnexe(a) - rangAnnexe(b) || a.name.localeCompare(b.name))
 
 /** Deux personnes présentent la candidature : le pied « Paraphe des parties » de chaque
  *  document leur donne une case chacune (« Le Candidat » · « Le second Candidat »). */

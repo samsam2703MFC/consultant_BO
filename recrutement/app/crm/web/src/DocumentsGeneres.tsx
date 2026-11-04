@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getDocument, listDocuments, telechargerPdf, type DocItem, type DocTemplate } from './api'
+import { getDocument, listDocuments, rangAnnexe, telechargerPdf, type DocItem, type DocTemplate } from './api'
 import { FitPreview, printAsPdf } from './Documents'
 
 /* Les documents GÉNÉRÉS pour un candidat, à lire et imprimer là où on les fabrique
@@ -42,7 +42,7 @@ export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGe
     if (d && !d.annexes.some((x) => x.templateId === a.templateId)) { d.annexes.push(a); const n = tpl.get(a.templateId!)?.annexeNo; if (n != null) d.nos[a.id] = n }
     else seules.push(a)
   }
-  for (const d of dossiers.values()) d.annexes.sort((a, b) => (tpl.get(a.templateId!)?.annexeNo ?? 99) - (tpl.get(b.templateId!)?.annexeNo ?? 99))
+  for (const d of dossiers.values()) d.annexes.sort((a, b) => rangAnnexe(tpl.get(a.templateId!)) - rangAnnexe(tpl.get(b.templateId!)))
   // Une annexe générée seule (le contrat de franchise = l'annexe 7) est un document à part.
   const out = [...dossiers.values(), ...seules.map((d) => ({ principal: d, annexes: [], tpl: d.templateId != null ? tpl.get(d.templateId) ?? null : null, nos: {} }))]
   return out.sort((a, b) => temps(b.principal.createdAt) - temps(a.principal.createdAt) || b.principal.id - a.principal.id)

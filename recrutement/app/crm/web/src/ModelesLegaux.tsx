@@ -22,7 +22,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ecrireChaine, lireChaine, lireDocValeurs, listDocuments,
+  ecrireChaine, lireChaine, lireDocValeurs, listDocuments, rangAnnexe,
   lireDocTermes, type ChaineContrats, type DocItem, type DocTemplate, type DocTermes, type LegalDoc, type MaillonChaine,
 } from './api'
 import { GROUPES } from './ConditionsContrat'
@@ -121,7 +121,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
   const parCode = (code: string) => templates.find((t) => t.code === code)
   const dip = parCode('dip') ?? null
   const contrat = parCode('dip-annexe-7') ?? null
-  const annexes = useMemo(() => (dip ? templates.filter((t) => t.annexeDe === dip.id).sort((a, b) => (a.annexeNo ?? 0) - (b.annexeNo ?? 0)) : []), [templates, dip])
+  const annexes = useMemo(() => (dip ? templates.filter((t) => t.annexeDe === dip.id).sort((a, b) => rangAnnexe(a) - rangAnnexe(b)) : []), [templates, dip])
   const reseau = termes?.reseau ?? {}
 
   /* ---- la chaîne : enregistrée, et le brouillon en cours (null = rien de modifié) ---- */

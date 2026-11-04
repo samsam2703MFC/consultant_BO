@@ -19,7 +19,7 @@ declare(strict_types=1);
 return [
     'dip' => [
         'nom' => 'DIP — Precontractueel informatiedocument',
-        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”'],
+        'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marque' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_assistance' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_marketing' => '2,5 % (tweeënhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
@@ -607,6 +607,7 @@ return [
 <li>een praktische opleiding van {{ formation_pratique }} in een door de Franchisegever aangewezen Verkooppunt L’ATELIER BY.</li>
 </ul>
 <p>Het opleidingsprogramma en de te verwerven competenties zijn opgenomen in <strong>Bijlage 9</strong>.</p>
+<p>De voortgezette opleiding, inbegrepen in de vergoedingen, wordt beschreven in <strong>Bijlage 17</strong>.</p>
 <h4>7 - Bankgarantie</h4>
 <p>De Franchisenemer moet een bankgarantie op eerste verzoek ten bedrage van {{ garantie_bancaire }}, verstrekt door een eersterangsbank, stellen tot waarborg van alle bedragen die de Franchisenemer krachtens de Overeenkomst aan de Franchisegever verschuldigd is.</p>
 <h4>8 - Andere uitgaven</h4>
@@ -623,6 +624,7 @@ return [
 <p>Aldus worden de geraamde resultatenrekeningen en balansen uitsluitend door de Kandidaat opgesteld, in samenwerking met zijn accountant, die als enige het opzoeken en selecteren verricht van de sectorgegevens die geschikt zijn om de prognoses van de Franchisenemer op te stellen, rekening houdend met de middelen en verbintenissen van de toekomstige Franchisenemer en met de analyse die hij van zijn verzorgingsgebied kan maken, zonder dat de Franchisegever op enigerlei wijze tussenkomt in die opstelling en in de bepaling van de geraamde omzet van de toekomstige Franchisenemer, noch in de beoordeling van de redelijkheid ervan.</p>
 <p>Om hem bij dit werk te helpen, bezorgt de Franchisegever in <strong>Bijlage 11</strong> een budgetmodel over vijf jaar dat op de omzet de gemiddelde ratio's van het referentiekader van het Netwerk toepast, uitgedrukt in percentage van de omzet. De bedragen die erin voorkomen zijn rekenhypothesen en geen prognoses: zij ontslaan de Kandidaat en zijn accountant niet van het opstellen van hun eigen prognoses.</p>
 <p>De Kandidaat kan overheidssteun aanvragen voor de oprichting of de financiering van zijn onderneming. Een indicatieve lijst van de steunmaatregelen en van de te raadplegen instanties is opgenomen in <strong>Bijlage 12</strong>; de voorwaarden en bedragen ervan moeten bij elke instantie worden nagegaan op het ogenblik van de aanvraag.</p>
+<p>De grenzen van het door de Franchisegever voorgestelde businessplan en zijn aanbevelingen over de financiering van het project (leasing, bedrijfskapitaal, kredietlijn) zijn opgenomen in <strong>Bijlage 17</strong>.</p>
 <p>In elk geval erkent de Kandidaat dat hij zijn eigen geraamde situaties en exploitatierekeningen heeft opgesteld of zal opstellen, onder zijn uitsluitende verantwoordelijkheid, op basis van zijn persoonlijke kennis van de gegevens.</p>
 <p>In geen geval kan de Franchisegever aansprakelijk worden gesteld voor de verschillen tussen de werkelijke resultatenrekeningen en de geraamde resultatenrekeningen, die de Franchisenemer geacht wordt zorgvuldig te hebben opgesteld, bijgestaan door zijn adviseurs.</p>
 <p><strong>De aandacht van de Kandidaat wordt gevestigd op het feit dat de exploitatielasten variëren naargelang van de specifieke kenmerken van elk verzorgingsgebied, met name wat betreft de vastgoedkosten, de passantenstromen en de kenmerken van de bevolking, zonder dat deze lijst beperkend is, maar ook naargelang van het pand dat hij zal hebben gevonden om er het Verkooppunt uit te baten (werken om het pand in orde te brengen, aansluitingskosten voor nutsvoorzieningen, enz.).</strong></p>
@@ -676,6 +678,7 @@ return [
 <table><thead><tr><td><strong>BESTEMMING</strong></td><td><strong>BEDRAG IN EURO EXCL. BTW</strong></td></tr></thead><tr><td>Instapvergoeding</td><td>• {{ droit_entree }};<br>• waarvan een voorschot van {{ acompte_droit_entree }} betaald bij de ondertekening van de Overeenkomst, het saldo bij de inwerkingtreding ervan (artikel 25 van de Overeenkomst);</td></tr></table>
 <p class="dip-intro"><strong>2 - Tijdens de uitvoering van de Overeenkomst</strong></p>
 <table><thead><tr><td><strong>BESTEMMING</strong></td><td><strong>BEDRAG IN EURO EXCL. BTW</strong></td></tr></thead><tr><td>Maandelijkse vergoeding</td><td>Het bedrag van de maandelijkse vergoedingen bepaald in artikel 8.2 bedraagt:<br>• merkvergoeding (artikel 8.2.1): {{ redevance_marque }};<br>• bijstandsvergoeding (artikel 8.2.2): {{ redevance_assistance }};<br>• marketingbijdrage (artikel 8.2.3): {{ redevance_marketing }};<br>• kassasysteem, webshop en aanverwante diensten (artikel 8.2.4): {{ redevance_caisse }};<br>• CashDro-muntautomaat, verplicht (artikel 8.2.5): {{ redevance_cashdro }};</td></tr><tr><td>Lokale communicatie</td><td>Het bedrag van het budget dat de Franchisenemer zich ertoe verbindt te besteden aan zijn lokale communicatie, bepaald in artikel 7.2 van de Overeenkomst, bedraagt 1% (één procent) van de maandelijkse Omzet van alle Verkooppunten die op het Grondgebied van de Franchisenemer worden uitgebaat, voor de betrokken maand.</td></tr><tr><td>Digitale en nationale communicatie</td><td>Het bedrag van de bijdrage voor digitale communicatie bepaald in artikel 7.3 van de Overeenkomst bedraagt {{ com_numerique }}.</td></tr><tr><td>Marge op de producten aangekocht krachtens artikel 6.2.1 betreffende de bevoorradingsverplichting</td><td></td></tr></table>
+<p>Wat de instapvergoeding en de vergoedingen omvatten, en wat zij niet omvatten, wordt verduidelijkt in <strong>Bijlage 17</strong>.</p>
 <p>De Franchisegever kan van de gerefereerde leverancier(s) een of meer makelaarscommissies ontvangen wegens het tot stand gebrachte contact tussen de Franchisenemer en de gerefereerde leverancier(s) en de achtereenvolgens gesloten verkopen (artikel 6.3 van de Overeenkomst). Deze commissies bestaan uit een percentage van de omzet die de leverancier realiseert met de franchisenemers van het Netwerk.</p>
 <h2>III - AANVULLENDE INFORMATIE</h2>
 <p class="dip-intro"><strong><u>1 - Toegang tot de documenten waarin de Knowhow is vastgelegd en beoordeling ervan</u></strong></p>
@@ -697,6 +700,12 @@ return [
 <p><strong>De Kandidaat verklaart zich te hebben geïnformeerd over de lopende of geplande openbare werken die op termijn de exploitatie van het Verkooppunt kunnen beïnvloeden.</strong></p>
 <p><strong>Hij verbindt zich ertoe na te gaan of hij over voldoende rechten beschikt om het pand onder het uithangbord uit te baten en er de diensten uit hoofde van de Overeenkomst te verlenen, en hij gaat eveneens na of hij beschikt over een pand met een regelmatige bestemming waarvan de kenmerken het mogelijk maken de vereiste administratieve vergunningen te verkrijgen om het pand in overeenstemming te brengen met de normen van de Franchisegever.</strong></p>
 
+<p class="dip-intro"><strong><u>5 - Controles van het Verkooppunt</u></strong></p>
+<p>Het ritme van de controles van het Verkooppunt (dagelijkse zelfcontrole, bezoeken van de consultant en van het Merk, mysterieklant, verrassingsbezoeken) is opgenomen in <strong>Bijlage 18</strong>.</p>
+<p class="dip-intro"><strong><u>6 - Kalender van de opening</u></strong></p>
+<p>Een indicatieve retroplanning van de stappen tussen de ondertekening van de Overeenkomst en de opening van het Verkooppunt is opgenomen in <strong>Bijlage 19</strong>.</p>
+<p class="dip-intro"><strong><u>7 - Commerciële begeleiding bij de opening</u></strong></p>
+<p>De opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, waaronder een getrouwheidsprogramma voor de eerste klanten, worden beschreven in <strong>Bijlage 20</strong>.</p>
 <h2>CONCLUSIE</h2>
 <p>Er wordt aan herinnerd dat de Franchisegever in elk geval niet gebonden is door de ondertekening van dit document, zodat hij zich er niet toe verbindt een franchiseovereenkomst met de Kandidaat te sluiten.</p>
 <p>Het precontractuele document kan, wat de Franchisegever betreft, enkel worden opgevat als een element van de onderhandelingen. Het vormt slechts een door de wet voorgeschreven informatiedocument, waarvan de overhandiging, ten minste één maand vóór de ondertekening van de Overeenkomst, verplicht is (artikel X.27 van het Wetboek van economisch recht).</p>
@@ -720,6 +729,10 @@ return [
 <p><strong>BIJLAGE 14</strong>: GECERTIFICEERDE MARKTSTUDIE (BIJ DE ONDERTEKENING BIJ DE FRANCHISEOVEREENKOMST GEVOEGD)</p>
 <p><strong>BIJLAGE 15</strong>: VERKLARING VAN EIGEN INBRENG (BIJ DE ONDERTEKENING BIJ DE FRANCHISEOVEREENKOMST GEVOEGD)</p>
 <p><strong>BIJLAGE 16</strong>: MODEL VAN BOEKHOUDPRAKTIJK (BIJ DE ONDERTEKENING VAN DE FRANCHISEOVEREENKOMST OVERHANDIGD)</p>
+<p><strong>BIJLAGE 17</strong>: WAT DE INSTAPVERGOEDING EN DE VERGOEDINGEN OMVATTEN</p>
+<p><strong>BIJLAGE 18</strong>: CONTROLEROOSTER VAN HET VERKOOPPUNT</p>
+<p><strong>BIJLAGE 19</strong>: RETROPLANNING VAN DE OPENING VANAF DE ONDERTEKENING VAN DE OVEREENKOMST</p>
+<p><strong>BIJLAGE 20</strong>: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -814,7 +827,7 @@ NLHTML,
     ],
     'dip-annexe-7' => [
         'nom' => 'Franchiseovereenkomst',
-        'defauts' => ['lancement_ecart_production' => '10 % (tien procent)', 'lancement_prolongation_max' => 'vier (4) weken', 'droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marketing' => '1,5 % (anderhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
+        'defauts' => ['lancement_ecart_production' => '10 % (tien procent)', 'lancement_prolongation_max' => 'vier (4) weken', 'droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'droit_entree_cession' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marque' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_assistance' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_marketing' => '2,5 % (tweeënhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”', 'territoire' => 'Aangezien de exacte locatie nog niet nauwkeurig is bepaald, zal het grondgebied bij de ondertekening van de overeenkomst worden vastgelegd', 'franchise_forme' => 'besloten vennootschap', 'franchise_capital' => '[-] €', 'situation_matrimoniale' => '[burgerlijke staat]', 'associe_parts' => '[-] aandelen van de Franchisenemer, genummerd van [-] tot [-], met een nominale waarde van [-] euro elk, die [-] % ([-] procent) vertegenwoordigen'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
@@ -1127,6 +1140,7 @@ NLHTML,
 <p class="dip-l3"><u>4.4.3 Bezoeken en enquêtes</u></p>
 <p>(a) <em>Bezoeken</em></p>
 <p>De Franchisegever, die de Knowhow duidelijk heeft omschreven, kan aangekondigde of onaangekondigde bezoeken uitvoeren of door een derde laten uitvoeren om zich te vergewissen van de naleving van het imago van het Merk, van de Knowhow en van het Operationeel Handboek, ook door een beroep te doen op de techniek van de mysterieklant.</p>
+<p>Het ritme van die controles (dagelijkse zelfcontrole, bezoeken van de consultant en van het Merk, mysterieklant, verrassingsbezoeken) wordt beschreven in het controlerooster van het Netwerk (bijlage 18 van het DIP).</p>
 <p>De Franchisenemer verbindt zich ertoe de vertegenwoordiger van de Franchisegever (of diens dienstverleners) vrije toegang te verlenen tot het Verkooppunt en al zijn onderdelen, zodat deze zijn bezoek in normale omstandigheden kan uitvoeren.</p>
 <p>Na afloop van het bezoek vult de vertegenwoordiger van de Franchisegever een bezoekformulier in, dat door de Franchisenemer wordt ondertekend. Bij weigering van ondertekening brengt de Franchisegever het bezoekverslag ter Kennis van de Franchisenemer, die op zijn beurt zijn opmerkingen ter Kennis kan brengen binnen tien (10) dagen na de Kennisgeving van het verslag. Bij gebrek aan opmerkingen binnen die termijn worden de bewoordingen van het verslag voor juist gehouden en kunnen zij door de Franchisenemer niet meer worden betwist.</p>
 <p>(b) <em>Enquêtes</em></p>
@@ -1333,9 +1347,11 @@ NLHTML,
 <p class="dip-l3"><u>8.2.2 Bijstandsvergoeding</u></p>
 <p>Als tegenprestatie voor de bijstand die de Franchisegever gedurende de duur van de Overeenkomst aan de Franchisenemer verleent, betaalt de Franchisenemer aan de Franchisegever een maandelijkse vergoeding, berekend door toepassing van het percentage bepaald in artikel 26.2.2 van de Overeenkomst.</p>
 <p>De berekeningsbasis van de bijstandsvergoeding is het bedrag van de maandelijkse Omzet die door de Franchisenemer wordt gerealiseerd.</p>
+<p>De bijstandsvergoeding dekt met name de permanente opleiding bepaald in artikel 4.1.2 (artikel 26.3.2); wat zij omvat, wordt verduidelijkt in bijlage 17 van het DIP.</p>
 <p>De bijstandsvergoeding wordt betaald via toegestane bankdomiciliëring, na vervallen termijn, op de 15de dag van de maand die volgt op de betrokken maand.</p>
 <p class="dip-l3"><u>8.2.3 Marketingbijdrage</u></p>
-<p>Als tegenprestatie voor de reclame- en commerciële ondersteuning die de Franchisegever gedurende de duur van de Overeenkomst aan de Franchisenemer verleent, betaalt de Franchisenemer aan de Franchisegever een maandelijkse forfaitaire bijdrage zoals bepaald in artikel 26.2.3.</p>
+<p>Als tegenprestatie voor de reclame- en commerciële ondersteuning die de Franchisegever gedurende de duur van de Overeenkomst aan de Franchisenemer verleent, betaalt de Franchisenemer aan de Franchisegever een maandelijkse bijdrage, berekend door toepassing van het percentage bepaald in artikel 26.2.3 van de Overeenkomst.</p>
+<p>De berekeningsbasis van de marketingbijdrage is het bedrag van de maandelijkse Omzet die door de Franchisenemer wordt gerealiseerd.</p>
 <p class="dip-l3"><u>8.2.4 Kassasysteem, webshop en toebehoren</u></p>
 <p>Als tegenprestatie voor de terbeschikkingstelling van het kassasysteem, de webshop en het toebehoren ervan gedurende de duur van de Overeenkomst betaalt de Franchisenemer aan de Franchisegever een maandelijkse forfaitaire vergoeding zoals bepaald in artikel 26.2.4 van de Overeenkomst.</p>
 <p>Deze vergoeding wordt betaald via toegestane bankdomiciliëring, na vervallen termijn, op de 15de dag van de maand die volgt op de betrokken maand.</p>
@@ -2032,10 +2048,264 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 14</td><td>Gecertificeerde marktstudie, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 15</td><td>Verklaring van eigen inbreng, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 16</td><td>Model van boekhoudpraktijk, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 17</td><td>Wat de instapvergoeding en de vergoedingen omvatten</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 18</td><td>Controlerooster van het Verkooppunt</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 19</td><td>Retroplanning van de opening vanaf de ondertekening van de overeenkomst</td></tr>
+<tr><td style="width:8mm">☐</td><td>Bijlage 20</td><td>Commerciële begeleiding bij de opening en getrouwheidsprogramma</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“DIP nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
 <section data-si="deuxieme_personne=oui"><table><thead><tr><td><strong>De tweede Kandidaat</strong>, {{ nom_2 }}<br>“DIP nr. {{ dip_numero }} en bijlagen ontvangen”</td></tr></thead><tr><td><br><br><br><br></td></tr></table></section>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-17' => [
+        'nom' => 'DIP · Bijlage 17 — Wat de instapvergoeding en de vergoedingen omvatten',
+        'defauts' => ['redevance_marque' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_assistance' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_marketing' => '2,5 % (tweeënhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'coach_tarif' => '350 € (driehonderdvijftig euro) per dag', 'bfr_conseille' => '15.000 € (vijftienduizend euro)', 'ligne_credit_conseillee' => '30.000 € (dertigduizend euro)'],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 17: WAT DE INSTAPVERGOEDING EN DE VERGOEDINGEN OMVATTEN</h1>
+<p>Deze bijlage verduidelijkt, ter informatie, wat de instapvergoeding (forfaitaire initiële vergoeding, artikel 8.1 van de Overeenkomst) en de maandelijkse vergoedingen (artikel 8.2 van de Overeenkomst) dekken, wat zij niet dekken, en de financiële aandachtspunten van het project. Zij wijzigt de Overeenkomst niet: de verbintenissen van de Partijen zijn die van de Overeenkomst.</p>
+<h2>1. De maandelijkse vergoedingen</h2>
+<p class="dip-intro">De vergoedingen worden berekend op de maandelijkse Omzet van de Franchisenemer en betaald via bankdomiciliëring op de 15de van de maand die volgt op de betrokken maand:</p>
+<table><thead><tr><td><strong>Vergoeding</strong></td><td><strong>Bedrag</strong></td><td><strong>Overeenkomst</strong></td><td><strong>Wat zij financiert</strong></td></tr></thead>
+<tr><td>Merkvergoeding</td><td>{{ redevance_marque }}</td><td>8.2.1 en 26.2.1</td><td>Het gebruik van het Merk, het Uithangbord en de Knowhow.</td></tr>
+<tr><td>Bijstandsvergoeding</td><td>{{ redevance_assistance }}</td><td>8.2.2 en 26.2.2</td><td>De permanente bijstand van de Franchisegever: bezoeken van de consultant, opvolging van de resultaten en voortgezette opleiding (punt 4 hieronder).</td></tr>
+<tr><td>Marketingbijdrage</td><td>{{ redevance_marketing }}</td><td>8.2.3 en 26.2.3</td><td>De nationale reclame en communicatie van het Netwerk.</td></tr>
+<tr><td>Kassasysteem, webshop en toebehoren</td><td>{{ redevance_caisse }}</td><td>8.2.4 en 26.2.4</td><td>Het kassasysteem, de webshop en hun toebehoren.</td></tr>
+<tr><td>CashDro-muntautomaat (verplicht)</td><td>{{ redevance_cashdro }}</td><td>8.2.5 en 26.2.5</td><td>De CashDro-muntautomaat.</td></tr>
+</table>
+<h2>2. Wat de instapvergoeding en de vergoedingen omvatten</h2>
+<ul>
+<li>De exclusiviteit van het grondgebied zoals omschreven in de Overeenkomst (bijlage 1).</li>
+<li>De technische basisopleiding.</li>
+<li>De administratieve opleiding over de exploitatie van het Verkooppunt.</li>
+<li style="color:#B42318">Het zoeken naar het pand en de architectenplannen van het Verkooppunt. [TE BEVESTIGEN: de Overeenkomst (artikel 5) voorziet in een beroep op de door de Franchisegever aangewezen architect; verduidelijken wie de erelonen draagt.]</li>
+<li>De begeleiding bij de bank van de Franchisenemer om de lening en de leasingcontracten te verkrijgen.</li>
+<li style="color:#B42318">De eerste lanceringsreclame van het Verkooppunt. [TE BEVESTIGEN: de Overeenkomst voorziet in een vergoeding voor lanceringscommunicatie die de Franchisenemer betaalt (artikelen 7.1 en 26.4.1, {{ com_lancement }}).]</li>
+<li>Het toezicht op en de opvolging van de werf.</li>
+<li style="color:#B42318">De marktstudie uitgevoerd door Geo Consulting. [TE BEVESTIGEN: het DIP vermeldt de marktstudie bij de erelonen van adviseurs ten laste van de Kandidaat (hoofdstuk II, II.A.8); verduidelijken over welke studie het gaat (voorafgaande marktstudie, bijlage 4, of gecertificeerde marktstudie, bijlage 14).]</li>
+<li style="color:#B42318">De begeleiding van de Franchisenemer vóór de opening en tijdens de eerste zeven (7) openingsdagen. [TE BEVESTIGEN: de Overeenkomst (artikel 4.5) voorziet in een voltijdse openingsbegeleider gedurende de eerste zes (6) weken, inbegrepen in de forfaitaire initiële vergoeding (artikel 8.1).]</li>
+</ul>
+<h2>3. Wat zij niet omvatten</h2>
+<ul>
+<li>De verplaatsingen en het verblijf van de Franchisenemer tijdens de opleiding.</li>
+<li style="color:#B42318">De begeleiding van de Franchisenemer van de vijfde (5de) tot de vijftiende (15de) openingsdag: een coach wordt sterk aangeraden, tegen een tarief van {{ coach_tarif }}. [TE BEVESTIGEN: in overeenstemming te brengen met punt 2 (eerste zeven dagen inbegrepen) en met artikel 4.5 van de Overeenkomst (zes weken).]</li>
+<li>De lokale reclame, indien de Franchisenemer zijn openingscampagne wil versterken (lokale communicatie, artikel 7.2 van de Overeenkomst).</li>
+<li>Het financieel plan, op te stellen door de Kandidaat met zijn fiscalist of accountant, op basis van het model van het Netwerk.</li>
+</ul>
+<h2>4. De voortgezette opleiding</h2>
+<p>De initiële opleiding (artikel 4.1.1 van de Overeenkomst) omvat de basisopleidingen; zij is inbegrepen in de instapvergoeding (artikel 8.1). De voortgezette opleiding (artikel 4.1.2) is inbegrepen in de vergoedingen (artikel 26.3.2): zij valt onder de bijstandsvergoeding. Zij wordt verzorgd volgens het ontwikkelingsstadium van het Verkooppunt en de opleiding van de Franchisenemer; zij is doorlopend en aangepast aan zijn noden.</p>
+<p class="dip-intro">Voorbeelden van opleidingen:</p>
+<ul>
+<li>Personeelsbeheer.</li>
+<li>Conflictbeheer.</li>
+<li>Hoe de juiste medewerker aanwerven.</li>
+<li>Hoe prospecteren en een bestand van nieuwe klanten opbouwen.</li>
+<li>Tijdsbeheer.</li>
+<li>Suggestief verkopen.</li>
+<li>Zijn budget opstellen.</li>
+<li>Zijn resultaten interpreteren.</li>
+<li>Een balans lezen en ernaar handelen.</li>
+<li>Zijn thesaurie en liquiditeitsplan beheren.</li>
+<li>Zijn uurroosters optimaliseren.</li>
+<li>Gemotiveerd blijven.</li>
+</ul>
+<h2>5. Het businessplan en de investering</h2>
+<p>Het businessplan dat de Franchisegever voorstelt, is een berekeningsbasis op grond van een typehuurprijs en van cijfers en uitgaven van de Verkooppunten van het Netwerk, die doorlopend worden bijgewerkt. Het is geen prognose en geen belofte van omzet (hoofdstuk II, II.A.9 van het DIP, en bijlage 11).</p>
+<p class="dip-intro">De voorgestelde investering is een voorzichtige basis. Zij houdt geen rekening met de eigen elementen van het project, die vóór elke verbintenis moeten worden onderzocht:</p>
+<ul>
+<li>het gebouw: de onderhandeling over de huurprijzen vóór de ondertekening van de huurovereenkomst (huur vóór de opening, degressieve huur); een grondig onderzoek van de staat van het gebouw bij de plaatsbeschrijving en van de te voorziene inrichtingen; de verleende vergunningen en hun termijnen (bijlage 10);</li>
+<li>de toegekende leasings, die de startinvestering verminderen.</li>
+</ul>
+<h2>6. De financiën: aanbevelingen van de Franchisegever</h2>
+<ul>
+<li>Een leasing onderhandelen voor zoveel mogelijk toestellen.</li>
+<li>Een behoefte aan bedrijfskapitaal van {{ bfr_conseille }} voorzien.</li>
+<li>Van bij de start een kredietlijn van {{ ligne_credit_conseillee }} onderhandelen.</li>
+</ul>
+<p>Deze bedragen zijn aanbevelingen; de Kandidaat moet ze met zijn bank en zijn accountant valideren.</p>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-18' => [
+        'nom' => 'DIP · Bijlage 18 — Controlerooster van het verkooppunt',
+        'defauts' => [],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 18: CONTROLEROOSTER VAN HET VERKOOPPUNT</h1>
+<p>De Franchisegever vergewist zich van de naleving van het imago van het Merk, van de Knowhow en van het Operationeel Handboek door aangekondigde of onaangekondigde bezoeken en door de techniek van de mysterieklant (artikel 4.4.3 van de Overeenkomst). Het onderstaande rooster geeft het ritme dat binnen het Netwerk is voorzien.</p>
+<h2>1. De controles</h2>
+<table><thead><tr><td><strong>Controle</strong></td><td><strong>Ritme</strong></td><td><strong>Aangekondigd</strong></td><td><strong>Uitgevoerd door</strong></td><td><strong>Betreft met name</strong></td><td><strong>Spoor</strong></td></tr></thead>
+<tr><td>Zelfcontrole</td><td>Elke dag</td><td>Niet van toepassing</td><td>De Franchisenemer en zijn team</td><td>Hygiëne en voedselveiligheid (temperaturen, traceerbaarheid, data), versheid en presentatie van de producten, netheid, kassa</td><td>Zelfcontrolefiches bewaard in het Verkooppunt en voorgelegd bij de bezoeken</td></tr>
+<tr><td>Bezoek van de consultant</td><td>Eén keer per maand</td><td>Aangekondigd</td><td>De consultant van de Franchisegever</td><td>Resultaten, toepassing van de Knowhow, team, actieplan, noden aan voortgezette opleiding (bijlage 17)</td><td>Bezoekformulier (artikel 4.4.3)</td></tr>
+<tr><td>Bezoek van het Merk</td><td>Eén keer per kwartaal</td><td>Aangekondigd of niet</td><td>De Franchisegever</td><td>Imago van het Merk, Architecturaal Charter en Grafisch Charter, assortiment, naleving van de Knowhow en van het Operationeel Handboek</td><td>Bezoekformulier (artikel 4.4.3)</td></tr>
+<tr><td>Mysterieklant</td><td>Eén keer per kwartaal</td><td>Niet aangekondigd</td><td>Een door de Franchisegever gemachtigde derde</td><td>Klantervaring: onthaal, wachttijd, advies, producten, netheid, afrekening</td><td>Verslag meegedeeld aan de Franchisenemer</td></tr>
+<tr><td>Verrassingsbezoek</td><td>Eén keer per semester</td><td>Niet aangekondigd</td><td>De Franchisegever of een gemachtigde derde</td><td>Controle van het hele Verkooppunt, in het bijzonder hygiëne en voedselveiligheid</td><td>Bezoekformulier (artikel 4.4.3)</td></tr>
+</table>
+<h2>2. Een typejaar</h2>
+<table><thead><tr><td><strong>Controle</strong></td><td><strong>Aantal per jaar</strong></td></tr></thead>
+<tr><td>Zelfcontrole</td><td>Elke openingsdag</td></tr>
+<tr><td>Bezoek van de consultant</td><td>12</td></tr>
+<tr><td>Bezoek van het Merk</td><td>4</td></tr>
+<tr><td>Mysterieklant</td><td>4</td></tr>
+<tr><td>Verrassingsbezoek</td><td>2</td></tr>
+</table>
+<h2>3. Opvolging van de controles</h2>
+<ul>
+<li>De Franchisenemer verleent de vertegenwoordiger van de Franchisegever of diens dienstverleners vrije toegang tot het Verkooppunt en al zijn onderdelen (artikel 4.4.3).</li>
+<li>Elk bezoek geeft aanleiding tot een bezoekformulier dat door de Franchisenemer wordt ondertekend; hij kan zijn opmerkingen meedelen binnen tien (10) dagen na de Kennisgeving van het verslag (artikel 4.4.3).</li>
+<li>De vastgestelde afwijkingen worden opgenomen in het actieplan dat bij de bezoeken van de consultant wordt opgevolgd.</li>
+<li>De Franchisegever kan andere bezoeken uitvoeren onder de voorwaarden van artikel 4.4.3 van de Overeenkomst.</li>
+<li>De controles van de overheid (FAVV, brandweer, sociale inspectie…) komen bovenop dit rooster en blijven de verantwoordelijkheid van de Franchisenemer.</li>
+</ul>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-19' => [
+        'nom' => 'DIP · Bijlage 19 — Retroplanning van de opening',
+        'defauts' => ['delai_signature_ouverture' => 'vier (4) tot zes (6) maanden, afhankelijk van het pand, de werken en de vergunningen', 'acompte_droit_entree' => '50 % (vijftig procent)'],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 19: RETROPLANNING VAN DE OPENING VANAF DE ONDERTEKENING VAN DE OVEREENKOMST</h1>
+<p>Deze retroplanning geeft, ter indicatie, de opeenvolging van de stappen tussen de ondertekening van de Franchiseovereenkomst (O) en de opening van het Verkooppunt (D), en daarna de lanceringsperiode. De termijn tussen de ondertekening en de opening wordt geraamd op {{ delai_signature_ouverture }}. De werkelijke data worden met de Franchisegever vastgelegd in het aftelschema van de opening, dat bij de ondertekening van de Overeenkomst wordt aangemaakt en via een eigen applicatie met de Franchisenemer wordt gedeeld.</p>
+<h2>1. Vóór de ondertekening</h2>
+<ul>
+<li>Overhandiging van het DIP en zijn bijlagen; ontvangstbevestiging (bijlage 13).</li>
+<li>Bedenktijd van ten minste één maand tussen de overhandiging van het DIP en de ondertekening van de Overeenkomst (artikel X.27 van het Wetboek van economisch recht).</li>
+<li>Handelshuurovereenkomst conform het kader van het Netwerk (bijlage 10), gevalideerd door de Franchisegever: zij wordt bij de ondertekening bij de Overeenkomst gevoegd.</li>
+</ul>
+<h2>2. Van de ondertekening tot de opening</h2>
+<table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Wie</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
+<tr><td>O</td><td>Ondertekening van de Overeenkomst; betaling van het voorschot van {{ acompte_droit_entree }} van de instapvergoeding; ondertekende huurovereenkomst bij de Overeenkomst gevoegd; gecertificeerde marktstudie (bijlage 14) en verklaring van persoonlijke inbreng (bijlage 15)</td><td>Samen</td><td>Artikelen 25 en 26.1</td></tr>
+<tr><td>O + 1 week</td><td>Aanmaak van het aftelschema van de opening en verzending van de toegang tot de applicatie; aanwijzing van de consultant</td><td>De Franchisegever</td><td></td></tr>
+<tr><td>O tot D-120</td><td>Oprichting van de vennootschap indien zij in oprichting is; financiering: bank, leasings, kredietlijn en bedrijfskapitaal (bijlage 17); bankgarantie van {{ garantie_bancaire }}</td><td>De Franchisenemer, begeleid door de Franchisegever</td><td>Artikel 8.3.4, bijlage 17</td></tr>
+<tr><td>D-120</td><td>Registratie van de handelshuurovereenkomst; plaatsbeschrijving bij intrede</td><td>Samen</td><td>Bijlage 10</td></tr>
+<tr><td>D-90</td><td>Vergunningen: sociaal-economisch, stedenbouw, milieu</td><td>De Franchisenemer</td><td>Bijlage 10</td></tr>
+<tr><td>D-90 tot D-60</td><td>Aanpassings- en uitvoeringsplannen; offertes; bestellingen met lange levertermijn (koelcel, keukenmeubilair)</td><td>Samen</td><td>Artikel 5, bijlage 8</td></tr>
+<tr><td>D-60 tot D-15</td><td>Initiële opleiding van de Franchisenemer en van de Verantwoordelijke: theoretische opleiding van {{ formation_theorique }}, praktische opleiding van {{ formation_pratique }}</td><td>De Franchisegever</td><td>Artikel 4.1.1, bijlage 9</td></tr>
+<tr><td>D-61 tot D-23</td><td>Werken: elektriciteit, schilderwerk en tegels, koelcel, keukenmeubilair, uithangbord, verlichting, kassa en betaalterminal; elke week een werfvergadering</td><td>De Franchisenemer; toezicht op de werf door de Franchisegever</td><td>Bijlage 8</td></tr>
+<tr><td>D-55 tot D-15</td><td>Administratieve stappen: FAVV, RSZ-nummer, arbeidsovereenkomsten en arbeidsreglement, dienstverleningscontracten (afval, ongedierte, brandveiligheid)</td><td>De Franchisenemer</td><td></td></tr>
+<tr><td>D-52 tot D-7</td><td>Aanwerving van het team, daarna opleiding van de medewerkers</td><td>Samen</td><td></td></tr>
+<tr><td>D-30 tot D</td><td>Voorbereiding van de openingscommunicatie en van het getrouwheidsprogramma</td><td>Samen</td><td>Artikel 7.1, bijlage 20</td></tr>
+<tr><td>D-15 tot D-2</td><td>Test van alle toestellen; testdagen; controle van de conformiteit van het Verkooppunt; eindschoonmaak</td><td>Samen</td><td>Artikel 5</td></tr>
+<tr><td>D</td><td>Opening van het Verkooppunt; openingsreceptie</td><td>Samen</td><td></td></tr>
+</table>
+<h2>3. Na de opening</h2>
+<table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
+<tr><td>D tot D + 6 weken</td><td>Lanceringsperiode, met de openingsbegeleider</td><td>Artikel 4.5</td></tr>
+<tr><td>D + 30 en D + 60 dagen</td><td>Evaluaties van het getrouwheidsprogramma</td><td>Bijlage 20</td></tr>
+<tr><td>Daarna</td><td>Ritme van de controles van het Verkooppunt en voortgezette opleiding</td><td>Bijlagen 17 en 18</td></tr>
+</table>
+<p>Deze planning is indicatief: de werkelijke termijnen hangen met name af van het pand, de werken, de vergunningen, de financiering en de leveranciers. Zij verbindt de Franchisegever niet tot een openingsdatum.</p>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'dip-annexe-20' => [
+        'nom' => 'DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid',
+        'defauts' => [],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>BIJLAGE 20: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</h1>
+<p>Deze bijlage beschrijft de opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, waaronder een ontdekkings- en getrouwheidsprogramma voor de eerste klanten. Zij maakt een onderscheid tussen wat in de Overeenkomst is voorzien, de nadere regels die nog moeten worden verduidelijkt (vermeld als [TE BEVESTIGEN]) en de simulatiehypothesen. Zij bevat geen enkele garantie van omzet, klantenbinding of rendabiliteit.</p>
+<h2>1. Opvolging ter plaatse en startacties</h2>
+<table><thead><tr><td><strong>Actie</strong></td><td><strong>Wat is voorzien</strong></td><td><strong>Bron</strong></td></tr></thead>
+<tr><td>Openingsbegeleider</td><td>Aanwezigheid ter plaatse tijdens de lanceringsperiode, volgens de nadere regels van artikel 4.5 van de Overeenkomst.</td><td>Overeenkomst, artikel 4.5</td></tr>
+<tr><td>Lanceringscommunicatie</td><td>Openingscampagne van het Verkooppunt.</td><td>Overeenkomst, artikelen 7.1 en 26.4.1</td></tr>
+<tr><td>Lokale communicatie</td><td>Budget voor lokale communicatie van de Franchisenemer.</td><td>Overeenkomst, artikel 7.2</td></tr>
+<tr><td>Bezoeken van de consultant</td><td>Aangekondigd maandelijks bezoek, opvolging van de resultaten en actieplan.</td><td>Bijlage 18</td></tr>
+<tr><td>Getrouwheidsprogramma</td><td>Ontdekkingstraject in vier bezoeken, hieronder beschreven.</td><td>[TE BEVESTIGEN]: tot op heden niet in de Overeenkomst voorzien</td></tr>
+</table>
+<h2>2. Doel van het getrouwheidsprogramma</h2>
+<p>Bij de opening van het Verkooppunt wil het Netwerk een ontdekkings- en getrouwheidstraject opzetten op basis van gepersonaliseerde vouchers. Het doel is meerdere bezoeken kort na elkaar aan te moedigen, de signatuurproducten te laten ontdekken en een gewoonte van bezoek te creëren.</p>
+<p>De beoogde omvang is 300 nieuwe deelnemende klanten per Verkooppunt. Dat aantal is een campagnedoelstelling, en geen garantie van werving of klantenbinding.</p>
+<p>Vier geslaagde ervaringen worden beschouwd als een commerciële doelstelling die de klantenbinding bevordert. Het vierde bezoek bewijst noch garandeert dat een klant een vaste klant wordt.</p>
+<h2>3. Voorgesteld traject</h2>
+<table><thead><tr><td><strong>Bezoek</strong></td><td><strong>Minimale aankoop betaald door de klant</strong></td><td><strong>Voordeel</strong></td></tr></thead>
+<tr><td>Eerste bezoek</td><td>3 €</td><td>Overhandiging van de voucher die recht geeft op het geschenk van het tweede bezoek.</td></tr>
+<tr><td>Tweede bezoek</td><td>3 €</td><td>Assortiment signatuurproducten met een publieke waarde van 10 € aangeboden, daarna overhandiging van de volgende voucher.</td></tr>
+<tr><td>Derde bezoek</td><td>5 €</td><td>Assortiment signatuurproducten met een publieke waarde van 15 € aangeboden, daarna overhandiging van de volgende voucher.</td></tr>
+<tr><td>Vierde bezoek</td><td>7 €</td><td>Een volledige taart naar keuze of een assortiment van vier kwarten taart met verschillende smaken, volgens de beschikbare voorraad.</td></tr>
+</table>
+<ul>
+<li>De bedragen voor de consumenten zijn inclusief btw.</li>
+<li>De minimale aankopen gelden exclusief de aangeboden producten.</li>
+<li>De vouchers geven recht op producten; het zijn geen geldelijke kortingsbonnen.</li>
+<li>De assortimenten worden samengesteld op basis van de werkelijke gebruikelijke prijzen en kunnen aan de voorkeuren van de klant worden aangepast.</li>
+<li>Uitsluitend voor de simulaties worden de volledige taart of de vier kwarten taart gewaardeerd op 19,90 € inclusief btw.</li>
+</ul>
+<h2>4. Voorgestelde operationele nadere regels</h2>
+<p class="dip-intro">De volgende nadere regels zijn parameters die vóór de lancering moeten worden bevestigd [TE BEVESTIGEN]:</p>
+<ul>
+<li>één traject per geïdentificeerde klant;</li>
+<li>bezoeken op verschillende data;</li>
+<li>elke voucher bruikbaar vanaf de dag na de uitgifte, gedurende zeven (7) dagen;</li>
+<li>eenmalig gebruik per voucher;</li>
+<li>duidelijk meegedeelde voorwaarden voor cumulatie;</li>
+<li>traceerbaarheid van de uitgiften en het gebruik in het beheersinstrument van het Verkooppunt, voor zover dat instrument dit toelaat [TE BEVESTIGEN];</li>
+<li>zichtbare informatie over de betrokken producten, hun beschikbaarheid en de voorwaarden van het aanbod.</li>
+</ul>
+<p class="dip-intro">Beoogde operationele taakverdeling:</p>
+<table><thead><tr><td><strong>Het Netwerk</strong></td><td><strong>Het Verkooppunt</strong></td></tr></thead>
+<tr><td>Ontwerp en instelling van de campagne: regels van het traject, vouchers, informatiedragers.</td><td>Onthaal van de klanten, voorstelling van de aanbiedingen, beschikbaarheid van de betrokken producten, validering van de vouchers.</td></tr>
+</table>
+<h2>5. Financiering en verantwoordelijkheden</h2>
+<p>De werkhypothese is dat het productieatelier van het Netwerk (“de fabriek”) de aangeboden producten ten laste neemt. Die tenlasteneming moet vóór de lancering worden geformaliseerd.</p>
+<table><thead><tr><td><strong>Element</strong></td><td><strong>Stand van zaken</strong></td></tr></thead>
+<tr><td>Verantwoordelijke entiteit voor de tenlasteneming</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>In aanmerking komende producten</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Plafond van de tenlasteneming</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Duur van de campagne</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Door de Franchisenemer voor te leggen bewijsstukken</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Wijze van compensatie van de Franchisenemer (gratis levering van de producten of uitgifte van creditnota’s)</td><td>[TE BEVESTIGEN]</td></tr>
+</table>
+<p>Voor 300 klanten die alle geschenken gebruiken, zou de totale publieke waarde ervan bedragen: 300 × (10 € + 15 € + 19,90 €) = 13 470 € inclusief btw. Het gaat om de publieke waarde van de aangeboden producten, en niet om een bedrag dat aan de Franchisenemer wordt betaald.</p>
+<table><thead><tr><td><strong>Andere kosten van de campagne</strong></td><td><strong>Tenlasteneming</strong></td></tr></thead>
+<tr><td>Reclamedragers</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Lokale verspreiding</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Verpakkingen</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Logistiek</td><td>[TE BEVESTIGEN]</td></tr>
+<tr><td>Werk in de winkel</td><td>[TE BEVESTIGEN]</td></tr>
+</table>
+<p>Er wordt geen enkele kosteloosheid toegestaan buiten wat schriftelijk zal worden bevestigd.</p>
+<h2>6. Illustratie van het commerciële potentieel</h2>
+<p class="dip-intro">De volgende simulatie berust op de hypothesen:</p>
+<ul>
+<li>twee bezoeken per week per klant die een vaste klant is geworden;</li>
+<li>een gemiddeld ticket van 12,50 € inclusief btw;</li>
+<li>een gemiddelde maand berekend op 52 weken gedeeld door 12.</li>
+</ul>
+<p>Een vaste klant vertegenwoordigt dus 2 × 12,50 € × 52 ÷ 12 = 108,33 € inclusief btw gemiddelde maandelijkse omzet.</p>
+<table><thead><tr><td><strong>Vaste klanten geworden onder de 300 deelnemers</strong></td><td><strong>Theoretische maandelijkse omzet incl. btw</strong></td></tr></thead>
+<tr><td>75 klanten (25 %)</td><td>8 125 €</td></tr>
+<tr><td>150 klanten (50 %)</td><td>16 250 €</td></tr>
+<tr><td>225 klanten (75 %)</td><td>24 375 €</td></tr>
+<tr><td>300 klanten (100 %)</td><td>32 500 €</td></tr>
+</table>
+<p>Deze percentages zijn illustratieve scenario’s, en geen waargenomen conversiepercentages. Het scenario van 300 vaste klanten vertegenwoordigt 390 000 € inclusief btw over twaalf volledige maanden bezoek aan dit ritme; het is niet de omzet die in het eerste openingsjaar wordt verwacht.</p>
+<p>Deze bedragen zijn omzet, vóór elke kost. Zij zijn alleen bijkomend als de aankopen werkelijk bijkomend zijn. Zij hangen met name af van de conversie, het behoud van het bezoek, het werkelijke winkelmandje, de seizoensgebondenheid en de lokale context. Zij vormen noch een prognose noch een belofte van omzet (hoofdstuk II, II.A.9 van het DIP).</p>
+<h2>7. Opvolging en klantenreviews</h2>
+<ul>
+<li>De opvolging betreft de inschrijvingen, de overgang van het ene bezoek naar het volgende, de gebruikte vouchers, de kosten van de geschenken en de reacties van de deelnemers 30 en 60 dagen na het einde van het traject.</li>
+<li>Na het vierde bezoek kan aan de deelnemers een verzoek om een oprechte Google-review worden gericht volgens een objectieve regel, zonder selectie op basis van hun tevredenheid.</li>
+<li>Geen enkel geschenk hangt af van het plaatsen van een review of van de score ervan. Er wordt geen aantal of score van reviews beloofd.</li>
+</ul>
+<h2 style="color:#B42318">8. Te bevestigen vóór de overhandiging van deze bijlage</h2>
+<ul style="color:#B42318">
+<li>De parameters van het traject (punt 4) en het instrument dat de traceerbaarheid ervan verzekert.</li>
+<li>De entiteit die de aangeboden producten ten laste neemt, het plafond, de duur, de bewijsstukken en de wijze van compensatie (gratis levering of creditnota’s).</li>
+<li>De tenlasteneming van de reclamedragers, de lokale verspreiding, de verpakkingen, de logistiek en het werk in de winkel.</li>
+<li>Het verband van het programma met de Overeenkomst: het staat er tot op heden niet in; zeggen of het een verbintenis van de Franchisegever, een aanhangsel of een louter voorstel is.</li>
+<li>De conformiteit van het programma met het consumentenrecht (informatie over gezamenlijke aanbiedingen en de voorwaarden) en met de AVG (identificatie van de klanten, bewaartermijn), juridisch te laten valideren.</li>
+</ul>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,

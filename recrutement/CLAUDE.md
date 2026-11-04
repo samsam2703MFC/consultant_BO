@@ -2906,12 +2906,12 @@
   du DIP), 14 = étude de marché certifiée, **15 = Déclaration d'apport personnel** (texte du
   contrat, art. 22 ; contrat d'associé : « l'annexe 15 »), **16 = Modèle de pratique comptable**
   (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 à
-  30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
+  20 = annexes du DIP v29 (voir « Version 29 »), 21 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
   16 « jointe / remis à la signature du contrat ») et l'accusé (annexe 13) a leurs cases « à cocher
   à la signature » ; titre de l'annexe 1 du DIP « (ZONE DE CHALANDISE) ». Un numéro = la MÊME
   annexe partout : dans le registre, « Annexe du contrat » propose la série (`LEGAL_SERIE`,
   `legal_serie()` rendu par `GET /legal/docs` en `serie`, `legal_contrat_libre`) — seuls 2
-  (certificats), 3 (marché général), 5 (bilans), 16 et 17-30 accueillent une pièce du registre, les
+  (certificats), 3 (marché général), 5 (bilans), 16 et 21-30 accueillent une pièce du registre, les
   autres viennent du CRM (texte, carte, étude de l'emplacement) : grisés, 422 au serveur. Reprise
   UNE fois `legal_serie_2026_11()` (drapeau du même nom, bilan `…_bilan`) : le modèle de pratique
   comptable 5 → 16, un document au numéro de SON annexe du DIP le garde, les autres → 17, 18… ;
@@ -2952,7 +2952,41 @@
   Conditions du contrat ; `lancement_rupture_max` SANS défaut (à fixer avant le prochain DIP), les
   deux autres avec celui du texte (10 %, quatre semaines). Le texte explicatif de la période
   (procédure d'ouverture) n'est ni dans le DIP ni dans le contrat.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (28) + `DIP_ANCIENS`
+- **Version 29 : annexes 17 à 20 et redevances 2 % · 2 % · 2,5 %** (client, 2 nov. 2026 : grille des
+  contrôles, « Marque 2 %, Assistance 2 %, Marketing 2,5 % — redevance mensuelle », ce que comprennent
+  le droit d'entrée et les royalties, rétro-planning depuis la signature, « Accompagnement commercial à
+  l'ouverture et programme de fidélisation ») — FR + NL, NL à relire :
+  · **Annexe 17** « Ce que comprennent le droit d'entrée et les redevances » : tableau des redevances
+  (variables), compris / non compris, formation continue (= redevance d'assistance, art. 26.3.2 — la
+  « formation 2 % » du client), business plan et investissement (base prudente), recommandations
+  financières (`bfr_conseille` 15.000 €, `ligne_credit_conseillee` 30.000 €, leasing). EN ROUGE « [À
+  CONFIRMER] » les points du client qui contredisent le contrat : première publicité de lancement
+  comprise (le contrat fait payer `com_lancement`, art. 7.1), accompagnement 7 premiers jours et coach
+  du 5e au 15e jour à `coach_tarif` (350 €/jour) — l'art. 4.5 donne SIX semaines de garant compris —,
+  plans d'architecte, étude « Geo Consulting » (le DIP la met à charge du candidat, II.A.8).
+  · **Annexe 18** « Grille des contrôles » : autocontrôle chaque jour, consultant 1×/mois annoncé,
+  Marque 1×/trimestre annoncée ou non, client mystère 1×/trimestre, visite surprise 1×/semestre ;
+  bordereau de l'art. 4.4.3 ; contrat 4.4.3 y renvoie.
+  · **Annexe 19** « Rétro-planning de l'ouverture » : S (signature) → J (ouverture) → lancement, repères
+  du countdown (J-120 bail, J-90 permis, travaux J-61 à J-23…), `delai_signature_ouverture` (« quatre
+  à six mois… », indicatif, à vérifier).
+  · **Annexe 20** « Accompagnement commercial à l'ouverture et programme de fidélisation » : suivi sur
+  place (art. 4.5, 7.1, 7.2, annexe 18), parcours de 4 visites (vouchers, 3/3/5/7 €, cadeaux 10/15 € et
+  tarte 19,90 € de simulation), modalités et financement « [À CONFIRMER] » (l'« usine »), 13 470 € de
+  valeur publique, simulation 108,33 €/client/mois (8 125 à 32 500 €, 390 000 € sur 12 mois, sans
+  garantie), avis Google sans condition ; liste rouge « À confirmer avant la remise ».
+  · **Redevances** : défauts de la lib et conditions du RÉSEAU posées une fois
+  (`crm_redevances_2026_11`, drapeau `redevances_2026_11`, ancienne valeur dans
+  `redevances_avant_2026_11`, une condition adaptée pour un LIEU n'est pas touchée et nommée dans
+  `redevances_2026_11_bilan`) ; 8.2.3 calculée sur le CA (plus « forfaitaire ») ; 8.2.2 dit que
+  l'assistance couvre la formation permanente. Un DIP déjà généré garde ses valeurs.
+  · DIP : liste des annexes, renvois (II.A.6, II.A.9, II.E, III.5-7), accusé (annexe 13) avec 17-20.
+  **L'accusé reste la DERNIÈRE feuille** : `rangAnnexe` (`api.ts`) le range après 17-20 (Générer, lecture
+  du dossier, Registre légal). Série unique : 17-20 produites par le CRM (`LEGAL_SERIE`), 21-30 libres ;
+  un document du registre qui portait 17-20 passe à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
+  Conditions du contrat : `bfr_conseille`, `ligne_credit_conseillee` (Montants), groupe « Ouverture et
+  accompagnement » (`delai_signature_ouverture`, `coach_tarif`).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (29) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
