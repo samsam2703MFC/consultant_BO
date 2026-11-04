@@ -11,7 +11,7 @@
  * consultable. `?apercu=<id>` = l'aperçu du brouillon depuis le CRM (session du CRM).
  * Serveur : app/crm/api/lib/manuel.php (routes /mo/*).
  */
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 const API = '../api'
 const CLE_JETON = 'atelierby.manuel.jeton'
@@ -71,7 +71,8 @@ const I = {
   chevL: 'M15 6l-6 6 6 6', chevR: 'M9 6l6 6-6 6', check: 'M5 12.5l4.5 4.5L19 7.5',
   alerte: 'M12 3 2 20h20zM12 10v4M12 17h.01', horl: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   chap: 'M3 9l9-5 9 5-9 5zM7 11v5c1.5 1.3 3.2 2 5 2s3.5-.7 5-2v-5', video: 'M3 5h13v14H3zM16 10l5-3v10l-5-3',
-  out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9', ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+  plan: 'M3 7h18M3 12h18M3 17h18M7 7v0M7 4v6M15 9v6M11 14v6', ext: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
 }
 
 export default function AppManuel() {
@@ -79,7 +80,7 @@ export default function AppManuel() {
   const [connecte, setConnecte] = useState<boolean | null>(apercuId ? true : null)
   const [horsLigne, setHorsLigne] = useState(false)
   const [poste, setPoste] = useState(lire(CLE_POSTE) || 'vente')
-  const [ecran, setEcran] = useState<'jour' | 'manuel'>('jour')
+  const [ecran, setEcran] = useState<'plan' | 'jour' | 'manuel'>('plan')
   const [partie, setPartie] = useState('operationnel')
   const [ouverte, setOuverte] = useState<number | null>(null)
   const [suivre, setSuivre] = useState<{ id: number; etape: number } | null>(null)
@@ -141,6 +142,7 @@ export default function AppManuel() {
         <span className="mo-titre">Manuel opératoire</span>
         {!apercuId && (
           <nav className="mo-nav">
+            <button className={ecran === 'plan' ? 'on' : ''} onClick={() => setEcran('plan')}><Ico d={I.plan} />Le plan</button>
             <button className={ecran === 'jour' ? 'on' : ''} onClick={() => setEcran('jour')}><Ico d={I.jour} />Ma journée</button>
             <button className={ecran === 'manuel' ? 'on' : ''} onClick={() => setEcran('manuel')}><Ico d={I.livre} />Le manuel</button>
           </nav>
@@ -150,8 +152,15 @@ export default function AppManuel() {
         {!apercuId && <button className="mo-icone" title="Déconnecter la tablette" onClick={async () => { if (!window.confirm('Déconnecter cette tablette ? Il faudra ressaisir le code PIN du magasin.')) return; await appel('/mo/deconnexion', { method: 'POST' }); ecrire(CLE_JETON, ''); ecrire(CLE_ETAT, ''); setEtat(null); setConnecte(false) }}><Ico d={I.out} /></button>}
       </header>
 
+      {ecran === 'plan' && !apercuId && (
+        (() => {
+          const pp = { etat, poste, onPoste: (k: string) => { setPoste(k); setEcran('jour') }, onOuvrir: ouvrirPage }
+          const v = /[?&]plan=([abc])/.exec(window.location.search)?.[1] ?? 'a'
+          return v === 'b' ? <PlanTableau {...pp} /> : v === 'c' ? <PlanLignes {...pp} /> : <PlanTuiles {...pp} />
+        })()
+      )}
       {ecran === 'jour' && !apercuId && (
-        <MaJournee etat={etat} poste={poste} onPoste={setPoste} cherche={cherche} onCherche={setCherche}
+        <MaJournee etat={etat} poste={poste} onPlan={() => setEcran('plan')} cherche={cherche} onCherche={setCherche}
           onCommencer={commencer} onOuvrir={ouvrirPage} onPartie={(pt) => { setPartie(pt); setOuverte(null); setEcran('manuel') }} onFo={setFo} />
       )}
       {ecran === 'manuel' && (
@@ -204,8 +213,8 @@ function EcranPin({ onOk, apercu }: { onOk: () => void; apercu: boolean }) {
 
 /* ------------------------------------------------------------------ Ma journée */
 
-function MaJournee({ etat, poste, onPoste, cherche, onCherche, onCommencer, onOuvrir, onPartie, onFo }: {
-  etat: Etat; poste: string; onPoste: (p: string) => void; cherche: string; onCherche: (s: string) => void
+function MaJournee({ etat, poste, onPlan, cherche, onCherche, onCommencer, onOuvrir, onPartie, onFo }: {
+  etat: Etat; poste: string; onPlan: () => void; cherche: string; onCherche: (s: string) => void
   onCommencer: (p: Proc) => void; onOuvrir: (p: Proc) => void; onPartie: (pt: string) => void; onFo: (c: string) => void
 }) {
   const jour = new Date().toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -222,8 +231,11 @@ function MaJournee({ etat, poste, onPoste, cherche, onCherche, onCommencer, onOu
       <div className="mo-jour-tete">
         <div><div className="mo-sur">{jour}</div><div className="mo-h1">Ma journée</div></div>
         <span className="mo-esp" />
-        <div className="mo-seg">{Object.entries(etat.postes).map(([k, l]) => <button key={k} className={poste === k ? 'on' : ''} onClick={() => onPoste(k)}>{l}</button>)}</div>
+        <button className="mo-poste" onClick={onPlan} style={{ borderColor: COUL_POSTE[poste] ?? 'var(--accent)' }}>
+          <i style={{ background: COUL_POSTE[poste] ?? 'var(--accent)' }} />Ligne {etat.postes[poste] ?? poste}<span>Changer de poste</span>
+        </button>
       </div>
+      <LigneMetro etat={etat} poste={poste} liste={liste} onOuvrir={onOuvrir} />
       <div className="mo-jour-corps">
         <div className="mo-frise">
           {!liste.length && <div className="mo-vide">Aucune procédure publiée pour le poste {etat.postes[poste]}.</div>}
@@ -284,7 +296,15 @@ function Classeur({ etat, partie, onPartie, ouverte, onOuvrir, onSuivre, onFo, o
   const chaps = [...etat.chapitres.filter((c) => c.partie === partie), { id: -1, partie, nom: 'Autres procédures' }]
   return (
     <div className="mo-classeur">
-      {!apercu && <div className="mo-parties">{Object.entries(etat.parties).map(([k, l]) => <button key={k} className={partie === k ? 'on' : ''} onClick={() => onPartie(k)}>{l}</button>)}</div>}
+      {!apercu && (
+        <div className="mo-ligne-parties" role="tablist">
+          {Object.entries(etat.parties).map(([k, l], i) => (
+            <button key={k} role="tab" aria-selected={partie === k} className={partie === k ? 'on' : ''} onClick={() => onPartie(k)}>
+              <i /><span>{l}</span><small>{etat.procedures.filter((x) => x.partie === k).length} · {i + 1}/4</small>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mo-classeur-corps">
         {!apercu && (
           <nav className="mo-som">
@@ -455,6 +475,258 @@ function Video({ url, onFermer }: { url: string; onFermer: () => void }) {
       <div className="mo-video" onClick={(e) => e.stopPropagation()}>
         <iframe src={src} title="Vidéo" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
         <button className="mo-bt g" onClick={onFermer}>Fermer</button>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ le plan « type métro » */
+
+/** Une couleur par ligne (poste), comme un plan de métro. */
+const COUL_POSTE: Record<string, string> = { vente: '#8D1D2C', production: '#B5762E', traiteur: '#4E7A5A', responsable: '#2F5D8A' }
+const ordreJour = (a: Proc, b: Proc) => MOMENTS_ORDRE.indexOf(a.moment) - MOMENTS_ORDRE.indexOf(b.moment) || (a.heure || '99').localeCompare(b.heure || '99') || a.code.localeCompare(b.code)
+const court = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
+const faitAujourdhui = (etat: Etat, id: number, poste?: string) => etat.execs.some((e) => e.procedureId === id && e.statut === 'fait' && (!poste || e.poste === poste))
+
+/**
+ * La première page de la tablette (client : « la première page est le choix du poste dans
+ * les tuiles » puis « en type métro, que tout le monde ait toujours la structure en tête ») :
+ * une ligne par poste, une station par procédure dans l'ordre de la journée (moments en
+ * bandes), une procédure de plusieurs postes = une correspondance. Toucher une ligne (sa
+ * tuile) = choisir son poste ; toucher une station = ouvrir la procédure.
+ */
+function PlanMetro({ etat, poste, onPoste, onOuvrir }: { etat: Etat; poste: string; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
+  const postes = Object.keys(etat.postes)
+  const cols = etat.procedures.filter((p) => p.postes.length).sort(ordreJour)
+  // largeur de la carte : les stations s'espacent pour tenir dans l'écran (défilement au-delà de 96 px par station)
+  const carteRef = useRef<HTMLDivElement>(null)
+  const [dispo, setDispo] = useState(860)
+  useEffect(() => {
+    const el = carteRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => { if (el.clientWidth > 0) setDispo(el.clientWidth) })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const L = 0, T = 214, DY = 92
+  // W = PAD + (n - 1)·CX + CX/2 + 150 = n·CX + 158 (la bande du premier moment ne sort pas à gauche ;
+  // à droite, la place du nom penché de la dernière station)
+  const CX = Math.max(96, Math.min(170, Math.floor((dispo - 158) / Math.max(1, cols.length))))
+  const PAD = Math.ceil(CX / 2) + 8
+  const W = Math.max(320, PAD + Math.max(0, cols.length - 1) * CX + Math.ceil(CX / 2) + 150)
+  const H = T + (postes.length - 1) * DY + 70
+  const xDe = (i: number) => L + PAD + i * CX
+  const yDe = (k: string) => T + postes.indexOf(k) * DY
+  // bandes des moments
+  const bandes: { m: string; a: number; b: number }[] = []
+  cols.forEach((p, i) => { const d = bandes[bandes.length - 1]; if (d && d.m === p.moment) d.b = i; else bandes.push({ m: p.moment, a: i, b: i }) })
+  return (
+    <div className="mo-plan">
+      <div className="mo-plan-tete">
+        <div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Le plan du manuel</div></div>
+      </div>
+      <div className="mo-plan-corps">
+        <div className="mo-plan-tuiles" style={{ paddingTop: T - (DY - 12) / 2 }}>
+          {postes.map((k) => {
+            const l = etat.procedures.filter((p) => p.postes.includes(k))
+            const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
+            return (
+              <button key={k} className={'mo-tuile-ligne' + (k === poste ? ' on' : '')} style={{ height: DY - 12, borderColor: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
+                <i style={{ background: COUL_POSTE[k] }} />
+                <span><b>{etat.postes[k]}</b><small>{l.length ? `${l.length} station${l.length > 1 ? 's' : ''} · ${f} faite${f > 1 ? 's' : ''} aujourd'hui` : 'aucune procédure'}</small></span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="mo-plan-carte" ref={carteRef}>
+          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Plan du manuel opératoire">
+            {bandes.map((b, i) => (
+              <g key={i}>
+                <rect x={xDe(b.a) - CX / 2} y={T - 46} width={(b.b - b.a + 1) * CX} height={H - T + 20} rx={14} fill={i % 2 ? '#F6F1EA' : '#FBF8F3'} />
+                <text x={xDe(b.a) - CX / 2 + 10} y={H - 14} className="mo-plan-moment">{court((etat.moments[b.m] ?? 'Au besoin').toUpperCase(), Math.floor(((b.b - b.a + 1) * CX - 16) / 8.5))}</text>
+              </g>
+            ))}
+            {postes.map((k) => {
+              const xs = cols.map((p, i) => (p.postes.includes(k) ? xDe(i) : null)).filter((x): x is number => x != null)
+              const y = yDe(k)
+              return xs.length
+                ? <line key={k} x1={xs[0]} y1={y} x2={xs[xs.length - 1]} y2={y} stroke={COUL_POSTE[k]} strokeWidth={11} strokeLinecap="round" />
+                : <line key={k} x1={PAD} y1={y} x2={PAD + 120} y2={y} stroke="#D6CDC1" strokeWidth={6} strokeDasharray="2 10" strokeLinecap="round" />
+            })}
+            {cols.map((p, i) => {
+              const x = xDe(i)
+              const ys = p.postes.filter((k) => postes.includes(k)).map(yDe).sort((a, b) => a - b)
+              const fait = faitAujourdhui(etat, p.id)
+              const corresp = ys.length > 1
+              return (
+                <g key={p.id} className="mo-plan-station" onClick={() => onOuvrir(p)} role="button" aria-label={`${p.code} ${p.titre}`}>
+                  <text transform={`translate(${x - 4} ${T - 58}) rotate(-38)`} className="mo-plan-nom">
+                    <tspan className="mo-plan-h">{p.heure ? p.heure + ' ' : ''}</tspan>{court(p.titre, 24)}
+                  </text>
+                  {corresp && <line x1={x} y1={ys[0]} x2={x} y2={ys[ys.length - 1]} stroke="#232220" strokeWidth={6} strokeLinecap="round" />}
+                  {corresp && postes.filter((k) => !p.postes.includes(k)).map(yDe).filter((y) => y > ys[0] && y < ys[ys.length - 1])
+                    .map((y) => <rect key={'p' + y} x={x - 6} y={y - 9} width={12} height={18} rx={3} fill="#FBF8F3" stroke="#232220" strokeWidth={2} />)}
+                  {ys.map((y) => (
+                    <circle key={y} cx={x} cy={y} r={corresp ? 12 : 10} fill={fait ? '#232220' : '#fff'} stroke={corresp ? '#232220' : COUL_POSTE[postes[(y - T) / DY]]} strokeWidth={4.5} />
+                  ))}
+                  {fait && ys.map((y) => <path key={'c' + y} d={`M${x - 5} ${y}l3.5 3.5 6.5-7`} fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />)}
+                  <rect x={x - CX / 2} y={T - 150} width={CX} height={H - T + 140} fill="transparent" />
+                </g>
+              )
+            })}
+          </svg>
+        </div>
+      </div>
+      <div className="mo-plan-legende">
+        <span><i className="st" />Station : une procédure</span>
+        <span><i className="co" />Correspondance : plusieurs postes</span>
+        <span><i className="fa" />Faite aujourd'hui</span>
+      </div>
+    </div>
+  )
+}
+
+/** La ligne du poste en tête de « Ma journée » : où l'on en est dans la journée. */
+function LigneMetro({ etat, poste, liste, onOuvrir }: { etat: Etat; poste: string; liste: Proc[]; onOuvrir: (p: Proc) => void }) {
+  if (!liste.length) return null
+  const coul = COUL_POSTE[poste] ?? '#8D1D2C'
+  const etats = liste.map((p) => {
+    const ex = etat.execs.filter((e) => e.procedureId === p.id && e.poste === poste)
+    return ex.some((e) => e.statut === 'encours') ? 'encours' : ex.some((e) => e.statut === 'fait') ? 'fait' : 'afaire'
+  })
+  // ici = la procédure en cours, sinon la première qui reste à faire
+  const enCours = etats.indexOf('encours')
+  const ici = enCours >= 0 ? enCours : etats.findIndex((e) => e !== 'fait')
+  return (
+    <div className="mo-ligne" style={{ ['--coul' as string]: coul }}>
+      <div className="mo-ligne-rail" />
+      {liste.map((p, i) => (
+        <button key={p.id} className={'mo-ligne-st ' + etats[i] + (i === ici ? ' ici' : '')} onClick={() => onOuvrir(p)}>
+          {i === ici && <em>Vous êtes ici</em>}
+          <i>{etats[i] === 'fait' && <svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-8.5" /></svg>}</i>
+          <span>{p.heure || etat.moments[p.moment] || ''}</span>
+          <b>{court(p.titre, 34)}</b>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ───────────── Maquettes de la première page (choix du client) ───────────── */
+type PlanProps = { etat: Etat; poste: string; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }
+/** Le moment de la journée d'après l'horloge (repère « Maintenant »). */
+function momentCourant(): string {
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes()
+  return m < 7 * 60 + 30 ? 'avant' : m < 18 * 60 ? 'service' : 'fermeture'
+}
+const MOMENTS_JOUR = ['avant', 'service', 'rush', 'fermeture']
+const MOMENT_COURT: Record<string, string> = { avant: 'Avant ouv.', service: 'Service', rush: 'Après rush', fermeture: 'Fermeture', semaine: 'La semaine', besoin: 'Au besoin' }
+function StructureJour({ etat }: { etat: Etat }) {
+  const ici = momentCourant()
+  return (
+    <div className="mo-sj">
+      {MOMENTS_JOUR.map((m, i) => (
+        <div key={m} className={'mo-sj-et' + (m === ici ? ' on' : '')}>
+          <span className="mo-sj-n">{i + 1}</span>
+          <span className="mo-sj-t">{etat.moments[m] ?? m}</span>
+          {m === ici && <em>Maintenant</em>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** A — quatre grandes tuiles, la journée en tête. */
+function PlanTuiles({ etat, poste, onPoste }: PlanProps) {
+  const postes = Object.keys(etat.postes)
+  return (
+    <div className="mo-plan">
+      <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Quel est votre poste ?</div></div></div>
+      <StructureJour etat={etat} />
+      <div className="mo-pt-grille">
+        {postes.map((k) => {
+          const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
+          const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
+          const restent = l.filter((p) => !faitAujourdhui(etat, p.id, k))
+          return (
+            <button key={k} className={'mo-pt' + (k === poste ? ' on' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
+              <div className="mo-pt-haut">
+                <b>{etat.postes[k]}</b>
+                <span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span>
+              </div>
+              <div className="mo-pt-barre"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></div>
+              <ol>
+                {restent.slice(0, 4).map((p) => (
+                  <li key={p.id}><span>{p.heure || MOMENT_COURT[p.moment] || ''}</span>{p.titre}</li>
+                ))}
+                {restent.length > 4 && <li className="plus">+ {restent.length - 4} autres</li>}
+                {!restent.length && l.length > 0 && <li className="fini">Tout est fait pour aujourd'hui</li>}
+              </ol>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** B — le tableau de la journée : postes en lignes, moments en colonnes. */
+function PlanTableau({ etat, poste, onPoste, onOuvrir }: PlanProps) {
+  const postes = Object.keys(etat.postes)
+  const moms = MOMENTS_ORDRE.filter((m) => m && etat.procedures.some((p) => p.moment === m && p.postes.length))
+  const ici = momentCourant()
+  return (
+    <div className="mo-plan">
+      <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">La journée du magasin</div></div></div>
+      <div className="mo-tb" style={{ gridTemplateColumns: `190px repeat(${moms.length}, minmax(150px, 1fr))` }}>
+        <div className="mo-tb-coin">Poste</div>
+        {moms.map((m) => <div key={m} className={'mo-tb-col' + (m === ici ? ' on' : '')}>{etat.moments[m]}{m === ici && <em>Maintenant</em>}</div>)}
+        {postes.map((k) => (
+          <Fragment key={k}>
+            <button className={'mo-tb-poste' + (k === poste ? ' on' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
+              <b>{etat.postes[k]}</b>
+              <span>{etat.procedures.filter((p) => p.postes.includes(k)).length} procédures ›</span>
+            </button>
+            {moms.map((m) => (
+              <div key={m} className={'mo-tb-case' + (m === ici ? ' on' : '')}>
+                {etat.procedures.filter((p) => p.postes.includes(k) && p.moment === m).sort(ordreJour).map((p) => {
+                  const fait = faitAujourdhui(etat, p.id, k)
+                  return (
+                    <button key={p.id} className={'mo-tb-p' + (fait ? ' fait' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onOuvrir(p)}>
+                      {p.heure && <span>{p.heure}</span>}{p.titre}{fait && <Ico d={I.check} />}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** C — une ligne droite par poste, noms à l'horizontale. */
+function PlanLignes({ etat, poste, onPoste, onOuvrir }: PlanProps) {
+  const postes = Object.keys(etat.postes)
+  return (
+    <div className="mo-plan">
+      <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">Les lignes du magasin</div></div></div>
+      <div className="mo-pl">
+        {postes.map((k) => {
+          const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
+          const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
+          return (
+            <div key={k} className={'mo-pl-rang' + (k === poste ? ' on' : '')}>
+              <button className="mo-pl-poste" style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
+                <b>{etat.postes[k]}</b><span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span><small>Ma journée ›</small>
+              </button>
+              <div className="mo-pl-ligne">
+                {l.length ? <LigneMetro etat={etat} poste={k} liste={l} onOuvrir={onOuvrir} /> : <div className="mo-vide">Aucune procédure publiée pour ce poste.</div>}
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

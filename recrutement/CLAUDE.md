@@ -66,6 +66,16 @@
   et leurs plages. Le contenu envoyé ou imprimé (e-mails, newsletters,
   documents) et les pages publiques ne sont pas concernés.
 
+- **Impressions PDF soignées** (client, 4 nov. 2026 : « bien soigner les layouts des impressions PDF par la
+  suite ») : tout PDF produit par le CRM (documents générés, rapports, dossiers, brochures) est RELU page
+  par page avant la mise en ligne (`pdftoppm`, vignettes) — marges sur chaque feuille, n° « n / N »,
+  jamais un titre, une annonce (« … : ») ou un bandeau seul en bas de page (`break-after: avoid`), une
+  rangée de photos, un cadre de signatures ou une ligne de tableau jamais coupés (`break-inside: avoid`,
+  un bloc `.garde` qui tient le titre avec son contenu), l'en-tête d'un tableau répété (`<thead>`), pas
+  de page presque vide. Tester avec le moteur de PRODUCTION (wkhtmltopdf : pas de flexbox, de grid, de
+  variables CSS ni d'`object-fit` — mise en page en tableaux et en mm, images recadrées par GD) ; le
+  diagnostic des données (`tools/diag-docpdf.php`) le permet avant la mise en ligne.
+
 ## Badges de fraîcheur (pipeline + localisation)
 
 - Logique dans `app/crm/web/src/data.ts` (`freshness`, `freshTip`) : point vert < 24 h
@@ -1145,7 +1155,7 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -3037,7 +3047,20 @@
   Guide pré-ouverture (condition « si signé », facultatif ; reprise `chaine_guide_formation_2026_11`).
   Un guide déjà en base n'est plus relié de nouveau à « Signature » par `crm_dip_maj` (la chaîne a pu
   le déplacer). Assistant franchisé : les deux guides dans la frise de l'étape 5.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (31) + `DIP_ANCIENS`
+- **Version 32 : le Guide des formations et compétences en DIX BLOCS** (client, 4 nov. 2026 : le
+  référentiel v25 — 53 formations, 56 compétences, 4 plans par profil — et son tableau « qui forme quoi,
+  quand, compris dans » ; « pour chaque candidat le nom des formateurs pour chaque section, qui doivent
+  signer en fin de cours et confirmer les compétences » ; maquette validée) : en-tête, **tableau de suivi**
+  (bloc · formations · formateur `{{ formateur_n }}` + rôle · points · validé le), 1 organisation, 2 les 25
+  modules, 3 qui forme quoi et quand (la ligne incomplète du client en rouge « [À CONFIRMER] » ; la
+  « redevance de formation » = la redevance d'assistance, art. 8.2.2), 4 catalogue (53 FO), 5 compétences
+  (56), 6 plans par profil, 7 évaluations TF Buddy (`<section data-tfbuddy="formations" data-no="7">` :
+  `data-no` = le numéro du titre, `expandTfbuddy`), 8 **une fiche de validation par bloc** (formateur,
+  dates, chaque point Acquise / À revoir, signatures formateur + franchisé). Les blocs : `lib/formation_blocs.php`
+  (GÉNÉRÉ depuis le référentiel, aucun nom ni budget) — les MÊMES que l'application mobile. Variables
+  `formateur_1` … `formateur_10` (manuelles, défaut « …………… », retenues pour le candidat ; PAS dans les
+  Conditions du contrat : c'est propre au candidat — elles se posent dans « Application mobile »). FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (32) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4479,6 +4502,45 @@
   `manuel_import_tfbuddy`, `manuel_magasin`, `manuel_pin`.
 - Le Manuel opératoire du Cockpit (consultant_BO, `/formation/#/manuel`) reste en place : il lit
   le panel TF Buddy ; celui du CRM est la version ÉDITÉE et diffusée aux magasins.
+
+## Application mobile : formation des candidats franchisés (4 nov. 2026)
+
+- Client : « un lien pour le PWA formateur (QR code pour valider sa section) et le PWA du candidat ; dans le
+  rail Application mobile, un tableau des candidats, lien + QR, le lien de chaque formateur désigné avec son
+  QR et leur avancement ; un clic = le rapport complet des formations et compétences acquises en PDF, la
+  signature de chaque module et les photos ; les formateurs valident sur leur application avec photos, leur
+  signature et celle du candidat » ; « ajouter l'e-mail, un lien par formateur » ; maquette validée.
+- **Serveur** `lib/formation.php` : tables `crm_fmt_suivis` (prospect = NOM, jeton du candidat, `ajoute`),
+  `crm_fmt_formateurs` (nom UNIQUE, e-mail, jeton), `crm_fmt_validations` (une par candidat et par bloc :
+  formateur, points `{id: {etat: acquis|revoir, com}}`, du, au, heures, lieu, remarque, signatures PNG,
+  `valide_le`), `crm_fmt_photos` (en base) — `fmt_schema`, drapeau `formation_schema_v`. Les 10 blocs =
+  `formation_blocs.php` (ceux du guide v32). **Formateur d'un bloc = `formateur_<n>`** retenu pour le candidat
+  (`crm_doc_valeurs`, la variable du guide : imprimé et application disent le même nom), sinon celle du réseau.
+  **UN lien par formateur** (par son nom) pour tous ses blocs et tous ses candidats ; un lien par candidat.
+  Candidats suivis : étape « Signature » atteinte (`proj_etape_signature`), ouverts ou abouti, + ceux ajoutés
+  à la main. Routes CRM : `GET /formation/suivi`, `POST /formation/suivi` {prospect}, `PUT /formation/formateur`
+  {prospect, bloc, nom, email?}, `POST /formation/envoyer` {role c|f}, `POST /formation/nouveau-lien`,
+  `POST /formation/rouvrir` {prospect, bloc} (validation et signatures retirées, photos gardées),
+  `GET /formation/rapport?prospect=&dl=`, `GET /formation/photo?id=`. Publiques (jeton, AVANT
+  l'authentification) : `GET /formation-app/vue?t=`, `GET|POST|DELETE /formation-app/photo`,
+  `POST /formation-app/valider` (tous les points, ≥ 1 photo, deux signatures ; un bloc validé = 409, verrouillé),
+  `GET /formation-app/rapport?t=` (candidat). Un formateur n'écrit QUE sur ses blocs. Rapport PDF
+  (`fmt_rapport_html` → `docpdf_rendre`) : synthèse, puis par bloc points, remarque, photos (recadrées par GD),
+  signatures — dans la langue du candidat (FR / NL, textes fixes `fmt_t`). E-mails des liens : textes fixes
+  FR / NL. Effacement RGPD, recommencer et renommage suivent (`crm_fmt_*`).
+- **Application** (`web/formation/index.html` → `public/formation/`, `src/formation/AppFormation.tsx`,
+  `formation.css` sur la charte de `app.css`, manifest + `sw.js` sans cache) : `#f=<jeton>` formateur — ses
+  candidats et ses blocs (« à valider » / ✓ date), puis la fiche du bloc : dates, heures, lieu, chaque point
+  Acquise / À revoir (+ commentaire), remarque, photos (réduites à 1280 px JPEG), signature du formateur et
+  du candidat au doigt, « Valider le bloc » grisé avec sa raison ; `#c=<jeton>` candidat — « n/10 », blocs et
+  formateurs, « Mon rapport de formation (PDF) ». Jeton gardé sur l'appareil (application installée). FR | NL.
+- **CRM** Suivi Candidat Franchisé → **Application mobile** (`VueAppMobile.tsx`, vue `appmobile`,
+  `#/application-mobile`, barre de commande) : par candidat — copier / ✉ / QR de son application, avancement,
+  « ▸ N/10 formateurs », « Rapport PDF » ; déplié, par bloc : formateur (liste des formateurs connus), e-mail
+  (vaut pour tous ses blocs), copier / ✉ / QR de SON lien, validation (« ✓ date · acquis/total », « Rouvrir »,
+  « en attente », « formateur à désigner »). QR agrandi (Échap) : copier, « ↻ Nouveau lien » (l'ancien ne
+  marche plus). « Ajouter un candidat… » pour un dossier pas encore signé. QR dessinés dans le navigateur
+  (`qrcode-generator`).
 
 ## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
 

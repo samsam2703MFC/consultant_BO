@@ -2277,15 +2277,29 @@ DIPHTML,
         'etape_formation' => true,
         'facultatif' => true,
         'nom' => 'Guide des formations et compétences',
-        'desc' => 'Remis au franchisé avant sa formation initiale : organisation, modules, compétences à acquérir et évaluations (TF Buddy). Hors DIP et hors contrat ; l’annexe 9 du DIP y renvoie.',
-        'vars' => [['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'desc' => 'Remis au franchisé avant sa formation initiale : les dix blocs et leur formateur, le tableau de suivi, les modules, le catalogue des formations, les compétences, les plans par profil, les évaluations (TF Buddy) et une fiche de validation signée par bloc. Hors DIP et hors contrat ; l’annexe 9 du DIP y renvoie.',
+        'vars' => [['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formateur_1', 'label' => 'Formateur · bloc 1 : Le réseau et la franchise (Franchiseur)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_2', 'label' => 'Formateur · bloc 2 : Emplacement et stratégie d’ouverture (Consultant développement)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_3', 'label' => 'Formateur · bloc 3 : Business plan et pilotage financier (Consultant finance)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_4', 'label' => 'Formateur · bloc 4 : Outils numériques (Consultant digital)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_5', 'label' => 'Formateur · bloc 5 : Recrutement et accueil (Consultant RH)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_6', 'label' => 'Formateur · bloc 6 : Hygiène, sécurité, allergènes (Responsable qualité)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_7', 'label' => 'Formateur · bloc 7 : Production technique (Formateur métier)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_8', 'label' => 'Formateur · bloc 8 : Vente, caisse, vitrine (Business coach)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_9', 'label' => 'Formateur · bloc 9 : Stage pratique (Magasin école du réseau)', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………'], ['key' => 'formateur_10', 'label' => 'Formateur · bloc 10 : Mise en route de la boutique (Garant d’ouverture (article 4.5 du Contrat))', 'source' => 'manual', 'required' => false, 'defaultValue' => '……………………']],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>GUIDE DES FORMATIONS ET COMPÉTENCES</h1>
 <p><strong>Franchisé :</strong> {{ nom }}<br><strong>Point de Vente :</strong> {{ zone }}<br><strong>Date :</strong> {{ date }}</p>
-<p>Ce guide détaille le programme de la formation initiale prévue à l’article 4.1.1 du Contrat de franchise et décrite à l’annexe 9 du Document d’information précontractuelle (DIP) : les modules de formation, les compétences à acquérir et les évaluations qui les valident. Il est remis au Franchisé avant le début de sa formation.</p>
-<p>Ce guide est un document d’accompagnement, tenu à jour par le Franchiseur à partir de son référentiel de formation. Il ne modifie aucun engagement du Contrat : en cas de différence, le Contrat prévaut.</p>
+<p>Ce guide détaille le programme de formation prévu à l’article 4.1.1 du Contrat de franchise et décrit à l’annexe 9 du Document d’information précontractuelle (DIP) : les modules de la formation initiale, qui forme quoi et quand, ce qui est compris dans le droit d’entrée et dans les redevances, le catalogue des formations du réseau, les compétences à acquérir et les plans de formation par profil. Il est remis au Franchisé avant le début de sa formation.</p>
+<p>Ce guide est un document d’accompagnement, tenu à jour par le Franchiseur à partir de son référentiel de formation (version 25). Il ne modifie aucun engagement du Contrat : en cas de différence, le Contrat prévaut.</p>
+<h2>Tableau de suivi de la formation</h2>
+<p>La formation est organisée en dix blocs, chacun confié à un formateur. En fin de bloc, le formateur confirme les compétences acquises et signe la fiche de validation du bloc (§ 8) avec le Franchisé, sur papier ou dans l’application de formation (lien et QR code remis par le Franchiseur).</p>
+<table><thead><tr><td><strong>Bloc</strong></td><td><strong>Formations</strong></td><td><strong>Formateur</strong></td><td><strong>Points à valider</strong></td><td><strong>Validé le</strong></td></tr></thead>
+<tr><td><strong>1.</strong> Le réseau et la franchise</td><td>FO-31, FO-32, FO-35</td><td>{{ formateur_1 }}<br><span style="color:#86868B">Franchiseur</span></td><td>3</td><td>……………</td></tr>
+<tr><td><strong>2.</strong> Emplacement et stratégie d’ouverture</td><td>FO-33, FO-38</td><td>{{ formateur_2 }}<br><span style="color:#86868B">Consultant développement</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>3.</strong> Business plan et pilotage financier</td><td>FO-34</td><td>{{ formateur_3 }}<br><span style="color:#86868B">Consultant finance</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>4.</strong> Outils numériques</td><td>FO-36</td><td>{{ formateur_4 }}<br><span style="color:#86868B">Consultant digital</span></td><td>1</td><td>……………</td></tr>
+<tr><td><strong>5.</strong> Recrutement et accueil</td><td>FO-29, FO-30</td><td>{{ formateur_5 }}<br><span style="color:#86868B">Consultant RH</span></td><td>2</td><td>……………</td></tr>
+<tr><td><strong>6.</strong> Hygiène, sécurité, allergènes</td><td>FO-02, FO-16</td><td>{{ formateur_6 }}<br><span style="color:#86868B">Responsable qualité</span></td><td>4</td><td>……………</td></tr>
+<tr><td><strong>7.</strong> Production technique</td><td>FO-03, FO-07, FO-08, FO-09, FO-12, modules du § 2</td><td>{{ formateur_7 }}<br><span style="color:#86868B">Formateur métier</span></td><td>9</td><td>……………</td></tr>
+<tr><td><strong>8.</strong> Vente, caisse, vitrine</td><td>FO-01, FO-14, FO-20</td><td>{{ formateur_8 }}<br><span style="color:#86868B">Business coach</span></td><td>8</td><td>……………</td></tr>
+<tr><td><strong>9.</strong> Stage pratique</td><td>FO-37</td><td>{{ formateur_9 }}<br><span style="color:#86868B">Magasin école du réseau</span></td><td>1</td><td>……………</td></tr>
+<tr><td><strong>10.</strong> Mise en route de la boutique</td><td>FO-24, FO-27</td><td>{{ formateur_10 }}<br><span style="color:#86868B">Garant d’ouverture (article 4.5 du Contrat)</span></td><td>3</td><td>……………</td></tr>
+</table>
 <h2>1. Organisation de la formation initiale</h2>
 <ul>
 <li>une formation théorique de {{ formation_theorique }} ;</li>
@@ -2320,86 +2334,382 @@ DIPHTML,
 <tr><td>Traiteur</td><td>Poké</td><td>Préparer les pokés selon la recette.</td><td>4 h</td></tr>
 <tr><td>Traiteur</td><td>Salades froides</td><td>Préparer les salades froides en respectant la recette de la franchise.</td><td>12 h</td></tr>
 <tr><td></td><td><strong>Total</strong></td><td></td><td><strong>184 h</strong></td></tr></table>
-<h2>3. Compétences à acquérir</h2>
-<section data-tfbuddy="competences">
-<p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous, réparties en cinq blocs.</p>
-<h3>Transversal</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C001</td><td>Hospitalité &amp; attitude maison</td><td>Accueil chaleureux, sincère, cohérent avec L’Atelier</td></tr>
-<tr><td>C002</td><td>Présentation personnelle</td><td>Uniforme propre, hygiène impeccable</td></tr>
-<tr><td>C003</td><td>Gestion du stress</td><td>Rester efficace et calme en période de rush</td></tr>
-<tr><td>C004</td><td>Hygiène personnelle</td><td>Respect des règles HACCP de base</td></tr>
-<tr><td>C005</td><td>Respect des SOP</td><td>Appliquer les procédures standardisées</td></tr>
+<h2>3. Qui forme quoi, et quand</h2>
+<p>Les codes renvoient au catalogue des formations (§ 4).</p>
+<table><thead><tr><td><strong>Quand</strong></td><td><strong>Formation</strong></td><td><strong>Qui forme</strong></td><td><strong>Compris dans</strong></td></tr></thead>
+<tr><td rowspan="9"><strong>Avant l’ouverture</strong></td><td>Identité, modèle de franchise, Manuel opératoire (FO-31, FO-32, FO-35)</td><td>Franchiseur</td><td>Droit d’entrée</td></tr>
+<tr><td>Emplacement, stratégie d’ouverture à J-90 (FO-33, FO-38)</td><td>Consultant développement</td><td>Droit d’entrée</td></tr>
+<tr><td>Business plan et bouclage financier (FO-34)</td><td>Consultant finance</td><td>Droit d’entrée (le plan financier se fait avec votre fiscaliste, non compris)</td></tr>
+<tr><td>Outils numériques : caisse, TF Buddy (FO-36)</td><td>Consultant digital</td><td>Droit d’entrée</td></tr>
+<tr><td>Recrutement, accueil des nouveaux collaborateurs (FO-29, FO-30)</td><td>Consultant RH</td><td>Droit d’entrée</td></tr>
+<tr><td>Hygiène, HACCP, allergènes (FO-02, FO-16)</td><td>Responsable qualité</td><td>Droit d’entrée</td></tr>
+<tr><td>Production technique (FO-03, FO-07 à FO-09, FO-12 et les modules du § 2)</td><td>Formateur métier</td><td>Droit d’entrée</td></tr>
+<tr><td>Vente, caisse, vitrine (FO-01, FO-14, FO-20)</td><td>Business coach</td><td>Droit d’entrée</td></tr>
+<tr><td>Stage pratique (FO-37)</td><td>Magasin école du réseau</td><td>Droit d’entrée</td></tr>
+<tr><td rowspan="1"><strong>Ouverture</strong></td><td>Mise en route : planning, casse et invendus (FO-24, FO-27)</td><td>Garant d’ouverture (article 4.5 du Contrat)</td><td>Droit d’entrée</td></tr>
+<tr><td rowspan="1"><strong>Équipe</strong></td><td>Vendeurs, opérateurs, chefs de section (plans de formation du § 6)</td><td>Le franchisé ou son responsable, avec les supports du réseau ; contrôle par le business coach</td><td>Supports compris</td></tr>
+<tr><td rowspan="6"><strong>Formation continue</strong></td><td>Gestion du personnel, conflits (FO-06, FO-18)</td><td>Business coach</td><td rowspan="6">Redevance d’assistance (formation continue, article 8.2.2 du Contrat)</td></tr>
+<tr><td>Engager le bon collaborateur (FO-29)</td><td>Consultant RH</td></tr>
+<tr><td>Démarcher, constituer une base de clients (FO-43, FO-45)</td><td>Consultant marketing</td></tr>
+<tr><td>Vente suggestive (FO-13, FO-19)</td><td>Business coach</td></tr>
+<tr><td>Horaires (FO-24), gestion du temps, motivation (formation à créer)</td><td>Business coach, seulement si nécessaire</td></tr>
+<tr><td>Budget, résultats, bilan, trésorerie (FO-05, FO-41)</td><td>Consultant finance <span style="color:#B42318">[À CONFIRMER]</span></td></tr>
 </table>
+<h2>4. Catalogue des formations du réseau</h2>
+<p>Le réseau propose 53 formations. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.</p>
+<h3>Formation initiale du franchisé</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-31</td><td>Identité et ADN de L’Atelier By</td><td>Gestion</td><td>Ponctuelle</td><td>Franchiseur</td></tr>
+<tr><td>FO-32</td><td>Modèle de franchise et cadre contractuel</td><td>Gestion</td><td>Ponctuelle</td><td>Franchiseur</td></tr>
+<tr><td>FO-33</td><td>Étude de marché et emplacement</td><td>Gestion</td><td>Ponctuelle</td><td>Consultant développement</td></tr>
+<tr><td>FO-34</td><td>Bouclage financier et business plan</td><td>Gestion</td><td>Ponctuelle</td><td>Consultant finance</td></tr>
+<tr><td>FO-35</td><td>Manuel opératoire : lecture intégrale et cas pratiques</td><td>Gestion</td><td>Ponctuelle</td><td>Franchiseur</td></tr>
+<tr><td>FO-36</td><td>Outils numériques : TF Buddy et écosystème informatique</td><td>Gestion</td><td>Ponctuelle</td><td>Consultant digital</td></tr>
+<tr><td>FO-37</td><td>Stage pratique dans un magasin école (4 à 6 semaines)</td><td>Vente · Production</td><td>Ponctuelle</td><td>Magasin école du réseau</td></tr>
+<tr><td>FO-38</td><td>Stratégie d’ouverture, de J-90 à J</td><td>Gestion</td><td>Ponctuelle</td><td>Consultant développement</td></tr>
+</table>
+<h3>Production et recettes</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-03</td><td>Production et recettes signature</td><td>Boulangerie · Pâtisserie · Traiteur</td><td>Semestrielle</td><td>Formateur métier</td></tr>
+<tr><td>FO-07</td><td>Boulangerie technique</td><td>Boulangerie · Pâtisserie</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-08</td><td>Pâtisserie technique</td><td>Pâtisserie</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-09</td><td>Viennoiserie et feuilletage</td><td>Boulangerie · Pâtisserie</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-11</td><td>Barista et boissons chaudes</td><td>Vente</td><td>Semestrielle</td><td>Formateur métier</td></tr>
+</table>
+<h3>Opérations du point de vente</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-10</td><td>Traiteur : préparations froides et chaudes</td><td>Opérationnel</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-46</td><td>Click &amp; Collect et livraison : préparation et remise</td><td>Opérationnel</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-47</td><td>Webshop : gestion du catalogue et du stock en ligne</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-51</td><td>Sandwicherie : pain, garnitures et formules</td><td>Opérationnel</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-52</td><td>Salades et bowls : compositions signature</td><td>Opérationnel</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-53</td><td>Comptoir fromages : sélection, conservation et conseil</td><td>Opérationnel</td><td>Annuelle</td><td>Business coach</td></tr>
+</table>
+<h3>Vente et organisation</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-01</td><td>Formation vendeur (initiale et recyclage)</td><td>Vente</td><td>Semestrielle</td><td>Business coach</td></tr>
+<tr><td>FO-04</td><td>Merchandising et expérience client</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-05</td><td>Pilotage commercial (franchisé, responsable)</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-12</td><td>Cuisson et gestion du four</td><td>Boulangerie · Pâtisserie</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-13</td><td>Vente conseil approfondie</td><td>Vente</td><td>Semestrielle</td><td>Business coach</td></tr>
+<tr><td>FO-14</td><td>Encaissement et gestion de la caisse</td><td>Vente</td><td>Semestrielle</td><td>Business coach</td></tr>
+<tr><td>FO-15</td><td>Service client premium</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-17</td><td>Accueil multilingue (FR, NL, EN)</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-18</td><td>Gestion des conflits avec les clients</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-19</td><td>Vente additionnelle et complémentaire</td><td>Vente</td><td>Semestrielle</td><td>Business coach</td></tr>
+<tr><td>FO-20</td><td>Vitrine et merchandising visuel</td><td>Vente</td><td>Trimestrielle</td><td>Business coach</td></tr>
+<tr><td>FO-24</td><td>Planification et gestion des plannings</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-25</td><td>Inventaire et gestion des stocks</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-26</td><td>Réception des marchandises et ProdAtelier</td><td>Gestion</td><td>Annuelle</td><td>Responsable qualité</td></tr>
+<tr><td>FO-27</td><td>Gestion de la casse et des invendus</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+</table>
+<h3>Hygiène, sécurité et conformité</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-02</td><td>Hygiène et HACCP (obligatoire chaque année)</td><td>Boulangerie · Pâtisserie · Traiteur · Vente</td><td>Annuelle</td><td>Responsable qualité</td></tr>
+<tr><td>FO-16</td><td>Allergènes et réglementation FIC</td><td>Vente · Production</td><td>Annuelle</td><td>Responsable qualité</td></tr>
+<tr><td>FO-44</td><td>Réglementation alimentaire avancée</td><td>Vente · Production</td><td>Annuelle</td><td>Responsable qualité</td></tr>
+</table>
+<h3>Encadrement</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-21</td><td>Chef de section vente</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-22</td><td>Chef de section boulangerie-pâtisserie</td><td>Boulangerie · Pâtisserie</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-23</td><td>Chef de section traiteur</td><td>Traiteur</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-28</td><td>Adjoint du manager</td><td>Vente · Production</td><td>Annuelle</td><td>Business coach</td></tr>
+</table>
+<h3>Ressources humaines</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-29</td><td>Recrutement et sourcing</td><td>Gestion</td><td>Annuelle</td><td>Consultant RH</td></tr>
+<tr><td>FO-30</td><td>Accueil d’un nouveau collaborateur</td><td>Gestion</td><td>Annuelle</td><td>Consultant RH</td></tr>
+</table>
+<h3>Échanges entre franchisés</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-06</td><td>Animation d’équipe et RH (franchisé, responsable)</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-48</td><td>Vente en ligne omnicanale : stratégie et pilotage</td><td>Stratégique</td><td>Annuelle</td><td>Business coach</td></tr>
+</table>
+<h3>Formation continue</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-39</td><td>Master class métier annuelle</td><td>Boulangerie · Pâtisserie · Traiteur</td><td>Annuelle</td><td>Formateur métier</td></tr>
+<tr><td>FO-40</td><td>Veille concurrentielle et comparaison au réseau</td><td>Gestion</td><td>Annuelle</td><td>Business coach</td></tr>
+<tr><td>FO-41</td><td>Gestion financière avancée</td><td>Gestion</td><td>Annuelle</td><td>Consultant finance</td></tr>
+<tr><td>FO-42</td><td>Développement vers plusieurs boutiques</td><td>Gestion</td><td>Ponctuelle</td><td>Franchiseur</td></tr>
+<tr><td>FO-43</td><td>Communication locale et réseaux sociaux</td><td>Gestion</td><td>Annuelle</td><td>Consultant marketing</td></tr>
+<tr><td>FO-45</td><td>Animation commerciale et saisons</td><td>Vente</td><td>Annuelle</td><td>Business coach</td></tr>
+</table>
+<h3>Pilotage de plusieurs boutiques</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
+<tr><td>FO-49</td><td>Gérant de plusieurs boutiques : gouvernance et pilotage</td><td>Stratégique</td><td>Annuelle</td><td>Direction du Franchiseur</td></tr>
+<tr><td>FO-50</td><td>Reporting consolidé et arbitrage entre boutiques</td><td>Stratégique</td><td>Annuelle</td><td>Direction du Franchiseur</td></tr>
+</table>
+<h2>5. Compétences à acquérir</h2>
+<p>56 compétences, réparties en 15 familles ; chacune est enseignée par la formation indiquée (§ 4).</p>
 <h3>Vente</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C006</td><td>Accueil client</td><td>Accueillir, orienter, conseiller le client</td></tr>
-<tr><td>C007</td><td>Réassort vitrine</td><td>Remplissage, FIFO, esthétique de la vitrine</td></tr>
-<tr><td>C008</td><td>Gestion caisse</td><td>Encaissement, clôture, gestion des moyens de paiement</td></tr>
-<tr><td>C009</td><td>Encodage commande</td><td>Encoder les commandes clients au comptoir ou par téléphone</td></tr>
-<tr><td>C010</td><td>Découpe tarte</td><td>Découper les tartes proprement et de façon régulière</td></tr>
-<tr><td>C011</td><td>Préparation commande</td><td>Préparer et mettre en sac les commandes complètes</td></tr>
-<tr><td>C012</td><td>Répondre au téléphone</td><td>Répondre avec professionnalisme, prise de commande claire</td></tr>
-<tr><td>C013</td><td>Upselling</td><td>Proposer des ventes additionnelles pertinentes</td></tr>
-<tr><td>C014</td><td>Encodage des poubelles</td><td>Encoder les déchets et poubelles selon la procédure</td></tr>
-<tr><td>C015</td><td>Emballage des tartes</td><td>Emballer les tartes selon le standard L’Atelier</td></tr>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Accueil client en moins de 3 secondes</td><td>Regard, sourire et bonjour en moins de 3 secondes à chaque entrée d’un client.</td><td>FO-01</td><td>Débutant → confirmé</td></tr>
+<tr><td>Conseil produit</td><td>Orienter le client, expliquer la gamme, raconter le produit, recommander ce qui lui convient.</td><td>FO-01</td><td>Confirmé</td></tr>
+<tr><td>Vente additionnelle et complémentaire</td><td>Une proposition complémentaire au moins par client (boisson et pâtisserie, formule).</td><td>FO-01</td><td>Confirmé</td></tr>
+<tr><td>Encaissement et caisse</td><td>Ticket remis, écart de caisse inférieur à 0,5 %, moyens de paiement, clôture journalière.</td><td>FO-01</td><td>Débutant → confirmé</td></tr>
+<tr><td>Fidélisation et application de fidélité</td><td>Inscription à l’application, activation du programme, identification par NFC ou QR, panier ambassadeur.</td><td>FO-01</td><td>Confirmé</td></tr>
+<tr><td>Standards de l’expérience client</td><td>Accueil en moins de 3 secondes, sourire, formule d’au revoir, ticket systématique : mesurables au chronomètre.</td><td>FO-04</td><td>Confirmé</td></tr>
+<tr><td>Vente B2B traiteur</td><td>Prise de commande par téléphone ou e-mail, devis, suivi de la livraison, facturation aux professionnels.</td><td>FO-15</td><td>Expert</td></tr>
+<tr><td>Gestion des conflits avec les clients</td><td>Écoute active, désescalade, geste commercial, relais au franchisé.</td><td>FO-18</td><td>Confirmé</td></tr>
+<tr><td>Vitrine et merchandising visuel</td><td>Montage du matin, réassort, étiquetage selon la charte, photos des produits, propreté.</td><td>FO-20</td><td>Confirmé</td></tr>
+</table>
+<h3>Transversal</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>HACCP et hygiène</td><td>5M, températures, 14 allergènes, lavage des mains, fiches HACCP ; formation obligatoire chaque année.</td><td>FO-02</td><td>Base → validé</td></tr>
+<tr><td>Premier entré, premier sorti et dates limites</td><td>Produits les plus anciens devant, contrôle continu des dates limites, retrait immédiat d’un produit dépassé.</td><td>FO-02</td><td>Confirmé</td></tr>
+<tr><td>Merchandising de la vitrine</td><td>Plan de vitrine, présentation face au client, signalétique des produits phares, charte de la marque, renouvellement de la publicité sur le lieu de vente.</td><td>FO-04</td><td>Confirmé</td></tr>
+<tr><td>Sécurité au travail</td><td>Équipements de protection, gestes et postures, équipements à risque (four, trancheuse), procédures en cas d’incident.</td><td>FO-02</td><td>Base</td></tr>
+<tr><td>Conformité réglementaire</td><td>Affichages obligatoires, allergènes (FIC), étiquetage, droits et devoirs de l’employeur.</td><td>FO-16</td><td>Validé</td></tr>
+<tr><td>Accueil multilingue</td><td>Accueil en français, en néerlandais et en anglais, vocabulaire des produits.</td><td>FO-17</td><td>Confirmé</td></tr>
+</table>
+<h3>Production</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Pain et boulangerie technique</td><td>Pétrissage, hydratation, pousse contrôlée, façonnage, cuisson de la gamme signature.</td><td>FO-07</td><td>Notions → confirmé</td></tr>
+<tr><td>Viennoiserie et feuilletage</td><td>Tourage, détrempe, beurrage, croissants et couques signature.</td><td>FO-09</td><td>Notions → confirmé</td></tr>
+<tr><td>Pâtisserie technique</td><td>Crèmes, ganaches, montage, glaçages, finitions de la gamme signature.</td><td>FO-08</td><td>Base → confirmé</td></tr>
+<tr><td>Salades et traiteur froid</td><td>Composition, conservation, dates limites, dressage.</td><td>FO-10</td><td>Base</td></tr>
+<tr><td>Sandwichs et wraps</td><td>Garniture, montage, conservation, emballage pour le client.</td><td>FO-10</td><td>Base</td></tr>
+<tr><td>Cuisson et gestion du four</td><td>Vagues de cuisson, programmes du four, température et durée, défournement, lecture du produit cuit.</td><td>FO-12</td><td>Confirmé</td></tr>
 </table>
 <h3>Traiteur</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C016</td><td>Mise en place</td><td>Préparer un poste complet et prêt pour le service</td></tr>
-<tr><td>C017</td><td>Préparation des plaquettes Flip Flap</td><td>Assembler les plaquettes Flip Flap selon la fiche technique</td></tr>
-<tr><td>C018</td><td>Montage des pokés</td><td>Monter les pokés selon la recette et la présentation attendue</td></tr>
-<tr><td>C019</td><td>Découpage du saumon</td><td>Découper le saumon en respectant l’hygiène et les portions</td></tr>
-<tr><td>C020</td><td>Lecture d’une fiche recette</td><td>Lire et exécuter une fiche recette sans interprétation</td></tr>
-<tr><td>C021</td><td>Composition des salades</td><td>Composer les salades conformément aux fiches techniques</td></tr>
-<tr><td>C022</td><td>Cuisson des aliments au four</td><td>Cuire correctement les aliments au four</td></tr>
-<tr><td>C023</td><td>Cuisson des aliments à la poêle</td><td>Maîtriser les cuissons à la poêle</td></tr>
-<tr><td>C024</td><td>Sauces pour plats chauds</td><td>Réaliser des sauces chaudes stabilisées et goûteuses</td></tr>
-<tr><td>C025</td><td>Mayonnaise</td><td>Réaliser une mayonnaise stable</td></tr>
-<tr><td>C026</td><td>Préparation d’une commande d’après bon de commande</td><td>Préparer une commande selon le bon de commande</td></tr>
-<tr><td>C027</td><td>Vérification des DLC</td><td>Contrôler les dates limites de consommation</td></tr>
-<tr><td>C028</td><td>Étiquetage produit</td><td>Étiqueter les produits correctement</td></tr>
-<tr><td>C029</td><td>Étiquetage DLC</td><td>Étiqueter les DLC de façon rigoureuse</td></tr>
-<tr><td>C030</td><td>Découpe des légumes</td><td>Découper les légumes de façon régulière et efficace</td></tr>
-<tr><td>C031</td><td>Composition des plats préparés</td><td>Assembler les plats préparés selon la fiche technique</td></tr>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Traiteur froid</td><td>Sandwichs, salades, plats froids selon les recettes et les standards de la marque.</td><td>FO-10</td><td>Confirmé</td></tr>
+<tr><td>Traiteur chaud</td><td>Cuisson des plats chauds, dressage, températures de service, organisation du poste chaud.</td><td>FO-10</td><td>Confirmé</td></tr>
+<tr><td>Traiteur B2B et événements</td><td>Commandes d’entreprises, devis, livraisons groupées, facturation aux professionnels.</td><td>FO-15</td><td>Expert</td></tr>
 </table>
-<h3>Boulangerie</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C032</td><td>Mise sur plaque</td><td>Positionner correctement les produits sur plaque</td></tr>
-<tr><td>C033</td><td>Rangement chambre froide négative</td><td>Ranger correctement la chambre froide négative</td></tr>
-<tr><td>C034</td><td>Rangement chambre froide</td><td>Ranger correctement la chambre froide positive</td></tr>
-<tr><td>C035</td><td>Nappage</td><td>Réaliser un nappage propre et homogène</td></tr>
-<tr><td>C036</td><td>Préparation crème fraîche</td><td>Préparer correctement la crème fraîche</td></tr>
-<tr><td>C037</td><td>Préparation crème pâtissière</td><td>Réaliser une crème pâtissière conforme</td></tr>
-<tr><td>C038</td><td>Préparation crème chibouste</td><td>Réaliser une crème chibouste</td></tr>
-<tr><td>C039</td><td>Abricotage</td><td>Abricoter les produits selon le standard</td></tr>
-<tr><td>C040</td><td>Dorer les couques</td><td>Appliquer la dorure régulièrement</td></tr>
-<tr><td>C041</td><td>Programmes du four</td><td>Utiliser les programmes four adaptés</td></tr>
-<tr><td>C042</td><td>Vérification des cuissons</td><td>Vérifier la bonne cuisson des produits</td></tr>
-<tr><td>C043</td><td>Gestion des pousses</td><td>Gérer les temps et conditions de pousse</td></tr>
-<tr><td>C044</td><td>Vérification des produits poussés</td><td>Contrôler les produits après pousse</td></tr>
-<tr><td>C045</td><td>Scanner le stock</td><td>Scanner les stocks selon la procédure</td></tr>
-<tr><td>C046</td><td>Chocolat miroir</td><td>Préparer un glaçage miroir conforme</td></tr>
-<tr><td>C047</td><td>Appareil à sucre</td><td>Réaliser un appareil à sucre</td></tr>
-<tr><td>C048</td><td>Appareil à flan</td><td>Réaliser un appareil à flan</td></tr>
-<tr><td>C049</td><td>Décorations diverses</td><td>Réaliser les décorations de finition</td></tr>
-<tr><td>C050</td><td>Lecture de la liste de production</td><td>Lire et prioriser une liste de production</td></tr>
+<h3>Barista</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Extraction de l’espresso</td><td>Mouture, tassage, temps d’extraction, température de l’eau : un espresso conforme.</td><td>FO-11</td><td>Base → confirmé</td></tr>
+<tr><td>Latte art et boissons au lait</td><td>Texture du lait, micro-mousse, motifs (cœur, rosette), boissons de la gamme.</td><td>FO-11</td><td>Confirmé</td></tr>
 </table>
-<h3>Management</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C051</td><td>Gestion des stocks</td><td>Superviser la gestion des stocks</td></tr>
-<tr><td>C052</td><td>Commandes fournisseurs</td><td>Passer les commandes aux fournisseurs</td></tr>
-<tr><td>C053</td><td>Horaires</td><td>Élaborer les horaires de l’équipe</td></tr>
-<tr><td>C054</td><td>Recrutement</td><td>Participer au processus de recrutement ou le diriger</td></tr>
-<tr><td>C055</td><td>Tableaux de KPI</td><td>Remplir et interpréter les tableaux de KPI</td></tr>
-<tr><td>C056</td><td>Formation</td><td>Assurer la formation des collaborateurs</td></tr>
-<tr><td>C057</td><td>Contrôle qualité</td><td>Superviser le contrôle qualité des produits et du service</td></tr>
-<tr><td>C058</td><td>Contrôle sécurité alimentaire</td><td>Contrôler l’application des règles de sécurité alimentaire</td></tr>
-<tr><td>C059</td><td>Audit interne</td><td>Réaliser des audits internes</td></tr>
-<tr><td>C060</td><td>Team building</td><td>Organiser des actions de cohésion d’équipe</td></tr>
+<h3>Sandwicherie</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Sandwicherie et formules</td><td>Choix du pain, préparation des garnitures, assemblage propre, formules du midi (sandwich, boisson, dessert), conservation en vitrine et rotation.</td><td>FO-51</td><td>Débutant → confirmé</td></tr>
 </table>
+<h3>Salades et bowls</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Salades et bowls signature</td><td>Recettes signature, sauces et assaisonnements, présentation en vitrine et à la commande, emballage à emporter compatible avec la livraison.</td><td>FO-52</td><td>Débutant → confirmé</td></tr>
+</table>
+<h3>Fromages</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Comptoir fromages et conseil</td><td>Connaissance de la gamme (familles, origines, profils de goût), chaîne du froid, découpe respectueuse du produit, conseil et accords (pain, vin, confitures).</td><td>FO-53</td><td>Confirmé</td></tr>
+</table>
+<h3>Click &amp; Collect et livraison</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Préparation des commandes à emporter et livrées</td><td>Lecture de la commande (application ou plateforme), sélection des produits du plus ancien au plus récent, emballage adapté (sec, frais, chaud), étiquetage, zone d’attente, notification du statut.</td><td>FO-46</td><td>Débutant → confirmé</td></tr>
+<tr><td>Remise de la commande au client ou au livreur</td><td>Vérification de l’identité (nom et QR) ou du livreur, contrôle final, geste commercial, clôture par scan du QR, demande d’avis Google.</td><td>FO-46</td><td>Confirmé</td></tr>
+<tr><td>Litiges sur les commandes en ligne</td><td>Réclamation (produit manquant ou abîmé, livraison hors créneau), geste commercial proportionné, relais vers la plateforme, traçabilité dans TF Buddy.</td><td>FO-46</td><td>Confirmé → expert</td></tr>
+</table>
+<h3>Webshop</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Gestion du catalogue en ligne</td><td>Mise à jour des produits (photos, descriptions, prix, allergènes), disponibilités, créneaux de retrait, promotions, plateformes de livraison.</td><td>FO-47</td><td>Confirmé → expert</td></tr>
+<tr><td>Pilotage des ventes en ligne</td><td>Visiteurs, conversion, panier moyen en ligne comparé à la boutique, ruptures, sources de trafic, retour des campagnes ; plan d’action mensuel.</td><td>FO-48</td><td>Expert</td></tr>
+</table>
+<h3>Stocks</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Inventaire et gestion des stocks</td><td>Procédure hebdomadaire, valorisation, écarts, rotations, alertes dans TF Buddy.</td><td>FO-25</td><td>Confirmé</td></tr>
+<tr><td>Réception des marchandises</td><td>Livraisons de l’atelier de production du réseau, conformité, chaîne du froid, anomalies.</td><td>FO-26</td><td>Confirmé</td></tr>
+<tr><td>Gestion de la casse et des invendus</td><td>Pesée, traçabilité dans TF Buddy, analyse des causes, plan de réduction, valorisation des invendus.</td><td>FO-27</td><td>Confirmé</td></tr>
+</table>
+<h3>Planification</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Planification des équipes</td><td>Prévision de la fréquentation, dimensionnement de l’équipe, respect du droit du travail, planning dans TF Buddy.</td><td>FO-24</td><td>Confirmé</td></tr>
+<tr><td>Ouverture de la boutique</td><td>Équipements, contrôle HACCP du matin, vitrine, propreté, briefing de cinq minutes.</td><td>FO-01</td><td>Base</td></tr>
+<tr><td>Fermeture de la boutique</td><td>Inventaire, comptage de la caisse, nettoyage en profondeur, mise en sécurité.</td><td>FO-01</td><td>Base</td></tr>
+</table>
+<h3>Ressources humaines</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Briefing du matin</td><td>Cinq minutes : produits du jour, priorité commerciale, énergie de l’équipe, informations du Franchiseur.</td><td>FO-06</td><td>Confirmé</td></tr>
+<tr><td>Réunion hebdomadaire</td><td>Ordre du jour, animation, suivi des actions, retour sur la semaine, planning de la semaine suivante.</td><td>FO-06</td><td>Confirmé</td></tr>
+<tr><td>Évaluation des collaborateurs</td><td>Évaluation des compétences dans TF Buddy, entretien semestriel, plan de développement individuel.</td><td>FO-06</td><td>Expert</td></tr>
+<tr><td>Accueil d’un nouveau collaborateur</td><td>Contrat, cinq premiers jours, parcours à 30, 60 et 90 jours, évaluation de la période d’essai.</td><td>FO-30</td><td>Confirmé</td></tr>
+<tr><td>Recrutement et sourcing</td><td>Recherche de candidats, entretiens, sélection sur les compétences, intégration, marque employeur.</td><td>FO-29</td><td>Confirmé</td></tr>
+<tr><td>Gestion des conflits et droit du travail</td><td>Méthode de résolution des conflits, droit du travail belge (durée du travail, congés, contrats).</td><td>FO-06</td><td>Expert</td></tr>
+</table>
+<h3>Pilotage</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Pilotage commercial de la vente</td><td>Ticket moyen, articles par ticket, part des formules dans le chiffre d’affaires, ventes des produits phares comparées au réseau.</td><td>FO-05</td><td>Confirmé</td></tr>
+<tr><td>Pilotage de la production</td><td>Plan de production, casse, marge par produit, indicateurs du laboratoire.</td><td>FO-05</td><td>Confirmé</td></tr>
+<tr><td>Pilotage du traiteur</td><td>Activité B2B, marge traiteur, prévisions, délai de paiement des clients professionnels.</td><td>FO-05</td><td>Confirmé</td></tr>
+<tr><td>Pilotage de la franchise</td><td>Reporting au Franchiseur, redevances, tableau de bord TF Buddy, compte de résultat mensuel, comparaison au réseau.</td><td>FO-05</td><td>Expert</td></tr>
+<tr><td>Lecture du tableau de bord</td><td>Chiffre d’affaires, ticket, marge, part des formules, indicateurs hebdomadaires et mensuels : décider à partir des données.</td><td>FO-05</td><td>Confirmé</td></tr>
+<tr><td>Gestion financière avancée</td><td>Analyse des écarts, optimisation de la marge, politique de prix, trésorerie.</td><td>FO-41</td><td>Expert</td></tr>
+<tr><td>Passage à plusieurs boutiques</td><td>Passage d’une à deux puis trois boutiques, délégation, structure d’encadrement.</td><td>FO-42</td><td>Expert</td></tr>
+</table>
+<h3>Plusieurs boutiques</h3>
+<table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
+<tr><td>Délégation à plusieurs sites</td><td>Faire monter en compétences un manager par boutique, définir ce qui est délégué, rituel de reporting, contrôle sans microgestion, confiance.</td><td>FO-49</td><td>Expert</td></tr>
+<tr><td>Reporting consolidé de plusieurs boutiques</td><td>Indicateurs et comptes de résultat agrégés chaque semaine et chaque mois, tableau de bord consolidé, écarts entre sites, arbitrage des ressources.</td><td>FO-50</td><td>Expert</td></tr>
+<tr><td>Mobilité des équipes entre boutiques</td><td>Rotations volontaires de collaborateurs polyvalents, cadre contractuel (avenant ou clause de mobilité), planification, incitants.</td><td>FO-49</td><td>Confirmé → expert</td></tr>
+</table>
+<h2>6. Plans de formation par profil</h2>
+<h3>Étudiant ou flexi-job</h3>
+<p><strong>Format :</strong> Parcours autonome : cinq capsules vidéo, un mini-livret, une check-list de prise de poste et un quiz final.</p>
+<table><thead><tr><td><strong>Bloc</strong></td><td><strong>Contenu</strong></td><td><strong>Formations</strong></td></tr></thead>
+<tr><td>1. Les indispensables</td><td>Accueil du client (sourire, contact)<br>Les bases de la vente</td><td>FO-01</td></tr>
+<tr><td>2. Les réflexes commerciaux</td><td>Toujours proposer un complément<br>Poser une question au client</td><td>FO-19</td></tr>
+<tr><td>3. Les produits clés</td><td>Les meilleures ventes à connaître<br>Les produits à mettre en avant</td><td>FO-13</td></tr>
+<tr><td>4. Le rush</td><td>Être rapide et efficace<br>Prioriser sans perdre en qualité</td><td>FO-14</td></tr>
+<tr><td>5. Mise en situation</td><td>Jeux de rôle simples<br>Cas concrets du quotidien</td><td>FO-01</td></tr>
+</table>
+<h3>Vendeur ou vendeuse</h3>
+<p><strong>Format :</strong> Sessions en groupe par boutique, d’un ou deux jours ; le franchisé y participe avec son équipe et assure le relais en boutique.</p>
+<table><thead><tr><td><strong>Bloc</strong></td><td><strong>Contenu</strong></td><td><strong>Formations</strong></td></tr></thead>
+<tr><td>1. Les bases de la vente</td><td>Les cinq étapes de la vente<br>Posture, attitude, énergie</td><td>FO-01</td></tr>
+<tr><td>2. La vente additionnelle</td><td>Proposer systématiquement<br>Des techniques simples et naturelles<br>Augmenter le panier moyen</td><td>FO-19</td></tr>
+<tr><td>3. La connaissance des produits</td><td>Savoir présenter les produits<br>Les mettre en valeur (fraîcheur, fabrication)</td><td>FO-13</td></tr>
+<tr><td>4. L’expérience client</td><td>L’accueil du client<br>La gestion des files et du rush<br>Créer une expérience agréable</td><td>FO-04, FO-15</td></tr>
+<tr><td>5. Les situations difficiles</td><td>Les clients mécontents<br>Le stress et la pression</td><td>FO-18</td></tr>
+<tr><td>6. Mise en pratique</td><td>Jeux de rôle<br>Scénarios réels (client pressé, hésitant)</td><td>FO-13, FO-19</td></tr>
+</table>
+<h3>Gérant (le franchisé)</h3>
+<p><strong>Format :</strong> Un ou deux blocs à chaque journée de rencontre trimestrielle du réseau, après un diagnostic individuel ; les six blocs sont couverts en un an environ.</p>
+<table><thead><tr><td><strong>Bloc</strong></td><td><strong>Contenu</strong></td><td><strong>Formations</strong></td></tr></thead>
+<tr><td>1. Pilotage du business</td><td>Lecture du compte de résultat<br>Suivi quotidien<br>Indicateurs clés</td><td>FO-05</td></tr>
+<tr><td>2. Gestion du point de vente</td><td>Organisation de l’équipe<br>Horaires et productivité<br>Standards opérationnels</td><td>FO-24, FO-25</td></tr>
+<tr><td>3. Stratégie commerciale</td><td>Structurer l’offre (gamme, formules, marges)<br>Merchandising<br>Mise en avant</td><td>FO-04, FO-20</td></tr>
+<tr><td>4. Développement du chiffre d’affaires</td><td>Panier moyen<br>Ventes additionnelles<br>B2B (entreprises, écoles)</td><td>FO-15, FO-19</td></tr>
+<tr><td>5. Management et leadership</td><td>Motivation de l’équipe<br>Formation des vendeurs<br>Culture commerciale</td><td>FO-06, FO-29, FO-30</td></tr>
+<tr><td>6. Marketing local</td><td>Attirer<br>Fidéliser<br>Être visible localement</td><td>FO-43, FO-45</td></tr>
+</table>
+<h3>Gérant de plusieurs boutiques</h3>
+<p><strong>Format :</strong> Pour le franchisé qui gère deux boutiques ou plus, après le plan Gérant : quatre blocs sur deux jours, puis un accompagnement individuel chaque trimestre.</p>
+<table><thead><tr><td><strong>Bloc</strong></td><td><strong>Contenu</strong></td><td><strong>Formations</strong></td></tr></thead>
+<tr><td>1. Gouvernance et délégation</td><td>Un manager par boutique, formé et autonome<br>Ce qui est délégué, boutique par boutique<br>Le reporting du manager au franchisé<br>Contrôler sans microgestion</td><td>FO-49</td></tr>
+<tr><td>2. Équipes de plusieurs boutiques</td><td>Collaborateurs polyvalents<br>Cadre contractuel de la mobilité<br>Rotations planifiées<br>Absences et congés partagés</td><td>FO-49</td></tr>
+<tr><td>3. Finances consolidées</td><td>Compte de résultat consolidé chaque mois<br>Rentabilité par boutique<br>Boutique qui sous-performe : plan d’action<br>Répartition du budget marketing</td><td>FO-50</td></tr>
+<tr><td>4. Cas pratique sur ses boutiques</td><td>Tableau de bord consolidé<br>Trois actions à court terme<br>Deux chantiers à long terme</td><td>FO-49, FO-50</td></tr>
+</table>
+<section data-tfbuddy="formations" data-no="7"><h2>7. Évaluations de validation</h2>
+<p>Les évaluations de validation sont enregistrées dans TF Buddy.</p>
 </section>
-<section data-tfbuddy="formations"></section>
+<div style="page-break-before:always;break-before:page"></div>
+<h2>8. Fiches de validation des blocs</h2>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 1 · LE RÉSEAU ET LA FRANCHISE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-31, FO-32, FO-35</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_1 }}, Franchiseur</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Identité et ADN de L’Atelier By</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Modèle de franchise et cadre contractuel</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Manuel opératoire : lecture intégrale et cas pratiques</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_1 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 2 · EMPLACEMENT ET STRATÉGIE D’OUVERTURE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-33, FO-38</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_2 }}, Consultant développement</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Étude de marché et emplacement</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Stratégie d’ouverture, de J-90 à J</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_2 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 3 · BUSINESS PLAN ET PILOTAGE FINANCIER</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-34</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_3 }}, Consultant finance</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Lecture du tableau de bord</strong><br><span style="color:#5A5A5F">Chiffre d’affaires, ticket, marge, part des formules, indicateurs hebdomadaires et mensuels : décider à partir des données.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Pilotage de la franchise</strong><br><span style="color:#5A5A5F">Reporting au Franchiseur, redevances, tableau de bord TF Buddy, compte de résultat mensuel, comparaison au réseau.</span></td><td>Expert</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_3 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 4 · OUTILS NUMÉRIQUES</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-36</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_4 }}, Consultant digital</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Outils numériques : TF Buddy et écosystème informatique</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_4 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 5 · RECRUTEMENT ET ACCUEIL</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-29, FO-30</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_5 }}, Consultant RH</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Recrutement et sourcing</strong><br><span style="color:#5A5A5F">Recherche de candidats, entretiens, sélection sur les compétences, intégration, marque employeur.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Accueil d’un nouveau collaborateur</strong><br><span style="color:#5A5A5F">Contrat, cinq premiers jours, parcours à 30, 60 et 90 jours, évaluation de la période d’essai.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_5 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 6 · HYGIÈNE, SÉCURITÉ, ALLERGÈNES</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-02, FO-16</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_6 }}, Responsable qualité</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>HACCP et hygiène</strong><br><span style="color:#5A5A5F">5M, températures, 14 allergènes, lavage des mains, fiches HACCP ; formation obligatoire chaque année.</span></td><td>Base → validé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Premier entré, premier sorti et dates limites</strong><br><span style="color:#5A5A5F">Produits les plus anciens devant, contrôle continu des dates limites, retrait immédiat d’un produit dépassé.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Sécurité au travail</strong><br><span style="color:#5A5A5F">Équipements de protection, gestes et postures, équipements à risque (four, trancheuse), procédures en cas d’incident.</span></td><td>Base</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Conformité réglementaire</strong><br><span style="color:#5A5A5F">Affichages obligatoires, allergènes (FIC), étiquetage, droits et devoirs de l’employeur.</span></td><td>Validé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_6 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 7 · PRODUCTION TECHNIQUE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-03, FO-07, FO-08, FO-09, FO-12, modules du § 2</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_7 }}, Formateur métier</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Pain et boulangerie technique</strong><br><span style="color:#5A5A5F">Pétrissage, hydratation, pousse contrôlée, façonnage, cuisson de la gamme signature.</span></td><td>Notions → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Viennoiserie et feuilletage</strong><br><span style="color:#5A5A5F">Tourage, détrempe, beurrage, croissants et couques signature.</span></td><td>Notions → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Pâtisserie technique</strong><br><span style="color:#5A5A5F">Crèmes, ganaches, montage, glaçages, finitions de la gamme signature.</span></td><td>Base → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Cuisson et gestion du four</strong><br><span style="color:#5A5A5F">Vagues de cuisson, programmes du four, température et durée, défournement, lecture du produit cuit.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Traiteur froid</strong><br><span style="color:#5A5A5F">Sandwichs, salades, plats froids selon les recettes et les standards de la marque.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Traiteur chaud</strong><br><span style="color:#5A5A5F">Cuisson des plats chauds, dressage, températures de service, organisation du poste chaud.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Extraction de l’espresso</strong><br><span style="color:#5A5A5F">Mouture, tassage, temps d’extraction, température de l’eau : un espresso conforme.</span></td><td>Base → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Sandwicherie et formules</strong><br><span style="color:#5A5A5F">Choix du pain, préparation des garnitures, assemblage propre, formules du midi (sandwich, boisson, dessert), conservation en vitrine et rotation.</span></td><td>Débutant → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Salades et bowls signature</strong><br><span style="color:#5A5A5F">Recettes signature, sauces et assaisonnements, présentation en vitrine et à la commande, emballage à emporter compatible avec la livraison.</span></td><td>Débutant → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_7 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 8 · VENTE, CAISSE, VITRINE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-01, FO-14, FO-20</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_8 }}, Business coach</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Accueil client en moins de 3 secondes</strong><br><span style="color:#5A5A5F">Regard, sourire et bonjour en moins de 3 secondes à chaque entrée d’un client.</span></td><td>Débutant → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Conseil produit</strong><br><span style="color:#5A5A5F">Orienter le client, expliquer la gamme, raconter le produit, recommander ce qui lui convient.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Vente additionnelle et complémentaire</strong><br><span style="color:#5A5A5F">Une proposition complémentaire au moins par client (boisson et pâtisserie, formule).</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Encaissement et caisse</strong><br><span style="color:#5A5A5F">Ticket remis, écart de caisse inférieur à 0,5 %, moyens de paiement, clôture journalière.</span></td><td>Débutant → confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Fidélisation et application de fidélité</strong><br><span style="color:#5A5A5F">Inscription à l’application, activation du programme, identification par NFC ou QR, panier ambassadeur.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Vitrine et merchandising visuel</strong><br><span style="color:#5A5A5F">Montage du matin, réassort, étiquetage selon la charte, photos des produits, propreté.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Ouverture de la boutique</strong><br><span style="color:#5A5A5F">Équipements, contrôle HACCP du matin, vitrine, propreté, briefing de cinq minutes.</span></td><td>Base</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Fermeture de la boutique</strong><br><span style="color:#5A5A5F">Inventaire, comptage de la caisse, nettoyage en profondeur, mise en sécurité.</span></td><td>Base</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_8 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 9 · STAGE PRATIQUE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-37</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_9 }}, Magasin école du réseau</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Stage pratique dans un magasin école (4 à 6 semaines)</strong></td><td>Formation suivie</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_9 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
+<div style="page-break-before:always;break-before:page"></div>
+<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>BLOC 10 · MISE EN ROUTE DE LA BOUTIQUE</strong></td><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">FO-24, FO-27</td></tr></table>
+<table><tr><td style="width:32%"><strong>Formateur</strong></td><td>{{ formateur_10 }}, Garant d’ouverture (article 4.5 du Contrat)</td></tr><tr><td><strong>Franchisé</strong></td><td>{{ nom }}</td></tr><tr><td><strong>Dates de la formation</strong></td><td>du ……………… au ……………… · durée : ……… heures</td></tr><tr><td><strong>Lieu</strong></td><td>……………………………………</td></tr></table>
+<h3>Points à confirmer</h3>
+<table><thead><tr><td><strong>Compétence ou formation</strong></td><td><strong>Niveau attendu</strong></td><td><strong>Acquise</strong></td><td><strong>À revoir</strong></td><td><strong>Commentaire</strong></td></tr></thead>
+<tr><td><strong>Planification des équipes</strong><br><span style="color:#5A5A5F">Prévision de la fréquentation, dimensionnement de l’équipe, respect du droit du travail, planning dans TF Buddy.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Gestion de la casse et des invendus</strong><br><span style="color:#5A5A5F">Pesée, traçabilité dans TF Buddy, analyse des causes, plan de réduction, valorisation des invendus.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+<tr><td><strong>Inventaire et gestion des stocks</strong><br><span style="color:#5A5A5F">Procédure hebdomadaire, valorisation, écarts, rotations, alertes dans TF Buddy.</span></td><td>Confirmé</td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="text-align:center"><span style="display:inline-block;width:3mm;height:3mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span></td><td style="width:24%"></td></tr>
+</table>
+<h3>Validation du bloc</h3>
+<p>Le formateur confirme que le Franchisé a suivi la formation du bloc et que les points cochés « Acquise » sont maîtrisés. Un point « À revoir » est repris dans le suivi du business coach. Des photos de la formation sont jointes à la validation dans l’application.</p>
+<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>Le formateur</strong><br>{{ formateur_10 }}<br>Date : ………………<br>Signature :</td><td style="height:26mm;vertical-align:top"><strong>Le Franchisé</strong><br>{{ nom }}<br>Date : ………………<br>Signature :</td></tr></table>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,

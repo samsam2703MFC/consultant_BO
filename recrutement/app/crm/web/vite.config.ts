@@ -16,6 +16,7 @@ export default defineConfig({
     outDir: '../public',
     emptyOutDir: true,
     // Trois pages : le CRM (index.html), l'app d'ouverture du franchisé (app/index.html → public/app/)
+    // l'application de formation (formation/index.html → public/formation/ : formateurs et candidats)
     // et la tablette du magasin (manuel/index.html → public/manuel/).
     rollupOptions: {
       input: {
@@ -23,6 +24,7 @@ export default defineConfig({
         app: fileURLToPath(new URL('./app/index.html', import.meta.url)),
         // La tablette du magasin : le Manuel opératoire (manuel/index.html → public/manuel/).
         manuel: fileURLToPath(new URL('./manuel/index.html', import.meta.url)),
+        formation: fileURLToPath(new URL('./formation/index.html', import.meta.url)),
       },
     },
   },

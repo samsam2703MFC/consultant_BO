@@ -2800,9 +2800,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // (`guide-pre-ouverture`, type Guide, relié à « Signature » sans être obligatoire) avec SES annexes 1
 // (rétro-planning) et 2 (accompagnement commercial et fidélisation) ; le DIP ne les cite plus (liste,
 // III.6-7, accusé).
-const DIP_LIB_VERSION = 31;
+const DIP_LIB_VERSION = 32;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2868,6 +2868,7 @@ const DIP_ANCIENS = [
     'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c'],
     'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd'],
     'guide-pre-ouverture-annexe-2' => ['a3c450bb59018a7b217c5500cfb4db97a9e3679c'],
+    'guide-formations-competences' => ['efe45be77fb1db34d4d78f8ea33a2b3f4be36127'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 — Rétro-planning de l’ouverture'], 'guide-pre-ouverture-annexe-2' => ['DIP · Annexe 20 — Accompagnement commercial à l’ouverture et fidélisation'], 'dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
@@ -8980,6 +8981,10 @@ function candidat_effacement(string $email, string $nom, bool $appliquer): array
             $ajoute("Countdown (appareils, notifications, journal)", $t, "projet_id IN ($cdnP)", $nomsSurs);
         }
         $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_projets', "prospect IN ($nIn)", $nomsSurs);
+        // Formation (application mobile) : validations des blocs, signatures, photos, lien du candidat.
+        foreach (['crm_fmt_photos', 'crm_fmt_validations', 'crm_fmt_suivis'] as $t) {
+            $ajoute('Formation (validations, signatures, photos)', $t, "prospect IN ($nIn)", $nomsSurs);
+        }
         $ajoute('Rappels', 'crm_reminders', "candidate IN ($nIn)", $nomsSurs);
         $ajoute('Rendez-vous', 'crm_appointments', "prospect IN ($nIn)", $nomsSurs);
         $ajoute('Immersion (évaluations)', 'crm_immersion_evals', "day_id IN (SELECT id FROM crm_immersion_days WHERE candidate IN ($nIn))", $nomsSurs);
@@ -9441,6 +9446,7 @@ function candidat_recommencer(string $nom, bool $appliquer): array
     $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_points', "projet_id IN ($cdnP)", [$nom]);
     foreach (['crm_cdn_acces', 'crm_cdn_push', 'crm_cdn_notifs', 'crm_cdn_events'] as $t) $ajoute("Countdown d'ouverture et code PIN de l'app", $t, "projet_id IN ($cdnP)", [$nom]);
     $ajoute("Countdown d'ouverture et code PIN de l'app", 'crm_cdn_projets', 'prospect = ?', [$nom]);
+    foreach (['crm_fmt_photos', 'crm_fmt_validations', 'crm_fmt_suivis'] as $t) $ajoute('Formation (validations, signatures, photos)', $t, 'prospect = ?', [$nom]);
     $ajoute('Rappels', 'crm_reminders', 'candidate = ?', [$nom]);
     $ajoute('Rendez-vous', 'crm_appointments', 'prospect = ?', [$nom]);
     $ajoute('Immersion', 'crm_immersion_evals', 'day_id IN (SELECT id FROM crm_immersion_days WHERE candidate = ?)', [$nom]);
@@ -12793,6 +12799,15 @@ try {
         out(['error' => 'not_found'], 404);
     }
 
+    /* --- Application de formation (formateurs et candidats) : jeton du lien, pas de session --- */
+    if (str_starts_with($path, '/formation-app/')) {
+        require_once __DIR__ . '/lib/formation.php';
+        $r = formation_app_route($method, $path);
+        if ($r === null) out(['error' => 'not_found'], 404);
+        $c = (int) ($r['_code'] ?? 200); unset($r['_code']);
+        out($r, $c);
+    }
+
     /* --- everything below requires an authenticated consultant --- */
     require_crm_auth();
 
@@ -13606,7 +13621,7 @@ try {
             db()->prepare('UPDATE crm_candidates SET name = ?, first_name = ?, last_name = ? WHERE name = ?')
                 ->execute([$new, $first, $last, $old]);
             if ($new !== $old) {
-                foreach (['crm_appointments', 'crm_messages', 'crm_documents', 'crm_doc_valeurs'] as $t) {
+                foreach (['crm_appointments', 'crm_messages', 'crm_documents', 'crm_doc_valeurs', 'crm_fmt_suivis', 'crm_fmt_validations', 'crm_fmt_photos'] as $t) {
                     try { db()->prepare("UPDATE $t SET prospect = ? WHERE prospect = ?")->execute([$new, $old]); } catch (Throwable $e) { /* table absente */ }
                 }
                 // Les rappels aussi (colonne `candidate`) : restés sur l'ancien
@@ -15255,6 +15270,13 @@ try {
         require_once __DIR__ . '/lib/countdown.php';
         $r = countdown_route($method, $path, crm_current_user() ?? []);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Application mobile : formation des candidats franchisés (blocs, formateurs, rapport) --- */
+    if (str_starts_with($path, '/formation/')) {
+        require_once __DIR__ . '/lib/formation.php';
+        $r = formation_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) { $c = (int) ($r['_code'] ?? 200); unset($r['_code']); out($r, $c); }
     }
 
     /* --- Légal : suivi des contrats, documents de la marque --- */
