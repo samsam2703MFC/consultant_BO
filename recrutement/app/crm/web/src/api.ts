@@ -2876,11 +2876,17 @@ export type ModeleAgences = {
   mail: Record<'fr' | 'nl', { objet: string; texte: string }>
   /** Le SMS « je vous ai envoyé un e-mail » qui suit l'e-mail. */
   sms: Record<'fr' | 'nl', { texte: string }>
-  brochure: Record<'fr' | 'nl', { titre: string; intro: string; criteres: string; conclusion: string; contact: string }>
+  brochure: Record<'fr' | 'nl', { titre: string; intro: string; criteres: string; candidats: string; conclusion: string; contact: string }>
+  /** Liens de la brochure (vide = pas affiché). */
+  liens: { site: string; franchise: string; facebook: string; instagram: string }
+  /** Photos choisies (refs des Fichiers) ; vide = choisies d'office. */
+  photos: string[]
   emplacements?: { ville: string; secteur: string; surface: string; cp: string; zone: string[] }[]
+  /** Photos de nos boulangeries : emplacements « Ouvert » et projet « Réseau ». */
+  photosDispo?: { ref: string; opp: number; ville: string; nom: string; vue: string }[]
 }
 export const lireModeleAgences = () => agJson<ModeleAgences>('/agences/modele')
-export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, sms: m.sms, brochure: m.brochure })
+export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, sms: m.sms, brochure: m.brochure, liens: m.liens, photos: m.photos })
 export const smsPretAgences = () => agJson<{ pret: boolean }>('/agences/sms-pret')
 export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string
   /** SMS : après l'envoi, son sort ; à l'aperçu, son texte et l'état du numéro. */

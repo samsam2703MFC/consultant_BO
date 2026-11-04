@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   chercherEmailsPistes, contactsAgencesNl, creerAgencesDepuisPistes, ecrireModeleAgences, envoyerAgences, lireModeleAgences,
-  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences,
+  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences, deposerFichierProjet, urlFichierProjet,
   type AgenceContactNl, type EnvoiAgenceResultat, type ModeleAgences, type PisteAgence, type PistesAgences,
 } from './api'
 import { chargerCp } from './cpBelgique'
@@ -333,6 +333,22 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const majMail = (k: 'objet' | 'texte', v: string) => { setModifie(true); setModele((m) => m && { ...m, mail: { ...m.mail, [onglet]: { ...m.mail[onglet], [k]: v } } }) }
   const majSms = (v: string) => { setModifie(true); setModele((m) => m && { ...m, sms: { ...m.sms, [onglet]: { texte: v } } }) }
   const majBro = (k: keyof ModeleAgences['brochure']['fr'], v: string) => { setModifie(true); setModele((m) => m && { ...m, brochure: { ...m.brochure, [onglet]: { ...m.brochure[onglet], [k]: v } } }) }
+  const majLien = (k: keyof ModeleAgences['liens'], v: string) => { setModifie(true); setModele((m) => m && { ...m, liens: { ...m.liens, [k]: v } }) }
+  const basculerPhoto = (ref: string) => {
+    setModifie(true)
+    setModele((m) => m && { ...m, photos: m.photos.includes(ref) ? m.photos.filter((x) => x !== ref) : [...m.photos, ref].slice(0, 4) })
+  }
+  const [depot, setDepot] = useState<string | null>(null)
+  const ajouterPhoto = async (f: File | undefined) => {
+    if (!f) return
+    setDepot('Envoi de la photo…')
+    const r = await deposerFichierProjet(0, f, 'photos')
+    if (!r.ok) { setDepot(null); setErreur(r.error || 'Photo non enregistrée'); return }
+    const n = await lireModeleAgences()
+    setDepot(null)
+    if (n.d) setModele((m) => m && { ...m, photosDispo: n.d!.photosDispo, photos: r.ref && !m.photos.includes(r.ref) && m.photos.length < 4 ? [...m.photos, r.ref] : m.photos })
+    if (r.ref) setModifie(true)
+  }
   const enregistrer = async (): Promise<boolean> => {
     if (!modele || !modifie) return true
     const r = await ecrireModeleAgences(modele)
@@ -486,10 +502,40 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                     <textarea value={m.brochure[onglet].intro} onChange={(e) => majBro('intro', e.target.value)} rows={3} style={{ ...champ, resize: 'vertical' }} />
                     <label style={lbl}>Ce que nous cherchons (un critère par ligne)</label>
                     <textarea value={m.brochure[onglet].criteres} onChange={(e) => majBro('criteres', e.target.value)} rows={6} style={{ ...champ, resize: 'vertical' }} />
+                    <label style={lbl}>Nos candidats (bandeau de la page 1)</label>
+                    <textarea value={m.brochure[onglet].candidats} onChange={(e) => majBro('candidats', e.target.value)} rows={2} style={{ ...champ, resize: 'vertical' }} />
                     <label style={lbl}>Conclusion</label>
                     <textarea value={m.brochure[onglet].conclusion} onChange={(e) => majBro('conclusion', e.target.value)} rows={3} style={{ ...champ, resize: 'vertical' }} />
                     <label style={lbl} title="Vide = le nom et l’adresse d’envoi du CRM">Contact</label>
                     <textarea value={m.brochure[onglet].contact} onChange={(e) => majBro('contact', e.target.value)} rows={2} placeholder="Nom · téléphone · e-mail" style={{ ...champ, resize: 'vertical' }} />
+                    <label style={lbl} title="Les mêmes pour le FR et le NL ; un lien vide n’est pas affiché">Liens (page 2)</label>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 6 }}>
+                      {([['site', 'Site', 'https://atelierby.be'], ['franchise', 'Page franchise', 'https://franchise.atelierby.be'], ['facebook', 'Facebook', 'https://www.facebook.com/…'], ['instagram', 'Instagram', 'https://www.instagram.com/…']] as const).map(([k, l, ph]) => (
+                        <div key={k}>
+                          <div style={{ fontSize: '11px', color: MUT, marginBottom: 2 }}>{l}</div>
+                          <input value={m.liens?.[k] ?? ''} onChange={(e) => majLien(k, e.target.value)} placeholder={ph} style={champ} />
+                        </div>
+                      ))}
+                    </div>
+                    <label style={lbl} title="Quatre au plus, dans l’ordre choisi. Aucune cochée : les photos extérieur puis intérieur, d’office. Photos des emplacements « Ouvert » et du projet « Réseau » (📁 Fichiers).">Photos de nos boulangeries (page 2) · {m.photos?.length ? `${m.photos.length}/4 choisies` : 'choisies d’office'}</label>
+                    {(m.photosDispo ?? []).length === 0 && <div style={{ fontSize: '12px', color: AMBRE, marginBottom: 6 }}>Aucune photo de boulangerie dans les Fichiers : la page 2 montre nos produits.</div>}
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                      {(m.photosDispo ?? []).map((p) => {
+                        const i = (m.photos ?? []).indexOf(p.ref)
+                        return (
+                          <button key={p.ref} type="button" onClick={() => basculerPhoto(p.ref)} title={`${p.nom}${p.ville ? ' · ' + p.ville : ''}${p.vue ? ' · ' + p.vue : ''}`}
+                            style={{ position: 'relative', width: 96, height: 64, padding: 0, border: i >= 0 ? '2px solid #8D1D2C' : `1px solid ${LIGNE}`, borderRadius: 6, overflow: 'hidden', cursor: 'pointer', background: '#F2F2F7', flex: '0 0 auto' }}>
+                            <img src={urlFichierProjet(p.opp, p.ref)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                            {i >= 0 && <span style={{ position: 'absolute', top: 3, left: 3, background: '#8D1D2C', color: '#fff', borderRadius: 5, fontSize: '10.5px', fontWeight: 600, padding: '0 5px' }}>{i + 1}</span>}
+                            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.85)', fontSize: '10px', color: '#1D1D1F', padding: '1px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>{p.ville || 'Réseau'}{p.vue ? ' · ' + p.vue : ''}</span>
+                          </button>
+                        )
+                      })}
+                      <label style={{ ...bouton, width: 96, height: 64, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', cursor: 'pointer', flex: '0 0 auto' }} title="JPEG, PNG ou WEBP : rangée dans 📁 Fichiers → Réseau → Photos">
+                        {depot ? '…' : '＋ Photo'}
+                        <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={(e) => { void ajouterPhoto(e.target.files?.[0]); e.target.value = '' }} />
+                      </label>
+                    </div>
                   </div>
                 )}
               </div>

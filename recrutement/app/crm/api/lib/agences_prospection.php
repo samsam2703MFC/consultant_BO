@@ -387,9 +387,9 @@ function agp_modele_defaut(): array
     return [
         'mail' => [
             'fr' => ['objet' => 'Recherche de locaux commerciaux — L’Atelier By',
-                'texte' => "{salutation}\n\nL’Atelier By, réseau belge de boulangeries artisanales en franchise, recherche des locaux commerciaux pour ses prochaines ouvertures, notamment dans votre région ({ville}).\n\nVous trouverez en pièce jointe notre présentation et ce que nous cherchons : surface, emplacement et les villes où nous souhaitons nous implanter.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, il vous suffit de répondre à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."],
+                'texte' => "{salutation}\n\nL’Atelier By est un réseau belge de boulangeries-pâtisseries artisanales (sucré, salé, à emporter) qui se développe en franchise. Nous avons des candidats franchisés partout en Belgique et recherchons des locaux commerciaux pour nos prochaines ouvertures, notamment dans votre région ({ville}).\n\nCe que nous cherchons : une surface de 100 à 150 m², de préférence en casco, avec un parking d’au moins 15 places.\n\nVous trouverez en pièce jointe notre présentation (deux pages, avec des photos de nos boulangeries) et les villes où nous cherchons.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, répondez simplement à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."],
             'nl' => ['objet' => 'Op zoek naar handelspanden — L’Atelier By',
-                'texte' => "{salutation}\n\nL’Atelier By, een Belgisch netwerk van ambachtelijke bakkerijen in franchise, zoekt handelspanden voor zijn volgende openingen, onder meer in uw regio ({ville}).\n\nIn bijlage vindt u onze voorstelling en wat wij zoeken: oppervlakte, ligging en de steden waar wij ons willen vestigen.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."],
+                'texte' => "{salutation}\n\nL’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen en patisserieën (zoet, hartig, om mee te nemen) dat groeit via franchising. Wij hebben franchisekandidaten in heel België en zoeken handelspanden voor onze volgende openingen, onder meer in uw regio ({ville}).\n\nWat wij zoeken: een oppervlakte van 100 tot 150 m², bij voorkeur casco, met een parking van minstens 15 plaatsen.\n\nIn bijlage vindt u onze voorstelling (twee pagina’s, met foto’s van onze bakkerijen) en de steden waar wij zoeken.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."],
         ],
         // Le SMS qui suit l'e-mail (client, 1er nov. 2026 : « Bonjour, je vous ai envoyé un mail ; si pas
         // visible, aller voir dans vos spams. Merci, Pierre »). Tout en GSM-7 (apostrophe droite) : 1 SMS.
@@ -397,20 +397,44 @@ function agp_modele_defaut(): array
             'fr' => ['texte' => "Bonjour, je vous ai envoyé un e-mail. S'il n'est pas visible, regardez dans vos spams. Merci, Pierre"],
             'nl' => ['texte' => 'Goedendag, ik heb u een e-mail gestuurd. Niet gezien? Kijk dan even in uw spam. Bedankt, Pierre'],
         ],
+        // La brochure de deux pages A4 (client, 2 nov. 2026 : « qui nous sommes, des emplacements entre
+        // 100 et 150 m² si possible casco, un parking de min 15 places, des candidats dans toute la
+        // Belgique, des photos de l'intérieur et de l'extérieur de nos boulangeries, le site, Facebook
+        // et Instagram »). Critères : une ligne « Libellé : valeur » par case.
         'brochure' => [
             'fr' => ['titre' => 'Nous recherchons des locaux commerciaux',
-                'intro' => 'L’Atelier By est un réseau belge de boulangeries artisanales (sucré, salé, à emporter) qui se développe en franchise. Pour nos prochaines ouvertures, nous recherchons des locaux commerciaux et serions heureux de recevoir vos propositions.',
-                'criteres' => "Surface commerciale de 70 à 150 m², au rez-de-chaussée\nVitrine sur rue, dans un axe passant : centre-ville, place, rue commerçante, entrée de ville\nPossibilité d’extraction et d’installation d’un four (raccordement électrique suffisant)\nStationnement ou arrêt facile à proximité\nBail commercial ; une reprise de fonds de commerce est envisageable",
+                'intro' => 'L’Atelier By est un réseau belge de boulangeries-pâtisseries artisanales : du sucré, du salé et des produits à emporter, préparés chaque jour selon notre savoir-faire. Nous ouvrons de nouveaux points de vente en franchise et cherchons pour cela des locaux commerciaux, partout en Belgique.',
+                'criteres' => "Surface : 100 à 150 m²\nÉtat : casco de préférence\nParking : 15 places minimum\nSituation : vitrine bien visible, sur un axe passant\nTechnique : extraction et four possibles, raccordement électrique suffisant\nBail : bail commercial ; reprise de fonds de commerce envisageable",
+                'candidats' => 'Nous avons des candidats franchisés dans toute la Belgique : un bon emplacement trouve rapidement son exploitant.',
                 'conclusion' => 'Vous avez un bien qui correspond, ou qui s’en approche ? Envoyez-nous simplement l’adresse, la surface, le loyer et quelques photos : nous revenons vers vous rapidement.',
                 'contact' => ''],
             'nl' => ['titre' => 'Wij zoeken handelspanden',
-                'intro' => 'L’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen (zoet, hartig, om mee te nemen) dat groeit via franchising. Voor onze volgende openingen zoeken wij handelspanden en ontvangen wij graag uw voorstellen.',
-                'criteres' => "Handelsoppervlakte van 70 tot 150 m², op de gelijkvloerse verdieping\nEtalage aan de straat, op een drukke ligging: centrum, plein, winkelstraat, invalsweg\nMogelijkheid tot afzuiging en plaatsing van een oven (voldoende elektrische aansluiting)\nParkeren of kort stoppen in de buurt\nHandelshuur; overname van een handelszaak is bespreekbaar",
+                'intro' => 'L’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen en patisserieën: zoet, hartig en producten om mee te nemen, elke dag bereid volgens onze knowhow. Wij openen nieuwe verkooppunten in franchise en zoeken daarvoor handelspanden, overal in België.',
+                'criteres' => "Oppervlakte: 100 tot 150 m²\nStaat: bij voorkeur casco\nParking: minstens 15 plaatsen\nLigging: goed zichtbare etalage, op een drukke as\nTechniek: afzuiging en oven mogelijk, voldoende elektrische aansluiting\nHuur: handelshuur; overname van een handelszaak is bespreekbaar",
+                'candidats' => 'Wij hebben franchisekandidaten in heel België: een goede locatie vindt snel een uitbater.',
                 'conclusion' => 'Heeft u een pand dat overeenstemt of in de buurt komt? Stuur ons gewoon het adres, de oppervlakte, de huurprijs en enkele foto’s: wij nemen snel contact met u op.',
                 'contact' => ''],
         ],
+        // Liens de la brochure (vides = pas affichés) et photos choisies (refs des Fichiers ; vide = d'office).
+        'liens' => ['site' => 'https://atelierby.be', 'franchise' => 'https://franchise.atelierby.be', 'facebook' => '', 'instagram' => ''],
+        'photos' => [],
     ];
 }
+
+/** Textes par défaut des versions précédentes : un réglage qui les porte encore prend le nouveau défaut
+ *  (on ne repasse jamais derrière un texte écrit par le client). */
+const AGP_ANCIENS = [
+    'mail' => [
+        'fr' => ['texte' => ["{salutation}\n\nL’Atelier By, réseau belge de boulangeries artisanales en franchise, recherche des locaux commerciaux pour ses prochaines ouvertures, notamment dans votre région ({ville}).\n\nVous trouverez en pièce jointe notre présentation et ce que nous cherchons : surface, emplacement et les villes où nous souhaitons nous implanter.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, il vous suffit de répondre à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."]],
+        'nl' => ['texte' => ["{salutation}\n\nL’Atelier By, een Belgisch netwerk van ambachtelijke bakkerijen in franchise, zoekt handelspanden voor zijn volgende openingen, onder meer in uw regio ({ville}).\n\nIn bijlage vindt u onze voorstelling en wat wij zoeken: oppervlakte, ligging en de steden waar wij ons willen vestigen.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."]],
+    ],
+    'brochure' => [
+        'fr' => ['intro' => ['L’Atelier By est un réseau belge de boulangeries artisanales (sucré, salé, à emporter) qui se développe en franchise. Pour nos prochaines ouvertures, nous recherchons des locaux commerciaux et serions heureux de recevoir vos propositions.'],
+            'criteres' => ["Surface commerciale de 70 à 150 m², au rez-de-chaussée\nVitrine sur rue, dans un axe passant : centre-ville, place, rue commerçante, entrée de ville\nPossibilité d’extraction et d’installation d’un four (raccordement électrique suffisant)\nStationnement ou arrêt facile à proximité\nBail commercial ; une reprise de fonds de commerce est envisageable"]],
+        'nl' => ['intro' => ['L’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen (zoet, hartig, om mee te nemen) dat groeit via franchising. Voor onze volgende openingen zoeken wij handelspanden en ontvangen wij graag uw voorstellen.'],
+            'criteres' => ["Handelsoppervlakte van 70 tot 150 m², op de gelijkvloerse verdieping\nEtalage aan de straat, op een drukke ligging: centrum, plein, winkelstraat, invalsweg\nMogelijkheid tot afzuiging en plaatsing van een oven (voldoende elektrische aansluiting)\nParkeren of kort stoppen in de buurt\nHandelshuur; overname van een handelszaak is bespreekbaar"]],
+    ],
+];
 
 /** Le modèle réglé (réglage `agences_prospection`), complété par les défauts. */
 function agp_modele(): array
@@ -420,10 +444,22 @@ function agp_modele(): array
     if (!is_array($r)) return $d + ['defaut' => true];
     foreach (['mail', 'sms', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
         $v = $r[$bloc][$l][$k] ?? null;
+        if (is_string($v) && in_array($v, AGP_ANCIENS[$bloc][$l][$k] ?? [], true)) continue;
         if (is_string($v) && trim($v) !== '') $d[$bloc][$l][$k] = $v;
         elseif ($k === 'contact' && is_string($v)) $d[$bloc][$l][$k] = $v;
     }
+    foreach (array_keys($d['liens']) as $k) if (isset($r['liens'][$k]) && is_string($r['liens'][$k])) $d['liens'][$k] = $r['liens'][$k];
+    if (isset($r['photos']) && is_array($r['photos'])) $d['photos'] = array_values(array_filter($r['photos'], 'is_string'));
     return $d;
+}
+
+/** Une adresse de lien acceptable (http/https), sinon ''. */
+function agp_url(string $u): string
+{
+    $u = trim($u);
+    if ($u === '') return '';
+    if (!preg_match('#^https?://#i', $u)) $u = 'https://' . $u;
+    return filter_var($u, FILTER_VALIDATE_URL) ? mb_substr($u, 0, 300) : '';
 }
 
 function agp_modele_ecrire(array $b): array
@@ -433,6 +469,8 @@ function agp_modele_ecrire(array $b): array
     foreach (['mail', 'sms', 'brochure'] as $bloc) foreach (['fr', 'nl'] as $l) foreach (array_keys($d[$bloc][$l]) as $k) {
         $out[$bloc][$l][$k] = mb_substr(trim((string) ($b[$bloc][$l][$k] ?? '')), 0, 6000);
     }
+    foreach (array_keys($d['liens']) as $k) $out['liens'][$k] = agp_url((string) ($b['liens'][$k] ?? ''));
+    $out['photos'] = array_slice(array_values(array_filter(array_map('strval', (array) ($b['photos'] ?? [])), fn ($x) => preg_match('/^(pf|lf|om):[0-9a-z:]+$/', $x))), 0, 7);
     setting_put('agences_prospection', json_encode($out, JSON_UNESCAPED_UNICODE));
     return ['ok' => true] + agp_modele();
 }
@@ -450,45 +488,192 @@ function agp_emplacements(): array
         'cp' => trim((string) ($r['postal_code'] ?? '')), 'zone' => $zones[(int) $r['id']] ?? []], $rows);
 }
 
-/** La brochure (HTML A4) dans une langue. */
+/**
+ * Les photos de nos boulangeries que la brochure peut montrer : les images des Fichiers des
+ * emplacements « Ouvert » (dossier Photos, photo de l'emplacement) et du projet « Réseau » (0),
+ * avec leur vue (extérieur, intérieur…) quand elle est posée. Jamais celles d'un emplacement à
+ * l'étude ou d'un candidat.
+ */
+function agp_photos_dispo(): array
+{
+    $pdo = db();
+    $opps = [0 => 'Réseau'];
+    foreach ($pdo->query("SELECT id, city FROM crm_cd_opportunities WHERE kind = 'open' ORDER BY city, id")->fetchAll() as $o) $opps[(int) $o['id']] = trim((string) $o['city']);
+    $vues = function_exists('proj_vues') ? proj_vues() : [];
+    $out = [];
+    foreach ($opps as $id => $ville) {
+        try { $ents = proj_entrees($pdo, $id, proj_uploads()); } catch (Throwable $e) { continue; }
+        foreach ($ents as $e) {
+            if ($e['_disque'] === null || !preg_match('#^image/(jpeg|png|webp)$#', (string) $e['mime'])) continue;
+            if ($e['dossier'] !== 'photos' && !preg_match('/^om:\d+:photo$/', (string) $e['ref'])) continue;
+            $out[] = ['ref' => (string) $e['ref'], 'opp' => $id, 'ville' => $id ? $ville : '', 'nom' => (string) $e['nom'], 'vue' => (string) ($vues[$e['ref']] ?? '')];
+        }
+    }
+    $rang = ['exterieur' => 0, 'interieur' => 1, 'situation' => 3, '' => 2];
+    usort($out, fn ($a, $b) => ($rang[$a['vue']] ?? 4) <=> ($rang[$b['vue']] ?? 4));
+    return $out;
+}
+
+/** Une image recadrée au format demandé et réduite (JPEG), en data: — wkhtmltopdf ne connaît pas
+ *  object-fit. Sans GD : l'image telle quelle. */
+function agp_img(string $octets, int $l, int $h): ?string
+{
+    if ($octets === '') return null;
+    if (!function_exists('imagecreatefromstring')) {
+        $f = new finfo(FILEINFO_MIME_TYPE);
+        return 'data:' . ($f->buffer($octets) ?: 'image/jpeg') . ';base64,' . base64_encode($octets);
+    }
+    $im = @imagecreatefromstring($octets);
+    if (!$im) return null;
+    $w = imagesx($im); $hh = imagesy($im);
+    $r = $l / $h;
+    if ($w / $hh > $r) { $cw = (int) round($hh * $r); $ch = $hh; $x = (int) (($w - $cw) / 2); $y = 0; }
+    else { $cw = $w; $ch = (int) round($w / $r); $x = 0; $y = (int) (($hh - $ch) / 2); }
+    $dst = imagecreatetruecolor($l, $h);
+    imagecopyresampled($dst, $im, 0, 0, $x, $y, $l, $h, $cw, $ch);
+    ob_start(); imagejpeg($dst, null, 80); $j = (string) ob_get_clean();
+    imagedestroy($im); imagedestroy($dst);
+    return 'data:image/jpeg;base64,' . base64_encode($j);
+}
+
+/** Les photos de produits livrées avec le CRM (img/agences), quand il n'y a pas assez de photos. */
+function agp_produits(): array
+{
+    $d = function_exists('docpdf_public') ? docpdf_public() : null;
+    $out = [];
+    foreach (['croissant', 'bread-1', 'savoury-tart', 'cake', 'sandwiches', 'cupcake'] as $n) {
+        $f = ($d ?? '') . '/img/agences/' . $n . '.jpg';
+        if ($d && is_file($f)) $out[] = (string) file_get_contents($f);
+    }
+    return $out;
+}
+
+/** La brochure (deux pages A4) dans une langue. */
 function agp_brochure_html(string $lang): string
 {
     $lang = $lang === 'nl' ? 'nl' : 'fr';
-    $m = agp_modele()['brochure'][$lang];
+    $mod = agp_modele();
+    $m = $mod['brochure'][$lang];
     $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
     $T = $lang === 'nl'
-        ? ['cherche' => 'Wat wij zoeken', 'ou' => 'Waar wij zoeken', 'ville' => 'Stad', 'secteur' => 'Zone', 'surface' => 'Oppervlakte', 'zone' => 'Postcodes', 'contact' => 'Contact', 'aucun' => 'Neem contact met ons op voor de actuele lijst.', 'pied' => 'L’Atelier By · ambachtelijke bakkerijen in franchise']
-        : ['cherche' => 'Ce que nous cherchons', 'ou' => 'Où nous cherchons', 'ville' => 'Ville', 'secteur' => 'Secteur', 'surface' => 'Surface', 'zone' => 'Codes postaux', 'contact' => 'Contact', 'aucun' => 'Contactez-nous pour la liste à jour.', 'pied' => 'L’Atelier By · boulangeries artisanales en franchise'];
-    $crit = array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $m['criteres']) ?: [])));
-    $lignes = '';
-    foreach (agp_emplacements() as $o) {
-        $z = $o['zone'];
-        $zt = $z ? implode(', ', array_slice($z, 0, 14)) . (count($z) > 14 ? ' …' : '') : ($o['cp'] !== '' ? $o['cp'] : '');
-        $lignes .= '<tr><td><strong>' . $e($o['ville']) . '</strong></td><td>' . $e($o['secteur'] ?: '—') . '</td><td style="white-space:nowrap">' . $e($o['surface'] ?: '—') . '</td><td style="font-size:8.5pt;color:#5A5A5F">' . $e($zt ?: '—') . '</td></tr>';
+        ? ['qui' => 'Wie zijn wij', 'cherche' => 'Wat wij zoeken', 'ou' => 'Waar wij zoeken', 'ville' => 'Stad', 'secteur' => 'Zone', 'surface' => 'Oppervlakte', 'zone' => 'Postcodes',
+           'contact' => 'Contact', 'aucun' => 'Overal in België: neem contact met ons op voor de actuele lijst.', 'autres' => 'en ook', 'boul' => 'Onze bakkerijen', 'prod' => 'Onze producten',
+           'exterieur' => 'Buitenkant', 'interieur' => 'Binnenkant', 'situation' => 'Ligging', 'suivre' => 'Volg ons', 'site' => 'Website', 'franchise' => 'Franchise', 'facebook' => 'Facebook', 'instagram' => 'Instagram',
+           'pied' => 'L’Atelier By · ambachtelijke bakkerijen in franchise', 'kicker' => 'Franchise · België']
+        : ['qui' => 'Qui sommes-nous', 'cherche' => 'Ce que nous cherchons', 'ou' => 'Où nous cherchons', 'ville' => 'Ville', 'secteur' => 'Secteur', 'surface' => 'Surface', 'zone' => 'Codes postaux',
+           'contact' => 'Contact', 'aucun' => 'Partout en Belgique : contactez-nous pour la liste à jour.', 'autres' => 'et aussi', 'boul' => 'Nos boulangeries', 'prod' => 'Nos produits',
+           'exterieur' => 'Extérieur', 'interieur' => 'Intérieur', 'situation' => 'Situation', 'suivre' => 'Suivez-nous', 'site' => 'Site', 'franchise' => 'Franchise', 'facebook' => 'Facebook', 'instagram' => 'Instagram',
+           'pied' => 'L’Atelier By · boulangeries artisanales en franchise', 'kicker' => 'Franchise · Belgique'];
+
+    // Critères : « Libellé : valeur » → une case ; sans « : », la ligne entière.
+    $cases = [];
+    foreach (array_values(array_filter(array_map('trim', preg_split('/\R/', (string) $m['criteres']) ?: []))) as $c) {
+        if (preg_match('/^([^:]{2,30}?)\s*:\s*(.+)$/u', $c, $x)) $cases[] = [$x[1], $x[2]];
+        else $cases[] = ['', $c];
     }
+    $grille = '';
+    foreach (array_chunk($cases, 2) as $paire) {
+        $grille .= '<tr>';
+        foreach ([0, 1] as $k) {
+            $c = $paire[$k] ?? null;
+            $grille .= $c ? '<td class="case"><div class="lab">' . $e($c[0]) . '</div><div class="val">' . $e($c[1]) . '</div></td>' : '<td></td>';
+        }
+        $grille .= '</tr>';
+    }
+
+    // Photos : produits sur la page 1 (3), nos boulangeries sur la page 2 (4) — à défaut, des produits.
+    $produits = agp_produits();
+    $dispo = agp_photos_dispo();
+    $parRef = []; foreach ($dispo as $d) $parRef[$d['ref']] = $d;
+    $choix = array_values(array_filter(array_map(fn ($r) => $parRef[$r] ?? null, $mod['photos'])));
+    if (!$choix) $choix = array_slice($dispo, 0, 4);
+    $choix = array_slice($choix, 0, 4);
+    $bande = '';
+    foreach (array_slice($produits, 0, 3) as $o) { $u = agp_img($o, 580, 380); if ($u) $bande .= '<td class="ph"><img src="' . $u . '" width="100%" style="height:38mm"></td>'; }
+    $grilleP = []; $nosPhotos = 0;
+    foreach ($choix as $c) {
+        $p = proj_trouver(db(), $c['ref'], proj_uploads());
+        $u = $p ? (string) @file_get_contents((string) $p['_disque']) : '';
+        if ($u === '' || !agp_img($u, 30, 20)) continue;
+        $nosPhotos++;
+        $leg = trim(($T[$c['vue']] ?? '') . ($c['ville'] !== '' ? ' · ' . $c['ville'] : ''), ' ·');
+        $grilleP[] = [$u, $leg];
+    }
+    foreach (array_slice($produits, 3) as $o) { if (count($grilleP) >= 4) break; $grilleP[] = [$o, '']; }
+    // Où nous cherchons : dix villes au plus dans le tableau, les autres nommées dessous ; les
+    // photos rapetissent quand le tableau s'allonge (la page 2 reste UNE page).
+    $emps = agp_emplacements();
+    $nLignes = min(10, count($emps));
+    $hPhoto = $nLignes > 6 ? 30 : ($nLignes > 3 ? 36 : 42);
+    $grilleH = '';
+    foreach (array_chunk($grilleP, 2) as $paire) {
+        $grilleH .= '<tr>';
+        foreach ([0, 1] as $k) {
+            $p = $paire[$k] ?? null;
+            $grilleH .= $p ? '<td class="ph2"><img src="' . agp_img($p[0], 880, $hPhoto * 10) . '" width="100%" style="height:' . $hPhoto . 'mm">' . ($p[1] !== '' ? '<div class="leg">' . $e($p[1]) . '</div>' : '') . '</td>' : '<td></td>';
+        }
+        $grilleH .= '</tr>';
+    }
+
+    $lignes = '';
+    foreach (array_slice($emps, 0, 10) as $o) {
+        $z = $o['zone'];
+        $zt = $z ? implode(', ', array_slice($z, 0, 10)) . (count($z) > 10 ? ' …' : '') : ($o['cp'] !== '' ? $o['cp'] : '');
+        $lignes .= '<tr><td><strong>' . $e($o['ville']) . '</strong></td><td>' . $e($o['secteur'] ?: '—') . '</td><td style="white-space:nowrap">' . $e($o['surface'] ?: '—') . '</td><td class="cp">' . $e($zt ?: '—') . '</td></tr>';
+    }
+    $reste = array_slice($emps, 10);
+    $resteH = $reste ? '<p class="reste">' . $T['autres'] . ' : ' . $e(implode(', ', array_unique(array_map(fn ($o) => $o['ville'], $reste)))) . '</p>' : '';
+
     $contact = trim((string) $m['contact']);
     if ($contact === '') {
         $nom = (string) (setting('smtp_from_name') ?: 'L’Atelier By');
         $contact = $nom . "\n" . (string) (setting('smtp_from') ?? '');
     }
-    $css = 'body{font-family:Helvetica,Arial,sans-serif;color:#1D1D1F;font-size:10.5pt;line-height:1.5;margin:0}'
-        . '.p{padding:16mm 18mm}.logo{height:16mm}.tete{border-bottom:2px solid #8D1D2C;padding-bottom:5mm;margin-bottom:7mm}'
-        . 'h1{font-size:21pt;line-height:1.2;margin:4mm 0 0;color:#1D1D1F;font-weight:600}'
-        . 'h2{font-size:12.5pt;color:#8D1D2C;margin:7mm 0 3mm;font-weight:600;text-transform:uppercase;letter-spacing:.06em}'
-        . 'ul{margin:0;padding-left:5mm}li{margin-bottom:1.6mm}'
-        . 'table{width:100%;border-collapse:collapse;font-size:9.5pt}th{text-align:left;font-size:8.5pt;color:#86868B;text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #E5E5EA;padding:2mm 2mm}'
-        . 'td{border-bottom:1px solid #E5E5EA;padding:2.2mm 2mm;vertical-align:top}tr{page-break-inside:avoid}'
-        . '.fin{margin-top:8mm;background:#F8F8FA;border-left:3px solid #8D1D2C;padding:4mm 5mm}.contact{white-space:pre-line;margin-top:3mm;font-weight:600}'
-        . '.pied{margin-top:9mm;font-size:8pt;color:#86868B}';
-    return '<!DOCTYPE html><html lang="' . $lang . '"><head><meta charset="utf-8"><title>' . $e($m['titre']) . '</title><style>' . $css . '</style></head><body><div class="p">'
-        . '<div class="tete"><img class="logo" src="img/logo.png" alt="L’Atelier By"><h1>' . $e($m['titre']) . '</h1></div>'
-        . '<p>' . nl2br($e($m['intro'])) . '</p>'
-        . '<h2>' . $T['cherche'] . '</h2><ul>' . implode('', array_map(fn ($c) => '<li>' . $e($c) . '</li>', $crit)) . '</ul>'
-        . '<h2>' . $T['ou'] . '</h2>'
-        . ($lignes !== '' ? '<table><thead><tr><th>' . $T['ville'] . '</th><th>' . $T['secteur'] . '</th><th>' . $T['surface'] . '</th><th>' . $T['zone'] . '</th></tr></thead><tbody>' . $lignes . '</tbody></table>' : '<p>' . $T['aucun'] . '</p>')
+    $liens = '';
+    foreach (['site', 'franchise', 'facebook', 'instagram'] as $k) {
+        $u = agp_url((string) ($mod['liens'][$k] ?? ''));
+        if ($u === '') continue;
+        $aff = preg_replace('#^https?://(www\.)?#i', '', rtrim($u, '/'));
+        $liens .= '<td class="lien"><div class="lab">' . $T[$k] . '</div><a href="' . $e($u) . '">' . $e($aff) . '</a></td>';
+    }
+
+    $css = 'body{font-family:Helvetica,Arial,sans-serif;color:#1D1D1F;font-size:10pt;line-height:1.45;margin:0}'
+        . '.pg{padding:2mm 15mm 0;height:258mm;box-sizing:border-box;position:relative;overflow:hidden}.pg2{page-break-before:always}'
+        . '.tete{width:100%;border-collapse:collapse;border-bottom:2px solid #8D1D2C;margin-bottom:5mm}.tete td{padding:0 0 3mm;vertical-align:bottom}'
+        . '.logo{height:14mm}.kicker{text-align:right;font-size:8pt;color:#86868B;text-transform:uppercase;letter-spacing:.12em}'
+        . 'h1{font-size:22pt;line-height:1.15;margin:0 0 4mm;font-weight:600}'
+        . 'h2{font-size:10pt;color:#8D1D2C;margin:6mm 0 2.5mm;font-weight:600;text-transform:uppercase;letter-spacing:.08em}'
+        . 'p{margin:0 0 2.5mm}'
+        . '.photos{width:100%;border-collapse:separate;border-spacing:2.5mm 0;margin:4mm -2.5mm 0}.ph{width:33.3%;padding:0}.ph img{display:block;border-radius:2mm}'
+        . '.crit{width:100%;border-collapse:separate;border-spacing:2.5mm;margin:0 -2.5mm}.case{width:50%;background:#F8F8FA;border:1px solid #E5E5EA;border-radius:2mm;padding:3mm 4mm;vertical-align:top}'
+        . '.lab{font-size:7.5pt;color:#86868B;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.8mm}.val{font-size:11pt;font-weight:600;line-height:1.25}'
+        . '.cand{margin-top:5mm;background:#8D1D2C;color:#fff;border-radius:2mm;padding:5mm 6mm;font-size:12.5pt;font-weight:600;line-height:1.35}'
+        . 'table.ou{width:100%;border-collapse:collapse;font-size:9pt}table.ou th{text-align:left;font-size:7.5pt;color:#86868B;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #E5E5EA;padding:1.6mm 2mm}'
+        . 'table.ou td{border-bottom:1px solid #E5E5EA;padding:1.7mm 2mm;vertical-align:top}table.ou tr{page-break-inside:avoid}.cp{font-size:8pt;color:#5A5A5F}.reste{font-size:8.5pt;color:#5A5A5F;margin-top:2mm}'
+        . '.galerie{width:100%;border-collapse:separate;border-spacing:2.5mm;margin:0 -2.5mm}.ph2{width:50%;padding:0;vertical-align:top}.ph2 img{display:block;border-radius:2mm}.leg{font-size:8pt;color:#5A5A5F;margin-top:1mm}'
+        . '.fin{margin-top:4mm;background:#F8F8FA;border-left:3px solid #8D1D2C;padding:3.5mm 5mm}.contact{white-space:pre-line;margin-top:2mm;font-weight:600}'
+        . '.liens{width:100%;border-collapse:collapse;margin-top:4mm}.lien{padding:2mm 3mm 0 0;vertical-align:top}.lien a{color:#8D1D2C;text-decoration:none;font-weight:600;font-size:9.5pt}'
+        . '.pied{position:absolute;left:15mm;right:15mm;bottom:0;font-size:7.5pt;color:#86868B;border-top:1px solid #E5E5EA;padding-top:2mm}';
+    $tete = '<table class="tete"><tr><td><img class="logo" src="img/logo.png" alt="L’Atelier By"></td><td class="kicker">' . $T['kicker'] . '</td></tr></table>';
+    $pied = '<div class="pied">' . $T['pied'] . ' · ' . date('d/m/Y') . '</div>';
+    return '<!DOCTYPE html><html lang="' . $lang . '"><head><meta charset="utf-8"><title>' . $e($m['titre']) . '</title><style>' . $css . '</style></head><body>'
+        // page 1 : qui nous sommes, ce que nous cherchons, nos candidats
+        . '<div class="pg">' . $tete
+        . '<h1>' . $e($m['titre']) . '</h1>'
+        . '<h2>' . $T['qui'] . '</h2><p>' . nl2br($e($m['intro'])) . '</p>'
+        . ($bande !== '' ? '<table class="photos"><tr>' . $bande . '</tr></table>' : '')
+        . '<h2>' . $T['cherche'] . '</h2><table class="crit">' . $grille . '</table>'
+        . (trim((string) $m['candidats']) !== '' ? '<div class="cand">' . nl2br($e($m['candidats'])) . '</div>' : '')
+        . $pied . '</div>'
+        // page 2 : où nous cherchons, nos boulangeries, contact et liens
+        . '<div class="pg pg2">' . $tete
+        . '<h2 style="margin-top:0">' . $T['ou'] . '</h2>'
+        . ($lignes !== '' ? '<table class="ou"><thead><tr><th>' . $T['ville'] . '</th><th>' . $T['secteur'] . '</th><th>' . $T['surface'] . '</th><th>' . $T['zone'] . '</th></tr></thead><tbody>' . $lignes . '</tbody></table>' . $resteH : '<p>' . $T['aucun'] . '</p>')
+        . ($grilleH !== '' ? '<h2>' . ($nosPhotos >= 2 ? $T['boul'] : $T['prod']) . '</h2><table class="galerie">' . $grilleH . '</table>' : '')
         . '<div class="fin">' . nl2br($e($m['conclusion'])) . '<div class="contact">' . $T['contact'] . ' : ' . $e($contact) . '</div></div>'
-        . '<div class="pied">' . $T['pied'] . ' · ' . date('d/m/Y') . '</div>'
-        . '</div></body></html>';
+        . ($liens !== '' ? '<table class="liens"><tr>' . $liens . '</tr></table>' : '')
+        . $pied . '</div>'
+        . '</body></html>';
 }
 
 /** Le PDF de la brochure (gardé le temps d'un envoi : même texte = même fichier). [pdf, erreur] */
@@ -607,7 +792,7 @@ function agences_prospection_route(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/agences/pistes/maj') return $code(agp_piste_maj(body()));
     if ($method === 'POST' && $path === '/agences/pistes/creer') return $code(agp_creer(body()));
     if ($path === '/agences/modele') {
-        if ($method === 'GET') return agp_modele() + ['emplacements' => agp_emplacements()];
+        if ($method === 'GET') { try { $ph = agp_photos_dispo(); } catch (Throwable $e) { $ph = []; } return agp_modele() + ['emplacements' => agp_emplacements(), 'photosDispo' => $ph]; }
         if ($method === 'PUT') return agp_modele_ecrire(body());
     }
     if ($method === 'POST' && $path === '/agences/envoi') return $code(agp_envoyer(body()));

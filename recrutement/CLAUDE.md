@@ -764,13 +764,25 @@
   zone = province, note Google, `crm_agences.place_id`) + un contact « Agence » (e-mail, téléphone,
   langue) ; une agence déjà connue (même fiche Google, même domaine ou même nom) n'est pas recréée
   (« Déjà connue »). « Écarter » range une piste à part. Rien n'est créé sans clic.
-- **Brochure PDF** (`GET /agences/brochure?lang=fr|nl`, session ; `agp_brochure_html` →
-  `docpdf_rendre`) : logo, titre, présentation, « Ce que nous cherchons » (un critère par ligne),
-  « Où nous cherchons » = les emplacements Disponible / Prospection ni archivés ni attribués
-  (`agp_emplacements` : ville, secteur, surface, codes postaux de la zone de chalandise), conclusion
-  et contact (vide = nom et adresse d'envoi du CRM) — TOUJOURS à jour. Textes FR / NL éditables
-  (« ✎ Texte de la brochure »), réglage `agences_prospection` (`GET|PUT /agences/modele`). Les critères
-  par défaut (70-150 m², vitrine, extraction/four, stationnement, bail) sont une PROPOSITION à relire.
+- **Brochure PDF, deux pages A4** (`GET /agences/brochure?lang=fr|nl`, session ; `agp_brochure_html` →
+  `docpdf_rendre` ; client, 2 nov. 2026 : « qui nous sommes, 100 à 150 m² si possible casco, parking de
+  15 places min, des candidats dans toute la Belgique, des photos de l'intérieur et de l'extérieur de
+  nos boulangeries, le site, Facebook et Instagram ») : page 1 = logo, titre, « Qui sommes-nous », une
+  bande de trois photos de produits (`public/img/agences/*.jpg`, `agp_produits`), « Ce que nous
+  cherchons » en cases (une ligne « Libellé : valeur » des critères = une case), bandeau bordeaux des
+  candidats ; page 2 = « Où nous cherchons » (dix villes au plus, les autres nommées dessous :
+  `agp_emplacements`, Disponible / Prospection ni archivés ni attribués), « Nos boulangeries » (quatre
+  photos), conclusion, contact, liens. Photos de nos boulangeries (`agp_photos_dispo`) = images des
+  📁 Fichiers des emplacements « Ouvert » et du projet « Réseau » (0) — jamais d'un lieu à l'étude —,
+  extérieur puis intérieur d'office, ou celles cochées (`photos`, 4 au plus) ; recadrées par GD au format
+  de leur case (`agp_img`, data: — wkhtmltopdf ignore object-fit) ; à défaut, des produits (« Nos
+  produits »). Les photos rapetissent quand le tableau s'allonge : la page 2 reste UNE page. Liens
+  (`liens` : site, page franchise, Facebook, Instagram ; vide = pas affiché ; Facebook et Instagram À
+  RENSEIGNER par le client). Textes FR / NL éditables (« ✎ Texte de la brochure » : titre,
+  présentation, critères, phrase des candidats, conclusion, contact, liens, photos à cocher,
+  « ＋ Photo » → Fichiers → Réseau → Photos), réglage `agences_prospection` (`GET|PUT /agences/modele`,
+  `photosDispo`). Un réglage qui portait encore les anciens textes par défaut (70-150 m², e-mail sans
+  critères) prend les nouveaux (`AGP_ANCIENS`) ; un texte écrit par le client reste.
 - **Envoi** (`EnvoiAgences`) : contacts des agences (Jamais contactées par défaut · Déjà · Toutes,
   province, langue, recherche ; sans e-mail / désinscrit / « Ne reçoit pas » grisés), mail type FR | NL
   éditable (`{salutation}` = « Bonjour Marie, » / « Madame, Monsieur, », NL « Beste Marie, » /
