@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { lireImplReseau, lireTfbuddy, type ImplPnl, type TfbReferentiel } from './api'
-import { poserBudget, poserTfbuddy } from './docmerge'
+import { lireImplReseau, lireReferentielFormation, lireTfbuddy, type ImplPnl, type TfbReferentiel } from './api'
+import { poserBudget, poserFormation, poserTfbuddy } from './docmerge'
 
 /* Référentiel TF Buddy pour les documents (annexe 9 du DIP) : lu une fois par session
  * (le serveur le garde 6 h), posé dans docmerge — toute génération (fiche, Documents,
@@ -11,7 +11,11 @@ let lu = 0
 export function chargerTfbuddy(force = false): Promise<TfbReferentiel | null> {
   if (force || !lecture || Date.now() - lu > 15 * 60_000) {
     lu = Date.now()
-    lecture = lireTfbuddy(force).then((r) => { poserTfbuddy(r && r.ok ? r : null); return r })
+    // Le référentiel de formation du CRM (phases, niveaux visés) part avec : le Guide des formations
+    // porte à la fois TF Buddy et les sections data-formation.
+    lecture = Promise.all([lireTfbuddy(force), lireReferentielFormation()]).then(([r, f]) => {
+      poserTfbuddy(r && r.ok ? r : null); poserFormation(f.d?.guide ?? null); return r
+    })
   }
   return lecture
 }

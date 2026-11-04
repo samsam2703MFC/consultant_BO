@@ -26,10 +26,154 @@
 const FMT_PHOTO_MAX = 6 * 1024 * 1024;
 const FMT_PHOTOS_PAR_BLOC = 12;
 
-function fmt_blocs(): array
+/** Les 5 pôles notés de 1 à 5 par le formateur sur chaque formation qui le demande (client, 4 nov. 2026 :
+ *  « finition, respect de la fiche technique, rapidité, propreté — les 5 pôles à noter à chaque formation,
+ *  ensuite un petit graphique type spider » ; maquette validée, le 5e pôle « Autonomie » à confirmer).
+ *  Une appréciation : elle ne décide pas de l'attestation ; c'est « Réussi » qui compte. Les noms se
+ *  règlent dans le CRM (réglage formation_poles, FR + NL). */
+const FMT_NOTE_MAX = 5;
+const FMT_POLES_DEFAUT = [
+    ['fr' => 'Finition', 'nl' => 'Afwerking'],
+    ['fr' => 'Respect de la fiche technique', 'nl' => 'Naleving van de technische fiche'],
+    ['fr' => 'Rapidité', 'nl' => 'Snelheid'],
+    ['fr' => 'Propreté', 'nl' => 'Netheid'],
+    ['fr' => 'Autonomie', 'nl' => 'Zelfstandigheid'],
+];
+
+/** Les noms des 5 pôles (réglage du CRM, sinon les défauts) : [['fr' =>, 'nl' =>] × 5]. */
+function fmt_poles(): array
+{
+    $r = json_decode((string) (setting('formation_poles') ?? ''), true);
+    $out = [];
+    foreach (FMT_POLES_DEFAUT as $i => $d) {
+        $fr = trim((string) ($r[$i]['fr'] ?? '')); $nl = trim((string) ($r[$i]['nl'] ?? ''));
+        $out[] = ['fr' => $fr !== '' ? mb_substr($fr, 0, 60) : $d['fr'], 'nl' => $nl !== '' ? mb_substr($nl, 0, 60) : $d['nl']];
+    }
+    return $out;
+}
+
+/** Le repère du réseau tracé en pointillés sur les graphiques (0 = aucun). */
+function fmt_repere(): float
+{
+    $v = setting('formation_repere');
+    $n = $v === null || $v === '' ? 4.0 : (float) $v;
+    return max(0.0, min((float) FMT_NOTE_MAX, $n));
+}
+
+/** La moyenne de chaque pôle sur des points notés (null si aucun). */
+function fmt_moyennes(array $points): ?array
+{
+    $som = array_fill(0, 5, 0); $n = 0;
+    foreach ($points as $r) {
+        if (!is_array($r['poles'] ?? null) || count($r['poles']) !== 5) continue;
+        foreach ($r['poles'] as $i => $v) $som[$i] += (int) $v;
+        $n++;
+    }
+    return $n ? array_map(fn ($x) => round($x / $n, 1), $som) : null;
+}
+
+/** Le graphique « spider » des 5 pôles, en SVG (dans un PDF : en image data:, wkhtmltopdf ne dessine pas le SVG intégré). */
+function fmt_spider_svg(array $vals, string $lang, int $taille = 220, ?float $repere = null): string
+{
+    $noms = array_map(fn ($p) => $p[$lang === 'nl' ? 'nl' : 'fr'], fmt_poles());
+    $m = 118; $W = $taille + 2 * $m; $c = $taille / 2; $R = $taille * 0.40;
+    $pt = function (int $i, float $v) use ($c, $R, $m) {
+        $a = 2 * M_PI * $i / 5;
+        return [$m + $c + $R * $v / FMT_NOTE_MAX * sin($a), $c - $R * $v / FMT_NOTE_MAX * cos($a) + 14];
+    };
+    $poly = fn (array $vs) => implode(' ', array_map(fn ($i) => implode(',', array_map(fn ($x) => round($x, 1), $pt($i, (float) $vs[$i]))), array_keys($vs)));
+    $s = '<svg xmlns="http://www.w3.org/2000/svg" width="' . $W . '" height="' . ($taille + 28) . '" viewBox="0 0 ' . $W . ' ' . ($taille + 28) . '" font-family="Arial, Helvetica, sans-serif">';
+    for ($k = 1; $k <= FMT_NOTE_MAX; $k++) $s .= '<polygon points="' . $poly(array_fill(0, 5, $k)) . '" fill="none" stroke="#E0E0E5" stroke-width="1"/>';
+    for ($i = 0; $i < 5; $i++) { [$x, $y] = $pt($i, FMT_NOTE_MAX); [$x0, $y0] = $pt($i, 0); $s .= '<line x1="' . $x0 . '" y1="' . $y0 . '" x2="' . round($x, 1) . '" y2="' . round($y, 1) . '" stroke="#E0E0E5"/>'; }
+    if ($repere) $s .= '<polygon points="' . $poly(array_fill(0, 5, $repere)) . '" fill="none" stroke="#86868B" stroke-width="1.2" stroke-dasharray="4 3"/>';
+    $s .= '<polygon points="' . $poly($vals) . '" fill="#8D1D2C" fill-opacity="0.18" stroke="#8D1D2C" stroke-width="2"/>';
+    foreach ($vals as $i => $v) { [$x, $y] = $pt($i, (float) $v); $s .= '<circle cx="' . round($x, 1) . '" cy="' . round($y, 1) . '" r="3" fill="#8D1D2C"/>'; }
+    foreach ($noms as $i => $nom) {
+        [$x, $y] = $pt($i, FMT_NOTE_MAX * 1.2);
+        $anc = abs($x - ($m + $c)) < 6 ? 'middle' : ($x > $m + $c ? 'start' : 'end');
+        $val = rtrim(rtrim(number_format((float) $vals[$i], 1, ',', ''), '0'), ',');
+        // Un nom long passe sur deux lignes (« Respect de la fiche / technique ») : jamais coupé au bord.
+        $lignes = [$nom];
+        if (mb_strlen($nom) > 16 && ($sp = mb_strrpos(mb_substr($nom, 0, (int) ceil(mb_strlen($nom) / 2) + 1), ' ')) !== false) $lignes = [mb_substr($nom, 0, $sp), mb_substr($nom, $sp + 1)];
+        $y0 = $y + 4 - (count($lignes) - 1) * 9;
+        $s .= '<text x="' . round($x, 1) . '" y="' . round($y0, 1) . '" font-size="15" text-anchor="' . $anc . '" fill="#5A5A5F">';
+        foreach ($lignes as $k => $l) $s .= '<tspan x="' . round($x, 1) . '"' . ($k ? ' dy="18"' : '') . '>' . htmlspecialchars($l, ENT_QUOTES, 'UTF-8') . ($k === count($lignes) - 1 ? ' <tspan font-weight="bold" fill="#1D1D1F">' . $val . '</tspan>' : '') . '</tspan>';
+        $s .= '</text>';
+    }
+    return $s . '</svg>';
+}
+
+function fmt_spider_img(array $vals, string $lang, int $taille = 220, string $largeur = '92mm'): string
+{
+    return '<img src="data:image/svg+xml;base64,' . base64_encode(fmt_spider_svg($vals, $lang, $taille, fmt_repere() ?: null)) . '" style="width:' . $largeur . '">';
+}
+/** Quand la compétence s'acquiert (« pré-ouverture, à l'ouverture ou en continu »). */
+const FMT_PHASES = ['pre' => ['Pré-ouverture', 'Vóór de opening'], 'ouv' => ['Ouverture', 'Opening'], 'con' => ['Continu', 'Doorlopend']];
+
+function fmt_phase(string $p, string $lang = 'fr'): string { return FMT_PHASES[$p][$lang === 'nl' ? 1 : 0] ?? ''; }
+
+/** Les réglages du CRM : {id: {phase, bloq, poles}} — seulement ce qui diffère du référentiel. */
+function fmt_reglages(): array
+{
+    $r = json_decode((string) (setting('formation_referentiel') ?? ''), true);
+    return is_array($r) ? $r : [];
+}
+
+/** Les 11 blocs, chaque point avec sa phase et s'il est bloquant (référentiel, puis réglages du CRM). */
+function fmt_blocs(bool $frais = false): array
 {
     static $b = null;
-    return $b ??= require __DIR__ . '/formation_blocs.php';
+    if ($b !== null && !$frais) return $b;
+    $base = require __DIR__ . '/formation_blocs.php';
+    $reg = fmt_reglages();
+    foreach ($base as &$bl) {
+        foreach ($bl['items'] as &$it) {
+            $r = $reg[$it['id']] ?? [];
+            if (isset($r['phase'], FMT_PHASES[$r['phase']])) $it['phase'] = $r['phase'];
+            if (isset($r['bloq'])) $it['bloq'] = (bool) $r['bloq'];
+            if (isset($r['poles'])) $it['poles'] = (bool) $r['poles'];
+        }
+        unset($it);
+    }
+    unset($bl);
+    return $b = $base;
+}
+
+/** Enregistre la phase et le caractère bloquant de compétences (clé absente = inchangée ; valeur du référentiel = réglage retiré). */
+function fmt_reglages_ecrire(array $items): array
+{
+    $base = [];
+    foreach (require __DIR__ . '/formation_blocs.php' as $bl) foreach ($bl['items'] as $it) $base[$it['id']] = $it;
+    $reg = fmt_reglages();
+    $n = 0;
+    foreach ($items as $id => $v) {
+        $id = (string) $id;
+        if (!isset($base[$id]) || !is_array($v)) continue;
+        $cur = $reg[$id] ?? [];
+        if (array_key_exists('phase', $v)) { if (isset(FMT_PHASES[(string) $v['phase']])) $cur['phase'] = (string) $v['phase']; }
+        if (array_key_exists('bloq', $v)) $cur['bloq'] = (bool) $v['bloq'];
+        if (array_key_exists('poles', $v)) $cur['poles'] = (bool) $v['poles'];
+        unset($cur['niv']);
+        if (($cur['phase'] ?? $base[$id]['phase']) === $base[$id]['phase']) unset($cur['phase']);
+        if ((bool) ($cur['bloq'] ?? $base[$id]['bloq']) === (bool) $base[$id]['bloq']) unset($cur['bloq']);
+        if ((bool) ($cur['poles'] ?? $base[$id]['poles']) === (bool) $base[$id]['poles']) unset($cur['poles']);
+        if ($cur) $reg[$id] = $cur; else unset($reg[$id]);
+        $n++;
+    }
+    setting_put('formation_referentiel', json_encode((object) $reg, JSON_UNESCAPED_UNICODE));
+    fmt_blocs(true);
+    return ['ok' => true, 'n' => $n];
+}
+
+/** Le résultat d'un point validé : 'acquis' (réussi) ou 'revoir' (pas réussi). Les validations d'avant
+ *  (niveau atteint contre niveau visé, ou Acquise / À revoir) gardent leur état. */
+function fmt_bloq_de(array $r, array $it): bool { return array_key_exists('bloq', $r) ? (bool) $r['bloq'] : (bool) $it['bloq']; }
+
+function fmt_etat_point(array $r): string
+{
+    if (isset($r['reussi'])) return $r['reussi'] ? 'acquis' : 'revoir';
+    if (isset($r['niveau'], $r['cible'])) return (int) $r['niveau'] >= (int) $r['cible'] ? 'acquis' : 'revoir';
+    return (string) ($r['etat'] ?? '');
 }
 
 function fmt_schema(): void
@@ -201,8 +345,49 @@ function fmt_compte(array $bloc, ?array $v): array
 {
     $total = count($bloc['items']);
     $acq = 0;
-    if ($v) foreach ($bloc['items'] as $it) if ((($v['items'][$it['id']]['etat'] ?? '') === 'acquis')) $acq++;
+    if ($v) foreach ($bloc['items'] as $it) if (fmt_etat_point((array) ($v['items'][$it['id']] ?? [])) === 'acquis') $acq++;
     return [$acq, $total];
+}
+
+/**
+ * La formation initiale est-elle ACHEVÉE ? (client, 4 nov. 2026 : « à la fin du cursus, imprimer la preuve
+ * que le candidat est passé par toutes les étapes et maîtrise toutes les compétences »).
+ * Exigées : les compétences de phase pré-ouverture et ouverture — chaque bloc qui en porte est validé et
+ * signé, et chaque compétence BLOQUANTE est réussie (une non bloquante est dite, pas exigée). La formation
+ * continue (après l'ouverture) n'est pas exigée :
+ * elle est comptée à part (client : ok pour une attestation de la formation INITIALE).
+ * Rend complet, ce qui manque (en clair), les comptes, les dates et les heures.
+ */
+function fmt_etat_formation(string $prospect, ?array $vals = null, string $lang = 'fr'): array
+{
+    $vals ??= fmt_validations($prospect);
+    $nl = $lang === 'nl';
+    $manque = []; $req = 0; $acq = 0; $fac = 0; $facAcq = 0; $con = 0; $conAcq = 0; $du = ''; $au = ''; $heures = 0.0; $aValider = []; $rates = 0;
+    foreach (fmt_blocs() as $b) {
+        $v = $vals[$b['n']] ?? null;
+        $initiale = array_values(array_filter($b['items'], fn ($it) => $it['phase'] !== 'con'));
+        foreach ($b['items'] as $it) {
+            $r = (array) ($v['items'][$it['id']] ?? []);
+            $etat = $v ? fmt_etat_point($r) : '';
+            // Bloquante : celle notée à la validation, sinon le réglage en cours.
+            $bloq = array_key_exists('bloq', $r) ? (bool) $r['bloq'] : (bool) $it['bloq'];
+            if ($it['phase'] === 'con') { $con++; if ($etat === 'acquis') $conAcq++; continue; }
+            if (!$bloq) { $fac++; if ($etat === 'acquis') $facAcq++; continue; }
+            $req++;
+            if ($etat === 'acquis') $acq++;
+            elseif ($v) $rates++;
+        }
+        if (!$initiale) continue;
+        if (!$v) { $aValider[] = $b['n']; continue; }
+        if ($v['du'] && ($du === '' || $v['du'] < $du)) $du = (string) $v['du'];
+        $fin = (string) ($v['au'] ?: $v['du'] ?: substr((string) $v['valide_le'], 0, 10));
+        if ($fin !== '' && $fin > $au) $au = $fin;
+        $heures += (float) str_replace(',', '.', (string) $v['heures']);
+    }
+    if ($aValider) $manque[] = (count($aValider) > 1 ? ($nl ? 'blokken ' : 'blocs ') : ($nl ? 'blok ' : 'bloc ')) . implode(', ', $aValider) . ($nl ? ' te valideren' : ' à valider');
+    if ($rates) $manque[] = $rates . ($nl ? ($rates > 1 ? ' blokkerende competenties niet geslaagd' : ' blokkerende competentie niet geslaagd') : ($rates > 1 ? ' compétences bloquantes pas réussies' : ' compétence bloquante pas réussie'));
+    return ['complet' => !$manque && ($req + $fac) > 0, 'manque' => $manque, 'requis' => $req, 'acquis' => $acq, 'facultatif' => $fac, 'facultatifAcquis' => $facAcq,
+        'continu' => $con, 'continuAcquis' => $conAcq, 'du' => $du, 'au' => $au, 'heures' => $heures];
 }
 
 /** L'écran « Application mobile » du CRM. */
@@ -238,12 +423,13 @@ function fmt_suivi(): array
             'nom' => $nom, 'email' => (string) $c['email'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'],
             'etape' => (int) $c['stage_idx'], 'etapeNom' => (string) ($stages[(int) $c['stage_idx']] ?? ''),
             'lien' => fmt_app_url('c', $tok), 'valides' => $valides, 'blocs' => $blocs,
-        ];
+        ] + array_intersect_key(fmt_etat_formation($nom, $vals), array_flip(['complet', 'manque', 'requis', 'acquis', 'facultatif', 'facultatifAcquis', 'continu', 'continuAcquis']));
     }
     $listeF = array_values(array_map(fn ($f) => ['nom' => (string) $f['nom'], 'email' => (string) ($f['email'] ?? ''), 'lien' => fmt_app_url('f', (string) $f['token'])], $formateurs));
     usort($listeF, fn ($a, $b) => strcasecmp($a['nom'], $b['nom']));
     return [
-        'blocs' => array_map(fn ($b) => ['n' => $b['n'], 'titre' => $b['fr'], 'role' => $b['role'], 'fo' => $b['fo'], 'points' => count($b['items'])], fmt_blocs()),
+        'blocs' => array_map(fn ($b) => ['n' => $b['n'], 'titre' => $b['fr'], 'role' => $b['role'], 'fo' => $b['fo'], 'points' => count($b['items']),
+            'phase' => $b['items'][0]['phase'] ?? 'pre'], fmt_blocs()),
         'candidats' => $cands, 'formateurs' => $listeF, 'adresse' => (string) setting('crm_public_url'),
     ];
 }
@@ -255,7 +441,7 @@ function fmt_t(string $lang, string $k): string
     static $T = [
         'fr' => [
             'mail_c_objet' => 'Votre formation L’Atelier By : votre application',
-            'mail_c' => "Bonjour {prenom},\n\nVoici votre application de formation : vous y suivez les dix blocs de votre formation initiale, les compétences validées par vos formateurs et votre rapport de formation.\n\n👉 Ouvrir mon application : {lien}\n\nAjoutez-la à l’écran d’accueil de votre téléphone pour la retrouver facilement.\n\nL’équipe L’Atelier By",
+            'mail_c' => "Bonjour {prenom},\n\nVoici votre application de formation : vous y suivez les blocs de votre formation, les compétences validées par vos formateurs et votre rapport de formation.\n\n👉 Ouvrir mon application : {lien}\n\nAjoutez-la à l’écran d’accueil de votre téléphone pour la retrouver facilement.\n\nL’équipe L’Atelier By",
             'mail_f_objet' => 'L’Atelier By : votre lien formateur',
             'mail_f' => "Bonjour {prenom},\n\nVoici votre lien formateur L’Atelier By. Il vous montre les candidats que vous formez et les blocs qui vous sont confiés. En fin de formation, vous y confirmez les compétences, ajoutez des photos et signez avec le candidat.\n\n👉 Ouvrir l’application formateur : {lien}\n\nCe lien vous est personnel : ne le transférez pas.\n\nL’équipe L’Atelier By",
             'rap_titre' => 'RAPPORT DE FORMATION ET DE COMPÉTENCES', 'franchise' => 'Franchisé', 'pv' => 'Point de Vente', 'edite' => 'édité le',
@@ -265,10 +451,20 @@ function fmt_t(string $lang, string $k): string
             'sig_f' => 'Le formateur', 'sig_c' => 'Le Franchisé', 'du' => 'du', 'au' => 'au', 'heures' => 'heures', 'lieu' => 'Lieu',
             'non_valide' => 'Pas encore validé.', 'remarque' => 'Remarque du formateur',
             'pied' => 'Rapport établi à partir des validations faites par les formateurs dans l’application de formation L’Atelier By.',
+            'phase' => 'Phase', 'bloquante' => 'Bloquante', 'oui' => 'oui', 'non' => 'non', 'moy' => 'Moy.', 'profil_bloc' => 'Profil du bloc', 'moy_n' => '(moyenne des {n} formations notées sur les 5 pôles)', 'repere' => 'pointillés : repère du réseau ({r} / 5)', 'sans_poles' => 'réussi / pas réussi seulement', 'profil_fr' => 'Profil du Franchisé', 'att_bloq' => 'Compétences bloquantes réussies', 'att_facul' => 'Non bloquantes réussies', 'moy_pol' => 'Moy. pôles', 'reussi' => 'Réussi', 'pas_reussi' => 'Pas réussi', 'comp' => 'Compétence', 'dates' => 'Dates', 'competences' => 'Compétences',
+            'validee' => 'Validée le · par',
+            'att_titre' => 'ATTESTATION DE FIN DE FORMATION INITIALE', 'att_no' => 'Attestation n°',
+            'att_texte' => 'Le Franchiseur, ASIMA (L’Atelier By), atteste que <b>{nom}</b>, Franchisé du Point de Vente de <b>{pv}</b>, a suivi l’intégralité de la formation initiale prévue à l’article 4.1.1 du Contrat de franchise{periode}, et que <b>toutes les compétences bloquantes du référentiel de formation ({n}) ont été réussies</b>, validées par ses formateurs, bloc par bloc, avec leur signature et celle du Franchisé.',
+            'periode' => ', du {du} au {au}', 'periode_h' => ' ({h} heures)',
+            'att_s1' => '1 · Parcours : les blocs validés et signés', 'att_s2' => '2 · Compétences évaluées : {a} / {n} réussies', 'att_s3' => '3 · Formation continue (après l’ouverture)',
+            'att_continu' => 'Formation continue validée : {a} / {n}. Elle se poursuit après l’ouverture, dans le cadre de la redevance d’assistance (article 8.2.2 du Contrat).',
+            'fait' => 'Fait à ……………………, le {date}.', 'pour_fr' => 'Pour le Franchiseur',
+            'annexe' => 'En annexe : le rapport détaillé de chaque bloc (points notés, photos, signatures du formateur et du Franchisé).',
+            'pas_complet' => 'La formation initiale n’est pas encore achevée : {manque}.',
         ],
         'nl' => [
             'mail_c_objet' => 'Uw opleiding bij L’Atelier By: uw app',
-            'mail_c' => "Beste {prenom},\n\nHier is uw opleidingsapp: u volgt er de tien blokken van uw initiële opleiding, de competenties die uw opleiders hebben gevalideerd en uw opleidingsrapport.\n\n👉 Mijn app openen: {lien}\n\nVoeg ze toe aan het beginscherm van uw telefoon om ze makkelijk terug te vinden.\n\nHet team van L’Atelier By",
+            'mail_c' => "Beste {prenom},\n\nHier is uw opleidingsapp: u volgt er de blokken van uw opleiding, de competenties die uw opleiders hebben gevalideerd en uw opleidingsrapport.\n\n👉 Mijn app openen: {lien}\n\nVoeg ze toe aan het beginscherm van uw telefoon om ze makkelijk terug te vinden.\n\nHet team van L’Atelier By",
             'mail_f_objet' => 'L’Atelier By: uw opleiderslink',
             'mail_f' => "Beste {prenom},\n\nHier is uw opleiderslink van L’Atelier By. U ziet er de kandidaten die u opleidt en de blokken die u zijn toevertrouwd. Aan het einde van de opleiding bevestigt u er de competenties, voegt u foto’s toe en ondertekent u samen met de kandidaat.\n\n👉 De opleidersapp openen: {lien}\n\nDeze link is persoonlijk: stuur hem niet door.\n\nHet team van L’Atelier By",
             'rap_titre' => 'OPLEIDINGS- EN COMPETENTIERAPPORT', 'franchise' => 'Franchisenemer', 'pv' => 'Verkooppunt', 'edite' => 'opgesteld op',
@@ -278,6 +474,16 @@ function fmt_t(string $lang, string $k): string
             'sig_f' => 'De opleider', 'sig_c' => 'De Franchisenemer', 'du' => 'van', 'au' => 'tot', 'heures' => 'uur', 'lieu' => 'Plaats',
             'non_valide' => 'Nog niet gevalideerd.', 'remarque' => 'Opmerking van de opleider',
             'pied' => 'Rapport opgesteld op basis van de validaties door de opleiders in de opleidingsapp van L’Atelier By.',
+            'phase' => 'Fase', 'bloquante' => 'Blokkerend', 'oui' => 'ja', 'non' => 'nee', 'moy' => 'Gem.', 'profil_bloc' => 'Profiel van het blok', 'moy_n' => '(gemiddelde van de {n} opleidingen gescoord op de 5 polen)', 'repere' => 'stippellijn: referentie van het netwerk ({r} / 5)', 'sans_poles' => 'enkel geslaagd / niet geslaagd', 'profil_fr' => 'Profiel van de Franchisenemer', 'att_bloq' => 'Geslaagde blokkerende competenties', 'att_facul' => 'Geslaagde niet-blokkerende competenties', 'moy_pol' => 'Gem. polen', 'reussi' => 'Geslaagd', 'pas_reussi' => 'Niet geslaagd', 'comp' => 'Competentie', 'dates' => 'Data', 'competences' => 'Competenties',
+            'validee' => 'Gevalideerd op · door',
+            'att_titre' => 'ATTEST VAN EINDE VAN DE INITIËLE OPLEIDING', 'att_no' => 'Attest nr.',
+            'att_texte' => 'De Franchisegever, ASIMA (L’Atelier By), verklaart dat <b>{nom}</b>, Franchisenemer van het Verkooppunt van <b>{pv}</b>, de volledige initiële opleiding bepaald in artikel 4.1.1 van de Franchiseovereenkomst heeft gevolgd{periode}, en dat <b>alle blokkerende competenties van het opleidingsreferentiekader ({n}) geslaagd zijn</b>, gevalideerd door zijn opleiders, blok per blok, met hun handtekening en die van de Franchisenemer.',
+            'periode' => ', van {du} tot {au}', 'periode_h' => ' ({h} uur)',
+            'att_s1' => '1 · Traject: de gevalideerde en ondertekende blokken', 'att_s2' => '2 · Geëvalueerde competenties: {a} / {n} geslaagd', 'att_s3' => '3 · Permanente opleiding (na de opening)',
+            'att_continu' => 'Gevalideerde permanente opleiding: {a} / {n}. Ze loopt verder na de opening, in het kader van de bijstandsvergoeding (artikel 8.2.2 van de Overeenkomst).',
+            'fait' => 'Opgemaakt te ……………………, op {date}.', 'pour_fr' => 'Voor de Franchisegever',
+            'annexe' => 'In bijlage: het gedetailleerde rapport van elk blok (genoteerde punten, foto’s, handtekeningen van de opleider en de Franchisenemer).',
+            'pas_complet' => 'De initiële opleiding is nog niet afgerond: {manque}.',
         ],
     ];
     $lang = $lang === 'nl' ? 'nl' : 'fr';
@@ -300,6 +506,24 @@ function fmt_envoyer(string $role, string $email, string $nom, string $lien, str
 
 /* ---------------- rapport PDF ---------------- */
 
+/** L'en-tête commun des PDF de formation (rapport, attestation) : styles « papier » lisibles par wkhtmltopdf. */
+function fmt_pdf_debut(string $lang): string
+{
+    return '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><style>'
+        . '@page{size:A4;margin:14mm 14mm 16mm}body{font-family:Arial,Helvetica,sans-serif;color:#1D1D1F;font-size:9.5pt;line-height:1.4}'
+        . 'h1{font-size:15pt;margin:4mm 0 1mm}h2{font-size:11pt;margin:6mm 0 2mm}table{width:100%;border-collapse:collapse;margin:0 0 3mm}'
+        . 'td,th{border:.25mm solid #C7C7CC;padding:1.6mm 2mm;text-align:left;vertical-align:top}th{background:#F2F2F7;font-weight:bold}'
+        . '.bande{background:#8D1D2C;color:#fff;padding:2mm 3mm;font-weight:bold;margin-top:6mm}.ok{color:#1A6629;font-weight:bold}.rv{color:#A0610A;font-weight:bold}'
+        . '.ph td{border:0;padding:1mm;width:33%}.ph img{width:100%;height:48mm;object-fit:cover}.sig img{height:22mm}.gris{color:#86868B}.bloc{page-break-before:always}'
+        // Impression soignée : un titre n'est jamais seul en bas de page, une rangée de photos et le
+        // cadre des signatures ne se coupent pas, l'en-tête du tableau se répète sur la page suivante.
+        . 'h1,h2,.bande{page-break-after:avoid;break-after:avoid}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}'
+        . '.garde{page-break-inside:avoid;break-inside:avoid}.ph,.sig{page-break-inside:avoid;break-inside:avoid}'
+        . '.nb{white-space:nowrap}.ssig img{height:6mm;max-width:13mm;vertical-align:middle;margin-right:1mm}.phase td{background:#F8F8FA;font-weight:bold;color:#5A5A5F;font-size:8.5pt;letter-spacing:.04em}'
+        . '.sigs td{height:30mm;width:50%;vertical-align:top}.pts td,.pts th{font-size:8.5pt}.pts th.pl{font-size:7pt;font-weight:normal;width:12mm;text-align:center}.pts td.pl{text-align:center}.att p{margin:3mm 0;line-height:1.5}.no{color:#86868B;font-size:8.5pt}'
+        . '</style></head><body>';
+}
+
 function fmt_rapport_html(string $prospect): string
 {
     $st = db()->prepare('SELECT name, lang, zone FROM crm_candidates WHERE name = ? LIMIT 1');
@@ -312,24 +536,14 @@ function fmt_rapport_html(string $prospect): string
     $noms = fmt_noms($prospect);
     $date = fn ($d) => $d ? date('d/m/Y', strtotime((string) $d)) : '';
     $logo = '<img src="img/logo.png" alt="L’Atelier By" style="height:12mm">';
-    $h = '<!doctype html><html lang="' . $lang . '"><head><meta charset="utf-8"><style>'
-        . '@page{size:A4;margin:14mm 14mm 16mm}body{font-family:Arial,Helvetica,sans-serif;color:#1D1D1F;font-size:9.5pt;line-height:1.4}'
-        . 'h1{font-size:15pt;margin:4mm 0 1mm}h2{font-size:11pt;margin:6mm 0 2mm}table{width:100%;border-collapse:collapse;margin:0 0 3mm}'
-        . 'td,th{border:.25mm solid #C7C7CC;padding:1.6mm 2mm;text-align:left;vertical-align:top}th{background:#F2F2F7;font-weight:bold}'
-        . '.bande{background:#8D1D2C;color:#fff;padding:2mm 3mm;font-weight:bold;margin-top:6mm}.ok{color:#1A6629;font-weight:bold}.rv{color:#A0610A;font-weight:bold}'
-        . '.ph td{border:0;padding:1mm;width:33%}.ph img{width:100%;height:48mm;object-fit:cover}.sig img{height:22mm}.gris{color:#86868B}.bloc{page-break-before:always}'
-        // Impression soignée : un titre n'est jamais seul en bas de page, une rangée de photos et le
-        // cadre des signatures ne se coupent pas, l'en-tête du tableau se répète sur la page suivante.
-        . 'h1,h2,.bande{page-break-after:avoid;break-after:avoid}thead{display:table-header-group}tr{page-break-inside:avoid;break-inside:avoid}'
-        . '.garde{page-break-inside:avoid;break-inside:avoid}.ph,.sig{page-break-inside:avoid;break-inside:avoid}'
-        . '</style></head><body>';
+    $h = fmt_pdf_debut($lang);
     $h .= '<table style="border:0"><tr><td style="border:0">' . $logo . '</td><td style="border:0;text-align:right" class="gris">' . $e($t('edite')) . ' ' . date('d/m/Y') . '</td></tr></table>';
     $h .= '<h1>' . $e($t('rap_titre')) . '</h1><div>' . $e($t('franchise')) . ' : <b>' . $e($c['name']) . '</b>' . ($c['zone'] !== '' ? ' · ' . $e($t('pv')) . ' : ' . $e($c['zone']) : '') . '</div>';
-    $h .= '<h2>' . $e($t('synthese')) . '</h2><table><thead><tr><th>' . $e($t('bloc')) . '</th><th>' . $e($t('formateur')) . '</th><th>' . $e($t('valide')) . '</th><th>' . $e($t('acquis')) . '</th></tr></thead>';
+    $h .= '<h2>' . $e($t('synthese')) . '</h2><table><thead><tr><th>' . $e($t('bloc')) . '</th><th>' . $e($t('phase')) . '</th><th>' . $e($t('formateur')) . '</th><th>' . $e($t('valide')) . '</th><th>' . $e($t('acquis')) . '</th></tr></thead>';
     foreach (fmt_blocs() as $b) {
         $v = $vals[$b['n']] ?? null;
         [$acq, $tot] = fmt_compte($b, $v);
-        $h .= '<tr><td>' . $b['n'] . '. ' . $e($b[$lang] ?? $b['fr']) . '</td><td>' . $e($v['formateur'] ?? $noms[$b['n']]['nom']) . '</td><td>' . ($v ? $date($v['valide_le']) : '—') . '</td><td>' . ($v ? "$acq / $tot" : '—') . '</td></tr>';
+        $h .= '<tr><td>' . $b['n'] . '. ' . $e($b[$lang] ?? $b['fr']) . '</td><td class="nb">' . $e(fmt_phase((string) ($b['items'][0]['phase'] ?? 'pre'), $lang)) . '</td><td>' . $e($v['formateur'] ?? $noms[$b['n']]['nom']) . '</td><td>' . ($v ? $date($v['valide_le']) : '—') . '</td><td>' . ($v ? "$acq / $tot" : '—') . '</td></tr>';
     }
     $h .= '</table><div class="gris">' . $e($t('pied')) . '</div>';
     $phSt = db()->prepare('SELECT mime, data FROM crm_fmt_photos WHERE prospect = ? AND bloc = ? ORDER BY id');
@@ -340,13 +554,33 @@ function fmt_rapport_html(string $prospect): string
         $h .= '<p>' . $e($t('formateur')) . ' : <b>' . $e($v['formateur']) . '</b> (' . $e($lang === 'nl' ? $b['roleNl'] : $b['role']) . ')'
             . ($v['du'] ? ' · ' . $e($t('du')) . ' ' . $date($v['du']) : '') . ($v['au'] ? ' ' . $e($t('au')) . ' ' . $date($v['au']) : '')
             . ($v['heures'] ? ' · ' . $e($v['heures']) . ' ' . $e($t('heures')) : '') . ($v['lieu'] ? ' · ' . $e($t('lieu')) . ' : ' . $e($v['lieu']) : '') . '</p>';
-        $h .= '<table><thead><tr><th>' . $e($t('point')) . '</th><th>' . $e($t('niveau')) . '</th><th>' . $e($t('resultat')) . '</th><th>' . $e($t('commentaire')) . '</th></tr></thead>';
+        // Le graphique « spider » du bloc : la moyenne des formations notées sur les 5 pôles.
+        $notes = array_values(array_filter(array_map(fn ($it) => (array) ($v['items'][$it['id']] ?? []), $b['items']), fn ($r) => is_array($r['poles'] ?? null)));
+        if ($moy = fmt_moyennes($notes)) {
+            $h .= '<table class="garde" style="border:0"><tr><td style="border:0;width:96mm">' . fmt_spider_img($moy, $lang) . '</td><td style="border:0;vertical-align:middle"><b>'
+                . $e($t('profil_bloc')) . '</b> ' . $e(strtr($t('moy_n'), ['{n}' => count($notes)])) . '<br>'
+                . $e(implode(' · ', array_map(fn ($p, $x) => $p[$lang] . ' ' . str_replace('.', ',', (string) $x), fmt_poles(), $moy)))
+                . (fmt_repere() ? '<br><span class="gris">' . $e(strtr($t('repere'), ['{r}' => str_replace('.', ',', (string) fmt_repere())])) . '</span>' : '') . '</td></tr></table>';
+        }
+        $nomsP = array_map(fn ($p) => $p[$lang], fmt_poles());
+        // Les colonnes des pôles seulement quand une formation du bloc a été notée (sinon le nom serait écrasé).
+        $avecP = (bool) array_filter($b['items'], fn ($it) => is_array(($v['items'][$it['id']] ?? [])['poles'] ?? null));
+        $h .= '<table class="pts"><thead><tr><th style="width:' . ($avecP ? '30' : '46') . '%">' . $e($t('point')) . '</th><th>' . $e($t('bloquante')) . '</th><th>' . $e($t('resultat')) . '</th>'
+            . ($avecP ? implode('', array_map(fn ($n) => '<th class="pl">' . $e($n) . '</th>', $nomsP)) . '<th class="pl">' . $e($t('moy')) . '</th>' : '') . '<th>' . $e($t('commentaire')) . '</th></tr></thead>';
         foreach ($b['items'] as $it) {
-            $r = $v['items'][$it['id']] ?? [];
-            $etat = (string) ($r['etat'] ?? '');
-            $h .= '<tr><td>' . $e($lang === 'nl' ? $it['nl'] : $it['fr']) . '</td><td>' . $e($lang === 'nl' ? $it['nnl'] : $it['nfr']) . '</td><td>'
-                . ($etat === 'acquis' ? '<span class="ok">' . $e($t('r_acquis')) . '</span>' : ($etat === 'revoir' ? '<span class="rv">' . $e($t('r_revoir')) . '</span>' : '—'))
-                . '</td><td>' . $e($r['com'] ?? '') . '</td></tr>';
+            $r = (array) ($v['items'][$it['id']] ?? []);
+            $etat = fmt_etat_point($r);
+            // Le détail de chaque formation et compétence (client, 4 nov. 2026) : nom, description, code et phase.
+            $desc = (string) ($lang === 'nl' ? ($it['dnl'] ?? '') : ($it['dfr'] ?? ''));
+            $desc = in_array($desc, ['Formation suivie', 'Opleiding gevolgd', 'Formation continue', 'Permanente opleiding'], true) ? '' : $desc;
+            $pl = is_array($r['poles'] ?? null) ? $r['poles'] : null;
+            $h .= '<tr><td><b>' . $e($lang === 'nl' ? $it['nl'] : $it['fr']) . '</b>' . ($desc !== '' ? '<br><span class="gris">' . $e($desc) . '</span>' : '')
+                . '<br><span class="gris" style="font-size:7.5pt">' . $e($it['fo'] . ($it['fo'] !== $it['id'] ? ' · ' . $it['id'] : '') . ' · ' . fmt_phase((string) ($r['phase'] ?? $it['phase']), $lang)) . '</span></td><td class="nb">'
+                . $e(fmt_bloq_de($r, $it) ? $t('oui') : $t('non')) . '</td><td class="nb">'
+                . ($etat === 'acquis' ? '<span class="ok">' . $e($t('reussi')) . '</span>' : ($etat === 'revoir' ? '<span class="rv">' . $e($t('pas_reussi')) . '</span>' : '—')) . '</td>'
+                . ($pl ? implode('', array_map(fn ($x) => '<td class="pl">' . (int) $x . '</td>', $pl)) . '<td class="pl"><b>' . str_replace('.', ',', (string) round(array_sum($pl) / 5, 1)) . '</b></td>'
+                    : ($avecP ? '<td class="pl gris" colspan="6">' . $e($t('sans_poles')) . '</td>' : ''))
+                . '<td>' . $e($r['com'] ?? '') . '</td></tr>';
         }
         $h .= '</table>';
         if (trim((string) $v['commentaire']) !== '') $h .= '<p><b>' . $e($t('remarque')) . '</b> : ' . nl2br($e($v['commentaire'])) . '</p>';
@@ -366,6 +600,234 @@ function fmt_rapport_html(string $prospect): string
             . '<td><b>' . $e($t('sig_c')) . '</b> · ' . $e($c['name']) . ' · ' . $date($v['valide_le']) . '<br>' . (str_starts_with((string) $v['sig_candidat'], 'data:image/png;base64,') ? '<img src="' . $e($v['sig_candidat']) . '">' : '') . '</td></tr></table></div></div>';
     }
     return $h . '</body></html>';
+}
+
+/** Le référentiel des compétences pour le CRM (onglet « Compétences ») et pour le Guide. */
+function fmt_referentiel(): array
+{
+    $base = [];
+    foreach (require __DIR__ . '/formation_blocs.php' as $bl) foreach ($bl['items'] as $it) $base[$it['id']] = $it;
+    $blocs = [];
+    foreach (fmt_blocs() as $b) {
+        $blocs[] = ['n' => $b['n'], 'fr' => $b['fr'], 'nl' => $b['nl'], 'role' => $b['role'], 'roleNl' => $b['roleNl'], 'fo' => $b['fo'],
+            'items' => array_map(fn ($it) => ['id' => $it['id'], 'fr' => $it['fr'], 'nl' => $it['nl'], 'fo' => $it['fo'], 'phase' => $it['phase'], 'bloq' => (bool) $it['bloq'], 'poles' => (bool) $it['poles'],
+                'phaseDefaut' => $base[$it['id']]['phase'], 'bloqDefaut' => (bool) $base[$it['id']]['bloq'], 'polesDefaut' => (bool) $base[$it['id']]['poles']], $b['items'])];
+    }
+    return [
+        'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
+        'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
+        'blocs' => $blocs,
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl')]],
+    ];
+}
+
+/**
+ * Le tableau de suivi et les fiches de validation du Guide des formations et compétences, d'après le
+ * référentiel EN COURS (phase et niveau visé réglés dans le CRM). Le guide les porte dans
+ * <section data-formation="suivi|fiches"> : la génération (docmerge.ts) remplace la section par ce HTML ;
+ * le contenu de la section (le référentiel de départ) ne sert que si la lecture échoue.
+ * Les {{ formateur_n }} et {{ nom }} restent des variables du document.
+ */
+function fmt_guide_html(string $quoi, string $lang): string
+{
+    $nl = $lang === 'nl';
+    $T = $nl ? [
+        'suivi' => 'Opvolgingstabel van de opleiding',
+        'suivip' => 'De opleiding is opgebouwd uit elf blokken: negen vóór de opening, één bij de opening en één permanente opleiding na de opening. Elk blok wordt toevertrouwd aan een opleider. Aan het einde van een blok geeft de opleider voor elke competentie aan of ze geslaagd is en scoort hij voor de praktijkopleidingen de 5 polen van 1 tot 5; hij ondertekent samen met de Franchisenemer het validatieformulier van het blok (§ 8), op papier of in de opleidingsapp (link en QR-code bezorgd door de Franchisegever). Het attest van einde opleiding vereist dat alle blokkerende competenties geslaagd zijn.',
+        'bloc' => 'Blok', 'phase' => 'Fase', 'fos' => 'Opleidingen', 'form' => 'Opleider', 'pts' => 'Competenties', 'valide' => 'Gevalideerd op',
+        's8' => '8. Validatieformulieren van de blokken',
+        's8p' => 'Vink voor elke competentie “Geslaagd” of “Niet geslaagd” aan. De opleidingen die op de 5 polen gescoord worden, krijgen per pool een score van 1 tot 5 (omcirkelen). Een blokkerende competentie moet geslaagd zijn voor het attest van einde opleiding.',
+        'franchise' => 'Franchisenemer', 'dates' => 'Data van de opleiding', 'datesv' => 'van ……………… tot ……………… · duur: ……… uur', 'lieu' => 'Plaats',
+        'aconf' => 'Competenties: resultaat en polen', 'pt' => 'Competentie of opleiding', 'vise' => 'Blokkerend', 'atteint' => 'Geslaagd', 'com' => 'Opmerking',
+        'pasok' => 'Niet geslaagd', 'oui' => 'ja', 'non' => 'nee', 'vtitre' => 'Validatie van het blok', 'vtexte' => 'De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd, geeft voor elke competentie aan of ze geslaagd is en scoort de polen van de praktijkopleidingen. Foto’s van de opleiding worden in de app bij de validatie gevoegd.',
+        'sigf' => 'De opleider', 'sigc' => 'De Franchisenemer', 'date' => 'Datum', 'sig' => 'Handtekening', 'modules' => 'modules van § 2',
+    ] : [
+        'suivi' => 'Tableau de suivi de la formation',
+        'suivip' => 'La formation est organisée en onze blocs : neuf avant l’ouverture, un à l’ouverture et un de formation continue après l’ouverture. Chacun est confié à un formateur. En fin de bloc, le formateur indique pour chaque compétence si elle est réussie et, pour les formations pratiques, note les 5 pôles de 1 à 5 ; il signe la fiche de validation du bloc (§ 8) avec le Franchisé, sur papier ou dans l’application de formation (lien et QR code remis par le Franchiseur). L’attestation de fin de formation exige que toutes les compétences bloquantes soient réussies.',
+        'bloc' => 'Bloc', 'phase' => 'Phase', 'fos' => 'Formations', 'form' => 'Formateur', 'pts' => 'Compétences', 'valide' => 'Validé le',
+        's8' => '8. Fiches de validation des blocs',
+        's8p' => 'Pour chaque compétence, cochez « Réussi » ou « Pas réussi ». Les formations notées sur les 5 pôles reçoivent une note de 1 à 5 par pôle (à entourer). Une compétence bloquante doit être réussie pour l’attestation de fin de formation.',
+        'franchise' => 'Franchisé', 'dates' => 'Dates de la formation', 'datesv' => 'du ……………… au ……………… · durée : ……… heures', 'lieu' => 'Lieu',
+        'aconf' => 'Compétences : résultat et pôles', 'pt' => 'Compétence ou formation', 'vise' => 'Bloquante', 'atteint' => 'Réussi', 'com' => 'Commentaire',
+        'pasok' => 'Pas réussi', 'oui' => 'oui', 'non' => 'non', 'vtitre' => 'Validation du bloc', 'vtexte' => 'Le formateur confirme que le Franchisé a suivi la formation du bloc, indique pour chaque compétence si elle est réussie et note les pôles des formations pratiques. Des photos de la formation sont jointes à la validation dans l’application.',
+        'sigf' => 'Le formateur', 'sigc' => 'Le Franchisé', 'date' => 'Date', 'sig' => 'Signature', 'modules' => 'modules du § 2',
+    ];
+    $e = fn ($x) => htmlspecialchars((string) $x, ENT_NOQUOTES, 'UTF-8');
+    $th = fn (...$c) => '<thead><tr>' . implode('', array_map(fn ($x) => '<td><strong>' . $x . '</strong></td>', $c)) . '</tr></thead>' . "\n";
+    $fos = fn ($b) => $b['fo'] . ($b['n'] === 7 ? ', ' . $T['modules'] : '');
+    $phases = fn ($b) => implode(' · ', array_map(fn ($p) => fmt_phase($p, $lang), array_values(array_unique(array_map(fn ($it) => $it['phase'], $b['items'])))));
+    if ($quoi === 'suivi') {
+        $h = '<h2>' . $T['suivi'] . "</h2>\n<p>" . $T['suivip'] . "</p>\n<table>" . $th($T['bloc'], $T['phase'], $T['fos'], $T['form'], $T['pts'], $T['valide']);
+        foreach (fmt_blocs() as $b) {
+            $h .= '<tr><td><strong>' . $b['n'] . '.</strong> ' . $e($b[$lang]) . '</td><td>' . $e($phases($b)) . '</td><td>' . $e($fos($b)) . '</td><td>{{ formateur_' . $b['n'] . ' }}<br><span style="color:#86868B">'
+                . $e($nl ? $b['roleNl'] : $b['role']) . '</span></td><td>' . count($b['items']) . "</td><td>……………</td></tr>\n";
+        }
+        return $h . "</table>\n";
+    }
+    $boite = fn ($n, $vise) => '<span style="display:inline-block;width:5.2mm;text-align:center;border:.3mm solid #1D1D1F;border-radius:.8mm;margin-right:.8mm;font-size:8.5pt;line-height:4.4mm'
+        . ($n === $vise ? ';font-weight:bold;text-decoration:underline' : ';color:#5A5A5F') . '">' . $n . '</span>';
+    $h = '<div style="page-break-before:always;break-before:page"></div>' . "\n<h2>" . $T['s8'] . "</h2>\n<p>" . $T['s8p'] . "</p>\n";
+    foreach (fmt_blocs() as $k => $b) {
+        if ($k) $h .= '<div style="page-break-before:always;break-before:page"></div>' . "\n";
+        $h .= '<table style="margin-top:2mm"><tr><td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C"><strong>' . mb_strtoupper($T['bloc']) . ' ' . $b['n'] . ' · ' . $e(mb_strtoupper($b[$lang])) . '</strong></td>'
+            . '<td style="background:#8D1D2C;color:#fff;border-color:#8D1D2C;text-align:right;width:38%">' . $e($phases($b)) . ' · ' . $e($fos($b)) . "</td></tr></table>\n";
+        $h .= '<table><tr><td style="width:32%"><strong>' . $T['form'] . '</strong></td><td>{{ formateur_' . $b['n'] . ' }}, ' . $e($nl ? $b['roleNl'] : $b['role']) . '</td></tr>'
+            . '<tr><td><strong>' . $T['franchise'] . '</strong></td><td>{{ nom }}</td></tr>'
+            . '<tr><td><strong>' . $T['dates'] . '</strong></td><td>' . $T['datesv'] . '</td></tr>'
+            . '<tr><td><strong>' . $T['lieu'] . "</strong></td><td>……………………………………</td></tr></table>\n";
+        $h .= '<h3>' . $T['aconf'] . "</h3>\n<table>" . $th($T['pt'], $T['phase'], $T['vise'], $T['atteint'], $T['pasok'], $T['com']);
+        $case = '<span style="display:inline-block;width:3.2mm;height:3.2mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span>';
+        $noms = array_map(fn ($p) => $p[$lang], fmt_poles());
+        foreach ($b['items'] as $it) {
+            $h .= '<tr><td><strong>' . $e($it[$lang]) . '</strong></td><td>' . $e(fmt_phase($it['phase'], $lang)) . '</td><td>' . ($it['bloq'] ? $T['oui'] : $T['non'])
+                . '</td><td style="text-align:center">' . $case . '</td><td style="text-align:center">' . $case . "</td><td style=\"width:22%\"></td></tr>\n";
+            if ($it['poles']) {
+                $cel = '';
+                foreach ($noms as $nom) {
+                    $cases = '';
+                    foreach (range(1, FMT_NOTE_MAX) as $n) $cases .= $boite($n, 0);
+                    $cel .= '<span style="display:inline-block;margin:0 5mm 1mm 0;white-space:nowrap">' . $e($nom) . ' ' . $cases . '</span>';
+                }
+                $h .= '<tr><td colspan="6" style="background:#FBFBFD;font-size:9pt">' . $cel . "</td></tr>\n";
+            }
+        }
+        $h .= "</table>\n<h3>" . $T['vtitre'] . "</h3>\n<p>" . $T['vtexte'] . "</p>\n";
+        $h .= '<table style="break-inside:avoid;page-break-inside:avoid"><tr><td style="width:50%;height:26mm;vertical-align:top"><strong>' . $T['sigf'] . '</strong><br>{{ formateur_' . $b['n'] . ' }}<br>'
+            . $T['date'] . ' : ………………<br>' . $T['sig'] . ' :</td><td style="height:26mm;vertical-align:top"><strong>' . $T['sigc'] . '</strong><br>{{ nom }}<br>' . $T['date'] . ' : ………………<br>'
+            . $T['sig'] . " :</td></tr></table>\n";
+    }
+    return $h;
+}
+
+/** La date en toutes lettres (« 4 décembre 2026 », « 4 december 2026 »). */
+function fmt_date_longue(string $d, string $lang): string
+{
+    $ts = strtotime($d);
+    if (!$ts) return '';
+    $m = $lang === 'nl' ? ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december']
+        : ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+    $j = (int) date('j', $ts);
+    return ($j === 1 && $lang !== 'nl' ? '1er' : (string) $j) . ' ' . $m[(int) date('n', $ts) - 1] . ' ' . date('Y', $ts);
+}
+
+/**
+ * L'attestation de fin de formation initiale (client, 4 nov. 2026, maquette validée) : la preuve que le
+ * Franchisé est passé par tous les blocs (validés et signés par le formateur et lui) et maîtrise toutes les
+ * compétences exigées (niveau visé atteint). Seulement si la formation est ACHEVÉE (fmt_etat_formation) ;
+ * le rapport détaillé suit en annexe dans le même PDF. Dans la langue du Franchisé (FR / NL).
+ */
+function fmt_attestation_html(string $prospect): ?string
+{
+    $st = db()->prepare('SELECT name, lang, zone FROM crm_candidates WHERE name = ? LIMIT 1');
+    $st->execute([$prospect]);
+    $c = $st->fetch() ?: ['name' => $prospect, 'lang' => 'fr', 'zone' => ''];
+    $lang = (string) $c['lang'] === 'nl' ? 'nl' : 'fr';
+    $vals = fmt_validations($prospect, true);
+    $etat = fmt_etat_formation($prospect, $vals, $lang);
+    if (!$etat['complet']) return null;
+    $t = fn ($k) => fmt_t($lang, $k);
+    $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $date = fn ($d) => $d ? date('d/m/Y', strtotime((string) $d)) : '';
+    $court = fn ($d) => $d ? date('d/m', strtotime((string) $d)) : '';
+    $reseau = (array) (doc_termes_lire()['reseau'] ?? []);
+    $rep = trim((string) ($reseau['franchiseur_representant'] ?? '')) ?: 'Monsieur Sam Verheyden';
+    $rep = trim(preg_split('/,/', $rep)[0]);
+    // N° : année et jour de la dernière validation + initiales (stable : réimprimer donne le même n°).
+    $dern = '';
+    foreach ($vals as $v) if ((string) $v['valide_le'] > $dern) $dern = (string) $v['valide_le'];
+    $ini = implode('', array_map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)), array_slice(preg_split('/\s+/u', trim((string) $c['name'])), 0, 3)));
+    $no = 'AF-' . date('Y-md', strtotime($dern ?: 'now')) . '-' . $ini;
+    $pv = (string) $c['zone'] ?: '……………';
+    $periode = $etat['du'] ? strtr($t('periode'), ['{du}' => $date($etat['du']), '{au}' => $date($etat['au'] ?: $etat['du'])]) : '';
+    if ($periode && $etat['heures'] > 0) $periode .= strtr($t('periode_h'), ['{h}' => rtrim(rtrim(number_format($etat['heures'], 1, ',', ''), '0'), ',')]);
+    $sigImg = fn ($d) => str_starts_with((string) $d, 'data:image/png;base64,') ? '<img src="' . $e($d) . '">' : '';
+
+    $h = fmt_pdf_debut($lang) . '<div class="att">';
+    $h .= '<table style="border:0"><tr><td style="border:0"><img src="img/logo.png" alt="L’Atelier By" style="height:13mm"></td>'
+        . '<td style="border:0;text-align:right" class="no">' . $e($t('att_no')) . ' ' . $e($no) . '<br>' . $e($t('edite')) . ' ' . $e(fmt_date_longue(date('Y-m-d'), $lang)) . '</td></tr></table>';
+    $h .= '<h1 style="margin-top:7mm">' . $e($t('att_titre')) . '</h1>';
+    $h .= '<p>' . strtr($t('att_texte'), ['{nom}' => $e($c['name']), '{pv}' => $e($pv), '{periode}' => $e($periode), '{n}' => $etat['requis']]) . '</p>';
+
+    // 1 · Parcours : chaque bloc exigé, ses dates, ses compétences, ses deux signatures.
+    // Largeurs en % (wkhtmltopdf lit mal table-layout:fixed) : la colonne des signatures ne déborde jamais.
+    $h .= '<div class="bande">' . $e(mb_strtoupper($t('att_s1'))) . '</div><table><thead><tr><th style="width:14%">' . $e($t('phase')) . '</th><th style="width:29%">' . $e($t('bloc')) . '</th><th style="width:15%">' . $e($t('formateur'))
+        . '</th><th style="width:17%">' . $e($t('dates')) . '</th><th style="width:9%">' . $e($t('competences')) . '</th><th style="width:16%">' . $e($t('signatures')) . '</th></tr></thead>';
+    foreach (fmt_blocs() as $b) {
+        $exiges = array_filter($b['items'], fn ($it) => $it['phase'] !== 'con');
+        $v = $vals[$b['n']] ?? null;
+        if (!$exiges || !$v) continue;
+        $a = 0;
+        foreach ($exiges as $it) if (fmt_etat_point((array) ($v['items'][$it['id']] ?? [])) === 'acquis') $a++;
+        $du = $v['du'] ?: substr((string) $v['valide_le'], 0, 10);
+        $au = $v['au'] ?: $du;
+        $h .= '<tr><td class="nb">' . $e(fmt_phase((string) reset($exiges)['phase'], $lang)) . '</td><td>' . $b['n'] . '. ' . $e($b[$lang]) . '</td><td>' . $e($v['formateur'])
+            . '</td><td class="nb">' . $e($du === $au ? $date($du) : $court($du) . ' – ' . $date($au)) . '</td><td class="nb ok">' . $a . ' / ' . count($exiges)
+            . '</td><td class="ssig nb">' . $sigImg($v['sig_formateur']) . $sigImg($v['sig_candidat']) . '</td></tr>';
+    }
+    $h .= '</table>';
+
+    // 2 · Compétences évaluées, par phase : bloquante, résultat, moyenne des pôles.
+    $h .= '<div class="bande">' . $e(mb_strtoupper(strtr($t('att_s2'), ['{a}' => $etat['acquis'] + $etat['facultatifAcquis'], '{n}' => $etat['requis'] + $etat['facultatif']]))) . '</div><table><thead><tr><th>' . $e($t('comp'))
+        . '</th><th>' . $e($t('bloc')) . '</th><th>' . $e($t('bloquante')) . '</th><th>' . $e($t('resultat')) . '</th><th>' . $e($t('moy_pol')) . '</th><th>' . $e($t('validee')) . '</th></tr></thead>';
+    foreach (['pre', 'ouv'] as $ph) {
+        $lignes = '';
+        foreach (fmt_blocs() as $b) {
+            $v = $vals[$b['n']] ?? null;
+            foreach ($b['items'] as $it) {
+                if ($it['phase'] !== $ph || !$v) continue;
+                $r = (array) ($v['items'][$it['id']] ?? []);
+                $ok = fmt_etat_point($r) === 'acquis';
+                $lignes .= '<tr><td>' . $e($lang === 'nl' ? $it['nl'] : $it['fr']) . '</td><td class="nb">' . $b['n'] . '</td><td class="nb">' . $e(fmt_bloq_de($r, $it) ? $t('oui') : $t('non'))
+                    . '</td><td class="nb ' . ($ok ? 'ok' : 'rv') . '">' . $e($ok ? $t('reussi') : $t('pas_reussi')) . '</td><td class="nb">'
+                    . (is_array($r['poles'] ?? null) ? str_replace('.', ',', (string) round(array_sum($r['poles']) / 5, 1)) . ' / 5' : '—')
+                    . '</td><td class="nb">' . $e($court($v['valide_le']) . ' · ' . $v['formateur']) . '</td></tr>';
+            }
+        }
+        if ($lignes !== '') $h .= '<tr class="phase"><td colspan="6">' . $e(mb_strtoupper(fmt_phase($ph, $lang))) . '</td></tr>' . $lignes;
+    }
+    $h .= '</table>';
+    // Profil du Franchisé : le graphique « spider » de toutes les formations notées sur les 5 pôles.
+    $toutes = [];
+    foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) { $r = (array) ($vals[$b['n']]['items'][$it['id']] ?? []); if (is_array($r['poles'] ?? null)) $toutes[] = $r; }
+    if ($moy = fmt_moyennes($toutes)) {
+        $h .= '<div class="garde"><div class="bande">' . $e(mb_strtoupper($t('profil_fr'))) . '</div><table style="border:0"><tr><td style="border:0;width:96mm">' . fmt_spider_img($moy, $lang)
+            . '</td><td style="border:0;vertical-align:middle">' . $e(strtr($t('moy_n'), ['{n}' => count($toutes)])) . '<br>'
+            . $e(implode(' · ', array_map(fn ($p, $x) => $p[$lang] . ' ' . str_replace('.', ',', (string) $x), fmt_poles(), $moy)))
+            . '<br><br>' . $e($t('att_bloq')) . ' : <b class="ok">' . $etat['acquis'] . ' / ' . $etat['requis'] . '</b>'
+            . ($etat['facultatif'] ? '<br>' . $e($t('att_facul')) . ' : ' . $etat['facultatifAcquis'] . ' / ' . $etat['facultatif'] : '') . '</td></tr></table></div>';
+    }
+
+    // 3 · Formation continue : dite, pas exigée.
+    $h .= '<div class="garde"><div class="bande">' . $e(mb_strtoupper($t('att_s3'))) . '</div><p>' . $e(strtr($t('att_continu'), ['{a}' => $etat['continuAcquis'], '{n}' => $etat['continu']])) . '</p></div>';
+
+    $h .= '<div class="garde"><p>' . $e(strtr($t('fait'), ['{date}' => fmt_date_longue(date('Y-m-d'), $lang)])) . '</p>'
+        . '<table class="sigs"><tr><td><b>' . $e($t('pour_fr')) . '</b><br>' . $e($rep) . '</td><td><b>' . $e($t('sig_c')) . '</b><br>' . $e($c['name']) . '</td></tr></table>'
+        . '<p class="no">' . $e($t('annexe')) . '</p></div>';
+    return $h . '</div></body></html>';
+}
+
+/** L'attestation (puis le rapport détaillé en annexe) en un PDF ; refus clair si la formation n'est pas achevée. */
+function fmt_attestation_pdf(string $prospect): void
+{
+    $att = fmt_attestation_html($prospect);
+    if ($att === null) {
+        $st = db()->prepare('SELECT lang FROM crm_candidates WHERE name = ? LIMIT 1');
+        $st->execute([$prospect]);
+        $lang = (string) $st->fetchColumn() === 'nl' ? 'nl' : 'fr';
+        $et = fmt_etat_formation($prospect, null, $lang);
+        out(['error' => 'incomplet', 'message' => strtr(fmt_t($lang, 'pas_complet'), ['{manque}' => implode(' · ', $et['manque']) ?: '—'])], 409);
+    }
+    require_once __DIR__ . '/docpdf.php';
+    $err = null;
+    $pdf = docpdf_rendre([docpdf_integrer($att), docpdf_integrer(fmt_rapport_html($prospect))], $err);
+    if ($pdf === null) out(['error' => 'pdf', 'message' => $err ?: 'PDF impossible'], 500);
+    $nomF = preg_replace('/[^\p{L}\p{N} ._-]+/u', '', $prospect) . ' - Attestation de formation.pdf';
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . '; filename="' . rawurlencode($nomF) . '"; filename*=UTF-8\'\'' . rawurlencode($nomF));
+    header('Content-Length: ' . strlen($pdf));
+    echo $pdf;
+    exit;
 }
 
 /** Une photo recadrée au format de sa case (wkhtmltopdf ignore object-fit), en data:. */
@@ -405,6 +867,21 @@ function formation_route(string $method, string $path, array $user): ?array
 {
     fmt_schema();
     if ($method === 'GET' && $path === '/formation/suivi') return fmt_suivi();
+    // Le référentiel des compétences : phase et niveau visé de chacune (onglet « Compétences »),
+    // lu aussi par la génération du Guide (tableau de suivi et fiches de validation).
+    if ($method === 'GET' && $path === '/formation/referentiel') return fmt_referentiel();
+    if ($method === 'PUT' && $path === '/formation/referentiel') {
+        $bd = body();
+        $r = fmt_reglages_ecrire((array) ($bd['items'] ?? []));
+        if (is_array($bd['nomsPoles'] ?? null)) {
+            $np = [];
+            foreach (FMT_POLES_DEFAUT as $i => $d) $np[] = ['fr' => mb_substr(trim((string) ($bd['nomsPoles'][$i]['fr'] ?? '')), 0, 60), 'nl' => mb_substr(trim((string) ($bd['nomsPoles'][$i]['nl'] ?? '')), 0, 60)];
+            setting_put('formation_poles', json_encode($np, JSON_UNESCAPED_UNICODE));
+        }
+        if (array_key_exists('repere', $bd)) setting_put('formation_repere', (string) max(0, min(FMT_NOTE_MAX, (float) $bd['repere'])));
+        audit_log('formation_referentiel', 'formation', 'referentiel', ['n' => $r['n']]);
+        return fmt_referentiel();
+    }
     $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
     $prospect = mb_substr(trim((string) ($b['prospect'] ?? ($_GET['prospect'] ?? ''))), 0, 190);
     if ($method === 'POST' && $path === '/formation/suivi') {
@@ -460,6 +937,7 @@ function formation_route(string $method, string $path, array $user): ?array
         return ['ok' => true];
     }
     if ($method === 'GET' && $path === '/formation/rapport') { fmt_rapport_pdf($prospect); }
+    if ($method === 'GET' && $path === '/formation/attestation') { fmt_attestation_pdf($prospect); }
     if ($method === 'GET' && $path === '/formation/photo') {
         $st = db()->prepare('SELECT mime, data FROM crm_fmt_photos WHERE id = ?');
         $st->execute([(int) ($_GET['id'] ?? 0)]);
@@ -533,7 +1011,10 @@ function formation_app_route(string $method, string $path): ?array
             $noms = fmt_noms($p);
             $vals = fmt_validations($p);
             $ph = fmt_photos_ids($p);
-            return ['role' => 'c', 'nom' => $c['name'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'],
+            $et = fmt_etat_formation($p, $vals, (string) $c['lang'] === 'nl' ? 'nl' : 'fr');
+            return ['role' => 'c', 'nom' => $c['name'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'], 'nomsPoles' => fmt_poles(),
+                'complet' => $et['complet'], 'manque' => $et['manque'], 'requis' => $et['requis'], 'acquis' => $et['acquis'],
+                'continu' => $et['continu'], 'continuAcquis' => $et['continuAcquis'], 'facultatif' => $et['facultatif'], 'facultatifAcquis' => $et['facultatifAcquis'],
                 'blocs' => array_map(fn ($bl) => fmt_vue_bloc($bl, $vals[$bl['n']] ?? null, $ph[$bl['n']] ?? [], $noms[$bl['n']]['nom'], false), fmt_blocs())];
         }
         $f = $qui['formateur'];
@@ -549,7 +1030,7 @@ function formation_app_route(string $method, string $path): ?array
             $cands[] = ['nom' => $p, 'lang' => (string) ($c['lang'] ?? 'fr'), 'zone' => (string) ($c['zone'] ?? ''),
                 'blocs' => array_map(fn ($n) => fmt_vue_bloc($parBloc[$n], $vals[$n] ?? null, $ph[$n] ?? [], (string) $f['nom'], true), $ns)];
         }
-        return ['role' => 'f', 'nom' => (string) $f['nom'], 'candidats' => $cands];
+        return ['role' => 'f', 'nom' => (string) $f['nom'], 'candidats' => $cands, 'nomsPoles' => fmt_poles()];
     }
     if ($method === 'GET' && $path === '/formation-app/photo') {
         $st = db()->prepare('SELECT prospect, bloc, mime, data FROM crm_fmt_photos WHERE id = ?');
@@ -561,6 +1042,10 @@ function formation_app_route(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/formation-app/rapport') {
         if ($qui['role'] !== 'c') return ['error' => 'lien', '_code' => 403];
         fmt_rapport_pdf($qui['prospect']);
+    }
+    if ($method === 'GET' && $path === '/formation-app/attestation') {
+        if ($qui['role'] !== 'c') return ['error' => 'lien', '_code' => 403];
+        fmt_attestation_pdf($qui['prospect']);
     }
     // --- écritures : le formateur seulement, sur SES blocs non encore validés ---
     if ($qui['role'] !== 'f') return ['error' => 'lien', '_code' => 403];
@@ -593,9 +1078,17 @@ function formation_app_route(string $method, string $path): ?array
         $items = [];
         foreach ($bloc['items'] as $it) {
             $r = $b['items'][$it['id']] ?? null;
-            $etat = is_array($r) ? (string) ($r['etat'] ?? '') : '';
-            if (!in_array($etat, ['acquis', 'revoir'], true)) return ['error' => 'points', '_code' => 422];
-            $items[$it['id']] = ['etat' => $etat, 'com' => mb_substr(trim((string) ($r['com'] ?? '')), 0, 500)];
+            // Le formateur dit « Réussi » ou « Pas réussi » et, si la formation le demande, note les 5 pôles
+            // de 1 à 5. La phase, le caractère bloquant et les noms des pôles sont gardés avec la validation
+            // (un réglage changé ensuite ne réécrit pas l'histoire).
+            if (!is_array($r) || !isset($r['reussi'])) return ['error' => 'points', '_code' => 422];
+            $poles = null;
+            if ($it['poles']) {
+                $poles = array_map('intval', array_values((array) ($r['poles'] ?? [])));
+                if (count($poles) !== 5 || min($poles) < 1 || max($poles) > FMT_NOTE_MAX) return ['error' => 'poles', '_code' => 422];
+            }
+            $ok = (bool) $r['reussi'];
+            $items[$it['id']] = ['reussi' => $ok, 'poles' => $poles, 'bloq' => (bool) $it['bloq'], 'phase' => (string) $it['phase'], 'etat' => $ok ? 'acquis' : 'revoir', 'com' => mb_substr(trim((string) ($r['com'] ?? '')), 0, 500)];
         }
         $c = db()->prepare('SELECT COUNT(*) FROM crm_fmt_photos WHERE prospect = ? AND bloc = ?');
         $c->execute([$p, $n]);
