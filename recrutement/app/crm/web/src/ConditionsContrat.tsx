@@ -37,7 +37,7 @@ export function defsConditions(modeles: DocTemplate[]): Map<string, { label: str
   for (const t of modeles) {
     // Le DIP et ses annexes, puis les documents autonomes qui ont leurs conditions
     // (taux du prêt, pacte) : sans eux leurs groupes restaient vides, donc cachés.
-    if (!/^(dip(-|$)|convention-pret$|pacte-actionnaires$)/.test(t.code ?? '')) continue
+    if (!/^(dip(-|$)|convention-pret$|pacte-actionnaires$|guide-pre-ouverture)/.test(t.code ?? '')) continue
     for (const v of t.variables) {
       const x = m.get(v.key)
       if (!x) m.set(v.key, { label: v.label || v.key, defaut: v.defaultValue ?? '', defautNl: v.defaultValueNl ?? '' })

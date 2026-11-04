@@ -702,10 +702,6 @@ return [
 
 <p class="dip-intro"><strong><u>5 - Controles van het Verkooppunt</u></strong></p>
 <p>Het ritme van de controles van het Verkooppunt (dagelijkse zelfcontrole, bezoeken van de consultant en van het Merk, mysterieklant, verrassingsbezoeken) is opgenomen in <strong>Bijlage 18</strong>.</p>
-<p class="dip-intro"><strong><u>6 - Kalender van de opening</u></strong></p>
-<p>Een indicatieve retroplanning van de stappen tussen de ondertekening van de Overeenkomst en de opening van het Verkooppunt is opgenomen in <strong>Bijlage 19</strong>.</p>
-<p class="dip-intro"><strong><u>7 - Commerciële begeleiding bij de opening</u></strong></p>
-<p>De opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, waaronder een getrouwheidsprogramma voor de eerste klanten, worden beschreven in <strong>Bijlage 20</strong>.</p>
 <h2>CONCLUSIE</h2>
 <p>Er wordt aan herinnerd dat de Franchisegever in elk geval niet gebonden is door de ondertekening van dit document, zodat hij zich er niet toe verbindt een franchiseovereenkomst met de Kandidaat te sluiten.</p>
 <p>Het precontractuele document kan, wat de Franchisegever betreft, enkel worden opgevat als een element van de onderhandelingen. Het vormt slechts een door de wet voorgeschreven informatiedocument, waarvan de overhandiging, ten minste één maand vóór de ondertekening van de Overeenkomst, verplicht is (artikel X.27 van het Wetboek van economisch recht).</p>
@@ -731,8 +727,6 @@ return [
 <p><strong>BIJLAGE 16</strong>: MODEL VAN BOEKHOUDPRAKTIJK (BIJ DE ONDERTEKENING VAN DE FRANCHISEOVEREENKOMST OVERHANDIGD)</p>
 <p><strong>BIJLAGE 17</strong>: WAT DE INSTAPVERGOEDING EN DE VERGOEDINGEN OMVATTEN</p>
 <p><strong>BIJLAGE 18</strong>: CONTROLEROOSTER VAN HET VERKOOPPUNT</p>
-<p><strong>BIJLAGE 19</strong>: RETROPLANNING VAN DE OPENING VANAF DE ONDERTEKENING VAN DE OVEREENKOMST</p>
-<p><strong>BIJLAGE 20</strong>: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 
@@ -2050,8 +2044,6 @@ NLHTML,
 <tr><td style="width:8mm">☐</td><td>Bijlage 16</td><td>Model van boekhoudpraktijk, aan te vinken bij de ondertekening van de franchiseovereenkomst</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 17</td><td>Wat de instapvergoeding en de vergoedingen omvatten</td></tr>
 <tr><td style="width:8mm">☐</td><td>Bijlage 18</td><td>Controlerooster van het Verkooppunt</td></tr>
-<tr><td style="width:8mm">☐</td><td>Bijlage 19</td><td>Retroplanning van de opening vanaf de ondertekening van de overeenkomst</td></tr>
-<tr><td style="width:8mm">☐</td><td>Bijlage 20</td><td>Commerciële begeleiding bij de opening en getrouwheidsprogramma</td></tr>
 </table>
 <p>Opgemaakt te {{ lieu_remise }} op {{ date_signature_dip }}, in evenveel originele exemplaren als er partijen zijn, waarbij elke partij erkent haar exemplaar te hebben ontvangen.</p>
 <table><thead><tr><td><strong>De Kandidaat</strong><br>“DIP nr. {{ dip_numero }} en bijlagen ontvangen”</td><td><strong>Voor de Franchisegever</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2167,61 +2159,81 @@ NLHTML,
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
     ],
-    'dip-annexe-19' => [
-        'nom' => 'DIP · Bijlage 19 — Retroplanning van de opening',
+    'guide-pre-ouverture' => [
+        'nom' => 'Gids vóór de opening',
+        'defauts' => [],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>GIDS VÓÓR DE OPENING</h1>
+<p><strong>Franchisenemer:</strong> {{ nom }}<br><strong>Verkooppunt:</strong> {{ zone }}<br><strong>Datum:</strong> {{ date }}</p>
+<p>Deze gids wordt na de ondertekening van de Franchiseovereenkomst aan de Franchisenemer overhandigd. Hij begeleidt hem bij de voorbereiding van de opening van zijn Verkooppunt: de stappen tussen de ondertekening en de opening, en daarna de opvolging ter plaatse en de commerciële acties van de lancering.</p>
+<p>Deze gids is een begeleidingsdocument. Hij maakt geen deel uit van het Precontractueel informatiedocument (DIP) of van de Franchiseovereenkomst en wijzigt geen enkele van hun verbintenissen: bij een verschil heeft de Overeenkomst voorrang. De data, bedragen en simulaties erin zijn indicatief.</p>
+<h2>Inhoud van de gids</h2>
+<table><thead><tr><td><strong>Bijlage</strong></td><td><strong>Onderwerp</strong></td></tr></thead>
+<tr><td>Bijlage 1</td><td>Retroplanning van de opening vanaf de ondertekening van de overeenkomst</td></tr>
+<tr><td>Bijlage 2</td><td>Commerciële begeleiding bij de opening en getrouwheidsprogramma</td></tr>
+</table>
+<p>De werkelijke data worden opgevolgd in het aftelschema van de opening, dat via een eigen applicatie met de Franchisenemer wordt gedeeld.</p>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'guide-pre-ouverture-annexe-1' => [
+        'nom' => 'Gids vóór de opening · Bijlage 1 — Retroplanning van de opening',
         'defauts' => ['delai_signature_ouverture' => 'vier (4) tot zes (6) maanden, afhankelijk van het pand, de werken en de vergunningen', 'acompte_droit_entree' => '50 % (vijftig procent)'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>BIJLAGE 19: RETROPLANNING VAN DE OPENING VANAF DE ONDERTEKENING VAN DE OVEREENKOMST</h1>
+<h1>GIDS VÓÓR DE OPENING · BIJLAGE 1: RETROPLANNING VAN DE OPENING VANAF DE ONDERTEKENING VAN DE OVEREENKOMST</h1>
 <p>Deze retroplanning geeft, ter indicatie, de opeenvolging van de stappen tussen de ondertekening van de Franchiseovereenkomst (O) en de opening van het Verkooppunt (D), en daarna de lanceringsperiode. De termijn tussen de ondertekening en de opening wordt geraamd op {{ delai_signature_ouverture }}. De werkelijke data worden met de Franchisegever vastgelegd in het aftelschema van de opening, dat bij de ondertekening van de Overeenkomst wordt aangemaakt en via een eigen applicatie met de Franchisenemer wordt gedeeld.</p>
-<h2>1. Vóór de ondertekening</h2>
+<h2>1. Herinnering: vóór de ondertekening</h2>
 <ul>
-<li>Overhandiging van het DIP en zijn bijlagen; ontvangstbevestiging (bijlage 13).</li>
+<li>Overhandiging van het DIP en zijn bijlagen; ontvangstbevestiging (bijlage 13 van het DIP).</li>
 <li>Bedenktijd van ten minste één maand tussen de overhandiging van het DIP en de ondertekening van de Overeenkomst (artikel X.27 van het Wetboek van economisch recht).</li>
-<li>Handelshuurovereenkomst conform het kader van het Netwerk (bijlage 10), gevalideerd door de Franchisegever: zij wordt bij de ondertekening bij de Overeenkomst gevoegd.</li>
+<li>Handelshuurovereenkomst conform het kader van het Netwerk (bijlage 10 van het DIP), gevalideerd door de Franchisegever: zij wordt bij de ondertekening bij de Overeenkomst gevoegd.</li>
 </ul>
 <h2>2. Van de ondertekening tot de opening</h2>
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Wie</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
-<tr><td>O</td><td>Ondertekening van de Overeenkomst; betaling van het voorschot van {{ acompte_droit_entree }} van de instapvergoeding; ondertekende huurovereenkomst bij de Overeenkomst gevoegd; gecertificeerde marktstudie (bijlage 14) en verklaring van persoonlijke inbreng (bijlage 15)</td><td>Samen</td><td>Artikelen 25 en 26.1</td></tr>
+<tr><td>O</td><td>Ondertekening van de Overeenkomst; betaling van het voorschot van {{ acompte_droit_entree }} van de instapvergoeding; ondertekende huurovereenkomst bij de Overeenkomst gevoegd; gecertificeerde marktstudie (bijlage 14 van de overeenkomst) en verklaring van persoonlijke inbreng (bijlage 15 van de overeenkomst)</td><td>Samen</td><td>Artikelen 25 en 26.1</td></tr>
 <tr><td>O + 1 week</td><td>Aanmaak van het aftelschema van de opening en verzending van de toegang tot de applicatie; aanwijzing van de consultant</td><td>De Franchisegever</td><td></td></tr>
-<tr><td>O tot D-120</td><td>Oprichting van de vennootschap indien zij in oprichting is; financiering: bank, leasings, kredietlijn en bedrijfskapitaal (bijlage 17); bankgarantie van {{ garantie_bancaire }}</td><td>De Franchisenemer, begeleid door de Franchisegever</td><td>Artikel 8.3.4, bijlage 17</td></tr>
-<tr><td>D-120</td><td>Registratie van de handelshuurovereenkomst; plaatsbeschrijving bij intrede</td><td>Samen</td><td>Bijlage 10</td></tr>
-<tr><td>D-90</td><td>Vergunningen: sociaal-economisch, stedenbouw, milieu</td><td>De Franchisenemer</td><td>Bijlage 10</td></tr>
-<tr><td>D-90 tot D-60</td><td>Aanpassings- en uitvoeringsplannen; offertes; bestellingen met lange levertermijn (koelcel, keukenmeubilair)</td><td>Samen</td><td>Artikel 5, bijlage 8</td></tr>
-<tr><td>D-60 tot D-15</td><td>Initiële opleiding van de Franchisenemer en van de Verantwoordelijke: theoretische opleiding van {{ formation_theorique }}, praktische opleiding van {{ formation_pratique }}</td><td>De Franchisegever</td><td>Artikel 4.1.1, bijlage 9</td></tr>
-<tr><td>D-61 tot D-23</td><td>Werken: elektriciteit, schilderwerk en tegels, koelcel, keukenmeubilair, uithangbord, verlichting, kassa en betaalterminal; elke week een werfvergadering</td><td>De Franchisenemer; toezicht op de werf door de Franchisegever</td><td>Bijlage 8</td></tr>
+<tr><td>O tot D-120</td><td>Oprichting van de vennootschap indien zij in oprichting is; financiering: bank, leasings, kredietlijn en bedrijfskapitaal (bijlage 17 van het DIP); bankgarantie van {{ garantie_bancaire }}</td><td>De Franchisenemer, begeleid door de Franchisegever</td><td>Artikel 8.3.4, bijlage 17 van het DIP</td></tr>
+<tr><td>D-120</td><td>Registratie van de handelshuurovereenkomst; plaatsbeschrijving bij intrede</td><td>Samen</td><td>Bijlage 10 van het DIP</td></tr>
+<tr><td>D-90</td><td>Vergunningen: sociaal-economisch, stedenbouw, milieu</td><td>De Franchisenemer</td><td>Bijlage 10 van het DIP</td></tr>
+<tr><td>D-90 tot D-60</td><td>Aanpassings- en uitvoeringsplannen; offertes; bestellingen met lange levertermijn (koelcel, keukenmeubilair)</td><td>Samen</td><td>Artikel 5, bijlage 8 van het DIP</td></tr>
+<tr><td>D-60 tot D-15</td><td>Initiële opleiding van de Franchisenemer en van de Verantwoordelijke: theoretische opleiding van {{ formation_theorique }}, praktische opleiding van {{ formation_pratique }}</td><td>De Franchisegever</td><td>Artikel 4.1.1, bijlage 9 van het DIP</td></tr>
+<tr><td>D-61 tot D-23</td><td>Werken: elektriciteit, schilderwerk en tegels, koelcel, keukenmeubilair, uithangbord, verlichting, kassa en betaalterminal; elke week een werfvergadering</td><td>De Franchisenemer; toezicht op de werf door de Franchisegever</td><td>Bijlage 8 van het DIP</td></tr>
 <tr><td>D-55 tot D-15</td><td>Administratieve stappen: FAVV, RSZ-nummer, arbeidsovereenkomsten en arbeidsreglement, dienstverleningscontracten (afval, ongedierte, brandveiligheid)</td><td>De Franchisenemer</td><td></td></tr>
 <tr><td>D-52 tot D-7</td><td>Aanwerving van het team, daarna opleiding van de medewerkers</td><td>Samen</td><td></td></tr>
-<tr><td>D-30 tot D</td><td>Voorbereiding van de openingscommunicatie en van het getrouwheidsprogramma</td><td>Samen</td><td>Artikel 7.1, bijlage 20</td></tr>
+<tr><td>D-30 tot D</td><td>Voorbereiding van de openingscommunicatie en van het getrouwheidsprogramma</td><td>Samen</td><td>Artikel 7.1, bijlage 2 van de gids</td></tr>
 <tr><td>D-15 tot D-2</td><td>Test van alle toestellen; testdagen; controle van de conformiteit van het Verkooppunt; eindschoonmaak</td><td>Samen</td><td>Artikel 5</td></tr>
 <tr><td>D</td><td>Opening van het Verkooppunt; openingsreceptie</td><td>Samen</td><td></td></tr>
 </table>
 <h2>3. Na de opening</h2>
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
 <tr><td>D tot D + 6 weken</td><td>Lanceringsperiode, met de openingsbegeleider</td><td>Artikel 4.5</td></tr>
-<tr><td>D + 30 en D + 60 dagen</td><td>Evaluaties van het getrouwheidsprogramma</td><td>Bijlage 20</td></tr>
-<tr><td>Daarna</td><td>Ritme van de controles van het Verkooppunt en voortgezette opleiding</td><td>Bijlagen 17 en 18</td></tr>
+<tr><td>D + 30 en D + 60 dagen</td><td>Evaluaties van het getrouwheidsprogramma</td><td>Bijlage 2 van de gids</td></tr>
+<tr><td>Daarna</td><td>Ritme van de controles van het Verkooppunt en voortgezette opleiding</td><td>Bijlagen 17 en 18 van het DIP</td></tr>
 </table>
 <p>Deze planning is indicatief: de werkelijke termijnen hangen met name af van het pand, de werken, de vergunningen, de financiering en de leveranciers. Zij verbindt de Franchisegever niet tot een openingsdatum.</p>
 </div>
-<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
     ],
-    'dip-annexe-20' => [
-        'nom' => 'DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid',
+    'guide-pre-ouverture-annexe-2' => [
+        'nom' => 'Gids vóór de opening · Bijlage 2 — Commerciële begeleiding en getrouwheid',
         'defauts' => [],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>BIJLAGE 20: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</h1>
+<h1>GIDS VÓÓR DE OPENING · BIJLAGE 2: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</h1>
 <p>Deze bijlage beschrijft de opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, waaronder een ontdekkings- en getrouwheidsprogramma voor de eerste klanten. Zij maakt een onderscheid tussen wat in de Overeenkomst is voorzien, de nadere regels die nog moeten worden verduidelijkt (vermeld als [TE BEVESTIGEN]) en de simulatiehypothesen. Zij bevat geen enkele garantie van omzet, klantenbinding of rendabiliteit.</p>
 <h2>1. Opvolging ter plaatse en startacties</h2>
 <table><thead><tr><td><strong>Actie</strong></td><td><strong>Wat is voorzien</strong></td><td><strong>Bron</strong></td></tr></thead>
 <tr><td>Openingsbegeleider</td><td>Aanwezigheid ter plaatse tijdens de lanceringsperiode, volgens de nadere regels van artikel 4.5 van de Overeenkomst.</td><td>Overeenkomst, artikel 4.5</td></tr>
 <tr><td>Lanceringscommunicatie</td><td>Openingscampagne van het Verkooppunt.</td><td>Overeenkomst, artikelen 7.1 en 26.4.1</td></tr>
 <tr><td>Lokale communicatie</td><td>Budget voor lokale communicatie van de Franchisenemer.</td><td>Overeenkomst, artikel 7.2</td></tr>
-<tr><td>Bezoeken van de consultant</td><td>Aangekondigd maandelijks bezoek, opvolging van de resultaten en actieplan.</td><td>Bijlage 18</td></tr>
+<tr><td>Bezoeken van de consultant</td><td>Aangekondigd maandelijks bezoek, opvolging van de resultaten en actieplan.</td><td>Bijlage 18 van het DIP</td></tr>
 <tr><td>Getrouwheidsprogramma</td><td>Ontdekkingstraject in vier bezoeken, hieronder beschreven.</td><td>[TE BEVESTIGEN]: tot op heden niet in de Overeenkomst voorzien</td></tr>
 </table>
 <h2>2. Doel van het getrouwheidsprogramma</h2>
@@ -2298,7 +2310,7 @@ NLHTML,
 <li>Na het vierde bezoek kan aan de deelnemers een verzoek om een oprechte Google-review worden gericht volgens een objectieve regel, zonder selectie op basis van hun tevredenheid.</li>
 <li>Geen enkel geschenk hangt af van het plaatsen van een review of van de score ervan. Er wordt geen aantal of score van reviews beloofd.</li>
 </ul>
-<h2 style="color:#B42318">8. Te bevestigen vóór de overhandiging van deze bijlage</h2>
+<h2 style="color:#B42318">8. Te bevestigen vóór de overhandiging van deze gids</h2>
 <ul style="color:#B42318">
 <li>De parameters van het traject (punt 4) en het instrument dat de traceerbaarheid ervan verzekert.</li>
 <li>De entiteit die de aangeboden producten ten laste neemt, het plafond, de duur, de bewijsstukken en de wijze van compensatie (gratis levering of creditnota’s).</li>
@@ -2307,7 +2319,7 @@ NLHTML,
 <li>De conformiteit van het programma met het consumentenrecht (informatie over gezamenlijke aanbiedingen en de voorwaarden) en met de AVG (identificatie van de klanten, bewaartermijn), juridisch te laten valideren.</li>
 </ul>
 </div>
-<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
     ],
     'contrat-associe' => [

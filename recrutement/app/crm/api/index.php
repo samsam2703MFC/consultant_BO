@@ -2795,10 +2795,15 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // commercial à l'ouverture et programme de fidélisation » ; redevances marque 2 %, assistance 2 %
 // (formation continue comprise), marketing 2,5 % (8.2.3 calculée sur le CA, plus « forfaitaire ») ;
 // contrat 4.4.3 et 8.2.2 renvoient aux annexes 18 et 17 ; liste des annexes, renvois, accusé.
-const DIP_LIB_VERSION = 29;
+// v30 (client, 2 nov. 2026 : « mettre les annexes 19 et 20 dans le Guide pré-ouverture, hors DIP et hors
+// contrat, comme document à gérer au niveau des annexes ») : nouveau modèle « Guide pré-ouverture »
+// (`guide-pre-ouverture`, type Guide, relié à « Signature » sans être obligatoire) avec SES annexes 1
+// (rétro-planning) et 2 (accompagnement commercial et fidélisation) ; le DIP ne les cite plus (liste,
+// III.6-7, accusé).
+const DIP_LIB_VERSION = 30;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061']];
-const DIP_ANCIENS_NOMS_NL = [];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17']];
+const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
 function dip_nl_lib(): array
@@ -2829,8 +2834,10 @@ function dip_nl_poser(int $id, string $code, array $t): string
     if (!$nl || trim((string) ($nl['body'] ?? '')) === '') return 'pas de NL';
     $actuel = (string) ($t['body_nl'] ?? '');
     $faits = [];
-    if (trim($actuel) === '' || in_array(sha1($actuel), DIP_ANCIENS_NL[$code] ?? [], true)) {
-        if (sha1($actuel) !== sha1((string) $nl['body'])) {
+    if (sha1($actuel) === sha1((string) $nl['body'])) {
+        // déjà la version de la lib
+    } elseif (trim($actuel) === '' || in_array(sha1($actuel), DIP_ANCIENS_NL[$code] ?? [], true)) {
+        {
             db()->prepare('UPDATE crm_doc_templates SET body_nl = ? WHERE id = ?')->execute([(string) $nl['body'], $id]);
             $faits[] = 'corps';
         }
@@ -2844,7 +2851,7 @@ function dip_nl_poser(int $id, string $code, array $t): string
     return $faits ? implode(' + ', $faits) : 'à jour';
 }
 const DIP_ANCIENS = [
-    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7', '64203af6af26861d7536eff51b7451c692a26199', 'fd44413fdb36620e889eb009702f715d2f7f5550', 'a59d237530281ac3619d47990a7345be130f8419', '5a1d17d38d085a1a001eba1b5a4e1ab0367ea284'],
+    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7', '64203af6af26861d7536eff51b7451c692a26199', 'fd44413fdb36620e889eb009702f715d2f7f5550', 'a59d237530281ac3619d47990a7345be130f8419', '5a1d17d38d085a1a001eba1b5a4e1ab0367ea284', '347c3914e12803a9a8753ae9cb40b6822b6dd957'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457', '870a33629d8643117880da60a83ddccd1f93408c'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
@@ -2856,23 +2863,26 @@ const DIP_ANCIENS = [
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
     'dip-annexe-11' => ['39058d8541e8c740b31b49badf8eebdc0cd23419'],
-    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75', '9432025a9d1849f49ee13feb258166fddc6efae2'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
     'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c'],
+    'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd'],
+    'guide-pre-ouverture-annexe-2' => ['a3c450bb59018a7b217c5500cfb4db97a9e3679c'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
-const DIP_ANCIENS_NOMS = ['dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
+const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 — Rétro-planning de l’ouverture'], 'guide-pre-ouverture-annexe-2' => ['DIP · Annexe 20 — Accompagnement commercial à l’ouverture et fidélisation'], 'dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »']];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
 {
-    $cle = ($m['type'] ?? '') === 'contrat' ? 'contrat' : 'dip';
+    $cle = in_array($m['type'] ?? '', ['contrat', 'guide'], true) ? (string) $m['type'] : 'dip';
     $st = db()->prepare('SELECT id FROM crm_doc_types WHERE type_key = ? LIMIT 1');
     $st->execute([$cle]);
     $id = (int) ($st->fetchColumn() ?: 0);
-    return $id ?: doc_type_save($cle === 'contrat' ? ['key' => 'contrat', 'label' => 'Contrat'] : ['key' => 'dip', 'label' => 'DIP (information précontractuelle)']);
+    $lib = ['contrat' => 'Contrat', 'guide' => 'Guide', 'dip' => 'DIP (information précontractuelle)'];
+    return $id ?: doc_type_save(['key' => $cle, 'label' => $lib[$cle]]);
 }
 
 /** Première étape dont le nom contient « signature » (production : « Signature du contract »). */
@@ -2905,10 +2915,11 @@ function dip_annexe_creer(array $m): string
     if (!empty($m['seul'])) return dip_modele_seul_creer($m);
     if ($m['code'] === 'dip') return 'absent';   // le DIP lui-même (l'annexe 0 porte aussi n = 0)
     $pdo = db();
+    // Le modèle principal : le DIP, sinon celui que l'annexe nomme (`parent` : le guide pré-ouverture)
     $st = $pdo->prepare('SELECT id, type_id FROM crm_doc_templates WHERE code = ? LIMIT 1');
-    $st->execute(['dip']);
+    $st->execute([(string) ($m['parent'] ?? 'dip')]);
     $dip = $st->fetch();
-    if (!$dip) return 'absent (pas de DIP)';
+    if (!$dip) return 'absent (pas de ' . ($m['parent'] ?? 'DIP') . ')';
     $liens = [];
     $q = $pdo->prepare('SELECT stage_label, required, trig FROM crm_doc_template_stages WHERE template_id = ? ORDER BY position, id');
     $q->execute([(int) $dip['id']]);
@@ -2959,7 +2970,20 @@ function crm_dip_maj(): void
         if ((int) (setting('dip_lib_version') ?? 0) >= DIP_LIB_VERSION) return;
         $pdo = db();
         $bilan = [];
-        foreach ((require __DIR__ . '/lib/dip_2026_10.php') as $m) {
+        // v30 (client, 2 nov. 2026 : « mettre les annexes 19 et 20 dans le Guide pré-ouverture, hors DIP et
+        // hors contrat ») : les annexes 19 et 20 déjà en base deviennent les annexes 1 et 2 du guide
+        // (même modèle, documents générés gardés) ; elles sont rattachées au guide après la boucle.
+        foreach (['dip-annexe-19' => 'guide-pre-ouverture-annexe-1', 'dip-annexe-20' => 'guide-pre-ouverture-annexe-2'] as $ancien => $neuf) {
+            $q = $pdo->prepare('SELECT COUNT(*) FROM crm_doc_templates WHERE code = ?');
+            $q->execute([$neuf]);
+            if (!(int) $q->fetchColumn()) {
+                $pdo->prepare('UPDATE crm_doc_templates SET code = ? WHERE code = ?')->execute([$neuf, $ancien]);
+            } else {
+                $pdo->prepare('UPDATE crm_doc_templates SET active = 0, annexe_de = NULL WHERE code = ?')->execute([$ancien]);
+            }
+        }
+        $lib = require __DIR__ . '/lib/dip_2026_10.php';
+        foreach ($lib as $m) {
             $st = $pdo->prepare('SELECT id, body, name, type_id, description, body_nl, name_nl FROM crm_doc_templates WHERE code = ? LIMIT 1');
             $st->execute([$m['code']]);
             $t = $st->fetch();
@@ -3018,6 +3042,28 @@ function crm_dip_maj(): void
             $pdo->exec("UPDATE crm_doc_templates SET joint_etude = 2 WHERE code = 'dip-annexe-4' AND joint_etude = 1");
             $pdo->exec("UPDATE crm_doc_templates SET joint_etude = 3 WHERE code = 'dip-annexe-7' AND joint_etude = 0");
         } catch (Throwable $e) { error_log('dip_maj etudes: ' . $e->getMessage()); }
+        // Une annexe d'un autre modèle que le DIP (`parent`) : rattachée à lui, à son numéro, avec SES
+        // étapes (le guide : « Signature », facultatif) — pas celles du DIP.
+        foreach ($lib as $m) {
+            if (empty($m['parent'])) continue;
+            $q = $pdo->prepare('SELECT id FROM crm_doc_templates WHERE code = ? LIMIT 1');
+            $q->execute([(string) $m['parent']]);
+            $pid = (int) ($q->fetchColumn() ?: 0);
+            $q->execute([(string) $m['code']]);
+            $aid = (int) ($q->fetchColumn() ?: 0);
+            if (!$pid || !$aid) continue;
+            $a = $pdo->prepare('SELECT annexe_de, annexe_no FROM crm_doc_templates WHERE id = ?');
+            $a->execute([$aid]);
+            $r = $a->fetch();
+            if ((int) ($r['annexe_de'] ?? 0) === $pid && (int) ($r['annexe_no'] ?? -1) === (int) $m['n']) continue;
+            $pdo->prepare('UPDATE crm_doc_templates SET annexe_de = ?, annexe_no = ?, active = 1 WHERE id = ?')->execute([$pid, (int) $m['n'], $aid]);
+            $pdo->prepare('DELETE FROM crm_doc_template_stages WHERE template_id = ?')->execute([$aid]);
+            $l = $pdo->prepare('SELECT stage_label, required, trig, position FROM crm_doc_template_stages WHERE template_id = ? ORDER BY position, id');
+            $l->execute([$pid]);
+            $ins = $pdo->prepare('INSERT INTO crm_doc_template_stages (template_id, stage_label, required, trig, position) VALUES (?,?,?,?,?)');
+            foreach ($l->fetchAll() as $x) $ins->execute([$aid, $x['stage_label'], $x['required'], $x['trig'], $x['position']]);
+            $bilan[$m['code'] . ' (rattachée)'] = $m['parent'];
+        }
         crm_redevances_2026_11();
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_maj_bilan', json_encode(['version' => DIP_LIB_VERSION, 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
@@ -3101,7 +3147,7 @@ function crm_dip_2026_10(): void
         $ids = [];
         $parent = 0;
         foreach ($modeles as $m) {
-            if (!empty($m['seul'])) continue;   // contrat d'associé, avenant : après, sans le lien à l'étape DIP
+            if (!empty($m['seul']) || !empty($m['parent'])) continue;   // contrat d'associé, avenant, guide : après, sans le lien à l'étape DIP
             $nl = dip_nl_lib()[$m['code']] ?? [];
             $id = template_save(null, [
                 'typeId' => dip_type_de($m), 'name' => $m['nom'], 'code' => $m['code'], 'description' => $m['desc'] ?? '',
@@ -3118,6 +3164,7 @@ function crm_dip_2026_10(): void
         }
         $pdo->commit();
         foreach ($modeles as $m) if (!empty($m['seul'])) { dip_modele_seul_creer($m); }
+        foreach ($modeles as $m) if (!empty($m['parent'])) { dip_annexe_creer($m); }
         foreach ($modeles as $m) if (!empty($m['etape2']) && empty($m['seul'])) dip_lier_signature((int) $ids[$m['code']], empty($m['facultatif']));
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_2026_10', '1');

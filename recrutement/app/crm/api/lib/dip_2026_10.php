@@ -692,10 +692,6 @@ return [
 <p><strong>Il s’engage à vérifier disposer des droits suffisants pour exploiter le local sous l’enseigne pour y fournir les prestations au titre du Contrat, de même qu’il vérifiera disposer d’un local régulièrement affecté et dont les caractéristiques permettent d’obtenir les autorisations administratives requises pour mettre le local en conformité selon les normes du Franchiseur.</strong></p>
 <p class="dip-intro"><strong><u>5 – Contrôles du Point de Vente</u></strong></p>
 <p>Le rythme des contrôles du Point de Vente (autocontrôle quotidien, visites du consultant et de la Marque, client mystère, visites surprises) figure en <strong>Annexe 18</strong>.</p>
-<p class="dip-intro"><strong><u>6 – Calendrier de l’ouverture</u></strong></p>
-<p>Un rétro-planning indicatif des étapes entre la signature du Contrat et l’ouverture du Point de Vente figure en <strong>Annexe 19</strong>.</p>
-<p class="dip-intro"><strong><u>7 – Accompagnement commercial à l’ouverture</u></strong></p>
-<p>Le suivi sur place et les actions commerciales prévues au départ du Point de Vente, dont un programme de fidélisation des premiers clients, sont décrits en <strong>Annexe 20</strong>.</p>
 <h2>CONCLUSION</h2>
 <p>Il est rappelé qu’en tout état de cause, le Franchiseur n’est pas engagé par la signature des présentes, de sorte qu’il ne s’engage pas à signer un contrat de franchise avec le Candidat.</p>
 <p>Le document pré contractuel ne peut être conçu, à l’endroit du Franchiseur que comme un élément de pourparlers. Il constitue seulement un document d’information prescrit par la loi, et dont la remise, au moins un mois avant la signature du Contrat, est obligatoire (article X.27 du Code de droit économique).</p>
@@ -721,8 +717,6 @@ return [
 <p><strong>ANNEXE 16</strong> : MODÈLE DE PRATIQUE COMPTABLE (REMIS À LA SIGNATURE DU CONTRAT DE FRANCHISE)</p>
 <p><strong>ANNEXE 17</strong> : CE QUE COMPRENNENT LE DROIT D’ENTRÉE ET LES REDEVANCES</p>
 <p><strong>ANNEXE 18</strong> : GRILLE DES CONTRÔLES DU POINT DE VENTE</p>
-<p><strong>ANNEXE 19</strong> : RÉTRO-PLANNING DE L’OUVERTURE À PARTIR DE LA SIGNATURE DU CONTRAT</p>
-<p><strong>ANNEXE 20</strong> : ACCOMPAGNEMENT COMMERCIAL À L’OUVERTURE ET PROGRAMME DE FIDÉLISATION</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -2079,8 +2073,6 @@ DIPHTML,
 <tr><td style="width:8mm">☐</td><td>Annexe 16</td><td>Modèle de pratique comptable, à cocher à la signature du contrat de franchise</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 17</td><td>Ce que comprennent le droit d’entrée et les redevances</td></tr>
 <tr><td style="width:8mm">☐</td><td>Annexe 18</td><td>Grille des contrôles du Point de Vente</td></tr>
-<tr><td style="width:8mm">☐</td><td>Annexe 19</td><td>Rétro-planning de l’ouverture à partir de la signature du contrat</td></tr>
-<tr><td style="width:8mm">☐</td><td>Annexe 20</td><td>Accompagnement commercial à l’ouverture et programme de fidélisation</td></tr>
 </table>
 <p>Fait à {{ lieu_remise }}, le {{ date_signature_dip }}, en autant d’exemplaires originaux que de parties, chaque partie reconnaissant avoir reçu le sien.</p>
 <table><thead><tr><td><strong>Le Candidat</strong><br>« Reçu le DIP n° {{ dip_numero }} et ses annexes »</td><td><strong>Pour le Franchiseur</strong></td></tr></thead><tr><td><br><br><br><br></td><td><br><br><br><br></td></tr></table>
@@ -2203,66 +2195,97 @@ DIPHTML,
 DIPHTML,
     ],
     [
-        'code' => 'dip-annexe-19',
-        'n' => 19,
-        'nom' => 'DIP · Annexe 19 — Rétro-planning de l’ouverture',
-        'desc' => 'Les étapes de la signature du contrat à l’ouverture, puis la période de lancement (indicatif, le countdown fixe les dates).',
-        'vars' => [['key' => 'delai_signature_ouverture', 'label' => 'Délai estimé entre la signature du contrat et l’ouverture (annexe 19)', 'source' => 'manual', 'required' => true, 'defaultValue' => 'quatre (4) à six (6) mois, selon le local, les travaux et les permis'], ['key' => 'acompte_droit_entree', 'label' => 'Acompte sur le droit d’entrée, payé à la signature du contrat', 'source' => 'manual', 'required' => true, 'defaultValue' => '50 % (cinquante pour cent)'], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire, art. 8.3.4 / 27 (ex. 40.000 € (quarante mille euros))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'code' => 'guide-pre-ouverture',
+        'n' => 0,
+        'type' => 'guide',
+        'seul' => true,
+        'etape2' => true,
+        'facultatif' => true,
+        'nom' => 'Guide pré-ouverture',
+        'desc' => 'Remis au franchisé après la signature : rétro-planning de l’ouverture (annexe 1) et accompagnement commercial du lancement (annexe 2). Hors DIP et hors contrat.',
+        'vars' => [['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => '']],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>ANNEXE 19 : RÉTRO-PLANNING DE L’OUVERTURE À PARTIR DE LA SIGNATURE DU CONTRAT</h1>
+<h1>GUIDE PRÉ-OUVERTURE</h1>
+<p><strong>Franchisé :</strong> {{ nom }}<br><strong>Point de Vente :</strong> {{ zone }}<br><strong>Date :</strong> {{ date }}</p>
+<p>Ce guide est remis au Franchisé après la signature du Contrat de franchise. Il l’accompagne dans la préparation de l’ouverture de son Point de Vente : les étapes à franchir entre la signature et l’ouverture, puis le suivi sur place et les actions commerciales du lancement.</p>
+<p>Ce guide est un document d’accompagnement. Il ne fait partie ni du Document d’information précontractuelle (DIP) ni du Contrat de franchise et ne modifie aucun de leurs engagements : en cas de différence, le Contrat prévaut. Les dates, montants et simulations qu’il contient sont indicatifs.</p>
+<h2>Contenu du guide</h2>
+<table><thead><tr><td><strong>Annexe</strong></td><td><strong>Objet</strong></td></tr></thead>
+<tr><td>Annexe 1</td><td>Rétro-planning de l’ouverture à partir de la signature du contrat</td></tr>
+<tr><td>Annexe 2</td><td>Accompagnement commercial à l’ouverture et programme de fidélisation</td></tr>
+</table>
+<p>Les dates réelles sont suivies dans le compte à rebours d’ouverture partagé avec le Franchisé par une application dédiée.</p>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
+        'code' => 'guide-pre-ouverture-annexe-1',
+        'n' => 1,
+        'type' => 'guide',
+        'parent' => 'guide-pre-ouverture',
+        'nom' => 'Guide pré-ouverture · Annexe 1 — Rétro-planning de l’ouverture',
+        'desc' => 'Les étapes de la signature du contrat à l’ouverture, puis la période de lancement (indicatif, le countdown fixe les dates).',
+        'vars' => [['key' => 'delai_signature_ouverture', 'label' => 'Délai estimé entre la signature du contrat et l’ouverture (guide pré-ouverture, annexe 1)', 'source' => 'manual', 'required' => true, 'defaultValue' => 'quatre (4) à six (6) mois, selon le local, les travaux et les permis'], ['key' => 'acompte_droit_entree', 'label' => 'Acompte sur le droit d’entrée, payé à la signature du contrat', 'source' => 'manual', 'required' => true, 'defaultValue' => '50 % (cinquante pour cent)'], ['key' => 'garantie_bancaire', 'label' => 'Garantie bancaire, art. 8.3.4 / 27 (ex. 40.000 € (quarante mille euros))', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>GUIDE PRÉ-OUVERTURE · ANNEXE 1 : RÉTRO-PLANNING DE L’OUVERTURE À PARTIR DE LA SIGNATURE DU CONTRAT</h1>
 <p>Ce rétro-planning indique, à titre indicatif, l’enchaînement des étapes entre la signature du Contrat de franchise (S) et l’ouverture du Point de Vente (J), puis la période de lancement. Le délai entre la signature et l’ouverture est estimé à {{ delai_signature_ouverture }}. Les dates réelles sont fixées avec le Franchiseur dans le compte à rebours d’ouverture créé à la signature du Contrat et partagé avec le Franchisé par une application dédiée.</p>
-<h2>1. Avant la signature</h2>
+<h2>1. Rappel : avant la signature</h2>
 <ul>
-<li>Remise du DIP et de ses annexes ; accusé de réception (annexe 13).</li>
+<li>Remise du DIP et de ses annexes ; accusé de réception (annexe 13 du DIP).</li>
 <li>Délai de réflexion d’un mois au moins entre la remise du DIP et la signature du Contrat (article X.27 du Code de droit économique).</li>
-<li>Bail commercial conforme au cadre du Réseau (annexe 10), validé par le Franchiseur : il est joint au Contrat lors de sa signature.</li>
+<li>Bail commercial conforme au cadre du Réseau (annexe 10 du DIP), validé par le Franchiseur : il est joint au Contrat lors de sa signature.</li>
 </ul>
 <h2>2. De la signature à l’ouverture</h2>
 <table><thead><tr><td><strong>Quand</strong></td><td><strong>Étape</strong></td><td><strong>Qui</strong></td><td><strong>Repère</strong></td></tr></thead>
-<tr><td>S</td><td>Signature du Contrat ; paiement de l’acompte de {{ acompte_droit_entree }} du droit d’entrée ; bail signé joint au Contrat ; étude de marché certifiée (annexe 14) et déclaration d’apport personnel (annexe 15)</td><td>Ensemble</td><td>Articles 25 et 26.1</td></tr>
+<tr><td>S</td><td>Signature du Contrat ; paiement de l’acompte de {{ acompte_droit_entree }} du droit d’entrée ; bail signé joint au Contrat ; étude de marché certifiée (annexe 14 du contrat) et déclaration d’apport personnel (annexe 15 du contrat)</td><td>Ensemble</td><td>Articles 25 et 26.1</td></tr>
 <tr><td>S + 1 semaine</td><td>Création du compte à rebours d’ouverture et envoi de l’accès à l’application ; désignation du consultant</td><td>Le Franchiseur</td><td></td></tr>
-<tr><td>S à J-120</td><td>Constitution de la société si elle est en formation ; financement : banque, leasings, ligne de crédit et fonds de roulement (annexe 17) ; garantie bancaire de {{ garantie_bancaire }}</td><td>Le Franchisé, accompagné par le Franchiseur</td><td>Article 8.3.4, annexe 17</td></tr>
-<tr><td>J-120</td><td>Bail commercial enregistré ; état des lieux d’entrée</td><td>Ensemble</td><td>Annexe 10</td></tr>
-<tr><td>J-90</td><td>Permis : socio-économique, urbanisme, environnement</td><td>Le Franchisé</td><td>Annexe 10</td></tr>
-<tr><td>J-90 à J-60</td><td>Plans d’adaptation et d’exécution ; devis ; commandes à long délai (chambre froide, mobilier de cuisine)</td><td>Ensemble</td><td>Article 5, annexe 8</td></tr>
-<tr><td>J-60 à J-15</td><td>Formation initiale du Franchisé et du Responsable : formation théorique de {{ formation_theorique }}, formation pratique de {{ formation_pratique }}</td><td>Le Franchiseur</td><td>Article 4.1.1, annexe 9</td></tr>
-<tr><td>J-61 à J-23</td><td>Travaux : électricité, peintures et carrelage, chambre froide, mobilier de cuisine, enseigne, éclairage, caisse et terminal de paiement ; réunion de chantier chaque semaine</td><td>Le Franchisé ; supervision du chantier par le Franchiseur</td><td>Annexe 8</td></tr>
+<tr><td>S à J-120</td><td>Constitution de la société si elle est en formation ; financement : banque, leasings, ligne de crédit et fonds de roulement (annexe 17 du DIP) ; garantie bancaire de {{ garantie_bancaire }}</td><td>Le Franchisé, accompagné par le Franchiseur</td><td>Article 8.3.4, annexe 17 du DIP</td></tr>
+<tr><td>J-120</td><td>Bail commercial enregistré ; état des lieux d’entrée</td><td>Ensemble</td><td>Annexe 10 du DIP</td></tr>
+<tr><td>J-90</td><td>Permis : socio-économique, urbanisme, environnement</td><td>Le Franchisé</td><td>Annexe 10 du DIP</td></tr>
+<tr><td>J-90 à J-60</td><td>Plans d’adaptation et d’exécution ; devis ; commandes à long délai (chambre froide, mobilier de cuisine)</td><td>Ensemble</td><td>Article 5, annexe 8 du DIP</td></tr>
+<tr><td>J-60 à J-15</td><td>Formation initiale du Franchisé et du Responsable : formation théorique de {{ formation_theorique }}, formation pratique de {{ formation_pratique }}</td><td>Le Franchiseur</td><td>Article 4.1.1, annexe 9 du DIP</td></tr>
+<tr><td>J-61 à J-23</td><td>Travaux : électricité, peintures et carrelage, chambre froide, mobilier de cuisine, enseigne, éclairage, caisse et terminal de paiement ; réunion de chantier chaque semaine</td><td>Le Franchisé ; supervision du chantier par le Franchiseur</td><td>Annexe 8 du DIP</td></tr>
 <tr><td>J-55 à J-15</td><td>Démarches administratives : AFSCA, numéro ONSS, contrats de travail et règlement de travail, contrats de services (déchets, nuisibles, sécurité incendie)</td><td>Le Franchisé</td><td></td></tr>
 <tr><td>J-52 à J-7</td><td>Recrutement de l’équipe, puis formation des collaborateurs</td><td>Ensemble</td><td></td></tr>
-<tr><td>J-30 à J</td><td>Préparation de la communication d’ouverture et du programme de fidélisation</td><td>Ensemble</td><td>Article 7.1, annexe 20</td></tr>
+<tr><td>J-30 à J</td><td>Préparation de la communication d’ouverture et du programme de fidélisation</td><td>Ensemble</td><td>Article 7.1, annexe 2 du guide</td></tr>
 <tr><td>J-15 à J-2</td><td>Essai de tous les appareils ; journées de service test ; vérification de la conformité du Point de Vente ; nettoyage final</td><td>Ensemble</td><td>Article 5</td></tr>
 <tr><td>J</td><td>Ouverture du Point de Vente ; réception d’ouverture</td><td>Ensemble</td><td></td></tr>
 </table>
 <h2>3. Après l’ouverture</h2>
 <table><thead><tr><td><strong>Quand</strong></td><td><strong>Étape</strong></td><td><strong>Repère</strong></td></tr></thead>
 <tr><td>J à J + 6 semaines</td><td>Période de lancement, avec le garant d’ouverture</td><td>Article 4.5</td></tr>
-<tr><td>J + 30 et J + 60 jours</td><td>Bilans du programme de fidélisation</td><td>Annexe 20</td></tr>
-<tr><td>Ensuite</td><td>Rythme des contrôles du Point de Vente et formation continue</td><td>Annexes 17 et 18</td></tr>
+<tr><td>J + 30 et J + 60 jours</td><td>Bilans du programme de fidélisation</td><td>Annexe 2 du guide</td></tr>
+<tr><td>Ensuite</td><td>Rythme des contrôles du Point de Vente et formation continue</td><td>Annexes 17 et 18 du DIP</td></tr>
 </table>
 <p>Ce calendrier est indicatif : les délais réels dépendent notamment du local, des travaux, des permis, du financement et des fournisseurs. Il n’engage pas le Franchiseur sur une date d’ouverture.</p>
 </div>
-<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
     ],
     [
-        'code' => 'dip-annexe-20',
-        'n' => 20,
-        'nom' => 'DIP · Annexe 20 — Accompagnement commercial à l’ouverture et fidélisation',
+        'code' => 'guide-pre-ouverture-annexe-2',
+        'n' => 2,
+        'type' => 'guide',
+        'parent' => 'guide-pre-ouverture',
+        'nom' => 'Guide pré-ouverture · Annexe 2 — Accompagnement commercial et fidélisation',
         'desc' => 'Suivi sur place, actions de départ, programme de fidélisation en quatre visites (vouchers), financement à confirmer, simulation.',
         'vars' => [],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
-<h1>ANNEXE 20 : ACCOMPAGNEMENT COMMERCIAL À L’OUVERTURE ET PROGRAMME DE FIDÉLISATION</h1>
+<h1>GUIDE PRÉ-OUVERTURE · ANNEXE 2 : ACCOMPAGNEMENT COMMERCIAL À L’OUVERTURE ET PROGRAMME DE FIDÉLISATION</h1>
 <p>La présente annexe décrit le suivi sur place et les actions commerciales prévues au départ du Point de Vente, dont un programme de découverte et de fidélisation des premiers clients. Elle distingue ce qui est prévu au Contrat, les modalités qui restent à préciser (mentionnées [À CONFIRMER]) et les hypothèses de simulation. Elle ne contient aucune garantie de chiffre d’affaires, de fidélisation ou de rentabilité.</p>
 <h2>1. Suivi sur place et actions de départ</h2>
 <table><thead><tr><td><strong>Action</strong></td><td><strong>Ce qui est prévu</strong></td><td><strong>Source</strong></td></tr></thead>
 <tr><td>Garant d’ouverture</td><td>Présence sur place pendant la période de lancement, selon les modalités de l’article 4.5 du Contrat.</td><td>Contrat, article 4.5</td></tr>
 <tr><td>Communication de lancement</td><td>Campagne d’ouverture du Point de Vente.</td><td>Contrat, articles 7.1 et 26.4.1</td></tr>
 <tr><td>Communication locale</td><td>Budget de communication locale du Franchisé.</td><td>Contrat, article 7.2</td></tr>
-<tr><td>Visites du consultant</td><td>Visite mensuelle annoncée, suivi des résultats et plan d’action.</td><td>Annexe 18</td></tr>
+<tr><td>Visites du consultant</td><td>Visite mensuelle annoncée, suivi des résultats et plan d’action.</td><td>Annexe 18 du DIP</td></tr>
 <tr><td>Programme de fidélisation</td><td>Parcours de découverte en quatre visites décrit ci-dessous.</td><td>[À CONFIRMER] : non prévu au Contrat à ce jour</td></tr>
 </table>
 <h2>2. Objectif du programme de fidélisation</h2>
@@ -2339,7 +2362,7 @@ DIPHTML,
 <li>Après la quatrième visite, une demande d’avis Google sincère peut être adressée aux participants selon une règle objective, sans sélection fondée sur leur satisfaction.</li>
 <li>Aucun cadeau ne dépend du dépôt d’un avis ni de sa note. Aucun nombre ni aucune note d’avis n’est promis.</li>
 </ul>
-<h2 style="color:#B42318">8. À confirmer avant la remise de la présente annexe</h2>
+<h2 style="color:#B42318">8. À confirmer avant la remise du présent guide</h2>
 <ul style="color:#B42318">
 <li>Les paramètres du parcours (point 4) et l’outil qui en assure la traçabilité.</li>
 <li>L’entité qui prend en charge les produits offerts, le plafond, la durée, les justificatifs et le mode de compensation (fourniture gratuite ou avoirs).</li>
@@ -2348,7 +2371,7 @@ DIPHTML,
 <li>La conformité du programme au droit de la consommation (information sur les offres conjointes et les conditions) et au RGPD (identification des clients, durée de conservation), à faire valider juridiquement.</li>
 </ul>
 </div>
-<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
     ],
     [

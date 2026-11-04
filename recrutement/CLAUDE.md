@@ -2917,13 +2917,13 @@
   unique de document, choisis la plus complète ») — 0 à 13 = le DIP (13 = accusé, dernière feuille
   du DIP), 14 = étude de marché certifiée, **15 = Déclaration d'apport personnel** (texte du
   contrat, art. 22 ; contrat d'associé : « l'annexe 15 »), **16 = Modèle de pratique comptable**
-  (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 à
-  20 = annexes du DIP v29 (voir « Version 29 »), 21 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
+  (art. 5.2.7 ; « ANNEXE 16 » dans le contrat : joint / « sera remis lors de la signature »), 17 et
+  18 = annexes du DIP v29 (voir « Version 29 »), 19 à 30 libres pour d'autres pièces du contrat. Le DIP les liste toutes (IV - Liste des annexes : 15 et
   16 « jointe / remis à la signature du contrat ») et l'accusé (annexe 13) a leurs cases « à cocher
   à la signature » ; titre de l'annexe 1 du DIP « (ZONE DE CHALANDISE) ». Un numéro = la MÊME
   annexe partout : dans le registre, « Annexe du contrat » propose la série (`LEGAL_SERIE`,
   `legal_serie()` rendu par `GET /legal/docs` en `serie`, `legal_contrat_libre`) — seuls 2
-  (certificats), 3 (marché général), 5 (bilans), 16 et 21-30 accueillent une pièce du registre, les
+  (certificats), 3 (marché général), 5 (bilans), 16 et 19-30 accueillent une pièce du registre, les
   autres viennent du CRM (texte, carte, étude de l'emplacement) : grisés, 422 au serveur. Reprise
   UNE fois `legal_serie_2026_11()` (drapeau du même nom, bilan `…_bilan`) : le modèle de pratique
   comptable 5 → 16, un document au numéro de SON annexe du DIP le garde, les autres → 17, 18… ;
@@ -2992,13 +2992,30 @@
   `redevances_avant_2026_11`, une condition adaptée pour un LIEU n'est pas touchée et nommée dans
   `redevances_2026_11_bilan`) ; 8.2.3 calculée sur le CA (plus « forfaitaire ») ; 8.2.2 dit que
   l'assistance couvre la formation permanente. Un DIP déjà généré garde ses valeurs.
-  · DIP : liste des annexes, renvois (II.A.6, II.A.9, II.E, III.5-7), accusé (annexe 13) avec 17-20.
-  **L'accusé reste la DERNIÈRE feuille** : `rangAnnexe` (`api.ts`) le range après 17-20 (Générer, lecture
-  du dossier, Registre légal). Série unique : 17-20 produites par le CRM (`LEGAL_SERIE`), 21-30 libres ;
-  un document du registre qui portait 17-20 passe à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
+  · DIP : liste des annexes, renvois (II.A.6, II.A.9, II.E, III.5), accusé (annexe 13) avec 17-18.
+  **L'accusé reste la DERNIÈRE feuille** : `rangAnnexe` (`api.ts`) le range après 17-18 (Générer, lecture
+  du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres ;
+  un document du registre qui portait 17-20 est passé à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
   Conditions du contrat : `bfr_conseille`, `ligne_credit_conseillee` (Montants), groupe « Ouverture et
   accompagnement » (`delai_signature_ouverture`, `coach_tarif`).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (29) + `DIP_ANCIENS`
+  · **Les annexes 19 et 20 ont quitté le DIP en v30** : voir « Version 30 ».
+- **Version 30 : « Guide pré-ouverture », hors DIP et hors contrat** (client, 4 nov. 2026 : « mettre
+  les annexes 19 et 20 dans le Guide pré-ouverture, hors DIP et hors contrat, mais comme document à
+  gérer au niveau des annexes ») — modèle AUTONOME `guide-pre-ouverture` (type « Guide »,
+  `dip_type_de`, `'seul'`, relié à l'étape « Signature » SANS être obligatoire) : page de garde
+  (franchisé, point de vente, date ; document d'accompagnement, le Contrat prévaut ; sommaire) et SES
+  annexes, gérées comme celles du DIP (`annexe_de` / `annexe_no`, clé `'parent'` dans la lib,
+  `dip_annexe_creer($m['parent'])`) : **Annexe 1** `guide-pre-ouverture-annexe-1` « Rétro-planning de
+  l'ouverture » (l'ancienne annexe 19) · **Annexe 2** `guide-pre-ouverture-annexe-2` « Accompagnement
+  commercial à l'ouverture et programme de fidélisation » (l'ancienne 20, rouges « [À CONFIRMER] »
+  gardés). Générer + 2 annexes depuis la fiche (étape Signature) ou Documents → Modèles. FR + NL
+  (« Gids vóór de opening », NL à relire). Base existante : `crm_dip_maj` RENOMME d'abord les codes
+  `dip-annexe-19` / `-20` (mêmes lignes : un document généré garde son modèle ; cible déjà là =
+  l'ancienne désactivée), puis les rattache au guide (`annexe_de`, n° 1 / 2, liens d'étape du guide ;
+  bilan « (rattachée) »). Le DIP (IV, III.6-7) et l'accusé (cases 19-20) ne les citent plus ; renvois
+  explicites dans le guide (« annexe 10 du DIP », « annexe 18 du DIP »…). `LEGAL_SERIE` : 19 et 20
+  redeviennent libres. Conditions du contrat : `defsConditions` lit aussi `guide-pre-ouverture*`.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (30) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
