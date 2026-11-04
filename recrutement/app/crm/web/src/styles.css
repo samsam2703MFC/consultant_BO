@@ -847,3 +847,11 @@ button, input, select, textarea { font-family: inherit; }
   .crm-envag { grid-template-columns: 1fr !important; overflow: auto !important; }
   .crm-envag > div:first-child { max-height: 55vh; border-right: none !important; }
 }
+
+/* Manuel opératoire (VueManuel.tsx) : sous 1280 px, le sommaire et le tiroir passent au-dessus / en dessous de l'éditeur. */
+@media (max-width: 1280px) {
+  .crm-mo-cols { flex-direction: column; }
+  .crm-mo-som { width: 100% !important; flex: 0 0 auto !important; max-height: 320px; border-right: none !important; border-bottom: 1px solid #E5E5EA; }
+  .crm-mo-tiroir { width: 100% !important; flex: 0 0 auto !important; border-left: none !important; border-top: 1px solid #E5E5EA; }
+  .crm-mo-droite { flex: 1 1 100% !important; }
+}

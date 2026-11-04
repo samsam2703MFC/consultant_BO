@@ -6,3 +6,4 @@ app/crm/web/src/preview.tsx
 # Banc d'essai local du questionnaire public (jamais servi)
 app/web/preview.html
 app/web/src/preview.tsx
+docs/maquettes/*/a/

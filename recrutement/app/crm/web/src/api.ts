@@ -3096,3 +3096,45 @@ export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<Rese
     return r.ok && d?.annexe ? d.annexe : null
   } catch { return null }
 }
+
+/* ============ Manuel opératoire (lib/manuel.php) ============ */
+export type MoEtape = { titre: string; t: string; crit: string; duree: number | null; fo: string; media: number | null; video: string }
+export type MoProcedure = {
+  id: number; code: string; titre: string; partie: string; chapitreId: number | null; chapitre: string; objectif: string
+  qui: string; postes: string[]; moment: string; heure: string; duree: number | null; signePar: string
+  etapes: MoEtape[]; formations: string[]; competence: string
+  version: number; publie: boolean; modifie: boolean; publieLe: string | null; publiePar: string; source: string
+  majLe: string | null; majPar: string; position: number
+}
+export type MoChapitre = { id: number; partie: string; nom: string; description: string; formations: string[]; position: number }
+export type MoFormation = { code: string; nom: string; mo: string; frequence: string; qui: string; par: string }
+export type MoMagasin = {
+  id: number; nom: string; storeId: number | null; pin: string; pinLe: string | null; archive: boolean; creeLe: string
+  appareils: { id: number; appareil: string; depuis: string; vu: string | null }[]; faitsAujourdhui: number
+}
+export type MoFait = { magasin: string; fin: string; signe: string; poste: string }
+export type MoVue = {
+  parties: Record<string, string>; postes: Record<string, string>; moments: Record<string, string>
+  chapitres: MoChapitre[]; procedures: MoProcedure[]; faits: Record<string, MoFait[]>
+  formations: Record<string, MoFormation>; formationsErreur: string; guide: string
+  magasins: MoMagasin[]; tfbuddy: { repris: number; fait: string }; appUrl: string
+}
+export type MoEditable = Partial<Pick<MoProcedure, 'code' | 'titre' | 'partie' | 'chapitreId' | 'objectif' | 'qui' | 'postes' | 'moment' | 'heure' | 'duree' | 'signePar' | 'etapes' | 'formations' | 'competence' | 'position'>>
+export const lireManuel = () => agJson<MoVue>('/manuel')
+export const creerProcedureMo = (b: { titre?: string; partie?: string; chapitreId?: number | null }) => agJson<{ ok: boolean; procedure: MoProcedure }>('/manuel/procedures', 'POST', b)
+export const majProcedureMo = (id: number, b: MoEditable) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}`, 'PUT', b)
+export const supprimerProcedureMo = (id: number) => agJson<{ ok: boolean }>(`/manuel/procedures/${id}`, 'DELETE')
+export const publierProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/publier`, 'POST', {})
+export const retirerProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/retirer`, 'POST', {})
+export const dupliquerProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/dupliquer`, 'POST', {})
+export const deposerMediaMo = (procedureId: number, data: string, nom: string) => agJson<{ ok: boolean; id: number }>('/manuel/medias', 'POST', { procedureId, data, nom })
+export const urlMediaMo = (id: number) => `${BASE}/manuel/medias/${id}`
+export const importTfbuddyMo = () => agJson<{ ok: boolean; reprises: string[]; deja: number; erreurs: string[] }>('/manuel/import-tfbuddy', 'POST', {})
+export const creerChapitreMo = (b: { partie: string; nom: string }) => agJson<{ ok: boolean; id: number }>('/manuel/chapitres', 'POST', b)
+export const majChapitreMo = (id: number, b: Partial<Omit<MoChapitre, 'id'>>) => agJson<{ ok: boolean }>(`/manuel/chapitres/${id}`, 'PUT', b)
+export const supprimerChapitreMo = (id: number) => agJson<{ ok: boolean }>(`/manuel/chapitres/${id}`, 'DELETE')
+export const lireBoutiquesMo = () => agJson<{ boutiques: { id: number; nom: string; statut: string }[]; erreur: string }>('/manuel/boutiques')
+export const creerMagasinMo = (b: { nom: string; storeId?: number | null }) => agJson<{ ok: boolean; magasins: MoMagasin[] }>('/manuel/magasins', 'POST', b)
+export const majMagasinMo = (id: number, b: { nom?: string; archive?: boolean }) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}`, 'PUT', b)
+export const nouveauPinMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}/pin`, 'POST', {})
+export const deconnecterAppareilMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/acces/${id}`, 'DELETE')

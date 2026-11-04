@@ -15,11 +15,14 @@ export default defineConfig({
   build: {
     outDir: '../public',
     emptyOutDir: true,
-    // Deux pages : le CRM (index.html) et l'app d'ouverture du franchisé (app/index.html → public/app/).
+    // Trois pages : le CRM (index.html), l'app d'ouverture du franchisé (app/index.html → public/app/)
+    // et la tablette du magasin (manuel/index.html → public/manuel/).
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         app: fileURLToPath(new URL('./app/index.html', import.meta.url)),
+        // La tablette du magasin : le Manuel opératoire (manuel/index.html → public/manuel/).
+        manuel: fileURLToPath(new URL('./manuel/index.html', import.meta.url)),
       },
     },
   },

@@ -12777,6 +12777,14 @@ try {
         exit;
     }
 
+    /* --- Tablette du magasin (Manuel opératoire) : jeton de l'appareil (PIN du magasin), pas de session --- */
+    if (str_starts_with($path, '/mo/')) {
+        require_once __DIR__ . '/lib/manuel.php';
+        $r = mo_app_route($method, $path);
+        if ($r !== null) out($r);
+        out(['error' => 'not_found'], 404);
+    }
+
     /* --- App du franchisé (countdown d'ouverture) : jeton de l'accès, pas de session --- */
     if (str_starts_with($path, '/app/')) {
         require_once __DIR__ . '/lib/countdown.php';
@@ -15233,6 +15241,13 @@ try {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         if (!is_array($b) || !is_array($b['valeurs'] ?? null)) out(['error' => 'bad_body'], 422);
         out(['ok' => true, 'n' => doc_valeurs_ecrire((string) ($b['prospect'] ?? ''), $b['valeurs'])]);
+    }
+
+    /* --- Exploitation → Manuel opératoire (procédures, chapitres, tablettes des magasins) --- */
+    if (str_starts_with($path, '/manuel')) {
+        require_once __DIR__ . '/lib/manuel.php';
+        $r = manuel_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
     }
 
     /* --- Développement → Countdown d'ouverture (projets signés, modèle, accès de l'app) --- */

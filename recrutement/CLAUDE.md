@@ -1145,7 +1145,7 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown** ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -4393,6 +4393,92 @@
   fiche (`RecommencerParcours`, `EffacerCandidat`, z-index 262 > 230) ; fait,
   l'assistant se ferme (`setAssistantDe(null)`). Client, 31 oct. 2026 : « ici
   je dois avoir annuler le parcours et effacer le candidat ».
+
+## Manuel opératoire et tablette du magasin (Exploitation, 4 nov. 2026)
+
+- Client : « rajouter dans le CRM le module Manuel opératoire qui reprend les SOP opérationnelles,
+  dans le rail avec édition ; l'output sera sur une application tablette ; renvoyer du manuel vers
+  les formations et le guide de formation » ; trois maquettes (`docs/maquettes/manuel-operatoire/` :
+  A Classeur · B Pas à pas · C Ma journée), « combine les 3, édition dans le CRM, code-le ».
+- **Les procédures s'écrivent DANS LE CRM** (`lib/manuel.php`, tables `crm_mo_*`, `mo_schema`,
+  drapeau `mo_schema_v`) : `crm_mo_procedures` (code unique AC-01 / SOP-12 / TFB-n, titre, partie,
+  chapitre, objectif, qui, postes, moment, heure, durée, « signée par », compétence, étapes JSON
+  `[{titre, t, crit, duree, fo, media, video}]`, formations JSON, `version`, `publie` = l'INSTANTANÉ
+  publié, `publie_le/_par`, `source` crm · referentiel · tfbuddy:<id>) · `crm_mo_chapitres` (partie,
+  nom, description, formations du chapitre) · `crm_mo_medias` (photos EN BASE, JPEG/PNG/WebP reconnus
+  à la signature, 3 Mo, réduites dans le navigateur) · `crm_mo_magasins` (une tablette = un magasin,
+  PIN à 6 chiffres unique) · `crm_mo_acces` (appareils, jeton haché) · `crm_mo_pin_essais` ·
+  `crm_mo_execs` (procédure suivie sur la tablette : magasin, poste, jour, étape, fait, signée par).
+- **Brouillon → « Publier »** : le brouillon s'enregistre tout seul (0,7 s après la dernière frappe,
+  « ✓ Enregistré ») ; « Publier la vN » fige l'instantané (`mo_publier` : titre et au moins une étape
+  exigés) ; la tablette ne lit QUE `publie`. « Modifié » = le brouillon diffère de la version publiée
+  (`mo_proc_out` compare les deux) ; « Retirer des tablettes » vide `publie` ; « Dupliquer »,
+  « Supprimer » (photos comprises).
+- **Rangement** : quatre parties `MO_PARTIES` (Pré-ouverture · Ouverture · Opérationnel · Formation
+  continue) → chapitres → procédures ; postes `MO_POSTES` (Vente, Production, Traiteur, Responsable)
+  et moment `MO_MOMENTS` (avant l'ouverture, service, après chaque rush, fermeture, chaque semaine, au
+  besoin) pour « Ma journée ». Semés UNE fois (`mo_semer`, drapeau `mo_seed_2026_11`) : 13 chapitres
+  tirés du référentiel v25 (domaines D1–D8 et leurs FO, `MO_CHAPITRES_2026_11`) et les routines
+  AC-01 / AC-02 / AC-03 EN BROUILLON (`MO_PROCEDURES_2026_11`, d'après les libellés du référentiel —
+  à relire avant de publier).
+- **Reprise TF Buddy** (« ↻ TF Buddy » en tête de l'écran, `POST /manuel/import-tfbuddy`,
+  `mo_import_tfbuddy`) : les procédures opérationnelles du panel, LUES PAR LE COCKPIT
+  (`/formation/referentiel`, `/formation/procedure?id=`, `nl_cockpit_get`), deviennent des
+  BROUILLONS `TFB-<id>` (description → objectif, chaque section qui a un contenu → une étape ; les
+  sections restées à « 1 » sont sautées ; chapitre déduit de la catégorie). Une procédure déjà reprise
+  ne l'est pas deux fois (`source`). Rien n'est écrit dans TF Buddy.
+- **Formations et guide** : les FO-01…FO-53 sont lues au Cockpit (`/formation/v25`, `mo_formations` :
+  nom, paragraphe « MO §7.5 », fréquence, qui forme — le RÔLE, la parenthèse avec un nom est retirée).
+  Une procédure porte ses formations (toute la procédure) ET chaque étape peut porter la sienne
+  (« Pas sûr ? » sur la tablette) ; un chapitre propose les siennes en un clic (« Du chapitre : ＋ FO-02 »).
+  **« Guide › » = la fiche de la formation dans le Cockpit** (`mo_guide_base` :
+  `<base du Cockpit>/formation/?tablette=1#/manuel/formation/FO-xx`). Cockpit muet : les codes restent,
+  sans leur nom (dit en ambre).
+- **Écran** `VueManuel.tsx` (vue `manuel`, `#/manuel-operatoire[/postes|/tablettes][/<id>]`, rail
+  EXPLOITATION → « Manuel opératoire » et « Tablettes », barre de commande « Manuel opératoire ») :
+  · « Par partie » (A + B) : puces des parties, sommaire (chapitres ✎ / ＋, procédures en colonnes
+  FIXES code 52 · titre · état 74 : Publié vN · Modifié · Brouillon), recherche dans tout le manuel ;
+  l'éditeur : code, titre, état, « Aperçu tablette » (l'app elle-même en `?apercu=<id>`, brouillon lu
+  par la session du CRM, dans un cadre de tablette), « Publier », ••• ; partie, chapitre, moment,
+  heure, durée (somme des étapes en indice), qui, signée par, postes en puces ; objectif ; ÉTAPES EN
+  CARTES (↑ ↓, photo — ＋ Photo / ✕ —, titre court, durée, consigne, point critique en ambre,
+  formation de l'étape, vidéo https) ; à droite formations liées (+ « Du chapitre », « Lier une
+  formation »), compétence évaluée, diffusion, « Faite aujourd'hui » (magasin · heure · signée par).
+  · « Par poste et moment » (C) : la matrice procédure × poste rangée par moment et par heure (un clic
+  sur un rond pose / retire le poste), formations, état ; tiroir : moment, heure, signée par, contenu,
+  « Ouvrir l'éditeur › », formations, faite aujourd'hui.
+  · « Tablettes » : adresse de l'app, « ＋ Tablette de magasin » (nom, boutique du Cockpit facultative,
+  `GET /manuel/boutiques`), par magasin : PIN (⧉ Copier adresse + PIN, ↻ Nouveau PIN = appareils
+  déconnectés), appareils connectés (Déconnecter), faites aujourd'hui, Archiver / ↺.
+  Sous 1280 px le sommaire et le tiroir passent au-dessus / en dessous (`.crm-mo-*`, `styles.css`).
+- **La tablette** = une app à part (`app/crm/web/manuel/index.html` → `public/manuel/`, troisième entrée
+  de Vite ; `src/manuel/AppManuel.tsx`, `manuel.css` ; `public/manuel/manifest.webmanifest`,
+  installable), charte de la marque (crème, encre chaude, ruby, Gotham), cibles de 44 px au moins.
+  Accès = le **PIN du magasin** (`POST /mo/connexion` : essais limités comme l'app d'ouverture — 5 par
+  adresse IP en 15 min, 10 par heure, 50 par jour —, jeton en `X-App-Token` + cookie `mo_app`).
+  « Ma journée » (C) à l'arrivée : postes en bascule (retenu sur l'appareil), les procédures du poste
+  par moment et heure, faites (✓ heure · signée par) / en cours (étape n sur N) / à faire,
+  « Commencer · Reprendre · Refaire » ; à droite recherche, les quatre parties, « Me former » (les
+  formations des procédures du poste), « Nouveau dans le manuel » (publiées depuis 14 jours). « Le
+  manuel » (A) : parties, sommaire, page (objectif, étapes, photos, vidéo, points critiques, « Se
+  former »). Pas à pas (B) : barre d'avancement, photo, consigne en grand, point critique, durée,
+  « Pas sûr ? » → la fiche de la formation de l'étape → « Ouvrir le guide de formation ↗ », « Fait,
+  étape suivante », puis « Qui a fait la procédure ? » et « Signer » (`POST /mo/exec` : l'étape à
+  chaque pas, `fin` + `signe` à la fin — l'équipe le voit dans le CRM). Vidéos YouTube (sans
+  cookie) / Vimeo intégrées, sinon ouvertes à part. Hors connexion : la dernière lecture reste
+  consultable (`localStorage`), la signature exige le réseau (dit). Relu toutes les 2 min.
+  Routes publiques `/mo/*` (`mo_app_route`, AVANT l'authentification) : `connexion`, `deconnexion`,
+  `etat`, `exec`, `medias/{id}` (seulement une photo citée par une version publiée).
+- Routes du CRM (`manuel_route`) : `GET /manuel`, `POST /manuel/procedures`, `GET|PUT|DELETE
+  /manuel/procedures/{id}` (PUT : clé absente = conservée ; code pris = 409),
+  `POST …/{id}/publier | retirer | dupliquer`, `GET …/{id}/apercu`, `POST /manuel/medias`,
+  `GET /manuel/medias/{id}`, `POST /manuel/import-tfbuddy`, `POST|PUT|DELETE /manuel/chapitres[/{id}]`
+  (un chapitre qui contient des procédures ne se supprime pas, 409), `GET /manuel/boutiques`,
+  `POST /manuel/magasins`, `PUT /manuel/magasins/{id}`, `POST /manuel/magasins/{id}/pin`,
+  `DELETE /manuel/acces/{id}`. Audit : `manuel_publier`, `manuel_retirer`, `manuel_supprimer`,
+  `manuel_import_tfbuddy`, `manuel_magasin`, `manuel_pin`.
+- Le Manuel opératoire du Cockpit (consultant_BO, `/formation/#/manuel`) reste en place : il lit
+  le panel TF Buddy ; celui du CRM est la version ÉDITÉE et diffusée aux magasins.
 
 ## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
 
