@@ -12,7 +12,7 @@
  * (un lien par formateur, pour tous ses blocs et tous ses candidats), le QR, l'état de la validation.
  * Règles serveur : api/lib/formation.php.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import qrcode from 'qrcode-generator'
 import {
@@ -51,12 +51,57 @@ export const PHASE_COUL: Record<FmtPhase, { bg: string; fg: string; titre: strin
 }
 const PHASES: FmtPhase[] = ['pre', 'ouv', 'con']
 
+/** Interrupteur 46 × 27 (la forme ronde est permise pour les interrupteurs). */
+function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () => void; titre: string }) {
+  return (
+    <button role="switch" aria-checked={on} title={titre} onClick={onClick}
+      style={{ width: 46, height: 27, borderRadius: 14, border: 0, padding: 0, position: 'relative', cursor: 'pointer', background: on ? ACCENT : '#E5E5EA', flex: '0 0 auto' }}>
+      <i style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.2)', transition: 'left .15s' }} />
+    </button>
+  )
+}
+
+/** Les noms des 5 pôles (FR / NL) et le repère du réseau tracé en pointillés sur les graphiques. */
+function ReglagePoles({ r, onFlash, onR }: { r: FmtReferentiel; onFlash: (ok: boolean, msg: string) => void; onR: (x: FmtReferentiel) => void }) {
+  const [noms, setNoms] = useState(r.nomsPoles.map((p) => ({ ...p })))
+  const [repere, setRepere] = useState(String(r.repere))
+  const [envoi, setEnvoi] = useState(false)
+  const enregistrer = async () => {
+    setEnvoi(true)
+    const x = await ecrireReferentielFormation({}, { nomsPoles: noms, repere: Number(repere) || 0 })
+    setEnvoi(false)
+    if (x.d) { onR(x.d); onFlash(true, 'Pôles enregistrés.') } else onFlash(false, `Enregistrement impossible : ${x.erreur}`)
+  }
+  return (
+    <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '12px 14px', marginBottom: 12, background: '#FBFBFD' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '28px 1fr 1fr', gap: 6, alignItems: 'center', maxWidth: 720 }}>
+        <span /><span style={{ fontSize: 12, color: MUT }}>Pôle (français)</span><span style={{ fontSize: 12, color: MUT }}>Pôle (néerlandais)</span>
+        {noms.map((p, i) => (
+          <Fragment key={i}>
+            <span style={{ fontSize: 12.5, color: SEC }}>{i + 1}.</span>
+            <input style={champ} value={p.fr} onChange={(e) => setNoms((n) => n.map((x, k) => (k === i ? { ...x, fr: e.target.value } : x)))} />
+            <input style={champ} value={p.nl} onChange={(e) => setNoms((n) => n.map((x, k) => (k === i ? { ...x, nl: e.target.value } : x)))} />
+          </Fragment>
+        ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
+        <span style={{ fontSize: 12.5, color: SEC }} title="Tracé en pointillés sur les graphiques « spider » du rapport et de l’attestation">Repère du réseau</span>
+        <select style={{ ...champ, width: 110 }} value={repere} onChange={(e) => setRepere(e.target.value)}>
+          <option value="0">aucun</option>
+          {[3, 3.5, 4, 4.5].map((v) => <option key={v} value={String(v)}>{String(v).replace('.', ',')} / 5</option>)}
+        </select>
+        <button style={{ ...btn, background: ACCENT, color: '#fff', marginLeft: 'auto' }} disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
+      </div>
+    </div>
+  )
+}
+
 /**
- * Onglet « Compétences » (client, 4 nov. 2026 : « dans la gestion de compétences, pouvoir noter des niveaux,
- * ensuite si elles sont pré-ouverture, à l'ouverture ou en continu » ; maquette validée) : chaque compétence
- * du référentiel, sa PHASE et son NIVEAU VISÉ (échelle du référentiel v25 : Débutant · Notions · Base ·
- * Confirmé · Expert). Enregistré au clic (réglage formation_referentiel) ; le formateur note le niveau
- * atteint, l'attestation exige le niveau visé, le Guide imprimé suit. « ↺ » = valeur du référentiel.
+ * Onglet « Compétences » (client, 4 nov. 2026 : « si elles sont pré-ouverture, à l'ouverture ou en continu » ;
+ * « réussi ou pas, et si c'est bloquant ou pas » ; « finition, respect de la fiche technique, rapidité, propreté —
+ * les 5 pôles à noter » ; maquettes validées) : chaque compétence du référentiel, sa PHASE, BLOQUANTE pour
+ * l'attestation ou non, NOTÉE SUR LES 5 PÔLES ou non. Enregistré au clic (réglage formation_referentiel) ;
+ * « ⚙ Les 5 pôles » règle leurs noms (FR / NL) et le repère du réseau des graphiques. « ↺ » = référentiel.
  */
 function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) => void; onMaj: () => void }) {
   const [r, setR] = useState<FmtReferentiel | null>(null)
@@ -65,7 +110,8 @@ function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) =
   const [q, setQ] = useState('')
   const lire = async () => { const x = await lireReferentielFormation(); if (x.d) { setR(x.d); setErreur('') } else setErreur(x.erreur) }
   useEffect(() => { lire() }, [])
-  const poser = async (id: string, v: { phase?: FmtPhase; niv?: number }) => {
+  const [reglage, setReglage] = useState(false)
+  const poser = async (id: string, v: { phase?: FmtPhase; bloq?: boolean; poles?: boolean }) => {
     const x = await ecrireReferentielFormation({ [id]: v })
     if (x.d) { setR(x.d); onMaj() } else onFlash(false, `Enregistrement impossible : ${x.erreur}`)
   }
@@ -75,8 +121,8 @@ function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) =
   const vus = tous.filter((it) => (!filtre || it.phase === filtre) && (!f || `${it.fr} ${it.fo} ${it.bloc.fr}`.toLowerCase().includes(f)))
   const nb = (p: FmtPhase) => tous.filter((it) => it.phase === p).length
   const exporter = () => {
-    const l = [['Compétence', 'Code', 'Bloc', 'Formateur (rôle)', 'Phase', 'Niveau visé'].join(';')]
-    for (const it of vus) l.push([it.fr, it.fo, `${it.bloc.n}. ${it.bloc.fr}`, it.bloc.role, PHASE_COUL[it.phase].titre, r.niveaux.find((n) => n.n === it.niv)?.fr ?? ''].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
+    const l = [['Compétence', 'Code', 'Bloc', 'Formateur (rôle)', 'Phase', 'Bloquante', 'Notée sur les 5 pôles'].join(';')]
+    for (const it of vus) l.push([it.fr, it.fo, `${it.bloc.n}. ${it.bloc.fr}`, it.bloc.role, PHASE_COUL[it.phase].titre, it.bloq ? 'oui' : 'non', it.poles ? 'oui' : 'non'].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['\ufeff' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
     a.download = 'competences-formation.csv'; a.click()
@@ -88,15 +134,18 @@ function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) =
         <button style={puce(!filtre)} onClick={() => setFiltre('')}>Toutes {tous.length}</button>
         {PHASES.map((p) => <button key={p} style={puce(filtre === p)} onClick={() => setFiltre(filtre === p ? '' : p)}>{PHASE_COUL[p].titre} {nb(p)}</button>)}
         <input placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 200, marginLeft: 'auto' }} />
+        <button style={{ ...btn, background: reglage ? '#1D1D1F' : GRIS, color: reglage ? '#fff' : '#1D1D1F' }} onClick={() => setReglage(!reglage)}>⚙ Les 5 pôles</button>
         <button style={btn} onClick={exporter}>⬇ Exporter</button>
       </div>
+      {reglage && <ReglagePoles r={r} onFlash={onFlash} onR={setR} />}
       <div style={{ overflowX: 'auto' }}>
         <div style={{ minWidth: 980 }}>
           <div style={{ display: 'flex', gap: 12, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
             <span style={{ flex: '1 1 auto' }}>Compétence ou formation</span>
             <span style={{ width: 220, flex: '0 0 auto' }}>Bloc · formateur</span>
             <span style={{ width: 128, flex: '0 0 auto' }}>Phase</span>
-            <span style={{ width: 340, flex: '0 0 auto' }} title="L’échelle du référentiel v25 : le formateur note le niveau atteint ; la compétence est maîtrisée quand le niveau visé est atteint">Niveau visé (Débutant → Expert)</span>
+            <span style={{ width: 150, flex: '0 0 auto' }} title="Une compétence bloquante doit être réussie pour l’attestation de fin de formation">Bloquante pour l’attestation</span>
+            <span style={{ width: 190, flex: '0 0 auto' }} title={`Le formateur note de 1 à 5 : ${r.nomsPoles.map((p) => p.fr).join(', ')}`}>Notée sur les 5 pôles</span>
             <span style={{ width: 22, flex: '0 0 auto' }} />
           </div>
           {PHASES.map((p) => {
@@ -108,7 +157,7 @@ function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) =
                   {PHASE_COUL[p].titre.toUpperCase()} <span style={{ fontWeight: 400 }}>· {PHASE_COUL[p].sous}</span>
                 </div>
                 {ls.map((it) => {
-                  const modifie = it.phase !== it.phaseDefaut || it.niv !== it.nivDefaut
+                  const modifie = it.phase !== it.phaseDefaut || it.bloq !== it.bloqDefaut || it.poles !== it.polesDefaut
                   return (
                     <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}` }}>
                       <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5 }}>{it.fr}<span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{it.fo}{it.fo !== it.id ? ` · ${it.id}` : ''}</span></span>
@@ -119,15 +168,16 @@ function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) =
                           {PHASES.map((x) => <option key={x} value={x}>{PHASE_COUL[x].titre}</option>)}
                         </select>
                       </span>
-                      <span style={{ width: 340, flex: '0 0 auto', display: 'flex', border: '0.5px solid #D1D1D6', borderRadius: 6, overflow: 'hidden' }}>
-                        {r.niveaux.map((n, k) => (
-                          <button key={n.n} onClick={() => n.n !== it.niv && poser(it.id, { niv: n.n })}
-                            style={{ flex: 1, border: 0, borderLeft: k ? '0.5px solid #E5E5EA' : 0, padding: '4px 0', fontSize: 11.5, fontFamily: 'inherit', cursor: 'pointer',
-                              background: n.n === it.niv ? ACCENT : '#fff', color: n.n === it.niv ? '#fff' : MUT, fontWeight: n.n === it.niv ? 500 : 400 }}>{n.fr}</button>
-                        ))}
+                      <span style={{ width: 150, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Interrupteur on={it.bloq} onClick={() => poser(it.id, { bloq: !it.bloq })} titre="Bloquante pour l’attestation" />
+                        {!it.bloq && <span style={{ fontSize: 12, color: MUT }}>non bloquante</span>}
+                      </span>
+                      <span style={{ width: 190, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Interrupteur on={it.poles} onClick={() => poser(it.id, { poles: !it.poles })} titre="Notée sur les 5 pôles" />
+                        {!it.poles && <span style={{ fontSize: 12, color: MUT }}>réussi / pas réussi seulement</span>}
                       </span>
                       <span style={{ width: 22, flex: '0 0 auto' }}>
-                        {modifie && <button title="Revenir au référentiel" onClick={() => poser(it.id, { phase: it.phaseDefaut, niv: it.nivDefaut })}
+                        {modifie && <button title="Revenir au référentiel" onClick={() => poser(it.id, { phase: it.phaseDefaut, bloq: it.bloqDefaut, poles: it.polesDefaut })}
                           style={{ border: 0, background: 'none', cursor: 'pointer', color: SEC, fontSize: 14, padding: 0 }}>↺</button>}
                       </span>
                     </div>

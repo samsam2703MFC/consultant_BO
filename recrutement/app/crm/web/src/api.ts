@@ -3101,17 +3101,19 @@ export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<Rese
 export type FmtBlocCand = { n: number; formateur: string; source: '' | 'candidat' | 'reseau'; email: string; lien: string; valideLe: string; acquis: number; total: number; photos: number }
 export type FmtCandidat = { nom: string; email: string; lang: string; zone: string; etape: number; etapeNom: string; lien: string; valides: number; blocs: FmtBlocCand[]
   /** Formation initiale achevée (blocs exigés validés, compétences pré-ouverture et ouverture au niveau visé) ; sinon ce qui manque. */
-  complet: boolean; manque: string[]; requis: number; acquis: number; continu: number; continuAcquis: number }
+  complet: boolean; manque: string[]; requis: number; acquis: number; facultatif: number; facultatifAcquis: number; continu: number; continuAcquis: number }
 export type FmtSuivi = { blocs: { n: number; titre: string; role: string; fo: string; points: number; phase: FmtPhase }[]; candidats: FmtCandidat[]; formateurs: { nom: string; email: string; lien: string }[]; adresse: string }
 export type FmtPhase = 'pre' | 'ouv' | 'con'
-export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; phase: FmtPhase; niv: number; phaseDefaut: FmtPhase; nivDefaut: number }
+export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; phase: FmtPhase; bloq: boolean; poles: boolean; phaseDefaut: FmtPhase; bloqDefaut: boolean; polesDefaut: boolean }
 export type FmtReferentiel = {
-  niveaux: { n: number; fr: string; nl: string }[]; phases: { k: FmtPhase; fr: string; nl: string }[]
+  /** Les noms des 5 pôles notés de 1 à 5, et le repère du réseau tracé sur les graphiques (0 = aucun). */
+  nomsPoles: { fr: string; nl: string }[]; repere: number; phases: { k: FmtPhase; fr: string; nl: string }[]
   blocs: { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; items: FmtItemRef[] }[]
   guide: Record<'fr' | 'nl', { suivi: string; fiches: string }>
 }
 export const lireReferentielFormation = () => agJson<FmtReferentiel>('/formation/referentiel')
-export const ecrireReferentielFormation = (items: Record<string, { phase?: FmtPhase; niv?: number }>) => agJson<FmtReferentiel>('/formation/referentiel', 'PUT', { items })
+export const ecrireReferentielFormation = (items: Record<string, { phase?: FmtPhase; bloq?: boolean; poles?: boolean }>, extra: { nomsPoles?: { fr: string; nl: string }[]; repere?: number } = {}) =>
+  agJson<FmtReferentiel>('/formation/referentiel', 'PUT', { items, ...extra })
 export const urlAttestationFormation = (prospect: string, dl = false) => `${BASE}/formation/attestation?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`
 export const lireFormation = () => agJson<FmtSuivi>('/formation/suivi')
 export const suivreFormation = (prospect: string) => agJson<{ ok: boolean }>('/formation/suivi', 'POST', { prospect })

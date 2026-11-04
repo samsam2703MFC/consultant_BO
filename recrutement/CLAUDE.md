@@ -3068,7 +3068,9 @@
   du serveur (`fmt_guide_html`, rendu par `GET /formation/referentiel` → `guide`, posé par `chargerTfbuddy`
   → `poserFormation`, `expandFormation` dans `expandDocCharts`) : le guide imprimé suit les réglages du CRM ;
   le contenu de la section (référentiel de départ) ne sert que si la lecture échoue. `formateur_11`. FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (33) + `DIP_ANCIENS`
+- **Version 34** : fiches de validation du guide = Bloquante · Réussi ☐ · Pas réussi ☐, et sous chaque
+  formation notée les 5 pôles à entourer de 1 à 5 (`fmt_guide_html`, suit les réglages du CRM).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (34) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4450,32 +4452,45 @@
   (`fmt_rapport_html` → `docpdf_rendre`) : synthèse, puis par bloc points, remarque, photos (recadrées par GD),
   signatures — dans la langue du candidat (FR / NL, textes fixes `fmt_t`). E-mails des liens : textes fixes
   FR / NL. Effacement RGPD, recommencer et renommage suivent (`crm_fmt_*`).
-- **Niveaux et phases** (client, 4 nov. 2026, maquette validée) : chaque compétence porte une **phase**
-  (`pre` Pré-ouverture · `ouv` Ouverture · `con` Continu) et un **niveau visé** sur l'échelle du référentiel v25
-  (`FMT_NIVEAUX` : 1 Débutant · 2 Notions · 3 Base · 4 Confirmé · 5 Expert ; NL Beginner · Basiskennis ·
-  Basis · Gevorderd · Expert). Défauts dans `formation_blocs.php` (GÉNÉRÉ : blocs 1-9 pré-ouverture, 10
-  ouverture, 11 continu ; niveau visé = la fin de « Base → confirmé » du référentiel, Base pour « formation
-  suivie ») ; réglages du CRM dans `formation_referentiel` (`{id: {phase, niv}}`, seulement les écarts —
-  `fmt_reglages_ecrire`, `GET|PUT /formation/referentiel`). Le formateur note le **niveau atteint** ; un point
-  garde `niveau`, `cible`, `phase` et `etat` (acquis = niveau ≥ visé, `fmt_etat_point`) — un réglage changé
-  ensuite ne réécrit pas une validation. Les validations d'avant (Acquise / À revoir) gardent leur état.
+- **Phase, bloquante, 5 pôles** (client, 4 nov. 2026 : « pré-ouverture, à l'ouverture ou en continu » ;
+  « remplacer le niveau Débutant → Expert par réussi ou pas, et si c'est bloquant ou pas » ; « finition,
+  respect de la fiche technique, rapidité, propreté — les 5 pôles à noter à chaque formation, puis un petit
+  graphique type spider » ; maquettes validées, « ok fais le tout »). Chaque compétence porte une **phase**
+  (`pre` · `ouv` · `con`), **bloquante** oui / non (doit être réussie pour l'attestation) et **notée sur les 5
+  pôles** oui / non. Défauts (`formation_blocs.php`, GÉNÉRÉ) : blocs 1-9 pré-ouverture, 10 ouverture, 11
+  continu ; bloquantes = pré-ouverture et ouverture ; pôles = blocs 6, 7, 8, 9, 10 (hygiène, production,
+  vente, stage, mise en route). Réglages du CRM : `formation_referentiel` (`{id: {phase, bloq, poles}}`,
+  seulement les écarts), noms des 5 pôles FR / NL `formation_poles` (défaut Finition · Respect de la fiche
+  technique · Rapidité · Propreté · **Autonomie** — le 5e pôle est À CONFIRMER par le client ; NL Afwerking ·
+  Naleving van de technische fiche · Snelheid · Netheid · Zelfstandigheid), repère du réseau
+  `formation_repere` (4 / 5 par défaut, pointillés des graphiques, 0 = aucun) — `GET|PUT
+  /formation/referentiel` {items, nomsPoles, repere}. Le formateur dit **Réussi / Pas réussi** et, si la
+  compétence le demande, note les 5 pôles de 1 à 5 (exigés) ; un point garde `reussi`, `poles`, `bloq`,
+  `phase`, `etat` (`fmt_etat_point`, `fmt_bloq_de` — un réglage changé ensuite ne réécrit pas une
+  validation ; les validations d'avant, par niveau ou Acquise / À revoir, gardent leur état). Les pôles
+  n'entrent pas dans l'attestation : une appréciation. **Graphique « spider »** : `fmt_spider_svg`
+  (serveur, en image data: dans le PDF ; un nom long passe sur deux lignes) et `Spider` (application, en
+  direct pendant la notation, « Mon profil » du candidat) ; moyennes `fmt_moyennes`.
 - **Attestation de fin de formation initiale** (client : « à la fin du cursus, imprimer la preuve que le
   candidat est passé par toutes les étapes et maîtrise toutes les compétences » ; « avec le détail de chaque
   formation et compétence, photos, note du formateur ») : `fmt_etat_formation` — achevée quand chaque bloc qui
-  porte une compétence pré-ouverture / ouverture est validé et signé et que chacune est au niveau visé ; la
-  formation continue est comptée, pas exigée (« 3 / 10 »). `fmt_attestation_html` (FR / NL, langue du
+  porte une compétence pré-ouverture / ouverture est validé et signé et que chaque compétence BLOQUANTE est
+  réussie ; une non bloquante est comptée, pas exigée, comme la formation continue (« 3 / 10 »). `fmt_attestation_html` (FR / NL, langue du
   candidat) : n° `AF-<année>-<mmjj de la dernière validation>-<initiales>`, texte d'attestation (période,
   heures), 1 · parcours (phase, bloc, formateur, dates, x/y, signatures en vignettes), 2 · compétences par
-  phase (visé, atteint, validée le · par), 3 · formation continue, « Fait à … », cases de signature
+  phase (bloquante, résultat, moyenne des pôles, validée le · par), « Profil du Franchisé » (spider de toutes
+  les formations notées), 3 · formation continue, « Fait à … », cases de signature
   Franchiseur (`franchiseur_representant`) et Franchisé ; puis, dans le MÊME PDF, le rapport détaillé
-  (chaque formation et compétence avec description, code, phase, visé, atteint, résultat, commentaire,
+  (par bloc : spider du bloc, puis chaque formation et compétence avec description, code, phase, bloquante,
+  résultat, les 5 notes et leur moyenne — colonnes de pôles seulement si le bloc en a —, commentaire ;
   remarque du formateur, photos, signatures). `GET /formation/attestation?prospect=` (CRM) et
   `GET /formation-app/attestation?t=` (candidat) ; pas achevée = 409 avec ce qui manque.
 - **CRM** : onglets « Candidats · N » / « Compétences · 45 » ; Compétences = puces par phase, recherche,
-  export CSV, par compétence la phase (liste à la couleur de la phase) et le niveau visé (5 cases), « ↺ » =
+  export CSV, « ⚙ Les 5 pôles » (noms FR / NL, repère), par compétence la phase (liste à la couleur de la
+  phase), deux interrupteurs « Bloquante pour l'attestation » et « Notée sur les 5 pôles », « ↺ » =
   référentiel ; enregistré au clic. Ligne candidat : « Rapport PDF » + « Attestation » (grisée avec ce qui
-  manque au survol). Application : 5 niveaux par compétence (visé en pointillés, vert = maîtrisée, ambre =
-  sous le visé, commentaire alors), candidat : blocs rangés par phase, « Mon attestation de fin de formation ».
+  manque au survol). Application : Réussi / Pas réussi (commentaire si pas réussi), 5 pôles de 1 à 5 et leur
+  spider ; candidat : « Mon profil (5 pôles) », blocs rangés par phase, « Mon attestation de fin de formation ».
 - **Application** (`web/formation/index.html` → `public/formation/`, `src/formation/AppFormation.tsx`,
   `formation.css` sur la charte de `app.css`, manifest + `sw.js` sans cache) : `#f=<jeton>` formateur — ses
   candidats et ses blocs (« à valider » / ✓ date), puis la fiche du bloc : dates, heures, lieu, chaque point
