@@ -334,3 +334,37 @@ a { color: var(--accent); }
 .mo-tp3-nom { gap: 8px; }
 .mo-tp3-nom b { font-size: 19px; white-space: nowrap; }
 .mo-tp3-nom span { flex: 0 0 auto; }
+
+/* tuiles épurées (style Apple, charte de la marque) et tableau allégé */
+.mo-tb.mini { gap: 0; }
+.mo-tb.mini .mo-tb-coin, .mo-tb.mini .mo-tb-col { padding: 8px 12px 12px; border-bottom: 1px solid var(--line); }
+.mo-tb.mini .mo-tb-col.on { color: var(--accent); }
+.mo-tb.mini .mo-tb-col em { background: none; color: var(--accent); padding: 0; font-weight: 500; letter-spacing: .06em; }
+.mo-tb.mini .mo-tb-case { background: none; border-radius: 0; border-bottom: 1px solid var(--line); padding: 12px 8px; gap: 8px; }
+.mo-tb.mini .mo-tb-case.on { background: rgba(141,29,44,.035); }
+.mo-tb.mini .mo-tb-p { border: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 10px 12px; font-size: 15px; font-weight: 400; }
+.mo-tb.mini .mo-tb-p span { display: block; width: 100%; font-size: 12.5px; letter-spacing: .02em; }
+.mo-tb.mini .mo-tb-p.fait { background: transparent; border-color: transparent; color: var(--ink3); }
+.mo-tb.mini .mo-tb-p.fait .ico { color: var(--ink3); }
+.mo-tb.mini > button, .mo-tb.mini > .mo-tm4, .mo-tb.mini > .mo-tm5, .mo-tb.mini > .mo-tm6 { border-bottom: 1px solid var(--line); }
+
+.mo-tm4, .mo-tm5, .mo-tm6 { text-align: left; border: none; background: none; border-radius: 0; padding: 16px 14px 16px 2px; display: flex; flex-direction: column; gap: 6px; justify-content: flex-start; }
+.mo-tm-nom { display: flex; align-items: center; gap: 10px; font-size: 21px; font-weight: 400; letter-spacing: -.01em; color: var(--ink); }
+.mo-tm-nom i { width: 10px; height: 10px; border-radius: 50%; background: var(--coul); flex: 0 0 10px; }
+.mo-tm-nb { font-size: 14px; color: var(--ink3); }
+.mo-tm-fil { height: 2px; background: rgba(35,34,32,.08); border-radius: 1px; overflow: hidden; margin-top: 4px; max-width: 150px; }
+.mo-tm-fil i { display: block; height: 100%; background: var(--coul); }
+.mo-tm4 .mo-tm-nb { padding-left: 20px; }
+.mo-tm4 .mo-tm-fil { margin-left: 20px; }
+.mo-tm4.on .mo-tm-nom, .mo-tm5.on .mo-tm5-nom, .mo-tm6.on .mo-tm-nom { font-weight: 500; }
+
+.mo-tm5-nom { font-size: 24px; font-weight: 300; letter-spacing: -.02em; color: var(--ink); }
+.mo-tm5-trait { width: 22px; height: 3px; border-radius: 2px; background: var(--coul); }
+.mo-tm5-suiv { font-size: 14.5px; line-height: 1.3; color: var(--ink2); margin-top: 6px; white-space: pre-wrap; }
+.mo-tm5-suiv small { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); margin-bottom: 2px; }
+.mo-tm5 .mo-tm-nb { margin-top: auto; font-size: 13px; }
+
+.mo-tm6 { align-items: flex-start; }
+.mo-tm6-anneau { position: relative; width: 56px; height: 56px; color: var(--coul); margin-bottom: 4px; }
+.mo-tm6-anneau svg:first-child { position: absolute; inset: 0; width: 56px; height: 56px; }
+.mo-tm6-anneau .mo-tp-picto { position: absolute; left: 16px; top: 16px; width: 24px; height: 24px; stroke-width: 1.5; }

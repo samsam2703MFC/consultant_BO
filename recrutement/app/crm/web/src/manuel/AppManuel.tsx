@@ -678,7 +678,7 @@ function PlanTableau({ etat, poste, onPoste, onOuvrir }: PlanProps) {
   return (
     <div className="mo-plan">
       <div className="mo-plan-tete"><div><div className="mo-sur">{etat.magasin.nom}</div><div className="mo-h1">La journée du magasin</div></div></div>
-      <div className="mo-tb" style={{ gridTemplateColumns: `190px repeat(${moms.length}, minmax(150px, 1fr))` }}>
+      <div className={'mo-tb' + (/[?&]tuile=[456]/.test(window.location.search) ? ' mini' : '')} style={{ gridTemplateColumns: `190px repeat(${moms.length}, minmax(150px, 1fr))` }}>
         <div className="mo-tb-coin">Poste</div>
         {moms.map((m) => <div key={m} className={'mo-tb-col' + (m === ici ? ' on' : '')}>{etat.moments[m]}{m === ici && <em>Maintenant</em>}</div>)}
         {postes.map((k) => (
@@ -738,7 +738,7 @@ const PICTO_POSTE: Record<string, string> = {
 }
 /** La tuile d'un poste dans le tableau — trois propositions (?tuile=1|2|3). */
 function TuilePoste({ etat, k, on, onPoste, onOuvrir }: { etat: Etat; k: string; on: boolean; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
-  const v = /[?&]tuile=([123])/.exec(window.location.search)?.[1] ?? '0'
+  const v = /[?&]tuile=([1-6])/.exec(window.location.search)?.[1] ?? '0'
   const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
   const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
   const suivante = l.find((p) => !faitAujourdhui(etat, p.id, k))
@@ -779,6 +779,40 @@ function TuilePoste({ etat, k, on, onPoste, onOuvrir }: { etat: Etat; k: string;
         : <div className="mo-tp3-fini">{l.length ? 'Tout est fait' : 'Aucune procédure'}</div>}
     </div>
   )
+  const nb = l.length ? `${f} sur ${l.length}` : 'Aucune procédure'
+  if (v === '4') return (
+    <button className={'mo-tm4' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+      <span className="mo-tm-nom"><i />{etat.postes[k]}</span>
+      <span className="mo-tm-nb">{nb}</span>
+      <span className="mo-tm-fil"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></span>
+    </button>
+  )
+  if (v === '5') return (
+    <button className={'mo-tm5' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+      <span className="mo-tm5-nom">{etat.postes[k]}</span>
+      <span className="mo-tm5-trait" />
+      {suivante
+        ? <span className="mo-tm5-suiv"><small>Ensuite</small>{suivante.heure ? suivante.heure + '  ' : ''}{suivante.titre}</span>
+        : <span className="mo-tm5-suiv"><small>{l.length ? 'Tout est fait' : 'Aucune procédure'}</small></span>}
+      <span className="mo-tm-nb">{nb}</span>
+    </button>
+  )
+  if (v === '6') {
+    const r = 23, c = 2 * Math.PI * r, part = l.length ? f / l.length : 0
+    return (
+      <button className={'mo-tm6' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+        <span className="mo-tm6-anneau">
+          <svg viewBox="0 0 56 56" aria-hidden="true">
+            <circle cx="28" cy="28" r={r} fill="none" stroke="rgba(35,34,32,.08)" strokeWidth="3" />
+            {part > 0 && <circle cx="28" cy="28" r={r} fill="none" stroke={COUL_POSTE[k]} strokeWidth="3" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 28 28)" />}
+          </svg>
+          <svg className="mo-tp-picto" viewBox="0 0 24 24" aria-hidden="true"><path d={PICTO_POSTE[k] ?? PICTO_POSTE.vente} /></svg>
+        </span>
+        <span className="mo-tm-nom">{etat.postes[k]}</span>
+        <span className="mo-tm-nb">{nb}</span>
+      </button>
+    )
+  }
   return (
     <button className={'mo-tb-poste' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
       <b>{etat.postes[k]}</b>
