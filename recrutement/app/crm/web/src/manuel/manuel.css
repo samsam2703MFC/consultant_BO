@@ -297,3 +297,40 @@ a { color: var(--accent); }
   .mo-sj { flex-wrap: wrap; } .mo-sj-et { flex: 1 1 40%; }
   .mo-pl-rang { flex-direction: column; } .mo-pl-poste { width: 100%; flex: 0 0 auto; }
 }
+
+/* tuiles de poste — trois propositions */
+.mo-tp-picto { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mo-tp1 { text-align: left; border: none; border-radius: 16px; background: var(--coul); color: #fff; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.mo-tp1.on { box-shadow: 0 0 0 3px var(--page), 0 0 0 6px var(--coul); }
+.mo-tp1 b { font-size: 24px; font-weight: 500; margin-top: 6px; }
+.mo-tp1 span { font-size: 15px; opacity: .9; }
+.mo-tp1-barre { height: 6px; border-radius: 3px; background: rgba(255,255,255,.28); overflow: hidden; }
+.mo-tp1-barre i { display: block; height: 100%; background: #fff; }
+.mo-tp1 small { margin-top: auto; font-size: 14px; font-weight: 500; }
+
+.mo-tp2 { text-align: left; border: 1.5px solid var(--line); border-radius: 16px; background: #fff; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.mo-tp2.on { border-color: var(--coul); box-shadow: 0 0 0 2px var(--coul); }
+.mo-tp2-haut { display: flex; align-items: center; justify-content: space-between; }
+.mo-tp2-ic { width: 48px; height: 48px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--coul); background: color-mix(in srgb, var(--coul) 12%, #fff); }
+.mo-tp2-anneau { width: 54px; height: 54px; }
+.mo-tp2-anneau text { font-size: 13px; font-weight: 500; fill: var(--ink); font-family: inherit; }
+.mo-tp2 b { font-size: 22px; font-weight: 500; }
+.mo-tp2 span { font-size: 14.5px; line-height: 1.3; color: var(--ink2); }
+.mo-tp2 span em { display: block; font-style: normal; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--coul); margin-bottom: 2px; }
+
+.mo-tp3 { border: 1.5px solid var(--line); border-top: 8px solid var(--coul); border-radius: 16px; background: #fff; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.mo-tp3.on { box-shadow: 0 0 0 2px var(--coul); }
+.mo-tp3-nom { border: none; background: none; padding: 2px 0; display: flex; align-items: center; gap: 10px; color: var(--coul); min-height: 44px; }
+.mo-tp3-nom b { font-size: 22px; font-weight: 500; color: var(--ink); }
+.mo-tp3-nom span { margin-left: auto; font-size: 22px; color: var(--ink3); }
+.mo-tp3-pts { display: flex; flex-wrap: wrap; gap: 5px; }
+.mo-tp3-pts i { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid var(--coul); box-sizing: border-box; }
+.mo-tp3-pts i.f { background: var(--coul); }
+.mo-tp3-suiv { text-align: left; border: none; border-radius: 10px; background: color-mix(in srgb, var(--coul) 10%, #fff); padding: 9px 10px; font-size: 15px; line-height: 1.25; display: flex; flex-direction: column; gap: 2px; }
+.mo-tp3-suiv em { font-style: normal; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--coul); font-weight: 500; }
+.mo-tp3-suiv span { font-size: 13px; color: var(--ink3); }
+.mo-tp3-fini { font-size: 14px; color: var(--ink3); }
+.mo-tp3-nom .mo-tp-picto { flex: 0 0 26px; width: 26px; height: 26px; }
+.mo-tp3-nom { gap: 8px; }
+.mo-tp3-nom b { font-size: 19px; white-space: nowrap; }
+.mo-tp3-nom span { flex: 0 0 auto; }

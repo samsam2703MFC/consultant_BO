@@ -683,10 +683,7 @@ function PlanTableau({ etat, poste, onPoste, onOuvrir }: PlanProps) {
         {moms.map((m) => <div key={m} className={'mo-tb-col' + (m === ici ? ' on' : '')}>{etat.moments[m]}{m === ici && <em>Maintenant</em>}</div>)}
         {postes.map((k) => (
           <Fragment key={k}>
-            <button className={'mo-tb-poste' + (k === poste ? ' on' : '')} style={{ ['--coul' as string]: COUL_POSTE[k] }} onClick={() => onPoste(k)}>
-              <b>{etat.postes[k]}</b>
-              <span>{etat.procedures.filter((p) => p.postes.includes(k)).length} procédures ›</span>
-            </button>
+            <TuilePoste etat={etat} k={k} on={k === poste} onPoste={onPoste} onOuvrir={onOuvrir} />
             {moms.map((m) => (
               <div key={m} className={'mo-tb-case' + (m === ici ? ' on' : '')}>
                 {etat.procedures.filter((p) => p.postes.includes(k) && p.moment === m).sort(ordreJour).map((p) => {
@@ -729,5 +726,63 @@ function PlanLignes({ etat, poste, onPoste, onOuvrir }: PlanProps) {
         })}
       </div>
     </div>
+  )
+}
+
+/** Pictogrammes au trait des postes (couleur du texte, jamais d'image en couleur). */
+const PICTO_POSTE: Record<string, string> = {
+  vente: 'M5 8h14l-1.2 12H6.2zM9 8V6.5a3 3 0 0 1 6 0V8',
+  production: 'M3.5 5h17v14h-17zM3.5 9h17M7 12.5h10v3.5H7zM7 7h.01M10 7h.01',
+  traiteur: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  responsable: 'M9 3.5h6v3H9zM7 5H5.5v15.5h13V5H17M8.5 13l2.5 2.5 4.5-5',
+}
+/** La tuile d'un poste dans le tableau — trois propositions (?tuile=1|2|3). */
+function TuilePoste({ etat, k, on, onPoste, onOuvrir }: { etat: Etat; k: string; on: boolean; onPoste: (k: string) => void; onOuvrir: (p: Proc) => void }) {
+  const v = /[?&]tuile=([123])/.exec(window.location.search)?.[1] ?? '0'
+  const l = etat.procedures.filter((p) => p.postes.includes(k)).sort(ordreJour)
+  const f = l.filter((p) => faitAujourdhui(etat, p.id, k)).length
+  const suivante = l.find((p) => !faitAujourdhui(etat, p.id, k))
+  const st = { ['--coul' as string]: COUL_POSTE[k] }
+  const picto = <svg className="mo-tp-picto" viewBox="0 0 24 24" aria-hidden="true"><path d={PICTO_POSTE[k] ?? PICTO_POSTE.vente} /></svg>
+  if (v === '1') return (
+    <button className={'mo-tp1' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+      {picto}
+      <b>{etat.postes[k]}</b>
+      <span>{l.length ? `${f} / ${l.length} faites` : 'Aucune procédure'}</span>
+      <div className="mo-tp1-barre"><i style={{ width: l.length ? `${(100 * f) / l.length}%` : 0 }} /></div>
+      <small>Ma journée ›</small>
+    </button>
+  )
+  if (v === '2') {
+    const r = 21, c = 2 * Math.PI * r, part = l.length ? f / l.length : 0
+    return (
+      <button className={'mo-tp2' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+        <div className="mo-tp2-haut">
+          <span className="mo-tp2-ic">{picto}</span>
+          <svg className="mo-tp2-anneau" viewBox="0 0 54 54" aria-hidden="true">
+            <circle cx="27" cy="27" r={r} fill="none" stroke="#EFE9E1" strokeWidth="6" />
+            <circle cx="27" cy="27" r={r} fill="none" stroke={COUL_POSTE[k]} strokeWidth="6" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 27 27)" />
+            <text x="27" y="31.5" textAnchor="middle">{f}/{l.length}</text>
+          </svg>
+        </div>
+        <b>{etat.postes[k]}</b>
+        {suivante ? <span><em>Suivante</em>{suivante.heure ? suivante.heure + ' · ' : ''}{suivante.titre}</span> : <span>{l.length ? 'Tout est fait' : 'Aucune procédure'}</span>}
+      </button>
+    )
+  }
+  if (v === '3') return (
+    <div className={'mo-tp3' + (on ? ' on' : '')} style={st}>
+      <button className="mo-tp3-nom" onClick={() => onPoste(k)}>{picto}<b>{etat.postes[k]}</b><span>›</span></button>
+      <div className="mo-tp3-pts" aria-label={`${f} sur ${l.length} faites`}>{l.map((p) => <i key={p.id} className={faitAujourdhui(etat, p.id, k) ? 'f' : ''} />)}</div>
+      {suivante
+        ? <button className="mo-tp3-suiv" onClick={() => onOuvrir(suivante)}><em>À faire maintenant</em><span>{suivante.heure || MOMENT_COURT[suivante.moment] || ''}</span>{suivante.titre}</button>
+        : <div className="mo-tp3-fini">{l.length ? 'Tout est fait' : 'Aucune procédure'}</div>}
+    </div>
+  )
+  return (
+    <button className={'mo-tb-poste' + (on ? ' on' : '')} style={st} onClick={() => onPoste(k)}>
+      <b>{etat.postes[k]}</b>
+      <span>{l.length} procédures ›</span>
+    </button>
   )
 }
