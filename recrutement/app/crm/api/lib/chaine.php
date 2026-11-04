@@ -43,6 +43,7 @@ function chaine_defaut(): array
         ['code' => 'contrat-associe', 'dec' => 'avec', 'avec' => 'dip-annexe-7', 'cond' => 'associe', 'oblig' => true],
         ['code' => 'convention-pret', 'dec' => 'avec', 'avec' => 'dip-annexe-7', 'cond' => 'pret', 'oblig' => true],
         ['code' => 'pacte-actionnaires', 'dec' => 'avec', 'avec' => 'convention-pret', 'cond' => 'pret', 'oblig' => true],
+        ['code' => 'guide-pre-ouverture', 'dec' => 'etape', 'cond' => 'signe', 'oblig' => false],
         ['code' => 'avenant-contrat', 'dec' => 'demande', 'cond' => 'signe', 'oblig' => false],
     ];
     return chaine_nettoyer(array_values(array_filter($d, fn ($x) => isset($m[$x['code']]))), $m);
@@ -96,8 +97,30 @@ function chaine_racine(array $chaine, string $code): ?array
     return $cur;
 }
 
+/**
+ * Reprise UNE fois (client, 4 nov. 2026 : « ajoute le guide dans la chaîne des contrats ») :
+ * une chaîne déjà enregistrée reçoit le Guide pré-ouverture (après la signature, facultatif),
+ * juste avant l'avenant (sinon à la fin). Rien tant que le modèle n'existe pas ; une chaîne
+ * qui l'a déjà n'est pas touchée. Sans chaîne enregistrée, le défaut le porte déjà.
+ */
+function chaine_guide_2026_11(): void
+{
+    $m = chaine_modeles();
+    if (!isset($m['guide-pre-ouverture'])) return;
+    $raw = setting('contrats_chaine');
+    $l = $raw !== null ? json_decode($raw, true) : null;
+    if (is_array($l) && !in_array('guide-pre-ouverture', array_column($l, 'code'), true)) {
+        $g = ['code' => 'guide-pre-ouverture', 'dec' => 'etape', 'cond' => 'signe', 'oblig' => false];
+        $k = array_search('avenant-contrat', array_column($l, 'code'), true);
+        if ($k === false) $l[] = $g; else array_splice($l, (int) $k, 0, [$g]);
+        setting_put('contrats_chaine', json_encode(array_values($l), JSON_UNESCAPED_UNICODE));
+    }
+    setting_put('chaine_guide_2026_11', date('c'));
+}
+
 function chaine_lire(): array
 {
+    if (setting('chaine_guide_2026_11') === null) chaine_guide_2026_11();
     $raw = setting('contrats_chaine');
     $l = $raw !== null ? json_decode($raw, true) : null;
     $chaine = is_array($l) ? chaine_nettoyer($l) : chaine_defaut();
@@ -155,6 +178,26 @@ function chaine_ecrire(array $items, array $user = []): array
             if ($garde) { $maj->execute([$it['oblig'] ? 1 : 0, (int) $garde['id']]); continue; }
             $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_doc_template_stages WHERE template_id = ' . $t['id'])->fetchColumn();
             $ins->execute([$t['id'], $cible, $it['oblig'] ? 1 : 0, $trig, $pos]); $changes++;
+        }
+        // les annexes d'un maillon qui ne sont pas elles-mêmes des maillons (celles du guide,
+        // du DIP) suivent l'étape de leur modèle principal
+        $codes = array_column($chaine, 'code');
+        $annexes = $pdo->prepare("SELECT id, code FROM crm_doc_templates WHERE annexe_de = ?");
+        foreach ($chaine as $it) {
+            $racine = chaine_racine($chaine, $it['code']);
+            if (!$racine || $racine['dec'] !== 'etape' || !empty($modeles[$it['code']]['annexeDe'])) continue;
+            $cible = (string) $racine['etape'];
+            $annexes->execute([$modeles[$it['code']]['id']]);
+            foreach ($annexes->fetchAll() as $a) {
+                if (in_array((string) $a['code'], $codes, true)) continue;
+                $liens->execute([(int) $a['id']]);
+                $ok = false;
+                foreach ($liens->fetchAll() as $l) {
+                    if ((string) $l['stage_label'] === $cible && !$ok) { $ok = true; continue; }
+                    $suppr->execute([(int) $l['id']]); $changes++;
+                }
+                if (!$ok) { $ins->execute([(int) $a['id'], $cible, $it['oblig'] ? 1 : 0, 'manuel', 0]); $changes++; }
+            }
         }
         $garder = array_map(function ($it) { unset($it['etape']); return $it; }, $chaine);
         setting_put('contrats_chaine', json_encode($garder, JSON_UNESCAPED_UNICODE));

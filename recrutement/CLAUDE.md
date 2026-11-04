@@ -3015,6 +3015,13 @@
   bilan « (rattachée) »). Le DIP (IV, III.6-7) et l'accusé (cases 19-20) ne les citent plus ; renvois
   explicites dans le guide (« annexe 10 du DIP », « annexe 18 du DIP »…). `LEGAL_SERIE` : 19 et 20
   redeviennent libres. Conditions du contrat : `defsConditions` lit aussi `guide-pre-ouverture*`.
+  · **Dans la chaîne des contrats** (client, 4 nov. 2026 : « ajoute le guide dans la chaîne des
+  contrats ») : maillon `guide-pre-ouverture` — déclencheur l'étape « Signature », condition « Si le
+  contrat est signé », facultatif — juste avant l'avenant (`chaine_defaut`, `CHAINE_DEFAUT`) ; une
+  chaîne déjà enregistrée le reçoit UNE fois (`chaine_guide_2026_11`, appelée par `chaine_lire`).
+  Assistant franchisé : frise de l'étape 5 (« si signé » avant, puis à générer / ✓ date) et liste de
+  l'étape 4 (« à l'étape « … » »). « Enregistrer la chaîne » fait suivre aux ANNEXES d'un maillon qui
+  ne sont pas elles-mêmes des maillons l'étape de leur modèle principal (`chaine_ecrire`).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (30) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
