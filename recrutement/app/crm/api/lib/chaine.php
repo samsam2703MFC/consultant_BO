@@ -44,6 +44,7 @@ function chaine_defaut(): array
         ['code' => 'convention-pret', 'dec' => 'avec', 'avec' => 'dip-annexe-7', 'cond' => 'pret', 'oblig' => true],
         ['code' => 'pacte-actionnaires', 'dec' => 'avec', 'avec' => 'convention-pret', 'cond' => 'pret', 'oblig' => true],
         ['code' => 'guide-pre-ouverture', 'dec' => 'etape', 'cond' => 'signe', 'oblig' => false],
+        ['code' => 'guide-formations-competences', 'dec' => 'etape', 'cond' => 'signe', 'oblig' => false],
         ['code' => 'avenant-contrat', 'dec' => 'demande', 'cond' => 'signe', 'oblig' => false],
     ];
     return chaine_nettoyer(array_values(array_filter($d, fn ($x) => isset($m[$x['code']]))), $m);
@@ -118,9 +119,33 @@ function chaine_guide_2026_11(): void
     setting_put('chaine_guide_2026_11', date('c'));
 }
 
+/**
+ * Reprise UNE fois (client, 4 nov. 2026 : « ajouter aussi dans la chaîne le Guide des formations et
+ * compétences ») : une chaîne enregistrée le reçoit juste après le Guide pré-ouverture (sinon avant
+ * l'avenant, sinon à la fin). Rien tant que le modèle n'existe pas.
+ */
+function chaine_guide_formation_2026_11(): void
+{
+    $m = chaine_modeles();
+    if (!isset($m['guide-formations-competences'])) return;
+    $raw = setting('contrats_chaine');
+    $l = $raw !== null ? json_decode($raw, true) : null;
+    if (is_array($l) && !in_array('guide-formations-competences', array_column($l, 'code'), true)) {
+        $g = ['code' => 'guide-formations-competences', 'dec' => 'etape', 'cond' => 'signe', 'oblig' => false];
+        $codes = array_column($l, 'code');
+        $k = array_search('guide-pre-ouverture', $codes, true);
+        if ($k !== false) $k++;
+        else $k = array_search('avenant-contrat', $codes, true);
+        if ($k === false) $l[] = $g; else array_splice($l, (int) $k, 0, [$g]);
+        setting_put('contrats_chaine', json_encode(array_values($l), JSON_UNESCAPED_UNICODE));
+    }
+    setting_put('chaine_guide_formation_2026_11', date('c'));
+}
+
 function chaine_lire(): array
 {
     if (setting('chaine_guide_2026_11') === null) chaine_guide_2026_11();
+    if (setting('chaine_guide_formation_2026_11') === null) chaine_guide_formation_2026_11();
     $raw = setting('contrats_chaine');
     $l = $raw !== null ? json_decode($raw, true) : null;
     $chaine = is_array($l) ? chaine_nettoyer($l) : chaine_defaut();

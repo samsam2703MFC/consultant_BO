@@ -1731,114 +1731,9 @@ DIPHTML,
 <li>une formation pratique de {{ formation_pratique }} dans un Point de Vente L’ATELIER BY désigné par le Franchiseur.</li>
 </ul>
 <p>Chaque module et chaque compétence sont validés par le formateur, le consultant qualité et le Franchiseur.</p>
-<h2>2. Modules de formation</h2>
-<table><thead><tr><td><strong>Domaine</strong></td><td><strong>Module</strong></td><td><strong>Contenu</strong></td><td><strong>Durée indicative</strong></td></tr></thead>
-<tr><td>Boulangerie</td><td>Appliquer une dorure sur les viennoiseries</td><td>Appliquer une dorure sur les viennoiseries sans trop appuyer sur la pâte.</td><td>1 h</td></tr>
-<tr><td>Boulangerie</td><td>Cuisson des cakes</td><td>Cuisson douce et uniforme (four préchauffé à 160-170 °C) pour éviter que le cake ne se dessèche.</td><td>2 h</td></tr>
-<tr><td>Boulangerie</td><td>Cuisson des cookies</td><td>Façonner les cookies et les cuire à 170-180 °C pendant 10 à 12 minutes pour des cookies moelleux.</td><td>2 h</td></tr>
-<tr><td>Boulangerie</td><td>Cuisson des sandwiches et brioches</td><td>Préchauffage du four à 170-180 °C (chaleur tournante), temps de cuisson selon le produit.</td><td>36 h</td></tr>
-<tr><td>Boulangerie</td><td>Cuisson des viennoiseries</td><td>Préchauffage du four à 170-180 °C (chaleur tournante), temps de cuisson selon le type de viennoiserie.</td><td>36 h</td></tr>
-<tr><td>Boulangerie</td><td>Pain et petite boulangerie</td><td>Cuire et présenter le pain et la petite boulangerie selon les fiches techniques de la franchise.</td><td>2 h</td></tr>
-<tr><td>Gestion</td><td>Organisation fonctionnelle</td><td>Mise en place, lecture des listes de production.</td><td>6 h</td></tr>
-<tr><td>Pâtisserie</td><td>Appareil à flan</td><td>Préparer un mélange équilibré d’œufs, de sucre, de lait et de crème pour un flan onctueux, à la bonne texture après cuisson.</td><td>4 h</td></tr>
-<tr><td>Pâtisserie</td><td>Choux, éclairs, chouquettes</td><td>Réaliser la pâte à choux, les éclairs et les chouquettes selon les fiches techniques.</td><td>5 h</td></tr>
-<tr><td>Pâtisserie</td><td>Cuisson des tartes aux fruits</td><td>Cuisson homogène (four préchauffé à 180 °C) pendant 30 à 40 minutes selon les fruits et la garniture.</td><td>6 h</td></tr>
-<tr><td>Pâtisserie</td><td>Cuisson des tartes crues</td><td>Tartes préparées avec une base de pâte et garnies avant d’être mises au four.</td><td>2 h</td></tr>
-<tr><td>Pâtisserie</td><td>Dresser à la poche</td><td>Dresser avec précision les préparations à la poche pour un résultat esthétique.</td><td>2 h</td></tr>
-<tr><td>Pâtisserie</td><td>Ganache</td><td>Réaliser une ganache pour les desserts en suivant la recette.</td><td>2 h</td></tr>
-<tr><td>Pâtisserie</td><td>Gâteaux d’anniversaire</td><td>Réaliser et décorer les gâteaux d’anniversaire selon les fiches techniques.</td><td>2 h</td></tr>
-<tr><td>Pâtisserie</td><td>Napper une tarte</td><td>Napper les tartes avec soin pour ne pas abîmer les fruits.</td><td>1 h</td></tr>
-<tr><td>Pâtisserie</td><td>Croûtes aux fruits</td><td>Préparer les croûtes aux fruits en respectant la recette.</td><td>4 h</td></tr>
-<tr><td>Pâtisserie</td><td>Tartes aux fruits frais</td><td>Fraises, tutti frutti, bananes, framboises.</td><td>4 h</td></tr>
-<tr><td>Pâtisserie</td><td>Tartissière</td><td>Finitions.</td><td>4 h</td></tr>
-<tr><td>Recette &amp; composition</td><td>Composition traiteur</td><td>Suivre les étapes de réalisation des compositions traiteur selon la recette.</td><td>40 h</td></tr>
-<tr><td>Recette &amp; composition</td><td>Crème mousseline</td><td>Techniques pour obtenir la texture souhaitée pour chaque type de crème.</td><td>1 h</td></tr>
-<tr><td>Recette &amp; composition</td><td>Crème pâtissière</td><td>Maîtriser la cuisson et l’épaississement pour obtenir une crème lisse, sans grumeaux.</td><td>1 h</td></tr>
-<tr><td>Traiteur</td><td>Lasagnes et cannellonis</td><td>Préparer la béchamel, superposer pâte et garniture, cuire au four à 180 °C pendant 30 à 40 minutes.</td><td>4 h</td></tr>
-<tr><td>Traiteur</td><td>Cuisson des quiches</td><td>Cuire entre 25 et 35 minutes à 180 °C, jusqu’à une pâte dorée et une garniture cuite.</td><td>1 h</td></tr>
-<tr><td>Traiteur</td><td>Poké</td><td>Préparer les pokés selon la recette.</td><td>4 h</td></tr>
-<tr><td>Traiteur</td><td>Salades froides</td><td>Préparer les salades froides en respectant la recette de la franchise.</td><td>12 h</td></tr>
-<tr><td></td><td><strong>Total</strong></td><td></td><td><strong>184 h</strong></td></tr></table>
-<h2>3. Compétences à acquérir</h2>
-<section data-tfbuddy="competences">
-<p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous, réparties en cinq blocs.</p>
-<h3>Transversal</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C001</td><td>Hospitalité &amp; attitude maison</td><td>Accueil chaleureux, sincère, cohérent avec L’Atelier</td></tr>
-<tr><td>C002</td><td>Présentation personnelle</td><td>Uniforme propre, hygiène impeccable</td></tr>
-<tr><td>C003</td><td>Gestion du stress</td><td>Rester efficace et calme en période de rush</td></tr>
-<tr><td>C004</td><td>Hygiène personnelle</td><td>Respect des règles HACCP de base</td></tr>
-<tr><td>C005</td><td>Respect des SOP</td><td>Appliquer les procédures standardisées</td></tr>
-</table>
-<h3>Vente</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C006</td><td>Accueil client</td><td>Accueillir, orienter, conseiller le client</td></tr>
-<tr><td>C007</td><td>Réassort vitrine</td><td>Remplissage, FIFO, esthétique de la vitrine</td></tr>
-<tr><td>C008</td><td>Gestion caisse</td><td>Encaissement, clôture, gestion des moyens de paiement</td></tr>
-<tr><td>C009</td><td>Encodage commande</td><td>Encoder les commandes clients au comptoir ou par téléphone</td></tr>
-<tr><td>C010</td><td>Découpe tarte</td><td>Découper les tartes proprement et de façon régulière</td></tr>
-<tr><td>C011</td><td>Préparation commande</td><td>Préparer et mettre en sac les commandes complètes</td></tr>
-<tr><td>C012</td><td>Répondre au téléphone</td><td>Répondre avec professionnalisme, prise de commande claire</td></tr>
-<tr><td>C013</td><td>Upselling</td><td>Proposer des ventes additionnelles pertinentes</td></tr>
-<tr><td>C014</td><td>Encodage des poubelles</td><td>Encoder les déchets et poubelles selon la procédure</td></tr>
-<tr><td>C015</td><td>Emballage des tartes</td><td>Emballer les tartes selon le standard L’Atelier</td></tr>
-</table>
-<h3>Traiteur</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C016</td><td>Mise en place</td><td>Préparer un poste complet et prêt pour le service</td></tr>
-<tr><td>C017</td><td>Préparation des plaquettes Flip Flap</td><td>Assembler les plaquettes Flip Flap selon la fiche technique</td></tr>
-<tr><td>C018</td><td>Montage des pokés</td><td>Monter les pokés selon la recette et la présentation attendue</td></tr>
-<tr><td>C019</td><td>Découpage du saumon</td><td>Découper le saumon en respectant l’hygiène et les portions</td></tr>
-<tr><td>C020</td><td>Lecture d’une fiche recette</td><td>Lire et exécuter une fiche recette sans interprétation</td></tr>
-<tr><td>C021</td><td>Composition des salades</td><td>Composer les salades conformément aux fiches techniques</td></tr>
-<tr><td>C022</td><td>Cuisson des aliments au four</td><td>Cuire correctement les aliments au four</td></tr>
-<tr><td>C023</td><td>Cuisson des aliments à la poêle</td><td>Maîtriser les cuissons à la poêle</td></tr>
-<tr><td>C024</td><td>Sauces pour plats chauds</td><td>Réaliser des sauces chaudes stabilisées et goûteuses</td></tr>
-<tr><td>C025</td><td>Mayonnaise</td><td>Réaliser une mayonnaise stable</td></tr>
-<tr><td>C026</td><td>Préparation d’une commande d’après bon de commande</td><td>Préparer une commande selon le bon de commande</td></tr>
-<tr><td>C027</td><td>Vérification des DLC</td><td>Contrôler les dates limites de consommation</td></tr>
-<tr><td>C028</td><td>Étiquetage produit</td><td>Étiqueter les produits correctement</td></tr>
-<tr><td>C029</td><td>Étiquetage DLC</td><td>Étiqueter les DLC de façon rigoureuse</td></tr>
-<tr><td>C030</td><td>Découpe des légumes</td><td>Découper les légumes de façon régulière et efficace</td></tr>
-<tr><td>C031</td><td>Composition des plats préparés</td><td>Assembler les plats préparés selon la fiche technique</td></tr>
-</table>
-<h3>Boulangerie</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C032</td><td>Mise sur plaque</td><td>Positionner correctement les produits sur plaque</td></tr>
-<tr><td>C033</td><td>Rangement chambre froide négative</td><td>Ranger correctement la chambre froide négative</td></tr>
-<tr><td>C034</td><td>Rangement chambre froide</td><td>Ranger correctement la chambre froide positive</td></tr>
-<tr><td>C035</td><td>Nappage</td><td>Réaliser un nappage propre et homogène</td></tr>
-<tr><td>C036</td><td>Préparation crème fraîche</td><td>Préparer correctement la crème fraîche</td></tr>
-<tr><td>C037</td><td>Préparation crème pâtissière</td><td>Réaliser une crème pâtissière conforme</td></tr>
-<tr><td>C038</td><td>Préparation crème chibouste</td><td>Réaliser une crème chibouste</td></tr>
-<tr><td>C039</td><td>Abricotage</td><td>Abricoter les produits selon le standard</td></tr>
-<tr><td>C040</td><td>Dorer les couques</td><td>Appliquer la dorure régulièrement</td></tr>
-<tr><td>C041</td><td>Programmes du four</td><td>Utiliser les programmes four adaptés</td></tr>
-<tr><td>C042</td><td>Vérification des cuissons</td><td>Vérifier la bonne cuisson des produits</td></tr>
-<tr><td>C043</td><td>Gestion des pousses</td><td>Gérer les temps et conditions de pousse</td></tr>
-<tr><td>C044</td><td>Vérification des produits poussés</td><td>Contrôler les produits après pousse</td></tr>
-<tr><td>C045</td><td>Scanner le stock</td><td>Scanner les stocks selon la procédure</td></tr>
-<tr><td>C046</td><td>Chocolat miroir</td><td>Préparer un glaçage miroir conforme</td></tr>
-<tr><td>C047</td><td>Appareil à sucre</td><td>Réaliser un appareil à sucre</td></tr>
-<tr><td>C048</td><td>Appareil à flan</td><td>Réaliser un appareil à flan</td></tr>
-<tr><td>C049</td><td>Décorations diverses</td><td>Réaliser les décorations de finition</td></tr>
-<tr><td>C050</td><td>Lecture de la liste de production</td><td>Lire et prioriser une liste de production</td></tr>
-</table>
-<h3>Management</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
-<tr><td>C051</td><td>Gestion des stocks</td><td>Superviser la gestion des stocks</td></tr>
-<tr><td>C052</td><td>Commandes fournisseurs</td><td>Passer les commandes aux fournisseurs</td></tr>
-<tr><td>C053</td><td>Horaires</td><td>Élaborer les horaires de l’équipe</td></tr>
-<tr><td>C054</td><td>Recrutement</td><td>Participer au processus de recrutement ou le diriger</td></tr>
-<tr><td>C055</td><td>Tableaux de KPI</td><td>Remplir et interpréter les tableaux de KPI</td></tr>
-<tr><td>C056</td><td>Formation</td><td>Assurer la formation des collaborateurs</td></tr>
-<tr><td>C057</td><td>Contrôle qualité</td><td>Superviser le contrôle qualité des produits et du service</td></tr>
-<tr><td>C058</td><td>Contrôle sécurité alimentaire</td><td>Contrôler l’application des règles de sécurité alimentaire</td></tr>
-<tr><td>C059</td><td>Audit interne</td><td>Réaliser des audits internes</td></tr>
-<tr><td>C060</td><td>Team building</td><td>Organiser des actions de cohésion d’équipe</td></tr>
-</table>
-</section>
-<section data-tfbuddy="formations"></section>
+<h2>2. Programme détaillé : le Guide des formations et compétences</h2>
+<p>Le programme détaillé de la formation figure dans le « Guide des formations et compétences » de L’ATELIER BY : les vingt-cinq modules de formation et leur durée, les compétences à acquérir, réparties en cinq blocs (transversal, vente, traiteur, boulangerie, management), et les évaluations de validation.</p>
+<p>Ce guide est tenu à jour par le Franchiseur à partir de son référentiel de formation. Il est remis au Franchisé avant le début de la formation initiale. Le Candidat peut le consulter sur simple demande avant la signature du Contrat.</p>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
@@ -2370,6 +2265,141 @@ DIPHTML,
 <li>Le lien du programme avec le Contrat : il n’y figure pas à ce jour ; dire s’il fait l’objet d’un engagement du Franchiseur, d’un avenant ou d’une simple proposition.</li>
 <li>La conformité du programme au droit de la consommation (information sur les offres conjointes et les conditions) et au RGPD (identification des clients, durée de conservation), à faire valider juridiquement.</li>
 </ul>
+</div>
+<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
+DIPHTML,
+    ],
+    [
+        'code' => 'guide-formations-competences',
+        'n' => 0,
+        'type' => 'guide',
+        'seul' => true,
+        'etape_formation' => true,
+        'facultatif' => true,
+        'nom' => 'Guide des formations et compétences',
+        'desc' => 'Remis au franchisé avant sa formation initiale : organisation, modules, compétences à acquérir et évaluations (TF Buddy). Hors DIP et hors contrat ; l’annexe 9 du DIP y renvoie.',
+        'vars' => [['key' => 'nom', 'label' => 'Prénom et nom du candidat', 'source' => 'candidate.name', 'required' => true, 'defaultValue' => ''], ['key' => 'zone', 'label' => 'Lieu d\'exploitation souhaité', 'source' => 'candidate.zone', 'required' => true, 'defaultValue' => ''], ['key' => 'date', 'label' => 'Date du document', 'source' => 'system.today', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_theorique', 'label' => 'Formation théorique — durée et lieu (ex. minimum 5 (cinq) jours au siège social du Franchiseur)', 'source' => 'manual', 'required' => true, 'defaultValue' => ''], ['key' => 'formation_pratique', 'label' => 'Formation pratique — durée (ex. minimum 10 (dix) jours)', 'source' => 'manual', 'required' => true, 'defaultValue' => '']],
+        'body' => <<<'DIPHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>GUIDE DES FORMATIONS ET COMPÉTENCES</h1>
+<p><strong>Franchisé :</strong> {{ nom }}<br><strong>Point de Vente :</strong> {{ zone }}<br><strong>Date :</strong> {{ date }}</p>
+<p>Ce guide détaille le programme de la formation initiale prévue à l’article 4.1.1 du Contrat de franchise et décrite à l’annexe 9 du Document d’information précontractuelle (DIP) : les modules de formation, les compétences à acquérir et les évaluations qui les valident. Il est remis au Franchisé avant le début de sa formation.</p>
+<p>Ce guide est un document d’accompagnement, tenu à jour par le Franchiseur à partir de son référentiel de formation. Il ne modifie aucun engagement du Contrat : en cas de différence, le Contrat prévaut.</p>
+<h2>1. Organisation de la formation initiale</h2>
+<ul>
+<li>une formation théorique de {{ formation_theorique }} ;</li>
+<li>une formation pratique de {{ formation_pratique }} dans un Point de Vente L’ATELIER BY désigné par le Franchiseur.</li>
+</ul>
+<p>Chaque module et chaque compétence sont validés par le formateur, le consultant qualité et le Franchiseur.</p>
+<h2>2. Modules de formation</h2>
+<table><thead><tr><td><strong>Domaine</strong></td><td><strong>Module</strong></td><td><strong>Contenu</strong></td><td><strong>Durée indicative</strong></td></tr></thead>
+<tr><td>Boulangerie</td><td>Appliquer une dorure sur les viennoiseries</td><td>Appliquer une dorure sur les viennoiseries sans trop appuyer sur la pâte.</td><td>1 h</td></tr>
+<tr><td>Boulangerie</td><td>Cuisson des cakes</td><td>Cuisson douce et uniforme (four préchauffé à 160-170 °C) pour éviter que le cake ne se dessèche.</td><td>2 h</td></tr>
+<tr><td>Boulangerie</td><td>Cuisson des cookies</td><td>Façonner les cookies et les cuire à 170-180 °C pendant 10 à 12 minutes pour des cookies moelleux.</td><td>2 h</td></tr>
+<tr><td>Boulangerie</td><td>Cuisson des sandwiches et brioches</td><td>Préchauffage du four à 170-180 °C (chaleur tournante), temps de cuisson selon le produit.</td><td>36 h</td></tr>
+<tr><td>Boulangerie</td><td>Cuisson des viennoiseries</td><td>Préchauffage du four à 170-180 °C (chaleur tournante), temps de cuisson selon le type de viennoiserie.</td><td>36 h</td></tr>
+<tr><td>Boulangerie</td><td>Pain et petite boulangerie</td><td>Cuire et présenter le pain et la petite boulangerie selon les fiches techniques de la franchise.</td><td>2 h</td></tr>
+<tr><td>Gestion</td><td>Organisation fonctionnelle</td><td>Mise en place, lecture des listes de production.</td><td>6 h</td></tr>
+<tr><td>Pâtisserie</td><td>Appareil à flan</td><td>Préparer un mélange équilibré d’œufs, de sucre, de lait et de crème pour un flan onctueux, à la bonne texture après cuisson.</td><td>4 h</td></tr>
+<tr><td>Pâtisserie</td><td>Choux, éclairs, chouquettes</td><td>Réaliser la pâte à choux, les éclairs et les chouquettes selon les fiches techniques.</td><td>5 h</td></tr>
+<tr><td>Pâtisserie</td><td>Cuisson des tartes aux fruits</td><td>Cuisson homogène (four préchauffé à 180 °C) pendant 30 à 40 minutes selon les fruits et la garniture.</td><td>6 h</td></tr>
+<tr><td>Pâtisserie</td><td>Cuisson des tartes crues</td><td>Tartes préparées avec une base de pâte et garnies avant d’être mises au four.</td><td>2 h</td></tr>
+<tr><td>Pâtisserie</td><td>Dresser à la poche</td><td>Dresser avec précision les préparations à la poche pour un résultat esthétique.</td><td>2 h</td></tr>
+<tr><td>Pâtisserie</td><td>Ganache</td><td>Réaliser une ganache pour les desserts en suivant la recette.</td><td>2 h</td></tr>
+<tr><td>Pâtisserie</td><td>Gâteaux d’anniversaire</td><td>Réaliser et décorer les gâteaux d’anniversaire selon les fiches techniques.</td><td>2 h</td></tr>
+<tr><td>Pâtisserie</td><td>Napper une tarte</td><td>Napper les tartes avec soin pour ne pas abîmer les fruits.</td><td>1 h</td></tr>
+<tr><td>Pâtisserie</td><td>Croûtes aux fruits</td><td>Préparer les croûtes aux fruits en respectant la recette.</td><td>4 h</td></tr>
+<tr><td>Pâtisserie</td><td>Tartes aux fruits frais</td><td>Fraises, tutti frutti, bananes, framboises.</td><td>4 h</td></tr>
+<tr><td>Pâtisserie</td><td>Tartissière</td><td>Finitions.</td><td>4 h</td></tr>
+<tr><td>Recette &amp; composition</td><td>Composition traiteur</td><td>Suivre les étapes de réalisation des compositions traiteur selon la recette.</td><td>40 h</td></tr>
+<tr><td>Recette &amp; composition</td><td>Crème mousseline</td><td>Techniques pour obtenir la texture souhaitée pour chaque type de crème.</td><td>1 h</td></tr>
+<tr><td>Recette &amp; composition</td><td>Crème pâtissière</td><td>Maîtriser la cuisson et l’épaississement pour obtenir une crème lisse, sans grumeaux.</td><td>1 h</td></tr>
+<tr><td>Traiteur</td><td>Lasagnes et cannellonis</td><td>Préparer la béchamel, superposer pâte et garniture, cuire au four à 180 °C pendant 30 à 40 minutes.</td><td>4 h</td></tr>
+<tr><td>Traiteur</td><td>Cuisson des quiches</td><td>Cuire entre 25 et 35 minutes à 180 °C, jusqu’à une pâte dorée et une garniture cuite.</td><td>1 h</td></tr>
+<tr><td>Traiteur</td><td>Poké</td><td>Préparer les pokés selon la recette.</td><td>4 h</td></tr>
+<tr><td>Traiteur</td><td>Salades froides</td><td>Préparer les salades froides en respectant la recette de la franchise.</td><td>12 h</td></tr>
+<tr><td></td><td><strong>Total</strong></td><td></td><td><strong>184 h</strong></td></tr></table>
+<h2>3. Compétences à acquérir</h2>
+<section data-tfbuddy="competences">
+<p>Le Franchisé doit maîtriser l’ensemble des compétences ci-dessous, réparties en cinq blocs.</p>
+<h3>Transversal</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
+<tr><td>C001</td><td>Hospitalité &amp; attitude maison</td><td>Accueil chaleureux, sincère, cohérent avec L’Atelier</td></tr>
+<tr><td>C002</td><td>Présentation personnelle</td><td>Uniforme propre, hygiène impeccable</td></tr>
+<tr><td>C003</td><td>Gestion du stress</td><td>Rester efficace et calme en période de rush</td></tr>
+<tr><td>C004</td><td>Hygiène personnelle</td><td>Respect des règles HACCP de base</td></tr>
+<tr><td>C005</td><td>Respect des SOP</td><td>Appliquer les procédures standardisées</td></tr>
+</table>
+<h3>Vente</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
+<tr><td>C006</td><td>Accueil client</td><td>Accueillir, orienter, conseiller le client</td></tr>
+<tr><td>C007</td><td>Réassort vitrine</td><td>Remplissage, FIFO, esthétique de la vitrine</td></tr>
+<tr><td>C008</td><td>Gestion caisse</td><td>Encaissement, clôture, gestion des moyens de paiement</td></tr>
+<tr><td>C009</td><td>Encodage commande</td><td>Encoder les commandes clients au comptoir ou par téléphone</td></tr>
+<tr><td>C010</td><td>Découpe tarte</td><td>Découper les tartes proprement et de façon régulière</td></tr>
+<tr><td>C011</td><td>Préparation commande</td><td>Préparer et mettre en sac les commandes complètes</td></tr>
+<tr><td>C012</td><td>Répondre au téléphone</td><td>Répondre avec professionnalisme, prise de commande claire</td></tr>
+<tr><td>C013</td><td>Upselling</td><td>Proposer des ventes additionnelles pertinentes</td></tr>
+<tr><td>C014</td><td>Encodage des poubelles</td><td>Encoder les déchets et poubelles selon la procédure</td></tr>
+<tr><td>C015</td><td>Emballage des tartes</td><td>Emballer les tartes selon le standard L’Atelier</td></tr>
+</table>
+<h3>Traiteur</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
+<tr><td>C016</td><td>Mise en place</td><td>Préparer un poste complet et prêt pour le service</td></tr>
+<tr><td>C017</td><td>Préparation des plaquettes Flip Flap</td><td>Assembler les plaquettes Flip Flap selon la fiche technique</td></tr>
+<tr><td>C018</td><td>Montage des pokés</td><td>Monter les pokés selon la recette et la présentation attendue</td></tr>
+<tr><td>C019</td><td>Découpage du saumon</td><td>Découper le saumon en respectant l’hygiène et les portions</td></tr>
+<tr><td>C020</td><td>Lecture d’une fiche recette</td><td>Lire et exécuter une fiche recette sans interprétation</td></tr>
+<tr><td>C021</td><td>Composition des salades</td><td>Composer les salades conformément aux fiches techniques</td></tr>
+<tr><td>C022</td><td>Cuisson des aliments au four</td><td>Cuire correctement les aliments au four</td></tr>
+<tr><td>C023</td><td>Cuisson des aliments à la poêle</td><td>Maîtriser les cuissons à la poêle</td></tr>
+<tr><td>C024</td><td>Sauces pour plats chauds</td><td>Réaliser des sauces chaudes stabilisées et goûteuses</td></tr>
+<tr><td>C025</td><td>Mayonnaise</td><td>Réaliser une mayonnaise stable</td></tr>
+<tr><td>C026</td><td>Préparation d’une commande d’après bon de commande</td><td>Préparer une commande selon le bon de commande</td></tr>
+<tr><td>C027</td><td>Vérification des DLC</td><td>Contrôler les dates limites de consommation</td></tr>
+<tr><td>C028</td><td>Étiquetage produit</td><td>Étiqueter les produits correctement</td></tr>
+<tr><td>C029</td><td>Étiquetage DLC</td><td>Étiqueter les DLC de façon rigoureuse</td></tr>
+<tr><td>C030</td><td>Découpe des légumes</td><td>Découper les légumes de façon régulière et efficace</td></tr>
+<tr><td>C031</td><td>Composition des plats préparés</td><td>Assembler les plats préparés selon la fiche technique</td></tr>
+</table>
+<h3>Boulangerie</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
+<tr><td>C032</td><td>Mise sur plaque</td><td>Positionner correctement les produits sur plaque</td></tr>
+<tr><td>C033</td><td>Rangement chambre froide négative</td><td>Ranger correctement la chambre froide négative</td></tr>
+<tr><td>C034</td><td>Rangement chambre froide</td><td>Ranger correctement la chambre froide positive</td></tr>
+<tr><td>C035</td><td>Nappage</td><td>Réaliser un nappage propre et homogène</td></tr>
+<tr><td>C036</td><td>Préparation crème fraîche</td><td>Préparer correctement la crème fraîche</td></tr>
+<tr><td>C037</td><td>Préparation crème pâtissière</td><td>Réaliser une crème pâtissière conforme</td></tr>
+<tr><td>C038</td><td>Préparation crème chibouste</td><td>Réaliser une crème chibouste</td></tr>
+<tr><td>C039</td><td>Abricotage</td><td>Abricoter les produits selon le standard</td></tr>
+<tr><td>C040</td><td>Dorer les couques</td><td>Appliquer la dorure régulièrement</td></tr>
+<tr><td>C041</td><td>Programmes du four</td><td>Utiliser les programmes four adaptés</td></tr>
+<tr><td>C042</td><td>Vérification des cuissons</td><td>Vérifier la bonne cuisson des produits</td></tr>
+<tr><td>C043</td><td>Gestion des pousses</td><td>Gérer les temps et conditions de pousse</td></tr>
+<tr><td>C044</td><td>Vérification des produits poussés</td><td>Contrôler les produits après pousse</td></tr>
+<tr><td>C045</td><td>Scanner le stock</td><td>Scanner les stocks selon la procédure</td></tr>
+<tr><td>C046</td><td>Chocolat miroir</td><td>Préparer un glaçage miroir conforme</td></tr>
+<tr><td>C047</td><td>Appareil à sucre</td><td>Réaliser un appareil à sucre</td></tr>
+<tr><td>C048</td><td>Appareil à flan</td><td>Réaliser un appareil à flan</td></tr>
+<tr><td>C049</td><td>Décorations diverses</td><td>Réaliser les décorations de finition</td></tr>
+<tr><td>C050</td><td>Lecture de la liste de production</td><td>Lire et prioriser une liste de production</td></tr>
+</table>
+<h3>Management</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Compétence</strong></td><td><strong>Description</strong></td></tr></thead>
+<tr><td>C051</td><td>Gestion des stocks</td><td>Superviser la gestion des stocks</td></tr>
+<tr><td>C052</td><td>Commandes fournisseurs</td><td>Passer les commandes aux fournisseurs</td></tr>
+<tr><td>C053</td><td>Horaires</td><td>Élaborer les horaires de l’équipe</td></tr>
+<tr><td>C054</td><td>Recrutement</td><td>Participer au processus de recrutement ou le diriger</td></tr>
+<tr><td>C055</td><td>Tableaux de KPI</td><td>Remplir et interpréter les tableaux de KPI</td></tr>
+<tr><td>C056</td><td>Formation</td><td>Assurer la formation des collaborateurs</td></tr>
+<tr><td>C057</td><td>Contrôle qualité</td><td>Superviser le contrôle qualité des produits et du service</td></tr>
+<tr><td>C058</td><td>Contrôle sécurité alimentaire</td><td>Contrôler l’application des règles de sécurité alimentaire</td></tr>
+<tr><td>C059</td><td>Audit interne</td><td>Réaliser des audits internes</td></tr>
+<tr><td>C060</td><td>Team building</td><td>Organiser des actions de cohésion d’équipe</td></tr>
+</table>
+</section>
+<section data-tfbuddy="formations"></section>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,

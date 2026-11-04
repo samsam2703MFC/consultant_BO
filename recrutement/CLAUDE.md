@@ -3022,7 +3022,22 @@
   Assistant franchisé : frise de l'étape 5 (« si signé » avant, puis à générer / ✓ date) et liste de
   l'étape 4 (« à l'étape « … » »). « Enregistrer la chaîne » fait suivre aux ANNEXES d'un maillon qui
   ne sont pas elles-mêmes des maillons l'étape de leur modèle principal (`chaine_ecrire`).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (30) + `DIP_ANCIENS`
+- **Version 31 : « Guide des formations et compétences », l'annexe 9 du DIP y renvoie** (client, 4 nov.
+  2026 : « ajouter aussi dans la chaîne le Guide des formations et compétences » puis « créer un nouveau
+  guide et l'annexe renvoie au guide de formation & compétence ») — modèle AUTONOME
+  `guide-formations-competences` (type « Guide », `'seul'`, `'etape_formation'` : relié à la première
+  étape dont le nom contient le MOT « formation » — `dip_etape_formation`, « Information » ne compte
+  pas —, à défaut « Signature » ; facultatif) : en-tête (franchisé, point de vente, date), document
+  d'accompagnement (le Contrat prévaut), 1. organisation (`formation_theorique` / `formation_pratique`,
+  les mêmes variables), 2. les 25 modules, 3. compétences et 4. évaluations lues dans TF Buddy
+  (`data-tfbuddy`, déplacés de l'annexe 9). **L'annexe 9** garde son titre et l'organisation, puis
+  « 2. Programme détaillé : le Guide des formations et compétences » (remis avant la formation
+  initiale, consultable sur demande avant la signature) — plus de TF Buddy dans le DIP. FR + NL
+  (« Gids voor opleidingen en competenties », NL à relire). Chaîne des contrats : maillon après le
+  Guide pré-ouverture (condition « si signé », facultatif ; reprise `chaine_guide_formation_2026_11`).
+  Un guide déjà en base n'est plus relié de nouveau à « Signature » par `crm_dip_maj` (la chaîne a pu
+  le déplacer). Assistant franchisé : les deux guides dans la frise de l'étape 5.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (31) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -3439,7 +3454,7 @@
   (`PUT /template-files/{id}` `{lang}`). L'e-mail d'étape ne joint qu'une version par
   modèle (la dernière générée, FR ou NL).
 
-## TF Buddy — référentiel de formation (annexe 9 du DIP)
+## TF Buddy — référentiel de formation (Guide des formations et compétences ; annexe 9 du DIP jusqu’à la v30)
 
 - Client, oct. 2026 : « connecte TF Buddy, toutes les données de connexion
   sont dans le BO consultant ». TF Buddy (Franchise Buddy,

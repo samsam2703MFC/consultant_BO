@@ -463,9 +463,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     etape(4, signeLe, estSigne ? (signeLe ? `signé le ${jm(signeLe)}` : 'signé') : fin && !delaiPasse ? `au plus tôt le ${jm(fin)}` : 'à faire signer')
     docStd(4, dDsC, 'Contrat signé (DocuSign)', !!dDsC || estSigne, I_ENVOI, 'à déposer')
     docStd(4, signeLe, 'Contrat signé', estSigne, I_PLUME, 'à signer')
-    // le Guide pré-ouverture (hors DIP et contrat), s'il est dans la chaîne : remis après la signature
-    const guide = ch.find((m) => m.code === 'guide-pre-ouverture')
-    if (guide) {
+    // les guides (hors DIP et contrat), s'ils sont dans la chaîne : remis après la signature
+    for (const guide of ch.filter((m) => m.code.startsWith('guide-'))) {
       const t = templates.find((x) => x.code === guide.code)
       const d = dateDocCode(guide.code)
       if (!d && !condRemplie(guide.cond, dossier)) doc(4, null, nomMaillon(guide.code, t), 's', siCond[guide.cond] || 'si besoin')

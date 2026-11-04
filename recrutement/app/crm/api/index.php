@@ -2800,9 +2800,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // (`guide-pre-ouverture`, type Guide, relié à « Signature » sans être obligatoire) avec SES annexes 1
 // (rétro-planning) et 2 (accompagnement commercial et fidélisation) ; le DIP ne les cite plus (liste,
 // III.6-7, accusé).
-const DIP_LIB_VERSION = 30;
+const DIP_LIB_VERSION = 31;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2860,7 +2860,7 @@ const DIP_ANCIENS = [
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72', 'a529c76f36942ee5ce3debdc390add7351729ed3'],
     'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f', '81fa54bd085313d16c76f8f370bfb9bb2129a1f7', 'f5d7ad1f3b0a4c79f194eb104a4eb9375d6f6bbd', '78f555af3ee6b67d1ce1ab58d16f83d6f40097d8'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1'],
-    'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c'],
+    'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c', '780118735cc3c7ede5566cef998687074d1cce3c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
     'dip-annexe-11' => ['39058d8541e8c740b31b49badf8eebdc0cd23419'],
     'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75', '9432025a9d1849f49ee13feb258166fddc6efae2'],
@@ -2894,10 +2894,19 @@ function dip_etape_signature(): ?string
     return null;
 }
 
-/** Le contrat (annexe 7) se génère aussi seul à l'étape « Signature ». */
-function dip_lier_signature(int $tplId, bool $requis = true): void
+/** L'étape de la formation initiale (« Formation », « Formation aux 3 métiers ») ; à défaut la signature. */
+function dip_etape_formation(): ?string
 {
-    $etape = dip_etape_signature();
+    foreach (db()->query('SELECT name FROM crm_stages ORDER BY position') as $s) {
+        if (preg_match('/\bformation/iu', (string) $s['name'])) return (string) $s['name'];
+    }
+    return dip_etape_signature();
+}
+
+/** Le contrat (annexe 7) se génère aussi seul à l'étape « Signature » (un guide : à la formation). */
+function dip_lier_signature(int $tplId, bool $requis = true, ?string $etape = null): void
+{
+    $etape ??= dip_etape_signature();
     if ($etape === null || $tplId <= 0) return;
     $st = db()->prepare('SELECT COUNT(*) FROM crm_doc_template_stages WHERE template_id = ? AND stage_label = ?');
     $st->execute([$tplId, $etape]);
@@ -2949,6 +2958,7 @@ function dip_modele_seul_creer(array $m): string
     ]);
     dip_nl_defauts($id, (string) $m['code']);
     if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
+    if (!empty($m['etape_formation'])) dip_lier_signature($id, empty($m['facultatif']), dip_etape_formation());
     return 'créé';
 }
 
@@ -2989,7 +2999,7 @@ function crm_dip_maj(): void
             $t = $st->fetch();
             if (!$t) { $bilan[$m['code']] = dip_annexe_creer($m); continue; }
             $id = (int) $t['id'];
-            if (!empty($m['etape2'])) dip_lier_signature($id, empty($m['facultatif']));
+            if (!empty($m['etape2']) && ($m['type'] ?? '') !== 'guide') dip_lier_signature($id, empty($m['facultatif']));
             // La version néerlandaise, indépendamment de l'état du français.
             $bilan[$m['code'] . ' (nl)'] = dip_nl_poser($id, (string) $m['code'], $t);
             // Nom et type : seulement s'ils sont encore ceux d'une version précédente.

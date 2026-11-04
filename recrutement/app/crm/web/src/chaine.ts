@@ -51,10 +51,10 @@ export function etapeDuModele(t: DocTemplate | undefined, templates: DocTemplate
 }
 
 /** Nom court d'un maillon (colonnes du tableau, badges). */
-const COURTS: Record<string, string> = { dip: 'DIP', 'dip-annexe-7': 'Contrat', 'contrat-associe': 'Associé', 'convention-pret': 'Prêt', 'pacte-actionnaires': 'Pacte', 'avenant-contrat': 'Avenant', 'guide-pre-ouverture': 'Guide' }
+const COURTS: Record<string, string> = { dip: 'DIP', 'dip-annexe-7': 'Contrat', 'contrat-associe': 'Associé', 'convention-pret': 'Prêt', 'pacte-actionnaires': 'Pacte', 'avenant-contrat': 'Avenant', 'guide-pre-ouverture': 'Guide', 'guide-formations-competences': 'Formations' }
 export const nomCourt = (code: string, t?: DocTemplate) => COURTS[code] ?? (t?.name ?? code).replace(/^DIP · /, '').split(/[—–-]/)[0].trim().slice(0, 14)
 /** Nom lisible d'un maillon. */
-const NOMS: Record<string, string> = { dip: 'DIP', 'dip-annexe-7': 'Contrat de franchise', 'contrat-associe': 'Contrat d’associé', 'convention-pret': 'Convention de prêt avec garantie', 'pacte-actionnaires': 'Pacte d’actionnaires', 'avenant-contrat': 'Avenant au contrat', 'guide-pre-ouverture': 'Guide pré-ouverture' }
+const NOMS: Record<string, string> = { dip: 'DIP', 'dip-annexe-7': 'Contrat de franchise', 'contrat-associe': 'Contrat d’associé', 'convention-pret': 'Convention de prêt avec garantie', 'pacte-actionnaires': 'Pacte d’actionnaires', 'avenant-contrat': 'Avenant au contrat', 'guide-pre-ouverture': 'Guide pré-ouverture', 'guide-formations-competences': 'Guide des formations et compétences' }
 export const nomMaillon = (code: string, t?: DocTemplate) => NOMS[code] ?? t?.name ?? code
 
 /** Les maillons générés dans le même geste qu'un maillon racine (lui compris), dans l'ordre de la chaîne. */
@@ -68,6 +68,7 @@ export const CHAINE_DEFAUT: MaillonChaine[] = [
   { code: 'convention-pret', dec: 'avec', avec: 'dip-annexe-7', cond: 'pret', oblig: true },
   { code: 'pacte-actionnaires', dec: 'avec', avec: 'convention-pret', cond: 'pret', oblig: true },
   { code: 'guide-pre-ouverture', dec: 'etape', cond: 'signe', oblig: false },
+  { code: 'guide-formations-competences', dec: 'etape', cond: 'signe', oblig: false },
   { code: 'avenant-contrat', dec: 'demande', cond: 'signe', oblig: false },
 ]
 /** « si prêt », « si associé »… : l'état d'un document dont la condition n'est pas remplie (frise). */

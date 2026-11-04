@@ -1714,114 +1714,9 @@ NLHTML,
 <li>een praktische opleiding van {{ formation_pratique }} in een Verkooppunt L’ATELIER BY dat door de Franchisegever wordt aangewezen.</li>
 </ul>
 <p>Elke module en elke competentie worden gevalideerd door de opleider, de kwaliteitsconsultant en de Franchisegever.</p>
-<h2>2. Opleidingsmodules</h2>
-<table><thead><tr><td><strong>Domein</strong></td><td><strong>Module</strong></td><td><strong>Inhoud</strong></td><td><strong>Indicatieve duur</strong></td></tr></thead>
-<tr><td>Bakkerij</td><td>Viennoiserie doreren</td><td>De viennoiserie doreren zonder te hard op het deeg te drukken.</td><td>1 u</td></tr>
-<tr><td>Bakkerij</td><td>Bakken van cakes</td><td>Zacht en gelijkmatig bakken (oven voorverwarmd op 160-170 °C) zodat de cake niet uitdroogt.</td><td>2 u</td></tr>
-<tr><td>Bakkerij</td><td>Bakken van cookies</td><td>De cookies vormen en 10 tot 12 minuten bakken op 170-180 °C voor zachte cookies.</td><td>2 u</td></tr>
-<tr><td>Bakkerij</td><td>Bakken van sandwiches en brioches</td><td>Oven voorverwarmen op 170-180 °C (hetelucht), baktijd volgens het product.</td><td>36 u</td></tr>
-<tr><td>Bakkerij</td><td>Bakken van viennoiserie</td><td>Oven voorverwarmen op 170-180 °C (hetelucht), baktijd volgens het type viennoiserie.</td><td>36 u</td></tr>
-<tr><td>Bakkerij</td><td>Brood en kleine bakkerijproducten</td><td>Brood en kleine bakkerijproducten bakken en presenteren volgens de technische fiches van de franchise.</td><td>2 u</td></tr>
-<tr><td>Beheer</td><td>Functionele organisatie</td><td>Mise en place, lezen van de productielijsten.</td><td>6 u</td></tr>
-<tr><td>Patisserie</td><td>Flanbeslag</td><td>Een evenwichtig mengsel van eieren, suiker, melk en room bereiden voor een smeuïge flan met de juiste textuur na het bakken.</td><td>4 u</td></tr>
-<tr><td>Patisserie</td><td>Soezen, eclairs, chouquettes</td><td>Soezendeeg, eclairs en chouquettes maken volgens de technische fiches.</td><td>5 u</td></tr>
-<tr><td>Patisserie</td><td>Bakken van fruittaarten</td><td>Gelijkmatig bakken (oven voorverwarmd op 180 °C) gedurende 30 tot 40 minuten, afhankelijk van het fruit en de vulling.</td><td>6 u</td></tr>
-<tr><td>Patisserie</td><td>Bakken van rauwe taarten</td><td>Taarten bereid met een deegbodem en gevuld voordat ze in de oven gaan.</td><td>2 u</td></tr>
-<tr><td>Patisserie</td><td>Spuiten met de spuitzak</td><td>De bereidingen nauwkeurig opspuiten met de spuitzak voor een esthetisch resultaat.</td><td>2 u</td></tr>
-<tr><td>Patisserie</td><td>Ganache</td><td>Een ganache voor de desserts maken volgens het recept.</td><td>2 u</td></tr>
-<tr><td>Patisserie</td><td>Verjaardagstaarten</td><td>Verjaardagstaarten maken en decoreren volgens de technische fiches.</td><td>2 u</td></tr>
-<tr><td>Patisserie</td><td>Een taart glaceren (nappage)</td><td>De taarten zorgvuldig glaceren zonder het fruit te beschadigen.</td><td>1 u</td></tr>
-<tr><td>Patisserie</td><td>Fruitcroûtes</td><td>De fruitcroûtes bereiden met naleving van het recept.</td><td>4 u</td></tr>
-<tr><td>Patisserie</td><td>Taarten met vers fruit</td><td>Aardbeien, tutti frutti, bananen, frambozen.</td><td>4 u</td></tr>
-<tr><td>Patisserie</td><td>Tartissière</td><td>Afwerking.</td><td>4 u</td></tr>
-<tr><td>Recept &amp; samenstelling</td><td>Traiteursamenstelling</td><td>De bereidingsstappen van de traiteursamenstellingen volgen volgens het recept.</td><td>40 u</td></tr>
-<tr><td>Recept &amp; samenstelling</td><td>Crème mousseline</td><td>Technieken om voor elk type crème de gewenste textuur te verkrijgen.</td><td>1 u</td></tr>
-<tr><td>Recept &amp; samenstelling</td><td>Banketbakkersroom (crème pâtissière)</td><td>Het koken en het indikken beheersen om een gladde room zonder klonters te verkrijgen.</td><td>1 u</td></tr>
-<tr><td>Traiteur</td><td>Lasagne en cannelloni</td><td>De bechamelsaus bereiden, deeg en vulling laag per laag opbouwen, 30 tot 40 minuten bakken in de oven op 180 °C.</td><td>4 u</td></tr>
-<tr><td>Traiteur</td><td>Bakken van quiches</td><td>25 tot 35 minuten bakken op 180 °C, tot het deeg goudbruin en de vulling gaar is.</td><td>1 u</td></tr>
-<tr><td>Traiteur</td><td>Poké</td><td>De pokés bereiden volgens het recept.</td><td>4 u</td></tr>
-<tr><td>Traiteur</td><td>Koude salades</td><td>De koude salades bereiden met naleving van het recept van de franchise.</td><td>12 u</td></tr>
-<tr><td></td><td><strong>Totaal</strong></td><td></td><td><strong>184 u</strong></td></tr></table>
-<h2>3. Te verwerven competenties</h2>
-<section data-tfbuddy="competences">
-<p>De Franchisenemer moet alle onderstaande competenties beheersen, verdeeld over vijf blokken.</p>
-<h3>Transversaal</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C001</td><td>Gastvrijheid &amp; attitude van het huis</td><td>Warm en oprecht onthaal, in lijn met L’Atelier</td></tr>
-<tr><td>C002</td><td>Persoonlijke presentatie</td><td>Schoon uniform, onberispelijke hygiëne</td></tr>
-<tr><td>C003</td><td>Stressbeheersing</td><td>Efficiënt en kalm blijven tijdens piekmomenten</td></tr>
-<tr><td>C004</td><td>Persoonlijke hygiëne</td><td>Naleving van de HACCP-basisregels</td></tr>
-<tr><td>C005</td><td>Naleving van de SOP’s</td><td>De gestandaardiseerde procedures toepassen</td></tr>
-</table>
-<h3>Verkoop</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C006</td><td>Klantenonthaal</td><td>De klant onthalen, oriënteren en adviseren</td></tr>
-<tr><td>C007</td><td>Bijvullen van de vitrine</td><td>Bijvullen, FIFO, esthetiek van de vitrine</td></tr>
-<tr><td>C008</td><td>Kassabeheer</td><td>Afrekenen, afsluiten, beheer van de betaalmiddelen</td></tr>
-<tr><td>C009</td><td>Ingeven van bestellingen</td><td>De klantenbestellingen ingeven aan de toonbank of per telefoon</td></tr>
-<tr><td>C010</td><td>Taart snijden</td><td>De taarten netjes en regelmatig snijden</td></tr>
-<tr><td>C011</td><td>Klaarmaken van bestellingen</td><td>De volledige bestellingen klaarmaken en in zakken verpakken</td></tr>
-<tr><td>C012</td><td>De telefoon beantwoorden</td><td>Professioneel antwoorden, duidelijke opname van de bestelling</td></tr>
-<tr><td>C013</td><td>Upselling</td><td>Relevante bijkomende verkoop voorstellen</td></tr>
-<tr><td>C014</td><td>Registratie van het afval</td><td>Het afval en de vuilnisbakken registreren volgens de procedure</td></tr>
-<tr><td>C015</td><td>Verpakken van taarten</td><td>De taarten verpakken volgens de standaard van L’Atelier</td></tr>
-</table>
-<h3>Traiteur</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C016</td><td>Mise en place</td><td>Een volledige werkpost klaarzetten, klaar voor de dienst</td></tr>
-<tr><td>C017</td><td>Bereiding van de Flip Flap-plaquettes</td><td>De Flip Flap-plaquettes samenstellen volgens de technische fiche</td></tr>
-<tr><td>C018</td><td>Samenstellen van pokés</td><td>De pokés samenstellen volgens het recept en de verwachte presentatie</td></tr>
-<tr><td>C019</td><td>Versnijden van zalm</td><td>De zalm versnijden met inachtneming van de hygiëne en de porties</td></tr>
-<tr><td>C020</td><td>Lezen van een receptfiche</td><td>Een receptfiche lezen en uitvoeren zonder eigen interpretatie</td></tr>
-<tr><td>C021</td><td>Samenstellen van salades</td><td>De salades samenstellen conform de technische fiches</td></tr>
-<tr><td>C022</td><td>Garen van voedingsmiddelen in de oven</td><td>Voedingsmiddelen correct garen in de oven</td></tr>
-<tr><td>C023</td><td>Bakken van voedingsmiddelen in de pan</td><td>Het bakken in de pan beheersen</td></tr>
-<tr><td>C024</td><td>Sauzen voor warme gerechten</td><td>Stabiele en smaakvolle warme sauzen maken</td></tr>
-<tr><td>C025</td><td>Mayonaise</td><td>Een stabiele mayonaise maken</td></tr>
-<tr><td>C026</td><td>Klaarmaken van een bestelling volgens bestelbon</td><td>Een bestelling klaarmaken volgens de bestelbon</td></tr>
-<tr><td>C027</td><td>Controle van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata controleren</td></tr>
-<tr><td>C028</td><td>Productetikettering</td><td>De producten correct etiketteren</td></tr>
-<tr><td>C029</td><td>Etikettering van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata nauwgezet etiketteren</td></tr>
-<tr><td>C030</td><td>Versnijden van groenten</td><td>De groenten regelmatig en efficiënt versnijden</td></tr>
-<tr><td>C031</td><td>Samenstellen van bereide gerechten</td><td>De bereide gerechten samenstellen volgens de technische fiche</td></tr>
-</table>
-<h3>Bakkerij</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C032</td><td>Op plaat leggen</td><td>De producten correct op de bakplaat plaatsen</td></tr>
-<tr><td>C033</td><td>Ordenen van de diepvriescel</td><td>De diepvriescel (negatieve koeling) correct ordenen</td></tr>
-<tr><td>C034</td><td>Ordenen van de koelcel</td><td>De koelcel (positieve koeling) correct ordenen</td></tr>
-<tr><td>C035</td><td>Nappage (glaceren)</td><td>Een propere en gelijkmatige nappage aanbrengen</td></tr>
-<tr><td>C036</td><td>Bereiding van verse room (crème fraîche)</td><td>De verse room correct bereiden</td></tr>
-<tr><td>C037</td><td>Bereiding van banketbakkersroom</td><td>Een conforme banketbakkersroom maken</td></tr>
-<tr><td>C038</td><td>Bereiding van crème chibouste</td><td>Een crème chibouste maken</td></tr>
-<tr><td>C039</td><td>Abricoteren</td><td>De producten abricoteren volgens de standaard</td></tr>
-<tr><td>C040</td><td>Koffiekoeken doreren</td><td>De dorure regelmatig aanbrengen</td></tr>
-<tr><td>C041</td><td>Ovenprogramma’s</td><td>De geschikte ovenprogramma’s gebruiken</td></tr>
-<tr><td>C042</td><td>Controle van het bakken</td><td>Controleren of de producten goed gebakken zijn</td></tr>
-<tr><td>C043</td><td>Beheer van het rijzen</td><td>De rijstijden en rijsomstandigheden beheren</td></tr>
-<tr><td>C044</td><td>Controle van de gerezen producten</td><td>De producten na het rijzen controleren</td></tr>
-<tr><td>C045</td><td>De voorraad scannen</td><td>De voorraden scannen volgens de procedure</td></tr>
-<tr><td>C046</td><td>Chocoladespiegelglazuur</td><td>Een conform spiegelglazuur bereiden</td></tr>
-<tr><td>C047</td><td>Suikerbeslag</td><td>Een suikerbeslag maken</td></tr>
-<tr><td>C048</td><td>Flanbeslag</td><td>Een flanbeslag maken</td></tr>
-<tr><td>C049</td><td>Diverse decoraties</td><td>De afwerkingsdecoraties maken</td></tr>
-<tr><td>C050</td><td>Lezen van de productielijst</td><td>Een productielijst lezen en prioriteren</td></tr>
-</table>
-<h3>Management</h3>
-<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
-<tr><td>C051</td><td>Voorraadbeheer</td><td>Het voorraadbeheer superviseren</td></tr>
-<tr><td>C052</td><td>Leveranciersbestellingen</td><td>De bestellingen bij de leveranciers plaatsen</td></tr>
-<tr><td>C053</td><td>Uurroosters</td><td>De uurroosters van het team opstellen</td></tr>
-<tr><td>C054</td><td>Rekrutering</td><td>Deelnemen aan het rekruteringsproces of het leiden</td></tr>
-<tr><td>C055</td><td>KPI-tabellen</td><td>De KPI-tabellen invullen en interpreteren</td></tr>
-<tr><td>C056</td><td>Opleiding</td><td>De opleiding van de medewerkers verzorgen</td></tr>
-<tr><td>C057</td><td>Kwaliteitscontrole</td><td>De kwaliteitscontrole van de producten en van de dienstverlening superviseren</td></tr>
-<tr><td>C058</td><td>Controle voedselveiligheid</td><td>De toepassing van de voedselveiligheidsregels controleren</td></tr>
-<tr><td>C059</td><td>Interne audit</td><td>Interne audits uitvoeren</td></tr>
-<tr><td>C060</td><td>Teambuilding</td><td>Teambuildingacties organiseren</td></tr>
-</table>
-</section>
-<section data-tfbuddy="formations"></section>
+<h2>2. Gedetailleerd programma: de Gids voor opleidingen en competenties</h2>
+<p>Het gedetailleerde opleidingsprogramma staat in de “Gids voor opleidingen en competenties” van L’ATELIER BY: de vijfentwintig opleidingsmodules en hun duur, de te verwerven competenties, verdeeld over vijf blokken (transversaal, verkoop, traiteur, bakkerij, management), en de validatie-evaluaties.</p>
+<p>Deze gids wordt door de Franchisegever bijgehouden op basis van zijn opleidingsreferentiekader. Hij wordt vóór het begin van de initiële opleiding aan de Franchisenemer overhandigd. De Kandidaat kan hem op eenvoudig verzoek inkijken vóór de ondertekening van de Overeenkomst.</p>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
@@ -2318,6 +2213,134 @@ NLHTML,
 <li>Het verband van het programma met de Overeenkomst: het staat er tot op heden niet in; zeggen of het een verbintenis van de Franchisegever, een aanhangsel of een louter voorstel is.</li>
 <li>De conformiteit van het programma met het consumentenrecht (informatie over gezamenlijke aanbiedingen en de voorwaarden) en met de AVG (identificatie van de klanten, bewaartermijn), juridisch te laten valideren.</li>
 </ul>
+</div>
+<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
+NLHTML,
+    ],
+    'guide-formations-competences' => [
+        'nom' => 'Gids voor opleidingen en competenties',
+        'defauts' => [],
+        'body' => <<<'NLHTML'
+<style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<div class="dip">
+<h1>GIDS VOOR OPLEIDINGEN EN COMPETENTIES</h1>
+<p><strong>Franchisenemer:</strong> {{ nom }}<br><strong>Verkooppunt:</strong> {{ zone }}<br><strong>Datum:</strong> {{ date }}</p>
+<p>Deze gids beschrijft in detail het programma van de initiële opleiding bepaald in artikel 4.1.1 van de Franchiseovereenkomst en beschreven in bijlage 9 van het Precontractueel informatiedocument (DIP): de opleidingsmodules, de te verwerven competenties en de evaluaties die ze valideren. Hij wordt vóór het begin van de opleiding aan de Franchisenemer overhandigd.</p>
+<p>Deze gids is een begeleidingsdocument dat door de Franchisegever wordt bijgehouden op basis van zijn opleidingsreferentiekader. Hij wijzigt geen enkele verbintenis van de Overeenkomst: bij een verschil heeft de Overeenkomst voorrang.</p>
+<h2>1. Organisatie van de initiële opleiding</h2>
+<ul>
+<li>een theoretische opleiding van {{ formation_theorique }};</li>
+<li>een praktische opleiding van {{ formation_pratique }} in een Verkooppunt L’ATELIER BY dat door de Franchisegever wordt aangewezen.</li>
+</ul>
+<p>Elke module en elke competentie worden gevalideerd door de opleider, de kwaliteitsconsultant en de Franchisegever.</p>
+<h2>2. Opleidingsmodules</h2>
+<table><thead><tr><td><strong>Domein</strong></td><td><strong>Module</strong></td><td><strong>Inhoud</strong></td><td><strong>Indicatieve duur</strong></td></tr></thead>
+<tr><td>Bakkerij</td><td>Viennoiserie doreren</td><td>De viennoiserie doreren zonder te hard op het deeg te drukken.</td><td>1 u</td></tr>
+<tr><td>Bakkerij</td><td>Bakken van cakes</td><td>Zacht en gelijkmatig bakken (oven voorverwarmd op 160-170 °C) zodat de cake niet uitdroogt.</td><td>2 u</td></tr>
+<tr><td>Bakkerij</td><td>Bakken van cookies</td><td>De cookies vormen en 10 tot 12 minuten bakken op 170-180 °C voor zachte cookies.</td><td>2 u</td></tr>
+<tr><td>Bakkerij</td><td>Bakken van sandwiches en brioches</td><td>Oven voorverwarmen op 170-180 °C (hetelucht), baktijd volgens het product.</td><td>36 u</td></tr>
+<tr><td>Bakkerij</td><td>Bakken van viennoiserie</td><td>Oven voorverwarmen op 170-180 °C (hetelucht), baktijd volgens het type viennoiserie.</td><td>36 u</td></tr>
+<tr><td>Bakkerij</td><td>Brood en kleine bakkerijproducten</td><td>Brood en kleine bakkerijproducten bakken en presenteren volgens de technische fiches van de franchise.</td><td>2 u</td></tr>
+<tr><td>Beheer</td><td>Functionele organisatie</td><td>Mise en place, lezen van de productielijsten.</td><td>6 u</td></tr>
+<tr><td>Patisserie</td><td>Flanbeslag</td><td>Een evenwichtig mengsel van eieren, suiker, melk en room bereiden voor een smeuïge flan met de juiste textuur na het bakken.</td><td>4 u</td></tr>
+<tr><td>Patisserie</td><td>Soezen, eclairs, chouquettes</td><td>Soezendeeg, eclairs en chouquettes maken volgens de technische fiches.</td><td>5 u</td></tr>
+<tr><td>Patisserie</td><td>Bakken van fruittaarten</td><td>Gelijkmatig bakken (oven voorverwarmd op 180 °C) gedurende 30 tot 40 minuten, afhankelijk van het fruit en de vulling.</td><td>6 u</td></tr>
+<tr><td>Patisserie</td><td>Bakken van rauwe taarten</td><td>Taarten bereid met een deegbodem en gevuld voordat ze in de oven gaan.</td><td>2 u</td></tr>
+<tr><td>Patisserie</td><td>Spuiten met de spuitzak</td><td>De bereidingen nauwkeurig opspuiten met de spuitzak voor een esthetisch resultaat.</td><td>2 u</td></tr>
+<tr><td>Patisserie</td><td>Ganache</td><td>Een ganache voor de desserts maken volgens het recept.</td><td>2 u</td></tr>
+<tr><td>Patisserie</td><td>Verjaardagstaarten</td><td>Verjaardagstaarten maken en decoreren volgens de technische fiches.</td><td>2 u</td></tr>
+<tr><td>Patisserie</td><td>Een taart glaceren (nappage)</td><td>De taarten zorgvuldig glaceren zonder het fruit te beschadigen.</td><td>1 u</td></tr>
+<tr><td>Patisserie</td><td>Fruitcroûtes</td><td>De fruitcroûtes bereiden met naleving van het recept.</td><td>4 u</td></tr>
+<tr><td>Patisserie</td><td>Taarten met vers fruit</td><td>Aardbeien, tutti frutti, bananen, frambozen.</td><td>4 u</td></tr>
+<tr><td>Patisserie</td><td>Tartissière</td><td>Afwerking.</td><td>4 u</td></tr>
+<tr><td>Recept &amp; samenstelling</td><td>Traiteursamenstelling</td><td>De bereidingsstappen van de traiteursamenstellingen volgen volgens het recept.</td><td>40 u</td></tr>
+<tr><td>Recept &amp; samenstelling</td><td>Crème mousseline</td><td>Technieken om voor elk type crème de gewenste textuur te verkrijgen.</td><td>1 u</td></tr>
+<tr><td>Recept &amp; samenstelling</td><td>Banketbakkersroom (crème pâtissière)</td><td>Het koken en het indikken beheersen om een gladde room zonder klonters te verkrijgen.</td><td>1 u</td></tr>
+<tr><td>Traiteur</td><td>Lasagne en cannelloni</td><td>De bechamelsaus bereiden, deeg en vulling laag per laag opbouwen, 30 tot 40 minuten bakken in de oven op 180 °C.</td><td>4 u</td></tr>
+<tr><td>Traiteur</td><td>Bakken van quiches</td><td>25 tot 35 minuten bakken op 180 °C, tot het deeg goudbruin en de vulling gaar is.</td><td>1 u</td></tr>
+<tr><td>Traiteur</td><td>Poké</td><td>De pokés bereiden volgens het recept.</td><td>4 u</td></tr>
+<tr><td>Traiteur</td><td>Koude salades</td><td>De koude salades bereiden met naleving van het recept van de franchise.</td><td>12 u</td></tr>
+<tr><td></td><td><strong>Totaal</strong></td><td></td><td><strong>184 u</strong></td></tr></table>
+<h2>3. Te verwerven competenties</h2>
+<section data-tfbuddy="competences">
+<p>De Franchisenemer moet alle onderstaande competenties beheersen, verdeeld over vijf blokken.</p>
+<h3>Transversaal</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
+<tr><td>C001</td><td>Gastvrijheid &amp; attitude van het huis</td><td>Warm en oprecht onthaal, in lijn met L’Atelier</td></tr>
+<tr><td>C002</td><td>Persoonlijke presentatie</td><td>Schoon uniform, onberispelijke hygiëne</td></tr>
+<tr><td>C003</td><td>Stressbeheersing</td><td>Efficiënt en kalm blijven tijdens piekmomenten</td></tr>
+<tr><td>C004</td><td>Persoonlijke hygiëne</td><td>Naleving van de HACCP-basisregels</td></tr>
+<tr><td>C005</td><td>Naleving van de SOP’s</td><td>De gestandaardiseerde procedures toepassen</td></tr>
+</table>
+<h3>Verkoop</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
+<tr><td>C006</td><td>Klantenonthaal</td><td>De klant onthalen, oriënteren en adviseren</td></tr>
+<tr><td>C007</td><td>Bijvullen van de vitrine</td><td>Bijvullen, FIFO, esthetiek van de vitrine</td></tr>
+<tr><td>C008</td><td>Kassabeheer</td><td>Afrekenen, afsluiten, beheer van de betaalmiddelen</td></tr>
+<tr><td>C009</td><td>Ingeven van bestellingen</td><td>De klantenbestellingen ingeven aan de toonbank of per telefoon</td></tr>
+<tr><td>C010</td><td>Taart snijden</td><td>De taarten netjes en regelmatig snijden</td></tr>
+<tr><td>C011</td><td>Klaarmaken van bestellingen</td><td>De volledige bestellingen klaarmaken en in zakken verpakken</td></tr>
+<tr><td>C012</td><td>De telefoon beantwoorden</td><td>Professioneel antwoorden, duidelijke opname van de bestelling</td></tr>
+<tr><td>C013</td><td>Upselling</td><td>Relevante bijkomende verkoop voorstellen</td></tr>
+<tr><td>C014</td><td>Registratie van het afval</td><td>Het afval en de vuilnisbakken registreren volgens de procedure</td></tr>
+<tr><td>C015</td><td>Verpakken van taarten</td><td>De taarten verpakken volgens de standaard van L’Atelier</td></tr>
+</table>
+<h3>Traiteur</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
+<tr><td>C016</td><td>Mise en place</td><td>Een volledige werkpost klaarzetten, klaar voor de dienst</td></tr>
+<tr><td>C017</td><td>Bereiding van de Flip Flap-plaquettes</td><td>De Flip Flap-plaquettes samenstellen volgens de technische fiche</td></tr>
+<tr><td>C018</td><td>Samenstellen van pokés</td><td>De pokés samenstellen volgens het recept en de verwachte presentatie</td></tr>
+<tr><td>C019</td><td>Versnijden van zalm</td><td>De zalm versnijden met inachtneming van de hygiëne en de porties</td></tr>
+<tr><td>C020</td><td>Lezen van een receptfiche</td><td>Een receptfiche lezen en uitvoeren zonder eigen interpretatie</td></tr>
+<tr><td>C021</td><td>Samenstellen van salades</td><td>De salades samenstellen conform de technische fiches</td></tr>
+<tr><td>C022</td><td>Garen van voedingsmiddelen in de oven</td><td>Voedingsmiddelen correct garen in de oven</td></tr>
+<tr><td>C023</td><td>Bakken van voedingsmiddelen in de pan</td><td>Het bakken in de pan beheersen</td></tr>
+<tr><td>C024</td><td>Sauzen voor warme gerechten</td><td>Stabiele en smaakvolle warme sauzen maken</td></tr>
+<tr><td>C025</td><td>Mayonaise</td><td>Een stabiele mayonaise maken</td></tr>
+<tr><td>C026</td><td>Klaarmaken van een bestelling volgens bestelbon</td><td>Een bestelling klaarmaken volgens de bestelbon</td></tr>
+<tr><td>C027</td><td>Controle van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata controleren</td></tr>
+<tr><td>C028</td><td>Productetikettering</td><td>De producten correct etiketteren</td></tr>
+<tr><td>C029</td><td>Etikettering van de houdbaarheidsdata (DLC)</td><td>De uiterste consumptiedata nauwgezet etiketteren</td></tr>
+<tr><td>C030</td><td>Versnijden van groenten</td><td>De groenten regelmatig en efficiënt versnijden</td></tr>
+<tr><td>C031</td><td>Samenstellen van bereide gerechten</td><td>De bereide gerechten samenstellen volgens de technische fiche</td></tr>
+</table>
+<h3>Bakkerij</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
+<tr><td>C032</td><td>Op plaat leggen</td><td>De producten correct op de bakplaat plaatsen</td></tr>
+<tr><td>C033</td><td>Ordenen van de diepvriescel</td><td>De diepvriescel (negatieve koeling) correct ordenen</td></tr>
+<tr><td>C034</td><td>Ordenen van de koelcel</td><td>De koelcel (positieve koeling) correct ordenen</td></tr>
+<tr><td>C035</td><td>Nappage (glaceren)</td><td>Een propere en gelijkmatige nappage aanbrengen</td></tr>
+<tr><td>C036</td><td>Bereiding van verse room (crème fraîche)</td><td>De verse room correct bereiden</td></tr>
+<tr><td>C037</td><td>Bereiding van banketbakkersroom</td><td>Een conforme banketbakkersroom maken</td></tr>
+<tr><td>C038</td><td>Bereiding van crème chibouste</td><td>Een crème chibouste maken</td></tr>
+<tr><td>C039</td><td>Abricoteren</td><td>De producten abricoteren volgens de standaard</td></tr>
+<tr><td>C040</td><td>Koffiekoeken doreren</td><td>De dorure regelmatig aanbrengen</td></tr>
+<tr><td>C041</td><td>Ovenprogramma’s</td><td>De geschikte ovenprogramma’s gebruiken</td></tr>
+<tr><td>C042</td><td>Controle van het bakken</td><td>Controleren of de producten goed gebakken zijn</td></tr>
+<tr><td>C043</td><td>Beheer van het rijzen</td><td>De rijstijden en rijsomstandigheden beheren</td></tr>
+<tr><td>C044</td><td>Controle van de gerezen producten</td><td>De producten na het rijzen controleren</td></tr>
+<tr><td>C045</td><td>De voorraad scannen</td><td>De voorraden scannen volgens de procedure</td></tr>
+<tr><td>C046</td><td>Chocoladespiegelglazuur</td><td>Een conform spiegelglazuur bereiden</td></tr>
+<tr><td>C047</td><td>Suikerbeslag</td><td>Een suikerbeslag maken</td></tr>
+<tr><td>C048</td><td>Flanbeslag</td><td>Een flanbeslag maken</td></tr>
+<tr><td>C049</td><td>Diverse decoraties</td><td>De afwerkingsdecoraties maken</td></tr>
+<tr><td>C050</td><td>Lezen van de productielijst</td><td>Een productielijst lezen en prioriteren</td></tr>
+</table>
+<h3>Management</h3>
+<table><thead><tr><td><strong>Code</strong></td><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td></tr></thead>
+<tr><td>C051</td><td>Voorraadbeheer</td><td>Het voorraadbeheer superviseren</td></tr>
+<tr><td>C052</td><td>Leveranciersbestellingen</td><td>De bestellingen bij de leveranciers plaatsen</td></tr>
+<tr><td>C053</td><td>Uurroosters</td><td>De uurroosters van het team opstellen</td></tr>
+<tr><td>C054</td><td>Rekrutering</td><td>Deelnemen aan het rekruteringsproces of het leiden</td></tr>
+<tr><td>C055</td><td>KPI-tabellen</td><td>De KPI-tabellen invullen en interpreteren</td></tr>
+<tr><td>C056</td><td>Opleiding</td><td>De opleiding van de medewerkers verzorgen</td></tr>
+<tr><td>C057</td><td>Kwaliteitscontrole</td><td>De kwaliteitscontrole van de producten en van de dienstverlening superviseren</td></tr>
+<tr><td>C058</td><td>Controle voedselveiligheid</td><td>De toepassing van de voedselveiligheidsregels controleren</td></tr>
+<tr><td>C059</td><td>Interne audit</td><td>Interne audits uitvoeren</td></tr>
+<tr><td>C060</td><td>Teambuilding</td><td>Teambuildingacties organiseren</td></tr>
+</table>
+</section>
+<section data-tfbuddy="formations"></section>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
