@@ -837,6 +837,12 @@
   l'étape. **Scouting → plan d'expansion → « ✦ Assistant expansion »** (`scouting.js`, action `expansion`,
   évènement `crm-expansion` écouté par App) : chaque point du plan devient un lieu (code postal = contour
   le plus proche ; un lieu actif de même commune + CP n'est pas recréé).
+  **Zones candidates retenues** (client, 5 nov. 2026 : « je dois avoir les zones candidates retenues et partir de
+  celles-là pour l'assistant ») : en tête du rail, les zones retenues dans l'Étude de faisabilité
+  (`ceo_scouting_candidate`, rendues par `GET /expansions` → `zones`, `exp_zones_retenues`, triées par score) — score en
+  colonne fixe, nom, commune · CA k€ · état du lieu ; « Démarrer » crée le lieu depuis la zone (code postal = contour le
+  plus proche de son centre, score, CA, `crm_expansions.cand_id` — `expansion_schema_v` 2) ; un lieu de même commune et
+  CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». Aucune zone : « Étude de faisabilité › ».
   1. **Le lieu** : emplacement « Aucun » · « Rattacher… » (liste) · « ＋ Créer l'emplacement »
   (`NouvelEmplacement` prérempli, type Prospection) — JAMAIS créé d'office ; rayon 5-25 km (agences ET pub) ;
   communes et codes postaux du rayon (centres des contours `contoursCp.ts`, communes bpost) ; langue du lieu

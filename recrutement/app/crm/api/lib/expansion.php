@@ -44,7 +44,7 @@ function exp_schema(): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    if (setting('expansion_schema_v') === '1') return;
+    if (setting('expansion_schema_v') === '2') return;
     db()->exec("CREATE TABLE IF NOT EXISTS crm_expansions (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         nom VARCHAR(160) NOT NULL,
@@ -74,7 +74,30 @@ function exp_schema(): void
         depense DECIMAL(10,2) NOT NULL DEFAULT 0, impressions INT NOT NULL DEFAULT 0, clics INT NOT NULL DEFAULT 0, prospects INT NOT NULL DEFAULT 0,
         PRIMARY KEY (expansion_id, jour)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    setting_put('expansion_schema_v', '1');
+    // v2 (5 nov. 2026) : le lieu se rattache à la zone candidate retenue du Scouting dont il part.
+    try { db()->exec('ALTER TABLE crm_expansions ADD COLUMN cand_id INT UNSIGNED NULL'); } catch (Throwable $e) { /* déjà là */ }
+    setting_put('expansion_schema_v', '2');
+}
+
+/**
+ * Les zones candidates retenues du Scouting (`ceo_scouting_candidate`, « Zones candidates retenues » de l'Étude de
+ * faisabilité) — client, 5 nov. 2026 : « dans l'assistant expansion je dois avoir les zones candidates retenues et
+ * partir de celles-là ». Chacune dit le lieu de l'assistant qui en est parti (`cand_id`), s'il y en a un.
+ */
+function exp_zones_retenues(): array
+{
+    try {
+        $rows = db()->query('SELECT id, name, commune, arrondissement, province, lat, lng, households, revenue, score, created_at FROM ceo_scouting_candidate ORDER BY score DESC, created_at')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { return []; }   // le Scouting n'a jamais tourné : pas de table
+    $lies = [];
+    try {
+        foreach (db()->query('SELECT id, cand_id, archive FROM crm_expansions WHERE cand_id IS NOT NULL ORDER BY archive, id DESC')->fetchAll(PDO::FETCH_ASSOC) as $r)
+            $lies[(int) $r['cand_id']] ??= (int) $r['id'];
+    } catch (Throwable $e) { /* colonne absente */ }
+    return array_map(fn ($r) => ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'commune' => (string) $r['commune'],
+        'arr' => (string) ($r['arrondissement'] ?? ''), 'prov' => (string) ($r['province'] ?? ''), 'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'],
+        'menages' => (int) $r['households'], 'ca' => (int) $r['revenue'], 'score' => (int) $r['score'], 'le' => (string) $r['created_at'],
+        'expansionId' => $lies[(int) $r['id']] ?? null], $rows);
 }
 
 function exp_lang_cp(string $cp): string
@@ -119,7 +142,7 @@ function exp_ligne(array $r): array
         'mail' => json_decode((string) ($r['mail'] ?? ''), true) ?: null, 'pub' => $pub, 'meta' => $meta,
         'metaStatut' => (string) ($r['meta_statut'] ?? ''), 'metaErreur' => (string) ($r['meta_erreur'] ?? ''), 'metaLuLe' => (string) ($r['meta_lu_le'] ?? ''),
         'campaignId' => $r['campaign_id'] !== null ? (int) $r['campaign_id'] : null, 'archive' => (int) $r['archive'] === 1,
-        'creePar' => (string) $r['cree_par'], 'creeLe' => (string) $r['cree_le'],
+        'creePar' => (string) $r['cree_par'], 'creeLe' => (string) $r['cree_le'], 'candId' => isset($r['cand_id']) && $r['cand_id'] !== null ? (int) $r['cand_id'] : null,
         'envoyes' => (int) ($r['envoyes'] ?? 0), 'depense' => (float) ($r['depense'] ?? 0), 'prospects' => (int) ($r['prospects'] ?? 0)];
 }
 
@@ -149,18 +172,25 @@ function exp_creer(array $b, string $qui): array
     $points = array_slice(array_values(array_filter((array) ($b['points'] ?? [$b]), 'is_array')), 0, 30);
     $ids = []; $deja = [];
     $vu = db()->prepare('SELECT id FROM crm_expansions WHERE archive = 0 AND cp = ? AND commune = ? LIMIT 1');
-    $ins = db()->prepare('INSERT INTO crm_expansions (nom, commune, cp, lat, lng, lang, rayon_km, opp_id, score, ca, source, cree_par) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    $ins = db()->prepare('INSERT INTO crm_expansions (nom, commune, cp, lat, lng, lang, rayon_km, opp_id, score, ca, source, cree_par, cand_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $vuCand = db()->prepare('SELECT id FROM crm_expansions WHERE archive = 0 AND cand_id = ? LIMIT 1');
     foreach ($points as $p) {
         $commune = mb_substr(trim((string) ($p['commune'] ?? $p['nom'] ?? '')), 0, 120);
         $cp = mb_substr(preg_replace('/\D/', '', (string) ($p['cp'] ?? '')), 0, 10);
         if ($commune === '') continue;
+        $cand = (int) ($p['candId'] ?? 0) ?: null;
+        if ($cand) { $vuCand->execute([$cand]); if ($x = $vuCand->fetchColumn()) { $deja[] = (int) $x; continue; } }
         $vu->execute([$cp, $commune]);
-        if ($x = $vu->fetchColumn()) { $deja[] = (int) $x; continue; }
+        if ($x = $vu->fetchColumn()) {
+            // le lieu existe déjà (même commune, même CP) : il se rattache à la zone retenue dont on part
+            if ($cand) db()->prepare('UPDATE crm_expansions SET cand_id = ? WHERE id = ? AND cand_id IS NULL')->execute([$cand, (int) $x]);
+            $deja[] = (int) $x; continue;
+        }
         $lat = is_numeric($p['lat'] ?? null) ? (float) $p['lat'] : null; $lng = is_numeric($p['lng'] ?? null) ? (float) $p['lng'] : null;
         $opp = (int) ($p['oppId'] ?? 0) ?: null;
         $ins->execute([mb_substr(trim((string) ($p['nom'] ?? '')) ?: $commune, 0, 160), $commune, $cp, $lat, $lng, exp_lang_cp($cp), EXP_RAYON_DEFAUT, $opp,
             is_numeric($p['score'] ?? null) ? (float) $p['score'] : null, is_numeric($p['ca'] ?? null) ? (float) $p['ca'] : null,
-            in_array($b['source'] ?? '', ['scouting', 'manuel', 'emplacement'], true) ? (string) $b['source'] : 'manuel', $qui]);
+            in_array($b['source'] ?? '', ['scouting', 'manuel', 'emplacement'], true) ? (string) $b['source'] : 'manuel', $qui, $cand]);
         $ids[] = (int) db()->lastInsertId();
     }
     return ['ok' => true, 'ids' => $ids, 'deja' => $deja, 'expansions' => exp_liste()];
@@ -440,7 +470,7 @@ function expansion_route(string $method, string $path, array $user): ?array
     if ($path === '/meta-ads/reglages' && $method === 'PUT') return mads_reglages($b);
     if ($path === '/meta-ads/reprendre-social' && $method === 'POST') return mads_reprendre_social();
     if ($path === '/meta-ads/publications' && $method === 'GET') return mads_publications();
-    if ($path === '/expansions' && $method === 'GET') return ['expansions' => exp_liste(), 'meta' => mads_etat(), 'questions' => EXP_QUESTIONS, 'apport' => EXP_APPORT,
+    if ($path === '/expansions' && $method === 'GET') return ['expansions' => exp_liste(), 'zones' => exp_zones_retenues(), 'meta' => mads_etat(), 'questions' => EXP_QUESTIONS, 'apport' => EXP_APPORT,
         'defaut' => ['rayon' => EXP_RAYON_DEFAUT, 'budgetJour' => EXP_BUDGET_JOUR, 'jours' => EXP_JOURS, 'inactifJours' => EXP_INACTIF_JOURS]];
     if ($path === '/expansions' && $method === 'POST') return exp_creer($b, $qui);
     if (!preg_match('#^/expansions/(\d+)(/[a-z/]+)?$#', $path, $m)) return null;

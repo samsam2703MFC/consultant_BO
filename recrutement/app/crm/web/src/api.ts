@@ -3249,13 +3249,15 @@ export type ExpMeta = { formId?: string; campaignId?: string; adsetId?: string; 
 export type Expansion = { id: number; nom: string; commune: string; cp: string; lat: number | null; lng: number | null; lang: 'fr' | 'nl'; rayon: number
   oppId: number | null; score: number | null; ca: number | null; source: string; mail: ExpMail | null; pub: ExpPub; meta: ExpMeta
   metaStatut: string; metaErreur: string; metaLuLe: string; campaignId: number | null; archive: boolean; creePar: string; creeLe: string
-  envoyes: number; depense: number; prospects: number }
+  envoyes: number; depense: number; prospects: number; candId?: number | null }
+/** Une zone candidate retenue du Scouting (« Zones candidates retenues ») : le point de départ d'un lieu de l'assistant. */
+export type ZoneRetenue = { id: number; nom: string; commune: string; arr: string; prov: string; lat: number; lng: number; menages: number; ca: number; score: number; le: string; expansionId: number | null }
 export type ExpQuestion = { key: string; label: string; options: string[] }
 export type MetaAdsEtat = { appId: string; appSecretSet: boolean; tokenSet: boolean; pageId: string; act: string; version: string
   dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; reprisSocial: string; pret: boolean; erreur?: string; source?: string
   jeton?: { valide: boolean; type: string; expire: number; permissions: string[]; appOk: boolean; manque: string[] }
   comptes?: { id: string; nom: string; statut: number; devise: string }[]; pages?: { id: string; nom: string }[] }
-export type ExpListe = { expansions: Expansion[]; meta: MetaAdsEtat; questions: Record<'fr' | 'nl', ExpQuestion[]>; apport: Record<'fr' | 'nl', ExpQuestion>
+export type ExpListe = { expansions: Expansion[]; zones?: ZoneRetenue[]; meta: MetaAdsEtat; questions: Record<'fr' | 'nl', ExpQuestion[]>; apport: Record<'fr' | 'nl', ExpQuestion>
   defaut: { rayon: number; budgetJour: number; jours: number; inactifJours: number } }
 export type ExpContact = { id: number; nom: string; email: string; telephone: string; lang: string; contacteLe: string; ici: boolean; inactif: boolean; raison: string }
 export type ExpAgence = { agenceId: number | null; placeId: string; nom: string; ville: string; cp: string; km: number | null; note: number | null; type?: string
@@ -3265,7 +3267,7 @@ export type ExpSuivi = { expansion: Expansion; agences: { agence: string; agence
   jours: { jour: string; depense: number; impressions: number; clics: number; prospects: number }[] }
 export type ExpPublication = { id: string; texte: string; le: string; lien: string; image: string; type: 'photo' | 'video' | 'texte'; videoId: string }
 export const listerExpansions = () => agJson<ExpListe>('/expansions')
-export const creerExpansions = (points: { nom?: string; commune: string; cp: string; lat?: number | null; lng?: number | null; score?: number | null; ca?: number | null; oppId?: number | null }[], source: 'scouting' | 'manuel' | 'emplacement') =>
+export const creerExpansions = (points: { nom?: string; commune: string; cp: string; lat?: number | null; lng?: number | null; score?: number | null; ca?: number | null; oppId?: number | null; candId?: number | null }[], source: 'scouting' | 'manuel' | 'emplacement') =>
   agJson<{ ok: boolean; ids: number[]; deja: number[]; expansions: Expansion[] }>('/expansions', 'POST', { points, source })
 export const majExpansion = (id: number, p: Partial<Pick<Expansion, 'nom' | 'rayon' | 'lang' | 'oppId' | 'lat' | 'lng' | 'archive' | 'mail' | 'pub'>>) =>
   agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}`, 'PUT', p)

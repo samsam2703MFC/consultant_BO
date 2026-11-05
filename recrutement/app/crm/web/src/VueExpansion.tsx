@@ -18,7 +18,7 @@ import {
   lireModeleAgences, lirePubExpansion, listerExpansions, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
   reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
-  type FichierProjet, type ModeleAgences, type Opportunity,
+  type FichierProjet, type ModeleAgences, type Opportunity, type ZoneRetenue,
 } from './api'
 import { infoCp, useTableCp, type TableCp } from './cpBelgique'
 import { chargerContours, type Contour } from './contoursCp'
@@ -132,6 +132,15 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
     if (r.d?.expansion) remplacer(r.d.expansion); else onFlash(false, r.erreur)
   }
 
+  // Partir d'une zone candidate retenue du Scouting : son code postal = le contour le plus proche de son centre.
+  const depuisZone = async (z: ZoneRetenue) => {
+    if (z.expansionId) { setSelId(z.expansionId); setEtape(0); return }
+    let cp = '', d = 1e9
+    for (const c of contours) { const k = km(z.lat, z.lng, c.lat, c.lng); if (k < d) { d = k; cp = c.cp } }
+    const r = await creerExpansions([{ nom: z.nom, commune: z.commune || z.nom, cp, lat: z.lat, lng: z.lng, score: z.score, ca: z.ca, candId: z.id }], 'scouting')
+    if (!r.d) { onFlash(false, r.erreur); return }
+    await relire(r.d.ids[0] || r.d.deja[0]); setEtape(0)
+  }
   const ajouterManuel = async (cp: string) => {
     const i = infoCp(table, cp)
     const c = contours.find((x) => x.cp === cp)
@@ -174,6 +183,28 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
             </span>
           </button>
         ))}
+        <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, margin: '18px 0 6px' }}
+          title="Les zones retenues dans l'Étude de faisabilité (Scouting → fiche d'une zone → « Retenir ») : l'assistant part de l'une d'elles">Zones candidates retenues</div>
+        {liste && !(liste.zones ?? []).length && <div style={{ color: MUT, fontSize: 13, marginBottom: 6 }}>Aucune zone retenue. <button style={{ ...btn, padding: '3px 8px' }} onClick={onScouting}>Étude de faisabilité ›</button></div>}
+        <div style={{ maxHeight: 300, overflow: 'auto' }}>
+          {(liste?.zones ?? []).map((z) => {
+            const lie = z.expansionId ? liste?.expansions.find((x) => x.id === z.expansionId) : undefined
+            return (
+              <div key={z.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 9, background: lie && lie.id === selId ? '#EDEDF2' : 'transparent' }}>
+                <span style={{ ...badge(z.score >= 70 ? '#E7F1E8' : z.score >= 50 ? '#FBF1E1' : GRIS, z.score >= 70 ? VERT : z.score >= 50 ? '#A0610A' : SEC, 34) }} title="Score d'opportunité du Scouting (sur 100)">{z.score}</span>
+                <span style={{ minWidth: 0, flex: 1 }}>
+                  <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={z.nom}>{z.nom}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {[z.commune !== z.nom ? z.commune : '', z.ca ? `${Math.round(z.ca / 1000)} k€` : '', lie ? (lie.meta.campaignId ? 'pub créée' : lie.envoyes ? `${lie.envoyes} agences` : 'en cours') : ''].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+                <button style={{ ...(lie ? btn : btnP), padding: '4px 9px', flex: '0 0 auto' }} disabled={!contours.length && !lie}
+                  title={lie ? 'Ouvrir le lieu de l’assistant parti de cette zone' : 'Démarrer l’assistant depuis cette zone (agences du rayon, e-mail, publicité)'}
+                  onClick={() => void depuisZone(z)}>{lie ? 'Ouvrir ›' : 'Démarrer'}</button>
+              </div>
+            )
+          })}
+        </div>
         <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, margin: '18px 0 6px' }}>Expansions</div>
         {!liste && !erreur && <div style={{ color: MUT, fontSize: 13 }}>Lecture…</div>}
         {erreur && <div style={{ color: ACCENT, fontSize: 13 }}>⚠ {erreur} <button style={btn} onClick={() => void relire()}>Réessayer</button></div>}
