@@ -26,7 +26,7 @@
 const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
 // Version du rendu « papier » : elle entre dans l'empreinte du cache (crm_doc_pdf) — un
 // changement de docpdf_sauts / docpdf_garde / docpdf_papier rend à nouveau les PDF gardés.
-const DOCPDF_PAPIER_V = 4;
+const DOCPDF_PAPIER_V = 5;
 
 function docpdf_schema(): void
 {
@@ -406,6 +406,22 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
     }
 }
 
+/** docpdf_rendre + double contrôle : un rendu dont une page ne se dessine pas est refait une fois. */
+function docpdf_rendre_sain(string|array $html, ?string &$err = null, array &$info = [], array $num = []): ?string
+{
+    $moteur = null;
+    $pdf = docpdf_rendre($html, $err, $moteur, $num);
+    if ($pdf === null) return null;
+    $c = docpdf_controle($pdf);
+    if ($c['ok']) return $pdf;
+    error_log('docpdf: rendu abîmé (' . $c['err'] . ') — rendu refait');
+    $pdf2 = docpdf_rendre($html, $err, $moteur, $num);
+    if ($pdf2 !== null && docpdf_controle($pdf2)['ok']) return $pdf2;
+    $c = docpdf_controle($pdf2 ?? $pdf, true);
+    $info['controle'] = trim(($info['controle'] ?? '') . ' Page(s) ' . ($c['abimees'] ? implode(', ', $c['abimees']) : '?') . ' : ' . $c['err']);
+    return $pdf2 ?? $pdf;
+}
+
 /** Plusieurs documents (chacun avec sa mise en page) en un HTML : l'en-tête du premier,
  *  le corps de chacun, un saut de page entre eux, un seul pied « Paraphe des parties ». */
 function docpdf_fusionner(array $docs): string
@@ -438,11 +454,16 @@ function docpdf_outil_fusion(): ?array
 }
 
 /** Plusieurs PDF (contenus) en un seul, dans l'ordre. */
-function docpdf_unir(array $pdfs, ?string &$err = null): ?string
+function docpdf_unir(array $pdfs, ?string &$err = null, string $outil = ''): ?string
 {
     $pdfs = array_values(array_filter($pdfs, fn ($p) => is_string($p) && $p !== ''));
     if (count($pdfs) === 1) return $pdfs[0];
     $o = docpdf_outil_fusion();
+    if ($outil !== '') {
+        $p = trim((string) @shell_exec('command -v ' . escapeshellarg($outil) . ' 2>/dev/null'));
+        if ($p === '') return null;
+        $o = [$outil, $p];
+    }
     if (!$o) { $err = 'Aucun outil pour assembler des PDF sur le serveur (pdfunite, qpdf ou gs).'; return null; }
     $tmp = [];
     $sortie = tempnam(sys_get_temp_dir(), 'docpdfu') . '.pdf';
@@ -580,7 +601,8 @@ function docpdf_tampon(string $pdf, string $texte, ?string &$methode = null): st
     if ($texte === '' || !str_starts_with($pdf, '%PDF-')) return $pdf;
     $o = docpdf_tampon_outil();
     if (!$o) { error_log('docpdf: tampon « ' . $texte . ' » impossible — ni qpdf ni pdftoppm sur le serveur'); return $pdf; }
-    $cache = sys_get_temp_dir() . '/crm-tampon-' . sha1($o[0] . "\0" . $texte . "\0" . $pdf) . '.pdf';
+    // v2 : le résultat est DESSINÉ avant d'être gardé (un tampon abîmé ne ressert plus)
+    $cache = sys_get_temp_dir() . '/crm-tampon-v2-' . sha1($o[0] . "\0" . $texte . "\0" . $pdf) . '.pdf';
     if (is_file($cache) && filesize($cache) > 0) { $methode = $o[0]; return (string) file_get_contents($cache); }
     $in = tempnam(sys_get_temp_dir(), 'tamp') . '.pdf';
     $tmp = [$in];
@@ -623,7 +645,7 @@ function docpdf_tampon(string $pdf, string $texte, ?string &$methode = null): st
             @rmdir($dir);
             if (count($pp) === count($pages)) $res = docpdf_pdf_simple($pp);
         }
-        if ($res === '' || !str_starts_with($res, '%PDF-') || !docpdf_pdf_lisible($res)) {
+        if ($res === '' || !str_starts_with($res, '%PDF-') || !docpdf_pdf_sain($res)) {
             error_log('docpdf: tampon « ' . $texte . ' » impossible (' . $o[0] . ') — fichier joint tel quel');
             return $pdf;
         }
@@ -663,6 +685,113 @@ function docpdf_nb_pages(string $pdf): int
     return preg_match('#/Count\s+(\d+)#', $pdf, $m) ? (int) $m[1] : 1;
 }
 
+/* ── Double contrôle des pages (client, 5 nov. 2026 : « il y a une page corrompue dans le
+ * téléchargement du DIP — mettre un double check ») ────────────────────────────────────────
+ * Un PDF peut être « valide » (pdfinfo le lit, %%EOF présent) et porter une page qui ne se
+ * dessine pas : un fichier joint abîmé, une étiquette « Annexe n° N » mal posée, un assemblage
+ * raté. Chaque PDF produit est donc DESSINÉ page par page (pdftoppm, en très basse définition)
+ * et relu par qpdf --check : une page manquante ou une erreur du moteur = PDF abîmé. Un morceau
+ * abîmé est réparé (réécrit par Ghostscript, sinon redessiné en images), sinon retiré et dit. */
+
+/** Le contrôle : ['ok' => bool, 'pages' => n, 'abimees' => [n…], 'err' => texte, 'outil' => bool]. */
+function docpdf_controle(string $pdf, bool $detail = false): array
+{
+    if (!str_starts_with($pdf, '%PDF-')) return ['ok' => false, 'pages' => 0, 'abimees' => [], 'err' => 'pas un PDF', 'outil' => true];
+    $ppm = trim((string) @shell_exec('command -v pdftoppm 2>/dev/null'));
+    $qpdf = trim((string) @shell_exec('command -v qpdf 2>/dev/null'));
+    if ($ppm === '' && $qpdf === '') return ['ok' => true, 'pages' => docpdf_nb_pages($pdf), 'abimees' => [], 'err' => '', 'outil' => false];
+    $f = tempnam(sys_get_temp_dir(), 'docpdfc') . '.pdf';
+    file_put_contents($f, $pdf);
+    $n = docpdf_nb_pages($pdf);
+    $erreurs = [];
+    $abimees = [];
+    try {
+        if ($qpdf !== '') {
+            $o = (string) @shell_exec('timeout 60 ' . escapeshellarg($qpdf) . ' --check ' . escapeshellarg($f) . ' 2>&1; echo "code=$?"');
+            if (!preg_match('/code=0\s*$/', $o) && !preg_match('/code=3\s*$/', $o)) {
+                // 2 = erreur (3 = simples avertissements : le fichier se lit)
+                $l = array_values(array_filter(array_map('trim', explode("\n", $o)), fn ($x) => $x !== '' && !str_starts_with($x, 'code=') && !str_starts_with($x, 'checking') && !str_starts_with($x, 'PDF Version') && !str_starts_with($x, 'File is')));
+                $erreurs[] = 'qpdf : ' . mb_substr(implode(' · ', array_slice($l, 0, 3)), 0, 240);
+            }
+        }
+        if ($ppm !== '') {
+            $dir = sys_get_temp_dir() . '/docpdfc-' . bin2hex(random_bytes(6));
+            @mkdir($dir);
+            $o = (string) @shell_exec('timeout 180 ' . escapeshellarg($ppm) . ' -r 8 -gray ' . escapeshellarg($f) . ' ' . escapeshellarg($dir . '/p') . ' 2>&1');
+            $faites = glob($dir . '/p*') ?: [];
+            foreach ($faites as $x) @unlink($x);
+            @rmdir($dir);
+            $graves = array_values(array_filter(array_map('trim', explode("\n", $o)), fn ($x) => preg_match('/^(Syntax Error|Error|Internal Error)\b/', $x) && !preg_match('/config|fontconfig/i', $x)));
+            if (count($faites) < $n) $erreurs[] = 'pages dessinées : ' . count($faites) . ' sur ' . $n;
+            if ($graves) $erreurs[] = 'pdftoppm : ' . mb_substr(implode(' · ', array_slice(array_unique($graves), 0, 3)), 0, 240);
+            // Le détail (quelles pages) seulement quand quelque chose ne va pas : une page à la fois.
+            if ($erreurs && $detail && $n <= 400) {
+                for ($p = 1; $p <= $n; $p++) {
+                    $sortie = $dir . '-' . $p;
+                    $o = (string) @shell_exec('timeout 20 ' . escapeshellarg($ppm) . ' -r 8 -gray -f ' . $p . ' -l ' . $p . ' -singlefile ' . escapeshellarg($f) . ' ' . escapeshellarg($sortie) . ' 2>&1');
+                    $ok = is_file($sortie . '.pgm') && filesize($sortie . '.pgm') > 0;
+                    @unlink($sortie . '.pgm');
+                    if (!$ok || preg_match('/^(Syntax Error|Error|Internal Error)\b(?!.*config)/m', $o)) $abimees[] = $p;
+                }
+            }
+        }
+    } finally {
+        @unlink($f);
+    }
+    return ['ok' => !$erreurs, 'pages' => $n, 'abimees' => $abimees, 'err' => implode(' ; ', $erreurs), 'outil' => true];
+}
+
+/** Un PDF sain : il se lit ET chaque page se dessine. */
+function docpdf_pdf_sain(string $pdf): bool
+{
+    return docpdf_pdf_lisible($pdf) && docpdf_controle($pdf)['ok'];
+}
+
+/** Réparer un fichier joint abîmé : réécrit par Ghostscript, sinon chaque page redessinée en image
+ *  (150 ppp). null si rien ne donne un PDF sain. $comment : la méthode qui a marché. */
+function docpdf_reparer(string $pdf, ?string &$comment = null): ?string
+{
+    $comment = null;
+    $in = tempnam(sys_get_temp_dir(), 'docpdfr') . '.pdf';
+    $out = tempnam(sys_get_temp_dir(), 'docpdfr') . '.pdf';
+    file_put_contents($in, $pdf);
+    try {
+        $gs = trim((string) @shell_exec('command -v gs 2>/dev/null'));
+        if ($gs !== '') {
+            @shell_exec('timeout 120 ' . escapeshellarg($gs) . ' -q -dNOPAUSE -dBATCH -dSAFER -sDEVICE=pdfwrite -dPDFSETTINGS=/prepress -sOutputFile=' . escapeshellarg($out) . ' ' . escapeshellarg($in) . ' 2>&1');
+            $r = is_file($out) ? (string) file_get_contents($out) : '';
+            if ($r !== '' && docpdf_pdf_sain($r)) { $comment = 'réécrit (Ghostscript)'; return $r; }
+        }
+        $ppm = trim((string) @shell_exec('command -v pdftoppm 2>/dev/null'));
+        if ($ppm !== '') {
+            $pages = docpdf_pages_info($in);
+            $dir = sys_get_temp_dir() . '/docpdfr-' . bin2hex(random_bytes(6));
+            @mkdir($dir);
+            @shell_exec('timeout 180 ' . escapeshellarg($ppm) . ' -r 150 -jpeg -jpegopt quality=85 ' . escapeshellarg($in) . ' ' . escapeshellarg($dir . '/p') . ' 2>&1');
+            $imgs = glob($dir . '/p*.jpg') ?: [];
+            natsort($imgs);
+            $pp = [];
+            foreach (array_values($imgs) as $i => $f) {
+                $g = @getimagesize($f);
+                $jpeg = (string) file_get_contents($f);
+                @unlink($f);
+                if (!$g || $jpeg === '') continue;
+                [$w, $h, $rot] = $pages[$i] ?? [$g[0] * 72 / 150, $g[1] * 72 / 150, 0];
+                [$W, $H] = in_array($rot, [90, 270], true) ? [$h, $w] : [$w, $h];
+                $pp[] = [round($W, 2), round($H, 2), '', [$jpeg, $g[0], $g[1], ($g['channels'] ?? 3) === 1]];
+            }
+            @rmdir($dir);
+            if ($pp && (!$pages || count($pp) === count($pages))) {
+                $r = docpdf_pdf_simple($pp);
+                if (docpdf_pdf_sain($r)) { $comment = 'redessiné en images'; return $r; }
+            }
+        }
+        return null;
+    } finally {
+        @unlink($in); @unlink($out);
+    }
+}
+
 /** Une image jointe (JPEG, PNG, WebP) en page HTML : elle prend place dans le dossier. */
 function docpdf_page_image(string $data, string $mime, string $nom, string $annexe = ''): string
 {
@@ -685,7 +814,7 @@ function docpdf_page_image(string $data, string $mime, string $nom, string $anne
  */
 function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?string
 {
-    $info = ['pieces' => [], 'manquees' => []];
+    $info = ['pieces' => [], 'manquees' => [], 'reparees' => [], 'controle' => ''];
     $morceaux = [['html' => [], 'apres' => []]];
     $etudeVue = [];
     $vus = [];   // un même fichier d'origine (registre : annexe du DIP ET du contrat) une seule fois
@@ -711,6 +840,15 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
             $vus[$emp] = true;
             if (str_starts_with($data, '%PDF-')) {
                 if (!$fusion || !docpdf_pdf_lisible($data)) { $info['manquees'][] = $nom . ($fusion ? ' (fichier illisible)' : ''); continue; }
+                // Double contrôle : chaque page du fichier joint doit se dessiner ; sinon réparé, sinon retiré (dit).
+                if (!docpdf_controle($data)['ok']) {
+                    $comment = null;
+                    $rep = docpdf_reparer($data, $comment);
+                    if ($rep === null) { $info['manquees'][] = $nom . ' (page abîmée, fichier retiré)'; error_log('docpdf: « ' . $nom . ' » abîmé, irréparable — retiré du dossier'); continue; }
+                    $info['reparees'][] = $nom . ' (' . $comment . ')';
+                    error_log('docpdf: « ' . $nom . ' » abîmé — ' . $comment);
+                    $data = $rep;
+                }
                 $pdfs[] = $data;
                 $info['pieces'][] = $nom;
             } elseif (preg_match('#^image/(jpeg|png|webp|gif)$#', (string) ($p['mime'] ?? ''))) {
@@ -724,13 +862,13 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
     }
     $morceaux = array_values(array_filter($morceaux, fn ($m) => $m['html'] || $m['apres']));
     // Sans fichier PDF joint : un seul rendu, comme avant.
-    if (count($morceaux) === 1 && !$morceaux[0]['apres']) return docpdf_rendre($morceaux[0]['html'], $err);
+    if (count($morceaux) === 1 && !$morceaux[0]['apres']) return docpdf_rendre_sain($morceaux[0]['html'], $err, $info);
     // 1er passage : les pages de chaque morceau, pour numéroter tout le fichier.
     $rendus = [];
     $total = 0;
     foreach ($morceaux as $k => $m) {
         if ($m['html']) {
-            $pdf = docpdf_rendre($m['html'], $err);
+            $pdf = docpdf_rendre_sain($m['html'], $err, $info);
             if ($pdf === null) return null;
             $rendus[$k] = ['pdf' => $pdf, 'pages' => docpdf_nb_pages($pdf)];
             $total += $rendus[$k]['pages'];
@@ -745,7 +883,7 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
         if ($m['html']) {
             $pdf = $rendus[$k]['pdf'];
             if ($wk && count($morceaux) > 1) {
-                $pdf = docpdf_rendre($m['html'], $err, $moteur, ['decalage' => $deja, 'total' => $total]);
+                $pdf = docpdf_rendre_sain($m['html'], $err, $info, ['decalage' => $deja, 'total' => $total]);
                 if ($pdf === null) return null;
             }
             $tout[] = $pdf;
@@ -754,13 +892,26 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
         foreach ($m['apres'] as $p) { $tout[] = $p; $deja += docpdf_nb_pages($p); }
     }
     $pdf = docpdf_unir($tout, $err);
-    if ($pdf !== null) return $pdf;
+    if ($pdf !== null) {
+        // Double contrôle du fichier assemblé : chaque page doit se dessiner. Sinon l'assemblage
+        // est refait avec un autre outil (qpdf, Ghostscript), puis contrôlé de nouveau.
+        $c = docpdf_controle($pdf, true);
+        if ($c['ok']) return $pdf;
+        error_log('docpdf: dossier assemblé abîmé (' . $c['err'] . ') — pages ' . implode(',', $c['abimees']));
+        foreach (['qpdf', 'gs', 'pdfunite'] as $outil) {
+            $e2 = null;
+            $autre = docpdf_unir($tout, $e2, $outil);
+            if ($autre !== null && docpdf_controle($autre)['ok']) { error_log("docpdf: dossier réassemblé par $outil — contrôle OK"); return $autre; }
+        }
+        $info['controle'] = 'Page(s) ' . ($c['abimees'] ? implode(', ', $c['abimees']) : '?') . ' : ' . $c['err'];
+        return $pdf;
+    }
     // L'assemblage a échoué : le dossier part sans ses fichiers plutôt que pas du tout (dit).
     error_log('docpdf: assemblage impossible — ' . $err);
     $info['manquees'] = array_merge($info['manquees'], $info['pieces']);
     $info['pieces'] = [];
     $err = null;
-    return docpdf_rendre(array_merge(...array_map(fn ($m) => $m['html'], $morceaux)), $err);
+    return docpdf_rendre_sain(array_merge(...array_map(fn ($m) => $m['html'], $morceaux)), $err, $info);
 }
 
 /** Un PDF « propre » : en-tête, fin de fichier, au moins une page, pas chiffré. */
@@ -807,6 +958,13 @@ function docpdf_document(int $id, bool $forcer = false): array
     $err = null; $moteur = null;
     $pdf = docpdf_rendre($html, $err, $moteur);
     if ($pdf === null) { error_log("docpdf: document $id — $err"); return ['ok' => false, 'err' => $err ?: 'PDF impossible.', 'nom' => $nom]; }
+    // Double contrôle : chaque page doit se dessiner ; un rendu abîmé est refait, jamais gardé en cache.
+    if (!docpdf_controle($pdf)['ok']) {
+        error_log("docpdf: document $id — rendu abîmé, refait");
+        $pdf2 = docpdf_rendre($html, $err, $moteur);
+        if ($pdf2 === null || !docpdf_controle($pdf2)['ok']) return ['ok' => false, 'err' => 'Le PDF produit a une page abîmée (contrôle page par page). Réessayez ; si cela persiste, régénérez le document.', 'nom' => $nom];
+        $pdf = $pdf2;
+    }
     $v = docpdf_verifier($pdf);
     if (!$v['ok']) { error_log("docpdf: document $id — {$v['err']}"); return ['ok' => false, 'err' => $v['err'], 'nom' => $nom]; }
     try {

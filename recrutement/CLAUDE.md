@@ -3661,6 +3661,18 @@
   Relu avec le moteur de production (workflow « Relire un PDF généré (DIP) », version « branche ») :
   162 pages. Le journal du workflow porte le PDF en base64 coupé de « - » tous les 3 caractères
   (GitHub masquait le nom d'utilisateur SSH dans le base64) ; supprimer le journal une fois relu.
+- **Double contrôle page par page** (client, 5 nov. 2026 : « il y a une page corrompue dans le téléchargement du DIP,
+  mettre un double check ») : `docpdf_controle($pdf, $detail)` (`lib/docpdf.php`) DESSINE chaque page (pdftoppm, 8 ppp)
+  et relit le fichier (`qpdf --check` : 0 ou 3 = sain) — une page qui ne se dessine pas ou une erreur du moteur = abîmé
+  (`$detail` : quelles pages). Appliqué à : chaque fichier joint d'une annexe (`docpdf_dossier` ; abîmé → `docpdf_reparer` :
+  réécrit par Ghostscript, sinon redessiné en images 150 ppp ; irréparable = retiré, « page abîmée, fichier retiré » dans
+  `X-Pieces-Manquantes`), chaque morceau rendu par wkhtmltopdf (`docpdf_rendre_sain` : refait une fois), le dossier assemblé
+  (sinon réassemblé par qpdf, Ghostscript, pdfunite), l'étiquette « Annexe n° N » (`docpdf_tampon` : `docpdf_pdf_sain`, cache
+  `crm-tampon-v2-`) et le PDF d'un document seul (`docpdf_document` : refait une fois, jamais gardé abîmé ; `DOCPDF_PAPIER_V` = 5).
+  Réponse : `X-Pieces-Reparees`, `X-Pdf-Controle` (ce qui reste abîmé, au journal aussi). Navigateur (`telechargerPdf`,
+  `pdfComplet`) : le fichier reçu doit commencer par `%PDF-` et finir par `%%EOF`, sinon une seconde demande ; un
+  `X-Pdf-Controle` est dit. Diagnostic : workflow « Contrôle page par page du dernier DIP » (`diag-dip-pages.yml`,
+  `tools/diag-dip-pages.php` : chaque fichier joint, le dossier assemblé, réparations — lecture seule, aucun nom).
 - **Les fichiers des annexes DANS le dossier** (client, 1er nov. 2026 : « dans les annexes,
   vraiment montrer les annexes en PDF, de la langue du candidat ») :
   · Générer : l'onglet d'une annexe qui porte des fichiers (certificats de marque, état du

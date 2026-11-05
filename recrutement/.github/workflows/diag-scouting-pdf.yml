@@ -34,4 +34,4 @@ jobs:
           echo "— Erreurs PHP (scouting, rap, POST Content-Length) —"
           $SSH 'grep -h "scouting\|rapPdf\|Content-Length\|dossier.php\|pdf.php" /var/log/apache2/*error*.log 2>/dev/null | sed -E "s/\[client [^]]*\]//" | tail -25' || true
           echo "— Rendu d'un dossier d'exemple —"
-          $SSH 'if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php -f /dev/stdin' < tools/diag-scouting-pdf.php || echo "  (rendu impossible)"
+          $SSH 'php /dev/stdin' < tools/diag-scouting-pdf.php || echo "  (rendu impossible)"

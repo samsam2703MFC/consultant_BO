@@ -3043,16 +3043,35 @@ export const urlPdf = (ids: number[], nom?: string, dl = false) =>
   `${BASE}/documents/pdf?ids=${ids.join(',')}&pieces=1${nom ? `&nom=${encodeURIComponent(nom)}` : ''}${dl ? '&dl=1' : ''}`
 /** Télécharge le PDF (un fichier, les fichiers joints aux annexes compris, dans la langue de
  *  chaque document) ; renvoie la raison d'un échec, sinon null. */
+/** Un PDF reçu en entier ? (en-tête %PDF- au début, %%EOF à la fin) — un téléchargement coupé en
+ *  route donnait un fichier dont les dernières pages ne s'ouvraient pas. */
+async function pdfComplet(b: Blob): Promise<boolean> {
+  if (b.size < 64) return false
+  const debut = await b.slice(0, 5).text()
+  const fin = await b.slice(Math.max(0, b.size - 2048)).text()
+  return debut === '%PDF-' && fin.includes('%%EOF')
+}
 export async function telechargerPdf(ids: number[], nom: string): Promise<string | null> {
   try {
-    const r = await apiFetch(`/documents/pdf?ids=${ids.join(',')}&pieces=1&nom=${encodeURIComponent(nom)}&dl=1`)
-    if (!r.ok) { const d = await r.json().catch(() => null) as { message?: string } | null; return d?.message || `HTTP ${r.status}` }
-    const b = await r.blob()
+    // Double contrôle : le serveur dessine chaque page avant d'envoyer ; ici on vérifie que le fichier
+    // est arrivé entier, sinon une seconde demande.
+    let r: Response | null = null
+    let b: Blob | null = null
+    for (let essai = 0; essai < 2; essai++) {
+      r = await apiFetch(`/documents/pdf?ids=${ids.join(',')}&pieces=1&nom=${encodeURIComponent(nom)}&dl=1`)
+      if (!r.ok) { const d = await r.json().catch(() => null) as { message?: string } | null; return d?.message || `HTTP ${r.status}` }
+      b = await r.blob()
+      if (await pdfComplet(b)) break
+      b = null
+    }
+    if (!r || !b) return 'le PDF est arrivé incomplet deux fois — réessayez'
     const u = URL.createObjectURL(b)
     const a = document.createElement('a')
     a.href = u; a.download = nom.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf'
     document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(u), 30_000)
+    const ctl = r.headers.get('X-Pdf-Controle')
+    if (ctl) return `PDF téléchargé, mais le contrôle page par page signale un problème — ${decodeURIComponent(ctl)}`
     return null
   } catch { return 'serveur injoignable' }
 }

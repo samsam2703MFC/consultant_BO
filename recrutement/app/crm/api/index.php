@@ -15812,6 +15812,8 @@ try {
             header('X-Pieces-Manquantes: ' . rawurlencode(implode(' · ', $infoPieces['manquees'])));
         }
         if (!empty($infoPieces['pieces'])) header('X-Pieces: ' . count($infoPieces['pieces']));
+        if (!empty($infoPieces['reparees'])) header('X-Pieces-Reparees: ' . rawurlencode(implode(' · ', $infoPieces['reparees'])));
+        if (!empty($infoPieces['controle'])) { error_log('docpdf: contrôle du dossier — ' . $infoPieces['controle']); header('X-Pdf-Controle: ' . rawurlencode($infoPieces['controle'])); }
         header('Content-Type: application/pdf');
         header('Content-Length: ' . strlen($pdf));
         header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode(docpdf_nom_fichier($nom)));
