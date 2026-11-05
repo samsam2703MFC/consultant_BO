@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Candidate, Stage, Phase, JalonType, Formule } from './data'
 import ChoixFormule from './ChoixFormule'
+import { BadgeLangue } from './langueLieu'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 import { CarteLead, type NoteLead } from './noteLead'
@@ -95,7 +96,7 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], generes, busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo,
+  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue,
 }: {
   /** La photo du candidat (questionnaire, ou déposée ici par le recruteur) :
    *  `url` null = pas encore de photo. Dépôt et retrait passent par le parent. */
@@ -133,6 +134,8 @@ export function FicheCandidat({
   onRamener?: (idx: number) => void
   /** La formule franchisé choisie (1 · 2 · 3) ou retirée (null) — enregistrée et notée au fil côté parent. */
   onFormule?: (f: Formule | null) => void
+  /** Le lieu visé (emplacement rattaché, sinon le libellé saisi) : son badge de langue à côté du lieu souhaité. */
+  lieuLangue?: { cp?: string | null; nom: string } | null
   /** Arrêter le parcours : ouvre LA fenêtre d'arrêt (motif, note, e-mail au candidat). */
   onStop: () => void
   /** Dernière étape franchie : clôturer le dossier comme abouti. */
@@ -327,6 +330,8 @@ export function FicheCandidat({
                 style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 600, color: c.zone ? ACCENT : '#86868B', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(60,60,67,.12)'), borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 📍 Lieu souhaité : {c.zone || 'à définir'}
               </span>
+              {/* Langue du lieu visé (FR, NL, FR · NL, DE) — la même que dans Emplacements et Localisations. */}
+              {lieuLangue && lieuLangue.nom && <span style={{ flex: '0 0 auto' }}><BadgeLangue cp={lieuLangue.cp} nom={lieuLangue.nom} /></span>}
               {/* La formule pour devenir franchisé : le choix et son explication (pas de chiffres). */}
               <span style={{ flex: '0 0 auto' }}><ChoixFormule valeur={c.formule} onChange={(f) => onFormule?.(f)} desactive={!onFormule} /></span>
               {c.leadStatus && !clos && (

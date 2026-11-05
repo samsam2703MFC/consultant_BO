@@ -3110,6 +3110,7 @@ export default function App() {
               key={w.name}
               inline={inline}
               c={w}
+              lieuLangue={(() => { const o = oppDe(w); return o ? { cp: o.postalCode, nom: o.city } : w.zone && w.zone !== 'En attente' ? { cp: null, nom: w.zone } : null })()}
               // Répondre par SMS sous les bulles du Fil : le même composeur que
               // « Écrire → SMS » (modèles qui apprennent).
               composeurSms={settings?.smsConfigured && (w.phone ?? '').trim() ? (fermer) => (

@@ -4179,6 +4179,9 @@
   aussi le badge langue dans Localisations ») : colonne FIXE de 46 px de la liste et à côté du nom dans le détail.
   Un seul composant : `BadgeLangue` / `langueDuLieu` (`langueLieu.tsx`) ; sans code postal, le nom de la commune est
   cherché dans la table bpost (`useTableCp`, commune ou localité : « Wavre — Rue du Commerce » → 1300 → FR).
+  **Fiche candidat** (client : « mettre aussi le badge langue dans la fiche candidat ») : à droite du badge « 📍 Lieu
+  souhaité », la langue du LIEU visé (prop `lieuLangue` de `FicheCandidat` : l'emplacement rattaché `oppDe`, sinon le
+  libellé saisi ; rien pour « En attente ») — distincte de la pastille NL / EN de la langue du CANDIDAT, avant le lieu.
 - **Gérer les emplacements** : colonne FIXE de 300 px — interrupteur (46 × 27) « Emplacement » / « Zone »
   (`basculerNature`) et, pour un emplacement non archivé, **« Dossier d'implantation › »** (prop `onAssistant`). Les
   boutons 🖨 de la ligne ont rejoint l'assistant.
