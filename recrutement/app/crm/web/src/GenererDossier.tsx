@@ -13,6 +13,9 @@ import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
 import VariablesAnnexe, { ANNEXE_VARS, CLES_ANNEXE } from './VariablesAnnexe'
+import { associeDe, civiliteDe, lireNationalite, lireSituation, naissanceDe, nationaliteDe, situationDe } from './etatCivil'
+// L'état civil de la fiche (déplacé dans etatCivil.tsx) : les anciens imports restent valables.
+export { associeDe, civiliteDe, naissanceDe } from './etatCivil'
 
 /**
  * Générer un modèle ET ses annexes en un seul geste (le DIP et ses huit
@@ -50,27 +53,8 @@ export const CLES_COCKPIT: Record<string, 'pointsVente' | 'franchises'> = { rese
 /** La deuxième personne du DIP (co-candidat) : ses champs n'existent que si elle est là. */
 const PERSONNE_2 = ['civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 'email_2', 'telephone_2']
 const CIVILITES = ['Madame', 'Monsieur']
-/** Civilité lue sur la fiche (sexe) — comme le téléphone et l'e-mail. */
-export const civiliteDe = (g?: string | null) => (g === 'femme' ? 'Madame' : g === 'homme' ? 'Monsieur' : '')
-/** L'Associé du contrat, depuis la fiche : « Monsieur Jean Dupont » · NL « De heer Jean Dupont ». */
-export function associeDe(c: { name?: string; gender?: string } | null | undefined, lang: 'fr' | 'nl'): string {
-  const nom = (c?.name ?? '').trim()
-  if (!nom) return ''
-  const civ = lang === 'nl' ? (c?.gender === 'femme' ? 'Mevrouw' : c?.gender === 'homme' ? 'De heer' : '') : civiliteDe(c?.gender)
-  return civ ? `${civ} ${nom}` : nom
-}
 /** Ce que Générer renvoie sur la fiche quand elle ne l'avait pas. */
-export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string }
-/** « né le 2 octobre 1992 à Namur » (FR) · « geboren op 2 oktober 1992 te Namen » (NL), depuis la fiche. */
-export function naissanceDe(c: { naissanceDate?: string; naissanceLieu?: string; gender?: string } | null | undefined, lang: 'fr' | 'nl'): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(c?.naissanceDate ?? '')
-  if (!m) return ''
-  const d = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
-  const lieu = (c?.naissanceLieu ?? '').trim()
-  if (lang === 'nl') return `geboren op ${d}${lieu ? ` te ${lieu}` : ''}`
-  const ne = c?.gender === 'femme' ? 'née' : c?.gender === 'homme' ? 'né' : 'né(e)'
-  return `${ne} le ${d.replace(/^1 /, '1er ')}${lieu ? ` à ${lieu}` : ''}`
-}
+export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string; nationalite?: string; situationMatrimoniale?: string }
 /** L'inverse : « né le 2 octobre 1992 à Namur », « 02/10/1992 à Namur », « geboren op … te … » → date et lieu. */
 export function lireNaissance(t: string): { date: string; lieu: string } | null {
   const m = /(\d{1,2}(?:er)?\s+[A-Za-zÀ-ÿ]+\.?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s*,?\s+(?:à|a|te|in)\s+(.+))?\s*$/i.exec((t ?? '').trim())
@@ -433,7 +417,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     k === 'civilite' ? civiliteDe(cand?.gender)
       : k === 'naissance' ? naissanceDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
         : k === 'adresse_domicile' ? (cand?.adresse ?? '').trim()
-          : ''
+          : k === 'nationalite' ? nationaliteDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
+            : k === 'situation_matrimoniale' ? situationDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
+              : ''
   /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
@@ -680,7 +666,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     // est retenue aussi : le contrat la reprendra.
     const manuelles = Object.fromEntries(vars.filter((v) => (v.source === 'manual' || !(auto(v.source) ?? '').trim()) && !v.key.startsWith('avenant_')).map((v) => [v.key, values[v.key] ?? '']))
     await retenirDocValeurs(prospect, manuelles)
-    // Ce que la fiche n'avait pas retourne sur la fiche : téléphone, sexe (de la civilité).
+    // Ce que la fiche n'avait pas retourne sur la fiche : téléphone, sexe (de la civilité), naissance,
+    // domicile, nationalité, situation matrimoniale.
     if (cand && onFiche) {
       const patch: PatchFiche = {}
       const tel = (values.telephone ?? '').trim()
@@ -693,6 +680,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       }
       const adr = (values.adresse_domicile ?? '').trim()
       if (adr && !(cand.adresse ?? '').trim()) patch.adresse = adr
+      const nat = lireNationalite(values.nationalite ?? '')
+      if (nat && !(cand.nationalite ?? '').trim()) patch.nationalite = nat
+      const sit = lireSituation(values.situation_matrimoniale ?? '')
+      if (sit && !(cand.situationMatrimoniale ?? '').trim()) patch.situationMatrimoniale = sit
       if (Object.keys(patch).length) onFiche(cand.name, patch)
     }
     const ids: number[] = []

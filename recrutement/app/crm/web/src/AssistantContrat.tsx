@@ -30,6 +30,7 @@ import {
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
+import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe } from './DocumentsGeneres'
@@ -96,7 +97,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -119,6 +120,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
    *  Les fenêtres sont celles de la fiche (App), au-dessus de l'assistant. */
   onRecommencer?: (nom: string) => void
   onEffacer?: (nom: string, email: string) => void
+  /** Nationalité et situation matrimoniale : elles vivent sur la fiche (onglet Profil) ; les changer ici
+   *  les écrit sur la fiche, que Générer relit. */
+  onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
@@ -292,6 +296,20 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   }
   const champ = (f: { k: string; l: string; long?: boolean }) => {
     const d = varsContrat.get(f.k)
+    // État civil : le champ de la fiche (liste + « Autre… »), écrit sur la fiche. Une valeur retenue
+    // avant (tapée ici quand elle n'était pas sur la fiche) s'affiche tant que la fiche est vide.
+    if (c && onEtatCivil && (f.k === 'nationalite' || f.k === 'situation_matrimoniale')) {
+      const nat = f.k === 'nationalite'
+      const surFiche = nat ? c.nationalite ?? '' : c.situationMatrimoniale ?? ''
+      const retenu = vide(vals[f.k]) ? '' : (nat ? lireNationalite(vals[f.k] ?? '') : lireSituation(vals[f.k] ?? ''))
+      return (
+        <label key={f.k} title="Sur la fiche du candidat (onglet Profil), repris par le contrat" style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: SEC }}>
+          {f.l}
+          <ChampEtatCivil quoi={nat ? 'nationalite' : 'situation'} valeur={surFiche || retenu} gender={c.gender} style={{ ...input, width: '100%' }}
+            onChange={(v) => onEtatCivil(c.name, nat ? { nationalite: v } : { situationMatrimoniale: v })} />
+        </label>
+      )
+    }
     // l'Associé est en général le candidat : son nom (fiche) en exemple, Générer le propose s'il reste vide
     const ex = f.k === 'associe' && c ? associeDe(c, 'fr') : d?.defaut && !vide(d.defaut) ? d.defaut : ''
     const props = { value: valeur(f.k), placeholder: ex, 'aria-label': f.l,

@@ -3202,8 +3202,23 @@
   `naissanceDate` / `naissanceLieu` / `adresse` dans `read_state`/`write_state`, **clé absente
   = conservés**). Générer en compose `naissance` (`naissanceDe` : « né / née / né(e) le 1er mars
   1990 à Namur », NL « geboren op 1 maart 1990 te Namen ») et `adresse_domicile` (source
-  « fiche »). Ce qui est tapé quand la fiche était vide
-  (téléphone, civilité, naissance — relue par `lireNaissance` —, adresse) RETOURNE sur la fiche à la génération (`onFiche` →
+  « fiche »). **Nationalité et situation matrimoniale sur la fiche** (client, 5 nov. 2026 : « oui,
+  ajoute nationalité et situation matrimoniale à la fiche ») : onglet Profil, sous la naissance —
+  `crm_candidates.nationalite` (VARCHAR 80) et `situation_matrimoniale` (VARCHAR 160), auto-migration,
+  `nationalite` / `situationMatrimoniale` dans `read_state`/`write_state` (**clé absente = conservés**).
+  `etatCivil.tsx` (UNE règle, lue par la fiche, Générer, l'assistant et le tableau Données du Registre
+  légal) : la fiche garde un CODE — nationalités `NATIONALITES` (BE, FR, NL, LU… « Belge ») ; situations
+  `SITUATIONS` (célibataire, marié(e) sous le régime légal / de la séparation de biens, cohabitant(e)
+  légal(e), cohabitation de fait, séparé(e) de fait, divorcé(e), veuf / veuve) — ou, « Autre… », le texte
+  tapé tel quel (`ChampEtatCivil`, liste + texte). Le document l'écrit dans SA langue et au genre de la
+  fiche (`nationaliteDe` : « de nationalité belge » / NL « van Belgische nationaliteit » ; `situationDe` :
+  « mariée sous le régime légal » / « gehuwd onder het wettelijk stelsel ») ; ce qui est tapé dans Générer
+  redevient un code s'il est reconnu (`lireNationalite`, `lireSituation`). Assistant franchisé, étape
+  Contrat : les MÊMES champs, qui écrivent SUR la fiche (`onEtatCivil` → `etatCivilFiche`, App).
+  `civiliteDe`, `naissanceDe`, `associeDe` vivent aussi dans `etatCivil.tsx` (réexportés par
+  `GenererDossier`). Ce qui est tapé quand la fiche était vide
+  (téléphone, civilité, naissance — relue par `lireNaissance` —, adresse, nationalité, situation
+  matrimoniale) RETOURNE sur la fiche à la génération (`onFiche` →
   `completerFiche`, App ; la sauvegarde suit) et est retenu pour le candidat (une
   variable auto vide se retient comme une manuelle).
 - **Conditions du contrat en lecture seule** : `CLES_CONDITIONS` = les clés de

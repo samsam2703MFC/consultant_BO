@@ -133,6 +133,8 @@ export type Candidate = {
   localite?: string
   /** Identité pour le DIP et le contrat (date AAAA-MM-JJ, lieu, adresse du domicile) — absents = conservés. */
   naissanceDate?: string; naissanceLieu?: string; adresse?: string
+  /** État civil (etatCivil.tsx) : un code (« BE », « marie_legal ») ou un texte libre — absents = conservés. */
+  nationalite?: string; situationMatrimoniale?: string
   /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
    *  choisie, absente = le serveur conserve la sienne. */
   formule?: Formule | null

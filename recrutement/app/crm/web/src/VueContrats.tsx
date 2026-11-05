@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer, onEtatCivil }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -77,6 +77,8 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   /** Zone sensible de l'assistant (administrateur) : recommencer le parcours, effacer le candidat. */
   onRecommencer?: (nom: string) => void
   onEffacer?: (nom: string, email: string) => void
+  /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
+  onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -208,7 +210,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}
           onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} />
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} />
       )}
     </div>
   )

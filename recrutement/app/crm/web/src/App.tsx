@@ -82,6 +82,7 @@ import { DocumentsGeneres } from './DocumentsGeneres'
 import RemiseDip, { debutRemise } from './RemiseDip'
 import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
+import { ChampEtatCivil } from './etatCivil'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
 
@@ -2433,6 +2434,7 @@ export default function App() {
     // Zone sensible de l'assistant : les MÊMES fenêtres que la fiche (Profil), administrateur seulement.
     onRecommencer: user?.role === 'admin' ? (nom: string) => setRecommencer(nom) : undefined,
     onEffacer: user?.role === 'admin' ? (nom: string, email: string) => setEffacer({ nom, email: email.trim().toLowerCase() }) : undefined,
+    onEtatCivil: etatCivilFiche,
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
   // TEMPORAIRE (client, 31 oct. 2026 : « rajouter un bouton effacer candidat test Sam, on
@@ -2938,12 +2940,18 @@ export default function App() {
     setConditionsCible({ cle, portee, t: Date.now() })
     aller('contrats')
   }
-  /** Téléphone, sexe (de la civilité), naissance ou domicile tapés à la génération d'un document quand la
-   *  fiche ne les avait pas : ils y retournent (la sauvegarde suit). */
+  /** Téléphone, sexe (de la civilité), naissance, domicile, nationalité ou situation matrimoniale tapés à la
+   *  génération d'un document quand la fiche ne les avait pas : ils y retournent (la sauvegarde suit). */
   const completerFiche = (nom: string, patch: PatchFiche) =>
     set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, ...(patch.phone && !(x.phone ?? '').trim() ? { phone: patch.phone } : {}), ...(patch.gender && !x.gender ? { gender: patch.gender } : {}),
       ...(patch.naissanceDate && !x.naissanceDate ? { naissanceDate: patch.naissanceDate } : {}), ...(patch.naissanceLieu && !(x.naissanceLieu ?? '').trim() ? { naissanceLieu: patch.naissanceLieu } : {}),
-      ...(patch.adresse && !(x.adresse ?? '').trim() ? { adresse: patch.adresse } : {}) } : x)) }))
+      ...(patch.adresse && !(x.adresse ?? '').trim() ? { adresse: patch.adresse } : {}),
+      ...(patch.nationalite && !(x.nationalite ?? '').trim() ? { nationalite: patch.nationalite } : {}),
+      ...(patch.situationMatrimoniale && !(x.situationMatrimoniale ?? '').trim() ? { situationMatrimoniale: patch.situationMatrimoniale } : {}) } : x)) }))
+  /** L'assistant franchisé (étape Contrat) écrit la nationalité et la situation matrimoniale SUR la fiche :
+   *  un seul endroit pour l'état civil, repris par Générer. */
+  const etatCivilFiche = (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) =>
+    set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom ? { ...x, ...patch } : x)) }))
   const demanderGeneration = (d: DemandeGeneration) => {
     const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
     const t = parCode(d.code)
@@ -3206,6 +3214,16 @@ export default function App() {
                               <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Lieu de naissance</label>
                               <input className="crm-in" style={coordIn} value={w.naissanceLieu ?? ''} maxLength={120} placeholder="Namur"
                                 onChange={(e) => patchCand((c) => { c.naissanceLieu = e.target.value })} />
+                            </div>
+                            <div>
+                              <label style={coordLbl} title="Repris dans le contrat de franchise (« de nationalité … ») et le projet joint au DIP">Nationalité</label>
+                              <ChampEtatCivil quoi="nationalite" valeur={w.nationalite ?? ''} style={coordIn}
+                                onChange={(v) => patchCand((c) => { c.nationalite = v })} />
+                            </div>
+                            <div>
+                              <label style={coordLbl} title="Repris dans le contrat de franchise, au genre de la fiche (« mariée sous le régime légal »)">Situation matrimoniale</label>
+                              <ChampEtatCivil quoi="situation" valeur={w.situationMatrimoniale ?? ''} gender={w.gender} style={coordIn}
+                                onChange={(v) => patchCand((c) => { c.situationMatrimoniale = v })} />
                             </div>
                             {/* Profil : sexe + tranche d'âge — badges à sélection unique
                                 (re-cliquer désélectionne), alignés sur leur propre ligne. */}
