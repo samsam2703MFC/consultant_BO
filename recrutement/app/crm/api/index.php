@@ -2655,10 +2655,71 @@ function doc_termes_schema(): void
     } catch (Throwable $e) { /* déjà créée / droits */ }
 }
 
+/** Conditions du réseau saisies sans unité ni période (relevé de production, 5 nov. 2026) :
+ *  valeur d'alors => [FR, NL]. Le texte du contrat les imprimait telles quelles (« une formation
+ *  théorique de 5 », « système de caisse : 399 € HT »). */
+const CONDITIONS_UNITES_2026_11 = [
+    'formation_theorique' => ['5', '5 (cinq) jours', '5 (vijf) dagen'],
+    'formation_pratique' => ['14', '14 (quatorze) jours', '14 (veertien) dagen'],
+    'redevance_caisse' => ['399 € HT', '399 € HT (trois cent nonante-neuf euros hors taxes) par mois', '399 € excl. btw (driehonderdnegenennegentig euro exclusief btw) per maand'],
+    'redevance_cashdro' => ['150 € HT', '150 € HT (cent cinquante euros hors taxes) par mois', '150 € excl. btw (honderdvijftig euro exclusief btw) per maand'],
+    'com_numerique' => ['0', '0 € (aucune redevance)', '0 € (geen bijdrage)'],
+];
+
+/**
+ * Reprise UNE fois (client, 5 nov. 2026 : « oui, corrige-les ») des Conditions du contrat du
+ * RÉSEAU saisies sans unité : la valeur française n'est remplacée que si elle vaut encore celle
+ * du relevé (espaces et casse près) ; la néerlandaise (`<clé>.nl`) est posée si elle manque ou
+ * vaut encore ce même chiffre nu — sinon le DIP néerlandais aurait repris le français. Une
+ * valeur changée depuis par le client est gardée et nommée dans le bilan ; les conditions
+ * adaptées pour un lieu ne sont pas touchées (comptées). Anciennes valeurs dans
+ * `conditions_unites_avant_2026_11`, drapeau `conditions_unites_2026_11`, bilan
+ * `conditions_unites_2026_11_bilan`. Un DIP déjà généré garde ses valeurs.
+ */
+function crm_conditions_unites_2026_11(): void
+{
+    static $vu = false;
+    if ($vu) return;
+    $vu = true;
+    try {
+        if (setting('conditions_unites_2026_11') !== null) return;
+        doc_termes_schema();
+        $pdo = db();
+        $res = [];
+        $lieux = 0;
+        foreach ($pdo->query('SELECT portee, var_key, valeur FROM crm_doc_termes') as $r) {
+            $k = (string) $r['var_key'];
+            if (!isset(CONDITIONS_UNITES_2026_11[preg_replace('/\.nl$/', '', $k)])) continue;
+            if ((string) $r['portee'] === 'reseau') $res[$k] = (string) $r['valeur'];
+            else $lieux++;
+        }
+        $norme = fn (string $v) => mb_strtolower(preg_replace('/\s+/u', ' ', trim(str_replace("\u{00A0}", ' ', $v))));
+        $up = $pdo->prepare("INSERT INTO crm_doc_termes (portee, var_key, valeur, par) VALUES ('reseau', ?, ?, 'Conditions du contrat : unités (5 nov. 2026)') ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)");
+        $bilan = ['le' => date('Y-m-d H:i:s'), 'poses' => [], 'gardes' => [], 'lieux_non_touches' => $lieux];
+        foreach (CONDITIONS_UNITES_2026_11 as $k => [$ancien, $fr, $nl]) {
+            $v = $res[$k] ?? null;
+            if ($v === null || $norme($v) !== $norme($ancien)) {
+                if ($v !== null) $bilan['gardes'][$k] = $v;
+                continue;   // vide (le défaut sert) ou déjà corrigée par le client
+            }
+            $up->execute([$k, $fr]);
+            $bilan['poses'][$k] = $fr;
+            $vnl = $res[$k . '.nl'] ?? null;
+            if ($vnl === null || $norme($vnl) === $norme($ancien)) { $up->execute([$k . '.nl', $nl]); $bilan['poses'][$k . '.nl'] = $nl; }
+            else $bilan['gardes'][$k . '.nl'] = $vnl;
+        }
+        setting_put('conditions_unites_avant_2026_11', json_encode($res, JSON_UNESCAPED_UNICODE));
+        setting_put('conditions_unites_2026_11', date('c'));
+        setting_put('conditions_unites_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        if ($bilan['poses']) audit_log('doc_termes', 'settings', 'reseau', ['reprise' => 'conditions_unites_2026_11', 'cles' => array_keys($bilan['poses'])]);
+    } catch (Throwable $e) { error_log('conditions_unites_2026_11 : ' . $e->getMessage()); }
+}
+
 /** Toutes les conditions : ['reseau' => [clé => valeur], 'lieux' => [oppId => [clé => valeur]]]. */
 function doc_termes_lire(): array
 {
     doc_termes_schema();
+    crm_conditions_unites_2026_11();
     $out = ['reseau' => (object) [], 'lieux' => (object) []];
     $res = []; $lieux = [];
     try {
@@ -6601,6 +6662,38 @@ function ensure_crm_loc_schema(): void
     crm_loc_seed_ref();
     crm_loc_ref_renames_2026_10();
     crm_loc_pnl_redevances_2026_11();
+    crm_loc_architecte_2026_11();
+}
+
+/**
+ * Reprise UNE fois (client, 5 nov. 2026 : la ligne « Architecte & permis » du référentiel est un
+ * « doublon » — les plans de l'Architecte sont compris dans le droit d'entrée depuis le DIP v35,
+ * art. 4.3.2 du contrat) : la ligne quitte le catalogue du poste « Honoraires & études », dont le
+ * montant (somme des lignes, `posteBrut`) baisse d'autant dans chaque dossier qui n'a pas de
+ * réel sur ce poste. Seulement la ligne de ce nom exact ; ce qui est retiré est gardé dans
+ * `impl_architecte_avant_2026_11` ; drapeau `impl_architecte_2026_11` ; bilan
+ * `impl_architecte_2026_11_bilan` (dossiers qui portent un réel `poste:honoraires`, non touchés).
+ */
+function crm_loc_architecte_2026_11(): void
+{
+    try {
+        if (setting('impl_architecte_2026_11') !== null) return;
+        $pdo = db();
+        $q = $pdo->prepare("SELECT * FROM crm_loc_ref_lignes WHERE crm_loc_refl_poste = 'honoraires' AND crm_loc_refl_produit = ?");
+        $q->execute(['Architecte & permis']);
+        $lignes = $q->fetchAll(PDO::FETCH_ASSOC);
+        $reels = 0;
+        try { $reels = (int) $pdo->query("SELECT COUNT(*) FROM crm_loc_overrides WHERE crm_loc_ovr_key = 'poste:honoraires'")->fetchColumn(); } catch (Throwable $e) { /* table absente */ }
+        if ($lignes) {
+            setting_put('impl_architecte_avant_2026_11', json_encode($lignes, JSON_UNESCAPED_UNICODE));
+            $del = $pdo->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_id = ?');
+            foreach ($lignes as $l) $del->execute([(int) $l['crm_loc_refl_id']]);
+            audit_log('implantation_ligne_deleted', 'implantation', 'honoraires', ['reprise' => 'impl_architecte_2026_11', 'n' => count($lignes)]);
+        }
+        $montant = array_sum(array_map(fn ($l) => (float) ($l['crm_loc_refl_qty'] ?? 1) * (float) $l['crm_loc_refl_prix_net'], $lignes));
+        setting_put('impl_architecte_2026_11', date('c'));
+        setting_put('impl_architecte_2026_11_bilan', json_encode(['le' => date('Y-m-d H:i:s'), 'lignes' => count($lignes), 'montant' => $montant, 'dossiers_avec_reel' => $reels], JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('impl_architecte_2026_11 : ' . $e->getMessage()); }
 }
 
 /**
@@ -6783,7 +6876,7 @@ function crm_loc_seed_ref(): void
     }
     if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref_postes')->fetchColumn()) {
         $postes = [
-            ['honoraires', 'Honoraires & études', 'Engagés avant travaux', 'credit', 1, null, 24800, 0.86],
+            ['honoraires', 'Honoraires & études', 'Engagés avant travaux', 'credit', 1, null, 15000, 0.86],
             ['gros_oeuvre', 'Gros œuvre & second œuvre', 'Entreprise générale — facture de chantier', 'credit', 1, null, 133500, 0.57],
             ['electricite', 'Électricité & éclairage', 'Électricien agréé — facture et certificat', 'credit', 1, null, 29000, 0.76],
             ['froid', 'Froid & conservation', 'Frigoriste — fourniture et pose', 'leasing', 1, null, 80200, 0.63],
@@ -6804,7 +6897,6 @@ function crm_loc_seed_ref(): void
         // Catalogue de départ : les lignes de chaque poste (somme = brut du poste).
         // Base de l'investissement — à affiner ligne par ligne dans l'onglet Catalogue.
         $lignes = [
-            ['honoraires', 'Architecte & permis', 'bureau_etudes', 9800],
             ['honoraires', 'Bureau d’études techniques', 'bureau_etudes', 7500],
             ['honoraires', 'Coordination sécurité', 'bureau_etudes', 3500],
             ['honoraires', 'Études de sol & mesurage', 'bureau_etudes', 4000],
@@ -17602,6 +17694,7 @@ function read_state(): array
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
     crm_pacte_associe_retire_2026_10();
+    crm_conditions_unites_2026_11();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement
     // du CRM après un déploiement (le cron de production ne tourne pas toujours) ;
     // ensuite, une lecture de réglage.

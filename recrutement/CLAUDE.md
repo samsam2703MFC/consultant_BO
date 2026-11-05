@@ -3123,6 +3123,17 @@
   estimé et fixé par cet organisme, le franchisé communique le montant avec l'attestation de la garantie ;
   rétro-planning du Guide pré-ouverture idem. FR + NL. La garantie reste exigée (à première demande, avant
   l'ouverture, pendant toute la durée du contrat).
+  · **Conditions du réseau saisies sans unité** (même jour, client : « oui, corrige-les ») : le contrat
+  imprimait « une formation théorique de 5 », « système de caisse : 399 € HT ». Reprise UNE fois
+  `crm_conditions_unites_2026_11()` (`CONDITIONS_UNITES_2026_11`, drapeau `conditions_unites_2026_11`,
+  appelée par `read_state` et `doc_termes_lire`) : `formation_theorique` « 5 (cinq) jours » ·
+  `formation_pratique` « 14 (quatorze) jours » · `redevance_caisse` « 399 € HT (trois cent nonante-neuf
+  euros hors taxes) par mois » · `redevance_cashdro` « 150 € HT (cent cinquante euros hors taxes) par
+  mois » · `com_numerique` « 0 € (aucune redevance) » — et leurs `.nl` (« 5 (vijf) dagen »… « 0 € (geen
+  bijdrage) »), sinon le DIP néerlandais reprenait le français. Seulement si la valeur du réseau vaut
+  encore le chiffre nu relevé ; une valeur changée depuis est gardée et nommée ; les lieux ne sont pas
+  touchés. Anciennes valeurs `conditions_unites_avant_2026_11`, bilan `conditions_unites_2026_11_bilan`
+  (diagnostic des données, « Concordance des montants »). PDF relus : DIP 145 p., contrat 66 p.
 - **Version 38 : le Guide pré-ouverture lit l'écran Guides** — `<section data-guide="preouverture"></section>`
   (corps du guide, avant « Contenu du guide ») et `<section data-guide="retroplanning"></section>` (annexe 1,
   avant « 3. Après l'ouverture ») sont remplacés à la génération par `GET /guides/html?prospect=&lang=`
@@ -3845,6 +3856,14 @@
   (`exploit:royalties_pct` / `exploit:marketing_pct`) comptés, jamais touchés.
   Un DIP déjà généré garde son budget. Changer une redevance du contrat =
   changer AUSSI ces deux lignes du référentiel.
+- **« Architecte & permis » retiré du référentiel** (client, 5 nov. 2026 : « doublon » — les plans de
+  l'Architecte sont compris dans le droit d'entrée depuis le DIP v35, art. 4.3.2) : la ligne du poste
+  « Honoraires & études » (3 500 € en production ; 9 800 € dans le catalogue de départ) quitte le
+  catalogue — reprise UNE fois `crm_loc_architecte_2026_11()` (après `crm_loc_pnl_redevances_2026_11`,
+  drapeau `impl_architecte_2026_11`, ligne retirée gardée dans `impl_architecte_avant_2026_11`, bilan
+  `impl_architecte_2026_11_bilan` : dossiers qui portent un réel `poste:honoraires`, non touchés). Le poste
+  = la somme de ses lignes (`posteBrut`) : l'investissement de chaque dossier sans réel sur ce poste baisse
+  d'autant. Base neuve : la ligne n'est plus semée (brut du poste 15 000 €).
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans

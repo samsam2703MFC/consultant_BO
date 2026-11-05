@@ -454,4 +454,8 @@ try {
         $st->execute([$r['c']]);
         foreach ($st as $l) printf("        · %-44s %10s €\n", mb_substr((string) $l['p'], 0, 44), number_format((float) $l['q'] * (float) $l['x'], 0, ',', '.'));
     }
+    foreach (['conditions_unites_2026_11_bilan' => 'Reprise des unités (Conditions du contrat)', 'impl_architecte_2026_11_bilan' => 'Retrait de « Architecte & permis » (référentiel)'] as $sk => $lib) {
+        $b = (string) $pdo->query('SELECT svalue FROM crm_settings WHERE skey = ' . $pdo->quote($sk))->fetchColumn();
+        echo '  ' . $lib . ' : ' . ($b !== '' ? $b : "pas encore faite (au premier chargement du CRM)") . "\n";
+    }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
