@@ -89,3 +89,8 @@ if ($dip && function_exists('dip_verrou')) {
 }
 echo "Fichiers du projet #15 et leur vue :\n";
 foreach (proj_liste_ecran(15) as $f) echo "  · {$f['ref']} · {$f['dossier']} · {$f['nom']} · vue " . ($f['vue'] ?: '—') . "\n";
+
+// Le modèle du DIP en base a-t-il la page de garde v41 (photo) ?
+$tb = (string) $pdo->query("SELECT body FROM crm_doc_templates WHERE code = 'dip' ORDER BY id LIMIT 1")->fetchColumn();
+$v = $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'dip_lib_version'")->fetchColumn();
+echo "\nModèle DIP en base : lib v" . ($v ?: '?') . ' · page de garde ' . (strpos($tb, 'data-couv="photo"') !== false ? 'AVEC photo (v41)' : (strpos($tb, 'dip-couv') !== false ? 'sans photo (v40)' : 'absente')) . "\n";
