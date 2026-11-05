@@ -3113,7 +3113,9 @@
   comprises. Diagnostic des données : section « Concordance des montants » (Conditions du contrat du
   réseau, défauts des modèles, lieux adaptés, référentiel du dossier d'implantation : postes droits,
   formation, honoraires et leurs lignes).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (35) + `DIP_ANCIENS`
+- **Version 36** : le 5e pôle des fiches imprimées du guide des formations devient « Organisation » (NL
+  « Organisatie »).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (36) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4618,8 +4620,9 @@
   continu ; bloquantes = pré-ouverture et ouverture ; pôles = blocs 6, 7, 8, 9, 10 (hygiène, production,
   vente, stage, mise en route). Réglages du CRM : `formation_referentiel` (`{id: {phase, bloq, poles}}`,
   seulement les écarts), noms des 5 pôles FR / NL `formation_poles` (défaut Finition · Respect de la fiche
-  technique · Rapidité · Propreté · **Autonomie** — le 5e pôle est À CONFIRMER par le client ; NL Afwerking ·
-  Naleving van de technische fiche · Snelheid · Netheid · Zelfstandigheid), repère du réseau
+  technique · Rapidité · Propreté · **Organisation** — choix du client, 5 nov. 2026 ; NL Afwerking ·
+  Naleving van de technische fiche · Snelheid · Netheid · Organisatie ; un réglage resté sur l'ancien
+  « Autonomie » suit d'office), repère du réseau
   `formation_repere` (4 / 5 par défaut, pointillés des graphiques, 0 = aucun) — `GET|PUT
   /formation/referentiel` {items, nomsPoles, repere}. Le formateur dit **Réussi / Pas réussi** et, si la
   compétence le demande, note les 5 pôles de 1 à 5 (exigés) ; un point garde `reussi`, `poles`, `bloq`,

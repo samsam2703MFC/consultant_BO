@@ -28,7 +28,7 @@ const FMT_PHOTOS_PAR_BLOC = 12;
 
 /** Les 5 pôles notés de 1 à 5 par le formateur sur chaque formation qui le demande (client, 4 nov. 2026 :
  *  « finition, respect de la fiche technique, rapidité, propreté — les 5 pôles à noter à chaque formation,
- *  ensuite un petit graphique type spider » ; maquette validée, le 5e pôle « Autonomie » à confirmer).
+ *  ensuite un petit graphique type spider » ; maquette validée ; 5e pôle « Organisation », client, 5 nov. 2026).
  *  Une appréciation : elle ne décide pas de l'attestation ; c'est « Réussi » qui compte. Les noms se
  *  règlent dans le CRM (réglage formation_poles, FR + NL). */
 const FMT_NOTE_MAX = 5;
@@ -37,7 +37,7 @@ const FMT_POLES_DEFAUT = [
     ['fr' => 'Respect de la fiche technique', 'nl' => 'Naleving van de technische fiche'],
     ['fr' => 'Rapidité', 'nl' => 'Snelheid'],
     ['fr' => 'Propreté', 'nl' => 'Netheid'],
-    ['fr' => 'Autonomie', 'nl' => 'Zelfstandigheid'],
+    ['fr' => 'Organisation', 'nl' => 'Organisatie'],
 ];
 
 /** Les noms des 5 pôles (réglage du CRM, sinon les défauts) : [['fr' =>, 'nl' =>] × 5]. */
@@ -47,6 +47,8 @@ function fmt_poles(): array
     $out = [];
     foreach (FMT_POLES_DEFAUT as $i => $d) {
         $fr = trim((string) ($r[$i]['fr'] ?? '')); $nl = trim((string) ($r[$i]['nl'] ?? ''));
+        // L'ancien défaut du 5e pôle (« Autonomie », avant le choix du client) suit le nouveau.
+        if ($fr === 'Autonomie') $fr = ''; if ($nl === 'Zelfstandigheid') $nl = '';
         $out[] = ['fr' => $fr !== '' ? mb_substr($fr, 0, 60) : $d['fr'], 'nl' => $nl !== '' ? mb_substr($nl, 0, 60) : $d['nl']];
     }
     return $out;
