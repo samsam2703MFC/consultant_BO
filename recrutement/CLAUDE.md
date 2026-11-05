@@ -3281,7 +3281,10 @@
   franchise L’Atelier By », « Document d’information précontractuelle », « Livre X, titre 2 du CDE », puis Remis à
   (`civilite` `nom`, et `civilite_2` `nom_2` sous `data-si="deuxieme_personne=oui"`), Projet (« L’Atelier By {{ zone }} »),
   DIP n° (`dip_numero`, désormais déclaré par le DIP lui-même), Date (`date`), mention confidentielle (art. X.26 à X.33) ;
-  `page-break-after: always`. Mise en page en blocs et en mm (wkhtmltopdf). FR + NL (« Precontractueel
+  `page-break-after: always`. **Sans cases « Paraphe des parties »** (client : « sans les signatures page de
+  garde ») : `docpdf_a_couverture` → le pied de wkhtmltopdf (`docpdf_pied_html`, `$sansPremiere`) masque le paraphe
+  sur la page 1 du fichier (premier morceau d'un dossier seulement) ; « 1 / N » reste ; `DOCPDF_PAPIER_V` = 4 (les PDF
+  gardés se refont). L'impression du navigateur (🖨) garde son pied fixe. Mise en page en blocs et en mm (wkhtmltopdf). FR + NL (« Precontractueel
   informatiedocument », « Overhandigd aan »). Relue avec le moteur de production (diagnostic des données sur la branche :
   une feuille, paraphe et « 1 / 48 ») ; le DIP d'exemple (`tools/fixtures/docpdf-exemple.json`) la porte. Un DIP déjà
   généré n'en a pas : le régénérer.
