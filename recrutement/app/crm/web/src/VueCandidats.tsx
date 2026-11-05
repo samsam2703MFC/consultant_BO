@@ -11,6 +11,7 @@
  * La règle « une seule surface pour le parcours » tient : la fiche est la
  * même, elle change seulement de place.
  */
+import { BadgeLangue } from './langueLieu'
 import { useState } from 'react'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
 import { clamp, GROUPES_NOUVEAU, groupeNouveau, phaseInk } from './data'
@@ -67,6 +68,8 @@ export function VueCandidats(p: {
   filtreMail: boolean; onFiltreMail: (v: boolean) => void
   /** Le lieu, court (« Tubize ») — seule 2e ligne de chaque candidat. */
   lieuCourt: (c: Candidate) => string
+  /** Le lieu visé, pour son badge de langue (FR, NL, FR · NL, DE). */
+  lieuLangue?: (c: Candidate) => { cp?: string | null; nom: string } | null
   estNouveau: (c: Candidate) => boolean
   detail: React.ReactNode
   /** Le volet de droite porte la fiche (pas de marge, pas de défilement à lui). */
@@ -191,6 +194,8 @@ export function VueCandidats(p: {
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : '#1D1D1F' }}>{c.name}</span>
                     <span title={lieu} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>{lieu}</span>
                   </span>
+                  {/* Colonne FIXE : la langue du lieu visé. */}
+                  <span style={{ flex: '0 0 auto', width: 46, display: 'inline-flex', justifyContent: 'center' }}>{(() => { const x = p.lieuLangue?.(c); return x ? <BadgeLangue cp={x.cp} nom={x.nom} /> : null })()}</span>
                   {/* Colonne FIXE : l'étape, et « Nouveau » dessous (règle client : badges alignés). */}
                   <span style={{ flex: '0 0 auto', width: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
                     <BadgeEtape i={i} N={N} phases={p.phases} gris={!!c.closed} />

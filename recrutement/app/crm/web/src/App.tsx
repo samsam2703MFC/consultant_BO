@@ -490,6 +490,11 @@ export default function App() {
     return k !== '' && (k === zoneKey(oppName(o)) || k === zoneKey(o.city))
   }
   /** L'emplacement d'une fiche : identifiant, puis libellé complet, puis ville. */
+  /** Le lieu visé, pour son badge de langue (fiche, liste des candidats) : l'emplacement rattaché, sinon le libellé saisi. */
+  const lieuLangueDe = (c: Candidate): { cp?: string | null; nom: string } | null => {
+    const o = oppDe(c)
+    return o ? { cp: o.postalCode, nom: o.city } : c.zone && c.zone !== 'En attente' ? { cp: null, nom: c.zone } : null
+  }
   const oppDe = (c: Candidate): Opportunity | null =>
     (c.oppId ? s.opportunities.find((o) => o.id === c.oppId) : undefined)
     ?? s.opportunities.find((o) => zoneKey(c.zone) !== '' && zoneKey(oppName(o)) === zoneKey(c.zone))
@@ -3110,7 +3115,7 @@ export default function App() {
               key={w.name}
               inline={inline}
               c={w}
-              lieuLangue={(() => { const o = oppDe(w); return o ? { cp: o.postalCode, nom: o.city } : w.zone && w.zone !== 'En attente' ? { cp: null, nom: w.zone } : null })()}
+              lieuLangue={lieuLangueDe(w)}
               // Répondre par SMS sous les bulles du Fil : le même composeur que
               // « Écrire → SMS » (modèles qui apprennent).
               composeurSms={settings?.smsConfigured && (w.phone ?? '').trim() ? (fermer) => (
@@ -3639,6 +3644,7 @@ export default function App() {
                 barreNouveaux={portee === 'nouveaux' ? { envoyer: rien.length, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
                 lieuCourt={lieuCourt}
+                lieuLangue={lieuLangueDe}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
                 detailFiche={ficheInline && wizCand != null}
                 detail={ficheInline && wizCand != null ? ficheEl(true) : portee === 'nouveaux' ? (

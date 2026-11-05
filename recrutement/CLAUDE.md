@@ -4182,6 +4182,9 @@
   **Fiche candidat** (client : « mettre aussi le badge langue dans la fiche candidat ») : à droite du badge « 📍 Lieu
   souhaité », la langue du LIEU visé (prop `lieuLangue` de `FicheCandidat` : l'emplacement rattaché `oppDe`, sinon le
   libellé saisi ; rien pour « En attente ») — distincte de la pastille NL / EN de la langue du CANDIDAT, avant le lieu.
+  **Liste des candidats** (écran Candidats, `VueCandidats`, client : « mettre aussi le badge langue dans la liste des
+  candidats ») : colonne FIXE de 46 px avant le badge d'étape, prop `lieuLangue` = `lieuLangueDe` (`App.tsx`, la même
+  règle que la fiche).
 - **Gérer les emplacements** : colonne FIXE de 300 px — interrupteur (46 × 27) « Emplacement » / « Zone »
   (`basculerNature`) et, pour un emplacement non archivé, **« Dossier d'implantation › »** (prop `onAssistant`). Les
   boutons 🖨 de la ligne ont rejoint l'assistant.
