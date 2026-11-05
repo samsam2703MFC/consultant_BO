@@ -4165,7 +4165,15 @@
   Paramètres, divisé en plusieurs onglets » ; `#/parametres/referentiel-implantation`, l'ancien `#/implantations` y
   mène) : `Implantations` sans `assistant`, quatre sous-onglets — Compte de résultat (`PnlEditor`) · Financement
   (conditions de financement et défauts, « Enregistrer ») · Catalogue des postes (colonne « Annexe 8 ») · Prix au m² &
-  fournisseurs (lecture) ; `ReseauTab` prop `partie`. Plus d'entrée dans le menu Développement.
+  fournisseurs ; `ReseauTab` prop `partie`. Plus d'entrée dans le menu Développement.
+  · **Prix au m² : min et max éditables** (client, 5 nov. 2026 : « mettre un champ éditable min et max ») —
+  `PrixM2Carte`, enregistré en quittant le champ (`PUT /implantations-prix-m2/{ouvrage}` {prixMin, prixNet} ; min > max =
+  422, dit sur la ligne). Ces prix ne sont toujours PAS lus par l'annexe 8 (c'est le catalogue des postes qui l'est).
+  · **Fournisseurs réseau : liste déroulante qui apprend** (client, même jour : « une drop list avec possibilité de
+  rajouter des entrées ») — `FournisseursCarte` : par corps de métier « à nommer au dossier » + les entreprises déjà
+  proposées (`crm_loc_ref_four_choix` : corps, nom ; rendues en `choix`) + « ＋ Ajouter… » (champ, Entrée = enregistrée et
+  gardée dans la liste) ; ✕ retire l'entreprise choisie de la liste (`PUT /implantations-fournisseurs/{corps}`
+  {entreprise | ajouter | retirer}). Ces listes nourrissent aussi les fournisseurs proposés d'un dossier (`fournisseursConnus`).
 
 ## Dossier type (première présentation au candidat) et projection sur 3 ans
 
