@@ -3312,8 +3312,9 @@
   le DIP partout : `rangAnnexe` (-1), `CODE_PAGE_GARDE` / `estPageGarde` (`api.ts`), onglets et aperçu de Générer
   (`docs`, enregistrement : le DIP d'abord), `piecesDossier` + `DossierGenere.avant` (`DocumentsGeneres.tsx` : lecture,
   « PDF du dossier », PDF pour DocuSign de l'assistant), Registre légal (« PDF + N annexes »), listes de modèles
-  (« Garde »). Elle garde un pied « Paraphe des parties » (le pied du dossier est celui du premier document), masqué sur
-  sa page par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
+  (« Garde »). **Sans « Paraphe des parties »** (v44, client : « pas de Paraphe des parties dans la page de garde ») : le
+  pied du dossier assemblé est celui du PREMIER document qui en porte vraiment un (`docpdf_rendre`, lu par
+  `docpdf_paraphe` — pas le CSS du pied, qui nomme toujours la classe), masqué sur la page 1 par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
   pages, dossier : page 1 = garde, paraphe dès la page 2. Les e-mails joignent sa page en PDF à part.
 - **Date d'effet du contrat (art. 25) = remise du DIP + 31 jours** (client, 5 nov. 2026 : « changer Date d'effet du
   contrat, art. 25 — ____ — et marquer comme réponse à partir du 31e jour + date de signature du DIP ») :
@@ -3333,7 +3334,7 @@
   evolution">` (FR + NL) remplacées par `appliquerReseauDip` (`reseauDip.ts`, phrases et en-têtes FR / NL écrits) à la
   génération et dans l'aperçu du Registre légal ; rien d'enregistré = le texte du modèle. Un DIP déjà généré garde ses
   chiffres.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (43) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (44) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
