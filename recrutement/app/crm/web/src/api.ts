@@ -23,6 +23,8 @@ export type Opportunity = {
   onLanding?: boolean; ready?: boolean
   // coordonnées pour la carte de la page franchise (migration landing-map.sql).
   lat?: number | null; lng?: number | null; mapReady?: boolean
+  /** Zone de développement ou emplacement précis (lui seul a un dossier d'implantation). */
+  nature?: 'zone' | 'emplacement'
 }
 
 let onUnauthorized: (() => void) | null = null

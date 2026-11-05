@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
   addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
@@ -55,23 +56,60 @@ function Help({ title, children }: { title?: string; children: React.ReactNode }
   )
 }
 
-export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed, userName = '' }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void; userName?: string }) {
+/** Étapes de l'assistant d'un emplacement : une par section de la fiche, puis photos, investissement, exploitation, dossier. */
+type EtapeImpl = { k: string; lb: string; tab: 'impl' | 'invest' | 'exploit' | 'dossier'; sec?: string }
+const ETAPES_IMPL: EtapeImpl[] = [
+  ...SECTIONS.map((s) => ({ k: 'sec:' + s.id, lb: s.titre.replace(/\s+—.*$/, ''), tab: 'impl' as const, sec: s.id })),
+  { k: 'photos', lb: 'Photos', tab: 'impl' }, { k: 'invest', lb: 'Investissement', tab: 'invest' },
+  { k: 'exploit', lb: 'Exploitation', tab: 'exploit' }, { k: 'dossier', lb: 'Dossier PDF', tab: 'dossier' },
+]
+
+/**
+ * Implantations (client, 5 nov. 2026 : « Implantation, c'est le wizard de remplissage d'emplacement ») :
+ *  · `assistant` posé = l'ASSISTANT du dossier d'un emplacement précis (plein écran, étapes horizontales), ouvert depuis
+ *    Gérer les emplacements (interrupteur « Emplacement » de la ligne) ou par tout lien vers un dossier ;
+ *  · sinon = l'écran du menu, réduit aux réglages du réseau (Référentiel, Catalogue des postes).
+ */
+export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed, userName = '', assistant = null, onCloseAssistant }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void; userName?: string; assistant?: { implId?: string; oppId?: number } | null; onCloseAssistant?: () => void }) {
+  const wiz = !!assistant
+  const [etape, setEtape] = useState(0)
   const [list, setList] = useState<ImplListItem[]>([])
   // « Ouvrir l'implantation » depuis un emplacement : on arrive directement
   // sur le bon dossier (le focus est consommé pour les visites suivantes).
-  const [id, setId] = useState(focusId ?? '')
+  const [id, setId] = useState(assistant?.implId ?? focusId ?? '')
   useEffect(() => { if (focusId) onFocusConsumed?.() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const [d, setD] = useState<Implantation | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [tab, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('impl')
+  const [tabEcran, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('reseau')
+  const et = ETAPES_IMPL[Math.min(etape, ETAPES_IMPL.length - 1)]
+  // Dans l'assistant, l'onglet suit l'étape ; l'écran du menu n'a que Référentiel et Catalogue.
+  const tab: 'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue' | 'dossier' = wiz ? et.tab : tabEcran
+  /** « Ouvrir l'Investissement → » et consorts : dans l'assistant, l'étape correspondante. */
+  const allerTab = (t: 'invest' | 'exploit') => { if (wiz) setEtape(ETAPES_IMPL.findIndex((e) => e.tab === t)); else setTab(t) }
   const [pubBusy, setPubBusy] = useState(false)
   const [dossier, setDossier] = useState<false | 'complet' | 'synthese' | 'type'>(false)   // aperçu A4 + enregistrement PDF
+  const dossierRef = { current: dossier }
   const [langDos, setLangDos] = useLangueDossier()   // FR · NL · EN : la langue d'ouverture du dossier, la même qu'Emplacements
 
   const [consultants, setConsultants] = useState<string[]>([])
-  useEffect(() => { void listImplantations().then((l) => { setList(l); if (l.length && !id) setId(l[0].id) }); void listConsultantNames().then(setConsultants) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  const [introuvable, setIntrouvable] = useState(false)
+  useEffect(() => {
+    void listImplantations().then((l) => {
+      setList(l)
+      if (assistant?.oppId != null && !assistant.implId) { const x = l.find((i) => i.oppId === assistant.oppId); if (x) setId(x.id); else setIntrouvable(true) }
+      else if (l.length && !id) setId(l[0].id)
+    })
+    void listConsultantNames().then(setConsultants)
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Échap ferme l'assistant (après confirmation s'il reste des modifications).
+  useEffect(() => {
+    if (!wiz) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !dossierRef.current) { e.stopPropagation(); fermerWiz() } }
+    window.addEventListener('keydown', k, true)
+    return () => window.removeEventListener('keydown', k, true)
+  })
   useEffect(() => { if (id) { setD(null); setOpenSec(null); void getImplantation(id).then((x) => { setD(x); setDirty(false) }) } }, [id])   // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (x: unknown) => { const n = Number(x); return isFinite(n) ? n : 0 }
@@ -169,6 +207,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     if (ok && ovrOk) { setDirty(false); void listImplantations().then(setList) }
   }
 
+  const fermerWiz = () => { if (dirty && !confirm('Des modifications ne sont pas enregistrées. Fermer quand même ?')) return; onCloseAssistant?.() }
+
   const plafond = eff('plafond_endettement')
 
   const field = (ch: Champ) => {
@@ -226,27 +266,21 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     )
   }
 
-  return (
+  const ecran = (
     <div style={{ animation: 'crmUp .3s ease' }}>
       {/* En-tête : le nom de la boutique EST la drop-liste (une seule source),
           Enregistrer à droite, les 3 onglets sur leur propre ligne dessous. */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12, paddingRight: wiz ? 40 : 0 }}>
         <div style={{ flex: '1 1 340px', minWidth: 0 }}>
-          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: '0 0 6px' }}>Implantations</p>
-          {tab === 'impl' || tab === 'invest' || tab === 'exploit' ? (
-            <div style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
-              <select className="crm-in" value={id} onChange={(e) => setId(e.target.value)} title="Changer d'implantation"
-                style={{ appearance: 'none', WebkitAppearance: 'none', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 13, padding: '10px 44px 10px 16px', fontSize: '19px', fontWeight: 600, letterSpacing: '-.01em', color: '#1D1D1F', fontFamily: 'inherit', cursor: 'pointer', maxWidth: '100%', textOverflow: 'ellipsis' }}>
-                {list.map((l) => <option key={l.id} value={l.id}>{l.nom || l.ville}{l.adresse ? ' — ' + l.adresse : ''}</option>)}
-              </select>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={ACCENT} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', right: 15, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}><polyline points="6 9 12 15 18 9" /></svg>
-            </div>
+          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: '0 0 6px' }}>{wiz ? 'Dossier d’implantation de l’emplacement' : 'Implantations'}</p>
+          {wiz ? (
+            <h1 style={{ fontSize: '22px', fontWeight: 600, letterSpacing: '-.01em', margin: 0 }}>{String(d?.v.nom ?? '') || (introuvable ? 'Dossier introuvable' : 'Chargement…')}</h1>
           ) : (
             <h1 style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{tab === 'reseau' ? 'Référentiel réseau' : 'Catalogue des postes'}</h1>
           )}
         </div>
-        {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && (
-          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
+        {wiz && (
+          <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto', flexWrap: 'wrap' }}>
             {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
             {/* Le dossier complet : les cinq volets de l'écran mis en pages A4,
                 avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
@@ -266,17 +300,36 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier type
             </button>
-            {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 6, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
-            {(tab === 'impl' || tab === 'invest' || tab === 'exploit') && <button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
+            {<span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 6, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
+            {<button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
           </div>
         )}
       </div>
-      {/* Les 3 onglets, sur leur propre ligne. */}
-      <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 11, padding: 3, marginBottom: 16 }}>
-        {([['impl', 'Implantation'], ['invest', 'Investissement'], ['exploit', 'Exploitation'], ['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
-          <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#86868B', boxShadow: tab === k ? '0 1px 3px rgba(60,60,67,.12)' : 'none' }}>{lb}</button>
-        ))}
-      </div>
+      {/* Assistant : les étapes en ligne (horizontal), chacune avec son état ; l'écran du menu : ses deux onglets. */}
+      {wiz ? (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+          {ETAPES_IMPL.map((e, i) => {
+            const p = e.sec && compl ? compl.per[e.sec] : null
+            const fait = p ? p.filled >= p.total : false
+            const cur = i === etape
+            return (
+              <button key={e.k} onClick={() => setEtape(i)} title={p ? `${p.filled}/${p.total} champs remplis${p.missing.length ? ' — manque : ' + p.missing.join(', ') : ''}` : e.lb}
+                style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 8, border: cur ? `1px solid ${ACCENT}` : '1px solid rgba(60,60,67,.12)', background: cur ? '#fff' : '#F8F8FA', borderRadius: 9, padding: '7px 12px', cursor: 'pointer', fontFamily: FONT }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 600, background: fait ? '#1A6629' : cur ? ACCENT : '#E5E5EA', color: fait || cur ? '#fff' : '#5A5A5F' }}>{fait ? '✓' : i + 1}</span>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: cur ? '#1D1D1F' : '#5A5A5F', whiteSpace: 'nowrap' }}>{e.lb}</span>
+                {p && <span style={{ fontSize: '10.5px', fontWeight: 600, color: fait ? '#1A6629' : '#8A6215' }}>{p.filled}/{p.total}</span>}
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 11, padding: 3, marginBottom: 16 }}>
+          {([['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
+            <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#86868B', boxShadow: tab === k ? '0 1px 3px rgba(60,60,67,.12)' : 'none' }}>{lb}</button>
+          ))}
+        </div>
+      )}
+      {wiz && introuvable && <div style={{ ...card, color: '#9B2C2C', fontSize: '13px' }}>Cet emplacement n’a pas encore de dossier d’implantation (un emplacement archivé n’en reçoit pas). Désarchivez-le, ou rouvrez l’assistant dans un instant.</div>}
 
       {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
@@ -318,7 +371,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     ? <>✓ Scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))}, lu par l'espace candidat.</>
                     : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
                 </div>
-                <button onClick={() => setTab('invest')} style={{ display: 'block', width: '100%', marginTop: 9, background: 'none', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 6, padding: 9, fontSize: '12px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
+                <button onClick={() => allerTab('invest')} style={{ display: 'block', width: '100%', marginTop: 9, background: 'none', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 6, padding: 9, fontSize: '12px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
                   Ouvrir l'Investissement →
                 </button>
               </div>
@@ -347,17 +400,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               </div>
             )
           })()}
-          <button onClick={() => setTab('reseau')} title="Fixe pour toutes les implantations — réglé une fois" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#86868B', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
+          {!wiz && <button onClick={() => setTab('reseau')} title="Fixe pour toutes les implantations — réglé une fois" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#86868B', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
             <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#86868B', flex: '0 0 auto' }}><Ic d={IC_GEAR} /></span>
             <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5A5A5F', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b></span>
-          </button>
+          </button>}
         </div>
 
         <main style={{ minWidth: 0 }}>
           {!d && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement de l'implantation…</div>}
           {/* Photos de l'emplacement : elles font une page du dossier PDF. Six au
               plus, envoyées dès le choix du fichier, légende modifiable. */}
-          {d && (() => {
+          {d && (!wiz || et.k === 'photos') && (() => {
             const photos = (d.files ?? []).filter((f) => f.key === 'photo')
             return (
               <div style={card}>
@@ -398,8 +451,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             </div>
           )}
           {d && compl && SECTIONS.map((s, i) => {
+            if (wiz && et.sec !== s.id) return null
             const p = compl.per[s.id]
-            const open = openSec === s.id
+            const open = wiz || openSec === s.id
             return (
               <div key={s.id} id={'impl-' + s.id} style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
                 <button onClick={() => setOpenSec(open ? '' : s.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
@@ -474,9 +528,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         <div style={card}>
           <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
             Détail des postes du catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>
-            <button onClick={() => setTab('catalogue')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {!wiz && <button onClick={() => setTab('catalogue')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               Modifier dans le Catalogue des postes →
-            </button>
+            </button>}
           </h3>
           {(() => {
             const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
@@ -641,9 +695,9 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           <div style={card}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
               Compte d'exploitation prévisionnel
-              <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {!wiz && <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Régler la structure dans le Référentiel →
-              </button>
+              </button>}
             </h3>
             {caA <= 0 ? (
               <div style={{ fontSize: '13px', color: '#8A6215', background: '#FBF6EC', border: '1px solid #EAD9B8', borderRadius: 11, padding: '12px 15px', marginTop: 14 }}>
@@ -698,8 +752,48 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
       })()}
       {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
+      {/* Dernière étape : les trois formes du dossier imprimable (rien n'y est ressaisi). */}
+      {wiz && tab === 'dossier' && (
+        <div style={card}>
+          <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px' }}>Dossier imprimable</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>{compl && <span style={{ fontSize: '12px', color: compl.pct >= 100 ? '#1A6629' : '#8A6215', fontWeight: 600 }}>Fiche complétée à {compl.pct} %</span>}<span style={{ marginLeft: 'auto' }}><ChoixLangueDossier lang={langDos} onChange={setLangDos} /></span></div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+            {([['complet', 'Dossier complet', 'Toutes les pages + annexes (études, devis)'], ['synthese', 'Dossier 1 page', 'Identité, chiffres clés, financement, compte de résultat'], ['type', 'Dossier type', 'Première présentation au candidat, exploitation sur 3 ans']] as const).map(([m, lb, tip]) => (
+              <button key={m} onClick={() => setDossier(m)} disabled={!d || !c}
+                style={{ textAlign: 'left', border: '1px solid rgba(60,60,67,.12)', background: '#fff', borderRadius: 12, padding: '14px 16px', cursor: d && c ? 'pointer' : 'default', fontFamily: FONT, opacity: d && c ? 1 : 0.5 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '14px', fontWeight: 600, color: '#1D1D1F' }}><Ic d={IC_DOC} size={15} />{lb}</span>
+                <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 4 }}>{tip}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {wiz && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+          <button onClick={() => setEtape((x) => Math.max(0, x - 1))} disabled={etape === 0}
+            style={{ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '10px 18px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: etape === 0 ? 'default' : 'pointer', opacity: etape === 0 ? 0.4 : 1 }}>‹ Précédent</button>
+          <span style={{ fontSize: '12px', color: '#86868B' }}>Étape {etape + 1} sur {ETAPES_IMPL.length}</span>
+          <span style={{ marginLeft: 'auto' }} />
+          {etape < ETAPES_IMPL.length - 1
+            ? <button onClick={() => { if (dirty) void save(); setEtape((x) => x + 1) }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et suivant ›' : 'Suivant ›'}</button>
+            : <button onClick={() => { if (dirty) void save().then(() => onCloseAssistant?.()); else onCloseAssistant?.() }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et fermer' : 'Terminer'}</button>}
+        </div>
+      )}
+
       {dossier && d && c && <DossierImpl d={d} c={c} mode={dossier} langInitiale={langDos} onLang={setLangDos} candidats={candidates} stages={stages} editePar={userName} onClose={() => setDossier(false)} />}
     </div>
+  )
+  if (!wiz) return ecran
+  // L'assistant : plein écran au-dessus de Gérer les emplacements (z-index 205 : au-dessus de « Éditer », 200).
+  return createPortal(
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 205, display: 'flex', justifyContent: 'center', overflowY: 'auto', padding: '28px 16px' }}>
+      <div onClick={fermerWiz} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
+      <div style={{ position: 'relative', width: '100%', maxWidth: 1400, height: 'fit-content', background: '#fff', borderRadius: 18, padding: '22px 26px 24px', boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
+        <button onClick={fermerWiz} aria-label="Fermer" title="Fermer (Échap)" style={{ position: 'absolute', top: 14, right: 14, width: 30, height: 30, border: 'none', background: '#F2F2F7', borderRadius: 8, cursor: 'pointer', fontSize: '15px', color: '#5A5A5F', zIndex: 1 }}>✕</button>
+        {ecran}
+      </div>
+    </div>,
+    document.body,
   )
 }
 

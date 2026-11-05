@@ -38,8 +38,10 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation, editer, onEditerLu, nouveau, depuisReseau }: {
+export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau }: {
   onOpenImplantation?: (implId: string) => void
+  /** L'assistant du dossier d'implantation d'un emplacement précis (interrupteur « Emplacement » de la ligne). */
+  onAssistant?: (oppId: number) => void
   /** Réseau → une boutique du Cockpit sans emplacement : la fiche s'ouvre préremplie (ville, CP), reliée à la boutique. */
   nouveau?: { city: string; postalCode: string; storeId: string } | null
   /** Emplacement à ouvrir en édition à l'arrivée (Générer → « CA à maturité » d'un lieu sans dossier d'implantation). */
@@ -193,6 +195,12 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
     await libererOpportunity(o.id); await load()
   }
   /** Propose (ou retire) l'emplacement dans la liste du formulaire de la page franchise. */
+  const basculerNature = async (o: Opportunity) => {
+    const nature = (o.nature ?? 'emplacement') === 'zone' ? 'emplacement' : 'zone'
+    setItems((l) => l.map((x) => (x.id === o.id ? { ...x, nature } : x)))
+    await saveOpportunity(o.id, { ...o, nature })
+    await load()
+  }
   const toggleLanding = async (o: Opportunity) => { await saveOpportunity(o.id, { ...o, onLanding: !o.onLanding }); await load() }
   const remove = async (o: Opportunity) => {
     if (window.confirm(`Supprimer définitivement « ${o.city} — ${o.spot} » ? Cette action est irréversible.`)) {
@@ -241,22 +249,23 @@ export default function Emplacements({ onOpenImplantation, editer, onEditerLu, n
               <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
-            {/* Impression du dossier d'implantation, sans quitter l'écran (demande client). */}
+            {/* Zone de développement ou emplacement précis (client, 5 nov. 2026) : l'interrupteur ; un emplacement a son
+                dossier d'implantation, rempli par l'assistant (« Dossier d'implantation › »). Colonne de largeur FIXE. */}
             {(() => {
+              const empl = (o.nature ?? 'emplacement') !== 'zone'
               const impl = impls.find((x) => x.oppId === o.id)
-              // Colonne de largeur FIXE, présente même sans dossier : le badge de
-              // statut qui suit reste aligné d'une ligne à l'autre (règle client).
-              if (!impl) return <span style={{ width: 290, flex: '0 0 auto' }} />
-              const enLangue = langDos === 'fr' ? '' : langDos === 'nl' ? ' — en néerlandais' : ' — en anglais'
-              const b = (mode: 'complet' | 'synthese' | 'type', lbl: string, tip: string) => (
-                <button onClick={() => void imprimer(impl.id, mode)} disabled={!!printBusy} title={tip + enLangue}
-                  style={{ ...btn(), padding: '6px 10px', fontSize: '11.5px', whiteSpace: 'nowrap', opacity: printBusy === impl.id + mode ? 0.6 : 1 }}>{printBusy === impl.id + mode ? '…' : lbl}</button>
-              )
               return (
-                <span style={{ display: 'inline-flex', gap: 6, flex: '0 0 auto', width: 290, justifyContent: 'flex-end' }}>
-                  {b('complet', '🖨 Dossier complet', 'Toutes les pages du dossier d’implantation + annexes — aperçu A4 puis Enregistrer en PDF')}
-                  {b('synthese', '🖨 1 page', 'Le dossier en une page A4 : identité, chiffres clés, financement, compte de résultat, photos')}
-                  {b('type', '🖨 Type', 'Le dossier type de première présentation au candidat : sans nom de lieu, sans étude de marché ni catalogue, avec l’exploitation sur 3 ans')}
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flex: '0 0 auto', width: 300 }}>
+                  <button role="switch" aria-checked={empl} onClick={() => void basculerNature(o)}
+                    title={empl ? 'Emplacement précis : il a son dossier d’implantation. Cliquer pour en faire une zone de développement.' : 'Zone de développement (province, région…) : pas de dossier d’implantation. Cliquer pour en faire un emplacement précis.'}
+                    style={{ position: 'relative', width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: empl ? ACCENT : '#D1D1D6', transition: 'background .15s' }}>
+                    <span style={{ position: 'absolute', top: 3, left: empl ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.2)', transition: 'left .15s' }} />
+                  </button>
+                  <span style={{ width: 82, flex: '0 0 auto', fontSize: '12px', fontWeight: 600, color: empl ? '#1D1D1F' : '#86868B' }}>{empl ? 'Emplacement' : 'Zone'}</span>
+                  {empl && !o.archived && onAssistant
+                    ? <button onClick={() => onAssistant(o.id)} title={impl ? 'Remplir le dossier d’implantation, étape par étape (fiche, photos, investissement, exploitation, dossier PDF)' : 'Le dossier d’implantation se crée à l’ouverture'}
+                        style={{ ...btn(), padding: '6px 11px', fontSize: '11.5px', whiteSpace: 'nowrap', background: ACCENT, color: '#fff', borderColor: ACCENT }}>Dossier d’implantation ›</button>
+                    : <span />}
                 </span>
               )
             })()}

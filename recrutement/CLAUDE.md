@@ -1276,7 +1276,7 @@
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Implantations** ;
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Référentiel implantation** ;
   LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
@@ -4128,6 +4128,28 @@
   largeur fixe, présente même sans dossier, pour que le badge de statut reste
   aligné). Emplacements charge le dossier complet à la demande
   (`getImplantation`) et ouvre le même composant.
+
+## Zone ou emplacement, assistant du dossier d'implantation (5 nov. 2026)
+
+- Client : « déplacer ce formulaire dans Emplacement, avec un wizard horizontal déclenché par un bouton dans la liste
+  (si toggle Emplacement est coché), car c'est soit une zone, soit un emplacement spécifique (si emplacement, il faut
+  faire le dossier complet) » ; « Implantation, c'est le wizard de remplissage d'emplacement ».
+- **`crm_cd_opportunities.nature`** (`zone` · `emplacement`, défaut emplacement ; auto-migration dans
+  `opp_ensure_market_columns`, qui passe UNE fois en zone les « Province … » et « Région de Bruxelles… » ; les régions
+  posées par `crm_opp_regions_poser` naissent zones) ; `nature` dans `opp_row` / `opp_save` (clé absente = conservée).
+  Une zone n'a pas de dossier d'implantation (`crm_loc_seed_from_opportunities` l'ignore).
+- **Gérer les emplacements** : colonne FIXE de 300 px — interrupteur (46 × 27) « Emplacement » / « Zone »
+  (`basculerNature`) et, pour un emplacement non archivé, **« Dossier d'implantation › »** (prop `onAssistant`). Les
+  boutons 🖨 de la ligne ont rejoint l'assistant.
+- **L'assistant** = `Implantations` avec la prop `assistant` ({implId} ou {oppId}), ouvert par App (`implAssistant`,
+  portail plein écran, z-index 205, Échap / ✕ demandent confirmation s'il reste des modifications) : étapes en ligne
+  (`ETAPES_IMPL`) — une par section de la fiche (`SECTIONS` : Identification, Adresse & zone, Surfaces, Bail, Plan de CA,
+  chacune « x/y », ✓ vert quand complète), Photos, Investissement, Exploitation, **Dossier PDF** (complet · 1 page · type,
+  langue) ; « ‹ Précédent » · « Suivant › » (enregistre d'abord s'il y a des modifications) · « Terminer ». Mêmes champs,
+  même calcul (`calculerDossier`), même « Enregistrer ». Tous les liens vers un dossier y mènent (recherche, Générer →
+  CA, Localisations, « Ouvrir l'implantation » d'Éditer l'emplacement).
+- **Menu « Référentiel implantation »** (vue `implantations`, `#/implantations`) : l'écran ne garde que les réglages du
+  réseau — Référentiel et Catalogue des postes.
 
 ## Dossier type (première présentation au candidat) et projection sur 3 ans
 

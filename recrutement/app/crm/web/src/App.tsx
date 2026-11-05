@@ -538,7 +538,9 @@ export default function App() {
   const [unread, setUnread] = useState(0)
   // « Ouvrir l'implantation » depuis la modale d'un emplacement : le dossier
   // à sélectionner en arrivant sur l'écran Implantations.
-  const [implFocus, setImplFocus] = useState<string | null>(null)
+  // Assistant du dossier d'implantation d'un emplacement précis (client, 5 nov. 2026 : « Implantation, c'est le wizard de
+  // remplissage d'emplacement ») : ouvert depuis Gérer les emplacements, la recherche, Générer, Localisations.
+  const [implAssistant, setImplAssistant] = useState<{ implId?: string; oppId?: number } | null>(null)
   /** Emplacement à ouvrir en édition (Générer → CA à maturité d'un lieu sans dossier d'implantation). */
   const [emplEditer, setEmplEditer] = useState<number | null>(null)
   const [emplDepuisReseau, setEmplDepuisReseau] = useState(false)
@@ -942,7 +944,7 @@ export default function App() {
       if (idx >= 0) ouvrirParcours(idx); else set({ view: 'parcours', openIdx: null, openCand: null })
     } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
     else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
-    else if (res.type === 'implantation') { setImplFocus(res.ref); set({ view: 'implantations', openIdx: null, openCand: null }) }
+    else if (res.type === 'implantation') setImplAssistant({ implId: res.ref })
     else set({ view: 'documents', openIdx: null, openCand: null })
   }
 
@@ -2944,7 +2946,7 @@ export default function App() {
   const allerEmplacement = (oppId: number, implId: string | null) => {
     setGenDossier(null)
     fermerParcours()
-    if (implId) { setImplFocus(implId); aller('implantations') }
+    if (implId) setImplAssistant({ implId })
     else { setEmplEditer(oppId); aller('emplacements') }
   }
   const allerConditions = (cle: string, portee: string) => {
@@ -3035,7 +3037,7 @@ export default function App() {
       // agence → bien → étude → emplacement → implantation.
       { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
         titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
-      { k: 'implantations', label: 'Implantations', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
+      { k: 'implantations', label: 'Référentiel implantation', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
       // Réseau (client, 1er nov. 2026) : magasins ouverts, en ouverture, en recherche — et l'annexe 6 du DIP.
       { k: 'reseau', label: 'Réseau', actif: s.view === 'reseau', onClick: () => aller('reseau'),
         titre: 'La carte et le tableau des magasins ouverts, en ouverture, en recherche (CA par année) — l’annexe 6 du DIP',
@@ -3800,7 +3802,7 @@ export default function App() {
               onRenvoyerEtape1={(k) => setRenvoiE1(k)}
               onCarte={() => aller('locations')}
               onGerer={() => aller('emplacements')}
-              onImplantation={(id) => { if (id) setImplFocus(id); aller('implantations') }}
+              onImplantation={(id) => { if (id) setImplAssistant({ implId: id }); else aller('emplacements') }}
               onFichiers={(id) => { setProjetSel(id); aller('fichiers') }}
               onCampagnes={() => allerReglages('general')}
               geste={gesteDe}
@@ -4097,7 +4099,7 @@ export default function App() {
             </div>
           )}
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
-          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => { setImplFocus(implId); set({ view: 'implantations', openIdx: null, openCand: null }) }} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
+          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => setImplAssistant({ implId })} onAssistant={(oppId) => setImplAssistant({ oppId })} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} onEmplacement={allerEmplacement} />}
 
@@ -4137,7 +4139,8 @@ export default function App() {
           )}
 
 
-          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} focusId={implFocus} onFocusConsumed={() => setImplFocus(null)} userName={user?.name || ''} />}
+          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />}
+          {implAssistant && <Implantations key={(implAssistant.implId ?? '') + ':' + (implAssistant.oppId ?? '')} isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} assistant={implAssistant} onCloseAssistant={() => setImplAssistant(null)} />}
 
           {s.view === 'analyse' && settings && (
             <Indicateurs candidates={s.candidates} stages={s.stages} campaigns={campaigns} ready={loaded.current} onOpenCandidate={(idx) => ouvrirParcours(idx)}>

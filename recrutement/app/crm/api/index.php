@@ -1320,6 +1320,8 @@ function opp_row(array $r): array
         'lat'        => isset($r['lat']) && $r['lat'] !== null ? (float) $r['lat'] : null,
         'lng'        => isset($r['lng']) && $r['lng'] !== null ? (float) $r['lng'] : null,
         'mapReady'   => array_key_exists('lat', $r),
+        // 'zone' (zone de développement) · 'emplacement' (lieu précis : il a son dossier d'implantation).
+        'nature'     => ($r['nature'] ?? 'emplacement') === 'zone' ? 'zone' : 'emplacement',
     ];
 }
 
@@ -1352,6 +1354,14 @@ function opp_ensure_market_columns(): void
         // « Candidats par emplacement » ne peut rien placer.
         $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'lat'")->fetch();
         if (!$has) db()->exec('ALTER TABLE crm_cd_opportunities ADD COLUMN lat DECIMAL(9,6) NULL, ADD COLUMN lng DECIMAL(9,6) NULL');
+        // Zone de développement ou emplacement précis (client, 5 nov. 2026 : « dans emplacement on a les zones de
+        // développement et les emplacements spécifiques (toggle) ; si emplacement, le wizard [d'implantation] ») :
+        // les provinces et la Région de Bruxelles-Capitale posées par le CRM sont des zones, le reste des emplacements.
+        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'nature'")->fetch();
+        if (!$has) {
+            db()->exec("ALTER TABLE crm_cd_opportunities ADD COLUMN nature VARCHAR(12) NOT NULL DEFAULT 'emplacement'");
+            db()->exec("UPDATE crm_cd_opportunities SET nature = 'zone' WHERE city LIKE 'Province %' OR city LIKE 'Région de Bruxelles%'");
+        }
         // Type « Ouvert » (ex « Magasin en activité (signé) ») (client, 1er nov. 2026) : la valeur `open` de l'ENUM.
         $col = db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'kind'")->fetch();
         if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'open'") === false) {
@@ -1841,7 +1851,7 @@ function crm_opp_regions_poser(string $drapeau, array $liste): void
             $trouve = false;
             foreach ($variantes as $v) if (isset($existants[$v])) { $trouve = true; break; }
             if ($trouve) { $deja[] = $nom; continue; }
-            $id = opp_save(null, ['city' => $nom, 'postalCode' => $cp, 'kind' => 'prospect', 'lat' => $lat, 'lng' => $lng, 'onLanding' => false]);
+            $id = opp_save(null, ['city' => $nom, 'postalCode' => $cp, 'kind' => 'prospect', 'lat' => $lat, 'lng' => $lng, 'onLanding' => false, 'nature' => 'zone']);
             if ($id <= 0) continue;
             try {
                 require_once __DIR__ . '/lib/reseau.php'; reseau_schema();
@@ -1961,6 +1971,13 @@ function opp_zone_ecrire(int $oppId, array $cps, bool $exclusif): array
     return ['ok' => true, 'n' => count($propres)];
 }
 
+function opp_has_nature(): bool
+{
+    static $a = null;
+    if ($a === null) { try { $a = (bool) db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'nature'")->fetch(); } catch (Throwable $e) { $a = false; } }
+    return $a;
+}
+
 function opp_save(?int $id, array $b): int
 {
     opp_ensure_market_columns();                    // crée postal_code au besoin
@@ -1989,6 +2006,8 @@ function opp_save(?int $id, array $b): int
         $f['lat'] = is_numeric($lat) && $lat >= -90 && $lat <= 90 ? (float) $lat : null;
         $f['lng'] = is_numeric($lng) && $lng >= -180 && $lng <= 180 ? (float) $lng : null;
     }
+    // Zone ou emplacement : clé absente = conservée (création : emplacement).
+    if (in_array($b['nature'] ?? '', ['zone', 'emplacement'], true) && opp_has_nature()) $f['nature'] = $b['nature'];
     if ($id === null) {
         $cols = implode(',', array_keys($f));
         $ph = implode(',', array_fill(0, count($f), '?'));
@@ -7110,7 +7129,9 @@ function crm_loc_seed_ref(): void
 function crm_loc_seed_from_opportunities(): void
 {
     try {
-        $opps = db()->query('SELECT id, city, spot, surface, postal_code FROM crm_cd_opportunities WHERE archived = 0')->fetchAll();
+        // Une zone de développement n'a pas de dossier d'implantation : seulement les emplacements précis.
+        opp_ensure_market_columns();
+        $opps = db()->query('SELECT id, city, spot, surface, postal_code FROM crm_cd_opportunities WHERE archived = 0' . (opp_has_nature() ? " AND nature <> 'zone'" : ''))->fetchAll();
     } catch (Throwable $e) { return; }
     if (!$opps) return;
     $known = db()->query('SELECT crm_loc_opp_id FROM crm_loc WHERE crm_loc_opp_id IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN);
