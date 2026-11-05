@@ -26,7 +26,7 @@
 const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
 // Version du rendu « papier » : elle entre dans l'empreinte du cache (crm_doc_pdf) — un
 // changement de docpdf_sauts / docpdf_garde / docpdf_papier rend à nouveau les PDF gardés.
-const DOCPDF_PAPIER_V = 3;
+const DOCPDF_PAPIER_V = 4;
 
 function docpdf_schema(): void
 {
@@ -137,6 +137,12 @@ function docpdf_calc(string $css): string
     return $css;
 }
 
+/** Le document s'ouvre-t-il sur une page de garde (DIP v40) ? */
+function docpdf_a_couverture(string $html): bool
+{
+    return str_contains($html, 'class="dip-couv"');
+}
+
 /** Le pied « Paraphe des parties » (le premier du document) et le document sans lui. */
 function docpdf_paraphe(string $html): array
 {
@@ -145,8 +151,10 @@ function docpdf_paraphe(string $html): array
     return [$p, (string) preg_replace($re, '', $html)];
 }
 
-/** La page de pied donnée à wkhtmltopdf : le paraphe (s'il y en a un) et « n / N ». */
-function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0): string
+/** La page de pied donnée à wkhtmltopdf : le paraphe (s'il y en a un) et « n / N ».
+ *  $sansPremiere : le document s'ouvre sur une page de garde (DIP, `dip-couv`) — pas de cases de
+ *  paraphe sur la page 1 (client, 5 nov. 2026 : « sans les signatures page de garde ») ; le n° reste. */
+function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0, bool $sansPremiere = false): string
 {
     return '<!doctype html><html><head><meta charset="utf-8"><style>'
         . 'html,body{margin:0;padding:0}body{padding:0 22mm 0 23.6mm;font:8pt/1.3 "DejaVu Sans",Arial,Helvetica,sans-serif;color:#555}'
@@ -157,8 +165,9 @@ function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0): s
         . '.doc-paraphe td{height:7.8mm}'
         . '</style><script>function n(){var v={},q=document.location.search.substring(1).split("&");'
         . 'for(var i in q){var z=q[i].split("=",2);v[z[0]]=decodeURIComponent(z[1]||"")}'
-        . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page?(parseInt(v.page,10)+' . $decalage . '):"")+" / "+(' . ($total > 0 ? $total : '(v.topage||"")') . ')}</script></head>'
-        . '<body onload="n()"><div class="l"><div class="c">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
+        . 'var e=document.getElementById("pg");if(e)e.textContent=(v.page?(parseInt(v.page,10)+' . $decalage . '):"")+" / "+(' . ($total > 0 ? $total : '(v.topage||"")') . ');'
+        . ($sansPremiere ? 'if(v.page==="1"){var p=document.getElementById("par");if(p)p.style.visibility="hidden"}' : '') . '}</script></head>'
+        . '<body onload="n()"><div class="l"><div class="c" id="par">' . $paraphe . '</div><div class="c n"><span id="pg"></span></div></div></body></html>';
 }
 
 /**
@@ -317,7 +326,7 @@ function docpdf_papier(string $html): array
     // Logo et polices intégrés APRÈS les variables : un « data:image/png;base64 » contient un
     // « ; » qui couperait la déclaration --logo.
     $html = docpdf_integrer($html);
-    return ['html' => $html, 'pied' => docpdf_pied_html($paraphe), 'paraphe' => $paraphe !== ''];
+    return ['html' => $html, 'pied' => docpdf_pied_html($paraphe, 0, 0, docpdf_a_couverture($html)), 'paraphe' => $paraphe !== ''];
 }
 
 /** Chromium : le document tel quel (il lit tout notre CSS : @page, n° de page, pied fixe). */
@@ -372,7 +381,8 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             // annexes ont les mêmes parties) ; « n / N » compte tout le fichier.
             $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
             file_put_contents($pied, ($num && $pieds[0] !== '')
-                ? docpdf_pied_html(docpdf_paraphe($docs[0])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0))
+                ? docpdf_pied_html(docpdf_paraphe($docs[0])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0),
+                    (int) ($num['decalage'] ?? 0) === 0 && docpdf_a_couverture($docs[0]))
                 : $pieds[0]);
             $tmp[] = $pied;
             $bas = str_contains($pieds[0], 'doc-paraphe') ? 32 : 14;
