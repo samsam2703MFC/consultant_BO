@@ -3,7 +3,7 @@ name: Relire un PDF généré (DIP)
 # Rend sur le serveur de PRODUCTION (wkhtmltopdf) le dernier DIP généré d'un candidat de test, avec
 # ses annexes et leurs fichiers — exactement le PDF du téléchargement —, et le dépose en artefact
 # privé (1 jour) avec le HTML du DIP, pour relire la mise en page page par page. Rien n'est écrit en
-# base. « branche » = le rendu avec lib/docpdf.php de la branche lancée (copie temporaire de l'API,
+# base. Le PDF et le HTML passent aussi dans le journal (base64) : le supprimer une fois relu. « branche » = le rendu avec lib/docpdf.php de la branche lancée (copie temporaire de l'API,
 # effacée ensuite) : on valide une correction AVANT la mise en ligne.
 
 on:
@@ -61,6 +61,10 @@ jobs:
             CRM_API_DIR=\$API RELIRE_DIR=\$D/out php \$D/relire.php '$E' >&2
             tar -C \$D/out -cf - ." > sortie.tar
           tar -xf sortie.tar -C sortie && ls -la sortie
+          # Le PDF et le HTML aussi dans le journal (base64, entre deux repères) : l'artefact n'est pas
+          # joignable par tous les outils. Supprimer le journal du run une fois relu.
+          echo "=====DEBUT-PDF====="; base64 -w 0 sortie/dossier.pdf; echo; echo "=====FIN-PDF====="
+          echo "=====DEBUT-HTML====="; gzip -c sortie/dip.html | base64 -w 0; echo; echo "=====FIN-HTML====="
 
       - name: Déposer l'artefact
         uses: actions/upload-artifact@v4
