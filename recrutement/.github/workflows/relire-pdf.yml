@@ -63,8 +63,11 @@ jobs:
           tar -xf sortie.tar -C sortie && ls -la sortie
           # Le PDF et le HTML aussi dans le journal (base64, entre deux repères) : l'artefact n'est pas
           # joignable par tous les outils. Supprimer le journal du run une fois relu.
-          echo "=====DEBUT-PDF====="; base64 -w 0 sortie/dossier.pdf; echo; echo "=====FIN-PDF====="
-          echo "=====DEBUT-HTML====="; gzip -c sortie/dip.html | base64 -w 0; echo; echo "=====FIN-HTML====="
+          # Un « - » tous les 3 caractères : GitHub masque (« *** ») toute suite égale à un secret (le
+          # nom d'utilisateur SSH apparaissait dans le base64 et corrompait le PDF). Relire : retirer
+          # les « - », puis base64 -d.
+          echo "=====DEBUT-PDF====="; base64 -w 0 sortie/dossier.pdf | sed 's/.../&-/g'; echo; echo "=====FIN-PDF====="
+          echo "=====DEBUT-HTML====="; gzip -c sortie/dip.html | base64 -w 0 | sed 's/.../&-/g'; echo; echo "=====FIN-HTML====="
 
       - name: Déposer l'artefact
         uses: actions/upload-artifact@v4

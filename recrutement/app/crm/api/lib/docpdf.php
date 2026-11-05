@@ -26,7 +26,7 @@
 const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
 // Version du rendu « papier » : elle entre dans l'empreinte du cache (crm_doc_pdf) — un
 // changement de docpdf_sauts / docpdf_garde / docpdf_papier rend à nouveau les PDF gardés.
-const DOCPDF_PAPIER_V = 2;
+const DOCPDF_PAPIER_V = 3;
 
 function docpdf_schema(): void
 {
@@ -249,6 +249,22 @@ function docpdf_garde(string $html): string
 }
 
 /**
+ * Un filet en couleur TRANSPARENTE (« border: … rgba(35,34,32,.14) ») : ce WebKit garde son
+ * opacité pour l'image dessinée juste après — le logo de l'en-tête, tracé après le filet sous
+ * l'en-tête, sortait à 14 % (presque effacé sur la page 1 du DIP, 5 nov. 2026). Les couleurs
+ * rgba() des bordures deviennent la couleur opaque qu'elles donnent sur fond blanc (même rendu).
+ */
+function docpdf_bords_opaques(string $css): string
+{
+    return (string) preg_replace_callback('#((?:border|outline)(?:-[a-z]+)*\s*:[^;}]*?)rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)#i', function ($m) {
+        $a = max(0.0, min(1.0, (float) $m[5]));
+        $hex = '#';
+        foreach ([$m[2], $m[3], $m[4]] as $c) $hex .= sprintf('%02X', (int) round(255 - (255 - min(255.0, (float) $c)) * $a));
+        return $m[1] . $hex;
+    }, $css);
+}
+
+/**
  * La version « papier » d'un document pour wkhtmltopdf : même texte, même charte, ce que
  * ce WebKit sait lire. Rien n'est réécrit dans le contenu ; seuls les styles de la page
  * (variables, flexbox, calc, pied fixe) sont traduits ou neutralisés.
@@ -268,8 +284,9 @@ function docpdf_papier(string $html): array
         $css = (string) preg_replace('#flex-direction\s*:\s*column#', '-webkit-box-orient:vertical;flex-direction:column', $css);
         // « background: url(…) left center/contain no-repeat » : la taille à part.
         $css = (string) preg_replace('#background\s*:\s*(url\([^)]*\))\s*([^;/}]*)/\s*(contain|cover|[0-9.]+[a-z%]*)\s*([^;}]*)#', 'background:$1 $2 $4;-webkit-background-size:$3;background-size:$3', $css);
-        return '<style' . $m[1] . '>' . $css . '</style>';
+        return '<style' . $m[1] . '>' . docpdf_bords_opaques($css) . '</style>';
     }, $html);
+    $html = (string) preg_replace_callback('#\sstyle="([^"]*)"#i', fn ($m) => ' style="' . docpdf_bords_opaques($m[1]) . '"', $html);
     $papier = '<style id="doc-papier">'
         . 'html,body{margin:0!important;padding:0!important;background:#fff!important}'
         . 'body.doc-desk{display:block!important}'
@@ -278,9 +295,6 @@ function docpdf_papier(string $html): array
         . '.doc-spacer{display:none!important}'
         . '.doc-head{display:-webkit-box!important;-webkit-box-pack:justify;-webkit-box-align:start}'
         . '.doc-head__logo{background-repeat:no-repeat!important;background-size:contain!important;-webkit-box-flex:0}'
-        // Le petit logo du bas avait une opacité de .45 : ce WebKit partage l'image avec le logo
-        // de l'en-tête et l'éclaircissait aussi (logo presque effacé sur la page 1 du DIP).
-        . '.doc-foot__mark{opacity:1!important}'
         . 'h1,h2,h3,h4,h5,.doc-title{page-break-after:avoid;page-break-inside:avoid}'
         . 'tr,li,img,svg,figure{page-break-inside:avoid}'
         . 'thead{display:table-header-group}'

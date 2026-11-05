@@ -315,6 +315,11 @@ export const withDocBreaks = (layout: string | null | undefined, chapters?: bool
   const rules: string[] = []
   if (chapters) rules.push('.doc-body h2{break-before:page;page-break-before:always;}', '.doc-body h2:first-of-type{break-before:auto;page-break-before:auto;}')
   if (sub) rules.push('.doc-body h3{break-before:page;page-break-before:always;}', '.doc-body h3:first-of-type{break-before:auto;page-break-before:auto;}')
+  // Un titre qui suit un autre titre reste avec lui ; les documents du Registre légal (corps
+  // `.dip` : DIP, annexes, contrat) n'ont pas de saut avant chaque section ni chaque article — le
+  // PDF du serveur n'en garde que devant les grands titres (docpdf_sauts, lib/docpdf.php).
+  rules.push('.doc-body h1+h2,.doc-body h2+h2,.doc-body h1+h3,.doc-body h2+h3,.doc-body h3+h3{break-before:auto;page-break-before:auto;}',
+    '.doc-body .dip h2,.doc-body .dip h3{break-before:auto;page-break-before:auto;}')
   const style = `<style id="doc-breaks">${rules.join('')}</style>`
   return /<\/head>/i.test(base) ? base.replace(/<\/head>/i, () => style + '</head>') : style + base
 }
