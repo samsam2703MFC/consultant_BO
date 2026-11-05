@@ -3081,7 +3081,12 @@
   l'ouverture puis le garant six semaines à ce rythme — le point rouge « 7 premiers jours + coach du 5e
   au 15e jour à 350 €/jour » est TRANCHÉ et retiré, `coach_tarif` supprimé ; non compris : la
   prolongation au-delà des six semaines, art. 4.5.5, sans tarif dans le texte), Guide pré-ouverture
-  annexe 1 (ligne « J à J + 6 semaines »). FR + NL (NL à relire). PDF relus (DIP 145 p., contrat 66 p.).
+  annexe 1 (ligne « J à J + 6 semaines »). Puis (« rajouter frais de recrutement et de suivi pré-ouverture ») :
+  art. 8.1 (et sa citation dans le DIP) et l'annexe 17 comptent dans le droit d'entrée **les frais de
+  recrutement et de sélection du franchisé** (analyse de la candidature, entretiens, journée d'immersion,
+  validation du dossier) et **le suivi pré-ouverture** (de la signature à l'ouverture : rétro-planning,
+  countdown partagé, points de suivi avec le consultant). FR + NL (NL à relire). PDF relus (DIP 145 p.,
+  contrat 66 p.).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (35) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le

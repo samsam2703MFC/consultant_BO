@@ -571,7 +571,7 @@ return [
 <h4>1 – Redevance initiale forfaitaire</h4>
 <p class="dip-intro">Article 8.1 du Contrat :</p>
 <p><em>« La redevance forfaitaire initiale est un élément incorporel, comportant pour le Franchisé le bénéfice immédiat des efforts et investissements consacrés par le Franchiseur à l’élaboration et au perfectionnement de son Savoir-Faire, et correspond au droit d’ouvrir le Point de Vente pendant la durée des droits nés du Contrat.</em></p>
-<p><em>La redevance forfaitaire initiale comprend la formation initiale du Franchisé et du/des Responsable(s) définie à l’article 4.1.1 du Contrat, ainsi que la mise à disposition du garant d’ouverture pendant les six (6) premières semaines de la période de lancement définie à l’article 4.5 du Contrat, selon le rythme prévu à l’article 4.5.2.</em></p>
+<p><em>La redevance forfaitaire initiale comprend les frais de recrutement et de sélection du Franchisé, la formation initiale du Franchisé et du/des Responsable(s) définie à l’article 4.1.1 du Contrat, le suivi pré-ouverture du Franchisé, de la signature du Contrat à l’ouverture du Point de Vente, ainsi que la mise à disposition du garant d’ouverture pendant les six (6) premières semaines de la période de lancement définie à l’article 4.5 du Contrat, selon le rythme prévu à l’article 4.5.2.</em></p>
 <p><em>La redevance forfaitaire initiale, dont le montant est stipulé à l’article 26.1.1 ci-après, est due par le Franchisé du seul fait de son adhésion au Réseau et ce dès la prise d'effet du Contrat.</em></p>
 <p><em>La redevance forfaitaire initiale est directement liée à la durée du Contrat. Toutefois, la redevance forfaitaire initiale reste acquise au Franchiseur quel que soit le sort du Contrat, les droits qui sont la contrepartie de la redevance forfaitaire initiale naissant à la seule signature du Contrat pour sa durée, peu important ensuite qu’ils perdurent ou non. En aucun cas, le Franchisé ne pourra en exiger le remboursement.</em></p>
 <p><em>En cas de cession du Point de Vente sous quelque forme que ce soit, et notamment en cas de cession de fonds de commerce, ou de transfert de la majorité des actions de la société propriétaire du Point de Vente dans le cadre des articles 10 et 11 du Contrat, il est expressément convenu que le cessionnaire paiera au Franchiseur, la redevance forfaitaire initiale dont le montant est défini à l’article 26.1.2 du Contrat et se verra consentir pour le Point de Vente, dans le cadre de la reprise, le bénéfice d'un nouveau contrat de franchise, aux normes et conditions juridiques applicables à cette date, après discussion de ces conditions entre les Parties, pour une nouvelle durée de neuf (9 ans) ».</em></p>
@@ -1341,7 +1341,7 @@ DIPHTML,
 <p>Le paiement de la redevance initiale forfaitaire et des redevances stipulées au présent article est une obligation essentielle du Franchisé au titre du Contrat. Les prix stipulés au présent article ne sont pas réductibles.</p>
 <h4>8.1 Redevance forfaitaire initiale</h4>
 <p>La redevance forfaitaire initiale est un élément incorporel, comportant pour le Franchisé le bénéfice immédiat des efforts et investissements consacrés par le Franchiseur à l’élaboration et au perfectionnement de son Savoir-Faire, et correspond au droit d’ouvrir le Point de Vente pendant la durée des droits nés du Contrat.</p>
-<p>La redevance forfaitaire initiale comprend la formation initiale du Franchisé et du/des Responsable(s) définie à l’article 4.1.1 du Contrat, ainsi que la mise à disposition du garant d’ouverture pendant les six (6) premières semaines de la période de lancement définie à l’article 4.5 du Contrat, selon le rythme prévu à l’article 4.5.2.</p>
+<p>La redevance forfaitaire initiale comprend les frais de recrutement et de sélection du Franchisé, la formation initiale du Franchisé et du/des Responsable(s) définie à l’article 4.1.1 du Contrat, le suivi pré-ouverture du Franchisé, de la signature du Contrat à l’ouverture du Point de Vente, ainsi que la mise à disposition du garant d’ouverture pendant les six (6) premières semaines de la période de lancement définie à l’article 4.5 du Contrat, selon le rythme prévu à l’article 4.5.2.</p>
 <p>La redevance forfaitaire initiale, dont le montant est stipulé à l’article 26.1.1 ci-après, est due par le Franchisé du seul fait de son adhésion au Réseau et ce dès la prise d'effet du Contrat.</p>
 <p>La redevance forfaitaire initiale est directement liée à la durée du Contrat. Toutefois, la redevance forfaitaire initiale reste acquise au Franchiseur quel que soit le sort du Contrat, les droits qui sont la contrepartie de la redevance forfaitaire initiale naissant à la seule signature du Contrat pour sa durée, peu important ensuite qu’ils perdurent ou non. En aucun cas, le Franchisé ne pourra en exiger le remboursement.</p>
 <p>En cas de renouvellement du Contrat, le Franchisé sera redevable d’une redevance de renouvellement correspondant à un 1/3 du montant de la redevance forfaitaire initiale en vigueur au moment du renouvellement.</p>
@@ -1998,6 +1998,7 @@ DIPHTML,
 </table>
 <h2>2. Ce que comprennent le droit d’entrée et les redevances</h2>
 <ul>
+<li>Les frais de recrutement et de sélection du Franchisé : analyse de la candidature, entretiens, journée d’immersion en boutique et validation du dossier.</li>
 <li>L’exclusivité du territoire tel que défini dans le Contrat (annexe 1).</li>
 <li>La formation technique de base.</li>
 <li>La formation administrative relative à l’exploitation du Point de Vente.</li>
@@ -2006,7 +2007,8 @@ DIPHTML,
 <li style="color:#B42318">La première publicité de lancement du Point de Vente. [À CONFIRMER : le Contrat prévoit une redevance de communication de lancement payée par le Franchisé (articles 7.1 et 26.4.1, {{ com_lancement }}).]</li>
 <li>La supervision et le suivi du chantier.</li>
 <li style="color:#B42318">L’étude de marché réalisée par Geo Consulting. [À CONFIRMER : le DIP cite l’étude de marché parmi les honoraires de conseil à charge du Candidat (chapitre II, II.A.8) ; préciser de quelle étude il s’agit (pré-étude, annexe 4, ou étude certifiée, annexe 14).]</li>
-<li>L’accompagnement du Franchisé avant l’ouverture, puis la présence d’un garant d’ouverture au Point de Vente pendant les six (6) semaines de la période de lancement, à raison de {{ lancement_garant_presence }} (article 4.5.2 du Contrat).</li>
+<li>Le suivi pré-ouverture du Franchisé, de la signature du Contrat à l’ouverture du Point de Vente : rétro-planning, compte à rebours d’ouverture partagé et points de suivi réguliers avec le consultant du Franchiseur.</li>
+<li>La présence d’un garant d’ouverture au Point de Vente pendant les six (6) semaines de la période de lancement, à raison de {{ lancement_garant_presence }} (article 4.5.2 du Contrat).</li>
 </ul>
 <h2>3. Ce qu’ils ne comprennent pas</h2>
 <ul>
