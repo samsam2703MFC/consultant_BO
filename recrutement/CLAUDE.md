@@ -2567,7 +2567,7 @@
   `telephone` — clé du registre `candidate.phone` —, `zone`, `date`) ;
   **termes, SANS valeur par défaut là où le DIP et le contrat se
   contredisaient** (client : « tout ça doit être des variables ») :
-  `com_lancement`, `garantie_bancaire`, `formation_theorique`,
+  `com_lancement`, `garantie_bancaire` (retirée en v37 : montant fixé par l'organisme de crédit), `formation_theorique`,
   `formation_pratique`, `redevance_marque`, `redevance_assistance`,
   `com_numerique`, `delai_mobilier` (art. 15.4) ; avec défaut :
   `droit_entree`, `droit_entree_cession`, `redevance_marketing` (1,5 %),
@@ -3115,7 +3115,15 @@
   formation, honoraires et leurs lignes).
 - **Version 36** : le 5e pôle des fiches imprimées du guide des formations devient « Organisation » (NL
   « Organisatie »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (36) + `DIP_ANCIENS`
+- **Version 37 : garantie bancaire sans montant fixé** (client, 5 nov. 2026 : « la garantie bancaire est
+  estimée et décidée par l'organisme financier qui octroie le crédit ») — la variable `garantie_bancaire` quitte
+  les modèles (DIP, contrat, Guide pré-ouverture annexe 1) et les Conditions du contrat (groupe Montants ; la
+  valeur « 0 » posée en production n'est plus lue) ; DIP II.A.7 « dont le montant est estimé et fixé par
+  l'organisme financier qui octroie le crédit », contrat 8.3.4 « fixé conformément à l'article 27 », art. 27 :
+  estimé et fixé par cet organisme, le franchisé communique le montant avec l'attestation de la garantie ;
+  rétro-planning du Guide pré-ouverture idem. FR + NL. La garantie reste exigée (à première demande, avant
+  l'ouverture, pendant toute la durée du contrat).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (37) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

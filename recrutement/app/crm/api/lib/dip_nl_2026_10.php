@@ -609,7 +609,7 @@ return [
 <p>Het opleidingsprogramma en de te verwerven competenties zijn opgenomen in <strong>Bijlage 9</strong>.</p>
 <p>De voortgezette opleiding, inbegrepen in de vergoedingen, wordt beschreven in <strong>Bijlage 17</strong>.</p>
 <h4>7 - Bankgarantie</h4>
-<p>De Franchisenemer moet een bankgarantie op eerste verzoek ten bedrage van {{ garantie_bancaire }}, verstrekt door een eersterangsbank, stellen tot waarborg van alle bedragen die de Franchisenemer krachtens de Overeenkomst aan de Franchisegever verschuldigd is.</p>
+<p>De Franchisenemer moet een bankgarantie op eerste verzoek, waarvan het bedrag wordt geraamd en vastgesteld door de financiële instelling die het krediet verleent, verstrekt door een eersterangsbank, stellen tot waarborg van alle bedragen die de Franchisenemer krachtens de Overeenkomst aan de Franchisegever verschuldigd is.</p>
 <h4>8 - Andere uitgaven</h4>
 <p>De andere investeringen, die niet specifiek zijn voor het Uithangbord, kunnen de volgende zijn, zonder dat deze lijst beperkend is: kapitaalinbreng, oprichtingskosten van de vennootschap, aankoop van aandelen, aankoop van een handelszaak, registratierechten, overname van de huurovereenkomst (huurrecht), vooruitbetaalde huur, verzekeringen (met inbegrip van de verzekering tegen bedrijfsschade), aanwervingskosten voor personeel, aansluitingskosten voor nutsvoorzieningen (elektriciteit, water, gas, telefoon, internet, enz.), erelonen van adviseurs (accountant, advocaat, aanvullende marktstudie die de Kandidaat zou laten uitvoeren; de marktstudie van de locatie uitgevoerd door Geo Consulting is inbegrepen in de instapvergoeding, bijlage 17).</p>
 <p><strong>De Kandidaat erkent dat het hem, in zijn hoedanigheid van zelfstandig handelaar, toekomt om alleen, en met de hulp van zijn eigen adviseurs, alle investeringen en kosten te bepalen die niet specifiek zijn voor het uithangbord en die verbonden zijn aan de start en/of de exploitatie van een handelsactiviteit.</strong></p>
@@ -1369,7 +1369,7 @@ NLHTML,
 <p>Omgekeerd zijn de verblijf-, overnachtings- en reiskosten van het personeel van de Franchisegever ten laste van de Franchisegever.</p>
 <p class="dip-l3"><u>8.3.4 Bankgarantie</u></p>
 <p>De Franchisenemer verbindt zich ertoe om vóór de opening van het Verkooppunt een bankgarantie op eerste verzoek te verstrekken en die gedurende de volledige uitvoeringsduur van de Overeenkomst in stand te houden.</p>
-<p>Deze bankgarantie, die moet worden verstrekt door een internationale bank van eerste rang, wordt door de Franchisenemer gesteld tot waarborg van alle bedragen die de Franchisenemer krachtens de Overeenkomst aan de Franchisegever verschuldigd is. De Franchisenemer verbindt zich ertoe een bankgarantie te onderschrijven voor een bedrag dat is bepaald in artikel 27 van de Overeenkomst.</p>
+<p>Deze bankgarantie, die moet worden verstrekt door een internationale bank van eerste rang, wordt door de Franchisenemer gesteld tot waarborg van alle bedragen die de Franchisenemer krachtens de Overeenkomst aan de Franchisegever verschuldigd is. De Franchisenemer verbindt zich ertoe een bankgarantie te onderschrijven waarvan het bedrag wordt vastgesteld overeenkomstig artikel 27 van de Overeenkomst.</p>
 <p>De Franchisenemer verbindt zich ertoe om vóór de opening van het Verkooppunt alle documenten waaruit het verkrijgen van de in dit artikel bepaalde bankgarantie blijkt, ter Kennis van de Franchisegever te brengen. Vervolgens verbindt de Franchisenemer zich ertoe om tijdens de uitvoering van de Overeenkomst op eerste verzoek van de Franchisegever aan te tonen dat hij over een bankgarantie beschikt overeenkomstig de bepalingen van dit artikel.</p>
 <p class="dip-l3"><u>8.3.5 Contractuele munt</u></p>
 <p>De contractuele munt is de euro. Bijgevolg worden alle bedragen die door de ene of de andere Partij ter uitvoering van de Overeenkomst verschuldigd zijn, in euro betaald.</p>
@@ -1652,7 +1652,7 @@ NLHTML,
 <p>S1 = laatste index gepubliceerd op de datum van de herziening</p>
 <p>Deze actualisering wordt enkel in stijgende zin toegepast; de hierboven vermelde bedragen zijn minimumbedragen die gedurende de looptijd van de Overeenkomst van toepassing zijn.</p>
 <h3>27 BANKGARANTIE</h3>
-<p>Het bedrag van de bankgarantie bepaald in artikel 8.3.4 van de Overeenkomst bedraagt {{ garantie_bancaire }}.</p>
+<p>Het bedrag van de bankgarantie bepaald in artikel 8.3.4 van de Overeenkomst wordt geraamd en vastgesteld door de financiële instelling die het krediet aan de Franchisenemer verleent. De Franchisenemer deelt dit bedrag mee aan de Franchisegever, samen met de documenten die het verkrijgen van de garantie aantonen (artikel 8.3.4).</p>
 <h3>28 ELEKTRONISCHE ONDERTEKENING VAN HET DIP</h3>
 <p>De Franchisenemer erkent het DIP nr. {{ dip_numero }} persoonlijk te hebben ontvangen en ondertekend op: {{ date_signature_dip }}.</p>
 <p>Opgemaakt in één origineel exemplaar</p>
@@ -2098,7 +2098,7 @@ NLHTML,
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Wie</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
 <tr><td>O</td><td>Ondertekening van de Overeenkomst; betaling van het voorschot van {{ acompte_droit_entree }} van de instapvergoeding; ondertekende huurovereenkomst bij de Overeenkomst gevoegd; gecertificeerde marktstudie (bijlage 14 van de overeenkomst) en verklaring van persoonlijke inbreng (bijlage 15 van de overeenkomst)</td><td>Samen</td><td>Artikelen 25 en 26.1</td></tr>
 <tr><td>O + 1 week</td><td>Aanmaak van het aftelschema van de opening en verzending van de toegang tot de applicatie; aanwijzing van de consultant</td><td>De Franchisegever</td><td></td></tr>
-<tr><td>O tot D-120</td><td>Oprichting van de vennootschap indien zij in oprichting is; financiering: bank, leasings, kredietlijn en bedrijfskapitaal (bijlage 17 van het DIP); bankgarantie van {{ garantie_bancaire }}</td><td>De Franchisenemer, begeleid door de Franchisegever</td><td>Artikel 8.3.4, bijlage 17 van het DIP</td></tr>
+<tr><td>O tot D-120</td><td>Oprichting van de vennootschap indien zij in oprichting is; financiering: bank, leasings, kredietlijn en bedrijfskapitaal (bijlage 17 van het DIP); bankgarantie, waarvan het bedrag wordt vastgesteld door de financiële instelling die het krediet verleent</td><td>De Franchisenemer, begeleid door de Franchisegever</td><td>Artikel 8.3.4, bijlage 17 van het DIP</td></tr>
 <tr><td>D-120</td><td>Registratie van de handelshuurovereenkomst; plaatsbeschrijving bij intrede</td><td>Samen</td><td>Bijlage 10 van het DIP</td></tr>
 <tr><td>D-90</td><td>Vergunningen: sociaal-economisch, stedenbouw, milieu</td><td>De Franchisenemer</td><td>Bijlage 10 van het DIP</td></tr>
 <tr><td>D-90 tot D-60</td><td>Aanpassings- en uitvoeringsplannen; offertes; bestellingen met lange levertermijn (koelcel, keukenmeubilair)</td><td>Samen</td><td>Artikel 5, bijlage 8 van het DIP</td></tr>
