@@ -48,7 +48,9 @@ type VarDossier = DocVar & { docs: string[] }
 const cleLieu = (z: string) => (z || '').trim().replace(/\s*[—–-]\s*$/, '').toLowerCase()
 const nomOpp = (o: { city: string; spot: string }) => ((o.spot || '').trim() ? `${o.city} — ${o.spot}` : o.city).trim()
 const CLES_DU_LIEU = new Set(['territoire', 'pdv_adresse', 'pdv_surface', 'pdv_surface_vente', 'ca_maturite'])
-export const CLES_CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles).filter((k) => !CLES_DU_LIEU.has(k)))
+// Les variables de la marque (annexe 2) sont AUSSI dans les Conditions du contrat (même stockage) ; dans
+// Générer elles restent celles de l'annexe (« ⚙ Variables de l'annexe »), jamais deux fois.
+export const CLES_CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles).filter((k) => !CLES_DU_LIEU.has(k) && !CLES_ANNEXE.has(k)))
 /** Comptées par l'API (boutiques actives du Cockpit), la condition du réseau à défaut. */
 export const CLES_COCKPIT: Record<string, 'pointsVente' | 'franchises'> = { reseau_points_vente: 'pointsVente', reseau_franchises: 'franchises' }
 /** La deuxième personne du DIP (co-candidat) : ses champs n'existent que si elle est là. */

@@ -84,6 +84,7 @@ import RemiseDip, { debutRemise } from './RemiseDip'
 import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { BlocPersonne2, ChampEtatCivil } from './etatCivil'
+import DonneesDossier from './DonneesDossier'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
 
@@ -3275,6 +3276,12 @@ export default function App() {
                           </div>
                         )
                       })()}
+                      {/* Données du dossier que l'identité ne porte pas (société, comptable, apport, associé,
+                          remise du DIP, contrat, prêt, formateurs) : retenues pour le candidat, les MÊMES que
+                          Générer et l'assistant franchisé. */}
+                      <DonneesDossier key={w.name} nom={w.name} gender={w.gender} styleLbl={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }}
+                        styleIn={{ width: '100%', boxSizing: 'border-box', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1D1D1F', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} accent={ACCENT}
+                        onAppMobile={() => set({ view: 'appmobile', openIdx: null, openCand: null })} />
                       <ApptColorPicker name={w.name} settings={settings} onSettings={setSettings} />
                       {/* Les données du portail (expérience, financement, motivation…)
                           faisaient double emploi avec les réponses aux questionnaires,

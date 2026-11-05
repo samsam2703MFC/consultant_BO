@@ -2988,7 +2988,8 @@
   certificats EUIPO / OBPI ((111) n°, (151) date d'enregistrement, (220) dépôt, (732)
   titulaire, (511) classes), sinon les libellés FR / NL / EN ; office reconnu (EUIPO, OBPI) avec
   son nom FR et NL ; date en jj/mm/aaaa, classes « 30, 35, 43 » (neutres en NL). Rangées comme
-  valeurs du réseau (`crm_doc_termes` « reseau ») mais HORS des Conditions du contrat. Dans
+  valeurs du réseau (`crm_doc_termes` « reseau ») ; depuis le 5 nov. 2026 AUSSI dans le groupe « La marque »
+  des Conditions du contrat (même stockage ; voir « Données du DIP : la fiche ou le référentiel »). Dans
   Générer : jamais un champ ; manquantes = « À compléter dans l'annexe : Annexe 2 — variables
   … » et « ⚠ variables » dans la colonne de l'annexe ; bouton « ⚙ Variables de l'annexe n/5 »
   dans l'onglet de l'annexe ; aussi Registre légal → DIP et contrat (colonne FIXE « Variables »
@@ -3417,6 +3418,30 @@
   « Remettre au DIP » reconnaissent le projet de contrat du dossier à un DIP classé
   à la MÊME étape dans les dix minutes ; seule, l'annexe 7 est le contrat (avant,
   générer le DIP marquait « Contrat de franchise ✓ » dans l'assistant et le suivi).
+
+## Données du DIP : la fiche ou le référentiel, rien d'autre (5 nov. 2026)
+
+- Client : « toutes les données variables du DIP concernant le candidat doivent être dans la fiche du
+  candidat ; pareil pour le reste concernant la marque dans le référentiel ». Relevé des 119 variables des
+  modèles légaux (DIP et annexes, contrat, associé, convention, pacte, avenant, guides) : chacune a UN
+  endroit — **la fiche** (le candidat et son dossier), **les Conditions du contrat** (la marque et le
+  réseau), **l'emplacement** (territoire, point de vente, CA), le Cockpit (points de vente), la date du jour.
+- **Fiche → Profil → « Dossier DIP et contrat »** (`DonneesDossier.tsx`, bloc repliable sous l'état civil et
+  la deuxième personne) : société du franchisé (statut En formation | Constituée, dénomination, forme,
+  capital, BCE si constituée, siège, représentant) · comptabilité (fiduciaire, comptable, contact) · apport
+  personnel (annexe 15) · associé (interrupteur « Contrat d'associé » `associe_contrat`, associé — vide = le
+  candidat, `associeDe` —, parts) · remise du DIP (n°, date, lieu, mode) · contrat (date, date d'effet,
+  indexation) · prêt de la marque (interrupteur `pacte_pret`, prêteur, montant, objet, actions, garants) ·
+  formateurs (lus, désignés dans Application mobile). Stockage = `crm_doc_valeurs` (les valeurs « retenues
+  pour le candidat ») : le MÊME que Générer et l'assistant franchisé — un seul endroit pour la valeur, trois
+  écrans qui la montrent. Enregistré en quittant le champ (date en champ date, écrite « 5 novembre 2026 »,
+  la forme que lit `dateFr`) ; vide = retiré (le document reprend son défaut). `CLES_DOSSIER` : la colonne
+  « Source » du tableau Données (Registre légal) dit « Fiche » pour ces clés.
+- **Conditions du contrat → « La marque »** : `marque_office`, `_titulaire`, `_date`, `_numero`, `_classes`
+  (les mêmes clés que « Variables de l'annexe » 2 — même stockage, lecture du certificat comprise) et
+  `nom_domaine`. Dans Générer elles restent celles de l'annexe 2, jamais deux fois (`CLES_CONDITIONS` exclut
+  `CLES_ANNEXE`).
+- Restent saisis À LA GÉNÉRATION, et c'est voulu : les champs d'un avenant (`avenant_*`, un par avenant).
 
 ## Annexe 0 « Présentation du projet » du DIP (31 oct. 2026)
 

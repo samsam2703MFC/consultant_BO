@@ -34,6 +34,7 @@ import { aSigne, clamp, type Candidate, type Stage } from './data'
 import { MARQUE_PRESENTATION, presentationHtml } from './presentation'
 import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
 import { associeDe, civiliteDe, naissanceDe, nationaliteDe, personne2De, situationDe } from './etatCivil'
+import { CLES_DOSSIER } from './DonneesDossier'
 
 const MUT = '#86868B'
 const SEC = '#5A5A5F'
@@ -50,6 +51,7 @@ const choix: React.CSSProperties = { width: '100%', appearance: 'auto', border: 
 const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
 const STATUTS: Record<string, { l: string; c: string }> = { brouillon: { l: 'Brouillon', c: MUT }, genere: { l: 'Généré', c: '#1D1D1F' }, envoye: { l: 'Envoyé', c: '#2457A6' }, signe: { l: '✓ Signé', c: VERT } }
 const CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles))
+
 /** Libellé d'une source automatique (« candidate.name » → « Nom complet »). */
 const LIB_SOURCE = new Map(DOC_REGISTRY.flatMap((c) => c.items.map((i) => [i.source, i.label] as const)))
 const badge = (t: string, bg: string, fg: string, w = 64, titre?: string) => <span title={titre} style={{ width: w, flex: '0 0 auto', textAlign: 'center', fontSize: 10.5, fontWeight: 600, borderRadius: 5, padding: '3px 0', background: bg, color: fg, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
@@ -65,8 +67,7 @@ function sourceDe(key: string, source: string): { l: string; bg: string; fg: str
   if (source === 'system.today') return { l: 'Date du jour', bg: '#F2F2F7', fg: SEC, titre: 'Posée à la génération, modifiable' }
   if (source !== 'manual' || FICHE_ETAT.has(key)) return { l: 'Fiche', bg: '#EAF0FB', fg: '#2457A6', titre: key === 'civilite' ? 'Le sexe de la fiche' : FICHE_ETAT.has(key) ? 'Onglet Profil de la fiche du candidat' : (LIB_SOURCE.get(source) ?? source) }
   if (CONDITIONS.has(key)) return { l: 'Conditions', bg: '#F6E8EA', fg: ACCENT, titre: 'Contrats → Conditions du contrat (réseau, adaptées par lieu)' }
-  if (/^(dip_numero|date_signature_dip|lieu_remise|mode_remise)$/.test(key)) return { l: 'Assistant · remise', bg: '#FBEBD9', fg: AMBRE, titre: 'Assistant franchisé, étape « Remise et DocuSign »' }
-  if (/^(franchise_|associe|nationalite|situation_|pret_|preteur|pacte_actions|pacte_pret)/.test(key)) return { l: 'Assistant · contrat', bg: '#FBEBD9', fg: AMBRE, titre: 'Assistant franchisé, étape « Contrat » (retenu pour le candidat)' }
+  if (CLES_DOSSIER.has(key)) return { l: 'Fiche', bg: '#EAF0FB', fg: '#2457A6', titre: 'Fiche → Profil → « Dossier DIP et contrat » (aussi dans l’assistant franchisé et Générer)' }
   return { l: 'À la génération', bg: '#F2F2F7', fg: SEC, titre: 'Saisi dans la fenêtre Générer, retenu pour le candidat' }
 }
 /** Groupes du tableau des données (dans l'ordre). */
