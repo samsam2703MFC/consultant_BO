@@ -1461,6 +1461,14 @@
   « 🔎 Étude de faisabilité ↗ » (nouvel onglet, `scoutingUrl` → `./#scouting=lat,lng`
   ou `#scouting=&cp=…&lieu=…`, le CRM s'ouvre sur l'écran et étudie le point)
   à côté des études de marché : assistant (étape 3) et « Éditer ».
+- **Une localisation par province** (client, 5 nov. 2026 : « crée des localisations pour chaque province de
+  Belgique ») : `crm_opp_provinces_2026_11()` (drapeau `opp_provinces_2026_11`, appelée par `GET /opportunities`
+  et `read_state`, liste `OPP_PROVINCES_2026_11`) pose UNE fois dix emplacements « Province d'Anvers » … « Province
+  de Namur » — type Prospection, code postal et coordonnées du chef-lieu, jamais sur la page franchise, SANS zone
+  de chalandise (une province entière prendrait les codes postaux de ses villes), « Hors du réseau »
+  (`crm_reseau_statut`). Une province déjà là sous un autre nom (« Vlaams-Brabant », « Hainaut », « Province
+  de … ») n'est pas recréée ; une VILLE chef-lieu (« Namur ») ne compte pas. Bilan `opp_provinces_2026_11_bilan`.
+  Bruxelles-Capitale n'est pas une province : pas créée.
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas

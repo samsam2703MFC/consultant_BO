@@ -1781,6 +1781,71 @@ function crm_opp_noms_2026_10(): void
     } catch (Throwable $e) { error_log('opp_noms_2026_10: ' . $e->getMessage()); }
 }
 
+/**
+ * Une localisation par province (client, 5 nov. 2026 : « crée des localisations pour chaque province
+ * de Belgique ») — posées UNE fois (drapeau `opp_provinces_2026_11`) : emplacement de type
+ * Prospection, situé au chef-lieu (code postal + coordonnées), jamais sur la page franchise, sans
+ * zone de chalandise (un code postal n'appartient qu'à une zone : une province entière bloquerait
+ * les emplacements de ses villes), « Hors du réseau » (ce n'est pas un point de vente : ni l'écran
+ * Réseau ni l'annexe 6). Une province déjà là (« Province de Namur », « Namen », « Vlaams-Brabant »…,
+ * archivée ou non) n'est pas recréée. Bilan `opp_provinces_2026_11_bilan`.
+ */
+const OPP_PROVINCES_2026_11 = [
+    ['Province d\'Anvers', '2000', 51.2194, 4.4025, ['anvers', 'antwerpen']],
+    ['Province de Limbourg', '3500', 50.9307, 5.3378, ['limbourg', 'limburg']],
+    ['Province de Flandre-Orientale', '9000', 51.0543, 3.7174, ['flandre orientale', 'oost vlaanderen']],
+    ['Province de Flandre-Occidentale', '8000', 51.2093, 3.2247, ['flandre occidentale', 'west vlaanderen']],
+    ['Province du Brabant flamand', '3000', 50.8798, 4.7005, ['brabant flamand', 'vlaams brabant']],
+    ['Province du Brabant wallon', '1300', 50.7170, 4.6010, ['brabant wallon', 'waals brabant']],
+    ['Province de Hainaut', '7000', 50.4542, 3.9567, ['hainaut', 'henegouwen']],
+    ['Province de Liège', '4000', 50.6326, 5.5797, ['liege', 'luik']],
+    ['Province de Luxembourg', '6700', 49.6833, 5.8167, ['luxembourg', 'luxemburg']],
+    ['Province de Namur', '5000', 50.4674, 4.8720, ['namur', 'namen']],
+];
+
+function crm_opp_provinces_2026_11(): void
+{
+    try {
+        if (setting('opp_provinces_2026_11') === '1') return;
+        $pdo = db();
+        $norm = function (string $s): string {
+            $s = mb_strtolower(trim($s), 'UTF-8');
+            $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']);
+            $s = (string) preg_replace('/[^a-z]+/', ' ', $s);
+            $s = trim((string) preg_replace('/^(province|provincie|prov)\s+(de la|du|de|d|van)?\s*/', '', trim($s)));
+            return trim((string) preg_replace('/\s+/', ' ', $s));
+        };
+        // Les villes chefs-lieux (« Namur », « Liège ») ne comptent pas : seule la forme « Province de … »
+        // ou un nom qui n'est QUE la province (Hainaut, Brabant wallon, Vlaams-Brabant…).
+        $villes = ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg'];
+        $existants = [];
+        foreach ($pdo->query('SELECT city, spot FROM crm_cd_opportunities')->fetchAll() as $o) {
+            $c = trim((string) $o['city']);
+            $estProvince = (bool) preg_match('/^\s*(province|provincie)\b/iu', $c);
+            $n = $norm($c);
+            if ($n !== '' && ($estProvince || !in_array($n, $villes, true))) $existants[$n] = true;
+        }
+        $crees = []; $deja = [];
+        foreach (OPP_PROVINCES_2026_11 as [$nom, $cp, $lat, $lng, $variantes]) {
+            $trouve = false;
+            foreach ($variantes as $v) if (isset($existants[$v])) { $trouve = true; break; }
+            if ($trouve) { $deja[] = $nom; continue; }
+            $id = opp_save(null, ['city' => $nom, 'postalCode' => $cp, 'kind' => 'prospect', 'lat' => $lat, 'lng' => $lng, 'onLanding' => false]);
+            if ($id <= 0) continue;
+            try {
+                require_once __DIR__ . '/lib/reseau.php'; reseau_schema();
+                $pdo->prepare('INSERT INTO crm_reseau_statut (opp_id, statut, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE statut = VALUES(statut)')
+                    ->execute([$id, 'hors', 'Localisations par province']);
+            } catch (Throwable $e) { error_log('opp_provinces_2026_11 (hors réseau): ' . $e->getMessage()); }
+            $crees[] = $nom . ' (#' . $id . ')';
+        }
+        $bilan = ['crees' => $crees, 'deja' => $deja, 'at' => date('Y-m-d H:i:s')];
+        setting_put('opp_provinces_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        if ($crees) audit_log('opp_provinces_2026_11', 'opportunity', count($crees) . ' localisation(s) de province créée(s)', $bilan);
+        setting_put('opp_provinces_2026_11', '1');
+    } catch (Throwable $e) { error_log('opp_provinces_2026_11: ' . $e->getMessage()); }
+}
+
 /** Insert (id null) or update an opportunity; returns its id. */
 /**
  * Zone de chalandise d'un emplacement (client, oct. 2026 : « récupérer du back-office
@@ -15316,6 +15381,7 @@ try {
     }
     if ($method === 'GET' && $path === '/opportunities') {
         crm_opp_noms_2026_10();
+        crm_opp_provinces_2026_11();
         out(['opportunities' => opps_all()]);
     }
     if ($method === 'POST' && $path === '/opportunities') {
@@ -17765,6 +17831,7 @@ function read_state(): array
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
+    crm_opp_provinces_2026_11();
     crm_pacte_associe_retire_2026_10();
     crm_conditions_unites_2026_11();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement
