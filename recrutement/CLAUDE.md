@@ -4173,6 +4173,13 @@
   (étiquette « Retour d'étape » : d'où, vers où, ce qui est parti, qui).
   Restent : e-mails et SMS déjà partis, rendez-vous, emplacement retenu (dits
   dans la fenêtre).
+- **Depuis GitHub** (client, 5 nov. 2026 : « j'y arrive pas, effacer tout ce qui concerne le DIP de … ») :
+  workflow **« Effacer le DIP d'un candidat »** (`remise-dip.yml`, Run workflow : une partie du nom, mode
+  `simulation` / `effacer`) → `tools/remise-dip.php` par SSH/stdin : la recherche doit désigner UNE fiche ;
+  `candidat_remise_dip($nom, true, …)` (portée « Depuis le DIP »), puis ce que l'écran fait ensuite — étape
+  ramenée au DIP si le dossier est plus loin, dates d'étape et cases du DIP et après retirées, note « Dossier
+  remis au DIP » au fil (auteur « Serveur ») — sous le verrou de `write_state` (state_rev + 1). Les journaux
+  ne montrent que le prénom et l'initiale.
 
 ## DIP remis = verrouillé · « Recommencer le parcours — tout effacer » (31 oct. 2026)
 
