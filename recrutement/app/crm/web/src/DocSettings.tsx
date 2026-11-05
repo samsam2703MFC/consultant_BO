@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBudget, useTfbuddy } from './tfbuddy'
-import { listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemplateFile, deleteTemplateFile, listTemplateFiles, urlPiece, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings, type TemplateFile } from './api'
+import { rangAnnexe, listTemplates, saveTemplate, deleteTemplate, uploadDocument, uploadTemplateFile, deleteTemplateFile, listTemplateFiles, urlPiece, type DocTemplate, type TemplateVar, type TplStageLink, type AiSettings, type TemplateFile } from './api'
 import {
   PLACEHOLDER_RE, escapeHtml, mergeDoc, mergeDocStrict, applyLayout, withDocBreaks, resolveDocValues, expandDocCharts,
   DOC_REGISTRY, REGISTRY_BY_KEY, effectiveVars, sanitizeDocHtml, slugify, docFileName, unbundleHtml, conditionsDe,
@@ -70,7 +70,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
   // Une annexe qui sert aussi seule (le contrat de franchise) a en plus sa propre ligne.
   const ordre = templates.filter((t) => !estAnnexe(t) || aussiSeul(t, templates))
-    .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)).map((x) => ({ t: x, sous: true }))])
+    .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => rangAnnexe(a) - rangAnnexe(b)).map((x) => ({ t: x, sous: true }))])
   const filtered = ordre.filter(({ t }) => {
     const links = tplStageLinks(t)
     if (stageF && !links.some((l) => l.stageLabel === stageF)) return false
@@ -185,7 +185,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           const nPj = t.annexes?.length ?? 0
           return (
             <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBFBFD' : '#fff' }}>
-              {annexe && <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>Annexe {t.annexeNo ?? '?'}</span>}
+              {annexe && <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: annexe ? '13px' : '13.5px', fontWeight: annexe ? 500 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
                 <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
@@ -476,7 +476,7 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
   const fileRef = useRef<HTMLInputElement>(null)
   useEffect(() => { if (t.id) void listTemplateFiles(t.id).then(setFiles) }, [t.id])
   const parents = tous.filter((x) => x.id !== t.id && !x.annexeDe)
-  const sesAnnexes = t.id ? tous.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)) : []
+  const sesAnnexes = t.id ? tous.filter((x) => x.annexeDe === t.id).sort((a, b) => rangAnnexe(a) - rangAnnexe(b)) : []
   const seclbl: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600, margin: '0 0 10px' }
   const deposer = async (f: File) => {
     if (!t.id) return
@@ -520,7 +520,7 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {sesAnnexes.map((a) => (
               <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px' }}>
-                <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>Annexe {a.annexeNo ?? '?'}</span>
+                <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>{a.code === 'dip-page-garde' ? 'Garde' : `Annexe ${a.annexeNo ?? '?'}`}</span>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
                 <span style={{ width: 150, flex: '0 0 auto', fontSize: '11.5px', color: a.pieceExigee && !(a.annexes?.length) ? '#8A6215' : '#86868B', fontWeight: a.pieceExigee && !(a.annexes?.length) ? 600 : 400 }}>
                   {a.jointEtude ? (a.etude === 'pre' ? 'pré-étude de l’emplacement' : a.etude === 'cert' ? 'étude certifiée' : 'étude de l’emplacement') : (a.annexes?.length ? `📎 ${a.annexes.length} pièce${a.annexes.length > 1 ? 's' : ''}` : (a.pieceExigee ? '⚠ fichier à déposer' : 'texte'))}

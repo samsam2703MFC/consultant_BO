@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -71,7 +71,7 @@ export function lireNaissance(t: string): { date: string; lieu: string } | null 
 /** Nom court d'un document du dossier : « DIP », « Annexe 7 ». */
 export const nomCourt = (t: DocTemplate, principal: DocTemplate) =>
   t.id === principal.id ? (principal.code === 'dip' ? 'DIP' : principal.code === 'dip-annexe-7' ? 'Contrat' : 'Document')
-    : t.annexeDe ? `Annexe ${t.annexeNo ?? '?'}` : t.code === 'contrat-associe' ? 'Contrat d’associé' : t.name
+    : estPageGarde(t) ? 'Page de garde' : t.annexeDe ? `Annexe ${t.annexeNo ?? '?'}` : t.code === 'contrat-associe' ? 'Contrat d’associé' : t.name
 
 /** Une date écrite à la française (« 1er décembre 2025 », « 26 déc. 2025 »,
  *  « 26/12/2025 ») ; null si on ne la lit pas (« [-] »). */
@@ -241,7 +241,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 }) {
   const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
   // Chaque modèle UNE fois (un document « avec » qui serait déjà une annexe du modèle n'est pas généré deux fois).
-  const docs = useMemo(() => [modele, ...annexes, ...(avec ?? [])].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i), [modele, annexes, avec])
+  // La page de garde passe AVANT le document principal (onglets, aperçu, PDF du dossier).
+  const docs = useMemo(() => [...annexes.filter(estPageGarde), modele, ...annexes.filter((a) => !estPageGarde(a)), ...(avec ?? [])].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i), [modele, annexes, avec])
   const [candIdx, setCandIdx] = useState<number>(fixe ? -2 : (candidats.length ? 0 : -1))
   const cand: ProspectLite | null = fixe ?? (candIdx >= 0 ? candidats[candIdx] : null)
   const [prospect, setProspect] = useState(cand?.name ?? '')
@@ -720,7 +721,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (Object.keys(patch).length) onFiche(cand.name, patch)
     }
     const ids: number[] = []
-    for (const d of docs) {
+    // Le document principal est enregistré le premier (les annexes, page de garde comprise, le
+    // rejoignent à la lecture : `dossiersDe`) ; l'ordre du dossier reste celui de `docs`.
+    for (const d of [modele, ...docs.filter((x) => x.id !== modele.id)].filter((x) => docs.includes(x))) {
       const lg = version(d).lang
       const nom = d.code === 'avenant-contrat'
         ? (lg === 'nl' ? `Addendum nr. ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}`)

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  listDocTypes, listTemplates,
+import { rangAnnexe,   listDocTypes, listTemplates,
   listDocuments, getDocument, saveDocument, setDocumentStatus, deleteDocument, telechargerPdf,
   uploadDocument, analyzeDocument, sendToDocuSign, getSettings,
   type DocType, type DocTemplate, type DocItem, type DocFull, type DocStatus,
@@ -121,7 +120,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
     const estAnnexe = (t: DocTemplate) => !!t.annexeDe && templates.some((p) => p.id === t.annexeDe)
     // Un modèle archivé (Paramètres → Documents) ne se propose plus ici.
     return templates.filter((t) => t.active !== false && (!estAnnexe(t) || aussiSeul(t, templates)))
-      .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => (a.annexeNo ?? 99) - (b.annexeNo ?? 99)).map((x) => ({ t: x, sous: true }))])
+      .flatMap((t) => estAnnexe(t) ? [{ t, sous: false }] : [{ t, sous: false }, ...templates.filter((x) => x.annexeDe === t.id).sort((a, b) => rangAnnexe(a) - rangAnnexe(b)).map((x) => ({ t: x, sous: true }))])
   }, [templates])
   const [viewing, setViewing] = useState<DocFull | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -189,7 +188,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
             const parent = !annexe && t.annexeDe ? templates.find((p) => p.id === t.annexeDe) : undefined
             return (
               <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 18px 8px 34px' : '13px 18px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', background: annexe ? '#FBFBFD' : '#fff' }}>
-                {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F' }}>Annexe {t.annexeNo ?? '?'}</span>}
+                {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '2px 0', fontSize: '11px', fontWeight: 600, background: '#F2F2F7', color: '#5A5A5F' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: annexe ? '13px' : '14.5px', fontWeight: annexe ? 500 : 600 }}>{t.name || '(sans nom)'}</div>
                   {!annexe && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}{parent ? ` · aussi annexe ${t.annexeNo ?? '?'} du ${parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}` : ''}</div>}

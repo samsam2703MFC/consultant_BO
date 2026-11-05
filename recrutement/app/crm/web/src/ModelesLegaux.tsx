@@ -205,7 +205,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
      candidat restent surlignées. Le DIP part avec toutes ses annexes, comme le dossier
      généré (annexe 7 = « Projet de contrat ») ; les autres modèles seuls. */
   const imprimer = (t: DocTemplate, lang: LangDoc = 'fr') => {
-    const docs = dip && t.id === dip.id ? [dip, ...annexes] : [t]
+    const docs = dip && t.id === dip.id ? [...annexes.filter((a) => a.code === 'dip-page-garde'), dip, ...annexes.filter((a) => a.code !== 'dip-page-garde')] : [t]
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
     const nom = nomModele(t, lang)
     printAsPdf(docs.length > 1 ? `${nom} et ses ${docs.length - 1} annexes` : nom,
@@ -290,7 +290,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
                 const regs = docsRegistre.filter((x) => x.annexe === a.code)
                 return (
                   <div key={a.id} className="crm-ml-ligne" style={ligne}>
-                    <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>Annexe {a.annexeNo}</span>
+                    <span style={{ width: 70, flex: '0 0 auto', fontWeight: 600 }}>{a.code === 'dip-page-garde' ? 'Page de garde' : `Annexe ${a.annexeNo}`}</span>
                     <span style={{ flex: '1 1 auto', minWidth: 0 }}>{a.name.replace(/^DIP · Annexe \d+ — /, '')}</span>
                     {contenu}
                     <span style={{ width: 128, flex: '0 0 auto' }}>{(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getDocument, listDocuments, rangAnnexe, telechargerPdf, type DocItem, type DocTemplate } from './api'
+import { estPageGarde, getDocument, listDocuments, rangAnnexe, telechargerPdf, type DocItem, type DocTemplate } from './api'
 import { FitPreview, printAsPdf } from './Documents'
 import { avecLieu } from './data'
 
@@ -15,7 +15,11 @@ const MUT = '#86868B'
 const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 const bouton = (plein = false): React.CSSProperties => ({ border: '1px solid transparent', borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F', flex: '0 0 auto' })
 
-export type DossierGenere = { principal: DocItem; annexes: DocItem[]; tpl: DocTemplate | null; /** n° d'annexe de chaque document (id → n°). */ nos: Record<number, number> }
+export type DossierGenere = { principal: DocItem; annexes: DocItem[]; tpl: DocTemplate | null; /** n° d'annexe de chaque document (id → n°). */ nos: Record<number, number>
+  /** Les annexes placées AVANT le document principal (la page de garde du DIP) : les premières de `annexes`. */
+  avant?: number }
+/** Les documents d'un dossier dans l'ordre de lecture : page de garde, document principal, annexes. */
+export const piecesDossier = (d: DossierGenere): DocItem[] => [...d.annexes.slice(0, d.avant ?? 0), d.principal, ...d.annexes.slice(d.avant ?? 0)]
 
 const temps = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
@@ -43,7 +47,10 @@ export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGe
     if (d && !d.annexes.some((x) => x.templateId === a.templateId)) { d.annexes.push(a); const n = tpl.get(a.templateId!)?.annexeNo; if (n != null) d.nos[a.id] = n }
     else seules.push(a)
   }
-  for (const d of dossiers.values()) d.annexes.sort((a, b) => rangAnnexe(tpl.get(a.templateId!)) - rangAnnexe(tpl.get(b.templateId!)))
+  for (const d of dossiers.values()) {
+    d.annexes.sort((a, b) => rangAnnexe(tpl.get(a.templateId!)) - rangAnnexe(tpl.get(b.templateId!)))
+    d.avant = d.annexes.filter((a) => estPageGarde(tpl.get(a.templateId!))).length
+  }
   // Une annexe générée seule (le contrat de franchise = l'annexe 7) est un document à part.
   const out = [...dossiers.values(), ...seules.map((d) => ({ principal: d, annexes: [], tpl: d.templateId != null ? tpl.get(d.templateId) ?? null : null, nos: {} }))]
   return out.sort((a, b) => temps(b.principal.createdAt) - temps(a.principal.createdAt) || b.principal.id - a.principal.id)
@@ -81,7 +88,7 @@ export function fusionnerDocs(corps: string[]): string {
 
 /** La fenêtre de lecture d'un dossier généré : un onglet par document, l'aperçu A4, le PDF. */
 export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onClose }: { dossier: DossierGenere; prospect: string; lieu?: string; zIndex?: number; onClose: () => void }) {
-  const docs = useMemo(() => [dossier.principal, ...dossier.annexes], [dossier])
+  const docs = useMemo(() => piecesDossier(dossier), [dossier])
   const [corps, setCorps] = useState<Record<number, string>>({})
   const [onglet, setOnglet] = useState(0)
   const [erreur, setErreur] = useState(false)
@@ -110,7 +117,7 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
     setCharge(null)
     if (err) window.alert('PDF impossible : ' + err)
   }
-  const titre = (d: DocItem, i: number) => (i === 0 ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
+  const titre = (d: DocItem, i: number) => (i < (dossier.avant ?? 0) ? 'Page de garde' : d.id === dossier.principal.id ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
   const courant = docs[Math.min(onglet, docs.length - 1)]
   const nom = nomPdfDossier(dossier, prospect, lieu)
   return (
@@ -177,7 +184,7 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
       {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 8 }}>{titre}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {montres.map((d) => {
-          const pieces = [d.principal, ...d.annexes]
+          const pieces = piecesDossier(d)
           return (
             <div key={d.principal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 13 }}>
               <span aria-hidden style={{ flex: '0 0 auto' }}>📄</span>

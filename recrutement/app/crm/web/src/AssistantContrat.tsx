@@ -33,7 +33,7 @@ import { defsConditions, GROUPES } from './ConditionsContrat'
 import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
-import { DocumentsGeneres, dossiersDe } from './DocumentsGeneres'
+import { DocumentsGeneres, dossiersDe, piecesDossier } from './DocumentsGeneres'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
 export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean }
@@ -204,7 +204,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     setDepot({ cle: 'pdf' })
     const num = !vide(vals.dip_numero) ? vals.dip_numero.trim() : 'DIP'
     const lieu = lieuDuNomDoc(null, c.zone)
-    const err = await telechargerPdf([dossierDip.principal, ...dossierDip.annexes].map((d) => d.id), `${c.name} ${num} - DIP${lieu ? ' - ' + lieu : ''}`)
+    const err = await telechargerPdf(piecesDossier(dossierDip).map((d) => d.id), `${c.name} ${num} - DIP${lieu ? ' - ' + lieu : ''}`)
     setDepot(err ? { cle: 'pdf', msg: err } : null)
   }
   /** Une pièce à déposer : son état, le fichier déposé (ouvrable), le bouton de dépôt. */

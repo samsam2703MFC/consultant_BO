@@ -12,8 +12,8 @@ putenv('CRM_PUBLIC_DIR=/var/www/crm/public');
 if (!isset($FIX) || !is_array($FIX)) { echo "  exemple absent\n"; return; }
 $m = docpdf_moteur();
 echo '  Moteur : ' . ($m ? $m['type'] . ' · ' . $m['bin'] : 'aucun') . "\n";
-$noms = ['DIP', 'Annexe 1 (carte)', 'Annexe 11 (budget)', 'Annexe 13 (accusé)'];
-$vignettes = ['DIP' => [1], 'Annexe 1 (carte)' => [1]];
+$noms = ['Page de garde', 'DIP', 'Annexe 1 (carte)', 'Annexe 11 (budget)', 'Annexe 13 (accusé)'];
+$vignettes = ['Page de garde' => [1], 'DIP' => [1], 'Annexe 1 (carte)' => [1]];
 $tmp = sys_get_temp_dir();
 foreach ($FIX as $i => $html) {
     $nom = $noms[$i] ?? "doc $i";
@@ -66,4 +66,20 @@ foreach ($FIX as $i => $html) {
 $err = null;
 $t = microtime(true);
 $pdf = docpdf_rendre($FIX, $err);
-printf("  Dossier (4 documents, un fichier) : %s · %d ms\n", $pdf === null ? 'ÉCHEC — ' . $err : (docpdf_verifier($pdf)['ok'] ? 'PDF vérifié, ' . docpdf_verifier($pdf)['pages'] . ' pages' : 'REFUSÉ'), (int) ((microtime(true) - $t) * 1000));
+printf("  Dossier (%d documents, un fichier) : %s · %d ms\n", count($FIX), $pdf === null ? 'ÉCHEC — ' . $err : (docpdf_verifier($pdf)['ok'] ? 'PDF vérifié, ' . docpdf_verifier($pdf)['pages'] . ' pages' : 'REFUSÉ'), (int) ((microtime(true) - $t) * 1000));
+if ($pdf !== null) {
+    // Le dossier commence par la page de garde : pas de paraphe sur la page 1, le paraphe dès la page 2.
+    $f = $tmp . '/diagpdf-' . getmypid() . '-dossier.pdf';
+    file_put_contents($f, $pdf);
+    $pp = preg_split('#<page #', (string) @shell_exec('pdftotext -bbox ' . escapeshellarg($f) . ' - 2>/dev/null'));
+    array_shift($pp);
+    $sans = [];
+    foreach ($pp as $k => $p) if (stripos(strip_tags($p), 'Paraphe') === false) $sans[] = $k + 1;
+    echo '    dossier — sans paraphe : ' . ($sans ? implode(',', array_slice($sans, 0, 12)) : 'aucune') . "\n";
+    foreach ([1, 2] as $pnum) {
+        $base = $tmp . '/diagpdf-' . getmypid() . "-d-$pnum";
+        @shell_exec('pdftoppm -png -r 45 -f ' . $pnum . ' -l ' . $pnum . ' -singlefile ' . escapeshellarg($f) . ' ' . escapeshellarg($base) . ' 2>&1');
+        if (is_file("$base.png")) { echo "PNG D-$pnum " . base64_encode((string) file_get_contents("$base.png")) . "\n"; @unlink("$base.png"); }
+    }
+    @unlink($f);
+}

@@ -1034,7 +1034,13 @@ export type TplStageLink = { stageLabel: string; required: boolean; trigger: 'ma
 /** Rang d'une annexe dans le dossier : son numéro, sauf l'accusé de réception (annexe 13) qui reste la
  *  DERNIÈRE feuille du DIP, après les annexes 17 à 20 (v29). */
 export const rangAnnexe = (t?: { code?: string | null; annexeNo?: number | null }) =>
-  t?.code === 'dip-annexe-13' ? 1000 : (t?.annexeNo ?? 99)
+  t?.code === CODE_PAGE_GARDE ? -1 : t?.code === 'dip-annexe-13' ? 1000 : (t?.annexeNo ?? 99)
+/** La page de garde du DIP (lib v42 ; client, 5 nov. 2026 : « la page de garde ne doit pas contenir le
+ *  sommaire, la créer comme une annexe mais avant le DIP ») : un modèle rattaché au DIP comme ses
+ *  annexes (généré, lu, régénéré avec lui), sans numéro, placé AVANT le DIP partout où le dossier
+ *  se lit ou s'assemble (onglets de Générer, lecture, PDF du dossier). */
+export const CODE_PAGE_GARDE = 'dip-page-garde'
+export const estPageGarde = (t?: { code?: string | null } | null) => t?.code === CODE_PAGE_GARDE
 
 export type DocTemplate = {
   id: number; typeId: number | null; name: string; body: string
