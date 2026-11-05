@@ -31,7 +31,7 @@ import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, 
 import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
-import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
+import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, effetDuDip, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe, piecesDossier } from './DocumentsGeneres'
 
@@ -337,9 +337,13 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     const d = deIso(dateSaisie)
     if (!c || !d || busy) return
     setBusy(true); setMsg('')
-    const ok = await retenirDocValeurs(c.name, { date_signature_dip: jourLong(d) })
+    // La date d'effet du contrat (art. 25) suit : remise + 31 jours, sauf une date choisie autrement.
+    const patch: Record<string, string> = { date_signature_dip: jourLong(d) }
+    const ef = (vals.date_effet ?? '').trim()
+    if (!ef || !/\d/.test(ef) || ef === effetDuDip(vals.date_signature_dip)) patch.date_effet = effetDuDip(patch.date_signature_dip)
+    const ok = await retenirDocValeurs(c.name, patch)
     setBusy(false)
-    if (ok) { setVals((x) => ({ ...x, date_signature_dip: jourLong(d) })); setMsg('✓ Date de remise enregistrée'); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement')
+    if (ok) { setVals((x) => ({ ...x, ...patch })); setMsg('✓ Date de remise enregistrée'); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement')
   }
 
   // Interrupteurs du contrat.

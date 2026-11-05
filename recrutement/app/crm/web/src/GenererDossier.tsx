@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
@@ -114,6 +114,12 @@ const jourVerrou = (s: string) => { const d = new Date(s.replace(' ', 'T')); ret
 export const texteVerrouDip = (v: { libelle: string; le: string }) =>
   `Le DIP a été remis (« ${v.libelle} » déposé le ${jourVerrou(v.le)}) : il ne se régénère plus. Pour le refaire : fiche → Profil → « Remettre le dossier au DIP » (depuis le DIP) ou « Recommencer le parcours ».`
 export const finDelaiDip = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + DELAI_DIP_JOURS)
+/** Date d'effet du contrat (art. 25) proposée (client, 5 nov. 2026 : « à partir du 31e jour + date de signature du
+ *  DIP ») : la date de remise / signature du DIP + 31 jours, écrite en toutes lettres ; '' si elle ne se lit pas. */
+export const effetDuDip = (dip?: string | null, lang: 'fr' | 'nl' = 'fr'): string => {
+  const d = dateFr(dip ?? '')
+  return d && !isNaN(d.getTime()) ? finDelaiDip(d).toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+}
 const jour = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Une annexe qui sert AUSSI seule — le contrat de franchise : annexe 7 du DIP et contrat
@@ -439,6 +445,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               : k === 'deuxieme_personne' || PERSONNE_2.includes(k) ? personne2De(cand, k, langDoc === 'nl' ? 'nl' : 'fr')
                 : ''
   /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
+  // Dernière date d'effet proposée (remise du DIP + 31 jours) : une saisie à la main n'est pas écrasée.
+  const effetAuto = useRef('')
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
     const a = auto(v.source)
@@ -475,6 +483,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     }
     // Le DIP (ou une zone tout juste retouchée d'ici) prend la zone d'AUJOURD'HUI.
     if (k === 'territoire' && (estDip || zoneEditee) && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
+    // Date d'effet (art. 25) : la remise du DIP + 31 jours — la date retenue pour le candidat si elle en est une ;
+    // pour le DIP lui-même (projet de contrat), la remise n'est pas encore datée : le jour du DIP.
+    if (k === 'date_effet') {
+      if (retenues[k] && /\d/.test(retenues[k])) return { val: retenues[k], src: 'ce candidat' }
+      const e = effetDuDip(retenues.date_signature_dip, langDoc === 'nl' ? 'nl' : 'fr') || (estDip ? effetDuDip(new Date().toLocaleDateString('fr-BE'), langDoc === 'nl' ? 'nl' : 'fr') : '')
+      if (e) { effetAuto.current = e; return { val: e, src: 'DIP + 31 j' } }
+    }
     if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
     // L'Associé (annexe 7, contrat d'associé, pacte) est en général le candidat lui-même : proposé depuis
     // la fiche, APRÈS une valeur retenue (un autre associé saisi dans l'assistant reste le sien).
@@ -515,6 +530,19 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }, [docs, modele])
   const ctx = { name: prospect, zone: cand?.zone, email: cand?.email, phone: cand?.phone, portal: cand?.portal, lang: langDoc }
   const auto = (source: string) => autoValue(source, ctx, stageName, user)
+  // La date d'effet suit la date de remise du DIP tapée ici, tant qu'elle n'a pas été changée à la main.
+  useEffect(() => {
+    if (!vars.some((v) => v.key === 'date_effet')) return
+    const e = effetDuDip(values.date_signature_dip, langDoc === 'nl' ? 'nl' : 'fr')
+    if (!e) return
+    setValues((x) => {
+      const cur = (x.date_effet ?? '').trim()
+      if (cur && /\d/.test(cur) && cur !== effetAuto.current) return x
+      effetAuto.current = e
+      return cur === e ? x : { ...x, date_effet: e }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values.date_signature_dip, langDoc])
   useEffect(() => {
     setValues((prev) => {
       const next: Record<string, string> = {}
@@ -817,6 +845,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                 const cond = CLES_CONDITIONS.has(k)
                 const ORIG: Record<string, [string, string]> = {
                   fiche: ['fiche', 'Lu sur la fiche du candidat'],
+                  'DIP + 31 j': ['DIP + 31 j', 'Date de remise / signature du DIP + 31 jours (art. X.27) — modifiable'],
                   'ce candidat': ['ce candidat', 'Valeur déjà retenue pour ce candidat (son DIP)'],
                   lieu: ['📍 lieu', 'Condition adaptée pour son emplacement (Légal → Contrats → Conditions du contrat)'],
                   zone: ['🗺 zone', 'Zone de chalandise de son emplacement'],

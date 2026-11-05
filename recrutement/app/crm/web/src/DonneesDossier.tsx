@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { lireDocValeurs, retenirDocValeurs } from './api'
-import { dateFr } from './GenererDossier'
+import { dateFr, effetDuDip } from './GenererDossier'
+import FrDateInput from './FrDateInput'
 import { associeDe } from './etatCivil'
 
 /**
@@ -134,13 +135,29 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
       return (
         <div key={c.k}>
           <label style={styleLbl} title={c.titre}>{c.l}</label>
-          <input type="date" className="crm-in" style={styleIn} value={d ? iso(d) : ''}
-            onChange={(e) => {
-              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(e.target.value)
+          <FrDateInput className="crm-in" style={styleIn} value={d ? iso(d) : ''} ariaLabel={c.l}
+            onChange={(isoV) => {
+              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoV)
               const t = m ? jourLong(new Date(+m[1], +m[2] - 1, +m[3])) : ''
-              poser(c.k, t); void ecrire({ [c.k]: t })
+              if (t === v.trim()) return
+              const patch: Record<string, string> = { [c.k]: t }
+              // La date d'effet (art. 25) suit la remise du DIP + 31 jours, tant qu'elle n'a pas été choisie autrement.
+              if (c.k === 'date_signature_dip') {
+                const ef = (vals.date_effet ?? '').trim()
+                if (!ef || !/\d/.test(ef) || ef === effetDuDip(v)) { const e = effetDuDip(t); if (e) patch.date_effet = e }
+              }
+              for (const [k2, v2] of Object.entries(patch)) poser(k2, v2)
+              void ecrire(patch)
             }} />
           {v && !d && <div style={{ fontSize: 11, color: '#86868B', marginTop: 3 }}>{v}</div>}
+          {c.k === 'date_effet' && (() => {
+            const e = effetDuDip(vals.date_signature_dip)
+            if (!e) return null
+            return v.trim() === e
+              ? <div style={{ fontSize: 11, color: '#86868B', marginTop: 3 }} title="Date de remise / signature du DIP + 31 jours (art. X.27 du Code de droit économique)">= remise du DIP + 31 jours</div>
+              : <button type="button" onClick={() => { poser('date_effet', e); void ecrire({ date_effet: e }) }} title="Date de remise / signature du DIP + 31 jours (art. X.27)"
+                  style={{ marginTop: 4, fontSize: 11, border: 'none', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 5, padding: '3px 7px', cursor: 'pointer', fontFamily: 'inherit' }}>↙ {e} (remise + 31 j)</button>
+          })()}
         </div>
       )
     }

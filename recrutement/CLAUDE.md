@@ -3309,6 +3309,13 @@
   (« Garde »). Elle garde un pied « Paraphe des parties » (le pied du dossier est celui du premier document), masqué sur
   sa page par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
   pages, dossier : page 1 = garde, paraphe dès la page 2. Les e-mails joignent sa page en PDF à part.
+- **Date d'effet du contrat (art. 25) = remise du DIP + 31 jours** (client, 5 nov. 2026 : « changer Date d'effet du
+  contrat, art. 25 — ____ — et marquer comme réponse à partir du 31e jour + date de signature du DIP ») :
+  `effetDuDip` (`GenererDossier.tsx`, `finDelaiDip`, écrite en toutes lettres FR / NL). Générer la propose (origine
+  « DIP + 31 j ») — une date retenue pour le candidat l'emporte ; pour le DIP lui-même (projet de contrat), depuis le
+  jour du DIP — et la recalcule quand on tape la date de remise, tant qu'elle n'a pas été changée à la main. Fiche →
+  Dossier DIP et contrat (dates en « jj/mm/aaaa », `FrDateInput`) et assistant franchisé (étape 2) : poser la date de
+  remise pose aussi la date d'effet (sauf une autre date choisie) ; « ↙ <date> (remise + 31 j) » sinon.
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (42) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
