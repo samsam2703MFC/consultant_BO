@@ -22,7 +22,25 @@ return [
         'defauts' => ['droit_entree' => '15.000 € excl. btw (vijftienduizend euro exclusief btw)', 'acompte_droit_entree' => '50 % (vijftig procent)', 'redevance_marque' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_assistance' => '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_marketing' => '2,5 % (tweeënhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', 'redevance_caisse' => '350 € excl. btw (driehonderdvijftig euro exclusief btw) per maand', 'redevance_cashdro' => '150 € excl. btw (honderdvijftig euro exclusief btw) per maand', 'ref_territoire' => 'bijlage 1 “Toegekend grondgebied”'],
         'body' => <<<'NLHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
+<style>.dip .dip-couv{page-break-after:always;break-after:page;page-break-inside:avoid;text-align:center;padding:10mm 0 0}.dip .dip-couv-logo{width:64mm;height:15mm;margin:0 auto 20mm;background:var(--logo) center/contain no-repeat}.dip .dip-couv p{text-align:center;orphans:1;widows:1}.dip .dip-couv p.dip-couv-k{font-size:8.5pt;letter-spacing:.16em;text-transform:uppercase;color:#8D1D2C;margin:0 0 5mm}.dip .dip-couv p.dip-couv-t{font-size:23pt;line-height:1.2;font-weight:600;color:#1D1D1F;margin:0 0 4mm}.dip .dip-couv p.dip-couv-s{font-size:10pt;color:#5A5A5F;margin:0 0 16mm}.dip .dip-couv-trait{width:28mm;height:0;border-top:.6mm solid #8D1D2C;margin:0 auto 12mm}.dip .dip-couv p.dip-couv-l{font-size:7.5pt;letter-spacing:.14em;text-transform:uppercase;color:#86868B;margin:0 0 1mm}.dip .dip-couv p.dip-couv-v{font-size:12.5pt;color:#1D1D1F;margin:0 0 6mm}.dip .dip-couv p.dip-couv-v2{margin-top:-4.5mm}.dip .dip-couv p.dip-couv-conf{font-size:8pt;line-height:1.5;color:#86868B;margin:14mm 12mm 0}</style>
 <div class="dip">
+<div class="dip-couv">
+<div class="dip-couv-logo"></div>
+<p class="dip-couv-k">Franchisenetwerk L’Atelier By</p>
+<p class="dip-couv-t">Precontractueel informatiedocument</p>
+<p class="dip-couv-s">Boek X, titel 2 van het Wetboek van economisch recht</p>
+<div class="dip-couv-trait"></div>
+<p class="dip-couv-l">Overhandigd aan</p>
+<p class="dip-couv-v">{{ civilite }} {{ nom }}</p>
+<section data-si="deuxieme_personne=oui"><p class="dip-couv-v dip-couv-v2">{{ civilite_2 }} {{ nom_2 }}</p></section>
+<p class="dip-couv-l">Project</p>
+<p class="dip-couv-v">L’Atelier By {{ zone }}</p>
+<p class="dip-couv-l">DIP nr.</p>
+<p class="dip-couv-v">{{ dip_numero }}</p>
+<p class="dip-couv-l">Datum</p>
+<p class="dip-couv-v">{{ date }}</p>
+<p class="dip-couv-conf">Vertrouwelijk document, aan de Kandidaat overhandigd overeenkomstig de artikelen X.26 tot X.33 van het Wetboek van economisch recht. Het mag niet worden gekopieerd of aan derden worden meegedeeld, behalve aan zijn adviseurs.</p>
+</div>
 <h1>PRECONTRACTUEEL INFORMATIEDOCUMENT</h1>
 <p style="text-align:center"><strong>(Boek X, titel 2 van het Wetboek van economisch recht)</strong></p>
 <p class="dip-intro"><strong>INHOUD</strong></p>
