@@ -51,7 +51,7 @@ const SMS_PREMIER_HEURES = [8, 21];
 /** Un réglage du CRM tel qu'il est en base ; null = jamais réglé (≠ vidé). */
 function sms_reglage(PDO $pdo, string $k): ?string
 {
-    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys (chiffrée) d'abord
+    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys d'abord
     try {
         $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$k]);

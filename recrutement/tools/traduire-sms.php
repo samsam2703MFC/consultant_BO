@@ -27,7 +27,7 @@ try {
 } catch (Throwable $e) { echo 'connexion MySQL KO : ' . $e->getMessage() . "\n"; exit(1); }
 
 // La clé et le modèle de l'IA, lus comme le CRM les lit (ai_key / ai_model).
-// Clés d'intégration chiffrées (crm_keys) : la lib du CRM déployé, lue si l'utilisateur peut lire la clé maîtresse.
+// Clés d'intégration (crm_keys, valeur en base) : la lib du CRM déployé.
 @include_once '/var/www/crm/public/api/lib/cles.php';
 function crm_reglage(string $k): ?string
 {

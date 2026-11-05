@@ -25,7 +25,7 @@ try {
         $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 } catch (Throwable $e) { echo 'connexion MySQL KO : ' . $e->getMessage() . "\n"; exit(1); }
 
-// Clés d'intégration chiffrées (crm_keys) : la lib du CRM déployé, lue si l'utilisateur peut lire la clé maîtresse.
+// Clés d'intégration (crm_keys, valeur en base) : la lib du CRM déployé.
 @include_once '/var/www/crm/public/api/lib/cles.php';
 function reglage(string $k): ?string
 {

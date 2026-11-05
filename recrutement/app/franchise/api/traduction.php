@@ -66,7 +66,7 @@ function tr_hash(string $fr): string
 
 function tr_setting(PDO $pdo, string $k): ?string
 {
-    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys (chiffrée) d'abord
+    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys d'abord
     try {
         $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$k]);

@@ -879,30 +879,28 @@
   `meta_social_connexion` (« ⇄ Reprendre la connexion de Social & Ads » des Formulaires) passe par
   `mads_social_lire`.
 
-## Clés d'intégration chiffrées : crm_keys (5 nov. 2026)
+## Clés d'intégration : table crm_keys, valeur en base (5 nov. 2026)
 
-- Client : « la table avec les clés d'intégration en crm_keys ». `lib/cles.php` — COPIE IDENTIQUE dans
-  `app/crm/api/lib/`, `app/api/`, `app/franchise/api/` (`tools/check-traduction.sh`). Table `crm_keys`
-  (`name`, `ciphertext` « g1: » AES-256-GCM, données associées `crm_keys:<nom>`, `hint` = 4 derniers
-  caractères, `integration`, `updated_at/_by`) ; clé maîtresse de 32 octets dans un FICHIER hors du site :
-  `CRM_KEYS_FILE`, sinon `/var/www/crm/prive/cles.key` (créé par le CRM au premier besoin, 0640, dossier
-  `prive` de www-data), sinon (poste de dev) le dossier temporaire. **Perdre ce fichier = perdre les clés**
-  (à ressaisir) : le sauvegarder avec la base.
+- Client : « la table avec les clés d'intégration en crm_keys », puis (même jour) « les clés doivent être
+  dans la base, table avec la valeur des clés ». `lib/cles.php` — COPIE IDENTIQUE dans `app/crm/api/lib/`,
+  `app/api/`, `app/franchise/api/` (`tools/check-traduction.sh`). Table `crm_keys` : `name` (clé primaire),
+  **`value` = la clé elle-même**, `hint` (4 derniers caractères), `integration`, `updated_at/_by`. Aucun
+  fichier à garder à côté : la sauvegarde de la base emporte les clés. La valeur ne part JAMAIS au navigateur.
+- Première version du même jour : valeur chiffrée (`ciphertext` « g1: » AES-256-GCM, clé maîtresse
+  `/var/www/crm/prive/cles.key`, `CRM_KEYS_FILE`). `cles_schema` ajoute `value`, rend `ciphertext`
+  facultative et `cles_dechiffrer_tout` y écrit la valeur de chaque ligne encore chiffrée (fichier lisible) ;
+  une ligne illisible est dite (journal, écran) : la ressaisir dans son bloc.
 - Clés concernées (`CLES_NOMS`) : `meta_app_secret`, `meta_page_token`, `meta_verify_token`,
   `meta_ads_app_secret`, `meta_ads_system_token`, `smtp_pass`, `imap_pass`, `smsapi_token`,
   `anthropic_api_key`, `scouting_google_key`, `google_service_account_json`, `docusign_integration_key`,
   `docusign_private_key` et les secrets internes `cron_token`, `nl_cle`, `cdn_cle`, `sms_reponse_cle`,
   `vapid_private`. Lecture : `setting()` (CRM, espace candidat, `mailer.php` de l'API franchise),
   `tr_setting`, `sms_reglage` demandent d'abord `cles_lire()`, puis `crm_settings`. Écriture : `setting_put`
-  d'une de ces clés → `cles_ecrire` (et sa ligne de `crm_settings` est retirée) ; sans clé maîtresse, elle
-  reste dans `crm_settings` comme avant. Reprise UNE fois `cles_migrer` (drapeau `cles_2026_11`, bilan,
-  appelée par `ensure_crm_marketing_schema`) : chaque clé encore en clair passe dans `crm_keys`, relue avant
-  d'effacer l'originale. Écran : Paramètres → Intégrations → « 🔐 Clés d'intégration (chiffrées) »
-  (administrateur, `GET /cles` : nom, intégration, indice, date, lisible — jamais une valeur).
-- Outils lancés par GitHub (SMS de test, traduction des SMS, diagnostic Meta) : ils incluent la lib du CRM
-  déployé et tournent **en www-data** quand `sudo -n -u www-data` est permis (seul lui lit la clé
-  maîtresse) ; sinon ils ne voient plus les clés passées dans `crm_keys`. Les autres produits de la base
-  (BO consultant, Social & Ads) ne lisent pas ces clés-là.
+  d'une de ces clés → `cles_ecrire` (sa ligne de `crm_settings` est retirée). Reprise `cles_migrer` (drapeau
+  `cles_2026_11b`, bilan, appelée par `ensure_crm_marketing_schema`) : chaque clé encore dans `crm_settings`
+  passe dans `crm_keys`, relue avant d'effacer l'originale. Écran : Paramètres → Intégrations → « 🔐 Clés
+  d'intégration » (administrateur, `GET /cles` : nom, intégration, indice, date, lisible — jamais une valeur).
+- Les autres produits de la base (BO consultant, Social & Ads) ne lisent pas ces clés-là.
 
 ## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
 

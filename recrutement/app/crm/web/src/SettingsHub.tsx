@@ -1411,7 +1411,7 @@ function MetaAdsBlock() {
   const j = r?.jeton
   return (
     <Section icon="📣" title="Publicités Meta" status={r ? <Dot on={r.pret} /> : undefined}
-      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés <b>chiffrés</b> (crm_keys) et jamais renvoyés. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
+      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés dans la base (table crm_keys) et jamais renvoyés à l’écran. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' }}>
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void reprendre()} title="Une fois : ensuite le CRM ne lit plus rien chez Social & Ads">⇄ Reprendre les clés de Social & Ads</button>
         {r?.reprisSocial && <span style={{ fontSize: '12.5px', color: '#5A5A5F' }}>reprises le {r.reprisSocial.slice(8, 10)}/{r.reprisSocial.slice(5, 7)}/{r.reprisSocial.slice(0, 4)}</span>}
@@ -1448,16 +1448,16 @@ function MetaAdsBlock() {
   )
 }
 
-/* ---------------- Clés d'intégration chiffrées (crm_keys) ---------------- */
+/* ---------------- Clés d'intégration (table crm_keys) ---------------- */
 function ClesBlock() {
-  const [r, setR] = useState<{ cles: CleIntegration[]; fichier: boolean; reprise: { le?: string; passees?: string[]; echecs?: string[]; erreur?: string } | null } | null | undefined>(undefined)
+  const [r, setR] = useState<{ cles: CleIntegration[]; reprise: { le?: string; passees?: string[]; echecs?: string[]; illisibles?: string[]; erreur?: string } | null } | null | undefined>(undefined)
   useEffect(() => { void lireCles().then((x) => setR(x.d)) }, [])
   return (
-    <Section icon="🔐" title="Clés d’intégration (chiffrées)" status={r ? <Dot on={r.fichier && r.cles.every((c) => c.lisible)} /> : undefined}
-      help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, DocuSign…) et les secrets internes sont rangés <b>chiffrés</b> dans la table <b>crm_keys</b> (AES-256-GCM), avec une clé maîtresse gardée hors du site, sur le serveur. Seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Intégrations.</>}>
+    <Section icon="🔐" title="Clés d’intégration" status={r ? <Dot on={r.cles.every((c) => c.lisible)} /> : undefined}
+      help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, DocuSign…) et les secrets internes sont rangés dans la base, table <b>crm_keys</b> (une ligne par clé, avec sa valeur) : la sauvegarde de la base les emporte. À l’écran, seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Intégrations.</>}>
       {r === undefined ? <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 12 }}>Lecture…</div> : !r ? <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 12 }}>Lecture impossible.</div> : (
         <div style={{ marginTop: 12 }}>
-          {!r.fichier && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ Clé maîtresse illisible : les clés restent en clair dans les réglages tant qu’elle manque.</div>}
+          {!!r.reprise?.illisibles?.length && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ Clés chiffrées par la première version, illisibles : {r.reprise.illisibles.join(', ')} — ressaisissez-les dans leur bloc.</div>}
           {r.reprise?.erreur && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ {r.reprise.erreur}</div>}
           {r.cles.map((c) => (
             <div key={c.nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 0', borderTop: '1px solid rgba(60,60,67,.07)', fontSize: '13px' }}>
@@ -1468,7 +1468,7 @@ function ClesBlock() {
               <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right', fontSize: '12px', color: c.lisible ? '#1A6629' : '#9B2C2C' }}>{c.lisible ? '✓ lisible' : '⚠ illisible'}</span>
             </div>
           ))}
-          {!r.cles.length && <div style={{ fontSize: '12.5px', color: '#86868B' }}>Aucune clé chiffrée pour l’instant.</div>}
+          {!r.cles.length && <div style={{ fontSize: '12.5px', color: '#86868B' }}>Aucune clé pour l’instant.</div>}
         </div>
       )}
     </Section>

@@ -50,7 +50,7 @@ function setting(string $key): ?string
 {
     static $cache = [];
     if (array_key_exists($key, $cache)) return $cache[$key];
-    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $cache[$key] = $c;   // crm_keys (chiffrée) d'abord
+    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $cache[$key] = $c;   // crm_keys d'abord
     try {
         $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$key]);

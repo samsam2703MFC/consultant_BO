@@ -3251,4 +3251,4 @@ export const reglerMetaAds = (p: Partial<{ appId: string; appSecret: string; tok
 export const reprendreClesSocial = () => agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reprendre-social', 'POST', {})
 export const publicationsPage = () => agJson<{ publications: ExpPublication[] }>('/meta-ads/publications')
 export type CleIntegration = { nom: string; integration: string; indice: string; le: string; par: string; lisible: boolean }
-export const lireCles = () => agJson<{ cles: CleIntegration[]; fichier: boolean; reprise: { le?: string; passees?: string[]; echecs?: string[]; erreur?: string } | null }>('/cles')
+export const lireCles = () => agJson<{ cles: CleIntegration[]; reprise: { le?: string; passees?: string[]; echecs?: string[]; illisibles?: string[]; erreur?: string } | null }>('/cles')

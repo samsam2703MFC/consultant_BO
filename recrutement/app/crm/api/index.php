@@ -3438,7 +3438,7 @@ function document_get(int $id): ?array
 /** Read a single setting value, or null. */
 function setting(string $key): ?string
 {
-    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys (chiffrée) d'abord
+    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys d'abord
     try {
         $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$key]);
@@ -3449,8 +3449,7 @@ function setting(string $key): ?string
 
 function setting_put(string $key, string $value): void
 {
-    // Une clé d'intégration part chiffrée dans crm_keys (sa copie en clair est retirée) ; sans clé
-    // maîtresse, elle reste dans crm_settings comme avant.
+    // Une clé d'intégration va dans crm_keys (table des clés, valeur en base) ; sa ligne de crm_settings est retirée.
     if (cles_est($key)) {
         $par = '';
         try { $u = function_exists('crm_current_user') ? crm_current_user() : null; $par = (string) ($u['name'] ?? $u['email'] ?? ''); } catch (Throwable $e) {}
@@ -15539,10 +15538,10 @@ try {
         $r = expansion_route($method, $path, crm_current_user() ?? []);
         if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, $c); }
     }
-    /* --- Clés d'intégration chiffrées (crm_keys) : la liste, jamais une valeur (administrateur) --- */
+    /* --- Clés d'intégration (crm_keys, valeur en base) : la liste, jamais une valeur (administrateur) --- */
     if ($method === 'GET' && $path === '/cles') {
         require_crm_admin();
-        out(['cles' => cles_liste(db()), 'fichier' => cles_maitresse() !== null, 'reprise' => json_decode((string) setting('cles_2026_11'), true)]);
+        out(['cles' => cles_liste(db()), 'reprise' => json_decode((string) setting('cles_2026_11b'), true)]);
     }
 
     /* --- Développement → Agences : agences immobilières et promoteurs --- */

@@ -38,6 +38,6 @@ jobs:
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           # Seuls « nl » et « en » passent : rien d'autre n'atteint la ligne de commande distante.
           L=$(printf '%s' "$LANGUES" | tr -c 'a-z ' ' ' | tr ' ' '\n' | grep -xE 'nl|en' | sort -u | tr '\n' ' ')
-          # En www-data quand c'est possible : la clé maîtresse de crm_keys (clés chiffrées) n'est lisible que par lui.
+          # En www-data quand c'est possible (droits des fichiers du CRM déployé).
           RUN='if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php /dev/stdin'
           ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "$RUN ${L:-nl}" < tools/traduire-sms.php
