@@ -55,6 +55,7 @@ import VueReseau from './VueReseau'
 import VueCountdown from './VueCountdown'
 import VueManuel, { type OngletManuel } from './VueManuel'
 import VueAppMobile from './VueAppMobile'
+import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
 import VueFranchises from './VueFranchises'
@@ -68,6 +69,7 @@ import { VueLieux, type LieuVue } from './VueLieux'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
+import { lireEtatGuides, type GdEtat } from './api'
 import { urlPhotoCandidat, deposerPhotoCandidat, retirerPhotoCandidat, reduirePhoto, type PremierMailEnvoi } from './api'
 import { creerCountdown, lireCountdowns } from './api'
 import Consultants from './Consultants'
@@ -106,7 +108,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'franchises' | 'contrats' | 'marque' | 'manuel'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -546,6 +548,9 @@ export default function App() {
   const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown'); return /^\d+$/.test(id) ? Number(id) : null })
   // Manuel opératoire : l'onglet et la procédure ouverte (#/manuel-operatoire[/postes|/tablettes][/<id>]).
   const [mnOnglet, setMnOnglet] = useState<OngletManuel>(() => (routeSection('manuel-operatoire') || 'partie') as OngletManuel)
+  const [gdOnglet, setGdOnglet] = useState<OngletGuides>(() => (routeSection('guides') || 'dossiers') as OngletGuides)
+  /** Guides : l'état de formation du candidat ouvert, pour les règles « journée test » et « ouverture ». */
+  const [etatGuides, setEtatGuides] = useState<GdEtat | null>(null)
   const [mnProc, setMnProc] = useState<number | null>(() => { const id = routeId('manuel-operatoire'); return /^\d+$/.test(id) ? Number(id) : null })
   const [cdnRetard, setCdnRetard] = useState(0)
   /** Éditions de newsletter à préparer maintenant (pastille du menu). */
@@ -2473,6 +2478,7 @@ export default function App() {
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
     if (v === 'countdown' && cdnSel != null) id = cdnSel === 0 ? 'modele' : String(cdnSel)
     if (v === 'manuel') { section = mnOnglet; if (mnProc != null) id = String(mnProc) }
+    if (v === 'guides') section = gdOnglet
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     const cle = (x: Candidate) => (x.email ?? '').trim() || x.name
     if (PAGES_ASSISTANT.has(page)) {
@@ -2499,7 +2505,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnProc, s.openCand, s.candidates, registreOnglet, assistantDe])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnProc, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2532,6 +2538,7 @@ export default function App() {
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
     if (v === 'manuel') { setMnOnglet((r.section || 'partie') as OngletManuel); setMnProc(/^\d+$/.test(r.id) ? Number(r.id) : null) }
+    if (v === 'guides') setGdOnglet((r.section || 'dossiers') as OngletGuides)
     const trouver = (k: string) => { const t = k.trim().toLowerCase(); return t ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === t || c.name.trim().toLowerCase() === t) : -1 }
     const assistantIci = PAGES_ASSISTANT.has(r.page)
     const idx = trouver(assistantIci ? (r.fiche ?? '') : r.candidat)
@@ -2852,6 +2859,15 @@ export default function App() {
   }
   /** Ce qui empêche de valider l'étape EN COURS du candidat ouvert : cases
    *  requises non cochées, délai pas écoulé. '' = rien. */
+  // Guides → règles du parcours : journée test (bloc 10 validé) et ouverture (attestation, équipe formée).
+  const quoiGuides: 'examen' | 'ouverture' | null = mStage ? (/\bexamen\b|journ[ée]e test/i.test(mStage.name) ? 'examen' : /^\s*ouverture\b/i.test(mStage.name) ? 'ouverture' : null) : null
+  const nomGuides = cd && quoiGuides && !cd.closed ? cd.name : ''
+  useEffect(() => {
+    if (!nomGuides) { setEtatGuides(null); return }
+    let vivant = true
+    void lireEtatGuides(nomGuides).then((r) => { if (vivant) setEtatGuides(r.d) })
+    return () => { vivant = false }
+  }, [nomGuides])
   const bloqueFeuille = (() => {
     if (!cd || cd.closed || !mStage) return ''
     const manque = casesEtape(cd, csidx).filter((x) => x.requis && !x.fait).map((x) => `« ${x.label} »`)
@@ -2860,6 +2876,8 @@ export default function App() {
     if (manque.length) raisons.push(`À cocher : ${manque.join(', ')}.`)
     if (d && d.restant == null) raisons.push(`Délai (${d.regle}) : date de départ inconnue — saisissez-la dans « À cocher ».`)
     else if (d && d.restant != null && d.restant > 0) raisons.push(`Délai : validation possible à partir du ${d.des}.`)
+    const g = quoiGuides && nomGuides ? raisonGuides(etatGuides, quoiGuides) : null
+    if (g) raisons.push(g)
     return raisons.join(' ')
   })()
   /** Coche / décoche une case, PAR LE NOM (la fiche a pu changer entre-temps). */
@@ -3020,6 +3038,9 @@ export default function App() {
       { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
         titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
         icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
+      { k: 'guides', label: 'Guides', actif: s.view === 'guides', onClick: () => aller('guides'),
+        titre: 'Après la signature : qui fait quoi par dossier, le Guide pré-ouverture, les formations et compétences, l’examen et les renouvellements',
+        icone: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z" /><path d="M9 3v18M12 8h4M12 11.5h4" /></> },
     ] },
     /* Exploitation (client, 4 nov. 2026 : « le module Manuel opératoire dans le rail, avec
        édition ; l'output sur une application tablette ») : les procédures du magasin et les
@@ -3649,9 +3670,16 @@ export default function App() {
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
+          {s.view === 'guides' && (
+            <VueGuides onglet={gdOnglet} onOnglet={setGdOnglet} stages={s.stages} onFlash={showFlash} onGenerer={demanderGeneration}
+              onCountdown={(id) => { setCdnSel(id); set({ view: 'countdown', openIdx: null, openCand: null }) }}
+              onAppMobile={() => set({ view: 'appmobile', openIdx: null, openCand: null })}
+              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
+          )}
           {s.view === 'appmobile' && (
             <VueAppMobile candidates={s.candidates} onFlash={showFlash}
-              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
+              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }}
+              onGuides={() => { setGdOnglet('formations'); set({ view: 'guides' }) }} />
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
@@ -5470,6 +5498,7 @@ export default function App() {
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
             case 'goto-manuel': setMnOnglet('partie'); set({ view: 'manuel', openIdx: null, openCand: null }); break
             case 'goto-appmobile': set({ view: 'appmobile', openIdx: null, openCand: null }); break
+            case 'goto-guides': setGdOnglet('dossiers'); set({ view: 'guides', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
             case 'goto-contrats': setContratsOnglet('suivi'); set({ view: 'contrats', openIdx: null, openCand: null }); break
             case 'goto-marque': set({ view: 'marque', openIdx: null, openCand: null }); break
@@ -7068,6 +7097,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   countdown: 1560,
   manuel: 1640,
   appmobile: 1320,
+  guides: 1680,
   franchises: 1640,
   contrats: 1320,
   marque: 1460,

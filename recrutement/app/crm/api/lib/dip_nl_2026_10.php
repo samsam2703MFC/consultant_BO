@@ -2070,6 +2070,7 @@ NLHTML,
 <p><strong>Franchisenemer:</strong> {{ nom }}<br><strong>Verkooppunt:</strong> {{ zone }}<br><strong>Datum:</strong> {{ date }}</p>
 <p>Deze gids wordt na de ondertekening van de Franchiseovereenkomst aan de Franchisenemer overhandigd. Hij begeleidt hem bij de voorbereiding van de opening van zijn Verkooppunt: de stappen tussen de ondertekening en de opening, en daarna de opvolging ter plaatse en de commerciële acties van de lancering.</p>
 <p>Deze gids is een begeleidingsdocument. Hij maakt geen deel uit van het Precontractueel informatiedocument (DIP) of van de Franchiseovereenkomst en wijzigt geen enkele van hun verbintenissen: bij een verschil heeft de Overeenkomst voorrang. De data, bedragen en simulaties erin zijn indicatief.</p>
+<section data-guide="preouverture"></section>
 <h2>Inhoud van de gids</h2>
 <table><thead><tr><td><strong>Bijlage</strong></td><td><strong>Onderwerp</strong></td></tr></thead>
 <tr><td>Bijlage 1</td><td>Retroplanning van de opening vanaf de ondertekening van de overeenkomst</td></tr>
@@ -2110,6 +2111,7 @@ NLHTML,
 <tr><td>D-15 tot D-2</td><td>Test van alle toestellen; testdagen; controle van de conformiteit van het Verkooppunt; eindschoonmaak</td><td>Samen</td><td>Artikel 5</td></tr>
 <tr><td>D</td><td>Opening van het Verkooppunt; openingsreceptie</td><td>Samen</td><td></td></tr>
 </table>
+<section data-guide="retroplanning"></section>
 <h2>3. Na de opening</h2>
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Verwijzing</strong></td></tr></thead>
 <tr><td>D tot D + 6 weken</td><td>Lanceringsperiode, met de openingsbegeleider: {{ lancement_garant_presence }}</td><td>Artikel 4.5</td></tr>

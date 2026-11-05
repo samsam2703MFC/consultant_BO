@@ -3145,15 +3145,20 @@ export type FmtCandidat = { nom: string; email: string; lang: string; zone: stri
   complet: boolean; manque: string[]; requis: number; acquis: number; facultatif: number; facultatifAcquis: number; continu: number; continuAcquis: number }
 export type FmtSuivi = { blocs: { n: number; titre: string; role: string; fo: string; points: number; phase: FmtPhase }[]; candidats: FmtCandidat[]; formateurs: { nom: string; email: string; lien: string }[]; adresse: string }
 export type FmtPhase = 'pre' | 'ouv' | 'con'
-export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; phase: FmtPhase; bloq: boolean; poles: boolean; phaseDefaut: FmtPhase; bloqDefaut: boolean; polesDefaut: boolean }
+export type FmtProfil = 'gerant' | 'vendeur' | 'etudiant' | 'multi'
+export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; dfr?: string; phase: FmtPhase; bloq: boolean; poles: boolean; phaseDefaut: FmtPhase; bloqDefaut: boolean; polesDefaut: boolean
+  /** Critère « Réussi si… » : accepté, sinon la PROPOSITION (critPropose). */
+  crit: string; critNl: string; critPropose: boolean; critPropFr: string; critPropNl: string
+  renouv: number; renouvDefaut: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }
+export type FmtItemEdit = Partial<{ phase: FmtPhase; bloq: boolean; poles: boolean; crit: string; critNl: string; renouv: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }>
 export type FmtReferentiel = {
   /** Les noms des 5 pôles notés de 1 à 5, et le repère du réseau tracé sur les graphiques (0 = aucun). */
   nomsPoles: { fr: string; nl: string }[]; repere: number; phases: { k: FmtPhase; fr: string; nl: string }[]
-  blocs: { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; items: FmtItemRef[] }[]
+  blocs: { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; heures: number; heuresDefaut: number; items: FmtItemRef[] }[]
   guide: Record<'fr' | 'nl', { suivi: string; fiches: string }>
 }
 export const lireReferentielFormation = () => agJson<FmtReferentiel>('/formation/referentiel')
-export const ecrireReferentielFormation = (items: Record<string, { phase?: FmtPhase; bloq?: boolean; poles?: boolean }>, extra: { nomsPoles?: { fr: string; nl: string }[]; repere?: number } = {}) =>
+export const ecrireReferentielFormation = (items: Record<string, FmtItemEdit>, extra: { nomsPoles?: { fr: string; nl: string }[]; repere?: number; heuresBlocs?: Record<number, number | ''> } = {}) =>
   agJson<FmtReferentiel>('/formation/referentiel', 'PUT', { items, ...extra })
 export const urlAttestationFormation = (prospect: string, dl = false) => `${BASE}/formation/attestation?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`
 export const lireFormation = () => agJson<FmtSuivi>('/formation/suivi')
@@ -3163,4 +3168,42 @@ export const poserFormateur = (prospect: string, bloc: number, nom: string, emai
 export const envoyerLienFormation = (p: { role: 'c'; prospect: string } | { role: 'f'; nom: string }) => agJson<{ ok: boolean; error?: string }>('/formation/envoyer', 'POST', p)
 export const nouveauLienFormation = (p: { role: 'c'; prospect: string } | { role: 'f'; nom: string }) => agJson<{ ok: boolean }>('/formation/nouveau-lien', 'POST', p)
 export const rouvrirBlocFormation = (prospect: string, bloc: number) => agJson<{ ok: boolean }>('/formation/rouvrir', 'POST', { prospect, bloc })
+/* ============ Suivi candidat franchisé → Guides (lib/guides.php) ============ */
+export type GdQui = 'franchise' | 'atelier' | 'ensemble' | 'formateurs'
+export type GdTxt = { fr: string; nl: string }
+export type GdPoint = { k: string; titre: GdTxt; qui: GdQui; j: number | null; preuve: GdTxt }
+export type GdSection = { k: string; titre: GdTxt; intro: GdTxt; type: 'points' | 'contacts'; points: GdPoint[] }
+export type GdEquipier = { id: number; nom: string; profil: FmtProfil; valideLe: string; validePar: string }
+export type GdFormateur = { n: number; titre: string; nom: string; email: string; lien: string; envoyeLe: string; valideLe: string }
+export type GdDoc = { id: number; nom: string; le: string }
+export type GdDossier = {
+  nom: string; email: string; telephone: string; lang: string; zone: string; etape: number; etapeNom: string
+  dip: { genere: string; remise: string; valide: string; signe: string; accuse: string }
+  contrat: { genere: string; signe: string; signeId: number; valide: string; aSigne: boolean }
+  countdown: { id: number; ouverture: string; pin: string; consultant: string; faits: number; total: number; adresse: string } | null
+  admin: { n: number; faits: number }; guides: Record<string, GdDoc>; packLe: string; lienCandidat: string
+  formateurs: GdFormateur[]; formation: { complet: boolean; manque: string[]; valides: number }
+  examen: { valideLe: string; reussi: boolean; rates: number }; equipe: GdEquipier[]
+}
+export type GdRegles = { examen: boolean; ouverture: boolean; equipe: boolean }
+export type GdRenouv = { prospect: string; email: string; item: string; titre: string; bloc: number; mois: number; derniere: string; echeance: string; jours: number; formateur: string }
+export type GdVue = {
+  dossiers: GdDossier[]; regles: GdRegles; etapes: { dip: number | null; signature: number | null; examen: number | null; ouverture: number | null }
+  guide: GdSection[]; aTrancher: string[]; modele: string[]; renouvellements: GdRenouv[]
+  qui: Record<GdQui, [string, string]>; profils: Record<FmtProfil, [string, string]>
+}
+export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boolean; rates: number }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } }
+export const lireGuides = () => agJson<GdVue>('/guides')
+export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
+export const lireGuideHtml = (prospect: string, lang: string) => agJson<{ preouverture: string; retroplanning: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
+export const ecrireGuidePreouverture = (sections: GdSection[]) => agJson<{ ok: boolean; guide: GdSection[] }>('/guides/preouverture', 'PUT', { sections })
+export const retablirGuidePreouverture = () => agJson<{ ok: boolean; guide: GdSection[] }>('/guides/preouverture', 'DELETE')
+export const ajouterGuideAuCountdown = (cles: string[]) => agJson<{ ok: boolean; ajoutes: number }>('/guides/countdown', 'POST', { cles })
+export const ecrireReglesGuides = (r: Partial<GdRegles>) => agJson<{ ok: boolean; regles: GdRegles }>('/guides/regles', 'PUT', r)
+export const packGuides = (prospect: string, docs: number[], envoyer: boolean) =>
+  agJson<{ ok: boolean; objet?: string; corps?: string; sms?: string; docs?: GdDoc[]; email?: string; lang?: string; statut?: string; error?: string; message?: string }>('/guides/pack', 'POST', { prospect, docs, envoyer })
+export const ajouterEquipier = (prospect: string, nom: string, profil: FmtProfil) => agJson<{ ok: boolean; equipe: GdEquipier[] }>('/guides/equipe', 'POST', { prospect, nom, profil })
+export const majEquipier = (id: number, b: { nom?: string; profil?: FmtProfil; valide?: boolean }) => agJson<{ ok: boolean; equipe: GdEquipier[] }>(`/guides/equipe/${id}`, 'PUT', b)
+export const retirerEquipier = (id: number) => agJson<{ ok: boolean; equipe: GdEquipier[] }>(`/guides/equipe/${id}`, 'DELETE')
+export const noterRecyclage = (prospect: string, item: string, le?: string) => agJson<{ ok: boolean; renouvellements: GdRenouv[] }>('/guides/recyclage', 'POST', { prospect, item, ...(le ? { le } : {}) })
 export const urlRapportFormation = (prospect: string, dl = false) => `${BASE}/formation/rapport?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`

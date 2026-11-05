@@ -1155,7 +1155,7 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -3123,7 +3123,12 @@
   estimé et fixé par cet organisme, le franchisé communique le montant avec l'attestation de la garantie ;
   rétro-planning du Guide pré-ouverture idem. FR + NL. La garantie reste exigée (à première demande, avant
   l'ouverture, pendant toute la durée du contrat).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (37) + `DIP_ANCIENS`
+- **Version 38 : le Guide pré-ouverture lit l'écran Guides** — `<section data-guide="preouverture"></section>`
+  (corps du guide, avant « Contenu du guide ») et `<section data-guide="retroplanning"></section>` (annexe 1,
+  avant « 3. Après l'ouverture ») sont remplacés à la génération par `GET /guides/html?prospect=&lang=`
+  (`gd_html`) : les sections et points réglés dans Guides → Guide pré-ouverture, datés depuis l'ouverture du
+  countdown du dossier (J-), et « Votre calendrier » = les points de SON countdown. FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (38) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4672,6 +4677,42 @@
   « en attente », « formateur à désigner »). QR agrandi (Échap) : copier, « ↻ Nouveau lien » (l'ancien ne
   marche plus). « Ajouter un candidat… » pour un dossier pas encore signé. QR dessinés dans le navigateur
   (`qrcode-generator`).
+
+## Guides : par dossier, guide pré-ouverture, formations, examen (5 nov. 2026)
+
+- Client : « réorganiser ou rajouter un assistant : quand le candidat signe son DIP, quelles sont les étapes,
+  les liens, quels seront ses formateurs ; quand il signe son contrat, qui doit faire quoi, avec les annexes en
+  PDF » ; maquette des 4 écrans validée (« 1 oui 2 oui 3 propose » : règles d'étape OUI, équipe formée OUI par
+  défaut, critères « Réussi si… » proposés par nous). Rail SUIVI CANDIDAT FRANCHISÉ → **Guides**
+  (`VueGuides.tsx`, vue `guides`, `#/guides[/pre-ouverture|/formations-et-competences|/examen]`, barre de
+  commande « Guides »). Serveur `lib/guides.php` (`guides_route`, routes `/guides*`), tables `crm_gd_equipe`,
+  `crm_gd_recyclages`, `crm_gd_rappels` ; réglages `guide_preouverture`, `guides_regles`,
+  `formation_blocs_heures`, `guides_passe_le`.
+- **Par dossier** : liste des dossiers (DIP ou contrat), puis deux tableaux à colonnes FIXES (Quand · À faire ·
+  Qui · Documents PDF · Lien · État) — ① DIP (remise, 31 jours, formateurs à désigner) ② Contrat (pack de
+  signature, guides, countdown + PIN, application de formation, blocs validés, démarches, équipe, journée
+  test, ouverture) ; puces Qui (Franchisé · L'Atelier By · Ensemble · Formateurs). TOUT est déduit (documents
+  générés `gd_docs`, countdown, formation, équipe). À droite : **Pack de signature** (`POST /guides/pack` :
+  aperçu puis e-mail dans SA langue — contrat signé, guides, accès countdown, lien de l'application —, SMS
+  facultatif ; étiquettes « Pack signature, Guides »), **ses formateurs** (lien, QR, envoi ; `envoye_le` sur
+  `crm_fmt_formateurs`), **son équipe** (collaborateurs, profil, plan validé).
+- **Guide pré-ouverture** : sections à glisser (FR | NL), points (qui, échéance J-, preuve), « ＋ ajouter » un
+  point au modèle du countdown (`POST /guides/countdown`, `gd_cdn_ajouter` : modèle ET countdowns ouverts),
+  « ↺ » = défaut (`GD_SECTIONS_DEFAUT`), « Annexe 2 · à trancher » = les lignes « [À CONFIRMER] » de l'annexe 2
+  (`gd_a_trancher`), « Générer le guide + 2 annexes » pour un dossier (ses dates).
+- **Formations et compétences** (l'onglet Compétences d'Application mobile y a DÉMÉNAGÉ — « Compétences › »
+  y mène) : blocs (heures prévues, `FMT_HEURES_DEFAUT`), par compétence « Réussi si… » FR/NL (proposé par
+  `lib/formation_criteres.php`, « ✓ Accepter » ou réécrire ; vide = retour à la proposition), phase,
+  bloquante, 5 pôles, renouvellement (mois), fiche technique et vidéo (https), profils. Stockés dans
+  `formation_referentiel` (seulement les écarts). L'application du formateur montre « Réussi si… », la fiche,
+  la vidéo et le renouvellement sous chaque compétence ; les fiches imprimées du guide « Réussi si : ».
+- **Examen et renouvellements** : règles (`guides_regles`, `PUT /guides/regles`) — étape « Journée test &
+  examen » : valider exige le bloc 10 validé, ses bloquantes réussies ; étape « Ouverture » : l'attestation
+  délivrée et (règle « équipe ») chaque collaborateur au plan validé. Appliquées sur la fiche
+  (`raisonGuides`, lues par `bloqueFeuille` : « Valider l'étape » grisé avec sa raison ; `GET /guides/etat`).
+  Tableau par candidat ; renouvellements (`gd_renouvellements` : compétence à renouveler N mois après sa
+  validation), « ✓ Renouvelée » (`POST /guides/recyclage`) ; `gd_passe` (cron, une fois par jour) prévient le
+  candidat et l'équipe 30 jours avant.
 
 ## Renvoyer un questionnaire au candidat (fiche → Questionnaires)
 

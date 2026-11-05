@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -335,6 +335,17 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     void listFichiersProjet(oppId).then(async (f) => { const p = f ? await chargerPhotosPresentation(oppId, f) : []; if (vivant) setPhotosPres(p) })
     return () => { vivant = false }
   }, [aPres, oppId])
+  // Guide pré-ouverture : les points de chaque section et le rétro-planning, avec les dates du
+  // dossier (countdown) — lus au serveur (Guides → Guide pré-ouverture), dans la langue du document.
+  const aGuide = docs.some((d) => (d.body + (d.bodyNl ?? '')).includes('data-guide='))
+  const [guideHtml, setGuideHtml] = useState<{ preouverture: string; retroplanning: string } | null | undefined>(undefined)
+  useEffect(() => {
+    if (!aGuide) return
+    let vivant = true
+    setGuideHtml(undefined)
+    const t = setTimeout(() => { void lireGuideHtml(prospect.trim(), langDoc).then((r) => { if (vivant) setGuideHtml(r.d ?? null) }) }, 300)
+    return () => { vivant = false; clearTimeout(t) }
+  }, [aGuide, prospect, langDoc])
   // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
   const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
   // Annexe 6 : le réseau (magasins ouverts et leur CA par année, en ouverture…), lu au Cockpit.
@@ -550,9 +561,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const { body, lang } = version(d)
     return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
+      .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m)
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl, noEtude])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl, noEtude, guideHtml])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
@@ -1011,7 +1023,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>

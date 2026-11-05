@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 type Lang = 'fr' | 'nl'
 type Phase = 'pre' | 'ouv' | 'con'
-type Item = { id: string; fr: string; nl: string; dfr: string; dnl: string; fo: string; phase: Phase; bloq: boolean; poles: boolean }
+type Item = { id: string; fr: string; nl: string; dfr: string; dnl: string; fo: string; phase: Phase; bloq: boolean; poles: boolean; crit?: string; critNl?: string; fiche?: string; ficheNom?: string; video?: string; renouv?: number }
 /** Réussi ou pas, les 5 pôles (1 à 5) ; les validations d'avant n'ont que niveau / cible / etat. */
 type Resultat = { reussi?: boolean; poles?: number[] | null; bloq?: boolean; niveau?: number; cible?: number; etat?: 'acquis' | 'revoir'; com?: string }
 type NomPole = { fr: string; nl: string }
@@ -41,7 +41,7 @@ const T = {
     aValider: 'à valider', fait: 'validé', ko: 'Impossible d’enregistrer', retirer: 'Retirer', photoKo: 'Photo refusée (format ou taille).',
     confirmer: 'Valider ce bloc ? Il ne pourra plus être modifié ici.', voirPhoto: 'Photo',
     phases: { pre: 'Pré-ouverture', ouv: 'Ouverture', con: 'Continu' } as Record<Phase, string>,
-    reussi: 'Réussi', pasReussi: 'Pas réussi', bloquante: 'Bloquante', nonBloquante: 'Non bloquante', resultatPoles: 'Compétences : résultat et pôles', aNoterPoles: 'pôles à noter', profil: 'Mon profil (5 pôles)', manquePoles: 'Notez les 5 pôles des formations pratiques',
+    reussiSi: 'Réussi si', ficheTech: 'Fiche technique', video: 'Vidéo', renouv: 'À renouveler tous les', mois: 'mois', reussi: 'Réussi', pasReussi: 'Pas réussi', bloquante: 'Bloquante', nonBloquante: 'Non bloquante', resultatPoles: 'Compétences : résultat et pôles', aNoterPoles: 'pôles à noter', profil: 'Mon profil (5 pôles)', manquePoles: 'Notez les 5 pôles des formations pratiques',
     aNoter: 'à noter',
     attestation: 'Mon attestation de fin de formation (PDF)', pasFini: 'Attestation disponible à la fin de la formation initiale', requis: 'compétences exigées au niveau visé', continuTxt: 'formation continue',
   },
@@ -58,7 +58,7 @@ const T = {
     aValider: 'te valideren', fait: 'gevalideerd', ko: 'Opslaan mislukt', retirer: 'Verwijderen', photoKo: 'Foto geweigerd (formaat of grootte).',
     confirmer: 'Dit blok valideren? Het kan hier daarna niet meer gewijzigd worden.', voirPhoto: 'Foto',
     phases: { pre: 'Vóór de opening', ouv: 'Opening', con: 'Doorlopend' } as Record<Phase, string>,
-    reussi: 'Geslaagd', pasReussi: 'Niet geslaagd', bloquante: 'Blokkerend', nonBloquante: 'Niet blokkerend', resultatPoles: 'Competenties: resultaat en polen', aNoterPoles: 'polen te scoren', profil: 'Mijn profiel (5 polen)', manquePoles: 'Scoor de 5 polen van de praktijkopleidingen',
+    reussiSi: 'Geslaagd als', ficheTech: 'Technische fiche', video: 'Video', renouv: 'Te hernieuwen om de', mois: 'maanden', reussi: 'Geslaagd', pasReussi: 'Niet geslaagd', bloquante: 'Blokkerend', nonBloquante: 'Niet blokkerend', resultatPoles: 'Competenties: resultaat en polen', aNoterPoles: 'polen te scoren', profil: 'Mijn profiel (5 polen)', manquePoles: 'Scoor de 5 polen van de praktijkopleidingen',
     aNoter: 'te noteren',
     attestation: 'Mijn attest van einde opleiding (PDF)', pasFini: 'Attest beschikbaar aan het einde van de initiële opleiding', requis: 'vereiste competenties op het beoogde niveau', continuTxt: 'permanente opleiding',
   },
@@ -255,6 +255,7 @@ function ValiderBloc({ cand, bloc, tok, lang, noms, retour, recharger }: { cand:
             return (
               <div className="fo-it" key={i.id}>
                 <div className="fo-it-t"><b>{lang === 'nl' ? i.nl : i.fr}</b></div>
+                <Critere i={i} lang={lang} t={t} />
                 <div className="fo-tags"><span className={i.bloq ? 'bl' : ''}>{i.bloq ? t.bloquante : t.nonBloquante}</span><span>{t.phases[i.phase]}</span></div>
                 <div className="fo-rr">
                   <button type="button" className={r?.reussi === true ? 'on ok' : ''} onClick={() => poser({ reussi: true })}>{r?.reussi === true ? '✓ ' : ''}{t.reussi}</button>
@@ -415,6 +416,22 @@ export default function AppFormation() {
           </ul>
         </section>
       ))}
+    </div>
+  )
+}
+
+/** « Réussi si… » (critère de réussite du référentiel, Guides → Formations et compétences), fiche technique, vidéo. */
+function Critere({ i, lang, t }: { i: Item; lang: string; t: { reussiSi: string; ficheTech: string; video: string; renouv: string; mois: string } }) {
+  const crit = (lang === 'nl' ? (i.critNl || i.crit) : i.crit) ?? ''
+  if (!crit && !i.fiche && !i.video && !i.renouv) return null
+  return (
+    <div className="fo-crit">
+      {crit && <div><b>{t.reussiSi} :</b> {crit}</div>}
+      {(i.fiche || i.video || !!i.renouv) && <div className="fo-crit-l">
+        {i.fiche && <a href={i.fiche} target="_blank" rel="noreferrer">{i.ficheNom || t.ficheTech} ↗</a>}
+        {i.video && <a href={i.video} target="_blank" rel="noreferrer">{t.video} ↗</a>}
+        {!!i.renouv && <span>{t.renouv} {i.renouv} {t.mois}</span>}
+      </div>}
     </div>
   )
 }

@@ -2823,9 +2823,14 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // crédit ») : plus de montant `garantie_bancaire` — DIP II.A.7, contrat 8.3.4 et 27, Guide pré-ouverture annexe 1 disent
 // que le montant est estimé et fixé par l'organisme financier qui octroie le crédit ; la variable quitte les modèles et les
 // Conditions du contrat. FR + NL.
-const DIP_LIB_VERSION = 37;
+// v38 (client, 5 nov. 2026 : Guides → Guide pré-ouverture, « 1 oui 2 oui 3 propose ») : le guide porte
+// <section data-guide="preouverture"> (les sections de Guides → Guide pré-ouverture : démarches, équipe,
+// commandes, journée test, contacts, datées d'après le countdown du dossier) et l'annexe 1
+// <section data-guide="retroplanning"> (le calendrier du dossier lu dans son countdown) — remplacées à la
+// génération par GET /guides/html (lib/guides.php). FR + NL.
+const DIP_LIB_VERSION = 38;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab']];
+const DIP_ANCIENS_NL = ['dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17'], 'guide-pre-ouverture' => ['2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2889,7 +2894,8 @@ const DIP_ANCIENS = [
     'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75', '9432025a9d1849f49ee13feb258166fddc6efae2', '31cbf80a9775da0db18d8151832ae0f0244f7e1c'],
     'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
     'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c'],
-    'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd', 'a5ac5ebd1f79b91fd44a8806ced1e3a951eafa86', '5563aa1082fe9e487310bb2ba035238482aeeacf'],
+    'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd', 'a5ac5ebd1f79b91fd44a8806ced1e3a951eafa86', '5563aa1082fe9e487310bb2ba035238482aeeacf', '21042af6d8ad1ec3485ec42e8d984c2c2d84f9ff'],
+    'guide-pre-ouverture' => ['7431e9420eae362286906cfc71c6111b0365174c'],
     'guide-pre-ouverture-annexe-2' => ['a3c450bb59018a7b217c5500cfb4db97a9e3679c'],
     'guide-formations-competences' => ['efe45be77fb1db34d4d78f8ea33a2b3f4be36127', 'fb0b3dbf73144ae2c1e1e50ee1f612da2a0cfcb1', 'ef711bdb108054832825a44c695977bf59ddda3c', '5cd25a25b5de56bb3ca57a8ed11d326ada0f9c31'],
     'dip-annexe-17' => ['753ed4a4d7447c67a510ae520f6318568a246d6d', 'fd732493c290afe7f140d24f4e0cd86b2d797534', '66c775f972e36817167fa5e422e5c776b7db2af5'],
@@ -12535,6 +12541,8 @@ try {
         try { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); } catch (Throwable $e) { /* jamais bloquant */ }
         // Countdown d'ouverture : notifications J-7 / J-1 / matin et e-mail des retards (1×/jour, dès 8 h).
         try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
+        // Formations à renouveler (HACCP chaque année…) : rappel 30 jours avant, 1×/jour.
+        try { require_once __DIR__ . '/lib/guides.php'; gd_passe(); } catch (Throwable $e) { error_log('gd_passe: ' . $e->getMessage()); }
         // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
@@ -15355,6 +15363,13 @@ try {
         require_once __DIR__ . '/lib/countdown.php';
         $r = countdown_route($method, $path, crm_current_user() ?? []);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Suivi candidat franchisé → Guides (par dossier, guide pré-ouverture, examen, équipe) --- */
+    if ($path === '/guides' || str_starts_with($path, '/guides/')) {
+        require_once __DIR__ . '/lib/guides.php';
+        $r = guides_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) { $c = (int) ($r['_code'] ?? 200); unset($r['_code']); out($r, $c); }
     }
 
     /* --- Application mobile : formation des candidats franchisés (blocs, formateurs, rapport) --- */

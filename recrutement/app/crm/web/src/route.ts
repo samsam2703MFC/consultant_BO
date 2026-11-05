@@ -19,7 +19,7 @@
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
-  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', franchises: 'franchises', manuel: 'manuel-operatoire',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', guides: 'guides', franchises: 'franchises', manuel: 'manuel-operatoire',
   emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
   contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
 }
@@ -32,6 +32,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   'registre-legal': { docs: '', modeles: 'dip-et-contrat' },
   leads: { journal: '', tri: 'reponses-et-tri' },
   'manuel-operatoire': { partie: '', postes: 'postes', tablettes: 'tablettes' },
+  guides: { dossiers: '', preouverture: 'pre-ouverture', formations: 'formations-et-competences', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
   parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', consultants: 'consultants' },
 }

@@ -2112,6 +2112,7 @@ DIPHTML,
 <p><strong>Franchisé :</strong> {{ nom }}<br><strong>Point de Vente :</strong> {{ zone }}<br><strong>Date :</strong> {{ date }}</p>
 <p>Ce guide est remis au Franchisé après la signature du Contrat de franchise. Il l’accompagne dans la préparation de l’ouverture de son Point de Vente : les étapes à franchir entre la signature et l’ouverture, puis le suivi sur place et les actions commerciales du lancement.</p>
 <p>Ce guide est un document d’accompagnement. Il ne fait partie ni du Document d’information précontractuelle (DIP) ni du Contrat de franchise et ne modifie aucun de leurs engagements : en cas de différence, le Contrat prévaut. Les dates, montants et simulations qu’il contient sont indicatifs.</p>
+<section data-guide="preouverture"></section>
 <h2>Contenu du guide</h2>
 <table><thead><tr><td><strong>Annexe</strong></td><td><strong>Objet</strong></td></tr></thead>
 <tr><td>Annexe 1</td><td>Rétro-planning de l’ouverture à partir de la signature du contrat</td></tr>
@@ -2157,6 +2158,7 @@ DIPHTML,
 <tr><td>J-15 à J-2</td><td>Essai de tous les appareils ; journées de service test ; vérification de la conformité du Point de Vente ; nettoyage final</td><td>Ensemble</td><td>Article 5</td></tr>
 <tr><td>J</td><td>Ouverture du Point de Vente ; réception d’ouverture</td><td>Ensemble</td><td></td></tr>
 </table>
+<section data-guide="retroplanning"></section>
 <h2>3. Après l’ouverture</h2>
 <table><thead><tr><td><strong>Quand</strong></td><td><strong>Étape</strong></td><td><strong>Repère</strong></td></tr></thead>
 <tr><td>J à J + 6 semaines</td><td>Période de lancement, avec le garant d’ouverture : {{ lancement_garant_presence }}</td><td>Article 4.5</td></tr>

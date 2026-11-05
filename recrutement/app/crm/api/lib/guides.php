@@ -1,0 +1,693 @@
+<?php
+/**
+ * Suivi candidat franchisé → « Guides » (client, 5 nov. 2026 ; maquette validée : « 1 oui 2 oui 3
+ * propose ») : un écran pour ce qui suit la signature — par dossier (qui fait quoi après la signature
+ * du DIP puis du contrat, documents PDF, liens, formateurs, pack de signature), le contenu du Guide
+ * pré-ouverture (sections, démarches avec qui / échéance / preuve, reliées au countdown), les
+ * formations et compétences (formation.php : critères « Réussi si… », heures, renouvellement…) et
+ * l'examen : journée test, attestation, équipe formée, renouvellements.
+ *
+ * Tables : crm_gd_equipe (les collaborateurs du franchisé et la validation de leur plan),
+ * crm_gd_recyclages (renouvellements faits), crm_gd_rappels (rappels envoyés).
+ * Réglages : guide_preouverture (sections et points, JSON ; absent = GD_SECTIONS_DEFAUT),
+ * guides_regles {examen, ouverture, equipe} (les règles du parcours : toutes vraies par défaut).
+ */
+
+require_once __DIR__ . '/formation.php';
+
+const GD_QUI = [
+    'franchise' => ['Franchisé', 'Franchisenemer'],
+    'atelier' => ['L’Atelier By', 'L’Atelier By'],
+    'ensemble' => ['Ensemble', 'Samen'],
+    'formateurs' => ['Formateurs', 'Opleiders'],
+];
+
+/** Les profils de l'équipe (les plans de formation par profil du guide des formations). */
+const GD_PROFILS = [
+    'gerant' => ['Gérant (le franchisé)', 'Zaakvoerder (de franchisenemer)'],
+    'vendeur' => ['Vendeur ou vendeuse', 'Verkoper of verkoopster'],
+    'etudiant' => ['Étudiant ou flexi-job', 'Student of flexi-job'],
+    'multi' => ['Plusieurs boutiques', 'Meerdere winkels'],
+];
+
+/** Le contenu du guide par défaut : [k, titre FR, titre NL, intro FR, intro NL, type, points [k, FR, NL, qui, J-, preuve FR, preuve NL]]. */
+const GD_SECTIONS_DEFAUT = [
+    ['admin', 'Démarches administratives et légales', 'Administratieve en wettelijke stappen',
+        'Avant d’ouvrir, votre société doit être en ordre auprès de la BCE, de la TVA et de l’AFSCA. Chaque point a une preuve à garder : votre consultant la vérifie à la journée test.',
+        'Vóór de opening moet uw vennootschap in orde zijn bij de KBO, de btw en het FAVV. Bij elk punt hoort een bewijs om te bewaren: uw consulent controleert het op de testdag.', 'points', [
+        ['bce', 'Inscription à la BCE (guichet d’entreprise)', 'Inschrijving in de KBO (ondernemingsloket)', 'franchise', 90, 'Extrait BCE', 'Uittreksel KBO'],
+        ['tva', 'Numéro de TVA activé', 'Btw-nummer geactiveerd', 'franchise', 85, 'Attestation', 'Attest'],
+        ['banque', 'Compte bancaire professionnel', 'Professionele bankrekening', 'franchise', 90, 'Attestation bancaire', 'Bankattest'],
+        ['secsoc', 'Affiliation à un secrétariat social', 'Aansluiting bij een sociaal secretariaat', 'franchise', 60, 'Contrat', 'Contract'],
+        ['onss', 'Inscription comme employeur à l’ONSS', 'Inschrijving als werkgever bij de RSZ', 'franchise', 45, 'Numéro ONSS', 'RSZ-nummer'],
+        ['afsca', 'Enregistrement et autorisation AFSCA', 'Registratie en toelating FAVV', 'franchise', 45, 'Autorisation', 'Toelating'],
+        ['rc', 'Assurance responsabilité civile exploitation', 'Verzekering burgerlijke aansprakelijkheid uitbating', 'franchise', 30, 'Police', 'Polis'],
+        ['incendie', 'Assurance incendie et dégâts des eaux', 'Brand- en waterschadeverzekering', 'franchise', 30, 'Police', 'Polis'],
+        ['at', 'Assurance accidents du travail', 'Arbeidsongevallenverzekering', 'franchise', 30, 'Police', 'Polis'],
+        ['energie', 'Contrats d’énergie et compteurs au nom de la société', 'Energiecontracten en meters op naam van de vennootschap', 'franchise', 60, '', ''],
+        ['dechets', 'Contrat de collecte des déchets', 'Contract voor afvalophaling', 'franchise', 30, 'Contrat', 'Contract'],
+        ['incendie_eq', 'Extincteurs et couverture anti-feu', 'Brandblussers en blusdeken', 'franchise', 38, 'Facture', 'Factuur'],
+        ['reglement', 'Règlement de travail', 'Arbeidsreglement', 'franchise', 20, 'Règlement signé', 'Getekend reglement'],
+        ['repas', 'Contrat chèques-repas (Monizze…)', 'Contract maaltijdcheques (Monizze…)', 'franchise', 22, '', ''],
+        ['unisono', 'Unisono (diffusion de musique)', 'Unisono (muziek in de winkel)', 'franchise', 15, 'Déclaration', 'Aangifte'],
+        ['affichage', 'Affichages obligatoires (prix, allergènes, horaires, tabac)', 'Verplichte aanplakking (prijzen, allergenen, openingsuren, tabak)', 'ensemble', 7, 'Photo', 'Foto'],
+    ]],
+    ['equipe', 'Recruter et former son équipe', 'Uw team aanwerven en opleiden',
+        'L’ouverture attend que chaque collaborateur ait validé son plan de formation (guide des formations et compétences, plans par profil).',
+        'De opening wacht tot elke medewerker zijn opleidingsplan gevalideerd heeft (gids voor opleidingen en competenties, plannen per profiel).', 'points', [
+        ['besoin', 'Définir l’équipe : postes, profils et horaires', 'Het team bepalen: functies, profielen en uurroosters', 'ensemble', 60, '', ''],
+        ['offres', 'Publier les offres d’emploi', 'De vacatures publiceren', 'franchise', 55, '', ''],
+        ['entretiens', 'Séances de recrutement des collaborateurs', 'Rekruteringsgesprekken met de medewerkers', 'ensemble', 52, '', ''],
+        ['contrats', 'Contrats de travail signés', 'Arbeidsovereenkomsten getekend', 'franchise', 30, 'Contrats', 'Contracten'],
+        ['dimona', 'Déclarations Dimona avant le premier jour', 'Dimona-aangiftes vóór de eerste dag', 'franchise', 10, 'Accusés Dimona', 'Ontvangstbewijzen Dimona'],
+        ['uniformes', 'Commande des uniformes', 'Bestelling van de uniformen', 'atelier', 33, '', ''],
+        ['plans', 'Plan de formation de chaque collaborateur', 'Opleidingsplan van elke medewerker', 'formateurs', 20, '', ''],
+        ['formation', 'Formation des collaborateurs', 'Opleiding van de medewerkers', 'formateurs', 10, 'Plans validés', 'Gevalideerde plannen'],
+    ]],
+    ['commandes', 'Commandes et stock de départ', 'Bestellingen en startvoorraad',
+        'Les commandes à long délai partent les premières ; le stock de départ arrive les derniers jours.',
+        'Bestellingen met een lange levertijd gaan eerst; de startvoorraad komt de laatste dagen.', 'points', [
+        ['froid', 'Chambre froide : confirmation de commande', 'Koelcel: bevestiging van de bestelling', 'franchise', 61, 'Bon de commande', 'Bestelbon'],
+        ['cuisine', 'Mobilier de cuisine : livraison', 'Keukenmeubilair: levering', 'franchise', 46, '', ''],
+        ['tpe', 'Terminal de paiement : commande', 'Betaalterminal: bestelling', 'franchise', 47, '', ''],
+        ['caisse', 'Caisse : livraison et installation', 'Kassa: levering en installatie', 'atelier', 25, '', ''],
+        ['entretien', 'Produits et matériel d’entretien', 'Schoonmaakproducten en -materiaal', 'franchise', 18, '', ''],
+        ['materiel', 'Petit matériel de cuisine', 'Klein keukenmateriaal', 'franchise', 17, '', ''],
+        ['disposables', 'Emballages et disposables', 'Verpakkingen en wegwerpartikelen', 'franchise', 10, '', ''],
+        ['matieres', 'Premier stock de matières premières', 'Eerste voorraad grondstoffen', 'franchise', 5, 'Bons de livraison', 'Leveringsbonnen'],
+        ['boissons', 'Stock de départ des boissons', 'Startvoorraad dranken', 'franchise', 5, '', ''],
+    ]],
+    ['ouverture', 'Journée test, soft opening, ouverture', 'Testdag, soft opening, opening',
+        'La journée test est aussi l’examen de fin de formation (bloc 10) : l’ouverture attend l’attestation de fin de formation.',
+        'De testdag is ook het examen van einde opleiding (blok 10): de opening wacht op het attest van einde opleiding.', 'points', [
+        ['essais', 'Essai de tous les appareils', 'Test van alle toestellen', 'ensemble', 15, '', ''],
+        ['test', 'Journée test et examen (bloc 10)', 'Testdag en examen (blok 10)', 'formateurs', 7, 'Fiche du bloc 10 signée', 'Getekende fiche van blok 10'],
+        ['soft', 'Soft opening', 'Soft opening', 'ensemble', 3, '', ''],
+        ['conformite', 'Vérification de la conformité du Point de Vente', 'Controle van de conformiteit van het Verkooppunt', 'atelier', 2, 'Bordereau de contrôle', 'Controleformulier'],
+        ['ouvrir', 'Ouverture du Point de Vente', 'Opening van het Verkooppunt', 'ensemble', 0, '', ''],
+    ]],
+    ['contacts', 'Contacts utiles', 'Nuttige contacten',
+        'Votre consultant et vos formateurs sont repris ci-dessous ; gardez ce guide à portée de main.',
+        'Uw consulent en uw opleiders staan hieronder; houd deze gids bij de hand.', 'contacts', [
+        ['qualite', 'Service qualité du réseau', 'Kwaliteitsdienst van het netwerk', 'atelier', null, '', ''],
+        ['informatique', 'Support informatique (caisse, TF Buddy)', 'Informaticasupport (kassa, TF Buddy)', 'atelier', null, '', ''],
+        ['architecte', 'Architecte du réseau', 'Architect van het netwerk', 'atelier', null, '', ''],
+        ['comptable', 'Votre comptable', 'Uw boekhouder', 'franchise', null, '', ''],
+    ]],
+];
+
+const GD_REGLES_DEFAUT = ['examen' => true, 'ouverture' => true, 'equipe' => true];
+
+function gd_schema(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    fmt_schema();
+    if (setting('guides_schema_v') === '1') return;
+    $pdo = db();
+    $t = 'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_gd_equipe (
+        id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, nom VARCHAR(190) NOT NULL,
+        profil VARCHAR(20) NOT NULL DEFAULT 'vendeur', valide_le DATE NULL, valide_par VARCHAR(160) NULL,
+        cree_le DATETIME NOT NULL, KEY k_gd_eq (prospect)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_gd_recyclages (
+        id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, item VARCHAR(60) NOT NULL,
+        le DATE NOT NULL, reussi TINYINT(1) NOT NULL DEFAULT 1, par VARCHAR(160) NULL, com VARCHAR(500) NULL,
+        cree_le DATETIME NOT NULL, KEY k_gd_rec (prospect, item)) $t");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS crm_gd_rappels (
+        prospect VARCHAR(190) NOT NULL, item VARCHAR(60) NOT NULL, echeance DATE NOT NULL, envoye_le DATETIME NOT NULL,
+        PRIMARY KEY (prospect, item, echeance)) $t");
+    try { $pdo->exec('ALTER TABLE crm_fmt_formateurs ADD COLUMN envoye_le DATETIME NULL'); } catch (Throwable $e) { /* déjà là */ }
+    setting_put('guides_schema_v', '1');
+}
+
+/* ---------------- contenu du Guide pré-ouverture ---------------- */
+
+function gd_txt($v, int $max = 300): array
+{
+    if (is_string($v)) return ['fr' => mb_substr(trim($v), 0, $max), 'nl' => ''];
+    return ['fr' => mb_substr(trim((string) ($v['fr'] ?? '')), 0, $max), 'nl' => mb_substr(trim((string) ($v['nl'] ?? '')), 0, $max)];
+}
+
+function gd_defaut(): array
+{
+    $out = [];
+    foreach (GD_SECTIONS_DEFAUT as [$k, $tf, $tn, $if, $in, $type, $pts]) {
+        $out[] = ['k' => $k, 'titre' => ['fr' => $tf, 'nl' => $tn], 'intro' => ['fr' => $if, 'nl' => $in], 'type' => $type,
+            'points' => array_map(fn ($p) => ['k' => $p[0], 'titre' => ['fr' => $p[1], 'nl' => $p[2]], 'qui' => $p[3], 'j' => $p[4], 'preuve' => ['fr' => $p[5], 'nl' => $p[6]]], $pts)];
+    }
+    return $out;
+}
+
+/** Les sections du guide (réglage, sinon le contenu de départ), nettoyées. */
+function gd_guide(): array
+{
+    $r = json_decode((string) (setting('guide_preouverture') ?? ''), true);
+    return is_array($r) && isset($r['sections']) ? gd_nettoyer((array) $r['sections']) : gd_defaut();
+}
+
+function gd_nettoyer(array $sections): array
+{
+    $out = [];
+    $vus = [];
+    foreach (array_slice($sections, 0, 20) as $s) {
+        if (!is_array($s)) continue;
+        $k = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($s['k'] ?? ''))) ?: 's' . count($out);
+        if (isset($vus[$k])) $k .= count($out);
+        $vus[$k] = true;
+        $pts = [];
+        $vp = [];
+        foreach (array_slice((array) ($s['points'] ?? []), 0, 60) as $p) {
+            if (!is_array($p)) continue;
+            $titre = gd_txt($p['titre'] ?? '', 190);
+            if ($titre['fr'] === '') continue;
+            $pk = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($p['k'] ?? ''))) ?: 'p' . count($pts);
+            if (isset($vp[$pk])) $pk .= count($pts);
+            $vp[$pk] = true;
+            $j = $p['j'] ?? null;
+            $pts[] = ['k' => $pk, 'titre' => $titre, 'qui' => isset(GD_QUI[$p['qui'] ?? '']) ? (string) $p['qui'] : 'franchise',
+                'j' => $j === null || $j === '' ? null : max(-60, min(400, (int) $j)), 'preuve' => gd_txt($p['preuve'] ?? '', 120)];
+        }
+        $out[] = ['k' => $k, 'titre' => gd_txt($s['titre'] ?? '', 120), 'intro' => gd_txt($s['intro'] ?? '', 1200),
+            'type' => ($s['type'] ?? '') === 'contacts' ? 'contacts' : 'points', 'points' => $pts];
+    }
+    return $out;
+}
+
+/** Normalisation d'un titre pour retrouver un point du countdown. */
+function gd_cle_titre(string $s): string
+{
+    $s = mb_strtolower(trim($s));
+    $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'à' => 'a', 'â' => 'a', 'î' => 'i', 'ô' => 'o', 'û' => 'u', 'ç' => 'c', '’' => "'"]);
+    return preg_replace('/[^a-z0-9]+/', ' ', $s);
+}
+
+/** Les points du modèle du countdown, par titre normalisé : id. */
+function gd_modele_titres(): array
+{
+    require_once __DIR__ . '/countdown.php';
+    cdn_schema();
+    $out = [];
+    foreach (db()->query('SELECT id, titre FROM crm_cdn_modele') as $r) $out[gd_cle_titre((string) $r['titre'])] = (int) $r['id'];
+    return $out;
+}
+
+/** Ajoute au modèle du countdown (et aux countdowns ouverts) les points du guide qui n'y sont pas. */
+function gd_cdn_ajouter(array $cles, string $par): array
+{
+    require_once __DIR__ . '/countdown.php';
+    cdn_schema();
+    $pdo = db();
+    $titres = gd_modele_titres();
+    $ajouts = [];
+    foreach (gd_guide() as $s) {
+        if ($s['type'] !== 'points') continue;
+        foreach ($s['points'] as $p) {
+            if ($cles && !in_array($s['k'] . '.' . $p['k'], $cles, true)) continue;
+            if ($p['j'] === null || isset($titres[gd_cle_titre($p['titre']['fr'])])) continue;
+            $ajouts[] = $p;
+        }
+    }
+    if (!$ajouts) return ['ok' => true, 'ajoutes' => 0];
+    $ligne = ['franchise' => 'D', 'ensemble' => 'D', 'atelier' => 'D', 'formateurs' => 'F'];
+    $resp = ['franchise' => 'franchise', 'ensemble' => 'ensemble', 'atelier' => 'atelier', 'formateurs' => 'atelier'];
+    $pdo->beginTransaction();
+    try {
+        $max = (int) $pdo->query('SELECT COALESCE(MAX(position), 0) FROM crm_cdn_modele')->fetchColumn();
+        $ins = $pdo->prepare("INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,0,?,?,'T',?,NULL,?,'',?,NULL,NULL,NOW(),?)");
+        $insP = $pdo->prepare("INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,0,?,?,'T',?,?,NULL,?,'',?,NULL,NULL,?)");
+        $projets = $pdo->query('SELECT id, ouverture FROM crm_cdn_projets WHERE archive = 0')->fetchAll();
+        foreach ($ajouts as $i => $p) {
+            $desc = $p['preuve']['fr'] !== '' ? 'Preuve à garder : ' . $p['preuve']['fr'] : '';
+            $ins->execute([$max + $i + 1, $ligne[$p['qui']], mb_substr($p['titre']['fr'], 0, 190), $p['j'], $resp[$p['qui']], $desc, mb_substr($par, 0, 120)]);
+            $mid = (int) $pdo->lastInsertId();
+            foreach ($projets as $pr) {
+                [$d] = cdn_dater($pr['ouverture'] ?: null, $p['j'], null, 'T');
+                $insP->execute([(int) $pr['id'], 9000 + $i, $ligne[$p['qui']], mb_substr($p['titre']['fr'], 0, 190), $d, $p['j'], $resp[$p['qui']], $desc, $mid]);
+                // Déjà passé à l'ajout : affiché « en retard », sans l'e-mail « en retard » à l'équipe.
+                if ($d && $d < cdn_auj()) $pdo->prepare("INSERT IGNORE INTO crm_cdn_notifs (projet_id, point_id, kind, jour, texte) VALUES (?,?,'retard',?,?)")
+                    ->execute([(int) $pr['id'], (int) $pdo->lastInsertId(), $d, 'Ajouté depuis le Guide pré-ouverture']);
+            }
+        }
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        return ['ok' => false, 'error' => 'countdown', 'message' => $e->getMessage(), '_code' => 500];
+    }
+    audit_log('guide_countdown', 'countdown', 'modele', ['ajoutes' => count($ajouts)]);
+    return ['ok' => true, 'ajoutes' => count($ajouts)];
+}
+
+/** Les points à trancher du Guide (annexe 2) : les « [À CONFIRMER] » restés dans son texte. */
+function gd_a_trancher(): array
+{
+    try {
+        $st = db()->prepare("SELECT body FROM crm_doc_templates WHERE code = 'guide-pre-ouverture-annexe-2' AND active = 1 LIMIT 1");
+        $st->execute();
+        $b = (string) $st->fetchColumn();
+    } catch (Throwable $e) { return []; }
+    // Une ligne par point : la cellule (ou la phrase) qui porte la mention, sans la mention.
+    $txt = preg_replace(['#</t[dh]>\s*<t[dh][^>]*>#i', '#<br\s*/?>|</p>|</tr>|</li>|</h\d>#i'], [' | ', "\n"], $b);
+    $txt = html_entity_decode(strip_tags((string) $txt), ENT_QUOTES, 'UTF-8');
+    $out = [];
+    foreach (preg_split('/\n+/u', $txt) as $l) {
+        if (!str_contains($l, '[À CONFIRMER]') || str_contains($l, '(mentionnées [À CONFIRMER])')) continue;
+        $avant = trim(preg_replace('/\s+/u', ' ', explode('[À CONFIRMER]', $l)[0]), " |:;,.\t");
+        $avant = trim(preg_replace('/^.*\|/u', '', $avant));
+        if ($avant === '') continue;
+        $out[] = mb_strlen($avant) > 110 ? mb_substr($avant, 0, 108) . '…' : $avant;
+    }
+    return array_values(array_unique($out));
+}
+
+/* ---------------- un dossier : ses dates, son countdown, son guide imprimé ---------------- */
+
+/** Le countdown d'un candidat : projet + points (ou null). */
+function gd_countdown(string $prospect): ?array
+{
+    require_once __DIR__ . '/countdown.php';
+    cdn_schema();
+    $st = db()->prepare('SELECT * FROM crm_cdn_projets WHERE prospect = ? AND archive = 0 LIMIT 1');
+    $st->execute([$prospect]);
+    $pr = $st->fetch();
+    if (!$pr) return null;
+    $q = db()->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ? ORDER BY position, id');
+    $q->execute([(int) $pr['id']]);
+    $pts = array_map(fn ($r) => cdn_point_out($r, $pr['ouverture'] ?: null), $q->fetchAll());
+    return ['projet' => $pr, 'points' => $pts];
+}
+
+function gd_date_courte(?string $d, string $lang): string
+{
+    if (!$d) return '';
+    $ts = strtotime($d);
+    return $ts ? date('d/m/Y', $ts) : '';
+}
+
+/**
+ * Les sections du Guide pré-ouverture imprimé pour CE dossier (data-guide="preouverture") et son
+ * rétro-planning lu dans le countdown (data-guide="retroplanning"). Mise en page en tableaux et en
+ * mm (wkhtmltopdf) ; chaque ligne de tableau d'un seul tenant, le titre gardé avec son tableau.
+ */
+function gd_html(string $prospect, string $lang): array
+{
+    $nl = $lang === 'nl';
+    $L = $nl ? 1 : 0;
+    $e = fn ($x) => htmlspecialchars((string) $x, ENT_NOQUOTES, 'UTF-8');
+    $cd = $prospect !== '' ? gd_countdown($prospect) : null;
+    $ouv = $cd['projet']['ouverture'] ?? null;
+    $parTitre = [];
+    foreach ($cd['points'] ?? [] as $p) $parTitre[gd_cle_titre($p['titre'])] = $p;
+    $T = $nl ? ['point' => 'Stap', 'qui' => 'Wie', 'quand' => 'Uiterlijk', 'preuve' => 'Bewijs', 'etat' => 'Stand', 'fait' => 'gedaan op', 'afaire' => 'te doen',
+        'role' => 'Rol', 'contact' => 'Contact', 'consultant' => 'Uw consulent', 'formateur' => 'Opleider', 'bloc' => 'blok', 'ouv' => 'Voorziene opening',
+        'rp' => 'Uw kalender (aftelling naar de opening)', 'rpp' => 'De punten van uw aftelling naar de opening, op datum. De app geeft de bijgewerkte stand.', 'date' => 'Datum', 'pt' => 'Punt', 'fin' => 'J']
+        : ['point' => 'Étape', 'qui' => 'Qui', 'quand' => 'Avant le', 'preuve' => 'Preuve', 'etat' => 'État', 'fait' => 'fait le', 'afaire' => 'à faire',
+        'role' => 'Rôle', 'contact' => 'Contact', 'consultant' => 'Votre consultant', 'formateur' => 'Formateur', 'bloc' => 'bloc', 'ouv' => 'Ouverture prévue',
+        'rp' => 'Votre calendrier (compte à rebours d’ouverture)', 'rpp' => 'Les points de votre compte à rebours d’ouverture, par date. L’application donne l’état à jour.', 'date' => 'Date', 'pt' => 'Point', 'fin' => 'J'];
+    $th = fn (...$c) => '<thead><tr>' . implode('', array_map(fn ($x) => '<td><strong>' . $x . '</strong></td>', $c)) . '</tr></thead>';
+    $tr = '<tr style="page-break-inside:avoid;break-inside:avoid">';
+    $h = '';
+    if ($ouv) $h .= '<p><strong>' . $T['ouv'] . ' :</strong> ' . $e(fmt_date_longue((string) $ouv, $lang)) . '</p>' . "\n";
+    $no = 0;
+    foreach (gd_guide() as $s) {
+        $no++;
+        $titre = $s['titre'][$nl ? 'nl' : 'fr'] ?: $s['titre']['fr'];
+        $intro = $s['intro'][$nl ? 'nl' : 'fr'] ?: $s['intro']['fr'];
+        $h .= '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $no . '. ' . $e($titre) . "</h2>\n" . ($intro !== '' ? '<p>' . $e($intro) . "</p>\n" : '') . '</div>';
+        if ($s['type'] === 'contacts') {
+            $h .= '<table>' . $th($T['role'], $T['contact']);
+            if ($cd && trim((string) $cd['projet']['consultant']) !== '') $h .= $tr . '<td>' . $T['consultant'] . '</td><td>' . $e($cd['projet']['consultant']) . '</td></tr>';
+            if ($prospect !== '') {
+                $vus = [];
+                foreach (fmt_noms($prospect) as $n => $x) if ($x['nom'] !== '') $vus[$x['nom']][] = $n;
+                foreach ($vus as $nom => $ns) {
+                    $f = fmt_formateur($nom);
+                    $h .= $tr . '<td>' . $T['formateur'] . ' · ' . $T['bloc'] . ' ' . implode(', ', $ns) . '</td><td>' . $e($nom) . ($f && $f['email'] ? '<br>' . $e($f['email']) : '') . '</td></tr>';
+                }
+            }
+            foreach ($s['points'] as $p) $h .= $tr . '<td>' . $e($p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr']) . '</td><td>' . $e($p['preuve'][$nl ? 'nl' : 'fr'] ?: $p['preuve']['fr']) . '</td></tr>';
+            $h .= "</table>\n";
+            continue;
+        }
+        $h .= '<table>' . $th($T['point'], $T['qui'], $T['quand'], $T['preuve'], $T['etat']);
+        foreach ($s['points'] as $p) {
+            $quand = $p['j'] === null ? '' : ($ouv ? gd_date_courte(cdn_plus((string) $ouv, -$p['j']), $lang) : ($p['j'] === 0 ? $T['fin'] : 'J-' . $p['j']));
+            $lie = $parTitre[gd_cle_titre($p['titre']['fr'])] ?? null;
+            $etat = $lie ? ($lie['statut'] === 'done' ? '✓ ' . $T['fait'] . ' ' . gd_date_courte((string) $lie['faitLe'], $lang) : $T['afaire']) : '';
+            $h .= $tr . '<td>' . $e($p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr']) . '</td><td>' . $e(GD_QUI[$p['qui']][$L]) . '</td><td style="white-space:nowrap">' . $e($quand)
+                . '</td><td>' . $e($p['preuve'][$nl ? 'nl' : 'fr'] ?: $p['preuve']['fr']) . '</td><td>' . $e($etat) . "</td></tr>\n";
+        }
+        $h .= "</table>\n";
+    }
+    // Le rétro-planning du dossier : ses points du countdown, par date.
+    $rp = '';
+    if ($cd && $cd['points']) {
+        $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date']));
+        usort($pts, fn ($a, $b) => strcmp((string) $a['date'], (string) $b['date']));
+        if ($pts) {
+            $resp = ['franchise' => GD_QUI['franchise'][$L], 'atelier' => GD_QUI['atelier'][$L], 'ensemble' => GD_QUI['ensemble'][$L]];
+            $rp = '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $T['rp'] . "</h2>\n<p>" . $T['rpp'] . "</p></div>\n<table>" . $th($T['date'], $T['pt'], $T['qui'], $T['etat']);
+            foreach ($pts as $p) {
+                $rp .= $tr . '<td style="white-space:nowrap">' . gd_date_courte($p['date'], $lang) . '</td><td>' . $e($p['titre']) . '</td><td>' . $e($resp[$p['resp']] ?? '') . '</td><td>'
+                    . ($p['statut'] === 'done' ? '✓' : '') . "</td></tr>\n";
+            }
+            $rp .= "</table>\n";
+        }
+    }
+    return ['preouverture' => $h, 'retroplanning' => $rp];
+}
+
+/* ---------------- les dossiers signés (onglet « Par dossier ») ---------------- */
+
+function gd_etape_dip(): ?int
+{
+    try { $noms = db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN); } catch (Throwable $e) { return null; }
+    foreach ($noms as $i => $n) if (preg_match('/\bdip\b/i', (string) $n)) return (int) $i;
+    return null;
+}
+
+/** Index de la première étape dont le nom correspond au motif (journée test, ouverture…). */
+function gd_etape(string $motif): ?int
+{
+    try { $noms = db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN); } catch (Throwable $e) { return null; }
+    foreach ($noms as $i => $n) if (preg_match($motif, (string) $n)) return (int) $i;
+    return null;
+}
+
+/** L'équipe d'un candidat. */
+function gd_equipe(string $prospect): array
+{
+    gd_schema();
+    $st = db()->prepare('SELECT id, nom, profil, valide_le, valide_par FROM crm_gd_equipe WHERE prospect = ? ORDER BY id');
+    $st->execute([$prospect]);
+    return array_map(fn ($r) => ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'profil' => (string) $r['profil'],
+        'valideLe' => (string) ($r['valide_le'] ?? ''), 'validePar' => (string) ($r['valide_par'] ?? '')], $st->fetchAll());
+}
+
+/** L'état de formation d'un candidat pour les règles du parcours (journée test, ouverture). */
+function gd_etat(string $prospect): array
+{
+    gd_schema();
+    $vals = fmt_validations($prospect);
+    $b10 = null;
+    foreach (fmt_blocs() as $b) if ($b['n'] === 10) $b10 = $b;
+    $v10 = $vals[10] ?? null;
+    $ex = ['valideLe' => $v10 ? (string) $v10['valide_le'] : '', 'reussi' => false, 'rates' => 0];
+    if ($v10 && $b10) {
+        $ok = true;
+        foreach ($b10['items'] as $it) {
+            $r = (array) ($v10['items'][$it['id']] ?? []);
+            if (fmt_bloq_de($r, $it) && fmt_etat_point($r) !== 'acquis') { $ok = false; $ex['rates']++; }
+        }
+        $ex['reussi'] = $ok;
+    }
+    $et = fmt_etat_formation($prospect, $vals);
+    $eq = gd_equipe($prospect);
+    $nv = count(array_filter($eq, fn ($x) => $x['valideLe'] !== ''));
+    return ['regles' => gd_regles(), 'examen' => $ex, 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
+        'equipe' => ['n' => count($eq), 'valides' => $nv]];
+}
+
+function gd_regles(): array
+{
+    $r = json_decode((string) (setting('guides_regles') ?? ''), true);
+    $out = GD_REGLES_DEFAUT;
+    if (is_array($r)) foreach ($out as $k => $v) if (array_key_exists($k, $r)) $out[$k] = (bool) $r[$k];
+    return $out;
+}
+
+/** Les derniers documents générés d'un candidat, par code de modèle : [code => [id, nom, le, lang]]. */
+function gd_docs(string $prospect, array $codes): array
+{
+    $out = [];
+    if (!$codes) return $out;
+    try {
+        $in = implode(',', array_fill(0, count($codes), '?'));
+        $st = db()->prepare("SELECT d.id, d.name, d.created_at, t.code FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id
+            WHERE d.prospect = ? AND t.code IN ($in) ORDER BY d.created_at, d.id");
+        $st->execute(array_merge([$prospect], $codes));
+        foreach ($st->fetchAll() as $r) $out[(string) $r['code']] = ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'le' => (string) $r['created_at']];
+    } catch (Throwable $e) { /* pas de modèles */ }
+    return $out;
+}
+
+function gd_dossiers(): array
+{
+    gd_schema();
+    require_once __DIR__ . '/countdown.php';
+    require_once __DIR__ . '/projets.php';
+    require_once __DIR__ . '/legal.php';
+    $pdo = db();
+    $dip = gd_etape_dip();
+    $sig = proj_etape_signature($pdo);
+    $stages = $pdo->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+    $suivi = legal_suivi();
+    $docsL = (array) $suivi['docs'];
+    $pieces = (array) $suivi['pieces'];
+    $remise = (array) $suivi['remise'];
+    $projets = [];
+    foreach ($pdo->query('SELECT * FROM crm_cdn_projets WHERE archive = 0') as $pr) $projets[(string) $pr['prospect']] = $pr;
+    $packs = [];
+    try {
+        foreach ($pdo->query("SELECT prospect, MAX(created_at) le FROM crm_messages WHERE tags LIKE '%Pack signature%' AND status IN ('envoye','sent') GROUP BY prospect") as $r) $packs[(string) $r['prospect']] = (string) $r['le'];
+    } catch (Throwable $e) { /* colonne absente */ }
+    $formateurs = [];
+    foreach ($pdo->query('SELECT nom, email, token, envoye_le FROM crm_fmt_formateurs') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
+    $reseau = (array) (doc_termes_lire()['reseau'] ?? []);
+    $guideCodes = ['guide-pre-ouverture', 'guide-pre-ouverture-annexe-1', 'guide-pre-ouverture-annexe-2', 'guide-formations-competences'];
+    $out = [];
+    foreach ($pdo->query('SELECT id, name, email, phone, lang, zone, stage_idx, stage_dates, closed, closure_reason FROM crm_candidates ORDER BY name') as $c) {
+        $nom = (string) $c['name'];
+        $abouti = (int) $c['closed'] === 1 && preg_match('/abouti|ouverte/i', (string) $c['closure_reason']) === 1;
+        if ((int) $c['closed'] === 1 && !$abouti) continue;
+        $dedans = ($dip !== null && (int) $c['stage_idx'] >= $dip) || isset($docsL[$nom]) || isset($projets[$nom]);
+        if (!$dedans) continue;
+        $dates = json_decode((string) ($c['stage_dates'] ?? ''), true) ?: [];
+        $pr = $projets[$nom] ?? null;
+        $cd = $pr ? gd_countdown($nom) : null;
+        $pts = $cd['points'] ?? [];
+        $vals = fmt_validations($nom);
+        $noms = fmt_noms($nom, $reseau);
+        $forms = [];
+        foreach (fmt_blocs() as $b) {
+            $fn = $noms[$b['n']]['nom'];
+            $f = $fn !== '' ? ($formateurs[mb_strtolower($fn)] ?? null) : null;
+            $forms[] = ['n' => $b['n'], 'titre' => $b['fr'], 'nom' => $fn, 'email' => (string) ($f['email'] ?? ''), 'lien' => $f ? fmt_app_url('f', (string) $f['token']) : '',
+                'envoyeLe' => (string) ($f['envoye_le'] ?? ''), 'valideLe' => isset($vals[$b['n']]) ? (string) $vals[$b['n']]['valide_le'] : ''];
+        }
+        // Démarches du guide (section « admin ») faites dans le countdown.
+        $parTitre = [];
+        foreach ($pts as $p) $parTitre[gd_cle_titre($p['titre'])] = $p;
+        $adminN = 0; $adminFait = 0;
+        foreach (gd_guide() as $s) if ($s['k'] === 'admin') foreach ($s['points'] as $p) { $adminN++; if (($parTitre[gd_cle_titre($p['titre']['fr'])]['statut'] ?? '') === 'done') $adminFait++; }
+        $et = fmt_etat_formation($nom, $vals);
+        $etat = gd_etat($nom);
+        $tok = fmt_jeton_candidat($nom);
+        $out[] = [
+            'nom' => $nom, 'email' => (string) $c['email'], 'telephone' => (string) ($c['phone'] ?? ''), 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'],
+            'etape' => (int) $c['stage_idx'], 'etapeNom' => (string) ($stages[(int) $c['stage_idx']] ?? ''),
+            'dip' => ['genere' => (string) ($docsL[$nom]['dip'] ?? ''), 'remise' => (string) ($remise[$nom] ?? ''), 'valide' => $dip !== null ? (string) ($dates[$dip] ?? '') : '',
+                'signe' => (string) ($pieces[$nom]['dip-docusign']['le'] ?? ''), 'accuse' => (string) ($pieces[$nom]['dip-remise']['le'] ?? '')],
+            'contrat' => ['genere' => (string) ($docsL[$nom]['contrat'] ?? ''), 'signe' => (string) ($pieces[$nom]['contrat-docusign']['le'] ?? ''),
+                'signeId' => (int) ($pieces[$nom]['contrat-docusign']['id'] ?? 0), 'valide' => $sig !== null ? (string) ($dates[$sig] ?? '') : '',
+                'aSigne' => $sig !== null && ((int) $c['stage_idx'] > $sig || $abouti)],
+            'countdown' => $pr ? ['id' => (int) $pr['id'], 'ouverture' => (string) ($pr['ouverture'] ?? ''), 'pin' => (string) ($pr['pin'] ?? ''), 'consultant' => (string) ($pr['consultant'] ?? ''),
+                'faits' => count(array_filter($pts, fn ($p) => $p['statut'] === 'done')), 'total' => count($pts), 'adresse' => cdn_app_url()] : null,
+            'admin' => ['n' => $adminN, 'faits' => $adminFait],
+            'guides' => (object) gd_docs($nom, $guideCodes), 'packLe' => $packs[$nom] ?? '',
+            'lienCandidat' => fmt_app_url('c', $tok), 'formateurs' => $forms,
+            'formation' => ['complet' => $et['complet'], 'manque' => $et['manque'], 'valides' => count($vals)],
+            'examen' => $etat['examen'], 'equipe' => gd_equipe($nom),
+        ];
+    }
+    return ['dossiers' => $out, 'regles' => gd_regles(), 'etapes' => ['dip' => $dip, 'signature' => $sig, 'examen' => gd_etape('/\bexamen\b|journ[ée]e test/i'), 'ouverture' => gd_etape('/^\s*ouverture\b/i')]];
+}
+
+/* ---------------- pack de signature ---------------- */
+
+function gd_pack_textes(string $lang): array
+{
+    return $lang === 'nl' ? [
+        'objet' => 'Uw dossier na de ondertekening — {nom}',
+        'corps' => "Beste {prenom},\n\nProficiat met de ondertekening van uw franchiseovereenkomst! U vindt in bijlage de documenten voor de voorbereiding van uw opening.\n\n{docs}\n{acces}\nUw consulent volgt u tot de opening.\n\nTot binnenkort,\nHet team van L'Atelier By",
+        'docs' => 'In bijlage:', 'cd' => "👉 Uw aftelling naar de opening: {lien}\nUw pincode: {pin}", 'fmt' => '👉 Uw opleidingsapp: {lien}',
+        'sms' => 'Beste {prenom}, uw documenten en toegang voor de opening van L\'Atelier By staan in uw mailbox. Kijk ook bij uw spam.',
+    ] : [
+        'objet' => 'Votre dossier après la signature — {nom}',
+        'corps' => "Bonjour {prenom},\n\nFélicitations pour la signature de votre contrat de franchise ! Vous trouverez en pièces jointes les documents pour préparer votre ouverture.\n\n{docs}\n{acces}\nVotre consultant vous suit jusqu'à l'ouverture.\n\nÀ très bientôt,\nL'équipe L'Atelier By",
+        'docs' => 'En pièces jointes :', 'cd' => "👉 Votre compte à rebours d'ouverture : {lien}\nVotre code PIN : {pin}", 'fmt' => '👉 Votre application de formation : {lien}',
+        'sms' => 'Bonjour {prenom}, vos documents et accès pour l\'ouverture L\'Atelier By sont dans votre boîte mail. Pensez à vérifier vos spams.',
+    ];
+}
+
+/** Compose (et envoie si demandé) l'e-mail du pack de signature. */
+function gd_pack(string $prospect, array $docIds, bool $envoyer, ?string $user): array
+{
+    $st = db()->prepare('SELECT name, email, lang, zone FROM crm_candidates WHERE name = ? LIMIT 1');
+    $st->execute([$prospect]);
+    $c = $st->fetch();
+    if (!$c) return ['error' => 'introuvable', '_code' => 404];
+    $lang = (string) $c['lang'] === 'nl' ? 'nl' : 'fr';
+    $T = gd_pack_textes($lang);
+    $prenom = trim(explode(' ', trim((string) $c['name']))[0] ?? '');
+    $ids = array_values(array_unique(array_filter(array_map('intval', $docIds))));
+    $noms = [];
+    if ($ids) {
+        $q = db()->prepare('SELECT id, name FROM crm_documents WHERE prospect = ? AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+        $q->execute(array_merge([$prospect], $ids));
+        foreach ($q->fetchAll() as $r) $noms[(int) $r['id']] = (string) $r['name'];
+        $ids = array_values(array_filter($ids, fn ($i) => isset($noms[$i])));
+    }
+    $cd = gd_countdown($prospect);
+    $acces = '';
+    if ($cd && (string) $cd['projet']['pin'] !== '') $acces .= strtr($T['cd'], ['{lien}' => cdn_app_url(), '{pin}' => (string) $cd['projet']['pin']]) . "\n\n";
+    $acces .= strtr($T['fmt'], ['{lien}' => fmt_app_url('c', fmt_jeton_candidat($prospect))]) . "\n";
+    $docs = $ids ? $T['docs'] . "\n" . implode("\n", array_map(fn ($i) => '· ' . $noms[$i], $ids)) . "\n" : '';
+    $v = ['{prenom}' => $prenom, '{nom}' => (string) $c['name'], '{docs}' => $docs, '{acces}' => $acces];
+    $objet = strtr($T['objet'], $v);
+    $corps = preg_replace("/\n{3,}/", "\n\n", strtr($T['corps'], $v));
+    $sms = strtr($T['sms'], $v);
+    if (!$envoyer) return ['ok' => true, 'objet' => $objet, 'corps' => $corps, 'sms' => $sms, 'docs' => array_map(fn ($i) => ['id' => $i, 'nom' => $noms[$i]], $ids), 'email' => (string) $c['email'], 'lang' => $lang];
+    if (count($ids) > 10) return ['error' => 'trop', 'message' => 'Dix documents au plus.', '_code' => 422];
+    if (!filter_var((string) $c['email'], FILTER_VALIDATE_EMAIL)) return ['error' => 'email', 'message' => 'La fiche n’a pas d’adresse e-mail valide.', '_code' => 422];
+    $r = msg_create(['prospect' => $prospect, 'to' => (string) $c['email'], 'subject' => $objet, 'body' => $corps, 'attachDocumentIds' => $ids,
+        'tags' => ['Pack signature', 'Guides'], 'lang' => $lang], $user);
+    $ok = in_array((string) ($r['status'] ?? ''), ['envoye', 'sent'], true);
+    audit_log('guides_pack', 'candidate', $prospect, ['docs' => count($ids), 'statut' => (string) ($r['status'] ?? '')]);
+    return ['ok' => $ok, 'statut' => (string) ($r['status'] ?? ''), 'error' => (string) ($r['error'] ?? ''), 'sms' => $sms] + ($ok ? [] : ['_code' => 422]);
+}
+
+/* ---------------- renouvellements ---------------- */
+
+function gd_plus_mois(string $d, int $mois): string
+{
+    $dt = new DateTimeImmutable(substr($d, 0, 10));
+    return $dt->modify('+' . $mois . ' months')->format('Y-m-d');
+}
+
+/** Les renouvellements à venir (et dépassés) des candidats suivis. */
+function gd_renouvellements(): array
+{
+    gd_schema();
+    $items = [];
+    foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) if ((int) ($it['renouv'] ?? 0) > 0) $items[$it['id']] = $it + ['bloc' => $b['n']];
+    if (!$items) return [];
+    $rec = [];
+    foreach (db()->query('SELECT prospect, item, MAX(le) le FROM crm_gd_recyclages WHERE reussi = 1 GROUP BY prospect, item') as $r) $rec[(string) $r['prospect']][(string) $r['item']] = (string) $r['le'];
+    $out = [];
+    $auj = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
+    foreach (fmt_candidats() as $p => $c) {
+        $vals = fmt_validations($p);
+        $noms = fmt_noms($p);
+        foreach ($items as $id => $it) {
+            $v = $vals[$it['bloc']] ?? null;
+            if (!$v || fmt_etat_point((array) ($v['items'][$id] ?? [])) !== 'acquis') continue;
+            $base = $rec[$p][$id] ?? substr((string) $v['valide_le'], 0, 10);
+            $ech = gd_plus_mois($base, (int) $it['renouv']);
+            $out[] = ['prospect' => $p, 'email' => (string) $c['email'], 'item' => $id, 'titre' => $it['fr'], 'bloc' => $it['bloc'], 'mois' => (int) $it['renouv'],
+                'derniere' => $base, 'echeance' => $ech, 'jours' => (int) round((strtotime($ech) - strtotime($auj)) / 86400), 'formateur' => $noms[$it['bloc']]['nom']];
+        }
+    }
+    usort($out, fn ($a, $b) => strcmp($a['echeance'], $b['echeance']));
+    return $out;
+}
+
+/** Une fois par jour : rappel par e-mail au franchisé et à l'équipe 30 jours avant chaque échéance. */
+function gd_passe(): array
+{
+    $auj = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d');
+    if (setting('guides_passe_le') === $auj) return ['passe' => false];
+    setting_put('guides_passe_le', $auj);
+    gd_schema();
+    $equipe = array_values(array_filter(array_map('trim', explode(',', (string) setting('lead_mail_to')))));
+    $n = 0;
+    foreach (gd_renouvellements() as $r) {
+        if ($r['jours'] > 30) continue;
+        $ins = db()->prepare('INSERT IGNORE INTO crm_gd_rappels (prospect, item, echeance, envoye_le) VALUES (?,?,?,NOW())');
+        $ins->execute([$r['prospect'], $r['item'], $r['echeance']]);
+        if ($ins->rowCount() === 0) continue;
+        $quand = date('d/m/Y', strtotime($r['echeance']));
+        $txt = "Bonjour,\n\nLa formation « {$r['titre']} » de {$r['prospect']} est à renouveler avant le $quand (tous les {$r['mois']} mois)."
+            . ($r['formateur'] !== '' ? "\nFormateur du bloc {$r['bloc']} : {$r['formateur']}." : '') . "\n\nL'équipe L'Atelier By";
+        $err = null;
+        foreach (array_unique(array_filter(array_merge([$r['email']], $equipe))) as $to) {
+            if (filter_var($to, FILTER_VALIDATE_EMAIL) && smtp_send($to, '[Formation] À renouveler : ' . $r['titre'] . ' — ' . $r['prospect'], $txt, $err)) $n++;
+        }
+    }
+    return ['passe' => true, 'mails' => $n];
+}
+
+/* ---------------- routes du CRM ---------------- */
+
+function guides_route(string $method, string $path, array $user): ?array
+{
+    gd_schema();
+    $qui = (string) ($user['name'] ?? $user['email'] ?? '');
+    if ($method === 'GET' && $path === '/guides') {
+        return gd_dossiers() + ['guide' => gd_guide(), 'aTrancher' => gd_a_trancher(), 'modele' => array_keys(gd_modele_titres()),
+            'renouvellements' => gd_renouvellements(), 'qui' => GD_QUI, 'profils' => GD_PROFILS];
+    }
+    if ($method === 'GET' && $path === '/guides/etat') return gd_etat(mb_substr(trim((string) ($_GET['prospect'] ?? '')), 0, 190));
+    if ($method === 'GET' && $path === '/guides/html') {
+        $p = mb_substr(trim((string) ($_GET['prospect'] ?? '')), 0, 190);
+        return gd_html($p, ($_GET['lang'] ?? '') === 'nl' ? 'nl' : 'fr');
+    }
+    $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
+    if ($method === 'PUT' && $path === '/guides/preouverture') {
+        $s = gd_nettoyer((array) ($b['sections'] ?? []));
+        if (!$s) return ['error' => 'vide', '_code' => 422];
+        setting_put('guide_preouverture', json_encode(['sections' => $s], JSON_UNESCAPED_UNICODE));
+        audit_log('guide_preouverture', 'guide', 'preouverture', ['sections' => count($s)]);
+        return ['ok' => true, 'guide' => $s];
+    }
+    if ($method === 'DELETE' && $path === '/guides/preouverture') {
+        db()->prepare("DELETE FROM crm_settings WHERE skey = 'guide_preouverture'")->execute();
+        return ['ok' => true, 'guide' => gd_defaut()];
+    }
+    if ($method === 'POST' && $path === '/guides/countdown') return gd_cdn_ajouter(array_map('strval', (array) ($b['cles'] ?? [])), $qui);
+    if ($method === 'PUT' && $path === '/guides/regles') {
+        $r = gd_regles();
+        foreach ($r as $k => $v) if (array_key_exists($k, $b)) $r[$k] = (bool) $b[$k];
+        setting_put('guides_regles', json_encode($r));
+        audit_log('guides_regles', 'guide', 'regles', $r);
+        return ['ok' => true, 'regles' => $r];
+    }
+    $prospect = mb_substr(trim((string) ($b['prospect'] ?? '')), 0, 190);
+    if ($method === 'POST' && $path === '/guides/pack') return gd_pack($prospect, (array) ($b['docs'] ?? []), !empty($b['envoyer']), $qui ?: null);
+    if ($method === 'POST' && $path === '/guides/equipe') {
+        $nom = mb_substr(trim((string) ($b['nom'] ?? '')), 0, 190);
+        $profil = isset(GD_PROFILS[$b['profil'] ?? '']) ? (string) $b['profil'] : 'vendeur';
+        if ($prospect === '' || $nom === '') return ['error' => 'nom', '_code' => 422];
+        db()->prepare('INSERT INTO crm_gd_equipe (prospect, nom, profil, cree_le) VALUES (?,?,?,NOW())')->execute([$prospect, $nom, $profil]);
+        return ['ok' => true, 'equipe' => gd_equipe($prospect)];
+    }
+    if (preg_match('#^/guides/equipe/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        $st = db()->prepare('SELECT prospect FROM crm_gd_equipe WHERE id = ?');
+        $st->execute([$id]);
+        $p = (string) $st->fetchColumn();
+        if ($p === '') return ['error' => 'introuvable', '_code' => 404];
+        if ($method === 'DELETE') { db()->prepare('DELETE FROM crm_gd_equipe WHERE id = ?')->execute([$id]); return ['ok' => true, 'equipe' => gd_equipe($p)]; }
+        if ($method === 'PUT') {
+            if (array_key_exists('nom', $b) && trim((string) $b['nom']) !== '') db()->prepare('UPDATE crm_gd_equipe SET nom = ? WHERE id = ?')->execute([mb_substr(trim((string) $b['nom']), 0, 190), $id]);
+            if (isset(GD_PROFILS[$b['profil'] ?? ''])) db()->prepare('UPDATE crm_gd_equipe SET profil = ? WHERE id = ?')->execute([(string) $b['profil'], $id]);
+            if (array_key_exists('valide', $b)) {
+                if ($b['valide']) db()->prepare('UPDATE crm_gd_equipe SET valide_le = CURDATE(), valide_par = ? WHERE id = ?')->execute([mb_substr($qui, 0, 160), $id]);
+                else db()->prepare('UPDATE crm_gd_equipe SET valide_le = NULL, valide_par = NULL WHERE id = ?')->execute([$id]);
+                audit_log('guides_equipe', 'candidate', $p, ['id' => $id, 'valide' => (bool) $b['valide']]);
+            }
+            return ['ok' => true, 'equipe' => gd_equipe($p)];
+        }
+    }
+    if ($method === 'POST' && $path === '/guides/recyclage') {
+        $item = mb_substr(trim((string) ($b['item'] ?? '')), 0, 60);
+        $le = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['le'] ?? '')) ? (string) $b['le'] : date('Y-m-d');
+        if ($prospect === '' || $item === '') return ['error' => 'item', '_code' => 422];
+        db()->prepare('INSERT INTO crm_gd_recyclages (prospect, item, le, reussi, par, com, cree_le) VALUES (?,?,?,?,?,?,NOW())')
+            ->execute([$prospect, $item, $le, !array_key_exists('reussi', $b) || $b['reussi'] ? 1 : 0, mb_substr($qui, 0, 160), mb_substr(trim((string) ($b['com'] ?? '')), 0, 500)]);
+        audit_log('guides_recyclage', 'candidate', $prospect, ['item' => $item, 'le' => $le]);
+        return ['ok' => true, 'renouvellements' => gd_renouvellements()];
+    }
+    return null;
+}

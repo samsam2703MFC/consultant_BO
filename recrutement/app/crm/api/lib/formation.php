@@ -121,19 +121,57 @@ function fmt_reglages(): array
     return is_array($r) ? $r : [];
 }
 
-/** Les 11 blocs, chaque point avec sa phase et s'il est bloquant (référentiel, puis réglages du CRM). */
+/** Heures prévues de chaque bloc (somme 184 h, les modules du guide) ; réglables (formation_blocs_heures). */
+const FMT_HEURES_DEFAUT = [1 => 6, 2 => 4, 3 => 8, 4 => 6, 5 => 6, 6 => 10, 7 => 48, 8 => 24, 9 => 60, 10 => 12, 11 => 0];
+const FMT_PROFILS = ['gerant', 'vendeur', 'etudiant', 'multi'];
+
+/** Les critères « Réussi si… » proposés (formation_criteres.php) : [id => [fr, nl, renouv, profils]]. */
+function fmt_criteres(): array
+{
+    static $c = null;
+    return $c ??= (is_file(__DIR__ . '/formation_criteres.php') ? require __DIR__ . '/formation_criteres.php' : []);
+}
+
+/** Une adresse web sûre (https, sinon rien). */
+function fmt_url(string $u): string
+{
+    $u = trim($u);
+    return preg_match('#^https://[^\s<>"]{3,500}$#i', $u) ? $u : '';
+}
+
+/**
+ * Les 11 blocs, chaque point avec sa phase, s'il est bloquant, s'il est noté sur les pôles, son critère
+ * « Réussi si… » (accepté, sinon la PROPOSITION — `critPropose` le dit), son renouvellement en mois,
+ * sa fiche technique ou vidéo, ses profils ; chaque bloc avec ses heures prévues.
+ */
 function fmt_blocs(bool $frais = false): array
 {
     static $b = null;
     if ($b !== null && !$frais) return $b;
     $base = require __DIR__ . '/formation_blocs.php';
     $reg = fmt_reglages();
+    $prop = fmt_criteres();
+    $heures = json_decode((string) (setting('formation_blocs_heures') ?? ''), true) ?: [];
     foreach ($base as &$bl) {
+        $bl['heures'] = isset($heures[$bl['n']]) ? (float) $heures[$bl['n']] : (float) (FMT_HEURES_DEFAUT[$bl['n']] ?? 0);
         foreach ($bl['items'] as &$it) {
             $r = $reg[$it['id']] ?? [];
+            $p = $prop[$it['id']] ?? ['', '', 0, ['gerant']];
             if (isset($r['phase'], FMT_PHASES[$r['phase']])) $it['phase'] = $r['phase'];
             if (isset($r['bloq'])) $it['bloq'] = (bool) $r['bloq'];
             if (isset($r['poles'])) $it['poles'] = (bool) $r['poles'];
+            $accepte = isset($r['crit']) && trim((string) $r['crit']) !== '';
+            $it['crit'] = $accepte ? (string) $r['crit'] : (string) $p[0];
+            $it['critNl'] = $accepte ? (string) ($r['critNl'] ?? '') : (string) $p[1];
+            $it['critPropose'] = !$accepte && $p[0] !== '';
+            $it['critPropFr'] = (string) $p[0];
+            $it['critPropNl'] = (string) $p[1];
+            $it['renouv'] = array_key_exists('renouv', $r) ? (int) $r['renouv'] : (int) $p[2];
+            $it['heures'] = (string) ($r['heures'] ?? '');
+            $it['fiche'] = fmt_url((string) ($r['fiche'] ?? ''));
+            $it['ficheNom'] = (string) ($r['ficheNom'] ?? '');
+            $it['video'] = fmt_url((string) ($r['video'] ?? ''));
+            $it['profils'] = array_values(array_intersect(FMT_PROFILS, (array) ($r['profils'] ?? $p[3])));
         }
         unset($it);
     }
@@ -155,6 +193,16 @@ function fmt_reglages_ecrire(array $items): array
         if (array_key_exists('phase', $v)) { if (isset(FMT_PHASES[(string) $v['phase']])) $cur['phase'] = (string) $v['phase']; }
         if (array_key_exists('bloq', $v)) $cur['bloq'] = (bool) $v['bloq'];
         if (array_key_exists('poles', $v)) $cur['poles'] = (bool) $v['poles'];
+        // Critère « Réussi si… » (vide = retour à la proposition), renouvellement, heures, fiche, vidéo, profils.
+        if (array_key_exists('crit', $v)) { $t = mb_substr(trim((string) $v['crit']), 0, 400); if ($t === '') unset($cur['crit'], $cur['critNl']); else $cur['crit'] = $t; }
+        if (array_key_exists('critNl', $v)) { $t = mb_substr(trim((string) $v['critNl']), 0, 400); if ($t === '') unset($cur['critNl']); else $cur['critNl'] = $t; }
+        if (array_key_exists('renouv', $v)) $cur['renouv'] = max(0, min(60, (int) $v['renouv']));
+        if (array_key_exists('heures', $v)) { $t = mb_substr(trim((string) $v['heures']), 0, 12); if ($t === '') unset($cur['heures']); else $cur['heures'] = $t; }
+        foreach (['fiche', 'video'] as $k) if (array_key_exists($k, $v)) { $u = fmt_url((string) $v[$k]); if ($u === '') unset($cur[$k]); else $cur[$k] = $u; }
+        if (array_key_exists('ficheNom', $v)) { $t = mb_substr(trim((string) $v['ficheNom']), 0, 120); if ($t === '') unset($cur['ficheNom']); else $cur['ficheNom'] = $t; }
+        if (array_key_exists('profils', $v)) $cur['profils'] = array_values(array_intersect(FMT_PROFILS, (array) $v['profils']));
+        if (isset($cur['renouv']) && $cur['renouv'] === (int) (fmt_criteres()[$id][2] ?? 0)) unset($cur['renouv']);
+        if (isset($cur['profils']) && $cur['profils'] === array_values(array_intersect(FMT_PROFILS, (array) (fmt_criteres()[$id][3] ?? ['gerant'])))) unset($cur['profils']);
         unset($cur['niv']);
         if (($cur['phase'] ?? $base[$id]['phase']) === $base[$id]['phase']) unset($cur['phase']);
         if ((bool) ($cur['bloq'] ?? $base[$id]['bloq']) === (bool) $base[$id]['bloq']) unset($cur['bloq']);
@@ -612,8 +660,12 @@ function fmt_referentiel(): array
     $blocs = [];
     foreach (fmt_blocs() as $b) {
         $blocs[] = ['n' => $b['n'], 'fr' => $b['fr'], 'nl' => $b['nl'], 'role' => $b['role'], 'roleNl' => $b['roleNl'], 'fo' => $b['fo'],
-            'items' => array_map(fn ($it) => ['id' => $it['id'], 'fr' => $it['fr'], 'nl' => $it['nl'], 'fo' => $it['fo'], 'phase' => $it['phase'], 'bloq' => (bool) $it['bloq'], 'poles' => (bool) $it['poles'],
-                'phaseDefaut' => $base[$it['id']]['phase'], 'bloqDefaut' => (bool) $base[$it['id']]['bloq'], 'polesDefaut' => (bool) $base[$it['id']]['poles']], $b['items'])];
+            'heures' => $b['heures'], 'heuresDefaut' => (float) (FMT_HEURES_DEFAUT[$b['n']] ?? 0),
+            'items' => array_map(fn ($it) => ['id' => $it['id'], 'fr' => $it['fr'], 'nl' => $it['nl'], 'fo' => $it['fo'], 'dfr' => $it['dfr'], 'phase' => $it['phase'], 'bloq' => (bool) $it['bloq'], 'poles' => (bool) $it['poles'],
+                'phaseDefaut' => $base[$it['id']]['phase'], 'bloqDefaut' => (bool) $base[$it['id']]['bloq'], 'polesDefaut' => (bool) $base[$it['id']]['poles'],
+                'crit' => $it['crit'], 'critNl' => $it['critNl'], 'critPropose' => $it['critPropose'], 'critPropFr' => $it['critPropFr'], 'critPropNl' => $it['critPropNl'],
+                'renouv' => $it['renouv'], 'renouvDefaut' => (int) (fmt_criteres()[$it['id']][2] ?? 0), 'heures' => $it['heures'], 'fiche' => $it['fiche'], 'ficheNom' => $it['ficheNom'],
+                'video' => $it['video'], 'profils' => $it['profils']], $b['items'])];
     }
     return [
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
@@ -643,7 +695,7 @@ function fmt_guide_html(string $quoi, string $lang): string
         'franchise' => 'Franchisenemer', 'dates' => 'Data van de opleiding', 'datesv' => 'van ……………… tot ……………… · duur: ……… uur', 'lieu' => 'Plaats',
         'aconf' => 'Competenties: resultaat en polen', 'pt' => 'Competentie of opleiding', 'vise' => 'Blokkerend', 'atteint' => 'Geslaagd', 'com' => 'Opmerking',
         'pasok' => 'Niet geslaagd', 'oui' => 'ja', 'non' => 'nee', 'vtitre' => 'Validatie van het blok', 'vtexte' => 'De opleider bevestigt dat de Franchisenemer de opleiding van het blok heeft gevolgd, geeft voor elke competentie aan of ze geslaagd is en scoort de polen van de praktijkopleidingen. Foto’s van de opleiding worden in de app bij de validatie gevoegd.',
-        'sigf' => 'De opleider', 'sigc' => 'De Franchisenemer', 'date' => 'Datum', 'sig' => 'Handtekening', 'modules' => 'modules van § 2',
+        'sigf' => 'De opleider', 'sigc' => 'De Franchisenemer', 'date' => 'Datum', 'sig' => 'Handtekening', 'modules' => 'modules van § 2', 'critere' => 'Geslaagd als:',
     ] : [
         'suivi' => 'Tableau de suivi de la formation',
         'suivip' => 'La formation est organisée en onze blocs : neuf avant l’ouverture, un à l’ouverture et un de formation continue après l’ouverture. Chacun est confié à un formateur. En fin de bloc, le formateur indique pour chaque compétence si elle est réussie et, pour les formations pratiques, note les 5 pôles de 1 à 5 ; il signe la fiche de validation du bloc (§ 8) avec le Franchisé, sur papier ou dans l’application de formation (lien et QR code remis par le Franchiseur). L’attestation de fin de formation exige que toutes les compétences bloquantes soient réussies.',
@@ -653,7 +705,7 @@ function fmt_guide_html(string $quoi, string $lang): string
         'franchise' => 'Franchisé', 'dates' => 'Dates de la formation', 'datesv' => 'du ……………… au ……………… · durée : ……… heures', 'lieu' => 'Lieu',
         'aconf' => 'Compétences : résultat et pôles', 'pt' => 'Compétence ou formation', 'vise' => 'Bloquante', 'atteint' => 'Réussi', 'com' => 'Commentaire',
         'pasok' => 'Pas réussi', 'oui' => 'oui', 'non' => 'non', 'vtitre' => 'Validation du bloc', 'vtexte' => 'Le formateur confirme que le Franchisé a suivi la formation du bloc, indique pour chaque compétence si elle est réussie et note les pôles des formations pratiques. Des photos de la formation sont jointes à la validation dans l’application.',
-        'sigf' => 'Le formateur', 'sigc' => 'Le Franchisé', 'date' => 'Date', 'sig' => 'Signature', 'modules' => 'modules du § 2',
+        'sigf' => 'Le formateur', 'sigc' => 'Le Franchisé', 'date' => 'Date', 'sig' => 'Signature', 'modules' => 'modules du § 2', 'critere' => 'Réussi si :',
     ];
     $e = fn ($x) => htmlspecialchars((string) $x, ENT_NOQUOTES, 'UTF-8');
     $th = fn (...$c) => '<thead><tr>' . implode('', array_map(fn ($x) => '<td><strong>' . $x . '</strong></td>', $c)) . '</tr></thead>' . "\n";
@@ -682,7 +734,9 @@ function fmt_guide_html(string $quoi, string $lang): string
         $case = '<span style="display:inline-block;width:3.2mm;height:3.2mm;border:.3mm solid #1D1D1F;border-radius:.6mm"></span>';
         $noms = array_map(fn ($p) => $p[$lang], fmt_poles());
         foreach ($b['items'] as $it) {
-            $h .= '<tr><td><strong>' . $e($it[$lang]) . '</strong></td><td>' . $e(fmt_phase($it['phase'], $lang)) . '</td><td>' . ($it['bloq'] ? $T['oui'] : $T['non'])
+            $crit = $nl ? ($it['critNl'] ?: $it['crit']) : $it['crit'];
+            $h .= '<tr><td><strong>' . $e($it[$lang]) . '</strong>' . ($crit !== '' ? '<br><span style="font-size:8.5pt;color:#5A5A5F">' . $T['critere'] . ' ' . $e($crit) . '</span>' : '')
+                . '</td><td>' . $e(fmt_phase($it['phase'], $lang)) . '</td><td>' . ($it['bloq'] ? $T['oui'] : $T['non'])
                 . '</td><td style="text-align:center">' . $case . '</td><td style="text-align:center">' . $case . "</td><td style=\"width:22%\"></td></tr>\n";
             if ($it['poles']) {
                 $cel = '';
@@ -881,6 +935,12 @@ function formation_route(string $method, string $path, array $user): ?array
             setting_put('formation_poles', json_encode($np, JSON_UNESCAPED_UNICODE));
         }
         if (array_key_exists('repere', $bd)) setting_put('formation_repere', (string) max(0, min(FMT_NOTE_MAX, (float) $bd['repere'])));
+        if (is_array($bd['heuresBlocs'] ?? null)) {
+            $h = json_decode((string) (setting('formation_blocs_heures') ?? ''), true) ?: [];
+            foreach ($bd['heuresBlocs'] as $n => $v) if (isset(FMT_HEURES_DEFAUT[(int) $n])) { if ($v === null || $v === '') unset($h[(int) $n]); else $h[(int) $n] = max(0, min(999, (float) str_replace(',', '.', (string) $v))); }
+            setting_put('formation_blocs_heures', json_encode((object) $h));
+            fmt_blocs(true);
+        }
         audit_log('formation_referentiel', 'formation', 'referentiel', ['n' => $r['n']]);
         return fmt_referentiel();
     }
@@ -917,6 +977,7 @@ function formation_route(string $method, string $path, array $user): ?array
             if (!$c) return ['error' => 'introuvable', '_code' => 404];
             $r = fmt_envoyer('c', (string) $c['email'], $prospect, fmt_app_url('c', fmt_jeton_candidat($prospect)), (string) $c['lang']);
         }
+        if ($r['ok'] && ($b['role'] ?? '') === 'f') { try { db()->prepare('UPDATE crm_fmt_formateurs SET envoye_le = NOW() WHERE nom = ?')->execute([fmt_nom_propre((string) ($b['nom'] ?? ''))]); } catch (Throwable $e) { /* colonne posée par Guides */ } }
         if ($r['ok']) audit_log('formation_lien_envoye', ($b['role'] ?? '') === 'f' ? 'formateur' : 'candidate', ($b['role'] ?? '') === 'f' ? (string) ($b['nom'] ?? '') : $prospect);
         return $r + ($r['ok'] ? [] : ['_code' => 422]);
     }

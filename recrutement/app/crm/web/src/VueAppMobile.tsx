@@ -33,7 +33,7 @@ const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadiu
 const dateCourte = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
 
 /** Le QR code d'une adresse, en SVG (dessiné dans le navigateur : rien ne part ailleurs). */
-function Qr({ url, taille }: { url: string; taille: number }) {
+export function Qr({ url, taille }: { url: string; taille: number }) {
   const svg = useMemo(() => {
     const q = qrcode(0, 'M'); q.addData(url); q.make()
     return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true })
@@ -52,7 +52,7 @@ export const PHASE_COUL: Record<FmtPhase, { bg: string; fg: string; titre: strin
 const PHASES: FmtPhase[] = ['pre', 'ouv', 'con']
 
 /** Interrupteur 46 × 27 (la forme ronde est permise pour les interrupteurs). */
-function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () => void; titre: string }) {
+export function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () => void; titre: string }) {
   return (
     <button role="switch" aria-checked={on} title={titre} onClick={onClick}
       style={{ width: 46, height: 27, borderRadius: 14, border: 0, padding: 0, position: 'relative', cursor: 'pointer', background: on ? ACCENT : '#E5E5EA', flex: '0 0 auto' }}>
@@ -62,7 +62,7 @@ function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () => void
 }
 
 /** Les noms des 5 pôles (FR / NL) et le repère du réseau tracé en pointillés sur les graphiques. */
-function ReglagePoles({ r, onFlash, onR }: { r: FmtReferentiel; onFlash: (ok: boolean, msg: string) => void; onR: (x: FmtReferentiel) => void }) {
+export function ReglagePoles({ r, onFlash, onR }: { r: FmtReferentiel; onFlash: (ok: boolean, msg: string) => void; onR: (x: FmtReferentiel) => void }) {
   const [noms, setNoms] = useState(r.nomsPoles.map((p) => ({ ...p })))
   const [repere, setRepere] = useState(String(r.repere))
   const [envoi, setEnvoi] = useState(false)
@@ -96,107 +96,11 @@ function ReglagePoles({ r, onFlash, onR }: { r: FmtReferentiel; onFlash: (ok: bo
   )
 }
 
-/**
- * Onglet « Compétences » (client, 4 nov. 2026 : « si elles sont pré-ouverture, à l'ouverture ou en continu » ;
- * « réussi ou pas, et si c'est bloquant ou pas » ; « finition, respect de la fiche technique, rapidité, propreté —
- * les 5 pôles à noter » ; maquettes validées) : chaque compétence du référentiel, sa PHASE, BLOQUANTE pour
- * l'attestation ou non, NOTÉE SUR LES 5 PÔLES ou non. Enregistré au clic (réglage formation_referentiel) ;
- * « ⚙ Les 5 pôles » règle leurs noms (FR / NL) et le repère du réseau des graphiques. « ↺ » = référentiel.
- */
-function Competences({ onFlash, onMaj }: { onFlash: (ok: boolean, msg: string) => void; onMaj: () => void }) {
-  const [r, setR] = useState<FmtReferentiel | null>(null)
-  const [erreur, setErreur] = useState('')
-  const [filtre, setFiltre] = useState<FmtPhase | ''>('')
-  const [q, setQ] = useState('')
-  const lire = async () => { const x = await lireReferentielFormation(); if (x.d) { setR(x.d); setErreur('') } else setErreur(x.erreur) }
-  useEffect(() => { lire() }, [])
-  const [reglage, setReglage] = useState(false)
-  const poser = async (id: string, v: { phase?: FmtPhase; bloq?: boolean; poles?: boolean }) => {
-    const x = await ecrireReferentielFormation({ [id]: v })
-    if (x.d) { setR(x.d); onMaj() } else onFlash(false, `Enregistrement impossible : ${x.erreur}`)
-  }
-  if (!r) return <p style={{ color: erreur ? ACCENT : MUT, fontSize: 14 }}>{erreur ? <>Le référentiel n’a pas pu être lu ({erreur}). <button style={btn} onClick={lire}>Réessayer</button></> : 'Lecture…'}</p>
-  const tous = r.blocs.flatMap((b) => b.items.map((it) => ({ ...it, bloc: b })))
-  const f = q.trim().toLowerCase()
-  const vus = tous.filter((it) => (!filtre || it.phase === filtre) && (!f || `${it.fr} ${it.fo} ${it.bloc.fr}`.toLowerCase().includes(f)))
-  const nb = (p: FmtPhase) => tous.filter((it) => it.phase === p).length
-  const exporter = () => {
-    const l = [['Compétence', 'Code', 'Bloc', 'Formateur (rôle)', 'Phase', 'Bloquante', 'Notée sur les 5 pôles'].join(';')]
-    for (const it of vus) l.push([it.fr, it.fo, `${it.bloc.n}. ${it.bloc.fr}`, it.bloc.role, PHASE_COUL[it.phase].titre, it.bloq ? 'oui' : 'non', it.poles ? 'oui' : 'non'].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(['\ufeff' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
-    a.download = 'competences-formation.csv'; a.click()
-  }
-  const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? '#1D1D1F' : GRIS, color: on ? '#fff' : '#1D1D1F' })
-  return (
-    <div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-        <button style={puce(!filtre)} onClick={() => setFiltre('')}>Toutes {tous.length}</button>
-        {PHASES.map((p) => <button key={p} style={puce(filtre === p)} onClick={() => setFiltre(filtre === p ? '' : p)}>{PHASE_COUL[p].titre} {nb(p)}</button>)}
-        <input placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 200, marginLeft: 'auto' }} />
-        <button style={{ ...btn, background: reglage ? '#1D1D1F' : GRIS, color: reglage ? '#fff' : '#1D1D1F' }} onClick={() => setReglage(!reglage)}>⚙ Les 5 pôles</button>
-        <button style={btn} onClick={exporter}>⬇ Exporter</button>
-      </div>
-      {reglage && <ReglagePoles r={r} onFlash={onFlash} onR={setR} />}
-      <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: 980 }}>
-          <div style={{ display: 'flex', gap: 12, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
-            <span style={{ flex: '1 1 auto' }}>Compétence ou formation</span>
-            <span style={{ width: 220, flex: '0 0 auto' }}>Bloc · formateur</span>
-            <span style={{ width: 128, flex: '0 0 auto' }}>Phase</span>
-            <span style={{ width: 150, flex: '0 0 auto' }} title="Une compétence bloquante doit être réussie pour l’attestation de fin de formation">Bloquante pour l’attestation</span>
-            <span style={{ width: 190, flex: '0 0 auto' }} title={`Le formateur note de 1 à 5 : ${r.nomsPoles.map((p) => p.fr).join(', ')}`}>Notée sur les 5 pôles</span>
-            <span style={{ width: 22, flex: '0 0 auto' }} />
-          </div>
-          {PHASES.map((p) => {
-            const ls = vus.filter((it) => it.phase === p)
-            if (!ls.length) return null
-            return (
-              <div key={p}>
-                <div style={{ padding: '7px 10px', background: '#F8F8FA', fontSize: 12, fontWeight: 600, letterSpacing: '.04em', color: SEC, borderBottom: `0.5px solid ${LIGNE}` }}>
-                  {PHASE_COUL[p].titre.toUpperCase()} <span style={{ fontWeight: 400 }}>· {PHASE_COUL[p].sous}</span>
-                </div>
-                {ls.map((it) => {
-                  const modifie = it.phase !== it.phaseDefaut || it.bloq !== it.bloqDefaut || it.poles !== it.polesDefaut
-                  return (
-                    <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}` }}>
-                      <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5 }}>{it.fr}<span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{it.fo}{it.fo !== it.id ? ` · ${it.id}` : ''}</span></span>
-                      <span style={{ width: 220, flex: '0 0 auto', fontSize: 13 }}>{it.bloc.n}. {it.bloc.fr}<span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{it.bloc.role}</span></span>
-                      <span style={{ width: 128, flex: '0 0 auto' }}>
-                        <select value={it.phase} onChange={(e) => poser(it.id, { phase: e.target.value as FmtPhase })}
-                          style={{ width: 120, border: 0, borderRadius: 5, padding: '4px 6px', fontSize: 12, fontWeight: 500, fontFamily: 'inherit', background: PHASE_COUL[it.phase].bg, color: PHASE_COUL[it.phase].fg, cursor: 'pointer' }}>
-                          {PHASES.map((x) => <option key={x} value={x}>{PHASE_COUL[x].titre}</option>)}
-                        </select>
-                      </span>
-                      <span style={{ width: 150, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Interrupteur on={it.bloq} onClick={() => poser(it.id, { bloq: !it.bloq })} titre="Bloquante pour l’attestation" />
-                        {!it.bloq && <span style={{ fontSize: 12, color: MUT }}>non bloquante</span>}
-                      </span>
-                      <span style={{ width: 190, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <Interrupteur on={it.poles} onClick={() => poser(it.id, { poles: !it.poles })} titre="Notée sur les 5 pôles" />
-                        {!it.poles && <span style={{ fontSize: 12, color: MUT }}>réussi / pas réussi seulement</span>}
-                      </span>
-                      <span style={{ width: 22, flex: '0 0 auto' }}>
-                        {modifie && <button title="Revenir au référentiel" onClick={() => poser(it.id, { phase: it.phaseDefaut, bloq: it.bloqDefaut, poles: it.polesDefaut })}
-                          style={{ border: 0, background: 'none', cursor: 'pointer', color: SEC, fontSize: 14, padding: 0 }}>↺</button>}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })}
-          {!vus.length && <div style={{ padding: 18, color: MUT, fontSize: 13.5 }}>Aucune compétence ne correspond.</div>}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche }: {
+export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGuides }: {
   candidates: Candidate[]
   onFlash: (ok: boolean, msg: string) => void
   onOuvrirFiche: (nom: string) => void
+  onGuides?: () => void
 }) {
   const [d, setD] = useState<FmtSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -204,7 +108,6 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche }: {
   const [grand, setGrand] = useState<Grand | null>(null)
   const [ajout, setAjout] = useState('')
   const [q, setQ] = useState('')
-  const [onglet, setOnglet] = useState<'candidats' | 'competences'>('candidats')
   const lire = async () => {
     const r = await lireFormation()
     if (r.d) { setD(r.d); setErreur('') } else setErreur(r.erreur)
@@ -276,23 +179,14 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche }: {
             title="Chaque candidat a son application (avancement, rapport) ; chaque formateur a UN lien pour tous ses blocs et tous ses candidats : il y valide les compétences, ajoute des photos et signe avec le candidat.">Application mobile</h1>
           <div style={{ color: MUT, fontSize: 13.5 }}>Formation des candidats franchisés · {d.candidats.length} dossier{d.candidats.length > 1 ? 's' : ''}</div>
         </div>
-        {onglet === 'candidats' && <>
         <input placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 200 }} />
         <select value={ajout} onChange={(e) => setAjout(e.target.value)} style={{ ...champ, width: 220 }} title="Un candidat qui n’a pas encore atteint l’étape « Signature »">
           <option value="">Ajouter un candidat…</option>
           {ajoutables.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <button style={{ ...btn, opacity: ajout ? 1 : 0.5 }} disabled={!ajout} onClick={ajouter}>Ajouter</button>
-        </>}
+        {onGuides && <button style={btn} onClick={onGuides} title="Phase, bloquante, 5 pôles, critères « Réussi si… », renouvellements : Guides → Formations et compétences">Compétences ›</button>}
       </div>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-        {(['candidats', 'competences'] as const).map((k) => (
-          <button key={k} onClick={() => setOnglet(k)} style={{ ...btn, padding: '5px 12px', fontSize: 13, background: onglet === k ? ACCENT : GRIS, color: onglet === k ? '#fff' : '#1D1D1F' }}>
-            {k === 'candidats' ? `Candidats · ${d.candidats.length}` : `Compétences · ${d.blocs.reduce((n, b) => n + b.points, 0)}`}
-          </button>
-        ))}
-      </div>
-      {onglet === 'competences' ? <Competences onFlash={onFlash} onMaj={lire} /> : <>
       {sansAdresse && <div style={{ color: ACCENT, fontSize: 13, marginBottom: 10 }}>⚠ L’adresse publique du CRM n’est pas encore connue : les liens seront complets dès la prochaine connexion au CRM en https.</div>}
 
       <div style={{ overflowX: 'auto' }}>
@@ -403,7 +297,6 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche }: {
           })}
         </div>
       </div>
-      </>}
       <datalist id="fmt-noms">{connus.map((n) => <option key={n} value={n} />)}</datalist>
 
       {grand && createPortal(
