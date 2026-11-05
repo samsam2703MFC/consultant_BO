@@ -2964,7 +2964,9 @@ const DIP_ANCIENS = [
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 — Rétro-planning de l’ouverture'], 'guide-pre-ouverture-annexe-2' => ['DIP · Annexe 20 — Accompagnement commercial à l’ouverture et fidélisation'], 'dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
-const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »']];
+/** Défaut du territoire d'avant le 5 nov. 2026 (« L'emplacement exacte… » : faute d'accord). */
+const DIP_TERRITOIRE_DEFAUT_AVANT = 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat';
+const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
@@ -3065,6 +3067,12 @@ function crm_dip_maj(): void
             db()->prepare("UPDATE crm_doc_variables SET label = ? WHERE var_key = 'franchise_representant'")
                 ->execute(['Société du franchisé — représentant et qualité (ex. Monsieur Jean Dupont, en sa qualité de gérant)']);
             setting_put('dip_libelle_2026_10', '1');
+        }
+        // Le défaut du territoire disait « L'emplacement exacte » : corrigé là où il est encore celui de la lib.
+        if (setting('dip_territoire_2026_11') !== '1') {
+            db()->prepare("UPDATE crm_doc_variables SET default_value = ? WHERE var_key = 'territoire' AND default_value = ?")
+                ->execute([str_replace('exacte n’', 'exact n’', DIP_TERRITOIRE_DEFAUT_AVANT), DIP_TERRITOIRE_DEFAUT_AVANT]);
+            setting_put('dip_territoire_2026_11', '1');
         }
     } catch (Throwable $e) { /* table absente */ }
     try {

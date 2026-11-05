@@ -30,7 +30,7 @@ import {
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
 import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
-import { annexesDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
+import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
 import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe } from './DocumentsGeneres'
 
@@ -292,7 +292,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   }
   const champ = (f: { k: string; l: string; long?: boolean }) => {
     const d = varsContrat.get(f.k)
-    const ex = d?.defaut && !vide(d.defaut) ? d.defaut : ''
+    // l'Associé est en général le candidat : son nom (fiche) en exemple, Générer le propose s'il reste vide
+    const ex = f.k === 'associe' && c ? associeDe(c, 'fr') : d?.defaut && !vide(d.defaut) ? d.defaut : ''
     const props = { value: valeur(f.k), placeholder: ex, 'aria-label': f.l,
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { const v = e.target.value; setSaisie((s) => ({ ...s, [f.k]: v })) },
       onBlur: () => quitter(f.k), style: { ...input, width: '100%' } }

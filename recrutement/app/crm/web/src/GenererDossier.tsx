@@ -52,6 +52,13 @@ const PERSONNE_2 = ['civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 
 const CIVILITES = ['Madame', 'Monsieur']
 /** Civilité lue sur la fiche (sexe) — comme le téléphone et l'e-mail. */
 export const civiliteDe = (g?: string | null) => (g === 'femme' ? 'Madame' : g === 'homme' ? 'Monsieur' : '')
+/** L'Associé du contrat, depuis la fiche : « Monsieur Jean Dupont » · NL « De heer Jean Dupont ». */
+export function associeDe(c: { name?: string; gender?: string } | null | undefined, lang: 'fr' | 'nl'): string {
+  const nom = (c?.name ?? '').trim()
+  if (!nom) return ''
+  const civ = lang === 'nl' ? (c?.gender === 'femme' ? 'Mevrouw' : c?.gender === 'homme' ? 'De heer' : '') : civiliteDe(c?.gender)
+  return civ ? `${civ} ${nom}` : nom
+}
 /** Ce que Générer renvoie sur la fiche quand elle ne l'avait pas. */
 export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string }
 /** « né le 2 octobre 1992 à Namur » (FR) · « geboren op 2 oktober 1992 te Namen » (NL), depuis la fiche. */
@@ -465,6 +472,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     // Le DIP (ou une zone tout juste retouchée d'ici) prend la zone d'AUJOURD'HUI.
     if (k === 'territoire' && (estDip || zoneEditee) && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (retenues[k]) return { val: retenues[k], src: 'ce candidat' }
+    // L'Associé (annexe 7, contrat d'associé, pacte) est en général le candidat lui-même : proposé depuis
+    // la fiche, APRÈS une valeur retenue (un autre associé saisi dans l'assistant reste le sien).
+    if (k === 'associe' && associeDe(cand, langDoc === 'nl' ? 'nl' : 'fr')) return { val: associeDe(cand, langDoc === 'nl' ? 'nl' : 'fr'), src: 'fiche' }
     // le territoire est relié à l'emplacement : sa zone avant une ancienne saisie du lieu
     if (k === 'territoire' && deLaZone[k]) return { val: deLaZone[k], src: 'zone' }
     if (duLieu[k]) return { val: duLieu[k], src: 'lieu' }

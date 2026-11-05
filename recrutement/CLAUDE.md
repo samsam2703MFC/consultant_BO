@@ -3115,6 +3115,9 @@
   formation, honoraires et leurs lignes).
 - **Version 36** : le 5e pôle des fiches imprimées du guide des formations devient « Organisation » (NL
   « Organisatie »).
+- **Défaut du territoire** (`territoire`, annexe 1 et contrat, sans zone tracée) : « L'emplacement exact
+  n'étant pas encore défini… » (il disait « exacte ») — lib et base, UNE fois (`dip_territoire_2026_11`, en
+  tête de `crm_dip_maj`, seulement là où le défaut est encore l'ancien `DIP_TERRITOIRE_DEFAUT_AVANT`).
 - **Version 37 : garantie bancaire sans montant fixé** (client, 5 nov. 2026 : « la garantie bancaire est
   estimée et décidée par l'organisme financier qui octroie le crédit ») — la variable `garantie_bancaire` quitte
   les modèles (DIP, contrat, Guide pré-ouverture annexe 1) et les Conditions du contrat (groupe Montants ; la
@@ -3188,7 +3191,11 @@
   lue par le formulaire ET l'étiquette d'origine — source auto (fiche : nom,
   e-mail, téléphone…) → initiales → **fiche** (`civilite` ← sexe de la fiche,
   `civiliteDe`) → conditions → valeur retenue → lieu → zone → réseau → défaut.
-  Civilité = liste Madame / Monsieur. **Naissance et domicile sur la fiche** (client, 1er nov.
+  Civilité = liste Madame / Monsieur. **L'Associé** (`associe` : annexe 7, contrat d'associé, pacte ;
+  client, 5 nov. 2026 : « dans la fiche candidat, j'ai bien toutes les informations pour le DIP ? ») est
+  proposé depuis la fiche, « Madame Claire Dupont » (NL « Mevrouw … », `associeDe`), APRÈS une valeur
+  retenue (un autre associé saisi dans l'assistant reste le sien) ; l'assistant le montre en exemple.
+  **Naissance et domicile sur la fiche** (client, 1er nov.
   2026 : « ces données doivent être reprises dans la fiche candidat ») : onglet Profil →
   « Adresse du domicile », « Date de naissance » (champ date), « Lieu de naissance » —
   `crm_candidates.naissance_date` (DATE), `naissance_lieu`, `adresse` (auto-migration ;
