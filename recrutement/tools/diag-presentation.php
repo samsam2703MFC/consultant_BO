@@ -60,3 +60,15 @@ if ($dip) {
             if (stripos($b, $t) !== false) echo "    · contient « $t »\n";
     }
 }
+
+// Ce qui a bougé ces dernières 24 h (sans nom de candidat) : dépôts de fichiers de projet et documents générés.
+echo "\nHeure du serveur : " . $pdo->query('SELECT NOW()')->fetchColumn() . "\n";
+echo "Fichiers de projet déposés en 24 h :\n";
+$vues = proj_vues();
+foreach ($pdo->query("SELECT f.id, f.opp_id, f.dossier, f.nom, f.cree_le, o.city FROM crm_proj_files f LEFT JOIN crm_cd_opportunities o ON o.id = f.opp_id
+                      WHERE f.cree_le > NOW() - INTERVAL 1 DAY ORDER BY f.id DESC LIMIT 30")->fetchAll() as $f)
+    echo "  · {$f['cree_le']} · emplacement #{$f['opp_id']} " . ($f['city'] ?: 'Réseau') . " · {$f['dossier']} · {$f['nom']} · vue " . ($vues['pf:' . $f['id']] ?? '—') . "\n";
+echo "Documents générés en 24 h :\n";
+foreach ($pdo->query("SELECT d.id, d.created_at, t.code FROM crm_documents d LEFT JOIN crm_doc_templates t ON t.id = d.template_id
+                      WHERE d.created_at > NOW() - INTERVAL 1 DAY ORDER BY d.id DESC LIMIT 40")->fetchAll() as $d)
+    echo "  · #{$d['id']} · {$d['created_at']} · " . ($d['code'] ?: '(sans modèle)') . "\n";
