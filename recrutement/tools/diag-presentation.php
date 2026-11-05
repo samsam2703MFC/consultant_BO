@@ -47,6 +47,15 @@ foreach ($opps as $id => $pourquoi) {
 }
 if ($dip) {
     echo "\nDernier DIP : document #{$dip['id']} · généré le {$dip['created_at']}\n";
+    $b0 = (string) $pdo->query('SELECT body FROM crm_documents WHERE id = ' . (int) $dip['id'])->fetchColumn();
+    if (strpos($b0, 'dip-couv') === false) echo "  Page de garde : AUCUNE (DIP généré avant la v40)\n";
+    elseif (strpos($b0, 'dip-couv-infos') === false) echo "  Page de garde : ancienne version (sans photo, v40)\n";
+    else {
+        $photo = preg_match('/<div class="dip-couv-photo"><img src="data:image\/(\w+);base64,([A-Za-z0-9+\/=]+)"/', $b0, $mm);
+        $taille = $photo ? @getimagesizefromstring(base64_decode($mm[2])) : false;
+        echo '  Page de garde v41 : ' . ($photo ? 'photo posée (' . ($taille ? $taille[0] . ' × ' . $taille[1] . ' px' : '?') . ', ' . (strlen($mm[2]) * 3 >> 12) . ' Ko)' . (strpos($b0, 'dip-couv-tag') !== false ? ' · étiquette « extérieure »' : ' · sans étiquette (pas une vue extérieure)') : (strpos($b0, 'dip-couv-sans') !== false ? 'sans photo (espace)' : 'cadre vide ?')) . "\n";
+        if (preg_match('/section data-couv/', $b0)) echo "  ⚠ la section data-couv est restée brute\n";
+    }
     $a = $pdo->prepare("SELECT d.id, d.body, d.created_at FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id
                         WHERE t.code = 'dip-annexe-0' AND d.prospect = ? AND d.created_at BETWEEN ? AND DATE_ADD(?, INTERVAL 10 MINUTE) ORDER BY d.id DESC LIMIT 1");
     $a->execute([$dip['prospect'], $dip['created_at'], $dip['created_at']]);
