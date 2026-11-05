@@ -793,6 +793,16 @@
   « ＋ Photo » → Fichiers → Réseau → Photos), réglage `agences_prospection` (`GET|PUT /agences/modele`,
   `photosDispo`). Un réglage qui portait encore les anciens textes par défaut (70-150 m², e-mail sans
   critères) prend les nouveaux (`AGP_ANCIENS`) ; un texte écrit par le client reste.
+- **Brochure « Emplacements » de la marque** (client, 5 nov. 2026 : « ce sont les annexes pour l'envoi aux
+  agences immobilières ») : deux PDF de deux pages (150–200 m², 10 places de parking, loyer 48 000 €/an max.,
+  situation, bâtiment, commerces voisins, contact Pierre Boseret ; page 2 = visuels des boutiques) rangés dans
+  `lib/agences/emplacements-fr.pdf` / `-nl.pdf` (photos recompressées en JPEG par Ghostscript : 6,5 Mo → 540 Ko,
+  texte et polices intacts). **C'est la brochure jointe d'office** (réglage `agences_prospection.source` =
+  `fichier`, nom « L’Atelier By - Emplacements.pdf » / « … - Locaties.pdf ») ; puces « Emplacements (PDF) ·
+  Générée par le CRM » dans l'Envoi (`crm` = la brochure composée ci-dessus, « ✎ Texte de la brochure » ne
+  s'affiche qu'alors). `agp_brochure_pdf($lang, $source)`, `GET /agences/brochure?source=`. L'Assistant
+  expansion joint la même. Le mail type par défaut dit les mêmes critères (150 à 200 m², 10 places, 48 000 €) ;
+  l'ancien défaut est dans `AGP_ANCIENS`. Une nouvelle version de la brochure = remplacer les deux fichiers.
 - **Envoi** (`EnvoiAgences`) : contacts des agences (Jamais contactées par défaut · Déjà · Toutes,
   province, langue, recherche ; sans e-mail / désinscrit / « Ne reçoit pas » grisés), mail type FR | NL
   éditable (`{salutation}` = « Bonjour Marie, » / « Madame, Monsieur, », NL « Beste Marie, » /
@@ -3484,6 +3494,16 @@
 - Diagnostic des données : le DIP d'exemple (`tools/fixtures/docpdf-exemple.json`, données
   et photos FICTIVES) porte la page ; `diag-docpdf.php` en sort la vignette rendue par
   wkhtmltopdf (« présentation du point de vente : page n »).
+
+## Nom des documents et des PDF : la localisation (5 nov. 2026)
+
+- Client : « le nom du fichier doit intégrer la localisation ». Un document généré s'appelle
+  « <modèle> — <candidat> — <lieu> » (`avecLieu`, `lieuDuNomDoc` dans `data.ts` : ville de l'emplacement
+  rattaché, sinon le lieu saisi sans son complément ; « En attente » ne compte pas) — c'est aussi le nom de sa
+  pièce jointe PDF dans les e-mails. Téléchargements : « <dossier> — <candidat> — <lieu> »
+  (`nomPdfDossier`, `DocumentsGeneres.tsx`), PDF pour DocuSign « <candidat> <n° DIP> - DIP - <lieu> »,
+  pièces déposées « <candidat> <n° DIP> - DocuSign - <lieu> » (`legal_lieu_candidat`, `lib/legal.php`).
+  Un document généré avant garde son nom.
 
 ## Lire un document généré (31 oct. 2026)
 

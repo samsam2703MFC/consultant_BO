@@ -875,3 +875,14 @@ export const scoutingUrl = (p: { lat?: number | null; lng?: number | null; cp?: 
  *  ceux suivis du sélecteur U+FE0F, que le navigateur repasse en couleur.
  *  Pour un texte venu de la base (icône d'un type de newsletter…). */
 export const mono = (s: string | null | undefined): string => (s || '').replace(/\uFE0F/g, '')
+
+/** La localisation dans le nom d'un document ou d'un PDF (client, 5 nov. 2026 : « le nom du fichier doit
+ *  intégrer la localisation ») : la ville de l'emplacement, sinon le lieu saisi sans son complément
+ *  (« Hannut — Place … » → « Hannut ») ; « En attente » ne compte pas. */
+export const lieuDuNomDoc = (ville?: string | null, zone?: string | null): string => {
+  const v = (ville ?? '').trim() || ((zone ?? '').split(/\s+[—–-]\s+/)[0] ?? '').trim()
+  return /^en attente$/i.test(v) ? '' : v
+}
+/** « Nom — Candidat » + « — Lieu » quand il est connu et pas déjà dans le nom. */
+export const avecLieu = (nom: string, lieu: string): string =>
+  lieu && !nom.toLowerCase().endsWith(lieu.toLowerCase()) ? `${nom} — ${lieu}` : nom

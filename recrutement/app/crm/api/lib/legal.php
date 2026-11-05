@@ -686,6 +686,22 @@ const LEGAL_PIECES = [
  * ou un scan la dépasse. Au dernier morceau le fichier rejoint les documents du candidat, à
  * son étape, renommé « <candidat> <n° du DIP> - DocuSign.pdf ».
  */
+/**
+ * La localisation du candidat dans le nom d'un fichier (client, 5 nov. 2026 : « le nom du fichier doit
+ * intégrer la localisation ») : la ville de son emplacement, sinon son lieu saisi sans complément.
+ */
+function legal_lieu_candidat(string $nom): string
+{
+    try {
+        $q = db()->prepare('SELECT c.zone, o.city FROM crm_candidates c LEFT JOIN crm_cd_opportunities o ON o.id = c.opp_id WHERE c.name = ? ORDER BY c.id DESC LIMIT 1');
+        $q->execute([$nom]);
+        $r = $q->fetch(PDO::FETCH_ASSOC) ?: [];
+    } catch (Throwable $e) { return ''; }
+    $v = trim((string) ($r['city'] ?? ''));
+    if ($v === '') $v = trim((string) (preg_split('/\s+[—–-]\s+/u', (string) ($r['zone'] ?? ''))[0] ?? ''));
+    return mb_strtolower($v) === 'en attente' ? '' : $v;
+}
+
 function legal_piece_deposer(?string $user): array
 {
     legal_schema();
@@ -737,7 +753,8 @@ function legal_piece_deposer(?string $user): array
     if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return ['code' => 500, 'error' => 'dossier', 'message' => 'Dossier des documents inaccessible.'];
     $fichier = bin2hex(random_bytes(6)) . '.' . $vrai;
     if (@file_put_contents("$dir/$fichier", $data) === false) return ['code' => 500, 'error' => 'ecriture', 'message' => 'Fichier non enregistré (dossier des documents en lecture seule).'];
-    $libNom = mb_substr("$nom $num - $suffixe", 0, 200);
+    $lieu = legal_lieu_candidat($nom);
+    $libNom = mb_substr("$nom $num - $suffixe" . ($lieu !== '' ? " - $lieu" : ''), 0, 200);
     $mime = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'png' => 'image/png'][$vrai];
     db()->prepare("INSERT INTO crm_documents (name, prospect, stage_label, status, body, file_path, mime, source_kind, created_by, piece) VALUES (?,?,?,'signe','',?,?,'televerse',?,?)")
         ->execute([$libNom, $nom, $etape !== '' ? $etape : null, '/crm/uploads/documents/' . $fichier, $mime, $user !== null ? mb_substr($user, 0, 160) : null, $piece]);

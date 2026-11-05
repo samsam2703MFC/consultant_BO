@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   chercherEmailsPistes, contactsAgencesNl, creerAgencesDepuisPistes, ecrireModeleAgences, envoyerAgences, lireModeleAgences,
-  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences, deposerFichierProjet, urlFichierProjet,
+  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences, nomBrochureAgences, deposerFichierProjet, urlFichierProjet,
   type AgenceContactNl, type EnvoiAgenceResultat, type ModeleAgences, type PisteAgence, type PistesAgences,
 } from './api'
 import { chargerCp } from './cpBelgique'
@@ -485,16 +485,27 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 600 }}>
                     <input type="checkbox" checked={brochure} onChange={(e) => setBrochure(e.target.checked)} /> Joindre la brochure PDF
                   </label>
+                  <span style={{ display: 'inline-flex', gap: 4, marginLeft: 6 }}>
+                    {([['fichier', 'Emplacements (PDF)'], ['crm', 'Générée par le CRM']] as const).map(([k, l]) => {
+                      const on = (m.source ?? 'fichier') === k
+                      const manque = k === 'fichier' && !!m.fichiers && (!m.fichiers.fr || !m.fichiers.nl)
+                      return <button key={k} type="button" disabled={manque} title={k === 'fichier' ? 'La brochure « Emplacements » de la marque, FR ou NL selon la langue du contact' : 'La brochure de deux pages composée par le CRM (textes ci-dessous, photos, villes recherchées)'}
+                        onClick={() => { setModifie(true); setModele((x) => x && { ...x, source: k }) }}
+                        style={{ ...bouton, padding: '4px 9px', fontSize: '12px', borderRadius: 6, ...(on ? { background: '#8D1D2C', color: '#fff', borderColor: '#8D1D2C' } : {}), opacity: manque ? .5 : 1 }}>{l}</button>
+                    })}
+                  </span>
                   <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
-                    <a href={urlBrochureAgences('fr')} target="_blank" rel="noreferrer" onClick={(e) => { if (modifie) { e.preventDefault(); void enregistrer().then((ok) => ok && window.open(urlBrochureAgences('fr'), '_blank')) } }} style={{ ...bouton, textDecoration: 'none', padding: '4px 9px', fontSize: '12px' }}>👁 PDF FR</a>
-                    <a href={urlBrochureAgences('nl')} target="_blank" rel="noreferrer" onClick={(e) => { if (modifie) { e.preventDefault(); void enregistrer().then((ok) => ok && window.open(urlBrochureAgences('nl'), '_blank')) } }} style={{ ...bouton, textDecoration: 'none', padding: '4px 9px', fontSize: '12px' }}>👁 PDF NL</a>
-                    <button type="button" onClick={() => setEditBrochure((v) => !v)} style={{ ...bouton, padding: '4px 9px', fontSize: '12px' }}>{editBrochure ? '▾' : '✎'} Texte de la brochure</button>
+                    {(['fr', 'nl'] as const).map((lg) => {
+                      const u = urlBrochureAgences(lg, false, m.source ?? 'fichier')
+                      return <a key={lg} href={u} target="_blank" rel="noreferrer" onClick={(e) => { if (modifie) { e.preventDefault(); void enregistrer().then((ok) => ok && window.open(u, '_blank')) } }} style={{ ...bouton, textDecoration: 'none', padding: '4px 9px', fontSize: '12px' }}>👁 PDF {lg.toUpperCase()}</a>
+                    })}
+                    {(m.source ?? 'fichier') === 'crm' && <button type="button" onClick={() => setEditBrochure((v) => !v)} style={{ ...bouton, padding: '4px 9px', fontSize: '12px' }}>{editBrochure ? '▾' : '✎'} Texte de la brochure</button>}
                   </span>
                 </div>
-                <div style={{ fontSize: '12px', color: SEC, marginTop: 6 }} title="Les emplacements Disponible ou Prospection, ni archivés ni attribués, avec leur zone de chalandise">
+                {(m.source ?? 'fichier') === 'crm' && <div style={{ fontSize: '12px', color: SEC, marginTop: 6 }} title="Les emplacements Disponible ou Prospection, ni archivés ni attribués, avec leur zone de chalandise">
                   {m.emplacements?.length ?? 0} emplacement{(m.emplacements?.length ?? 0) > 1 ? 's' : ''} recherché{(m.emplacements?.length ?? 0) > 1 ? 's' : ''} : {(m.emplacements ?? []).map((o) => o.ville).join(', ') || '—'}
-                </div>
-                {editBrochure && (
+                </div>}
+                {editBrochure && (m.source ?? 'fichier') === 'crm' && (
                   <div>
                     <label style={lbl}>Titre ({onglet.toUpperCase()})</label>
                     <input value={m.brochure[onglet].titre} onChange={(e) => majBro('titre', e.target.value)} style={champ} />
@@ -545,7 +556,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>Aperçu pour {apercu.agence} · {apercu.email || 'sans e-mail'} · {apercu.lang.toUpperCase()}</div>
                   <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '12.5px', lineHeight: 1.5 }}>{apercu.texte}</div>
-                  {brochure && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {apercu.lang === 'nl' ? 'L’Atelier By - Gezochte handelspanden.pdf' : 'L’Atelier By - Locaux recherchés.pdf'}</div>}
+                  {brochure && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {nomBrochureAgences(apercu.lang === 'nl' ? 'nl' : 'fr', modele?.source ?? 'fichier')}</div>}
                   {sms && (
                     <div style={{ marginTop: 10, borderTop: `1px solid ${LIGNE}`, paddingTop: 8 }}>
                       <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>SMS · {apercu.smsEtat === 'pret' ? apercu.smsNum : apercu.smsEtat === 'fixe' ? `${apercu.smsNum} est un fixe : pas de SMS` : 'aucun numéro : pas de SMS'}</div>

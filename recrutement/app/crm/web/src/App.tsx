@@ -7,7 +7,7 @@ import {
   normalizePhases, DEFAULT_PHASES, lireCreneau, reponseLisible, STATUTS_GARDER, GARDER_AUCUN, bouge,
   motifATraiter, RANG_A_TRAITER, arriveeLead, origineLead, estReactive, ilYa, estNouveauDossier, arriveeDossier, quandMs, NOUVEAU_DOSSIER_JOURS, type MotifATraiter,
   rienRecu, mailRevenu, importeEnSilence, groupeNouveau, GROUPES_NOUVEAU,
-  remapEtapes, delaiEtape, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
+  remapEtapes, delaiEtape, lieuDuNomDoc, jjmm, enDb, JALON_TYPES, formuleDe, type Jalon, type JalonEtat, type Formule } from './data'
 import { dueLabel } from './Priority'
 import { ComposeurSms } from './ComposeurSms'
 import { ChoixLangue, LANGS, langOf, nomLangue, localeOf, traduire, fixe, type Lang } from './langue'
@@ -3387,7 +3387,7 @@ export default function App() {
                 .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false && tplStageLinks(p).some((l) => l.stageLabel === wst.name))))
                 .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
-              generes={<DocumentsGeneres prospect={w.name} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`} />}
+              generes={<DocumentsGeneres prospect={w.name} lieu={lieuDuNomDoc(oppDe(w)?.city, w.zone)} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`} />}
               onGenerer={(id, signer) => {
                 const t = templates.find((x) => x.id === id)
                 if (!t || !wst) return

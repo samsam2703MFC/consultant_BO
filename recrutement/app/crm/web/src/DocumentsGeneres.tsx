@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getDocument, listDocuments, rangAnnexe, telechargerPdf, type DocItem, type DocTemplate } from './api'
 import { FitPreview, printAsPdf } from './Documents'
+import { avecLieu } from './data'
 
 /* Les documents GÉNÉRÉS pour un candidat, à lire et imprimer là où on les fabrique
  * (client, 31 oct. 2026 : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se
@@ -48,11 +49,22 @@ export function dossiersDe(docs: DocItem[], templates: DocTemplate[]): DossierGe
   return out.sort((a, b) => temps(b.principal.createdAt) - temps(a.principal.createdAt) || b.principal.id - a.principal.id)
 }
 
-const nomDossier = (d: DossierGenere) => {
+/** Le nom du document sans « — <candidat> » ni la localisation qui le suit. */
+const nomDossier = (d: DossierGenere, prospect = '') => {
   const t = d.tpl
-  const nom = t?.code === 'dip' ? 'DIP' : d.principal.name.replace(/\s+—\s+[^—]+$/, '')
+  const i = prospect ? d.principal.name.lastIndexOf(` — ${prospect}`) : -1
+  const nom = t?.code === 'dip' ? 'DIP' : i > 0 ? d.principal.name.slice(0, i) : d.principal.name.replace(/\s+—\s+[^—]+$/, '')
   return d.annexes.length ? `${nom} + ${d.annexes.length} annexe${d.annexes.length > 1 ? 's' : ''}` : nom
 }
+/** La localisation écrite dans le nom du document (« … — Claire Test — Tubize »), '' pour un ancien. */
+const lieuDuDoc = (d: DossierGenere, prospect: string): string => {
+  const k = ` — ${prospect} — `
+  const i = d.principal.name.lastIndexOf(k)
+  return i >= 0 ? d.principal.name.slice(i + k.length).trim() : ''
+}
+/** Le nom du fichier PDF : document, candidat, localisation. */
+export const nomPdfDossier = (d: DossierGenere, prospect: string, lieu = ''): string =>
+  avecLieu(`${nomDossier(d, prospect)} — ${prospect}`, lieuDuDoc(d, prospect) || lieu)
 
 /** Plusieurs documents enregistrés (chacun avec sa mise en page) en UN fichier à imprimer :
  *  l'en-tête du premier, le corps de chacun, un saut de page entre eux, un seul pied
@@ -68,7 +80,7 @@ export function fusionnerDocs(corps: string[]): string {
 }
 
 /** La fenêtre de lecture d'un dossier généré : un onglet par document, l'aperçu A4, le PDF. */
-export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { dossier: DossierGenere; prospect: string; zIndex?: number; onClose: () => void }) {
+export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onClose }: { dossier: DossierGenere; prospect: string; lieu?: string; zIndex?: number; onClose: () => void }) {
   const docs = useMemo(() => [dossier.principal, ...dossier.annexes], [dossier])
   const [corps, setCorps] = useState<Record<number, string>>({})
   const [onglet, setOnglet] = useState(0)
@@ -100,14 +112,14 @@ export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { d
   }
   const titre = (d: DocItem, i: number) => (i === 0 ? (dossier.tpl?.code === 'dip' ? 'DIP' : 'Document') : dossier.nos[d.id] != null ? `Annexe ${dossier.nos[d.id]}` : d.name.replace(/\s+—\s+[^—]+$/, ''))
   const courant = docs[Math.min(onglet, docs.length - 1)]
-  const nom = `${nomDossier(dossier)} — ${prospect}`
+  const nom = nomPdfDossier(dossier, prospect, lieu)
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
       <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ fontSize: 17, fontWeight: 600 }}>{nomDossier(dossier)} · {prospect}</div>
+            <div style={{ fontSize: 17, fontWeight: 600 }}>{nomDossier(dossier, prospect)} · {prospect}</div>
             <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{[`généré le ${dateCourte(dossier.principal.createdAt)}`, dossier.principal.stageLabel, dossier.principal.createdBy].filter(Boolean).join(' · ')}</div>
           </div>
           <button disabled={!!charge} onClick={() => void pdf(docs.map((d) => d.id), nom, 'tout')} style={{ ...bouton(true), opacity: charge ? .55 : 1 }}
@@ -140,8 +152,8 @@ export function LectureDossier({ dossier, prospect, zIndex = 256, onClose }: { d
 
 /** La liste des documents générés d'un candidat (filtrée par codes de modèle), avec « Lire » et « PDF ».
  *  `maj` relit la liste (après une génération). */
-export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zIndex, vide }: {
-  prospect: string; templates: DocTemplate[]; codes?: string[]; titre?: string; maj?: unknown; zIndex?: number; vide?: string
+export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre, maj, zIndex, vide }: {
+  prospect: string; lieu?: string; templates: DocTemplate[]; codes?: string[]; titre?: string; maj?: unknown; zIndex?: number; vide?: string
 }) {
   const [docs, setDocs] = useState<DocItem[] | null>(null)
   const [lu, setLu] = useState<DossierGenere | null>(null)
@@ -170,13 +182,13 @@ export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zInde
             <div key={d.principal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 13 }}>
               <span aria-hidden style={{ flex: '0 0 auto' }}>📄</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontWeight: 600 }}>{nomDossier(d)}</span>
+                <span style={{ fontWeight: 600 }}>{nomDossier(d, prospect)}</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{[`généré le ${dateCourte(d.principal.createdAt)}`, d.principal.stageLabel].filter(Boolean).join(' · ')}</span>
               </span>
               <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>
               <button disabled={charge === d.principal.id} onClick={async () => {
                 setCharge(d.principal.id)
-                const err = await telechargerPdf(pieces.map((x) => x.id), `${nomDossier(d)} — ${prospect}`)
+                const err = await telechargerPdf(pieces.map((x) => x.id), nomPdfDossier(d, prospect, lieu))
                 setCharge(null)
                 if (err) window.alert('PDF impossible : ' + err)
               }} style={{ ...bouton(), opacity: charge === d.principal.id ? .55 : 1 }}
@@ -190,7 +202,7 @@ export function DocumentsGeneres({ prospect, templates, codes, titre, maj, zInde
           </button>
         )}
       </div>
-      {lu && <LectureDossier dossier={lu} prospect={prospect} zIndex={zIndex} onClose={() => setLu(null)} />}
+      {lu && <LectureDossier dossier={lu} prospect={prospect} lieu={lieu} zIndex={zIndex} onClose={() => setLu(null)} />}
     </div>
   )
 }

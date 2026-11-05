@@ -13,6 +13,7 @@ import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
 import VariablesAnnexe, { ANNEXE_VARS, CLES_ANNEXE } from './VariablesAnnexe'
+import { avecLieu, lieuDuNomDoc } from './data'
 import { associeDe, civiliteDe, lireNationalite, lireSituation, naissanceDe, nationaliteDe, personne2De, situationDe, type Personne2 } from './etatCivil'
 // L'état civil de la fiche (déplacé dans etatCivil.tsx) : les anciens imports restent valables.
 export { associeDe, civiliteDe, naissanceDe } from './etatCivil'
@@ -312,6 +313,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return opps.find((o) => cleLieu(nomOpp(o)) === k) ?? opps.find((o) => cleLieu(o.city) === k) ?? null
   })()
   const oppId: number | null = oppCand?.id ?? cand?.oppId ?? null
+  const lieuDoc = lieuDuNomDoc(oppCand?.city, cand?.zone)
   const duLieu = (oppId && termes?.lieux[String(oppId)]) || {}
   const zoneOpp = oppId ? zones?.find((x) => x.oppId === oppId) : undefined
   // Page « Présentation du point de vente proposé » (DIP) : les photos de l'emplacement
@@ -709,7 +711,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       const nom = d.code === 'avenant-contrat'
         ? (lg === 'nl' ? `Addendum nr. ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}`)
         : `${nomModele(d, lg)} — ${prospect}`
-      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nom, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d), lg), lang: lg })
+      const nomLieu = avecLieu(nom, lieuDoc)
+      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nomLieu, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d), lg), lang: lg })
       if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
       ids.push(id)
     }
@@ -729,7 +732,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
-    printAsPdf(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))
+    printAsPdf(avecLieu(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, lieuDoc), applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))
   }
   const ton = (t: 'ok' | 'ko' | 'neutre') => t === 'ok' ? { background: '#E7F2EA', color: VERT } : t === 'ko' ? { background: '#FBF3E6', color: AMBRE } : { background: '#F2F2F7', color: '#5A5A5F' }
   const dateCourte = (s: string) => { const d = new Date(s.replace(' ', 'T')); return isNaN(d.getTime()) ? s : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }

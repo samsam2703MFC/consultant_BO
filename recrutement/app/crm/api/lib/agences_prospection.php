@@ -387,9 +387,9 @@ function agp_modele_defaut(): array
     return [
         'mail' => [
             'fr' => ['objet' => 'Recherche de locaux commerciaux — L’Atelier By',
-                'texte' => "{salutation}\n\nL’Atelier By est un réseau belge de boulangeries-pâtisseries artisanales (sucré, salé, à emporter) qui se développe en franchise. Nous avons des candidats franchisés partout en Belgique et recherchons des locaux commerciaux pour nos prochaines ouvertures, notamment dans votre région ({ville}).\n\nCe que nous cherchons : une surface de 100 à 150 m², de préférence en casco, avec un parking d’au moins 15 places.\n\nVous trouverez en pièce jointe notre présentation (deux pages, avec des photos de nos boulangeries) et les villes où nous cherchons.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, répondez simplement à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."],
+                'texte' => "{salutation}\n\nL’Atelier By est un réseau belge de boulangeries-pâtisseries artisanales (sucré, salé, à emporter) qui se développe en franchise. Nous avons des candidats franchisés partout en Belgique et recherchons des locaux commerciaux pour nos prochaines ouvertures, notamment dans votre région ({ville}).\n\nCe que nous cherchons : une surface commerciale de 150 à 200 m², avec au moins 10 places de parking, pour un loyer de 48 000 € par an au maximum.\n\nVous trouverez en pièce jointe nos critères en détail (deux pages, avec des visuels de nos boutiques).\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, répondez simplement à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."],
             'nl' => ['objet' => 'Op zoek naar handelspanden — L’Atelier By',
-                'texte' => "{salutation}\n\nL’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen en patisserieën (zoet, hartig, om mee te nemen) dat groeit via franchising. Wij hebben franchisekandidaten in heel België en zoeken handelspanden voor onze volgende openingen, onder meer in uw regio ({ville}).\n\nWat wij zoeken: een oppervlakte van 100 tot 150 m², bij voorkeur casco, met een parking van minstens 15 plaatsen.\n\nIn bijlage vindt u onze voorstelling (twee pagina’s, met foto’s van onze bakkerijen) en de steden waar wij zoeken.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."],
+                'texte' => "{salutation}\n\nL’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen en patisserieën (zoet, hartig, om mee te nemen) dat groeit via franchising. Wij hebben franchisekandidaten in heel België en zoeken handelspanden voor onze volgende openingen, onder meer in uw regio ({ville}).\n\nWat wij zoeken: een handelsoppervlakte van 150 tot 200 m², met minstens 10 parkeerplaatsen, voor een huurprijs van maximaal € 48.000 per jaar.\n\nIn bijlage vindt u onze criteria in detail (twee pagina’s, met beelden van onze winkels).\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."],
         ],
         // Le SMS qui suit l'e-mail (client, 1er nov. 2026 : « Bonjour, je vous ai envoyé un mail ; si pas
         // visible, aller voir dans vos spams. Merci, Pierre »). Tout en GSM-7 (apostrophe droite) : 1 SMS.
@@ -418,6 +418,10 @@ function agp_modele_defaut(): array
         // Liens de la brochure (vides = pas affichés) et photos choisies (refs des Fichiers ; vide = d'office).
         'liens' => ['site' => 'https://atelierby.be', 'franchise' => 'https://franchise.atelierby.be', 'facebook' => '', 'instagram' => ''],
         'photos' => [],
+        // La brochure jointe (client, 5 nov. 2026 : « ce sont les annexes pour l'envoi aux agences
+        // immobilières ») : « fichier » = le PDF de la marque « Emplacements » (lib/agences/emplacements-
+        // fr|nl.pdf), « crm » = la brochure composée par le CRM ci-dessus.
+        'source' => 'fichier',
     ];
 }
 
@@ -425,8 +429,8 @@ function agp_modele_defaut(): array
  *  (on ne repasse jamais derrière un texte écrit par le client). */
 const AGP_ANCIENS = [
     'mail' => [
-        'fr' => ['texte' => ["{salutation}\n\nL’Atelier By, réseau belge de boulangeries artisanales en franchise, recherche des locaux commerciaux pour ses prochaines ouvertures, notamment dans votre région ({ville}).\n\nVous trouverez en pièce jointe notre présentation et ce que nous cherchons : surface, emplacement et les villes où nous souhaitons nous implanter.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, il vous suffit de répondre à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."]],
-        'nl' => ['texte' => ["{salutation}\n\nL’Atelier By, een Belgisch netwerk van ambachtelijke bakkerijen in franchise, zoekt handelspanden voor zijn volgende openingen, onder meer in uw regio ({ville}).\n\nIn bijlage vindt u onze voorstelling en wat wij zoeken: oppervlakte, ligging en de steden waar wij ons willen vestigen.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."]],
+        'fr' => ['texte' => ["{salutation}\n\nL’Atelier By est un réseau belge de boulangeries-pâtisseries artisanales (sucré, salé, à emporter) qui se développe en franchise. Nous avons des candidats franchisés partout en Belgique et recherchons des locaux commerciaux pour nos prochaines ouvertures, notamment dans votre région ({ville}).\n\nCe que nous cherchons : une surface de 100 à 150 m², de préférence en casco, avec un parking d’au moins 15 places.\n\nVous trouverez en pièce jointe notre présentation (deux pages, avec des photos de nos boulangeries) et les villes où nous cherchons.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, répondez simplement à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP ».", "{salutation}\n\nL’Atelier By, réseau belge de boulangeries artisanales en franchise, recherche des locaux commerciaux pour ses prochaines ouvertures, notamment dans votre région ({ville}).\n\nVous trouverez en pièce jointe notre présentation et ce que nous cherchons : surface, emplacement et les villes où nous souhaitons nous implanter.\n\nSi vous avez un bien qui pourrait convenir, aujourd’hui ou plus tard, il vous suffit de répondre à cet e-mail avec l’adresse, la surface, le loyer et quelques photos.\n\nMerci d’avance et belle journée,\n\n{moi}\nL’Atelier By\n\nSi vous ne souhaitez plus recevoir nos messages, répondez simplement « STOP »."]],
+        'nl' => ['texte' => ["{salutation}\n\nL’Atelier By is een Belgisch netwerk van ambachtelijke bakkerijen en patisserieën (zoet, hartig, om mee te nemen) dat groeit via franchising. Wij hebben franchisekandidaten in heel België en zoeken handelspanden voor onze volgende openingen, onder meer in uw regio ({ville}).\n\nWat wij zoeken: een oppervlakte van 100 tot 150 m², bij voorkeur casco, met een parking van minstens 15 plaatsen.\n\nIn bijlage vindt u onze voorstelling (twee pagina’s, met foto’s van onze bakkerijen) en de steden waar wij zoeken.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”.", "{salutation}\n\nL’Atelier By, een Belgisch netwerk van ambachtelijke bakkerijen in franchise, zoekt handelspanden voor zijn volgende openingen, onder meer in uw regio ({ville}).\n\nIn bijlage vindt u onze voorstelling en wat wij zoeken: oppervlakte, ligging en de steden waar wij ons willen vestigen.\n\nHeeft u een pand dat zou kunnen passen, nu of later? Beantwoord dan gewoon deze e-mail met het adres, de oppervlakte, de huurprijs en enkele foto’s.\n\nAlvast bedankt en een fijne dag,\n\n{moi}\nL’Atelier By\n\nWenst u geen berichten meer van ons te ontvangen? Antwoord dan gewoon “STOP”."]],
     ],
     'brochure' => [
         'fr' => ['intro' => ['L’Atelier By est un réseau belge de boulangeries artisanales (sucré, salé, à emporter) qui se développe en franchise. Pour nos prochaines ouvertures, nous recherchons des locaux commerciaux et serions heureux de recevoir vos propositions.'],
@@ -450,6 +454,7 @@ function agp_modele(): array
     }
     foreach (array_keys($d['liens']) as $k) if (isset($r['liens'][$k]) && is_string($r['liens'][$k])) $d['liens'][$k] = $r['liens'][$k];
     if (isset($r['photos']) && is_array($r['photos'])) $d['photos'] = array_values(array_filter($r['photos'], 'is_string'));
+    if (in_array($r['source'] ?? '', ['fichier', 'crm'], true)) $d['source'] = (string) $r['source'];
     return $d;
 }
 
@@ -470,6 +475,7 @@ function agp_modele_ecrire(array $b): array
         $out[$bloc][$l][$k] = mb_substr(trim((string) ($b[$bloc][$l][$k] ?? '')), 0, 6000);
     }
     foreach (array_keys($d['liens']) as $k) $out['liens'][$k] = agp_url((string) ($b['liens'][$k] ?? ''));
+    $out['source'] = ($b['source'] ?? '') === 'crm' ? 'crm' : 'fichier';
     $out['photos'] = array_slice(array_values(array_filter(array_map('strval', (array) ($b['photos'] ?? [])), fn ($x) => preg_match('/^(pf|lf|om):[0-9a-z:]+$/', $x))), 0, 7);
     setting_put('agences_prospection', json_encode($out, JSON_UNESCAPED_UNICODE));
     return ['ok' => true] + agp_modele();
@@ -676,10 +682,25 @@ function agp_brochure_html(string $lang): string
         . '</body></html>';
 }
 
+/** Le PDF « Emplacements » de la marque dans une langue, null s'il manque. */
+function agp_brochure_fichier(string $lang): ?string
+{
+    $f = __DIR__ . '/agences/emplacements-' . ($lang === 'nl' ? 'nl' : 'fr') . '.pdf';
+    return is_file($f) ? (string) file_get_contents($f) : null;
+}
+
+/** La source de la brochure à joindre : $source forcée, sinon le réglage ; « fichier » sans fichier = « crm ». */
+function agp_brochure_source(string $lang, string $source = ''): string
+{
+    $s = in_array($source, ['fichier', 'crm'], true) ? $source : (string) (agp_modele()['source'] ?? 'fichier');
+    return $s === 'fichier' && agp_brochure_fichier($lang) === null ? 'crm' : $s;
+}
+
 /** Le PDF de la brochure (gardé le temps d'un envoi : même texte = même fichier). [pdf, erreur] */
-function agp_brochure_pdf(string $lang): array
+function agp_brochure_pdf(string $lang, string $source = ''): array
 {
     static $cache = [];
+    if (agp_brochure_source($lang, $source) === 'fichier') return [agp_brochure_fichier($lang), null];
     $html = agp_brochure_html($lang);
     $k = sha1($html);
     if (isset($cache[$k])) return [$cache[$k], null];
@@ -692,8 +713,9 @@ function agp_brochure_pdf(string $lang): array
     return [$cache[$k] = $pdf, null];
 }
 
-function agp_brochure_nom(string $lang): string
+function agp_brochure_nom(string $lang, string $source = ''): string
 {
+    if (agp_brochure_source($lang, $source) === 'fichier') return $lang === 'nl' ? 'L’Atelier By - Locaties.pdf' : 'L’Atelier By - Emplacements.pdf';
     return $lang === 'nl' ? 'L’Atelier By - Gezochte handelspanden.pdf' : 'L’Atelier By - Locaux recherchés.pdf';
 }
 
@@ -801,7 +823,8 @@ function agences_prospection_route(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/agences/pistes/maj') return $code(agp_piste_maj(body()));
     if ($method === 'POST' && $path === '/agences/pistes/creer') return $code(agp_creer(body()));
     if ($path === '/agences/modele') {
-        if ($method === 'GET') { try { $ph = agp_photos_dispo(); } catch (Throwable $e) { $ph = []; } return agp_modele() + ['emplacements' => agp_emplacements(), 'photosDispo' => $ph]; }
+        if ($method === 'GET') { try { $ph = agp_photos_dispo(); } catch (Throwable $e) { $ph = []; } return agp_modele() + ['emplacements' => agp_emplacements(), 'photosDispo' => $ph,
+            'fichiers' => ['fr' => agp_brochure_fichier('fr') !== null, 'nl' => agp_brochure_fichier('nl') !== null]]; }
         if ($method === 'PUT') return agp_modele_ecrire(body());
     }
     if ($method === 'POST' && $path === '/agences/envoi') return $code(agp_envoyer(body()));
@@ -809,10 +832,11 @@ function agences_prospection_route(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/agences/brochure') {
         $lang = ($_GET['lang'] ?? '') === 'nl' ? 'nl' : 'fr';
         if (!empty($_GET['html'])) { header('Content-Type: text/html; charset=utf-8'); header('Content-Security-Policy: sandbox'); echo docpdf_integrer(agp_brochure_html($lang)); exit; }
-        [$pdf, $err] = agp_brochure_pdf($lang);
+        $src = (string) ($_GET['source'] ?? '');
+        [$pdf, $err] = agp_brochure_pdf($lang, $src);
         if ($pdf === null) { http_response_code(500); return ['error' => 'pdf', 'message' => 'Brochure : ' . $err]; }
         header('Content-Type: application/pdf');
-        header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode(agp_brochure_nom($lang)));
+        header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . "; filename*=UTF-8''" . rawurlencode(agp_brochure_nom($lang, $src)));
         header('Content-Length: ' . strlen($pdf));
         echo $pdf;
         exit;

@@ -28,7 +28,7 @@ import {
   type BoutiquesReseau, type CdnProjet, type CdnProjetLigne, type CdnResp, type DocItem, type DocTemplate, type DocTermes, type LegalSuivi, type PieceLegaleCle,
 } from './api'
 import { CHAINE_DEFAUT, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, siCond } from './chaine'
-import { aSigne, clamp, dateEtape, formuleDe, type Candidate, type Stage } from './data'
+import { aSigne, clamp, dateEtape, formuleDe, lieuDuNomDoc, type Candidate, type Stage } from './data'
 import { defsConditions, GROUPES } from './ConditionsContrat'
 import { ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import { annexesDe, associeDe, CLES_COCKPIT, dateFr, DELAI_DIP_JOURS, finDelaiDip, texteVerrouDip, verrouDip } from './GenererDossier'
@@ -203,7 +203,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     if (!c || !dossierDip) return
     setDepot({ cle: 'pdf' })
     const num = !vide(vals.dip_numero) ? vals.dip_numero.trim() : 'DIP'
-    const err = await telechargerPdf([dossierDip.principal, ...dossierDip.annexes].map((d) => d.id), `${c.name} ${num} - DIP`)
+    const lieu = lieuDuNomDoc(null, c.zone)
+    const err = await telechargerPdf([dossierDip.principal, ...dossierDip.annexes].map((d) => d.id), `${c.name} ${num} - DIP${lieu ? ' - ' + lieu : ''}`)
     setDepot(err ? { cle: 'pdf', msg: err } : null)
   }
   /** Une pièce à déposer : son état, le fichier déposé (ouvrable), le bouton de dépôt. */
@@ -717,7 +718,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
             {c && vue === 0 && (<>
               {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
-              <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip']} titre="Généré" maj={suivi} />
+              <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="Généré" maj={suivi} />
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (
@@ -858,7 +859,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     )
                   })}
                 </div>
-                <DocumentsGeneres prospect={c.name} templates={templates} codes={['dip-annexe-7', ...avecContrat.map((m) => m.code), ...autresEtapes.map((x) => x.m.code)]} titre="Générés" maj={suivi} />
+                <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip-annexe-7', ...avecContrat.map((m) => m.code), ...autresEtapes.map((x) => x.m.code)]} titre="Générés" maj={suivi} />
                 {pied(<button type="button" disabled={!delaiPasse} style={btn(true, delaiPasse)}
                   title={delaiPasse ? 'La fenêtre Générer reprend les données saisies ici ; les autres variables (fiduciaire, apport…) s’y complètent' : `Le délai de ${DELAI_DIP_JOURS} jours n’est pas écoulé`}
                   onClick={() => onGenerer({ code: 'dip-annexe-7', cand: c.name, etape: etapeSig, avec, ...(pret ? { initiales: { pacte_pret: 'oui' } } : {}) })}>
@@ -886,7 +887,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <button type="button" disabled={!aContrat} style={btn(false, aContrat)} title={aContrat ? 'Modifier un ou plusieurs articles du contrat' : 'Pas encore de contrat pour ce candidat'}
                   onClick={() => onAvenant(c.name)}>＋ Nouvel avenant</button>
               </div>
-              <DocumentsGeneres prospect={c.name} templates={templates} codes={['avenant-contrat']} titre="Avenants générés" maj={suivi} />
+              <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['avenant-contrat']} titre="Avenants générés" maj={suivi} />
               {pied(<button type="button" onClick={() => setEtape(5)} style={btn(true)}>Countdown et PIN →</button>)}
             </>)}
 

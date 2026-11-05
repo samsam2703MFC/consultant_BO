@@ -2881,19 +2881,26 @@ export type ModeleAgences = {
   liens: { site: string; franchise: string; facebook: string; instagram: string }
   /** Photos choisies (refs des Fichiers) ; vide = choisies d'office. */
   photos: string[]
+  /** La brochure jointe : « fichier » = le PDF « Emplacements » de la marque (FR / NL), « crm » = composée par le CRM. */
+  source?: 'fichier' | 'crm'
+  /** Les PDF « Emplacements » présents sur le serveur. */
+  fichiers?: { fr: boolean; nl: boolean }
   emplacements?: { ville: string; secteur: string; surface: string; cp: string; zone: string[] }[]
   /** Photos de nos boulangeries : emplacements « Ouvert » et projet « Réseau ». */
   photosDispo?: { ref: string; opp: number; ville: string; nom: string; vue: string }[]
 }
 export const lireModeleAgences = () => agJson<ModeleAgences>('/agences/modele')
-export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, sms: m.sms, brochure: m.brochure, liens: m.liens, photos: m.photos })
+export const ecrireModeleAgences = (m: ModeleAgences) => agJson<ModeleAgences>('/agences/modele', 'PUT', { mail: m.mail, sms: m.sms, brochure: m.brochure, liens: m.liens, photos: m.photos, source: m.source ?? 'fichier' })
 export const smsPretAgences = () => agJson<{ pret: boolean }>('/agences/sms-pret')
 export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string
   /** SMS : après l'envoi, son sort ; à l'aperçu, son texte et l'état du numéro. */
   sms?: 'envoye' | 'echec' | 'fixe' | 'sans_numero' | null; smsNum?: string; smsTexte?: string; smsEtat?: 'pret' | 'fixe' | 'sans_numero' }
 export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false, sms = false) =>
   agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu, sms })
-export const urlBrochureAgences = (lang: 'fr' | 'nl', html = false) => `${BASE}/agences/brochure?lang=${lang}${html ? '&html=1' : ''}`
+export const urlBrochureAgences = (lang: 'fr' | 'nl', html = false, source?: 'fichier' | 'crm') => `${BASE}/agences/brochure?lang=${lang}${html ? '&html=1' : ''}${source ? `&source=${source}` : ''}`
+/** Le nom de la brochure jointe (celui que verra l'agence). */
+export const nomBrochureAgences = (lang: 'fr' | 'nl', source: 'fichier' | 'crm' = 'fichier') =>
+  source === 'fichier' ? (lang === 'nl' ? 'L’Atelier By - Locaties.pdf' : 'L’Atelier By - Emplacements.pdf') : (lang === 'nl' ? 'L’Atelier By - Gezochte handelspanden.pdf' : 'L’Atelier By - Locaux recherchés.pdf')
 
 /* ---- Développement → Étude de faisabilité (Scouting) : réglages ---- */
 export type ScoutingReglages = { google: { configure: boolean; langue: string; empreinte: string | null }; source: '' | 'crm' | 'bo' | 'env'; secteurs: number; zones: number }
