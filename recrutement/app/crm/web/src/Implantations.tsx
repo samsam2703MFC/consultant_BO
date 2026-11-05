@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste,
+  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste, saveImplPrixM2, saveImplFournisseur,
   saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
@@ -163,7 +163,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const fournisseursConnus = useMemo(() => {
     if (!d) return [] as string[]
     const set = new Set<string>()
-    d.reseau.fournisseurs.forEach((f) => { if (f.entreprise) set.add(f.entreprise.trim()) })
+    d.reseau.fournisseurs.forEach((f) => { if (f.entreprise) set.add(f.entreprise.trim()); (f.choix ?? []).forEach((n) => set.add(n.trim())) })
     d.fours.forEach((f) => { if (f.entreprise) set.add(f.entreprise.trim()) })
     Object.values(d.overrides ?? {}).forEach((o) => { if (o.fournisseur) set.add(o.fournisseur.trim()) })
     set.delete('')
@@ -840,26 +840,10 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
             {items.map(([k, lib, unit]) => numField(k, lib, unit))}
           </div>
         ))}
-        {partie === 'references' && <><div style={card}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>
-              {reseau.prixM2.map((p) => (
-                <tr key={p.ouvrage}><td style={{ ...td, fontSize: '12px' }}>{p.libelle}</td><td style={{ ...td, fontSize: '12px', textAlign: 'right', whiteSpace: 'nowrap' }}>{p.prixMin} – {p.prixNet} €/m²</td><td style={{ ...td, fontSize: '11px', color: '#86868B', textAlign: 'right' }}>{p.surface}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div style={card}>
-          <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>
-              {reseau.fournisseurs.map((f) => (
-                <tr key={f.corps}><td style={{ ...td, fontSize: '12px' }}>{f.libelle}</td><td style={{ ...td, fontSize: '12px', textAlign: 'right', color: f.entreprise ? '#1D1D1F' : '#AEAEB2' }}>{f.entreprise ?? 'à nommer au dossier'}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div></>}
+        {partie === 'references' && <>
+          <PrixM2Carte reseau={reseau} onSaved={onSaved} />
+          <FournisseursCarte reseau={reseau} onSaved={onSaved} />
+        </>}
       </div>}
       {partie === 'financement' && <>
       <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
@@ -868,6 +852,99 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
         {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
       </div>
       </>}
+    </div>
+  )
+}
+
+/* Prix de référence au m² (client, 5 nov. 2026 : « mettre un champ éditable min et max ») : chaque fourchette se
+ * corrige sur place et s'enregistre en quittant le champ (min ≤ max, vérifié par le serveur). */
+function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void }) {
+  const [ed, setEd] = useState<Record<string, { min: string; max: string }>>({})
+  const [etat, setEtat] = useState<Record<string, string>>({})
+  useEffect(() => { setEd(Object.fromEntries(reseau.prixM2.map((p) => [p.ouvrage, { min: String(p.prixMin), max: String(p.prixNet) }]))) }, [reseau])
+  const enregistrer = async (o: string) => {
+    const v = ed[o], p = reseau.prixM2.find((x) => x.ouvrage === o)
+    if (!v || !p) return
+    const min = Number(v.min.replace(',', '.')), max = Number(v.max.replace(',', '.'))
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < 0) { setEtat((e) => ({ ...e, [o]: '⚠ nombre' })); return }
+    if (min === p.prixMin && max === p.prixNet) return
+    if (min > max) { setEtat((e) => ({ ...e, [o]: '⚠ min > max' })); return }
+    setEtat((e) => ({ ...e, [o]: '…' }))
+    const r = await saveImplPrixM2(o, { prixMin: min, prixNet: max })
+    if (r && !('error' in r)) { onSaved(r); setEtat((e) => ({ ...e, [o]: '✓' })) } else setEtat((e) => ({ ...e, [o]: r && 'message' in r && r.message ? '⚠ ' + r.message : '⚠ échec' }))
+  }
+  const champ = (o: string, k: 'min' | 'max') => (
+    <input type="text" inputMode="decimal" value={ed[o]?.[k] ?? ''} aria-label={k === 'min' ? 'Minimum' : 'Maximum'}
+      onChange={(e) => { const x = e.target.value; setEd((m) => ({ ...m, [o]: { ...m[o], [k]: x } })); setEtat((s) => ({ ...s, [o]: '' })) }}
+      onBlur={() => void enregistrer(o)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+      style={{ width: 64, flex: '0 0 auto', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', fontWeight: 500, textAlign: 'right', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 7px' }} />
+  )
+  return (
+    <div style={card}>
+      <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '10.5px', color: '#86868B', padding: '0 0 4px', borderBottom: '1px solid #E5E5EA' }}>
+        <span style={{ flex: 1 }}>Ouvrage</span><span style={{ width: 64, flex: '0 0 auto', textAlign: 'right' }}>Min</span><span style={{ width: 10, flex: '0 0 auto' }} />
+        <span style={{ width: 64, flex: '0 0 auto', textAlign: 'right' }}>Max</span><span style={{ width: 34, flex: '0 0 auto' }} /><span style={{ width: 74, flex: '0 0 auto', textAlign: 'right' }}>Surface</span>
+      </div>
+      {reseau.prixM2.map((p) => (
+        <div key={p.ouvrage} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{p.libelle}</span>
+          {champ(p.ouvrage, 'min')}<span style={{ width: 10, flex: '0 0 auto', textAlign: 'center', color: '#86868B' }}>–</span>{champ(p.ouvrage, 'max')}
+          <span style={{ width: 34, flex: '0 0 auto', fontSize: '11px', color: '#86868B' }}>€/m²</span>
+          <span title={etat[p.ouvrage]?.startsWith('⚠') ? etat[p.ouvrage] : p.surface} style={{ width: 74, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: etat[p.ouvrage]?.startsWith('⚠') ? '#9B2C2C' : etat[p.ouvrage] === '✓' ? '#1A6629' : '#86868B' }}>{etat[p.ouvrage] || p.surface}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* Fournisseurs réseau (client, 5 nov. 2026 : « une drop list avec la possibilité de rajouter des entrées ») : par corps
+ * de métier, une liste des entreprises déjà proposées (crm_loc_ref_four_choix) ; « ＋ Ajouter… » en tape une nouvelle,
+ * qui reste dans la liste ; ✕ la retire de la liste. Le choix s'enregistre aussitôt. */
+const AJOUTER = '__ajouter__'
+function FournisseursCarte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void }) {
+  const [saisie, setSaisie] = useState<Record<string, string | null>>({})
+  const [etat, setEtat] = useState<Record<string, string>>({})
+  const run = async (corps: string, body: { entreprise?: string; retirer?: string }) => {
+    setEtat((e) => ({ ...e, [corps]: '…' }))
+    const r = await saveImplFournisseur(corps, body)
+    if (r) { onSaved(r); setEtat((e) => ({ ...e, [corps]: '✓' })) } else setEtat((e) => ({ ...e, [corps]: '⚠' }))
+  }
+  const valider = (corps: string) => {
+    const n = (saisie[corps] ?? '').trim()
+    setSaisie((s) => ({ ...s, [corps]: null }))
+    if (n) void run(corps, { entreprise: n })
+  }
+  const ctl: React.CSSProperties = { width: 200, flex: '0 0 auto', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 6px', height: 28 }
+  const petit: React.CSSProperties = { width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#F2F2F7', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5A5A5F', padding: 0 }
+  return (
+    <div style={card}>
+      <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
+      {reseau.fournisseurs.map((f) => {
+        const choix = f.choix ?? (f.entreprise ? [f.entreprise] : [])
+        const enSaisie = saisie[f.corps] != null
+        return (
+          <div key={f.corps} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
+            <span style={{ flex: 1, minWidth: 0 }}>{f.libelle}</span>
+            {enSaisie
+              ? <input autoFocus value={saisie[f.corps] ?? ''} placeholder="Nom de l’entreprise" maxLength={160}
+                  onChange={(e) => { const x = e.target.value; setSaisie((s) => ({ ...s, [f.corps]: x })) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') valider(f.corps); if (e.key === 'Escape') { e.stopPropagation(); setSaisie((s) => ({ ...s, [f.corps]: null })) } }}
+                  onBlur={() => valider(f.corps)} style={ctl} />
+              : <select value={f.entreprise ?? ''} style={{ ...ctl, color: f.entreprise ? '#1D1D1F' : '#86868B' }}
+                  onChange={(e) => { const v = e.target.value; if (v === AJOUTER) setSaisie((s) => ({ ...s, [f.corps]: '' })); else void run(f.corps, { entreprise: v }) }}>
+                  <option value="">à nommer au dossier</option>
+                  {choix.map((n) => <option key={n} value={n}>{n}</option>)}
+                  <option value={AJOUTER}>＋ Ajouter…</option>
+                </select>}
+            {!enSaisie && f.entreprise
+              ? <button type="button" title={`Retirer « ${f.entreprise} » de la liste`} style={petit}
+                  onClick={() => { if (confirm(`Retirer « ${f.entreprise} » de la liste des ${f.libelle.toLowerCase()} ?`)) void run(f.corps, { retirer: f.entreprise! }) }}>✕</button>
+              : <span style={{ width: 24, flex: '0 0 auto' }} />}
+            <span style={{ width: 14, flex: '0 0 auto', fontSize: '11px', color: etat[f.corps] === '⚠' ? '#9B2C2C' : '#1A6629' }} title={etat[f.corps] === '⚠' ? 'Non enregistré — réessayez' : ''}>{etat[f.corps] === '…' ? '' : etat[f.corps] ?? ''}</span>
+          </div>
+        )
+      })}
     </div>
   )
 }

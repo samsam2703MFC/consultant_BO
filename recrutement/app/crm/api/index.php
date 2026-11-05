@@ -6775,6 +6775,12 @@ function ensure_crm_loc_schema(): void
         crm_loc_reff_corps VARCHAR(60) PRIMARY KEY, crm_loc_reff_libelle VARCHAR(160) NOT NULL,
         crm_loc_reff_entreprise VARCHAR(160) NULL, crm_loc_reff_reference VARCHAR(190) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    /* Liste des entreprises proposées pour chaque corps de métier (client, 5 nov. 2026 : « une drop list avec la
+     * possibilité de rajouter des entrées ») : chaque nom ajouté reste proposé ensuite. */
+    db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref_four_choix (
+        crm_loc_refc_corps VARCHAR(60) NOT NULL, crm_loc_refc_nom VARCHAR(160) NOT NULL,
+        PRIMARY KEY (crm_loc_refc_corps, crm_loc_refc_nom)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     /* Surcharges PAR PROJET (décision client, sept. 2026) : le référentiel
      * reste la base, mais un devis ou une facture peut le remplacer poste par
      * poste, et une ligne d'exploitation peut être fixée en € ou en %. Le
@@ -7290,10 +7296,19 @@ function crm_loc_ref_out(): array
         'prixMin' => (float) $p['crm_loc_refm_prix_min'], 'prixNet' => (float) $p['crm_loc_refm_prix_net'],
         'surface' => $p['crm_loc_refm_surface'],
     ], db()->query('SELECT * FROM crm_loc_ref_prix_m2 ORDER BY crm_loc_refm_ouvrage')->fetchAll());
-    $fours = array_map(fn ($f) => [
-        'corps' => $f['crm_loc_reff_corps'], 'libelle' => $f['crm_loc_reff_libelle'],
-        'entreprise' => $f['crm_loc_reff_entreprise'], 'reference' => $f['crm_loc_reff_reference'],
-    ], db()->query('SELECT * FROM crm_loc_ref_fournisseurs ORDER BY crm_loc_reff_libelle')->fetchAll());
+    $choix = [];
+    try {
+        foreach (db()->query('SELECT crm_loc_refc_corps c, crm_loc_refc_nom n FROM crm_loc_ref_four_choix ORDER BY crm_loc_refc_nom')->fetchAll() as $c) $choix[$c['c']][] = $c['n'];
+    } catch (Throwable $e) { /* table créée par ensure_crm_loc_schema */ }
+    $fours = array_map(function ($f) use ($choix) {
+        $l = $choix[$f['crm_loc_reff_corps']] ?? [];
+        if ($f['crm_loc_reff_entreprise'] && !in_array($f['crm_loc_reff_entreprise'], $l, true)) $l[] = $f['crm_loc_reff_entreprise'];
+        sort($l, SORT_NATURAL | SORT_FLAG_CASE);
+        return [
+            'corps' => $f['crm_loc_reff_corps'], 'libelle' => $f['crm_loc_reff_libelle'],
+            'entreprise' => $f['crm_loc_reff_entreprise'], 'reference' => $f['crm_loc_reff_reference'], 'choix' => $l,
+        ];
+    }, db()->query('SELECT * FROM crm_loc_ref_fournisseurs ORDER BY crm_loc_reff_libelle')->fetchAll());
     return ['ref' => $out, 'postes' => $postes, 'prixM2' => $prix, 'fournisseurs' => $fours, 'pnl' => crm_loc_pnl()];
 }
 
@@ -13775,6 +13790,48 @@ try {
             db()->prepare('UPDATE crm_loc_ref_postes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refp_code = ?')->execute($vals);
             audit_log('implantation_poste_saved', 'implantation', $m[1], array_keys($b));
         }
+        out(crm_loc_ref_out());
+    }
+    /* Prix de référence au m² (client, 5 nov. 2026 : « mettre un champ éditable min et max »). */
+    if ($method === 'PUT' && preg_match('#^/implantations-prix-m2/([a-z0-9_]{2,60})$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $st = db()->prepare('SELECT crm_loc_refm_prix_min mi, crm_loc_refm_prix_net ma FROM crm_loc_ref_prix_m2 WHERE crm_loc_refm_ouvrage = ?');
+        $st->execute([$m[1]]);
+        $cur = $st->fetch();
+        if (!$cur) out(['error' => 'introuvable'], 404);
+        $min = array_key_exists('prixMin', $b) ? max(0, round((float) $b['prixMin'], 2)) : (float) $cur['mi'];
+        $max = array_key_exists('prixNet', $b) ? max(0, round((float) $b['prixNet'], 2)) : (float) $cur['ma'];
+        if ($min > $max) out(['error' => 'min_max', 'message' => 'Le minimum dépasse le maximum.'], 422);
+        db()->prepare('UPDATE crm_loc_ref_prix_m2 SET crm_loc_refm_prix_min = ?, crm_loc_refm_prix_net = ? WHERE crm_loc_refm_ouvrage = ?')->execute([$min, $max, $m[1]]);
+        audit_log('implantation_prix_m2_saved', 'implantation', $m[1], ['min' => $min, 'max' => $max]);
+        out(crm_loc_ref_out());
+    }
+    /* Fournisseur réseau d'un corps de métier : le choisir dans sa liste, en ajouter un (il reste proposé), en retirer
+     * un de la liste. {entreprise} ('' = « à nommer au dossier »), {ajouter}, {retirer}. */
+    if ($method === 'PUT' && preg_match('#^/implantations-fournisseurs/([a-z0-9_]{2,60})$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        if (!is_array($b)) out(['error' => 'bad_body'], 422);
+        $st = db()->prepare('SELECT crm_loc_reff_entreprise FROM crm_loc_ref_fournisseurs WHERE crm_loc_reff_corps = ?');
+        $st->execute([$m[1]]);
+        $cur = $st->fetch();
+        if (!$cur) out(['error' => 'introuvable'], 404);
+        $nom = fn ($x) => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $x)), 0, 160);
+        if (isset($b['ajouter']) && ($n = $nom($b['ajouter'])) !== '') {
+            db()->prepare('INSERT IGNORE INTO crm_loc_ref_four_choix (crm_loc_refc_corps, crm_loc_refc_nom) VALUES (?, ?)')->execute([$m[1], $n]);
+        }
+        if (isset($b['retirer']) && ($n = $nom($b['retirer'])) !== '') {
+            db()->prepare('DELETE FROM crm_loc_ref_four_choix WHERE crm_loc_refc_corps = ? AND crm_loc_refc_nom = ?')->execute([$m[1], $n]);
+            if ((string) $cur['crm_loc_reff_entreprise'] === $n) db()->prepare('UPDATE crm_loc_ref_fournisseurs SET crm_loc_reff_entreprise = NULL WHERE crm_loc_reff_corps = ?')->execute([$m[1]]);
+        }
+        if (array_key_exists('entreprise', $b)) {
+            $n = $nom($b['entreprise']);
+            if ($n !== '') db()->prepare('INSERT IGNORE INTO crm_loc_ref_four_choix (crm_loc_refc_corps, crm_loc_refc_nom) VALUES (?, ?)')->execute([$m[1], $n]);
+            db()->prepare('UPDATE crm_loc_ref_fournisseurs SET crm_loc_reff_entreprise = ? WHERE crm_loc_reff_corps = ?')->execute([$n !== '' ? $n : null, $m[1]]);
+        }
+        audit_log('implantation_fournisseur_saved', 'implantation', $m[1], array_keys($b));
         out(crm_loc_ref_out());
     }
     if ($method === 'POST' && $path === '/implantations-lignes') {
