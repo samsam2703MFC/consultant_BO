@@ -85,6 +85,7 @@ import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
 import { BlocPersonne2, ChampEtatCivil } from './etatCivil'
 import DonneesDossier from './DonneesDossier'
+import FrDateInput from './FrDateInput'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
 
@@ -3225,8 +3226,8 @@ export default function App() {
                             </div>
                             <div>
                               <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Date de naissance</label>
-                              <input type="date" className="crm-in" style={coordIn} value={w.naissanceDate ?? ''} max={new Date().toISOString().slice(0, 10)}
-                                onChange={(e) => patchCand((c) => { c.naissanceDate = e.target.value })} />
+                              <FrDateInput className="crm-in" style={coordIn} value={w.naissanceDate ?? ''} max={new Date().toISOString().slice(0, 10)}
+                                ariaLabel="Date de naissance" onChange={(iso) => patchCand((c) => { c.naissanceDate = iso })} />
                             </div>
                             <div>
                               <label style={coordLbl} title="Repris dans le DIP et le contrat de franchise">Lieu de naissance</label>

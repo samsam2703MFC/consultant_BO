@@ -10,6 +10,7 @@
  * {{ nationalite }} nationaliteit » : d'où la forme féminine en français, l'adjectif en néerlandais.
  */
 import type React from 'react'
+import FrDateInput from './FrDateInput'
 
 type Genre = { gender?: string | null }
 type Lang = 'fr' | 'nl'
@@ -207,7 +208,11 @@ export function BlocPersonne2({ valeur, onChange, styleLbl, styleIn, accent }: {
             </select>
           </div>
           {champ('nom', 'Prénom et nom', { maxLength: 160, placeholder: 'Marie Dupont' })}
-          {champ('naissanceDate', 'Date de naissance', { type: 'date', max: new Date().toISOString().slice(0, 10) })}
+          <div key="naissanceDate">
+            <label style={styleLbl}>Date de naissance</label>
+            <FrDateInput className="crm-in" style={styleIn} value={p.naissanceDate ?? ''} max={new Date().toISOString().slice(0, 10)}
+              ariaLabel="Date de naissance de la deuxième personne" onChange={(iso) => maj({ naissanceDate: iso })} />
+          </div>
           {champ('naissanceLieu', 'Lieu de naissance', { maxLength: 120, placeholder: 'Namur' })}
           {champ('adresse', 'Adresse du domicile', { maxLength: 255 })}
           {champ('email', 'E-mail', { type: 'email', maxLength: 190 })}

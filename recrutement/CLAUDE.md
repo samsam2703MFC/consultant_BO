@@ -3343,7 +3343,7 @@
   retenue (un autre associé saisi dans l'assistant reste le sien) ; l'assistant le montre en exemple.
   **Naissance et domicile sur la fiche** (client, 1er nov.
   2026 : « ces données doivent être reprises dans la fiche candidat ») : onglet Profil →
-  « Adresse du domicile », « Date de naissance » (champ date), « Lieu de naissance » —
+  « Adresse du domicile », « Date de naissance » (champ `FrDateInput` : « jj/mm/aaaa » quelle que soit la langue du navigateur, « / » posés à la frappe, 📅 = calendrier natif ; client, 5 nov. 2026 — aussi pour la deuxième personne), « Lieu de naissance » —
   `crm_candidates.naissance_date` (DATE), `naissance_lieu`, `adresse` (auto-migration ;
   `naissanceDate` / `naissanceLieu` / `adresse` dans `read_state`/`write_state`, **clé absente
   = conservés**). Générer en compose `naissance` (`naissanceDe` : « né / née / né(e) le 1er mars
