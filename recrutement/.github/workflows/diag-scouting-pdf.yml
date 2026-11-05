@@ -1,0 +1,37 @@
+name: Diagnostic du PDF du Scouting (lecture seule)
+
+# Pourquoi le PDF de l'étude de potentiel / du dossier d'implantation ne sort pas : les appels à
+# /scouting/dossier.pdf du journal d'accès (code, taille, sans adresse IP), les erreurs PHP liées, puis
+# un dossier d'exemple (données fictives) rendu par chaque moteur du serveur (tools/diag-scouting-pdf.php,
+# par stdin). Rien n'est écrit.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Diagnostic
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+          echo "— Appels /scouting/dossier.pdf et market-file (journal d'accès) —"
+          $SSH 'grep -h "scouting/dossier.pdf\|market-file" /var/log/apache2/*access*.log 2>/dev/null | awk "{split(\$7, a, \"?\"); print \$4, \$6, a[1], \$9, \$10}" | tail -25' || true
+          echo "— Erreurs PHP (scouting, rap, POST Content-Length) —"
+          $SSH 'grep -h "scouting\|rapPdf\|Content-Length\|dossier.php\|pdf.php" /var/log/apache2/*error*.log 2>/dev/null | sed -E "s/\[client [^]]*\]//" | tail -25' || true
+          echo "— Rendu d'un dossier d'exemple —"
+          $SSH 'if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php -f /dev/stdin' < tools/diag-scouting-pdf.php || echo "  (rendu impossible)"
