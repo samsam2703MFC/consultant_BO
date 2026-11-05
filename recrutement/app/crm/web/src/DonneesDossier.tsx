@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { lireDocValeurs, retenirDocValeurs } from './api'
+import { choixDocValeur, lireDocValeurs, retenirDocValeurs } from './api'
 import { dateFr, effetDuDip } from './GenererDossier'
 import FrDateInput from './FrDateInput'
 import { associeDe } from './etatCivil'
@@ -51,7 +51,7 @@ export const GROUPES_DOSSIER: Groupe[] = [
   { titre: 'Remise du DIP', champs: [
     { k: 'dip_numero', l: 'N° du DIP', ph: 'DIP-2026-1105-JD' },
     { k: 'date_signature_dip', l: 'Date de remise / signature', date: true },
-    { k: 'lieu_remise', l: 'Lieu de la remise', ph: 'Tubize' },
+    { k: 'lieu_remise', l: 'Lieu de la remise', ph: 'Corbais - Belgique' },
     { k: 'mode_remise', l: 'Mode de remise', ph: 'en main propre' },
   ] },
   { titre: 'Contrat de franchise', champs: [
@@ -96,6 +96,9 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
   const [lu, setLu] = useState(false)
   const [etat, setEtat] = useState<'' | 'ok' | 'err'>('')
   const [ouvert, setOuvert] = useState(false)
+  // Les lieux de remise déjà utilisés (tous candidats) : la liste du champ « Lieu de la remise ».
+  const [lieuxRemise, setLieuxRemise] = useState<string[]>([])
+  useEffect(() => { void choixDocValeur('lieu_remise').then(setLieuxRemise) }, [])
   const courant = useRef(nom)
   // Ce qui est en base (pour n'écrire qu'une valeur qui a changé en quittant le champ).
   const enBase = useRef<Record<string, string>>({})
@@ -165,8 +168,14 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
       <div key={c.k} style={c.long ? { gridColumn: '1 / -1' } : undefined}>
         <label style={styleLbl} title={c.titre}>{c.l}</label>
         <input className="crm-in" style={styleIn} value={vide(v) ? '' : v} placeholder={placeholder} maxLength={c.long ? 400 : 160}
+          list={c.k === 'lieu_remise' ? 'fiche-lieux-remise' : undefined}
           onChange={(e) => poser(c.k, e.target.value)}
           onBlur={(e) => { const t = e.target.value.trim(); if (t !== (enBase.current[c.k] ?? '').trim()) void ecrire({ [c.k]: t }) }} />
+        {c.k === 'lieu_remise' && (
+          <datalist id="fiche-lieux-remise">
+            {['Corbais - Belgique', ...lieuxRemise].filter((x, i, l) => l.indexOf(x) === i).map((x) => <option key={x} value={x} />)}
+          </datalist>
+        )}
       </div>
     )
   }

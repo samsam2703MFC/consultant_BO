@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import FrDateInput from './FrDateInput'
+import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
@@ -97,6 +98,16 @@ export function dateFr(s?: string): Date | null {
 /** Délai entre la remise du DIP et la signature du contrat : 31 jours (client, oct. 2026 :
  *  « on a la période de 31 jours de blocage ») — jamais moins qu'un mois de calendrier
  *  (art. X.27 CDE). Partagé par l'assistant DIP → contrat et Légal → Contrats. */
+/** Lieu de la remise du DIP par défaut (client, 5 nov. 2026 : « par défaut Corbais - Belgique »). */
+export const LIEU_REMISE_DEFAUT = { fr: 'Corbais - Belgique', nl: 'Corbais - België' }
+/** Les variables de date saisies à la main (« [-] », « ____ » tant qu'elles sont vides) : un calendrier dans Générer. */
+export const estVarDate = (k: string) => /^date_|_date$/.test(k)
+/** Une date écrite en toutes lettres dans la langue du document (« 5 novembre 2026 », « 5 november 2026 »). */
+export const dateLongue = (iso: string, lang: 'fr' | 'nl' = 'fr'): string => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+}
+const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const DELAI_DIP_JOURS = 31
 /**
  * Le DIP remis ne se régénère plus (client, 31 oct. 2026 : « une fois que Remise du DIP et
@@ -450,6 +461,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
   // Dernière date d'effet proposée (remise du DIP + 31 jours) : une saisie à la main n'est pas écrasée.
   const effetAuto = useRef('')
+  // Les lieux de remise déjà utilisés (tous candidats) : la liste du champ « Lieu de la remise ».
+  const [lieuxRemise, setLieuxRemise] = useState<string[]>([])
+  useEffect(() => { void choixDocValeur('lieu_remise').then(setLieuxRemise) }, [])
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
     const a = auto(v.source)
@@ -506,6 +520,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     if (duReseau[k]) return { val: duReseau[k], src: 'réseau' }
     if (prev) return { val: prev, src: '' }
     if (k === 'dip_numero') return { val: numeroDip, src: '' }
+    // le lieu de la remise : Corbais par défaut (le défaut du modèle était « …………… »)
+    if (k === 'lieu_remise') { const d = defautDe(v, langDoc); return { val: d && /[A-Za-zÀ-ÿ]/.test(d) && !(langDoc === 'nl' && d === LIEU_REMISE_DEFAUT.fr) ? d : LIEU_REMISE_DEFAUT[langDoc === 'nl' ? 'nl' : 'fr'], src: '' } }
     return { val: defautDe(v, langDoc), src: '' }
   }
   const source = (k: string): string => { const v = vars.find((x) => x.key === k); return v ? propose(v).src : '' }
@@ -912,8 +928,20 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                             : k.endsWith('_texte') || k === 'territoire'
                               ? <textarea rows={k === 'territoire' ? 3 : 8} style={{ ...input, resize: 'vertical', lineHeight: 1.45, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
                                   value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} />
-                              : <input style={{ ...input, background: a !== null && a !== '' ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
-                                  value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} />}
+                              : estVarDate(k) && (a === null || a === '')
+                                ? <FrDateInput style={{ ...input, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} ariaLabel={v.label}
+                                    value={(() => { const d = dateFr(val); return d && !isNaN(d.getTime()) ? isoDe(d) : '' })()}
+                                    onChange={(iso) => setValues((x) => ({ ...x, [k]: iso ? dateLongue(iso, langDoc === 'nl' ? 'nl' : 'fr') : defautDe(v, langDoc) }))} />
+                                : k === 'lieu_remise'
+                                  ? <>
+                                      <input list="gen-lieux-remise" style={{ ...input, borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }} placeholder={LIEU_REMISE_DEFAUT[langDoc === 'nl' ? 'nl' : 'fr']}
+                                        value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} title="Les lieux déjà utilisés pour une remise ; un nouveau lieu tapé ici s'y ajoute à la génération" />
+                                      <datalist id="gen-lieux-remise">
+                                        {[LIEU_REMISE_DEFAUT[langDoc === 'nl' ? 'nl' : 'fr'], ...lieuxRemise].filter((x, i, l) => l.indexOf(x) === i).map((x) => <option key={x} value={x} />)}
+                                      </datalist>
+                                    </>
+                                  : <input style={{ ...input, background: a !== null && a !== '' ? '#F2F2F7' : '#fff', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(60,60,67,.14)' }}
+                                      value={val} onChange={(e) => setValues((x) => ({ ...x, [k]: e.target.value }))} />}
                     {cockpitKo && <div style={{ fontSize: '11.5px', color: AMBRE, marginTop: 4 }}>⚠ {boutiques?.ok ? 'Le Cockpit ne dit pas quelles boutiques sont franchisées' : 'Cockpit injoignable'} : valeur des Conditions du contrat.</div>}
                     {k === 'territoire' && (
                       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 6, flexWrap: 'wrap' }}>

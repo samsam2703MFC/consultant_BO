@@ -2037,6 +2037,15 @@ export async function retirerAnnexeEtape(id: number): Promise<{ ok: boolean; err
 
 /** Valeurs des variables de documents retenues pour un candidat (DIP, contrat) :
  *  ce qui a été saisi pour son DIP revient à la génération de son contrat. */
+/** Les valeurs déjà retenues d'une variable pour tous les candidats (la plus utilisée d'abord) : la liste qui « retient ». */
+export async function choixDocValeur(cle: string): Promise<string[]> {
+  try {
+    const r = await apiFetch(`/doc-valeurs/choix?cle=${encodeURIComponent(cle)}`)
+    if (!r.ok) return []
+    const d = await r.json().catch(() => null)
+    return Array.isArray(d?.choix) ? d.choix.filter((x: unknown): x is string => typeof x === 'string') : []
+  } catch { return [] }
+}
 export async function lireDocValeurs(prospect: string): Promise<Record<string, string>> {
   try {
     const r = await apiFetch(`/doc-valeurs?prospect=${encodeURIComponent(prospect)}`)

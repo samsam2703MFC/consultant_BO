@@ -3334,6 +3334,15 @@
   evolution">` (FR + NL) remplacées par `appliquerReseauDip` (`reseauDip.ts`, phrases et en-têtes FR / NL écrits) à la
   génération et dans l'aperçu du Registre légal ; rien d'enregistré = le texte du modèle. Un DIP déjà généré garde ses
   chiffres.
+- **Dates au calendrier, lieu de la remise qui retient** (client, 5 nov. 2026 : « Date de la remise [-] : un date picker
+  à la génération du DIP ; Lieu de la remise …… : une drop list intelligente qui retient ce qu'on rajoute, par défaut
+  Corbais - Belgique ») : dans Générer, toute variable manuelle `date_…` / `…_date` (`estVarDate`) se saisit au calendrier
+  (`FrDateInput`, jj/mm/aaaa) et s'écrit en toutes lettres dans la langue du document (`dateLongue`) ; vidée = son défaut
+  (« [-] »). `lieu_remise` : champ + liste (`<datalist>`) des lieux déjà retenus pour un candidat — `GET
+  /doc-valeurs/choix?cle=` (`crm_doc_valeurs`, le plus utilisé d'abord, placeholders écartés) — un nouveau lieu tapé
+  rejoint la liste dès qu'il est retenu (génération, fiche) ; défaut `LIEU_REMISE_DEFAUT` « Corbais - Belgique » / NL
+  « Corbais - België » (l'ancien défaut « …… » de la lib dans `DIP_ANCIENS_DEFAUTS`). Même liste sur la fiche (Dossier DIP
+  et contrat).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (44) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le

@@ -3064,7 +3064,7 @@ const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 �
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 /** Défaut du territoire d'avant le 5 nov. 2026 (« L'emplacement exacte… » : faute d'accord). */
 const DIP_TERRITOIRE_DEFAUT_AVANT = 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat';
-const DIP_ANCIENS_DEFAUTS = ['garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
+const DIP_ANCIENS_DEFAUTS = ['lieu_remise' => ['……………………'], 'garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
@@ -15590,6 +15590,18 @@ try {
      * droit d'entrée saisi pour son DIP est celui de son contrat, généré
      * des semaines plus tard (client : « les 3 documents doivent être
      * cohérents »). --- */
+    /* Les valeurs déjà retenues d'une variable, pour tous les candidats (client, 5 nov. 2026 : « lieu de la remise :
+     * une drop list intelligente qui retient ce qu'on rajoute ») : la plus utilisée d'abord. */
+    if ($method === 'GET' && $path === '/doc-valeurs/choix') {
+        $cle = (string) ($_GET['cle'] ?? '');
+        if (!preg_match('/^[\w.-]{1,60}$/', $cle)) out(['choix' => []]);
+        doc_valeurs_schema();
+        try {
+            $st = db()->prepare("SELECT valeur, COUNT(*) AS n FROM crm_doc_valeurs WHERE var_key = ? AND TRIM(valeur) <> '' GROUP BY valeur ORDER BY n DESC, MAX(maj_le) DESC LIMIT 40");
+            $st->execute([$cle]);
+            out(['choix' => array_values(array_filter(array_map(fn ($r) => (string) $r['valeur'], $st->fetchAll()), fn ($v) => !preg_match('/^[\s.…\-\[\]_]*$/u', $v)))]);
+        } catch (Throwable $e) { out(['choix' => []]); }
+    }
     if ($method === 'GET' && $path === '/doc-valeurs') {
         out(['valeurs' => doc_valeurs_lire((string) ($_GET['prospect'] ?? ''))]);
     }
