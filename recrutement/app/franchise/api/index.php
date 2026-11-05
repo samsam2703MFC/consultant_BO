@@ -2598,6 +2598,78 @@ out([
  *
  * @return array{zone: string, mails: array, status: string, crmExisting: bool}|null  null = échec base
  */
+/**
+ * Zone de la province (client, 5 nov. 2026 : « si le formulaire ne désigne pas d'emplacement ciblé, on prend la zone
+ * de la province ») : la localisation « Province de … » / « Région de Bruxelles-Capitale » (posées par le CRM,
+ * crm_opp_provinces_2026_11) de la province du code postal ; sans code postal, un code postal écrit dans la réponse,
+ * puis le nom d'une province (« Oost-Vlaanderen », « Hainaut »). Null : rien de sûr.
+ */
+const FL_PROVINCES = [
+    'anvers' => ['anvers', 'antwerpen', 'province d anvers', 'provincie antwerpen'],
+    'limbourg' => ['limbourg', 'limburg'],
+    'flandre-orientale' => ['flandre orientale', 'oost vlaanderen', 'oostvlaanderen'],
+    'flandre-occidentale' => ['flandre occidentale', 'west vlaanderen', 'westvlaanderen'],
+    'brabant-flamand' => ['brabant flamand', 'vlaams brabant'],
+    'brabant-wallon' => ['brabant wallon', 'waals brabant'],
+    'hainaut' => ['hainaut', 'henegouwen'],
+    'liege' => ['liege', 'luik'],
+    'luxembourg' => ['luxembourg', 'luxemburg'],
+    'namur' => ['namur', 'namen'],
+    'bruxelles' => ['bruxelles capitale', 'region de bruxelles capitale', 'brussels hoofdstedelijk gewest', 'brussel hoofdstad', 'bruxelles', 'brussel', 'brussels'],
+];
+function fl_province_du_cp(int $n): ?string
+{
+    if ($n === 2070) return 'flandre-orientale';
+    return match (true) {
+        $n >= 1000 && $n <= 1299 => 'bruxelles',
+        $n >= 1300 && $n <= 1499 => 'brabant-wallon',
+        ($n >= 1500 && $n <= 1999) || ($n >= 3000 && $n <= 3499) => 'brabant-flamand',
+        $n >= 2000 && $n <= 2999 => 'anvers',
+        $n >= 3500 && $n <= 3999 => 'limbourg',
+        $n >= 4000 && $n <= 4999 => 'liege',
+        $n >= 5000 && $n <= 5999 => 'namur',
+        ($n >= 6000 && $n <= 6599) || ($n >= 7000 && $n <= 7999) => 'hainaut',
+        $n >= 6600 && $n <= 6999 => 'luxembourg',
+        $n >= 8000 && $n <= 8999 => 'flandre-occidentale',
+        $n >= 9000 && $n <= 9999 => 'flandre-orientale',
+        default => null,
+    };
+}
+function fl_norm_lieu(string $s): string
+{
+    $s = mb_strtolower(trim($s), 'UTF-8');
+    $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']);
+    return trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^a-z]+/', ' ', $s)));
+}
+function fl_zone_province(PDO $pdo, string $cp, string $texte): ?array
+{
+    $cle = null; $via = '';
+    $n = (int) preg_replace('/\D/', '', $cp);
+    if ($n >= 1000 && $n <= 9999 && ($cle = fl_province_du_cp($n))) $via = 'code postal ' . $n;
+    if (!$cle && preg_match('/\b([1-9]\d{3})\b/', $texte, $m) && ($cle = fl_province_du_cp((int) $m[1]))) $via = 'code postal ' . $m[1];
+    if (!$cle) {
+        $t = ' ' . fl_norm_lieu($texte) . ' ';
+        foreach (FL_PROVINCES as $k => $vs) {
+            foreach ($vs as $v) if (str_contains($t, ' ' . $v . ' ')) { $cle = $k; $via = 'réponse « ' . mb_substr(trim($texte), 0, 60) . ' »'; break 2; }
+        }
+    }
+    if (!$cle) return null;
+    try {
+        $villes = ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg', 'bruxelles', 'brussel', 'brussels'];
+        foreach ($pdo->query('SELECT id, city, spot FROM crm_cd_opportunities WHERE archived = 0 ORDER BY id')->fetchAll() as $o) {
+            $c = trim((string) $o['city']);
+            $estRegion = (bool) preg_match('/^\s*(province|provincie|r[ée]gion|gewest)\b/iu', $c);
+            $nom = trim((string) preg_replace('/^(province|provincie|prov|region|gewest)\s+(de la|du|de|d|van)?\s*/', '', fl_norm_lieu($c)));
+            if ($nom === '' || (!$estRegion && in_array($nom, $villes, true))) continue;
+            if (in_array($nom, FL_PROVINCES[$cle], true)) {
+                $lib = fl_opp_nom($o) ?: $c;
+                return ['name' => $lib, 'oppId' => (int) $o['id'], 'via' => $via];
+            }
+        }
+    } catch (Throwable $e) { error_log('zone province: ' . $e->getMessage()); }
+    return null;
+}
+
 function fl_enregistrer_lead(PDO $pdo, array $l): ?array
 {
     $first = (string) $l['first'];
@@ -2645,6 +2717,16 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     }
     if ($zone !== PENDING_ZONE) $zoneWish = '';
     $colonnes = !empty($l['crm']) && is_array($l['crm']) ? $l['crm'] : [];
+    // Aucun emplacement désigné : la zone de sa province (code postal, sinon ce qu'il a écrit). La demande reste
+    // notée (« Emplacement souhaité ») : la province n'est qu'un premier rangement.
+    $noteProvince = '';
+    if ($zone === PENDING_ZONE && !$impose) {
+        $pz = fl_zone_province($pdo, (string) ($colonnes['postal_code'] ?? ''), trim($zoneWish . ' ' . (string) ($colonnes['localite'] ?? '')));
+        if ($pz) {
+            $zone = $pz['name']; $oppZone = $pz['oppId'];
+            $noteProvince = 'Aucun emplacement ciblé : rattaché à la zone « ' . $pz['name'] . ' » (' . $pz['via'] . ').';
+        }
+    }
     // Le téléphone de la demande (page franchise) : sans lui, la fiche nouvelle
     // n'avait pas de numéro — ni « 📞 Appeler », ni SMS du premier e-mail.
     if (trim((string) ($colonnes['phone'] ?? '')) === '' && trim((string) ($l['phone'] ?? '')) !== '') $colonnes['phone'] = mb_substr(trim((string) $l['phone']), 0, 40);
@@ -2672,6 +2754,10 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
             )->execute([$pos, trim($first . ' ' . $last), $email, $zone, "aujourd'hui"]);
             $cid = (int) $pdo->lastInsertId();
 
+            if ($noteProvince !== '') {
+                $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,0,?,0,?,?)')
+                    ->execute([$cid, $noteProvince, $auteur, "aujourd'hui"]);
+            }
             // la commune souhaitée est reprise en annotation pour l'équipe
             if ($zoneWish !== '') {
                 $pdo->prepare('INSERT INTO crm_notes (candidate_id,position,body,is_private,author,date_label) VALUES (?,0,?,0,?,?)')

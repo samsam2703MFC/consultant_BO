@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Campaign } from './api'
 import type { Candidate, Stage } from './data'
 import { HomeTileGrid, TileDetail, useTileRoute, useHomeStats } from './HomeTiles'
+import { LeadsParJour } from './LeadsParJour'
 
 /*
  * L'ancien Accueil (salutation, quatre compteurs, « Actions requises »,
@@ -64,6 +65,7 @@ export function Indicateurs({ candidates, stages, campaigns = [], ready = true, 
         </div>
         <HomeTileGrid stats={stats} ready={ready} periodDays={pDays} onOpen={(k) => navTile(k)} />
       </section>
+      <LeadsParJour jours={Math.min(pDays ?? 90, 365)} candidates={candidates.filter((c) => (loc === 'all' || c.zone === loc) && (camp === 'all' || String(c.campaignId ?? '') === camp))} />
 
       {children}
     </>

@@ -9979,16 +9979,36 @@ function candidates_link_opps(bool $apply): array
     $idx = opp_index();
     $libelle = $idx['libelle'];
 
-    $rows = db()->query('SELECT id, name, zone, opp_id FROM crm_candidates ORDER BY id')->fetchAll();
+    $aCp = (bool) db()->query("SHOW COLUMNS FROM crm_candidates LIKE 'postal_code'")->fetch();
+    $rows = db()->query('SELECT id, name, zone, opp_id' . ($aCp ? ', postal_code' : ", '' AS postal_code") . ' FROM crm_candidates ORDER BY id')->fetchAll();
     $lies = $ambigus = $orphelins = [];
     $deja = 0;
     $maj = db()->prepare('UPDATE crm_candidates SET opp_id = ? WHERE id = ?');
+    $majZone = db()->prepare("UPDATE crm_candidates SET opp_id = ?, zone = ? WHERE id = ? AND (zone = '' OR zone IS NULL OR zone = 'En attente')");
+    $provinces = opp_zones_province();
 
     foreach ($rows as $r) {
         if ($r['opp_id'] !== null) { $deja++; continue; }
         $zone = trim((string) $r['zone']);
         $fiche = ['id' => (int) $r['id'], 'nom' => (string) $r['name'], 'zone' => $zone];
-        if ($zone === '') { $orphelins[] = $fiche + ['raison' => 'aucune localisation saisie']; continue; }
+        // 4e règle (client, 5 nov. 2026) : sans emplacement trouvé, la zone de la province de son code postal.
+        $versProvince = function () use ($r, $provinces, $libelle, $fiche, $apply, $maj, $majZone, &$lies): bool {
+            $prov = be_province((string) ($r['postal_code'] ?? ''));
+            $oid = $provinces[$prov] ?? null;
+            if (!$oid) return false;
+            $lies[] = $fiche + ['oppId' => $oid, 'emplacement' => $libelle[$oid] ?? $prov, 'regle' => 'province (code postal ' . trim((string) $r['postal_code']) . ')'];
+            if ($apply) {
+                $z = trim((string) $r['zone']);
+                if ($z === '' || $z === 'En attente') $majZone->execute([$oid, $libelle[$oid] ?? $prov, (int) $r['id']]);
+                else $maj->execute([$oid, (int) $r['id']]);
+            }
+            return true;
+        };
+        if ($zone === '' || $zone === 'En attente') {
+            if ($versProvince()) continue;
+            $orphelins[] = $fiche + ['raison' => 'aucune localisation saisie'];
+            continue;
+        }
 
         [$cand, $regle] = opp_match_zone($zone, $idx);
 
@@ -9998,11 +10018,37 @@ function candidates_link_opps(bool $apply): array
             if ($apply) $maj->execute([$oid, (int) $r['id']]);
         } elseif (count($cand) > 1) {
             $ambigus[] = $fiche + ['choix' => array_map(fn ($i) => ['oppId' => $i, 'emplacement' => $libelle[$i]], $cand)];
-        } else {
+        } elseif (!$versProvince()) {
             $orphelins[] = $fiche + ['raison' => 'aucun emplacement ne correspond'];
         }
     }
     return ['lies' => $lies, 'ambigus' => $ambigus, 'orphelins' => $orphelins, 'deja' => $deja];
+}
+
+/** Province (libellé de be_province) → id de sa localisation « Province de … » / « Région de Bruxelles-Capitale ». */
+function opp_zones_province(): array
+{
+    $variantes = [];
+    foreach ([...OPP_PROVINCES_2026_11, ...OPP_BRUXELLES_2026_11] as $p) foreach ($p[4] as $v) $variantes[$v] = be_province($p[1]);
+    $norm = function (string $s): string {
+        $s = mb_strtolower(trim($s), 'UTF-8');
+        $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']);
+        $s = (string) preg_replace('/[^a-z]+/', ' ', $s);
+        $s = trim((string) preg_replace('/^(province|provincie|prov|region|gewest)\s+(de la|du|de|d|van)?\s*/', '', trim($s)));
+        return trim((string) preg_replace('/\s+/', ' ', $s));
+    };
+    $villes = ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg', 'bruxelles', 'brussel', 'brussels'];
+    $out = [];
+    try {
+        foreach (db()->query('SELECT id, city FROM crm_cd_opportunities WHERE archived = 0 ORDER BY id')->fetchAll() as $o) {
+            $c = (string) $o['city'];
+            $n = $norm($c);
+            $estRegion = (bool) preg_match('/^\s*(province|provincie|r[ée]gion|gewest)\b/iu', $c);
+            if ($n === '' || (!$estRegion && in_array($n, $villes, true))) continue;
+            if (isset($variantes[$n]) && !isset($out[$variantes[$n]])) $out[$variantes[$n]] = (int) $o['id'];
+        }
+    } catch (Throwable $e) { error_log('opp_zones_province: ' . $e->getMessage()); }
+    return $out;
 }
 
 /* ---- Priorité commerciale A/B/C/D + rappel interne -------------------------
@@ -12153,6 +12199,74 @@ function crm_arret_b2b_halle_2026_10(): void
     } catch (Throwable $e) { error_log('arret_b2b_halle_2026_10: ' . $e->getMessage()); }
 }
 
+/**
+ * Reclasser les fiches « En attente » par province (client, 5 nov. 2026 : « reclasser tous les candidats en attente
+ * suivant leur province »), UNE fois : chaque fiche sans emplacement (opp_id NULL) dont le lieu est vide ou
+ * « En attente » rejoint la localisation de sa province — d'après son code postal, sinon un code postal ou un nom de
+ * province écrit dans sa demande (crm_fl_leads.zone_wish). Note au fil, state_rev avancé sous le verrou de
+ * write_state, bilan `en_attente_province_2026_11_bilan` (sans nom).
+ */
+function crm_en_attente_province_2026_11(): void
+{
+    try {
+        if (setting('en_attente_province_2026_11') === '1') return;
+        if (setting('opp_provinces_2026_11') !== '1') return;   // les localisations de province d'abord
+        $pdo = db();
+        $provinces = opp_zones_province();
+        $libelle = opp_index()['libelle'];
+        $aCp = (bool) $pdo->query("SHOW COLUMNS FROM crm_candidates LIKE 'postal_code'")->fetch();
+        $rows = $pdo->query("SELECT id, name, email, " . ($aCp ? 'postal_code' : "'' AS postal_code") . " FROM crm_candidates
+                              WHERE opp_id IS NULL AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')")->fetchAll();
+        $voeu = null;
+        try { $voeu = $pdo->prepare("SELECT zone_wish FROM crm_fl_leads WHERE LOWER(TRIM(email)) = ? AND zone_wish IS NOT NULL AND zone_wish <> '' ORDER BY id DESC LIMIT 1"); } catch (Throwable $e) {}
+        $variantes = [];
+        foreach ([...OPP_PROVINCES_2026_11, ...OPP_BRUXELLES_2026_11] as $pr) foreach ($pr[4] as $v) $variantes[$v] = be_province($pr[1]);
+        $norm = fn (string $x): string => trim((string) preg_replace('/\s+/', ' ', (string) preg_replace('/[^a-z]+/', ' ', strtr(mb_strtolower($x, 'UTF-8'), ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']))));
+        $bilan = ['en_attente' => count($rows), 'reclasses' => 0, 'par_cp' => 0, 'par_demande' => 0, 'sans_indice' => 0, 'province_absente' => 0, 'par_province' => []];
+        $plan = [];
+        foreach ($rows as $r) {
+            $prov = ''; $via = ''; $cle = 'par_demande';
+            $n = (int) preg_replace('/\D/', '', (string) $r['postal_code']);
+            if ($n >= 1000 && $n <= 9999) { $prov = be_province((string) $n); $via = 'code postal ' . $n; $cle = 'par_cp'; }
+            if (($prov === '' || $prov === 'Inconnue') && $voeu && trim((string) $r['email']) !== '') {
+                $voeu->execute([strtolower(trim((string) $r['email']))]);
+                $w = (string) ($voeu->fetchColumn() ?: '');
+                if ($w !== '' && preg_match('/\b([1-9]\d{3})\b/', $w, $m)) { $prov = be_province($m[1]); $via = 'code postal ' . $m[1] . ' de sa demande'; }
+                elseif ($w !== '') {
+                    $t = ' ' . $norm($w) . ' ';
+                    foreach ($variantes as $v => $pv) if (str_contains($t, ' ' . $v . ' ')) { $prov = $pv; $via = 'sa demande « ' . mb_substr($w, 0, 60) . ' »'; break; }
+                }
+            }
+            if ($prov === '' || $prov === 'Inconnue') { $bilan['sans_indice']++; continue; }
+            $oid = $provinces[$prov] ?? null;
+            if (!$oid) { $bilan['province_absente']++; continue; }
+            $plan[] = [(int) $r['id'], (string) $r['name'], $oid, $libelle[$oid] ?? $prov, $via, $cle];
+        }
+        if ($plan) {
+            $pdo->beginTransaction();
+            try {
+                $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+                $lock->execute(['state_rev']);
+                $maj = $pdo->prepare("UPDATE crm_candidates SET opp_id = ?, zone = ? WHERE id = ? AND opp_id IS NULL AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')");
+                $note = $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                                       VALUES (?, 'sortant', 'note', ?, ?, 'envoye', 'Emplacement', 'Reclassement par province')");
+                foreach ($plan as [$id, $nom, $oid, $lib, $via, $cle]) {
+                    $maj->execute([$oid, $lib, $id]);
+                    if (!$maj->rowCount()) continue;
+                    $note->execute([$nom, 'Rattaché à la zone « ' . $lib . ' »', "Dossier « En attente » rattaché à la zone « $lib » d'après son $via (reclassement par province du " . date('d/m/Y') . ').']);
+                    $bilan['reclasses']++; $bilan[$cle]++;
+                    $bilan['par_province'][$lib] = ($bilan['par_province'][$lib] ?? 0) + 1;
+                }
+                if ($bilan['reclasses']) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        }
+        setting_put('en_attente_province_2026_11_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
+        audit_log('en_attente_province_2026_11', 'candidate', "{$bilan['reclasses']} dossier(s) « En attente » rattaché(s) à leur province", $bilan);
+        setting_put('en_attente_province_2026_11', '1');
+    } catch (Throwable $e) { error_log('en_attente_province_2026_11: ' . $e->getMessage()); }
+}
+
 /** Province belge d'après le code postal (déterministe, aucune API). */
 function be_province(string $zip): string
 {
@@ -13993,6 +14107,7 @@ try {
         // n'appelle que ce contrôle, la reprise attendrait sinon un rechargement.
         crm_arret_b2b_halle_2026_10();
         crm_opp_noms_2026_10();
+        crm_en_attente_province_2026_11();
         if (isset($_GET['rev']) && $_GET['rev'] !== '') {
             $ici = (int) (setting('state_rev') ?? 0);
             $vu = (int) (setting('state_seen') ?? 0);
@@ -18034,6 +18149,7 @@ function read_state(): array
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
     crm_opp_provinces_2026_11();
+    crm_en_attente_province_2026_11();
     crm_pacte_associe_retire_2026_10();
     crm_conditions_unites_2026_11();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement
