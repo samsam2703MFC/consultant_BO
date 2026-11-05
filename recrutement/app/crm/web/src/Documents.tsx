@@ -8,6 +8,7 @@ import {
 } from './api'
 import type { PortalProfile } from './data'
 import GenererDossier, { annexesDe, aussiSeul, type PatchFiche } from './GenererDossier'
+import type { Personne2 } from './etatCivil'
 import { useBudget, useTfbuddy } from './tfbuddy'
 import { mergeDocStrict, todayFR, autoValue, applyLayout, withDocBreaks, escapeHtml, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, langDocDe, nomModele, rendreDoc } from './docmerge'
 
@@ -16,7 +17,7 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 
 /** Candidate/stage data the CRM already holds — passed down so generation can
  *  resolve the prospect-based merge variables without a second fetch. */
-export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; naissanceDate?: string; naissanceLieu?: string; adresse?: string; nationalite?: string; situationMatrimoniale?: string; oppId?: number | null; portal?: PortalProfile | null; /** langue de la fiche : le document se génère en NL pour un néerlandophone */ lang?: string }
+export type ProspectLite = { name: string; zone: string; stageIdx: number; email?: string; phone?: string; gender?: string; naissanceDate?: string; naissanceLieu?: string; adresse?: string; nationalite?: string; situationMatrimoniale?: string; personne2?: Personne2 | null; oppId?: number | null; portal?: PortalProfile | null; /** langue de la fiche : le document se génère en NL pour un néerlandophone */ lang?: string }
 
 /** Sources de variables + clé suggérée pour l'insertion assistée. */
 const SOURCES: { value: string; label: string; key?: string }[] = [

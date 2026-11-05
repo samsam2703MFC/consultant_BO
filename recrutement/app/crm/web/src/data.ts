@@ -1,3 +1,4 @@
+import type { Personne2 } from './etatCivil'
 export type Doc = { name: string; required: boolean }
 export type Stage = {
   name: string; blocking: boolean; subject: string; body: string; docs: Doc[]
@@ -135,6 +136,8 @@ export type Candidate = {
   naissanceDate?: string; naissanceLieu?: string; adresse?: string
   /** État civil (etatCivil.tsx) : un code (« BE », « marie_legal ») ou un texte libre — absents = conservés. */
   nationalite?: string; situationMatrimoniale?: string
+  /** Deuxième personne du DIP (co-candidat, etatCivil.tsx) — absente = conservée, null = jamais renseignée. */
+  personne2?: Personne2 | null
   /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
    *  choisie, absente = le serveur conserve la sienne. */
   formule?: Formule | null

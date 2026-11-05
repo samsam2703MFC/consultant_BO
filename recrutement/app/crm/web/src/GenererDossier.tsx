@@ -13,7 +13,7 @@ import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
 import VariablesAnnexe, { ANNEXE_VARS, CLES_ANNEXE } from './VariablesAnnexe'
-import { associeDe, civiliteDe, lireNationalite, lireSituation, naissanceDe, nationaliteDe, situationDe } from './etatCivil'
+import { associeDe, civiliteDe, lireNationalite, lireSituation, naissanceDe, nationaliteDe, personne2De, situationDe, type Personne2 } from './etatCivil'
 // L'état civil de la fiche (déplacé dans etatCivil.tsx) : les anciens imports restent valables.
 export { associeDe, civiliteDe, naissanceDe } from './etatCivil'
 
@@ -54,7 +54,7 @@ export const CLES_COCKPIT: Record<string, 'pointsVente' | 'franchises'> = { rese
 const PERSONNE_2 = ['civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 'email_2', 'telephone_2']
 const CIVILITES = ['Madame', 'Monsieur']
 /** Ce que Générer renvoie sur la fiche quand elle ne l'avait pas. */
-export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string; nationalite?: string; situationMatrimoniale?: string }
+export type PatchFiche = { phone?: string; gender?: 'homme' | 'femme'; naissanceDate?: string; naissanceLieu?: string; adresse?: string; nationalite?: string; situationMatrimoniale?: string; personne2?: Personne2 }
 /** L'inverse : « né le 2 octobre 1992 à Namur », « 02/10/1992 à Namur », « geboren op … te … » → date et lieu. */
 export function lireNaissance(t: string): { date: string; lieu: string } | null {
   const m = /(\d{1,2}(?:er)?\s+[A-Za-zÀ-ÿ]+\.?\s+\d{4}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4}|\d{4}-\d{2}-\d{2})(?:\s*,?\s+(?:à|a|te|in)\s+(.+))?\s*$/i.exec((t ?? '').trim())
@@ -419,7 +419,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         : k === 'adresse_domicile' ? (cand?.adresse ?? '').trim()
           : k === 'nationalite' ? nationaliteDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
             : k === 'situation_matrimoniale' ? situationDe(cand, langDoc === 'nl' ? 'nl' : 'fr')
-              : ''
+              // la deuxième personne (co-candidat) de la fiche : l'interrupteur et son identité
+              : k === 'deuxieme_personne' || PERSONNE_2.includes(k) ? personne2De(cand, k, langDoc === 'nl' ? 'nl' : 'fr')
+                : ''
   /** La valeur proposée et d'où elle vient — une seule règle, lue par le formulaire et l'étiquette. */
   const propose = (v: DocVar, prev?: string): { val: string; src: string } => {
     const k = v.key
@@ -684,6 +686,21 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (nat && !(cand.nationalite ?? '').trim()) patch.nationalite = nat
       const sit = lireSituation(values.situation_matrimoniale ?? '')
       if (sit && !(cand.situationMatrimoniale ?? '').trim()) patch.situationMatrimoniale = sit
+      // Deuxième personne tapée ici : l'interrupteur et chaque champ VIDE de la fiche se remplissent.
+      if ((values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui') {
+        const avant: Personne2 = cand.personne2 ?? {}
+        const p: Personne2 = { ...avant }
+        const v = (k: string) => (values[k] ?? '').trim()
+        const civ = v('civilite_2').toLowerCase()
+        p.actif = true   // un dossier généré à deux : la fiche le dit aussi
+        if (!(avant.civilite ?? '').trim() && (civ === 'madame' || civ === 'monsieur')) p.civilite = civ === 'madame' ? 'Madame' : 'Monsieur'
+        if (!(avant.nom ?? '').trim() && v('nom_2')) p.nom = v('nom_2')
+        if (!avant.naissanceDate) { const n = lireNaissance(v('naissance_2')); if (n) { p.naissanceDate = n.date; if (n.lieu && !(avant.naissanceLieu ?? '').trim()) p.naissanceLieu = n.lieu } }
+        if (!(avant.adresse ?? '').trim() && v('adresse_domicile_2')) p.adresse = v('adresse_domicile_2')
+        if (!(avant.email ?? '').trim() && v('email_2')) p.email = v('email_2')
+        if (!(avant.telephone ?? '').trim() && v('telephone_2')) p.telephone = v('telephone_2')
+        if (JSON.stringify(p) !== JSON.stringify(avant)) patch.personne2 = p
+      }
       if (Object.keys(patch).length) onFiche(cand.name, patch)
     }
     const ids: number[] = []

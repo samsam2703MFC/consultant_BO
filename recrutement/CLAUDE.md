@@ -3308,7 +3308,15 @@
   redevient un code s'il est reconnu (`lireNationalite`, `lireSituation`). Assistant franchisé, étape
   Contrat : les MÊMES champs, qui écrivent SUR la fiche (`onEtatCivil` → `etatCivilFiche`, App).
   `civiliteDe`, `naissanceDe`, `associeDe` vivent aussi dans `etatCivil.tsx` (réexportés par
-  `GenererDossier`). Ce qui est tapé quand la fiche était vide
+  `GenererDossier`). **Deuxième personne sur la fiche** (client, 5 nov. 2026 : « ajoute aussi la deuxième
+  personne à la fiche ») : onglet Profil, sous la situation matrimoniale — interrupteur « Deuxième personne
+  (co-candidat) » puis civilité, prénom et nom, date et lieu de naissance, adresse, e-mail, téléphone
+  (`BlocPersonne2`). `crm_candidates.personne2` (TEXT JSON {actif, civilite, nom, naissanceDate,
+  naissanceLieu, adresse, email, telephone}, auto-migration ; `crm_personne2_json` nettoie, NULL quand rien
+  n'est saisi et l'interrupteur éteint) ; `personne2` dans `read_state`/`write_state` (**clé absente =
+  conservée**). Générer en tire `deuxieme_personne` (oui / non dès que la fiche en dit quelque chose) et
+  `civilite_2` … `telephone_2` (`personne2De`, `naissance_2` composée comme `naissance`) ; une deuxième
+  personne tapée dans Générer remplit les champs VIDES de la fiche et y allume l'interrupteur. Ce qui est tapé quand la fiche était vide
   (téléphone, civilité, naissance — relue par `lireNaissance` —, adresse, nationalité, situation
   matrimoniale) RETOURNE sur la fiche à la génération (`onFiche` →
   `completerFiche`, App ; la sauvegarde suit) et est retenu pour le candidat (une

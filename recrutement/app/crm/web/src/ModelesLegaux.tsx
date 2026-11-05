@@ -33,7 +33,7 @@ import { CONDS_CHAINE, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, n
 import { aSigne, clamp, type Candidate, type Stage } from './data'
 import { MARQUE_PRESENTATION, presentationHtml } from './presentation'
 import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
-import { associeDe, civiliteDe, naissanceDe, nationaliteDe, situationDe } from './etatCivil'
+import { associeDe, civiliteDe, naissanceDe, nationaliteDe, personne2De, situationDe } from './etatCivil'
 
 const MUT = '#86868B'
 const SEC = '#5A5A5F'
@@ -58,7 +58,7 @@ const VUE_CLE = 'atelierby.crm.registreVue'
 
 /** D'où vient la valeur d'une variable (colonne « Source » du tableau des données). */
 /** Données de la fiche (onglet Profil) que Générer relit : civilité, naissance, domicile, état civil. */
-const FICHE_ETAT = new Set(['civilite', 'naissance', 'adresse_domicile', 'nationalite', 'situation_matrimoniale'])
+const FICHE_ETAT = new Set(['civilite', 'naissance', 'adresse_domicile', 'nationalite', 'situation_matrimoniale', 'deuxieme_personne', 'civilite_2', 'nom_2', 'naissance_2', 'adresse_domicile_2', 'email_2', 'telephone_2'])
 function sourceDe(key: string, source: string): { l: string; bg: string; fg: string; titre: string } {
   if (key === 'reseau_points_vente' || key === 'reseau_franchises') return { l: 'Cockpit', bg: '#E3F1E6', fg: VERT, titre: 'Boutiques actives du Cockpit' }
   if (key === 'territoire' || key === 'ca_maturite') return { l: 'Emplacement', bg: '#E3F1E6', fg: VERT, titre: key === 'territoire' ? 'La zone de chalandise de l’emplacement' : 'Le CA du dossier d’implantation ou de l’emplacement' }
@@ -628,7 +628,8 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
   const deLaFiche = (k: string): string => !cand ? ''
     : k === 'civilite' ? civiliteDe(cand.gender) : k === 'naissance' ? naissanceDe(cand, 'fr')
       : k === 'adresse_domicile' ? (cand.adresse ?? '').trim() : k === 'nationalite' ? nationaliteDe(cand, 'fr')
-        : k === 'situation_matrimoniale' ? situationDe(cand, 'fr') : ''
+        : k === 'situation_matrimoniale' ? situationDe(cand, 'fr')
+          : k === 'deuxieme_personne' || /_2$/.test(k) ? personne2De(cand, k, 'fr') : ''
   const valeur = (v: typeof variables[number]): { t: string; o: string; c: string } => {
     if (deLaFiche(v.key)) return { t: deLaFiche(v.key), o: 'fiche', c: '#1D1D1F' }
     if (cand && (vals[v.key] ?? '').trim()) return { t: vals[v.key], o: 'ce candidat', c: '#1D1D1F' }

@@ -144,3 +144,76 @@ export function ChampEtatCivil({ quoi, valeur, onChange, gender, style, placehol
     </div>
   )
 }
+
+/** La deuxième personne du DIP (co-candidat), sur la fiche : l'interrupteur et son identité.
+ *  Lue par Générer (`deuxieme_personne`, `civilite_2`, `nom_2`, `naissance_2`, `adresse_domicile_2`,
+ *  `email_2`, `telephone_2`) et le tableau Données du Registre légal. */
+export type Personne2 = {
+  actif?: boolean; civilite?: string; nom?: string; naissanceDate?: string; naissanceLieu?: string
+  adresse?: string; email?: string; telephone?: string
+}
+/** La valeur d'une variable de la deuxième personne d'après la fiche ('' = la fiche ne dit rien). */
+export function personne2De(c: { personne2?: Personne2 | null } | null | undefined, k: string, lang: Lang): string {
+  const p = c?.personne2
+  if (!p) return ''
+  if (k === 'deuxieme_personne') return p.actif ? 'oui' : 'non'
+  if (!p.actif) return ''
+  const gender = p.civilite === 'Madame' ? 'femme' : p.civilite === 'Monsieur' ? 'homme' : ''
+  switch (k) {
+    case 'civilite_2': return (p.civilite ?? '').trim()
+    case 'nom_2': return (p.nom ?? '').trim()
+    case 'naissance_2': return naissanceDe({ naissanceDate: p.naissanceDate, naissanceLieu: p.naissanceLieu, gender }, lang)
+    case 'adresse_domicile_2': return (p.adresse ?? '').trim()
+    case 'email_2': return (p.email ?? '').trim()
+    case 'telephone_2': return (p.telephone ?? '').trim()
+    default: return ''
+  }
+}
+
+/** Le bloc de la fiche (onglet Profil) : l'interrupteur, puis les champs quand il est mis. */
+export function BlocPersonne2({ valeur, onChange, styleLbl, styleIn, accent }: {
+  valeur: Personne2 | null | undefined
+  onChange: (p: Personne2) => void
+  styleLbl: React.CSSProperties
+  styleIn: React.CSSProperties
+  accent: string
+}) {
+  const p: Personne2 = valeur ?? {}
+  const on = !!p.actif
+  const maj = (patch: Partial<Personne2>) => onChange({ ...p, ...patch })
+  const champ = (k: keyof Personne2, label: string, props: Record<string, unknown> = {}) => (
+    <div key={k} style={k === 'adresse' ? { gridColumn: '1 / -1' } : undefined}>
+      <label style={styleLbl}>{label}</label>
+      <input className="crm-in" style={styleIn} value={String(p[k] ?? '')} onChange={(e) => maj({ [k]: e.target.value } as Partial<Personne2>)} {...props} />
+    </div>
+  )
+  return (
+    <div style={{ gridColumn: '1 / -1', display: 'grid', gap: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <span style={{ ...styleLbl, margin: 0, flex: 1 }} title="Une seconde personne présente la candidature avec le candidat : reprise dans le DIP, l'accusé de réception et le paraphe de chaque document">Deuxième personne (co-candidat)</span>
+        <button type="button" role="switch" aria-checked={on} aria-label="Deuxième personne" onClick={() => maj({ actif: !on })}
+          style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? accent : '#D8D8DC', position: 'relative', transition: 'background .2s' }}>
+          <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
+        </button>
+      </div>
+      {on && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px 12px' }}>
+          <div>
+            <label style={styleLbl}>Civilité</label>
+            <select className="crm-in" style={styleIn} value={p.civilite ?? ''} onChange={(e) => maj({ civilite: e.target.value })}>
+              <option value="">—</option>
+              <option value="Madame">Madame</option>
+              <option value="Monsieur">Monsieur</option>
+            </select>
+          </div>
+          {champ('nom', 'Prénom et nom', { maxLength: 160, placeholder: 'Marie Dupont' })}
+          {champ('naissanceDate', 'Date de naissance', { type: 'date', max: new Date().toISOString().slice(0, 10) })}
+          {champ('naissanceLieu', 'Lieu de naissance', { maxLength: 120, placeholder: 'Namur' })}
+          {champ('adresse', 'Adresse du domicile', { maxLength: 255 })}
+          {champ('email', 'E-mail', { type: 'email', maxLength: 190 })}
+          {champ('telephone', 'Téléphone', { type: 'tel', maxLength: 60 })}
+        </div>
+      )}
+    </div>
+  )
+}

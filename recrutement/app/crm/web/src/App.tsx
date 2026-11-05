@@ -83,7 +83,7 @@ import { DocumentsGeneres } from './DocumentsGeneres'
 import RemiseDip, { debutRemise } from './RemiseDip'
 import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
-import { ChampEtatCivil } from './etatCivil'
+import { BlocPersonne2, ChampEtatCivil } from './etatCivil'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
 
@@ -2959,7 +2959,9 @@ export default function App() {
       ...(patch.naissanceDate && !x.naissanceDate ? { naissanceDate: patch.naissanceDate } : {}), ...(patch.naissanceLieu && !(x.naissanceLieu ?? '').trim() ? { naissanceLieu: patch.naissanceLieu } : {}),
       ...(patch.adresse && !(x.adresse ?? '').trim() ? { adresse: patch.adresse } : {}),
       ...(patch.nationalite && !(x.nationalite ?? '').trim() ? { nationalite: patch.nationalite } : {}),
-      ...(patch.situationMatrimoniale && !(x.situationMatrimoniale ?? '').trim() ? { situationMatrimoniale: patch.situationMatrimoniale } : {}) } : x)) }))
+      ...(patch.situationMatrimoniale && !(x.situationMatrimoniale ?? '').trim() ? { situationMatrimoniale: patch.situationMatrimoniale } : {}),
+      // la deuxième personne arrive déjà complétée par Générer (seuls ses champs vides y ont été remplis)
+      ...(patch.personne2 ? { personne2: patch.personne2 } : {}) } : x)) }))
   /** L'assistant franchisé (étape Contrat) écrit la nationalité et la situation matrimoniale SUR la fiche :
    *  un seul endroit pour l'état civil, repris par Générer. */
   const etatCivilFiche = (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) =>
@@ -3240,6 +3242,8 @@ export default function App() {
                               <ChampEtatCivil quoi="situation" valeur={w.situationMatrimoniale ?? ''} gender={w.gender} style={coordIn}
                                 onChange={(v) => patchCand((c) => { c.situationMatrimoniale = v })} />
                             </div>
+                            <BlocPersonne2 valeur={w.personne2} styleLbl={coordLbl} styleIn={coordIn} accent={ACCENT}
+                              onChange={(p) => patchCand((c) => { c.personne2 = p })} />
                             {/* Profil : sexe + tranche d'âge — badges à sélection unique
                                 (re-cliquer désélectionne), alignés sur leur propre ligne. */}
                             {(() => {

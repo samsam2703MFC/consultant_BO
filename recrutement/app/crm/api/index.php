@@ -8917,6 +8917,10 @@ function ensure_crm_marketing_schema(): void
         // fiche ») : un code (« BE », « marie_legal », etatCivil.tsx) ou un texte libre.
         'nationalite'            => "ADD COLUMN nationalite VARCHAR(80) NOT NULL DEFAULT ''",
         'situation_matrimoniale' => "ADD COLUMN situation_matrimoniale VARCHAR(160) NOT NULL DEFAULT ''",
+        // Deuxième personne du DIP (co-candidat ; client, 5 nov. 2026 : « ajoute aussi la deuxième
+        // personne à la fiche ») : JSON {actif, civilite, nom, naissanceDate, naissanceLieu, adresse,
+        // email, telephone} (crm_personne2), NULL = jamais renseignée.
+        'personne2' => 'ADD COLUMN personne2 TEXT NULL',
         'lead_status' => "ADD COLUMN lead_status VARCHAR(60)  NOT NULL DEFAULT ''",
         'source'      => "ADD COLUMN source      VARCHAR(120) NOT NULL DEFAULT ''",
         'campaign_id' => 'ADD COLUMN campaign_id INT UNSIGNED NULL',
@@ -10162,6 +10166,34 @@ function reminders_open(): array
 }
 
 /** Normalise une date « YYYY-MM-DD » ; renvoie null si vide / invalide. */
+/** La deuxième personne du DIP (co-candidat), telle qu'elle part en base : JSON nettoyé, ou NULL quand
+ *  rien n'est renseigné et l'interrupteur éteint. */
+function crm_personne2_json($v): ?string
+{
+    if (!is_array($v)) return null;
+    $t = fn ($k, $n) => mb_substr(trim((string) ($v[$k] ?? '')), 0, $n);
+    $civ = $t('civilite', 20);
+    $p = [
+        'actif' => !empty($v['actif']),
+        'civilite' => in_array($civ, ['Madame', 'Monsieur'], true) ? $civ : '',
+        'nom' => $t('nom', 160),
+        'naissanceDate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $t('naissanceDate', 10)) ? $t('naissanceDate', 10) : '',
+        'naissanceLieu' => $t('naissanceLieu', 120),
+        'adresse' => $t('adresse', 255),
+        'email' => mb_strtolower($t('email', 190)),
+        'telephone' => $t('telephone', 60),
+    ];
+    $rempli = array_filter($p, fn ($x, $k) => $k !== 'actif' && $x !== '', ARRAY_FILTER_USE_BOTH);
+    if (!$p['actif'] && !$rempli) return null;
+    return json_encode($p, JSON_UNESCAPED_UNICODE);
+}
+/** Lecture pour read_state : l'objet, ou null. */
+function crm_personne2_lire($json): ?array
+{
+    if ($json === null || $json === '') return null;
+    $p = json_decode((string) $json, true);
+    return is_array($p) ? $p : null;
+}
 function crm_date_or_null($v): ?string
 {
     $s = trim((string) ($v ?? ''));
@@ -17925,6 +17957,7 @@ function read_state(): array
             'adresse'    => (string) ($c['adresse'] ?? ''),
             'nationalite' => (string) ($c['nationalite'] ?? ''),
             'situationMatrimoniale' => (string) ($c['situation_matrimoniale'] ?? ''),
+            'personne2' => crm_personne2_lire($c['personne2'] ?? null),
             'createdBy'  => (string) ($c['created_by'] ?? ''),
             'createdAt'  => (string) ($c['created_at'] ?? ''),
             // Badges de fraîcheur : dernière validation d'étape (vide = jamais).
@@ -18035,7 +18068,7 @@ function write_state(array $st): int
         }
         $bascIdx = crm_bascule_idx();
         $statusBefore = [];   // clé d'identité (e-mail sinon nom) → ligne d'avant
-        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat,formule,naissance_date,naissance_lieu,adresse,nationalite,situation_matrimoniale FROM crm_candidates')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT email,name,stage_idx,person_status,converted_at,converted_by,opp_id,lang,localite,stage_dates,jalons_etat,formule,naissance_date,naissance_lieu,adresse,nationalite,situation_matrimoniale,personne2 FROM crm_candidates')->fetchAll() as $r) {
             $statusBefore[crm_person_key($r['email'] ?? '', $r['name'] ?? '')] = $r;
         }
 
@@ -18128,7 +18161,7 @@ function write_state(array $st): int
         // compteur « nouveaux candidats » de la PWA propriétaire.
         // Colonnes des fiches, dans l'ordre : sert à la fois à insérer, à
         // mettre à jour, et à comparer l'entrant à l'existant.
-        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat','formule','naissance_date','naissance_lieu','adresse','nationalite','situation_matrimoniale'];
+        $CC = ['position','name','email','zone','opp_id','stage_idx','waiting','updated_label','closed','closure_note','closure_reason','closed_date','first_name','last_name','phone','postal_code','lead_status','source','campaign_id','is_manual','notes_text','created_by','closed_stage_idx','closed_by','created_at','stage_changed_at','gender','age_bracket','priority','last_activity_at','auto_archived','person_status','converted_at','converted_by','lang','localite','stage_dates','jalons_etat','formule','naissance_date','naissance_lieu','adresse','nationalite','situation_matrimoniale','personne2'];
         $insCand = $pdo->prepare('INSERT INTO crm_candidates (' . implode(',', $CC) . ') VALUES (' . implode(',', array_fill(0, count($CC), '?')) . ')');
         $updCand = $pdo->prepare('UPDATE crm_candidates SET ' . implode(', ', array_map(fn ($c) => $c . ' = ?', $CC)) . ' WHERE id = ?');
         // NULL et '' se ressemblent trop pour être comparés tels quels : on
@@ -18238,6 +18271,8 @@ function write_state(array $st): int
                 // État civil : clé absente = conservé.
                 mb_substr(trim((string) (array_key_exists('nationalite', $c) ? ($c['nationalite'] ?? '') : ($prev['nationalite'] ?? ''))), 0, 80),
                 mb_substr(trim((string) (array_key_exists('situationMatrimoniale', $c) ? ($c['situationMatrimoniale'] ?? '') : ($prev['situation_matrimoniale'] ?? ''))), 0, 160),
+                // Deuxième personne : clé absente = conservée ; null = retirée.
+                array_key_exists('personne2', $c) ? crm_personne2_json($c['personne2']) : ($prev['personne2'] ?? null),
             ];
 
             // Les annotations et documents entrants, mis en forme une fois :
