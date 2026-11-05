@@ -422,3 +422,13 @@ try {
     $droits = implode(' ; ', array_map(fn ($r) => (string) reset($r), $pdo->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_NUM)));
     echo '  Droit CREATE VIEW : ' . (preg_match('/ALL PRIVILEGES|CREATE VIEW/i', $droits) ? 'oui' : 'NON — les anciens noms n’ont pas de vue') . "\n";
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n=== Compte de résultat réseau : redevances alignées sur le contrat (4 % + 2,5 %) ===\n";
+try {
+    $b = (string) $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'impl_redevances_2026_11_bilan'")->fetchColumn();
+    echo '  Reprise : ' . ($b !== '' ? $b : 'pas encore faite (à la première ouverture d\'Implantations ou du budget de l\'annexe 11)') . "\n";
+    $p = json_decode((string) $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'impl_pnl'")->fetchColumn(), true);
+    if (!is_array($p)) { echo "  Réglage : aucun enregistré, le défaut du CRM sert (4 % · 2,5 %)\n"; }
+    else foreach ($p['items'] ?? [] as $it) foreach (($it['postes'] ?? []) as $po)
+        if (in_array($po['key'] ?? '', ['royalties_pct', 'marketing_pct'], true)) printf("  %-34s %s %%\n", (string) ($po['libelle'] ?? ''), (string) ($po['pct'] ?? ''));
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }

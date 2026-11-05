@@ -6570,6 +6570,65 @@ function ensure_crm_loc_schema(): void
     try { $has = db()->query("SHOW COLUMNS FROM crm_loc LIKE 'crm_loc_opp_id'")->fetch(); if (!$has) db()->exec('ALTER TABLE crm_loc ADD COLUMN crm_loc_opp_id INT NULL'); } catch (Throwable $e) {}
     crm_loc_seed_ref();
     crm_loc_ref_renames_2026_10();
+    crm_loc_pnl_redevances_2026_11();
+}
+
+/**
+ * Reprise UNE fois (client, 5 nov. 2026 : « aligne le référentiel ») du compte de
+ * résultat réseau déjà enregistré (`impl_pnl`) sur les redevances du contrat
+ * (DIP v29 : marque 2 % · assistance 2 % · marketing 2,5 %) : « Royalties franchise &
+ * assistance » 3,5 % → 4 % et « Marketing national » 1,5 % → 2,5 % — SEULEMENT là où
+ * la ligne porte encore l'ancien défaut ; un % que le client avait changé est gardé
+ * et nommé dans le bilan. Sans réglage enregistré, c'est le défaut (déjà à jour) qui
+ * sert. Les réels posés sur ces lignes dans un dossier (`crm_loc_overrides`) ne sont
+ * pas touchés : comptés dans le bilan. Ancienne structure dans
+ * `impl_pnl_avant_2026_11` ; drapeau `impl_redevances_2026_11` ; bilan
+ * `impl_redevances_2026_11_bilan`.
+ */
+function crm_loc_pnl_redevances_2026_11(): void
+{
+    try {
+        if (setting('impl_redevances_2026_11') === '1') return;
+        $bilan = ['le' => date('Y-m-d H:i:s'), 'reglage' => 'defaut', 'lignes' => [], 'reels' => 0];
+        $raw = setting('impl_pnl');
+        $pnl = $raw ? json_decode($raw, true) : null;
+        if (is_array($pnl) && is_array($pnl['items'] ?? null)) {
+            $bilan['reglage'] = 'enregistre';
+            $cibles = [
+                'royalties_pct' => ['de' => 3.5, 'a' => 4.0, 'desc' => ['redevance marque et accompagnement franchisé'], 'nouv' => 'Redevance de marque 2 % et d’assistance 2 % (formation continue comprise)'],
+                'marketing_pct' => ['de' => 1.5, 'a' => 2.5, 'desc' => ['communication'], 'nouv' => 'Redevance marketing (publicité nationale)'],
+            ];
+            $change = false;
+            foreach ($pnl['items'] as &$it) {
+                if (!is_array($it) || ($it['kind'] ?? '') !== 'rubrique' || !is_array($it['postes'] ?? null)) continue;
+                foreach ($it['postes'] as &$po) {
+                    $k = (string) ($po['key'] ?? '');
+                    if (!isset($cibles[$k])) continue;
+                    $c = $cibles[$k];
+                    $avant = (float) ($po['pct'] ?? 0);
+                    if (abs($avant - $c['de']) < 0.001) {
+                        $po['pct'] = $c['a'];
+                        if (in_array(mb_strtolower(trim((string) ($po['description'] ?? ''))), $c['desc'], true)) $po['description'] = $c['nouv'];
+                        $bilan['lignes'][$k] = ['avant' => $avant, 'apres' => $c['a']];
+                        $change = true;
+                    } else {
+                        $bilan['lignes'][$k] = ['avant' => $avant, 'garde' => true, 'libelle' => (string) ($po['libelle'] ?? '')];
+                    }
+                }
+                unset($po);
+            }
+            unset($it);
+            if ($change) {
+                setting_put('impl_pnl_avant_2026_11', $raw);
+                setting_put('impl_pnl', json_encode($pnl, JSON_UNESCAPED_UNICODE));
+            }
+        }
+        try {
+            $bilan['reels'] = (int) db()->query("SELECT COUNT(*) FROM crm_loc_overrides WHERE crm_loc_ovr_key IN ('exploit:royalties_pct', 'exploit:marketing_pct')")->fetchColumn();
+        } catch (Throwable $e) { /* table absente : aucun réel */ }
+        setting_put('impl_redevances_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        setting_put('impl_redevances_2026_11', '1');
+    } catch (Throwable $e) { /* on retentera au passage suivant */ }
 }
 
 /**
@@ -6859,11 +6918,13 @@ function crm_loc_pnl_default(): array
             $p('maintenance_pct', 'Maintenance & nettoyage', 0.5, 'Entretien du matériel', 'Préventif et régulier'),
             $p('assurances_pct', 'Assurances, licences, etc.', 1, '', 'Suivi des échéances'),
         ]],
-        // Royalties et assistance : UNE ligne à 3,5 % (annotation client, oct.
-        // 2026) ; la clé historique `royalties_pct` est gardée pour les réels.
+        // Royalties et assistance : UNE ligne (annotation client, oct. 2026), à
+        // 4 % = marque 2 % + assistance 2 %, et marketing national 2,5 % — les
+        // redevances du contrat (client, 5 nov. 2026 : « aligne le référentiel »,
+        // DIP v29) ; la clé historique `royalties_pct` est gardée pour les réels.
         ['kind' => 'rubrique', 'key' => 'redevances', 'libelle' => 'Redevances de marque', 'postes' => [
-            $p('royalties_pct', 'Royalties franchise & assistance', 3.5, 'Redevance marque et accompagnement franchisé', 'Fixe'),
-            $p('marketing_pct', 'Marketing national', 1.5, 'Communication', 'Fixe'),
+            $p('royalties_pct', 'Royalties franchise & assistance', 4, 'Redevance de marque 2 % et d’assistance 2 % (formation continue comprise)', 'Fixe'),
+            $p('marketing_pct', 'Marketing national', 2.5, 'Redevance marketing (publicité nationale)', 'Fixe'),
         ]],
         ['kind' => 'rubrique', 'key' => 'investissement', 'libelle' => 'Investissement', 'postes' => [
             $p('amortissements_pct', 'Amortissements / leasing', 7, 'Machines, mobilier', 'Fixe'),

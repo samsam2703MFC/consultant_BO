@@ -3763,15 +3763,30 @@
   que le référentiel et le retenu : les % suivent le CA de l'année ; le loyer
   du bail, les réels saisis en € et la charge financière restent fixes.
 - Les quatre annotations sur le **référentiel** (poste « Droits de marque,
-  d'entrée » ; P&L « Royalties franchise & assistance » = UNE ligne à 3,5 %
-  sur la clé `royalties_pct`, plus de `assistance_pct` ; « Marketing
-  national » ; sous-total « Disponible pour le gérant ») sont dans les défauts
+  d'entrée » ; P&L « Royalties franchise & assistance » = UNE ligne sur la
+  clé `royalties_pct`, plus de `assistance_pct` — à 3,5 % alors, à **4 %**
+  depuis le 5 nov. 2026 (voir ci-dessous) ; « Marketing national » ;
+  sous-total « Disponible pour le gérant ») sont dans les défauts
   (`crm_loc_seed_ref`, `crm_loc_pnl_default`) ET reprises une fois sur la base
   existante par `crm_loc_ref_renames_2026_10()` (drapeau
   `impl_ref_renames_2026_10`, appelée après `crm_loc_seed_ref`). Un réel
   `exploit:assistance_pct` est reporté sur `exploit:royalties_pct` s'il n'y en
   a pas, sinon retiré et dit dans `error_log`. On ne repasse jamais derrière
   une correction faite ensuite par le client.
+- **Redevances du référentiel = celles du contrat** (client, 5 nov. 2026 : « oui
+  aligne le référentiel » — le contrat et le DIP v29 disent marque 2 % ·
+  assistance 2 % · marketing 2,5 %, le référentiel disait 3,5 % + 1,5 %, et
+  l'annexe 11 du DIP, qui le lit, montrait au candidat un autre total que son
+  contrat) : défauts `royalties_pct` 4 % et `marketing_pct` 2,5 %
+  (`crm_loc_pnl_default`) ; reprise UNE fois du réglage enregistré
+  `crm_loc_pnl_redevances_2026_11()` (après `crm_loc_ref_renames_2026_10`,
+  drapeau `impl_redevances_2026_11`) — seulement une ligne restée à l'ancien
+  défaut (3,5 → 4, 1,5 → 2,5), un % changé par le client est gardé et nommé ;
+  ancienne structure dans `impl_pnl_avant_2026_11`, bilan
+  `impl_redevances_2026_11_bilan` (diagnostic des données), réels des dossiers
+  (`exploit:royalties_pct` / `exploit:marketing_pct`) comptés, jamais touchés.
+  Un DIP déjà généré garde son budget. Changer une redevance du contrat =
+  changer AUSSI ces deux lignes du référentiel.
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans
