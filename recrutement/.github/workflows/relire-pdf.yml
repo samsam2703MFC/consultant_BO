@@ -1,0 +1,70 @@
+name: Relire un PDF généré (DIP)
+
+# Rend sur le serveur de PRODUCTION (wkhtmltopdf) le dernier DIP généré d'un candidat de test, avec
+# ses annexes et leurs fichiers — exactement le PDF du téléchargement —, et le dépose en artefact
+# privé (1 jour) avec le HTML du DIP, pour relire la mise en page page par page. Rien n'est écrit en
+# base. « branche » = le rendu avec lib/docpdf.php de la branche lancée (copie temporaire de l'API,
+# effacée ensuite) : on valide une correction AVANT la mise en ligne.
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Adresse e-mail du candidat (test)"
+        required: true
+      version:
+        description: "Moteur de rendu : celui en production, ou docpdf.php de cette branche"
+        type: choice
+        default: production
+        options: [production, branche]
+
+jobs:
+  relire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rendre le dossier sur le serveur
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          EMAIL: ${{ inputs.email }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+          E=$(printf '%s' "$EMAIL" | tr -cd 'A-Za-z0-9@._+-' | cut -c1-190)
+          mkdir -p sortie
+          # Un seul envoi sur stdin : [docpdf.php de la branche en base64 + ligne vide] puis le script.
+          if [ "$VERSION" = "branche" ]; then B=$(base64 -w0 app/crm/api/lib/docpdf.php); else B=""; fi
+          { printf '%s\n' "$B"; cat tools/relire-pdf.php; } | $SSH "set -e
+            D=\$(mktemp -d); chmod 700 \$D; trap 'rm -rf \$D' EXIT
+            IFS= read -r LIB
+            cat > \$D/relire.php
+            API=/var/www/crm/public/api
+            if [ -n \"\$LIB\" ]; then
+              mkdir -p \$D/copie/api; cp -a /var/www/crm/public/api/. \$D/copie/api/
+              ln -s /var/www/crm/public/uploads \$D/copie/uploads
+              printf '%s' \"\$LIB\" | base64 -d > \$D/copie/api/lib/docpdf.php
+              API=\$D/copie/api
+            fi
+            mkdir \$D/out
+            CRM_API_DIR=\$API RELIRE_DIR=\$D/out php \$D/relire.php '$E' >&2
+            tar -C \$D/out -cf - ." > sortie.tar
+          tar -xf sortie.tar -C sortie && ls -la sortie
+
+      - name: Déposer l'artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dip-pdf
+          path: sortie/
+          retention-days: 1
