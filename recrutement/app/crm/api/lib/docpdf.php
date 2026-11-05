@@ -24,6 +24,9 @@
  */
 
 const DOCPDF_DELAI = 60;          // secondes par rendu (un DIP fait ~40 pages)
+// Version du rendu « papier » : elle entre dans l'empreinte du cache (crm_doc_pdf) — un
+// changement de docpdf_sauts / docpdf_garde / docpdf_papier rend à nouveau les PDF gardés.
+const DOCPDF_PAPIER_V = 2;
 
 function docpdf_schema(): void
 {
@@ -159,6 +162,93 @@ function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0): s
 }
 
 /**
+ * Sauts de page des documents du Registre légal (DIP, annexes, contrat — le corps porte
+ * `class="dip"`). Client, 5 nov. 2026 (DIP généré relu : 206 pages, dont des dizaines presque
+ * vides) : les réglages « saut de page avant chaque chapitre (H2) / sous-chapitre (H3) » de la
+ * mise en page (`#doc-breaks`) ouvraient une page neuve pour chaque petite section du DIP
+ * (« A - … », « B - … ») et chaque article du contrat, et laissaient « CHAPITRE I » seul sur sa
+ * page (le titre suivant, un H2 aussi, repartait sur une autre). Pour ces documents, seuls les
+ * GRANDS titres ouvrent une page : « CHAPITRE … » / « HOOFDSTUK … », les parties du contrat
+ * (« I. DÉFINITIONS… », « IV. CONDITIONS PARTICULIÈRES… ») et ses annexes (« ANNEXE 14 : … ») —
+ * jamais le premier titre du document. Ailleurs, un titre qui suit immédiatement un autre titre
+ * ne repart plus sur une nouvelle page. Rien n'est réécrit dans le texte.
+ */
+function docpdf_sauts(string $html): string
+{
+    $css = '.doc-body h1+h2,.doc-body h2+h2,.doc-body h1+h3,.doc-body h2+h3,.doc-body h3+h3'
+        . '{break-before:auto!important;page-break-before:auto!important}';
+    $p = strpos($html, 'class="dip"');
+    if ($p !== false) {
+        $css .= '.doc-body .dip h2,.doc-body .dip h3{break-before:auto!important;page-break-before:auto!important}'
+            . '.doc-body .dip h2.dip-chap{break-before:page!important;page-break-before:always!important}';
+        $html = (string) preg_replace_callback('#<h2(\s[^>]*)?>(.*?)</h2>#su', function ($m) {
+            $t = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if (!preg_match('#^(CHAPITRE|HOOFDSTUK|ANNEXE|BIJLAGE)\b|^[IVX]+\.\s#u', $t)) return $m[0];
+            return '<h2 class="dip-chap"' . preg_replace('#\sclass="[^"]*"#', '', (string) ($m[1] ?? '')) . '>' . $m[2] . '</h2>';
+        }, $html);
+        // Le premier grand titre d'un document ne pousse pas une page blanche devant lui :
+        // seul celui qui suit du contenu garde son saut.
+        $debut = strpos($html, 'class="dip"');
+        $prem = strpos($html, '<h2 class="dip-chap"', (int) $debut);
+        if ($prem !== false) {
+            $avant = substr($html, (int) $debut, $prem - (int) $debut);
+            if (!preg_match('#</(p|table|ul|ol|li|section)>#i', $avant)) {
+                $html = substr_replace($html, '<h2', $prem, strlen('<h2 class="dip-chap"'));
+            }
+        }
+    }
+    $style = '<style id="doc-sauts">' . $css . '</style>';
+    return stripos($html, '</head>') !== false ? (string) preg_replace('#</head>#i', $style . '</head>', $html, 1) : $style . $html;
+}
+
+/**
+ * Garder un titre ou une annonce (« Le Candidat : ») avec ce qui le suit — wkhtmltopdf ignore
+ * `page-break-after: avoid` : « Le Candidat : » finissait seul en bas de la page 1, sa liste sur
+ * la page 2. Dans un document du Registre légal, une suite de titres / annonces et le premier bloc
+ * qui la suit (un paragraphe, le premier point d'une liste, un petit tableau) sont mis dans un
+ * cadre insécable. Un paragraphe très long ou un grand tableau n'est pas retenu (il laisserait un
+ * grand blanc) : le titre reste alors à sa place.
+ */
+function docpdf_garde(string $html): string
+{
+    if (!str_contains($html, 'class="dip"')) return $html;
+    $tete = '(?:<h[1-4]\b[^>]*>.*?</h[1-4]>|<p class="dip-(?:intro|l3)"[^>]*>.*?</p>)';
+    $re = '#((?:' . $tete . '\s*)+)(<p\b[^>]*>.*?</p>|<(ul|ol)\b([^>]*)>(\s*<li\b[^>]*>.*?</li>)|<table\b.*?</table>)#su';
+    $r = preg_replace_callback($re, function ($m) {
+        $tetes = $m[1];
+        $bloc = $m[2];
+        $ouvre = '<div class="dip-garde" style="page-break-inside:avoid;break-inside:avoid">';
+        // Un titre de grand chapitre garde son saut de page : sur le cadre, plus sur le titre.
+        if (str_starts_with(ltrim($tetes), '<h2 class="dip-chap"')) {
+            $ouvre = '<div class="dip-garde" style="page-break-inside:avoid;break-inside:avoid;page-break-before:always;break-before:page">';
+            $tetes = (string) preg_replace('#^(\s*)<h2 class="dip-chap"#', '$1<h2', $tetes, 1);
+        }
+        if (($m[3] ?? '') !== '') {
+            $balise = $m[3];
+            $attr = (string) ($m[4] ?? '');
+            if (preg_match('#\sstyle=#i', $attr)) return $m[0];
+            $suite = '';
+            if ($balise === 'ol') {
+                $debut = preg_match('#\sstart="(\d+)"#i', $attr, $s) ? (int) $s[1] : 1;
+                $attr2 = (string) preg_replace('#\sstart="\d+"#i', '', $attr) . ' start="' . ($debut + 1) . '"';
+            } else {
+                $attr2 = $attr;
+            }
+            $suite = '<' . $balise . $attr2 . ' style="margin-top:0">';
+            return $ouvre . $tetes . '<' . $balise . $attr . ' style="margin-bottom:0">' . $m[5] . '</' . $balise . '></div>' . $suite;
+        }
+        $texte = strip_tags($bloc);
+        if (str_starts_with($bloc, '<table')) {
+            if (substr_count(strtolower($bloc), '<tr') > 8) return $m[0];
+        } elseif (mb_strlen($texte) > 1100) {
+            return $m[0];
+        }
+        return $ouvre . $tetes . $bloc . '</div>';
+    }, $html);
+    return is_string($r) ? $r : $html;
+}
+
+/**
  * La version « papier » d'un document pour wkhtmltopdf : même texte, même charte, ce que
  * ce WebKit sait lire. Rien n'est réécrit dans le contenu ; seuls les styles de la page
  * (variables, flexbox, calc, pied fixe) sont traduits ou neutralisés.
@@ -166,6 +256,7 @@ function docpdf_pied_html(string $paraphe, int $decalage = 0, int $total = 0): s
 function docpdf_papier(string $html): array
 {
     [$paraphe, $html] = docpdf_paraphe($html);
+    $html = docpdf_garde($html);
     // Les styles propres à Chromium (n° de page @page, pied fixe) : le pied de wkhtmltopdf les remplace.
     $html = (string) preg_replace('#<style id="doc-(numeros|paraphe)">.*?</style>#s', '', $html);
     $html = docpdf_variables_css($html);
@@ -187,6 +278,9 @@ function docpdf_papier(string $html): array
         . '.doc-spacer{display:none!important}'
         . '.doc-head{display:-webkit-box!important;-webkit-box-pack:justify;-webkit-box-align:start}'
         . '.doc-head__logo{background-repeat:no-repeat!important;background-size:contain!important;-webkit-box-flex:0}'
+        // Le petit logo du bas avait une opacité de .45 : ce WebKit partage l'image avec le logo
+        // de l'en-tête et l'éclaircissait aussi (logo presque effacé sur la page 1 du DIP).
+        . '.doc-foot__mark{opacity:1!important}'
         . 'h1,h2,h3,h4,h5,.doc-title{page-break-after:avoid;page-break-inside:avoid}'
         . 'tr,li,img,svg,figure{page-break-inside:avoid}'
         . 'thead{display:table-header-group}'
@@ -238,7 +332,7 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
     $m = docpdf_moteur();
     if ($m === null) { $err = 'Aucun moteur PDF sur le serveur (wkhtmltopdf « patched qt » ou Chromium).'; return null; }
     $moteur = $m['type'] === 'wk' ? 'wkhtmltopdf' : 'chromium';
-    $docs = is_array($html) ? array_values($html) : [$html];
+    $docs = array_map('docpdf_sauts', is_array($html) ? array_values($html) : [$html]);
     $tmp = [];
     $sortie = tempnam(sys_get_temp_dir(), 'docpdf') . '.pdf';
     $msg = '';
@@ -680,7 +774,7 @@ function docpdf_document(int $id, bool $forcer = false): array
     if (trim($html) === '') return ['ok' => false, 'err' => 'Document vide.', 'nom' => $nom];
     $trous = docpdf_trous($html);
     if ($trous) return ['ok' => false, 'err' => 'Variables non remplies : ' . implode(', ', array_slice($trous, 0, 6)) . '. Régénérez le document.', 'nom' => $nom];
-    $empreinte = sha1($html);
+    $empreinte = sha1('v' . DOCPDF_PAPIER_V . "\n" . $html);
     if (!$forcer) {
         $c = db()->prepare('SELECT pdf, pages, octets, moteur FROM crm_doc_pdf WHERE doc_id = ? AND empreinte = ?');
         $c->execute([$id, $empreinte]);
