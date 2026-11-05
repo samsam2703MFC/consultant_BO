@@ -72,3 +72,11 @@ echo "Documents générés en 24 h :\n";
 foreach ($pdo->query("SELECT d.id, d.created_at, t.code FROM crm_documents d LEFT JOIN crm_doc_templates t ON t.id = d.template_id
                       WHERE d.created_at > NOW() - INTERVAL 1 DAY ORDER BY d.id DESC LIMIT 40")->fetchAll() as $d)
     echo "  · #{$d['id']} · {$d['created_at']} · " . ($d['code'] ?: '(sans modèle)') . "\n";
+
+// Le DIP peut-il encore se régénérer ? (DIP signé ou remise scannée = verrouillé)
+if ($dip && function_exists('dip_verrou')) {
+    $v = dip_verrou((string) $dip['prospect']);
+    echo "\nVerrou du DIP : " . ($v ? 'OUI — pièce « ' . $v['libelle'] . ' » déposée le ' . $v['le'] : 'non, le DIP peut être régénéré') . "\n";
+}
+echo "Fichiers du projet #15 et leur vue :\n";
+foreach (proj_liste_ecran(15) as $f) echo "  · {$f['ref']} · {$f['dossier']} · {$f['nom']} · vue " . ($f['vue'] ?: '—') . "\n";
