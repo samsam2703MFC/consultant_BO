@@ -1,5 +1,5 @@
 /**
- * Phases du parcours — le bloc de réglage (Paramètres → Étapes du parcours).
+ * Phases du parcours — le bloc de réglage (Paramètres → Recrutement → Parcours).
  *
  * Quatorze étapes alignées se lisent mal. Une phase regroupe des étapes
  * contiguës sous un nom et une couleur, et cette bande coiffe ensuite chaque

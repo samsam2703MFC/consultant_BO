@@ -364,7 +364,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
     return (
       <section style={{ marginTop: 28 }}>
         <SectionTitle />
-        <div style={{ ...panel, fontSize: '13px', color: '#86868B', lineHeight: 1.6 }} title="Paramètres → Paramètres généraux → Campagnes → « Magasins »">
+        <div style={{ ...panel, fontSize: '13px', color: '#86868B', lineHeight: 1.6 }} title="Paramètres → Recrutement → Campagnes → « Magasins »">
           Aucune campagne n'est rattachée à un magasin.
         </div>
       </section>

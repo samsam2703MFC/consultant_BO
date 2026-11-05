@@ -102,7 +102,7 @@ export type RenvoiEtape1 = {
 
 export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onClose, onTermine }: {
   fiches: Candidate[]
-  /** SMS connecté (Paramètres → Intégrations → SMS) : la case « + SMS » est proposée, cochée. */
+  /** SMS connecté (Paramètres → Connexions → SMS) : la case « + SMS » est proposée, cochée. */
   smsPret?: boolean
   /** « Renvoyer l'étape 1 » aux dossiers ouverts d'un lieu (ignore `fiches`). */
   renvoi?: RenvoiEtape1
@@ -255,7 +255,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
       tous.push(...r.resultats)
       setResultats((x) => { const n = { ...x }; for (const y of r.resultats!) n[y.email] = y; return n })
       setEnvoi({ fait: Math.min(cibles.length, i + LOT), total: cibles.length })
-      if (r.resultats.some((y) => y.statut === 'sans_smtp')) { setErreur("L'e-mail n'est pas connecté (Paramètres → Intégrations → E-mail) : rien n'est parti."); break }
+      if (r.resultats.some((y) => y.statut === 'sans_smtp')) { setErreur("L'e-mail n'est pas connecté (Paramètres → Connexions → E-mail) : rien n'est parti."); break }
     }
     setEnvoi(null)
     enCours.current = false
@@ -291,7 +291,7 @@ export default function PremierMailGroupe({ fiches, smsPret = false, renvoi, onC
           <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 12, paddingRight: 30 }}>Envoyer le 1er e-mail à {liste.length} candidat{liste.length > 1 ? 's' : ''} qui n'ont rien reçu</div>
         )}
 
-        {smtpKo && alerte(<>L'e-mail n'est pas connecté (Paramètres → Intégrations → E-mail) : <b>rien ne peut partir</b> tant qu'il ne l'est pas.</>, true)}
+        {smtpKo && alerte(<>L'e-mail n'est pas connecté (Paramètres → Connexions → E-mail) : <b>rien ne peut partir</b> tant qu'il ne l'est pas.</>, true)}
         {nonTraduits.length > 0 && alerte(<>
           Pas de traduction en {[...new Set(nonTraduits.map((c) => NOM_LANGUE[langDe(c)] ?? langDe(c)))].join(' et ')} : <b>{nonTraduits.map((c) => c.name).join(', ')}</b> ne recevr{nonTraduits.length > 1 ? 'ont' : 'a'} rien.
           À ajouter : étape 1 → « 🌐 Traductions », puis rouvrir cette fenêtre.

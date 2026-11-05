@@ -4,7 +4,7 @@ import { apercuAccuse, urlPiece, type ApercuAccuse as Apercu } from './api'
 import { apercuEtroit } from './docmerge'
 
 /**
- * « 👁 Voir l'e-mail automatique » (Paramètres → Étapes du parcours →
+ * « 👁 Voir l'e-mail automatique » (Paramètres → Recrutement → Parcours →
  * Dossier reçu → 2. Envois). Client, oct. 2026 : « avant l'envoi, donner la
  * possibilité de visualiser le mail et les annexes ».
  *
@@ -76,7 +76,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
           <>
             {d.etape === false && alerte(<>L'étape 1 n'a <b>pas de modèle d'e-mail</b> : c'est l'ancien accusé générique qui part, sans annexe.</>)}
             {d.traduit === false && alerte(<>Traduction en {nomLangue} incomplète : l'objet ou le texte partirait <b>en français</b>. À ajouter sous le modèle : « 🌐 Traductions ».</>, true)}
-            {d.smtp === false && alerte(<>L'e-mail n'est pas connecté (Paramètres → Intégrations → E-mail) : <b>rien ne part</b> tant qu'il ne l'est pas.</>, true)}
+            {d.smtp === false && alerte(<>L'e-mail n'est pas connecté (Paramètres → Connexions → E-mail) : <b>rien ne part</b> tant qu'il ne l'est pas.</>, true)}
             {(d.manque ?? []).length > 0 && alerte(<>Ne partirai{(d.manque ?? []).length > 1 ? 'en' : ''}t pas : {(d.manque ?? []).join(', ')}.</>, true)}
 
             <div title="Lien du questionnaire montré en exemple : le vrai, personnel, est créé pour chaque candidat à l'envoi."

@@ -198,7 +198,7 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
   return (
     <Fenetre titre="🔎 Trouver des agences immobilières" onClose={() => { stop.current = true; onClose() }} large={1320}>
       <div style={{ padding: '14px 18px', borderBottom: `1px solid ${LIGNE}`, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-        {data && !data.google && <div style={{ width: '100%', color: '#9B2C2C', fontSize: '12.5px' }}>⚠ Clé Google absente : Paramètres → Intégrations → « Étude de faisabilité (Scouting) ».</div>}
+        {data && !data.google && <div style={{ width: '100%', color: '#9B2C2C', fontSize: '12.5px' }}>⚠ Clé Google absente : Paramètres → Connexions → « Étude de faisabilité (Scouting) ».</div>}
         <label style={{ fontSize: '12.5px', color: SEC }}>Où</label>
         <select value={zone} onChange={(e) => setZone(e.target.value)} style={{ ...champ, width: 'auto', minWidth: 210 }} disabled={!!encours}>
           <option value="">Toute la Belgique</option>
@@ -466,7 +466,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   title="Un SMS part juste après l’e-mail, seulement vers un numéro mobile">
                   <input type="checkbox" checked={sms} disabled={!smsPret} onChange={(e) => setAvecSms(e.target.checked)} /> + SMS « je vous ai envoyé un e-mail »
                 </label>
-                {smsPret === false && <div style={{ fontSize: '12px', color: AMBRE, marginTop: 4 }}>⚠ SMS non connecté : Paramètres → Intégrations → SMS.</div>}
+                {smsPret === false && <div style={{ fontSize: '12px', color: AMBRE, marginTop: 4 }}>⚠ SMS non connecté : Paramètres → Connexions → SMS.</div>}
                 {sms && (() => {
                   const k = coutSms(m.sms[onglet].texte)
                   return (

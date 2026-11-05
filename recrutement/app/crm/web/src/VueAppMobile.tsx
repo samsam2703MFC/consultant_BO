@@ -127,7 +127,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
     if (!a) { onFlash(false, p.role === 'f' ? 'Ajoutez d’abord l’e-mail du formateur.' : 'Ce candidat n’a pas d’e-mail sur sa fiche.'); return }
     if (!window.confirm(`Envoyer le lien de l’application à ${a} ?`)) return
     const r = await envoyerLienFormation(p)
-    const raison = r.erreur === 'sans_smtp' ? 'e-mail non connecté (Paramètres → Intégrations)' : r.erreur === 'adresse' ? 'adresse illisible' : r.erreur
+    const raison = r.erreur === 'sans_smtp' ? 'e-mail non connecté (Paramètres → Connexions)' : r.erreur === 'adresse' ? 'adresse illisible' : r.erreur
     onFlash(!!r.d?.ok, r.d?.ok ? `Lien envoyé à ${a}.` : `Envoi impossible : ${raison}.`)
   }
   const nouveau = async (p: Parameters<typeof nouveauLienFormation>[0], qui: string) => {

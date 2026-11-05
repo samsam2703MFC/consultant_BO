@@ -1575,12 +1575,21 @@
 
 ## Paramètres : un réglage, un seul endroit
 
-- Six onglets (+ Consultants pour l'admin) : Étapes du parcours ·
-  Formulaires · Page franchise (contenus, photos, vidéos — l'ancien « Espace
-  candidat & page franchise », portail retiré en oct. 2026) ·
-  Documents & mise en page (modèles, papier, **e-mails**) · Paramètres
-  généraux · Intégrations. Les anciens « Vidéos & documents », « Autres
-  paramètres » et « Localisation » ont été fondus ou retirés.
+- **Cinq familles, un sous-menu à gauche** (client, 5 nov. 2026 : « retravailler toute la page Paramètres pour avoir
+  quelque chose de logique et construit » — maquette A retenue) : `parametres.ts` (`FAMILLES`, `RUBRIQUES`, `rubriqueDe`),
+  `.crm-param*` (`styles.css` ; sous 1000 px le sous-menu passe au-dessus, en ligne qui défile).
+  · **Recrutement** : Parcours (sous-onglets « Étapes, phases & qui fait quoi » · « Motifs d'arrêt & leads sans
+  réponse ») · Questionnaires · Rendez-vous (créneaux, lieux et responsables) · Campagnes · Page franchise ;
+  · **Documents** : Modèles · Mise en page (documents, e-mails) · Conditions du contrat (↗ Légal → Contrats) ;
+  · **Développement** : Référentiel implantation ;
+  · **Connexions** : E-mail · SMS · Meta (formulaires + publicités) · Google · Signature · Intelligence artificielle ·
+  Données du réseau (Cockpit, TF Buddy, Étude de faisabilité) · Clés d'intégration (admin) ;
+  · **Équipe** : Contacts & notifications · Consultants (admin) · Outils de reprise (admin : corriger le partage,
+  rattacher les fiches).
+  Adresse `#/parametres/<rubrique>/<bloc>` (`route.ts`) ; les anciens onglets (`etapes`, `general`, `integrations`…) et
+  leurs ancres restent lisibles (`rubriqueDe` : `#/parametres/integrations/publicites-meta` → Meta). `allerReglages(t,
+  ancre)` accepte une rubrique ou un ancien onglet. Les textes « Paramètres → … » des écrans suivent les nouveaux noms.
+  Un nouveau bloc va dans SA rubrique (`SettingsHub`, prop `rubrique`), jamais dans un fourre-tout.
 - Les écrans **renvoient** aux Paramètres au lieu d'en garder une copie :
   « ⚙ E-mail » (Messagerie), « ⚙ Google Agenda » (Rendez-vous), « ⚙ IA »
   (Documents) appellent `allerReglages('integrations')` dans `App.tsx`.

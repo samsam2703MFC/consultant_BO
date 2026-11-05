@@ -42,7 +42,8 @@ import Messagerie from './Messagerie'
 import Analytics from './Analytics'
 import Leads, { suggererLieux, type LieuActif } from './Leads'
 import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
-import SettingsHub, { type SettingsHubTab } from './SettingsHub'
+import SettingsHub from './SettingsHub'
+import { FAMILLES, RUBRIQUES, rubriqueDe, type Rubrique } from './parametres'
 import SettingsGuide from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
@@ -115,20 +116,7 @@ type SourcesCases = {
 type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion'
 
 // ---- onglets du back office « Paramètres » (#3) ----
-type SettingsTab = 'etapes' | SettingsHubTab | 'implantation' | 'consultants'
-// `adminOnly` : onglet réservé aux administrateurs (gestion des consultants + journal).
-const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
-  { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
-  { key: 'formulaires', label: 'Formulaires', icon: <><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /></> },
-  { key: 'portail', label: 'Page franchise', icon: <><rect x="2" y="4" width="20" height="16" rx="2" /><path d="m10 9 5 3-5 3z" /></> },
-  { key: 'documents', label: 'Documents & mise en page', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
-  { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
-  { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
-  // Référentiel implantation (client, 5 nov. 2026 : « descendre le Référentiel réseau dans le menu Paramètres, divisé en
-  // plusieurs onglets ») : compte de résultat · financement · catalogue des postes · prix au m² & fournisseurs.
-  { key: 'implantation', label: 'Référentiel implantation', icon: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
-  { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
-]
+type SettingsTab = Rubrique
 
 /** Les six haltes du panneau d'étape — une question par halte. Les titres sont
  *  courts pour que le fil tienne sur une ligne ; le détail est en info-bulle. */
@@ -597,16 +585,22 @@ export default function App() {
   const [contratsRev, setContratsRev] = useState(0)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (routeSection('parametres') || 'etapes') as SettingsTab)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')))
+  // Parcours : « Étapes & phases » ou « Règles » (motifs d'arrêt, leads sans réponse).
+  const [parcoursOnglet, setParcoursOnglet] = useState<'etapes' | 'regles'>(() => (/motif|silence|sans-reponse/.test(routeId('parametres')) ? 'regles' : 'etapes'))
   // L'ancien écran « Implantations » (#/implantations) vit désormais dans Paramètres → Référentiel implantation.
-  useEffect(() => { if (s.view === 'implantations') { setSettingsTab('implantation'); set({ view: 'settings', openIdx: null, openCand: null }) } }, [s.view])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (s.view === 'implantations') { setSettingsTab('referentiel'); set({ view: 'settings', openIdx: null, openCand: null }) } }, [s.view])   // eslint-disable-line react-hooks/exhaustive-deps
   /** Bloc des Paramètres nommé par l'adresse (#/parametres/<onglet>/<bloc>), pour l'onglet `tab`. */
-  const [reglagesAncre, setReglagesAncre] = useState<{ tab: string; a: string }>(() => ({ tab: routeSection('parametres'), a: routeId('parametres') }))
+  const [reglagesAncre, setReglagesAncre] = useState<{ tab: string; a: string }>(() => ({ tab: rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')), a: routeId('parametres') }))
   const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
   const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
-  const allerReglages = (t: SettingsTab) => { setSettingsTab(t); set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
+  /** Paramètres : une rubrique, ou un ancien onglet (« integrations »…) et son bloc — `rubriqueDe` (parametres.ts). */
+  const allerReglages = (t: string, ancre = '') => {
+    setSettingsTab(rubriqueDe(t, ancre)); if (/motif|silence|sans-reponse/.test(ancre)) setParcoursOnglet('regles')
+    set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 })
+  }
   /** Écran Leads, en haut de page : on y arrive aussi du bas des Paramètres
    *  (bloc Facebook, sous E-mail et SMS) — sans remonter, on atterrissait au
    *  milieu de la liste au lieu des formulaires à valider. */
@@ -1523,7 +1517,7 @@ export default function App() {
     if (etapeArrivee) void sendStageEmail(c, etapeArrivee, idx, {
       origine: 'encodage',
       noEmail: `Candidat « ${c.name} » ajouté. Renseignez son e-mail pour lui envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
-      noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
+      noSmtp: `Candidat « ${c.name} » ajouté. Connectez l'e-mail (Paramètres → Connexions → E-mail) pour envoyer l'e-mail de l'étape ${idx + 1} « ${etapeArrivee.name} ».`,
     })
   }
   /** Emplacements actifs (ni archivés ni attribués), triés : ceux qu'on peut donner à un lead. */
@@ -1674,7 +1668,7 @@ export default function App() {
       trad = { ok: t.ok, ia: t.ia }
     }
     if (!c.email) { showFlash(false, msg?.noEmail ?? `Étape validée. Renseignez l'e-mail de ${c.name} dans son dossier pour l'envoi automatique.`); return false }
-    if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour l'envoi automatique.`); return false }
+    if (!settings?.smtpConfigured) { showFlash(false, msg?.noSmtp ?? `Étape validée. Connectez l'e-mail (Paramètres → Connexions → E-mail) pour l'envoi automatique.`); return false }
     // Rendez-vous du candidat → alimente les variables {rdv_*} du modèle.
     const appts = (await listAppointments(c.name)).appointments
     const apptVu = nextAppointment(appts)
@@ -1720,7 +1714,7 @@ export default function App() {
     let body = applyVars(bodyTpl, vars)
     // Questionnaire de l'étape : si le modèle ne place pas {formulaire} lui-même,
     // le bouton « Remplir le questionnaire » est ajouté automatiquement — sauf si
-    // l'étape l'a désactivé (case dans Paramètres → Étapes du parcours).
+    // l'étape l'a désactivé (case dans Paramètres → Recrutement → Parcours).
     if (vars.formulaire && !used.has('formulaire') && stage.formButton !== false) body += `\n\n${fixe('lien.questionnaire', lang)} : ${vars.formulaire}`
     // Plus rien n'est ajouté d'office : le lien vers l'espace candidat partait
     // en pied de CHAQUE e-mail d'étape sans qu'aucun réglage ne le commande —
@@ -2103,7 +2097,7 @@ export default function App() {
       // ({etape}), traduit comme pour l'e-mail — même cache.
       const avecEtape = varsUsed(tpl).has('etape')
       const [tSms, tNom] = await Promise.all([traduire([tpl], langSms, 'sms'), avecEtape ? traduire([stage.name], langSms) : Promise.resolve(null)])
-      if (!tSms.ok || (tNom && !tNom.ok)) { showFlash(false, `SMS non envoyé à ${c.name} : sa langue est le ${nomLangue(langSms)} et la traduction du modèle n'a pas pu être produite. Traduisez-le dans Paramètres → Étapes du parcours → 2. Envois → SMS → « Traductions ».`); return }
+      if (!tSms.ok || (tNom && !tNom.ok)) { showFlash(false, `SMS non envoyé à ${c.name} : sa langue est le ${nomLangue(langSms)} et la traduction du modèle n'a pas pu être produite. Traduisez-le dans Paramètres → Recrutement → Parcours → 2. Envois → SMS → « Traductions ».`); return }
       tpl = tSms.textes[0]
       if (tNom) etapeSms = tNom.textes[0]
     }
@@ -2540,7 +2534,7 @@ export default function App() {
     if (!v) return
     dernierEcran.current = cleEcran(r)
     if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
-    if (v === 'settings') { setSettingsTab((r.section || 'etapes') as SettingsTab); setReglagesAncre({ tab: r.section || 'etapes', a: r.id }) }
+    if (v === 'settings') { const rb = rubriqueDe(r.section || 'parcours', r.id); setSettingsTab(rb); setReglagesAncre({ tab: rb, a: r.id }); if (/motif|silence|sans-reponse/.test(r.id)) setParcoursOnglet('regles') }
     if (v === 'contrats') setContratsOnglet((r.section || 'suivi') as 'suivi' | 'conditions')
     if (v === 'marque') setRegistreOnglet((r.section || 'docs') as OngletRegistre)
     if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
@@ -2978,7 +2972,7 @@ export default function App() {
   const demanderGeneration = (d: DemandeGeneration) => {
     const parCode = (code: string) => templates.find((t) => t.code === code && t.active !== false)
     const t = parCode(d.code)
-    if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents & mise en page).`); return }
+    if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents → Modèles).`); return }
     const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
     setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja })
   }
@@ -3384,7 +3378,7 @@ export default function App() {
               onRemplir={async (fid) => {
                 if (!w.email) { showFlash(false, `Renseignez l'e-mail de ${w.name} dans sa fiche pour saisir ses réponses.`); return }
                 const f = (await listForms(true)).find((x) => x.id === fid)
-                if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Formulaires.'); return }
+                if (!f) { showFlash(false, 'Questionnaire introuvable — vérifiez Paramètres → Recrutement → Questionnaires.'); return }
                 setFormFill({ form: f, email: w.email, cand: w.name })
               }}
               onRenvoyerForm={(fid, nom) => setRenvoiForm({ fid, nom })}
@@ -3685,7 +3679,7 @@ export default function App() {
                         else showFlash(false, 'Ces dossiers ont déjà reçu un e-mail, ou leur adresse est revenue : ouvrez leur fiche.')
                       }}
                       onRetour={() => setEtapeFiltre(null)}
-                      onReglages={() => allerReglages('etapes')} />
+                      onReglages={() => allerReglages('parcours')} />
                   )
                 })() : (
                   <VueEnsemble stages={s.stages} phases={phases}
@@ -3699,14 +3693,14 @@ export default function App() {
           {/* ---- DÉVELOPPEMENT : Étude de faisabilité (Scouting recopié du BO) et Agences ---- */}
           {s.view === 'scouting' && (
             <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: '#86868B' }}>Chargement de l'Étude de faisabilité…</div>}>
-              <VueScouting allerReglages={() => allerReglages('integrations')} cible={cibleScouting} />
+              <VueScouting allerReglages={() => allerReglages('donnees')} cible={cibleScouting} />
             </Suspense>
           )}
           {s.view === 'expansion' && (
             <VueExpansion points={expPoints} onPointsLus={() => setExpPoints(null)} mapsKey={settings?.mapsApiKey ?? ''} onFlash={showFlash}
               onScouting={() => aller('scouting')}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }}
-              onReglages={() => { setReglagesAncre({ tab: 'integrations', a: 'publicites-meta' }); allerReglages('integrations') }} />
+              onReglages={() => { setReglagesAncre({ tab: 'meta', a: 'publicites-meta' }); allerReglages('meta') }} />
           )}
           {s.view === 'agences' && (
             <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
@@ -3789,7 +3783,7 @@ export default function App() {
               onFlash={showFlash}
               onglet={nlOnglet} onOnglet={setNlOnglet}
               onAPreparer={setNlAPreparer}
-              onReglages={() => allerReglages('integrations')}
+              onReglages={() => allerReglages('donnees')}
             />
           )}
           {/* ---- LOCALISATIONS : chaque lieu et ce qu'il faut faire pour le développer ---- */}
@@ -3808,7 +3802,7 @@ export default function App() {
               onGerer={() => aller('emplacements')}
               onImplantation={(id) => { if (id) setImplAssistant({ implId: id }); else aller('emplacements') }}
               onFichiers={(id) => { setProjetSel(id); aller('fichiers') }}
-              onCampagnes={() => allerReglages('general')}
+              onCampagnes={() => allerReglages('campagnes')}
               geste={gesteDe}
               vivant={(c) => estVivant(c, prochainRappel.has(c.name))}
             />
@@ -4109,13 +4103,13 @@ export default function App() {
 
           {s.view === 'rendezvous' && (
             <Appointments
-              onReglages={() => allerReglages('integrations')}
+              onReglages={() => allerReglages('google')}
               candidates={s.candidates} stages={s.stages} smsPret={!!settings?.smsConfigured}
               onFlash={showFlash}
             />
           )}
 
-          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onReglages={() => allerReglages('integrations')} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
+          {s.view === 'messagerie' && <Messagerie candidates={s.candidates} user={user?.name ?? ''} onReglages={() => allerReglages('email')} initialProspect={msgFocus} onUnread={(n) => { setUnread(n); prevUnread.current = n }} />}
 
           {/* Leads Facebook / Instagram. La connexion reste dans Paramètres →
               Intégrations ; un clic sur un lead ouvre SA fiche, la seule
@@ -4164,23 +4158,50 @@ export default function App() {
                   // Formulaires Meta, journal et import des leads vivent dans
                   // l'onglet Leads, plus dans les Paramètres.
                   if (t === 'leads') { allerLeads(); return }
-                  setSettingsTab(t as SettingsTab)
+                  setSettingsTab(rubriqueDe(t))
                   window.scrollTo({ top: 0, behavior: 'smooth' })
                 }} />
               )}
-              <nav style={{ marginBottom: 22 }}>
-                <div className="crm-navtoggle" style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 3, background: '#F2F2F7', border: '1px solid rgba(60,60,67,.07)', borderRadius: 13, padding: 4, maxWidth: '100%' }}>
-                  {SETTINGS_TABS.filter((t) => !t.adminOnly || user?.role === 'admin').map((t) => (
-                    <Tab key={t.key} active={settingsTab === t.key} onClick={() => setSettingsTab(t.key)} icon={t.icon}>{t.label}</Tab>
-                  ))}
-                </div>
+              {/* Les Paramètres en cinq familles (parametres.ts, maquette A) : sous-menu à gauche, la rubrique à droite. */}
+              <div className="crm-param">
+              <nav className="crm-param-nav" aria-label="Rubriques des paramètres">
+                {FAMILLES.map((f) => {
+                  const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
+                  if (!items.length) return null
+                  return (
+                    <div key={f.titre} className="crm-param-fam">
+                      <div className="crm-param-famt">{f.titre}</div>
+                      {items.map((it) => (
+                        <button key={it.k} type="button" title={it.tip} aria-current={settingsTab === it.k ? 'page' : undefined}
+                          className={'crm-param-it' + (settingsTab === it.k ? ' on' : '')}
+                          onClick={() => {
+                            if (it.ailleurs) { setContratsOnglet('conditions'); aller('contrats'); return }
+                            setSettingsTab(it.k); window.scrollTo({ top: 0 })
+                          }}>
+                          <span>{it.label}</span>{it.ailleurs && <span className="crm-param-ext">↗</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                })}
               </nav>
+              <div className="crm-param-corps">
+                {(() => { const r = RUBRIQUES.find((x) => x.k === settingsTab); return r && (
+                  <div style={{ marginBottom: 16 }}>
+                    <div style={{ fontSize: '12px', color: '#86868B' }}>{r.famille} ›</div>
+                    <h2 title={r.tip} style={{ fontSize: '22px', fontWeight: 600, letterSpacing: '-.01em', margin: '2px 0 0' }}>{r.label}</h2>
+                  </div>
+                ) })()}
+                {settingsTab === 'parcours' && (
+                  <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 10, padding: 3, marginBottom: 16 }}>
+                    {([['etapes', 'Étapes, phases & qui fait quoi'], ['regles', 'Motifs d’arrêt & leads sans réponse']] as const).map(([k, lb]) => (
+                      <button key={k} type="button" onClick={() => setParcoursOnglet(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '7px 13px', borderRadius: 8, background: parcoursOnglet === k ? '#fff' : 'transparent', color: parcoursOnglet === k ? ACCENT : '#86868B' }}>{lb}</button>
+                    ))}
+                  </div>
+                )}
 
-              {settingsTab === 'etapes' ? (
+              {settingsTab === 'parcours' && parcoursOnglet === 'etapes' ? (
                 <div>
-                  {/* Correction appliquée côté serveur : on relit l'état, sinon
-                      les deux écrans continueraient d'afficher l'ancien partage. */}
-                  {user?.role === 'admin' && <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />}
                   <PhasesBlock stages={s.stages} settings={settings} onSaved={setSettings} />
                   {/* Qui fait quoi : la répartition des étapes entre consultants,
                       lisible d'un coup d'œil (réglée dans chaque étape). */}
@@ -4261,17 +4282,25 @@ export default function App() {
                     <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
                 </div>
-              ) : settingsTab === 'implantation' ? (
+              ) : settingsTab === 'outils' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {/* Correction appliquée côté serveur : on relit l'état, sinon les écrans afficheraient l'ancien partage. */}
+                  {user?.role === 'admin' && <ReconcileBlock onFixed={() => { void getState().then(applyIfChanged) }} />}
+                  {settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique="outils" stageNames={s.stages.map((st) => st.name)} isAdmin={user?.role === 'admin'} />}
+                </div>
+              ) : settingsTab === 'referentiel' ? (
                 <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#86868B' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} tab={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
+                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
                   onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
                   ancre={reglagesAncre.tab === settingsTab ? reglagesAncre.a : ''} onAncre={(a) => setReglagesAncre({ tab: settingsTab, a: a ?? '' })} />
               )}
+              </div>
+              </div>
             </div>
           )}
         </main>
@@ -4900,7 +4929,7 @@ export default function App() {
                 <b style={{ flex: '0 0 auto', color: stagePreview.trad?.ok === false ? ACCENT : '#2E5E8C' }}>{stagePreview.lang.toUpperCase()}</b>
                 <span>
                   {stagePreview.trad?.ok === false
-                    ? <>Ce candidat lit le <b>{nomLangue(stagePreview.lang)}</b>, mais la traduction n'a pas pu être produite : <b>le message est resté en français</b>. Traduisez le modèle (Paramètres → Étapes du parcours → « Traductions »), puis renvoyez.</>
+                    ? <>Ce candidat lit le <b>{nomLangue(stagePreview.lang)}</b>, mais la traduction n'a pas pu être produite : <b>le message est resté en français</b>. Traduisez le modèle (Paramètres → Recrutement → Parcours → « Traductions »), puis renvoyez.</>
                     : <>Envoyé en <b>{nomLangue(stagePreview.lang)}</b> — {stagePreview.trad?.ia ? <>traduit <b>automatiquement à l'instant</b>, à relire.</> : <>traduction enregistrée.</>}</>}
                 </span>
               </div>
@@ -4931,7 +4960,7 @@ export default function App() {
                       <li><b>Non activées sur cette étape</b> : {m.brutes.filter((k) => STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — elles partiront telles quelles. Activez l'option correspondante sur l'étape (lien de connexion directe, questionnaire…) ou retirez-les du modèle.</li>
                     )}
                     {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).length > 0 && (
-                      <li><b>Variables inconnues</b> : {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — sans doute une faute de frappe ; elles partiront accolades comprises. Corrigez le modèle dans Paramètres → Étapes du parcours.</li>
+                      <li><b>Variables inconnues</b> : {m.brutes.filter((k) => !STAGE_VARS.some((v) => v.key === k)).map((k) => `{${k}}`).join(' ')} — sans doute une faute de frappe ; elles partiront accolades comprises. Corrigez le modèle dans Paramètres → Recrutement → Parcours.</li>
                     )}
                     {m.rdvPasse && (
                       <li>{pvModifie
@@ -4967,7 +4996,7 @@ export default function App() {
                       </li>
                     )}
                     {m.questionnaireAbsent && (
-                      <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Lien vers le questionnaire » sur l'étape (Paramètres → Étapes du parcours).</li>
+                      <li><b>Le lien du questionnaire n'est pas dans le message</b> — le candidat n'a aucun moyen d'y accéder. Placez {'{formulaire}'} dans le modèle, ou recochez « Lien vers le questionnaire » sur l'étape (Paramètres → Recrutement → Parcours).</li>
                     )}
                   </ul>
                 </div>
@@ -5236,7 +5265,7 @@ export default function App() {
                   </div>
                   {!a && <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Calcul en cours…</div>}
                   {a && a.items.length === 0 && annexesAjout.length === 0 && (
-                    <div style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }} title="Réglage : Paramètres → Étapes du parcours → Pièces jointes">Aucune pièce automatique.</div>
+                    <div style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }} title="Réglage : Paramètres → Recrutement → Parcours → Pièces jointes">Aucune pièce automatique.</div>
                   )}
                   {/* Chaque pièce automatique a sa case : décochée, elle ne part
                       pas — c'est le serveur qui applique la sélection, par clé. */}
@@ -5508,7 +5537,7 @@ export default function App() {
             const si = clamp(cc.stageIdx, N)
             void sendStageEmail(cc, s.stages[si], si, {
               noEmail: `Renseignez l'e-mail de ${cc.name} dans sa fiche pour lui écrire.`,
-              noSmtp: "Connectez l'e-mail (Paramètres → Intégrations → E-mail) pour envoyer ce message.",
+              noSmtp: "Connectez l'e-mail (Paramètres → Connexions → E-mail) pour envoyer ce message.",
             })
             return
           }
@@ -5793,7 +5822,7 @@ export default function App() {
         const smsPret = !!settings?.smsConfigured
         // Ce qui empêche un message court de partir ; '' = rien n'empêche.
         const courtKo = !tel ? `Aucun numéro de téléphone sur la fiche de ${cd.name}.`
-          : !smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
+          : !smsPret ? 'Le SMS n’est pas connecté (Paramètres → Connexions).'
             : !tpl ? `Aucun texte court sur « ${stg.name} » — rédigez-le dans Paramètres → Étapes.` : ''
         const hasForm = stageModules.some((m) => m.stageIdx === resendIdx && m.enabled && m.moduleKey === 'questionnaire' && Number((m.config as { formId?: number } | null)?.formId ?? 0) > 0)
         return (
@@ -5804,7 +5833,7 @@ export default function App() {
             defaults={{ email: stg.notifyEmail !== false, sms: resendIdx === 0 ? false : !!stg.notifySms, whatsapp: !!stg.notifyWhatsapp }}
             caps={{
               email: !cd.email ? { ok: false, raison: `Aucune adresse e-mail sur la fiche de ${cd.name}.` }
-                : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (Paramètres → Intégrations → E-mail).' }
+                : !settings?.smtpConfigured ? { ok: false, raison: 'L’e-mail n’est pas connecté (Paramètres → Connexions → E-mail).' }
                   : !hasMailTpl ? { ok: false, raison: `Aucun modèle d’e-mail sur « ${stg.name} » — composez-le dans Paramètres → Étapes.` }
                     : { ok: true },
               sms: courtKo ? { ok: false, raison: courtKo } : { ok: true },
@@ -6638,7 +6667,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
                 <option value="">— Aucune campagne —</option>
                 {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.platform ? ` · ${c.platform}` : ''}</option>)}
               </select>
-              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Paramètres généraux → Campagnes.</div>}
+              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Recrutement → Campagnes.</div>}
             </div>
           </div>
           {/* Localisation souhaitée. Facultative : elle se décide souvent à
@@ -7054,7 +7083,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
             </div>
           )
           // Le questionnaire n'a de sens qu'avec un formulaire : on le choisit ici,
-          // dans la bibliothèque composée sous Paramètres → Formulaires.
+          // dans la bibliothèque composée sous Paramètres → Recrutement → Questionnaires.
           const picked = hasPanel && k.value === 'questionnaire' ? Number((m!.config as { formId?: number } | null)?.formId ?? 0) : 0
           const linked = hasPanel && m
             ? (
@@ -7071,7 +7100,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
                     {!picked && (
                       <div style={{ fontSize: '11.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 7 }}>
                         Tant qu'aucun formulaire n'est choisi, le candidat voit une carte vide.
-                        {forms.length === 0 && <> Aucun formulaire : composez-le dans <b>Paramètres → Formulaires</b>.</>}
+                        {forms.length === 0 && <> Aucun formulaire : composez-le dans <b>Paramètres → Recrutement → Questionnaires</b>.</>}
                       </div>
                     )}
                   </div>

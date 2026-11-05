@@ -1,0 +1,76 @@
+/**
+ * Paramètres rangés en cinq familles (client, 5 nov. 2026 : « retravailler toute la page Paramètres pour avoir quelque
+ * chose de logique et construit » — maquette A retenue : sous-menu à gauche, le réglage à droite).
+ * Une rubrique = un sujet ; les anciens onglets (etapes, general, integrations…) et leurs ancres restent lisibles par
+ * `rubriqueDe` (liens déjà envoyés, raccourcis des écrans, recherche de réglage).
+ */
+export type Rubrique =
+  | 'parcours' | 'questionnaires' | 'rendezvous' | 'campagnes' | 'franchise'
+  | 'modeles' | 'miseenpage' | 'conditions'
+  | 'referentiel'
+  | 'email' | 'sms' | 'meta' | 'google' | 'signature' | 'ia' | 'donnees' | 'cles'
+  | 'contacts' | 'consultants' | 'outils'
+
+export type ItemRubrique = { k: Rubrique; label: string; admin?: boolean; /** ouvre un autre écran */ ailleurs?: boolean; tip: string }
+export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
+  { titre: 'Recrutement', items: [
+    { k: 'parcours', label: 'Parcours', tip: 'Étapes (e-mails, SMS, pièces, cases à cocher), phases, qui fait quoi, motifs d’arrêt, leads sans réponse' },
+    { k: 'questionnaires', label: 'Questionnaires', tip: 'Formulaires envoyés aux candidats, pondération, traductions' },
+    { k: 'rendezvous', label: 'Rendez-vous', tip: 'Créneaux proposés, lieux et responsables de site' },
+    { k: 'campagnes', label: 'Campagnes', tip: 'Campagnes, plateforme, coût, magasins' },
+    { k: 'franchise', label: 'Page franchise', tip: 'Offre, chiffres, équipe, photos et vidéos de la page publique' },
+  ] },
+  { titre: 'Documents', items: [
+    { k: 'modeles', label: 'Modèles', tip: 'DIP, contrats, annexes, guides et autres modèles' },
+    { k: 'miseenpage', label: 'Mise en page', tip: 'Papier des documents et gabarit des e-mails' },
+    { k: 'conditions', label: 'Conditions du contrat', ailleurs: true, tip: 'Montants et redevances du réseau et par lieu — Légal → Contrats' },
+  ] },
+  { titre: 'Développement', items: [
+    { k: 'referentiel', label: 'Référentiel implantation', tip: 'Compte de résultat, financement, catalogue des postes, prix & fournisseurs' },
+  ] },
+  { titre: 'Connexions', items: [
+    { k: 'email', label: 'E-mail', tip: 'Envoi, réception, adresse du site' },
+    { k: 'sms', label: 'SMS', tip: 'SMSAPI, réponses des candidats, accusés de réception' },
+    { k: 'meta', label: 'Meta', tip: 'Formulaires Facebook / Instagram et publicités' },
+    { k: 'google', label: 'Google', tip: 'Agenda et adresses' },
+    { k: 'signature', label: 'Signature', tip: 'DocuSign' },
+    { k: 'ia', label: 'Intelligence artificielle', tip: 'Traductions, corrections' },
+    { k: 'donnees', label: 'Données du réseau', tip: 'Cockpit, TF Buddy, Étude de faisabilité' },
+    { k: 'cles', label: 'Clés d’intégration', admin: true, tip: 'Les clés gardées en base (administrateur)' },
+  ] },
+  { titre: 'Équipe', items: [
+    { k: 'contacts', label: 'Contacts & notifications', tip: 'Coordonnées de la marque, consultants référents, notifications' },
+    { k: 'consultants', label: 'Consultants', admin: true, tip: 'Comptes, droits et journal (administrateur)' },
+    { k: 'outils', label: 'Outils de reprise', admin: true, tip: 'Rattacher les fiches à leur emplacement, corriger le partage (administrateur)' },
+  ] },
+]
+export const RUBRIQUES = FAMILLES.flatMap((f) => f.items.map((i) => ({ ...i, famille: f.titre })))
+const CLES = new Set<string>(RUBRIQUES.map((r) => r.k))
+
+/** Une rubrique depuis une clé d'aujourd'hui OU un ancien onglet et son ancre (bloc). */
+export function rubriqueDe(t: string, ancre = ''): Rubrique {
+  if (CLES.has(t)) return t as Rubrique
+  const a = ancre.toLowerCase()
+  switch (t) {
+    case 'etapes': return 'parcours'
+    case 'formulaires': return 'questionnaires'
+    case 'portail': return 'franchise'
+    case 'documents': return /mise-en-page/.test(a) ? 'miseenpage' : 'modeles'
+    case 'implantation': return 'referentiel'
+    case 'general':
+      if (/campagne/.test(a)) return 'campagnes'
+      if (/lieux|creneau|rendez/.test(a)) return 'rendezvous'
+      if (/motif|silence|sans-reponse/.test(a)) return 'parcours'
+      return 'contacts'
+    case 'integrations':
+      if (/sms/.test(a)) return 'sms'
+      if (/meta|facebook|instagram|publicite/.test(a)) return 'meta'
+      if (/google/.test(a)) return 'google'
+      if (/docusign|signature/.test(a)) return 'signature'
+      if (/intelligence|^ia$/.test(a)) return 'ia'
+      if (/cockpit|tf-buddy|faisabilite|scouting/.test(a)) return 'donnees'
+      if (/cle/.test(a)) return 'cles'
+      return 'email'
+    default: return 'parcours'
+  }
+}

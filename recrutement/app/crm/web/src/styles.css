@@ -862,3 +862,24 @@ button, input, select, textarea { font-family: inherit; }
   .crm-exp-rail { position: static !important; }
   .crm-exp-2col { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+/* Paramètres en cinq familles (parametres.ts, maquette A, 5 nov. 2026) : sous-menu à gauche, la rubrique à droite. */
+.crm-param { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
+.crm-param-nav { position: sticky; top: 14px; border-right: 1px solid #E5E5EA; padding-right: 14px; max-height: calc(100vh - 28px); overflow-y: auto; }
+.crm-param-fam + .crm-param-fam { margin-top: 12px; }
+.crm-param-famt { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: #86868B; font-weight: 600; margin: 4px 10px 6px; }
+.crm-param-it { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: none; background: none; cursor: pointer;
+  font-family: inherit; font-size: 13px; color: #1D1D1F; padding: 7px 10px; border-radius: 8px; }
+.crm-param-it:hover { background: #F2F2F7; }
+.crm-param-it.on { background: #EDEDF2; color: #8D1D2C; font-weight: 600; }
+.crm-param-it span:first-child { flex: 1; min-width: 0; }
+.crm-param-ext { color: #86868B; font-size: 11px; }
+.crm-param-corps { min-width: 0; }
+@media (max-width: 1000px) {
+  .crm-param { grid-template-columns: 1fr; gap: 14px; }
+  .crm-param-nav { position: static; max-height: none; border-right: none; border-bottom: 1px solid #E5E5EA; padding: 0 0 10px;
+    display: flex; gap: 14px; overflow-x: auto; }
+  .crm-param-fam + .crm-param-fam { margin-top: 0; }
+  .crm-param-fam { flex: 0 0 auto; }
+  .crm-param-fam > .crm-param-it { display: inline-flex; width: auto; white-space: nowrap; }
+}

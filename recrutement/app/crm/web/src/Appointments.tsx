@@ -46,7 +46,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
   candidates: ProspectLite[]; stages: Stage[]
   /** SMS connecté : la confirmation d'un rendez-vous peut aussi partir par SMS. */
   smsPret?: boolean
-  /** Paramètres → Intégrations (Google Agenda) — un seul endroit pour ce réglage. */
+  /** Paramètres → Connexions (Google Agenda) — un seul endroit pour ce réglage. */
   onReglages?: () => void
   onFlash?: (ok: boolean, msg: string) => void
 }) {
@@ -170,7 +170,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
             <span style={{ width: 8, height: 8, borderRadius: 999, background: gcalConfigured ? '#1A6629' : '#D1D1D6' }} />
             {gcalConfigured ? 'Google Agenda connecté' : 'Google Agenda non connecté'}
           </span>
-          {onReglages && <button style={btn()} onClick={onReglages} title="Paramètres → Intégrations → Google Agenda">⚙ Google Agenda</button>}
+          {onReglages && <button style={btn()} onClick={onReglages} title="Paramètres → Connexions → Google Agenda">⚙ Google Agenda</button>}
           {/* Plus de création ici : un rendez-vous se prend depuis la fiche du
               candidat (« 📅 Rendez-vous », pour l'étape qu'il prépare). Deux points de
               saisie donnaient deux rendez-vous pour la même rencontre, et celui

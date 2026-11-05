@@ -537,7 +537,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
           <div>
             <div style={carte}>
               <div style={titreCarte}>SMS après l'e-mail</div>
-              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13.5, marginBottom: 8, opacity: smsPret ? 1 : 0.5 }} title={smsPret ? '' : 'SMS non connecté (Paramètres → Intégrations → SMS)'}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13.5, marginBottom: 8, opacity: smsPret ? 1 : 0.5 }} title={smsPret ? '' : 'SMS non connecté (Paramètres → Connexions → SMS)'}>
                 <input type="checkbox" disabled={!smsPret} checked={avecSms} onChange={(ev) => setAvecSms(ev.target.checked)} onBlur={garder} style={{ accentColor: ACCENT }} />Envoyer aussi le SMS (mobiles seulement)
               </label>
               <textarea value={sms} disabled={!avecSms} onChange={(ev) => setSms(ev.target.value)} onBlur={garder} rows={3} style={{ ...champ, resize: 'vertical' }} />

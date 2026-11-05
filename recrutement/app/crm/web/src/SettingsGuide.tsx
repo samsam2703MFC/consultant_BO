@@ -38,34 +38,34 @@ const card: React.CSSProperties = {
  *     Les mots-clés comptent autant que le libellé : on cherche « mot de passe »
  *     en pensant à l'espace candidat, « facture » en pensant aux documents. --- */
 const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
-  { label: 'Envoi des e-mails (SMTP)', tab: 'integrations', where: 'Intégrations', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
-  { label: 'SMS (SMSAPI)', tab: 'integrations', where: 'Intégrations', keys: 'sms smsapi jeton token téléphone numéro test pays' },
+  { label: 'Envoi des e-mails (SMTP)', tab: 'email', where: 'Connexions › E-mail', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
+  { label: 'SMS (SMSAPI)', tab: 'sms', where: 'Connexions › SMS', keys: 'sms smsapi jeton token téléphone numéro test pays' },
   // La CONNEXION seulement (ouverte à tout compte). Le jeton collé est celui de
   // l'utilisateur système : « Connecter et tester » en tire le jeton de la Page.
-  { label: 'Connexion Facebook / Instagram (Lead Ads)', tab: 'integrations', where: 'Intégrations', keys: 'facebook instagram meta lead ads connexion connecter tester webhook adresse de rappel publicité jeton utilisateur système page app application clé secrète' },
+  { label: 'Connexion Facebook / Instagram (Lead Ads)', tab: 'meta', where: 'Connexions › Meta', keys: 'facebook instagram meta lead ads connexion connecter tester webhook adresse de rappel publicité jeton utilisateur système page app application clé secrète' },
   // Ce qu'on fait des leads vit hors des Paramètres, dans l'onglet Leads :
   // App ouvre l'écran (onGo('leads')) au lieu d'un onglet de réglages.
   { label: 'Leads Facebook / Instagram reçus', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'leads reçus journal liste rafraîchir rattrapage récupérer sans e-mail erreur facebook instagram meta cron' },
   { label: 'Formulaires Meta : emplacement et langue à valider', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'formulaire formulaires meta facebook instagram emplacement langue valider anglais en_us mapping suggestion' },
   { label: "Importer l'historique des leads", tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'import importer historique leads passés silencieux accusé récupérer facebook instagram meta' },
-  { label: 'Prévenir à chaque nouveau lead', tab: 'integrations', where: 'Intégrations › Formulaires Facebook / Instagram', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
-  { label: 'Google Agenda', tab: 'integrations', where: 'Intégrations', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
-  { label: 'Assistant IA', tab: 'integrations', where: 'Intégrations', keys: 'ia intelligence anthropic claude note reformulation' },
-  { label: 'Signature électronique (DocuSign)', tab: 'integrations', where: 'Intégrations', keys: 'docusign signature contrat électronique' },
-  { label: 'Adresse du site', tab: 'integrations', where: 'Intégrations › E-mail', keys: 'url site lien questionnaire domaine adresse' },
-  { label: 'Étapes du parcours', tab: 'etapes', where: 'Étapes du parcours', keys: 'étape parcours modèle e-mail bloquant documents durée ordre' },
-  { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'general', where: 'Paramètres généraux', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
-  { label: 'Traductions NL / EN des e-mails', tab: 'etapes', where: 'Étapes du parcours › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
-  { label: 'Formulaires & pondération', tab: 'formulaires', where: 'Formulaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
-  { label: 'Contenus de la page franchise', tab: 'portail', where: 'Page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
-  { label: 'Modèles de documents', tab: 'documents', where: 'Documents & mise en page', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
-  { label: 'Coordonnées & consultants référents', tab: 'general', where: 'Paramètres généraux', keys: 'contact recruteur e-mail référent marque' },
-  { label: 'Lieux de rendez-vous', tab: 'general', where: 'Paramètres généraux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
-  { label: "Motifs d'arrêt du parcours", tab: 'general', where: 'Paramètres généraux', keys: 'arrêt abandon motif raison clôture stop' },
-  { label: 'Campagnes (coût, plateforme, magasins)', tab: 'general', where: 'Paramètres généraux', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
-  { label: 'Notifications', tab: 'general', where: 'Paramètres généraux', keys: 'notification alerte push navigateur' },
-  { label: 'Mise en page des e-mails', tab: 'documents', where: 'Documents & mise en page', keys: 'mise en page e-mail html signature entête pied' },
-  { label: 'Consultants & droits', tab: 'consultants', where: 'Consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },
+  { label: 'Prévenir à chaque nouveau lead', tab: 'meta', where: 'Connexions › Meta › Formulaires Facebook / Instagram', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
+  { label: 'Google Agenda', tab: 'google', where: 'Connexions › Google', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
+  { label: 'Assistant IA', tab: 'ia', where: 'Connexions › Intelligence artificielle', keys: 'ia intelligence anthropic claude note reformulation' },
+  { label: 'Signature électronique (DocuSign)', tab: 'signature', where: 'Connexions › Signature', keys: 'docusign signature contrat électronique' },
+  { label: 'Adresse du site', tab: 'email', where: 'Connexions › E-mail', keys: 'url site lien questionnaire domaine adresse' },
+  { label: 'Étapes du parcours', tab: 'parcours', where: 'Recrutement › Parcours', keys: 'étape parcours modèle e-mail bloquant documents durée ordre' },
+  { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'parcours', where: 'Recrutement › Parcours › Règles', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
+  { label: 'Traductions NL / EN des e-mails', tab: 'parcours', where: 'Recrutement › Parcours › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
+  { label: 'Formulaires & pondération', tab: 'questionnaires', where: 'Recrutement › Questionnaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
+  { label: 'Contenus de la page franchise', tab: 'franchise', where: 'Recrutement › Page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
+  { label: 'Modèles de documents', tab: 'modeles', where: 'Documents › Modèles', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
+  { label: 'Coordonnées & consultants référents', tab: 'contacts', where: 'Équipe › Contacts & notifications', keys: 'contact recruteur e-mail référent marque' },
+  { label: 'Lieux de rendez-vous', tab: 'rendezvous', where: 'Recrutement › Rendez-vous', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
+  { label: "Motifs d'arrêt du parcours", tab: 'parcours', where: 'Recrutement › Parcours › Règles', keys: 'arrêt abandon motif raison clôture stop' },
+  { label: 'Campagnes (coût, plateforme, magasins)', tab: 'campagnes', where: 'Recrutement › Campagnes', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
+  { label: 'Notifications', tab: 'contacts', where: 'Équipe › Contacts & notifications', keys: 'notification alerte push navigateur' },
+  { label: 'Mise en page des e-mails', tab: 'miseenpage', where: 'Documents › Mise en page', keys: 'mise en page e-mail html signature entête pied' },
+  { label: 'Consultants & droits', tab: 'consultants', where: 'Équipe › Consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },
 ]
 
 export default function SettingsGuide({ settings, stages, onGo }: {
@@ -97,14 +97,14 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       settings.smtpConfigured
         ? `Configuré, expéditeur ${settings.smtpFrom || 'non précisé'}.`
         : "Aucun serveur d'envoi : les e-mails d'étape et les relances ne partiront pas.",
-      'integrations')
+      'email')
 
     // 2. Adresse du site : sans elle, chaque lien envoyé au candidat est cassé.
     add(settings.siteUrl ? 'ok' : 'todo', true, 'Adresse du site',
       settings.siteUrl
         ? `Les liens candidats pointent vers ${settings.siteUrl}.`
         : "Non renseignée : les liens vers les questionnaires publics partiront incomplets.",
-      'integrations')
+      'email')
 
     // 3. Étapes : une étape sans modèle d'e-mail se valide en silence.
     const noMail = stages.filter((s) => !String(s.subject ?? '').trim() || !String(s.body ?? '').trim())
@@ -112,15 +112,15 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       stages.length === 0 ? 'Aucune étape définie : le parcours candidat est vide.'
         : noMail.length ? `${noMail.length} étape(s) sans modèle d'e-mail (${noMail.map((s) => s.name).join(', ')}) : leur validation n'écrira rien au candidat.`
           : `${stages.length} étapes, toutes avec un modèle d'e-mail.`,
-      'etapes')
+      'parcours')
 
     // 4. Où arrivent les candidatures (page franchise, Facebook, Instagram).
     //    Réglé dans « Prévenir à chaque nouveau lead » (Intégrations, admin).
     const to = settings.leadMailTo || settings.recruiterEmail || ''
     add(to ? 'ok' : 'todo', true, 'Destinataire des candidatures',
       to ? `Les nouveaux leads (page franchise, Facebook, Instagram) sont annoncés à ${to}.`
-        : 'Aucune adresse : un nouveau lead (page franchise, Facebook, Instagram) ne préviendra personne. Réglage : Intégrations › Formulaires Facebook / Instagram.',
-      'integrations')
+        : 'Aucune adresse : un nouveau lead (page franchise, Facebook, Instagram) ne préviendra personne. Réglage : Connexions › Meta › Formulaires Facebook / Instagram.',
+      'meta')
 
     // 5. Lieux de rendez-vous — seulement si une étape en demande un.
     const needsAppt = stages.some((s) => s.needsAppointment)
@@ -130,7 +130,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       add(locs ? 'ok' : 'todo', false, 'Lieux de rendez-vous',
         locs ? `${locs} lieu(x) proposés à la prise de rendez-vous.`
           : "Des étapes demandent un rendez-vous mais aucun lieu n'est proposé : le consultant devra le taper à chaque fois.",
-        'general')
+        'rendezvous')
     }
 
     // 6. Agenda Google : confort, pas vital — le CRM garde ses rappels seul.
@@ -138,14 +138,14 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       settings.gcalConfigured && settings.gcalCalendarId
         ? 'Rendez-vous et relances se synchronisent avec votre agenda.'
         : "Non relié : les rendez-vous restent dans le CRM et n'apparaîtront pas dans votre agenda Google.",
-      'integrations')
+      'google')
 
     // 7. SMS : optionnel, mais à moitié configuré il échouera à l'envoi.
     const smsOn = settings.smsConfigured && settings.smsFrom
     add(smsOn ? 'ok' : 'info', false, 'SMS (SMSAPI)',
       smsOn ? `SMS actifs sous l'expéditeur « ${settings.smsFrom} ».`
         : "Non configuré : la case « envoyer un SMS » de l'envoi du dossier restera sans effet.",
-      'integrations')
+      'sms')
 
     return out
   }, [settings, stages, forms, docs])

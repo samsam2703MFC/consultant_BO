@@ -34,7 +34,11 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   'manuel-operatoire': { partie: '', postes: 'postes', tablettes: 'tablettes' },
   guides: { dossiers: '', preouverture: 'pre-ouverture', formations: 'formations-et-competences', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
-  parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', implantation: 'referentiel-implantation', consultants: 'consultants' },
+  // Rubriques des Paramètres (parametres.ts) ; les anciens onglets restent LISIBLES (liens déjà envoyés) — rubriqueDe.
+  parametres: { parcours: 'parcours', questionnaires: 'questionnaires', rendezvous: 'rendez-vous', campagnes: 'campagnes', franchise: 'page-franchise',
+    modeles: 'modeles', miseenpage: 'mise-en-page', referentiel: 'referentiel-implantation', email: 'e-mail', sms: 'sms', meta: 'meta', google: 'google',
+    signature: 'signature', ia: 'intelligence-artificielle', donnees: 'donnees-du-reseau', cles: 'cles', contacts: 'contacts', consultants: 'consultants', outils: 'outils',
+    etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations' },
 }
 
 export type Route = {

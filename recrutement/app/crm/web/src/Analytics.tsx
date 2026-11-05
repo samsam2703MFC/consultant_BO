@@ -289,7 +289,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         <div style={{ ...card, marginTop: 16 }}>
           <h3 style={cardTitle} title="Coût de chaque campagne réparti à parts égales entre ses magasins, rapporté aux candidats de chaque emplacement">Campagnes par emplacement</h3>
           {adByZone.rows.length === 0 ? (
-            <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Paramètres généraux → Campagnes">Aucune campagne n'a de magasin.</div>
+            <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne n'a de magasin.</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 18px', alignItems: 'baseline' }}>
               <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600 }}>Emplacement</span>
@@ -341,7 +341,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ ...card, marginTop: 16 }}>
         <h3 style={cardTitle} title="Coût / lead = dépense de la campagne ÷ candidats rattachés. Conversion = candidats aboutis (boutique ouverte) ou marqués « Converti ».">Performance par campagne</h3>
         {mk.perCampaign.length === 0 ? (
-          <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Paramètres généraux → Campagnes">Aucune campagne.</div>
+          <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px 16px', alignItems: 'baseline' }}>
             <span style={hcell}>Campagne</span>

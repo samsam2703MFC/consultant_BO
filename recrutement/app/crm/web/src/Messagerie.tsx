@@ -60,7 +60,7 @@ const snippet = (m: Message) => m.body.split('\n').find((l) => l.trim())?.trim()
 const isUnread = (m: Message) => m.direction === 'entrant' && m.channel !== 'note' && m.read === false
 
 export default function Messagerie({ candidates, user, onUnread, initialProspect, onReglages }: { candidates: ProspectLite[]; user: string; onUnread?: (n: number) => void; initialProspect?: string | null
-  /** Ouvre Paramètres → Intégrations : les réglages e-mail n'existent qu'à un endroit. */
+  /** Ouvre Paramètres → Connexions : les réglages e-mail n'existent qu'à un endroit. */
   onReglages?: () => void }) {
   const [messages, setMessages] = useState<Message[]>([])
   const [hiddenMsgs, setHiddenMsgs] = useState<Message[]>([])
@@ -258,7 +258,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
           <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing} onClick={refreshNow} title="Actualiser la boîte maintenant">{refreshing ? '⟳ Actualisation…' : '⟳ Actualiser'}</button>
-          <button style={{ ...btn(), color: '#86868B', fontWeight: 500 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Intégrations → E-mail">⟳ Auto : {pollSeconds}s</button>
+          <button style={{ ...btn(), color: '#86868B', fontWeight: 500 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Connexions → E-mail">⟳ Auto : {pollSeconds}s</button>
           {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
@@ -608,7 +608,7 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
       </div>
       {!smtpConfigured && (
         <div style={{ fontSize: '11.5px', color: '#86868B', background: '#F8F8FA', borderTop: '1px solid rgba(60,60,67,.08)', padding: '8px 16px' }}>
-          E-mail non connecté : enregistré comme brouillon (Paramètres → Intégrations → E-mail).
+          E-mail non connecté : enregistré comme brouillon (Paramètres → Connexions → E-mail).
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: '1px solid rgba(60,60,67,.08)' }}>
@@ -691,7 +691,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
           <textarea ref={bodyRef} style={{ ...bare, minHeight: 150, resize: 'vertical', borderBottom: 'none' }} value={body} onChange={(e) => setBody(e.target.value)} placeholder={channel === 'note' ? 'Note interne (non envoyée)…' : 'Votre message…'} />
           {channel === 'email' && direction === 'sortant' && !smtpConfigured && (
             <div style={{ fontSize: '11.5px', color: '#86868B', background: '#F8F8FA', borderTop: '1px solid rgba(60,60,67,.08)', padding: '8px 14px' }}>
-              E-mail non connecté : enregistré comme brouillon (Paramètres → Intégrations → E-mail).
+              E-mail non connecté : enregistré comme brouillon (Paramètres → Connexions → E-mail).
             </div>
           )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderTop: '1px solid rgba(60,60,67,.08)' }}>

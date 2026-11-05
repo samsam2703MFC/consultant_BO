@@ -44,7 +44,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
   open: boolean
   /** Réactive « Annexes de l'étape » de l'étape `idx` (assistant d'import). */
   onActiverAnnexes?: (idx: number) => void
-  /** Le SMS est-il connecté (Paramètres → Intégrations) ? */
+  /** Le SMS est-il connecté (Paramètres → Connexions) ? */
   smsPret?: boolean
   candidates: Candidate[]
   stages: Stage[]
@@ -192,7 +192,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               <Choice icon="✍" title="Message libre"
                 on={() => { setMode('email'); setStep(2) }} />
               <Choice icon="💬" bg="#E7F2EA" title="Envoyer un SMS"
-                sub={!smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).'
+                sub={!smsPret ? 'Le SMS n’est pas connecté (Paramètres → Connexions).'
                   : (cand.phone ?? '').trim() ? <>Sur son mobile ({cand.phone})</>
                   : <span style={{ color: '#9B2C2C' }}>Pas de numéro de mobile : renseignez-le dans sa fiche.</span>}
                 dim={!smsPret || !(cand.phone ?? '').trim()}

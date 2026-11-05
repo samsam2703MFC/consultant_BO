@@ -109,7 +109,7 @@ export default function ApercuQuestionnaire({ formId, lang, prenom }: { formId: 
     setBusy(true); setMsg('')
     const r = await traduireLot(manquants, lang, undefined, 'questionnaire')
     setBusy(false)
-    if (!r.ok) setMsg("La traduction automatique n'a pas abouti (IA non configurée ou sans crédit). Écrivez-les dans Paramètres → Formulaires → le questionnaire → 🌐 Traductions.")
+    if (!r.ok) setMsg("La traduction automatique n'a pas abouti (IA non configurée ou sans crédit). Écrivez-les dans Paramètres → Recrutement → Questionnaires → le questionnaire → 🌐 Traductions.")
     setTour((n) => n + 1)
   }
 

@@ -1,7 +1,7 @@
 /**
  * L'entonnoir DANS une étape (client, oct. 2026 : « l'entonnoir dans chaque
  * étape » — proposition C). Les paliers sont les cases « À cocher » de
- * l'étape (Paramètres → Étapes du parcours → 5. À cocher), dans leur ordre :
+ * l'étape (Paramètres → Recrutement → Parcours → 5. À cocher), dans leur ordre :
  * combien de dossiers ont franchi chacune, qui est bloqué à laquelle, et UN
  * geste pour faire avancer tout le groupe. La validation de l'étape reste dans
  * la fiche (pièces, délai, e-mail relu) : ici, on l'ouvre.

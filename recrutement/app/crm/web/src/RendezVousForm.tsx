@@ -60,7 +60,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
   email?: string | null
   /** Téléphone de la fiche : la confirmation par SMS y part (un mobile seulement). */
   telephone?: string | null
-  /** SMS connecté (Paramètres → Intégrations → SMS). */
+  /** SMS connecté (Paramètres → Connexions → SMS). */
   smsPret?: boolean
   /** Langue du candidat : la confirmation part dans sa langue (serveur). */
   lang?: Lang
@@ -100,7 +100,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
   const [prevenir, setPrevenir] = useState(!!email && prevenirParDefaut)
   // SMS : un mobile, et le SMS connecté. Cochée comme l'e-mail.
   const numero = e164(telephone ?? '')
-  const smsRaison = !smsPret ? 'SMS non connecté — Paramètres → Intégrations → SMS' : !numero ? 'Aucun numéro de téléphone sur sa fiche' : !smsMobile(numero) ? `${telLisible(numero)} est un fixe : un SMS n’y arrive pas` : ''
+  const smsRaison = !smsPret ? 'SMS non connecté — Paramètres → Connexions → SMS' : !numero ? 'Aucun numéro de téléphone sur sa fiche' : !smsMobile(numero) ? `${telLisible(numero)} est un fixe : un SMS n’y arrive pas` : ''
   const smsPossible = !!candidat && !smsRaison
   const [parSms, setParSms] = useState(smsPossible && prevenirParDefaut)
   const [smsTexte, setSmsTexte] = useState('')

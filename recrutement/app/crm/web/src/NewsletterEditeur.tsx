@@ -508,7 +508,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
               : <><span style={{ width: 8, height: 8, borderRadius: '50%', background: ROUGE, flex: '0 0 auto' }} />
                   <span style={{ flex: 1, color: ROUGE }} title={mag?.base}>{mag?.erreur || 'Cockpit injoignable'}</span></>}
           <button type="button" onClick={() => lireMagasins(true)} title="Relire le Cockpit" style={{ border: 'none', background: 'none', cursor: 'pointer', color: MUT, fontSize: 13 }}>↻</button>
-          <button type="button" onClick={onReglages} title="Adresse de l’API du Cockpit : Paramètres → Intégrations" style={{ border: 'none', background: 'none', cursor: 'pointer', color: MUT, fontSize: 13 }}>⚙</button>
+          <button type="button" onClick={onReglages} title="Adresse de l’API du Cockpit : Paramètres → Connexions" style={{ border: 'none', background: 'none', cursor: 'pointer', color: MUT, fontSize: 13 }}>⚙</button>
         </div>
         <label style={lab}>Période</label>
         <span style={{ display: 'inline-flex', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, overflow: 'hidden' }}>

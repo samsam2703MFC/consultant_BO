@@ -20,18 +20,18 @@ const GUIDE: Group[] = [
       { q: 'Comment consigner un appel ?', a: "« 📞 Appel » dans le fil de la fiche : vous dites ce qui s'est passé (a répondu, en attente, pas de réponse) et le CRM pose la relance suivante.", where: 'Fiche → Fil → Appel', kw: 'appel telephone relance rappel' },
       { q: 'Écrire, renvoyer, rendez-vous : quelle différence ?', a: "« ✉ Écrire » (en haut de la fiche) = un message libre. « ↻ Renvoyer l'e-mail » = le message de l'étape. « 📅 Rendez-vous » = la fenêtre de rendez-vous, qui envoie UNE confirmation au candidat (avec le .ics).", where: 'Fiche', kw: 'ecrire renvoyer email rendez-vous message' },
       { q: 'Comment arrêter un parcours ?', a: "« ⛔ Arrêter le parcours » (toujours en bas à droite de la fiche) : motif, note, et e-mail facultatif au candidat. L'onglet « Le garder autrement » laisse le parcours ouvert avec un statut (Newsletter, À recontacter…).", where: 'Fiche → Arrêter le parcours', kw: 'abandon arreter cloturer motif garder autrement' },
-      { q: 'Dans quelle langue part le courrier ?', a: "Dans celle du candidat (FR, NL ou EN), réglée sur sa fiche (onglet Profil). Les modèles s'écrivent en français ; leurs traductions se relisent dans Paramètres → Étapes du parcours → 2. Envois → 🌐 Traductions.", where: 'Fiche → Profil', kw: 'langue neerlandais anglais traduction nl en' },
+      { q: 'Dans quelle langue part le courrier ?', a: "Dans celle du candidat (FR, NL ou EN), réglée sur sa fiche (onglet Profil). Les modèles s'écrivent en français ; leurs traductions se relisent dans Paramètres → Recrutement → Parcours → 2. Envois → 🌐 Traductions.", where: 'Fiche → Profil', kw: 'langue neerlandais anglais traduction nl en' },
     ],
   },
   {
     icon: '📣', title: 'Leads Facebook / Instagram', view: 'leads',
-    intro: "Les demandes arrivées par les formulaires de prospects Meta : les récupérer, régler leurs formulaires, les retrouver. La connexion à Meta se règle dans Paramètres → Intégrations.",
+    intro: "Les demandes arrivées par les formulaires de prospects Meta : les récupérer, régler leurs formulaires, les retrouver. La connexion à Meta se règle dans Paramètres → Connexions.",
     items: [
       { q: 'À quoi sert « ↻ Rafraîchir » ?', a: "Sur la ligne « Récupérer tous mes leads chez Meta » : il relit chez Meta tous les leads qu'il garde (environ 90 jours), de tous les formulaires — un lead déjà reçu n'est jamais recréé. Silencieux par défaut (aucun e-mail). La pastille dit ce qu'il a trouvé (« N nouveaux » ou « rien de nouveau ») et la section s'ouvre d'elle-même s'il y a du nouveau. Le rattrapage des leads perdus tourne aussi seul, toutes les heures.", where: 'Leads', kw: 'rafraichir meta leads recuperer' },
       { q: 'Que veut dire « Formulaires à valider » ?', a: "Chaque formulaire Meta donne à ses leads une langue et un emplacement. Une ligne est « à valider » tant que rien n'est enregistré (l'emplacement que son nom suggère est prérempli, pas retenu), si son emplacement n'est plus actif, ou s'il est déclaré en anglais chez Meta et laissé à « Langue de Meta » — choisissez alors la langue sur la ligne. « Valider » enregistre la ligne ; « Tout valider » toutes celles qui attendent, sauf celles dont la langue reste à choisir. « modifié » = retouché, pas encore enregistré ; « ✓ validé » = ses prochains leads prennent ce réglage.", where: 'Leads → Formulaires à valider', kw: 'formulaire valider mapping emplacement langue anglais en_us suggestion tout valider archive' },
       { q: 'Que montre la liste « Derniers leads reçus » ?', a: "Les 200 derniers leads, du plus récent au plus ancien : date, personne (e-mail, téléphone), Facebook ou Instagram, formulaire, campagne, l'emplacement de sa fiche et son statut — fiche créée, déjà suivi, sans e-mail (pas de fiche : le numéro est en gras pour le rappeler), erreur (retentée au prochain rattrapage). Un clic sur une ligne ouvre la fiche du candidat. Filtres : « À rappeler — sans e-mail », « Erreurs ».", where: 'Leads → Derniers leads reçus', kw: 'journal liste leads recus statut sans email erreur telephone fiche emplacement campagne' },
       { q: 'Comment importer les leads passés ?', a: "« Importer l'historique » en bas de l'écran, une fois au branchement, APRÈS avoir validé les formulaires : de 1 à 90 jours. Silencieux par défaut (ni accusé au candidat, ni alerte à l'équipe ; la case « Envoyer l'accusé et prévenir l'équipe » change cela). Un import complet d'au moins 3 jours démarre le rattrapage automatique horaire. Un lead déjà reçu n'est jamais recréé.", where: 'Leads → Importer l’historique', kw: 'import historique leads passes silencieux accuse 90 jours' },
-      { q: 'Où se règle la connexion à Facebook ?', a: "Paramètres → Intégrations → Formulaires Facebook / Instagram : ID et clé de l'application, Page, jeton, adresse de rappel, « Prévenir à chaque nouveau lead », puis « Connecter et tester ». Le bouton « Voir les leads → » ramène ici.", where: 'Paramètres → Intégrations', kw: 'connexion jeton page application webhook adresse rappel prevenir nouveau lead' },
+      { q: 'Où se règle la connexion à Facebook ?', a: "Paramètres → Connexions → Formulaires Facebook / Instagram : ID et clé de l'application, Page, jeton, adresse de rappel, « Prévenir à chaque nouveau lead », puis « Connecter et tester ». Le bouton « Voir les leads → » ramène ici.", where: 'Paramètres → Connexions', kw: 'connexion jeton page application webhook adresse rappel prevenir nouveau lead' },
     ],
   },
   {
@@ -48,8 +48,8 @@ const GUIDE: Group[] = [
     intro: "Générer le document d'un candidat et retrouver tout ce qui a été produit ou reçu.",
     items: [
       { q: 'Comment générer un document pour un candidat ?', a: "Documents → Modèles → Générer (ou en un clic depuis la fiche si le modèle est relié à l'étape). Les variables se remplissent seules.", where: 'Documents → Modèles', kw: 'generer document pdf apercu contrat dip' },
-      { q: 'Où créer ou modifier un modèle ?', a: "Dans Paramètres → Documents & mise en page — un seul éditeur, avec les étapes liées. Le papier à en-tête et l'habillage des e-mails s'y règlent aussi.", where: 'Paramètres → Documents & mise en page', kw: 'modele template creer editer mise en page charte' },
-      { q: 'Comment faire signer un document (DocuSign) ?', a: "Depuis un document généré, l'envoi à la signature électronique se fait en un clic si DocuSign est configuré (Paramètres → Intégrations).", kw: 'signature docusign electronique signer' },
+      { q: 'Où créer ou modifier un modèle ?', a: "Dans Paramètres → Documents → Modèles — un seul éditeur, avec les étapes liées. Le papier à en-tête et l'habillage des e-mails s'y règlent aussi.", where: 'Paramètres → Documents → Modèles', kw: 'modele template creer editer mise en page charte' },
+      { q: 'Comment faire signer un document (DocuSign) ?', a: "Depuis un document généré, l'envoi à la signature électronique se fait en un clic si DocuSign est configuré (Paramètres → Connexions).", kw: 'signature docusign electronique signer' },
     ],
   },
   {
@@ -57,15 +57,15 @@ const GUIDE: Group[] = [
     intro: "L'agenda des rendez-vous, synchronisé avec Google.",
     items: [
       { q: 'Comment prendre un rendez-vous ?', a: "Depuis la fiche (« 📅 Rendez-vous ») ou l'onglet Rendez-vous. Le candidat reçoit une confirmation dans sa langue, avec le .ics et les annexes choisies.", where: 'Fiche → Rendez-vous', kw: 'rdv rendez-vous prise agenda ics invitation' },
-      { q: 'Comment connecter Google Agenda ?', a: "Paramètres → Intégrations → Google : compte de service, ID de l'agenda, test de connexion. Le bouton « ⚙ Google Agenda » de l'onglet Rendez-vous y mène.", where: 'Paramètres → Intégrations', kw: 'google agenda calendar compte service connexion' },
-      { q: 'Où gérer les lieux de rendez-vous ?', a: "Paramètres → Paramètres généraux → Lieux de rendez-vous (nom, adresse, responsable de site).", where: 'Paramètres → Paramètres généraux', kw: 'lieux adresse centrale pilote franchise' },
+      { q: 'Comment connecter Google Agenda ?', a: "Paramètres → Connexions → Google : compte de service, ID de l'agenda, test de connexion. Le bouton « ⚙ Google Agenda » de l'onglet Rendez-vous y mène.", where: 'Paramètres → Connexions', kw: 'google agenda calendar compte service connexion' },
+      { q: 'Où gérer les lieux de rendez-vous ?', a: "Paramètres → Recrutement → Rendez-vous (nom, adresse, responsable de site).", where: 'Paramètres → Équipe', kw: 'lieux adresse centrale pilote franchise' },
     ],
   },
   {
     icon: '💬', title: 'Messagerie', view: 'messagerie',
     intro: "Tous les e-mails, envoyés et reçus, reliés aux candidats.",
     items: [
-      { q: 'Comment recevoir les réponses des candidats ?', a: "Paramètres → Intégrations → E-mail : activez la réception IMAP (mêmes identifiants) et l'intervalle d'actualisation. Le bouton « ⚙ E-mail » de la Messagerie y mène.", where: 'Paramètres → Intégrations → E-mail', kw: 'imap reception reponses relever actualisation' },
+      { q: 'Comment recevoir les réponses des candidats ?', a: "Paramètres → Connexions → E-mail : activez la réception IMAP (mêmes identifiants) et l'intervalle d'actualisation. Le bouton « ⚙ E-mail » de la Messagerie y mène.", where: 'Paramètres → Connexions → E-mail', kw: 'imap reception reponses relever actualisation' },
       { q: 'Puis-je supprimer un e-mail ?', a: "On ne supprime pas : on masque. L'e-mail sort de la vue mais reste conservé.", kw: 'supprimer masquer cacher archive' },
     ],
   },
@@ -88,8 +88,8 @@ const GUIDE: Group[] = [
     intro: "Six onglets ; chaque réglage n'existe qu'à un seul endroit. La recherche en tête des Paramètres trouve un réglage par mot-clé.",
     items: [
       { q: 'Où est quoi ?', a: "Étapes du parcours (e-mails, pièces, rendez-vous, phases, traductions) · Formulaires · Page franchise · Documents & mise en page (modèles, papier, e-mails) · Paramètres généraux (contacts, lieux, motifs d'arrêt, leads sans réponse, campagnes) · Intégrations (e-mail, SMS, connexion Facebook / Instagram, Google, IA, DocuSign). Les leads Facebook / Instagram eux-mêmes — formulaires à valider, liste, import — ont leur onglet, Leads.", kw: 'parametres onglets reglages ou' },
-      { q: 'Comment configurer les SMS ?', a: "Paramètres → Intégrations → SMS (SMSAPI) : jeton OAuth avec la permission « sms », plateforme .com ou .pl selon le compte, et la Belgique autorisée dans les pays d'envoi.", where: 'Paramètres → Intégrations → SMS', kw: 'sms smsapi jeton pays 101 112' },
-      { q: 'Comment activer les notifications ?', a: "Paramètres → Paramètres généraux → Notifications : navigateur puis Web Push pour être prévenu même CRM fermé (HTTPS requis).", where: 'Paramètres → Paramètres généraux', kw: 'notifications push navigateur web push https' },
+      { q: 'Comment configurer les SMS ?', a: "Paramètres → Connexions → SMS (SMSAPI) : jeton OAuth avec la permission « sms », plateforme .com ou .pl selon le compte, et la Belgique autorisée dans les pays d'envoi.", where: 'Paramètres → Connexions → SMS', kw: 'sms smsapi jeton pays 101 112' },
+      { q: 'Comment activer les notifications ?', a: "Paramètres → Équipe → Contacts & notifications : navigateur puis Web Push pour être prévenu même CRM fermé (HTTPS requis).", where: 'Paramètres → Équipe', kw: 'notifications push navigateur web push https' },
     ],
   },
   {

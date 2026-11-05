@@ -358,9 +358,9 @@ export function FicheCandidat({
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
               : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b></>}
-            {/* Qui fait cette étape — réglé dans Paramètres → Étapes du parcours. */}
+            {/* Qui fait cette étape — réglé dans Paramètres → Recrutement → Parcours. */}
             {!clos && qui && (
-              <div title="Qui s'occupe de cette étape — Paramètres → Étapes du parcours → l'étape → « Qui s'en occupe »"
+              <div title="Qui s'occupe de cette étape — Paramètres → Recrutement → Parcours → l'étape → « Qui s'en occupe »"
                 style={{ marginTop: 3, fontSize: '11.5px', color: qui(vueIdx) ? '#5A5A5F' : '#AEAEB2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 👤 {qui(vueIdx) || 'personne de désigné'}
               </div>

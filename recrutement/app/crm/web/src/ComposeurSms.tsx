@@ -90,7 +90,7 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
     const r = await sendSms(cand.name, sms.trim(), 'sms', ['Message libre'])
     if (!r.ok) {
       setBusy(false)
-      onFlash(false, r.error === 'sms_not_configured' ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).' : r.error === 'no_phone' ? `Aucun numéro exploitable pour ${cand.name}.` : `Échec de l'envoi du SMS : ${r.error || 'erreur'}.`)
+      onFlash(false, r.error === 'sms_not_configured' ? 'Le SMS n’est pas connecté (Paramètres → Connexions).' : r.error === 'no_phone' ? `Aucun numéro exploitable pour ${cand.name}.` : `Échec de l'envoi du SMS : ${r.error || 'erreur'}.`)
       return
     }
     // La liste apprend : un texte nouveau devient un modèle (générique), un

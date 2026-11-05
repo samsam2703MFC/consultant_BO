@@ -17,7 +17,7 @@
  *  - « ▦ Données » : chaque variable des modèles de la chaîne, une colonne par
  *    maillon — communes ou propres, d'où vient la valeur, celle du réseau ou du
  *    dossier choisi.
- * Le texte se modifie dans Paramètres → Documents & mise en page, les conditions
+ * Le texte se modifie dans Paramètres → Documents → Modèles, les conditions
  * dans Contrats → Conditions du contrat.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -100,7 +100,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
   layout?: string
   /** Ouvre la fiche d'un candidat (par son nom). */
   onOuvrir: (nom: string) => void
-  /** Paramètres → Documents & mise en page (les textes). */
+  /** Paramètres → Documents → Modèles (les textes). */
   onReglages: () => void
   /** Contrats → Conditions du contrat. */
   onConditions: () => void
@@ -220,7 +220,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
         ⚠ Les modèles de documents n’ont pas pu être lus (le serveur n’a pas répondu).
         {onRelireModeles && <button type="button" onClick={onRelireModeles} style={{ border: 0, background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '5px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>↻ Réessayer</button>}
       </div>)
-    return <div style={{ fontSize: 13, color: '#9B2C2C' }}>⚠ Les modèles du DIP et du contrat de franchise sont introuvables — Paramètres → Documents & mise en page.</div>
+    return <div style={{ fontSize: 13, color: '#9B2C2C' }}>⚠ Les modèles du DIP et du contrat de franchise sont introuvables — Paramètres → Documents → Modèles.</div>
   }
 
   const nApplique = chaine.filter((m) => condRemplie(m.cond, simu)).length

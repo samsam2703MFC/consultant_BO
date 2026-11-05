@@ -743,7 +743,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     }
     const av = ANNEXE_VARS.find((a) => a.code === d.code)
     if (av && n > 0 && manqueAnnexe.some((a) => a.code === av.code)) return { txt: '⚠ variables', ton: 'ko', titre: `Variables de l’annexe ${av.no} à compléter (lues dans le certificat) : onglet « Annexe ${av.no} » → « Variables de l’annexe »` }
-    if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Aucun fichier${(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} : Registre légal → le document → « Annexe du DIP », ou Paramètres → Documents & mise en page → « ${d.name} » → Pièces jointes` }
+    if (d.pieceExigee && n === 0) return { txt: '⚠ fichier à déposer', ton: 'ko', titre: `Aucun fichier${(d.annexes?.length ?? 0) ? ` en ${langDoc.toUpperCase()}` : ''} : Registre légal → le document → « Annexe du DIP », ou Paramètres → Documents → Modèles → « ${d.name} » → Pièces jointes` }
     if (n > 0) return { txt: `📎 ${n} pièce${n > 1 ? 's' : ''}${pl.some((p) => p.repli) ? ' · FR' : ''}`, ton: pl.some((p) => p.repli) ? 'neutre' : 'ok', titre: pl.map((a) => `${a.name}${a.lang ? ` (${a.lang.toUpperCase()})` : ''}${a.repli ? ' — version française, pas de version en ' + langDoc.toUpperCase() : ''}`).join(' · ') }
     return { txt: '✓ texte', ton: 'ok' }
   }

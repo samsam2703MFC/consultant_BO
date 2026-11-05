@@ -8,6 +8,7 @@ import { DEFAULT_DOC_LAYOUT, DEFAULT_MAIL_LAYOUT, applyMailLayout, textToEmailHt
 import AddressAutocomplete from './AddressAutocomplete'
 import FormsBlock from './FormsBlock'
 import SlotsBlock from './SlotsBlock'
+import type { Rubrique } from './parametres'
 import DocTemplatesTab from './DocSettings'
 import type { ProspectLite } from './Documents'
 
@@ -112,12 +113,12 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
   )
 }
 
-/** Onglets du back office « Paramètres » (le 5e, « Étapes du parcours », vit dans App.tsx
- *  aux côtés de son propre état d'édition — ce composant ne gère que les 4 autres). */
-export type SettingsHubTab = 'formulaires' | 'portail' | 'documents' | 'general' | 'integrations'
+/** Les rubriques des Paramètres que ce composant affiche (parametres.ts) — Parcours (étapes), Référentiel
+ *  implantation, Consultants et Outils de reprise vivent dans App.tsx avec leur propre état. */
+export type SettingsHubTab = Rubrique
 
-export default function SettingsHub({ settings, onSaved, tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, onConditions, ancre = '', onAncre }: {
-  settings: AiSettings; onSaved: (s: AiSettings) => void; tab: SettingsHubTab; stageNames: string[]
+export default function SettingsHub({ settings, onSaved, rubrique: tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre }: {
+  settings: AiSettings; onSaved: (s: AiSettings) => void; rubrique: Rubrique; stageNames: string[]
   candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
   /** Ouvre l'onglet Leads (formulaires à valider, journal, import). */
   onVoirLeads?: () => void
@@ -133,51 +134,51 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
       {/* Un onglet = une question. Documents : tout ce qui se met en page
           (modèles, papier, e-mails). Page franchise : ses contenus, photos et
           vidéos (l'espace candidat a été retiré, oct. 2026). */}
-      {tab === 'documents' && (<>
-        <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />
-        {/* Les Conditions du contrat vivent dans Légal → Contrats (un réglage, un seul endroit). */}
-        <Section icon="📜" title="Conditions du contrat"
-          help={<>Montants, redevances, formation, durée du contrat : les conditions du réseau et celles adaptées par emplacement, reprises par chaque DIP et chaque contrat. Elles se règlent dans <b>Légal → Contrats</b>.</>}>
-          <div style={{ marginTop: 10 }}><button type="button" style={primary} onClick={onConditions}>Ouvrir Légal → Conditions du contrat →</button></div>
-        </Section>
-        <DocLayoutBlock settings={settings} onSaved={onSaved} />
-        <MailLayoutBlock settings={settings} onSaved={onSaved} />
+      {/* Une rubrique = un sujet (parametres.ts, client, 5 nov. 2026 : « quelque chose de logique et construit »). */}
+      {tab === 'questionnaires' && <FormsBlock settings={settings} onSaved={onSaved} />}
+      {tab === 'rendezvous' && (<>
+        <SlotsBlock settings={settings} onSaved={onSaved} />
+        <LocationsBlock settings={settings} onSaved={onSaved} />
       </>)}
-      {tab === 'formulaires' && (<>
-        <FormsBlock settings={settings} onSaved={onSaved} />
-      </>)}
-      {tab === 'portail' && (<>
+      {tab === 'campagnes' && <CampaignsBlock />}
+      {tab === 'franchise' && (<>
         <LandingContentBlock settings={settings} onSaved={onSaved} />
         <SitePhotosBlock />
         <SiteVideosBlock />
       </>)}
-      {tab === 'general' && (<>
-        <ContactsBlock settings={settings} onSaved={onSaved} />
-        <LocationsBlock settings={settings} onSaved={onSaved} />
-        {/* Outil de reprise (une fois), pas un réglage : réservé à l'admin. */}
-        {isAdmin && <LienEmplacementsBlock />}
-        <SlotsBlock settings={settings} onSaved={onSaved} />
-        <NotificationsBlock settings={settings} />
-        <LeadSilenceBlock settings={settings} onSaved={onSaved} />
-        <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
-        <CampaignsBlock />
+      {tab === 'modeles' && <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />}
+      {tab === 'miseenpage' && (<>
+        <DocLayoutBlock settings={settings} onSaved={onSaved} />
+        <MailLayoutBlock settings={settings} onSaved={onSaved} />
       </>)}
-      {tab === 'integrations' && (<>
-        <EmailBlock settings={settings} onSaved={onSaved} />
-        <SmsBlock settings={settings} onSaved={onSaved} />
-        {/* Jetons Meta, adresse de rappel et destinataires des nouveaux
-            leads : ouverts à tout compte connecté (décision client). Les
-            leads eux-mêmes ont leur onglet (Leads). */}
+      {tab === 'email' && <EmailBlock settings={settings} onSaved={onSaved} />}
+      {tab === 'sms' && <SmsBlock settings={settings} onSaved={onSaved} />}
+      {/* Jetons Meta, adresse de rappel et destinataires des nouveaux leads : ouverts à tout compte connecté
+          (décision client). Les leads eux-mêmes ont leur écran (Leads). */}
+      {tab === 'meta' && (<>
         <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
-        <GoogleBlock settings={settings} onSaved={onSaved} />
+        <MetaAdsBlock />
+      </>)}
+      {tab === 'google' && <GoogleBlock settings={settings} onSaved={onSaved} />}
+      {tab === 'signature' && <DocusignBlock settings={settings} onSaved={onSaved} />}
+      {tab === 'ia' && <AiBlock settings={settings} onSaved={onSaved} />}
+      {tab === 'donnees' && (<>
         <CockpitBlock />
         <TfbuddyBlock />
         <ScoutingBlock />
-        <MetaAdsBlock />
-        {isAdmin && <ClesBlock />}
-        <AiBlock settings={settings} onSaved={onSaved} />
-        <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
+      {tab === 'cles' && isAdmin && <ClesBlock />}
+      {tab === 'contacts' && (<>
+        <ContactsBlock settings={settings} onSaved={onSaved} />
+        <NotificationsBlock settings={settings} />
+      </>)}
+      {/* Parcours : ses deux blocs de règles (les étapes elles-mêmes vivent dans App). */}
+      {tab === 'parcours' && (<>
+        <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
+        <LeadSilenceBlock settings={settings} onSaved={onSaved} />
+      </>)}
+      {/* Outil de reprise (une fois), pas un réglage : réservé à l'admin. */}
+      {tab === 'outils' && isAdmin && <LienEmplacementsBlock />}
     </div>
     </AncreCtx.Provider>
   )
@@ -2120,7 +2121,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
           <li><b>Business Suite</b> : Page Facebook et compte publicitaire dans le même portefeuille business, en <b>contrôle total</b> (Instagram passe par la Page liée).</li>
           <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code>. Paramètres de l'app → Général : <b>ID</b> et <b>clé secrète</b> ; URL de politique de confidentialité, catégorie, icône ; puis <b>Publier</b> l'app (en mode développement, seuls les leads des administrateurs arrivent).</li>
           <li>Business Suite → Paramètres → <b>Utilisateurs système</b> : un utilisateur système (rôle Employé), à qui vous attribuez l'app, la Page et le compte publicitaire ; puis « Générer un jeton » : votre app, expiration <b>Jamais</b>, permissions <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>ads_management</code>. Collez ce jeton ici : le CRM en tire lui-même le jeton de la Page.</li>
-          <li>Paramètres → Intégrations → <b>Accès aux prospects</b> : si l'accès a été personnalisé, ajoutez l'app (onglet CRM) et l'utilisateur système (Personnes). Sinon, rien à faire.</li>
+          <li>Paramètres → Connexions → <b>Accès aux prospects</b> : si l'accès a été personnalisé, ajoutez l'app (onglet CRM) et l'utilisateur système (Personnes). Sinon, rien à faire.</li>
           <li>Ici : <b>Enregistrer</b>, puis <b>Connecter et tester</b> ; dans <b>Leads</b>, validez chaque formulaire, puis « Récupérer tous mes leads chez Meta ». Test : <b>Lead Ads Testing Tool</b>, puis un vrai formulaire rempli par quelqu'un <b>sans rôle</b> sur l'app.</li>
         </ol>
       </details>

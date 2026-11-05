@@ -99,7 +99,7 @@ const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border
 
 export default function Documents({ candidates, stages, user, onReglages, onConditions, onFiche, onEmplacement }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
   /** Ouvre un onglet des Paramètres : l'IA (intégrations) ou les modèles (documents). */
-  onReglages?: (onglet: 'integrations' | 'documents') => void
+  onReglages?: (rubrique: 'ia' | 'modeles') => void
   /** Une condition du contrat à fixer : Légal → Contrats → Conditions du contrat. */
   onConditions?: (cle: string, portee: string) => void
   /** Téléphone ou civilité tapés à la génération quand la fiche ne les avait pas. */
@@ -147,7 +147,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
           </div>
           {modHelp && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
-              <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les <b>génère</b> ici ; on les crée et les modifie dans Paramètres → Documents & mise en page.</p>
+              <p style={{ margin: '0 0 6px' }}><b>Modèles</b> : les documents types réutilisables (contrat, attestation…) avec des variables remplies automatiquement. On les <b>génère</b> ici ; on les crée et les modifie dans Paramètres → Documents → Modèles.</p>
               <p style={{ margin: '0 0 6px' }}><b>Lexique</b> : le classement de tous les documents <b>générés ou téléversés</b>, rangés par <b>Type</b> et par prospect. C'est votre archive consultable.</p>
               <p style={{ margin: 0 }}><b>Génération</b> : depuis un modèle (bouton « Générer »), ou en <b>1 clic depuis la fiche d'un candidat</b> si le modèle est rattaché à son étape. L'<b>IA</b> (⚙) peut lire et résumer les documents téléversés.</p>
             </div>
@@ -161,12 +161,12 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
             {/* Les modèles se créent et s'éditent à UN endroit : Paramètres →
                 Documents & mise en page (éditeur complet, étapes liées). Ici on
                 les utilise. Deux éditeurs divergeaient. */}
-            <button onClick={() => onReglages?.('documents')} style={primary}>✎ Créer / modifier les modèles</button>
+            <button onClick={() => onReglages?.('modeles')} style={primary}>✎ Créer / modifier les modèles</button>
           </div>
         )}
         {sub === 'lexique' && (
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button onClick={() => onReglages?.('integrations')} style={btn()} title="Paramètres → Intégrations → Assistant IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
+            <button onClick={() => onReglages?.('ia')} style={btn()} title="Paramètres → Connexions → Assistant IA">⚙ IA {settings.aiConfigured ? '✓' : '—'}</button>
             <button onClick={() => setUploading(true)} style={primary}>📎 Importer un PDF</button>
           </div>
         )}
@@ -254,7 +254,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
         <DocViewer
           doc={viewing} aiConfigured={settings.aiConfigured}
           onClose={() => setViewing(null)}
-          onOpenSettings={() => onReglages?.('integrations')}
+          onOpenSettings={() => onReglages?.('ia')}
           onStatus={async (st) => { await setDocumentStatus(viewing.id, st); setViewing({ ...viewing, status: st }); loadDocs() }}
           onAnalyzed={(ai) => { setViewing({ ...viewing, ai }); loadDocs() }}
         />

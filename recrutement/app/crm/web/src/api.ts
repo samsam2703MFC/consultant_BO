@@ -1928,10 +1928,10 @@ export const telLisible = (n: string) => /^\+32\d{9}$/.test(n) ? `+32 ${n.slice(
 export function raisonSmsPremier(s: SmsPremier | null | undefined): string {
   if (!s) return ''
   return ({
-    sans_sms: 'SMS non connecté (Paramètres → Intégrations → SMS)',
+    sans_sms: 'SMS non connecté (Paramètres → Connexions → SMS)',
     sans_mobile: 'pas de numéro de mobile sur la fiche',
     fixe: `${telLisible(s.to ?? '') || 'ce numéro'} est un fixe`,
-    non_traduit: `pas de traduction du SMS en ${({ nl: 'néerlandais', en: 'anglais' } as Record<string, string>)[s.lang ?? ''] ?? s.lang} (Paramètres → Intégrations → SMS)`,
+    non_traduit: `pas de traduction du SMS en ${({ nl: 'néerlandais', en: 'anglais' } as Record<string, string>)[s.lang ?? ''] ?? s.lang} (Paramètres → Connexions → SMS)`,
     trous: 'le modèle cite une variable inconnue',
     echec: s.erreur || 'refusé par SMSAPI',
   } as Record<string, string>)[s.statut] ?? ''

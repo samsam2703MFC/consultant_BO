@@ -27,9 +27,9 @@ export default function RenvoiQuestionnaire({ cand, formId, nom, smsPret, mailPr
   const email = (cand.email ?? '').trim()
   const tel = (cand.phone ?? '').trim()
   const prenom = cand.name.trim().split(/\s+/)[0] ?? ''
-  const raisonMail = !email ? `Aucune adresse e-mail sur la fiche — le lien du questionnaire en dépend.` : !mailPret ? 'L’e-mail n’est pas connecté (Paramètres → Intégrations).' : ''
+  const raisonMail = !email ? `Aucune adresse e-mail sur la fiche — le lien du questionnaire en dépend.` : !mailPret ? 'L’e-mail n’est pas connecté (Paramètres → Connexions).' : ''
   const raisonSms = !email ? 'Le lien du questionnaire dépend de l’adresse e-mail de la fiche.' : !tel ? 'Aucun numéro sur la fiche.'
-    : !smsMobile(e164(tel)) ? 'Numéro fixe : un SMS ne peut pas y arriver.' : !smsPret ? 'Le SMS n’est pas connecté (Paramètres → Intégrations).' : ''
+    : !smsMobile(e164(tel)) ? 'Numéro fixe : un SMS ne peut pas y arriver.' : !smsPret ? 'Le SMS n’est pas connecté (Paramètres → Connexions).' : ''
   const [parMail, setParMail] = useState(!raisonMail)
   const [parSms, setParSms] = useState(!raisonSms)
   const [lien, setLien] = useState('')

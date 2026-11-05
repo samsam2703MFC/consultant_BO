@@ -27,7 +27,7 @@
  *    des leads déjà là ; et, pour les leads plus anciens, un FICHIER exporté
  *    de Meta (CSV / UTF-16).
  * La CONNEXION (jetons, adresse de rappel, destinataires) reste dans
- * Paramètres → Intégrations : un réglage, un seul endroit.
+ * Paramètres → Connexions : un réglage, un seul endroit.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { metaSync, metaJournalComplet, metaRelire, metaAttente, type MetaAttenteBilan, metaForms, metaFichier, metaDiagnostic, type MetaDiagnostic, lireFichierLeads, type MetaFichierBilan, saveSettings, type AiSettings, type MetaBilan, type MetaLeadLog, type MetaForm, type MetaFormCfg, type MetaEmplacement, type MetaRelecture } from './api'
@@ -168,7 +168,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   onFormulaire: (l: MetaLeadLog, fiche: Candidate | null, notes: { text: string; date?: string }[], suggestions: string[]) => void
   /** Ouvre la fiche du candidat (e-mail) — la fiche reste la seule surface d'action. */
   onOuvrirFiche: (email: string) => void
-  onReglages: (t: 'integrations' | 'general') => void
+  onReglages: (t: 'meta' | 'contacts') => void
   /** Des fiches ont pu être créées côté serveur : relire l'état du CRM. */
   onFichesChangees: () => void
   /** Change quand une fiche a été créée ou son adresse corrigée ailleurs :
@@ -743,7 +743,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 20, fontSize: '12.5px', lineHeight: 1.55 }}>
         {!configure && (
           <div style={{ color: '#9B2C2C' }}>
-            Connexion Meta non réglée — <button type="button" style={lien} onClick={() => onReglages('integrations')}>Paramètres → Intégrations</button>.
+            Connexion Meta non réglée — <button type="button" style={lien} onClick={() => onReglages('meta')}>Paramètres → Connexions → Meta</button>.
           </div>
         )}
         {configure && !rattrapageOuvert && (
@@ -753,7 +753,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         )}
         {cronArrete && (
           <div style={{ color: '#9B2C2C' }}>
-            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — rattrapage automatique arrêté ; « ↻ Rafraîchir » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('general')}>Paramètres généraux → Notifications</button>.
+            ⚠ Le cron du serveur ne tourne pas (dernier passage : {cronDernier ? `le ${quand(cronDernier)}` : 'jamais'}) — rattrapage automatique arrêté ; « ↻ Rafraîchir » le fait à la main. Adresse à appeler toutes les 5 minutes : <button type="button" style={lien} onClick={() => onReglages('contacts')}>Paramètres → Contacts & notifications</button>.
           </div>
         )}
         {cronEchec && (
