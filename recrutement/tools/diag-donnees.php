@@ -432,3 +432,26 @@ try {
     else foreach ($p['items'] ?? [] as $it) foreach (($it['postes'] ?? []) as $po)
         if (in_array($po['key'] ?? '', ['royalties_pct', 'marketing_pct'], true)) printf("  %-34s %s %%\n", (string) ($po['libelle'] ?? ''), (string) ($po['pct'] ?? ''));
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
+echo "\n=== Concordance des montants : Conditions du contrat (réseau) et dossier d'implantation (référentiel) ===\n";
+try {
+    $cles = ['droit_entree', 'acompte_droit_entree', 'redevance_marque', 'redevance_assistance', 'redevance_marketing',
+        'redevance_caisse', 'redevance_cashdro', 'com_lancement', 'com_numerique', 'garantie_bancaire', 'formation_theorique',
+        'formation_pratique', 'lancement_garant_presence', 'lancement_prolongation_tarif', 'lancement_prolongation_max', 'lancement_rupture_max'];
+    $in = implode(',', array_map(fn ($k) => $pdo->quote($k), $cles));
+    $res = [];
+    foreach ($pdo->query("SELECT var_key, valeur FROM crm_doc_termes WHERE portee = 'reseau' AND var_key IN ($in)") as $r) $res[$r['var_key']] = $r['valeur'];
+    $lieux = [];
+    foreach ($pdo->query("SELECT var_key, COUNT(*) n FROM crm_doc_termes WHERE portee LIKE 'opp:%' AND var_key IN ($in) GROUP BY var_key") as $r) $lieux[$r['var_key']] = (int) $r['n'];
+    $def = [];
+    foreach ($pdo->query("SELECT v.var_key, v.default_value FROM crm_doc_variables v JOIN crm_doc_templates t ON t.id = v.template_id WHERE t.code IN ('dip','dip-annexe-7','dip-annexe-17') AND v.var_key IN ($in)") as $r) if (!isset($def[$r['var_key']]) || $def[$r['var_key']] === '') $def[$r['var_key']] = (string) $r['default_value'];
+    foreach ($cles as $k) printf("  %-30s réseau : %-44s défaut : %-44s lieux adaptés : %d\n", $k,
+        mb_substr($res[$k] ?? '—', 0, 44), mb_substr(($def[$k] ?? '') !== '' ? $def[$k] : '—', 0, 44), $lieux[$k] ?? 0);
+    echo "  Référentiel du dossier d'implantation (investissement) :\n";
+    foreach ($pdo->query("SELECT crm_loc_refp_code c, crm_loc_refp_libelle l, crm_loc_refp_brut b FROM crm_loc_ref_postes WHERE crm_loc_refp_code IN ('droits','formation','honoraires') ORDER BY crm_loc_refp_position") as $r) {
+        printf("    poste %-12s %-40s %10s €\n", $r['c'], mb_substr((string) $r['l'], 0, 40), number_format((float) $r['b'], 0, ',', '.'));
+        $st = $pdo->prepare('SELECT crm_loc_refl_produit p, crm_loc_refl_qty q, crm_loc_refl_prix_net x FROM crm_loc_ref_lignes WHERE crm_loc_refl_poste = ?');
+        $st->execute([$r['c']]);
+        foreach ($st as $l) printf("        · %-44s %10s €\n", mb_substr((string) $l['p'], 0, 44), number_format((float) $l['q'] * (float) $l['x'], 0, ',', '.'));
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
