@@ -997,6 +997,10 @@
   le Type de la fiche. Seul autre choix sur la fiche (bloc Réseau) : la case « Hors du réseau »
   (`crm_reseau_statut` = 'hors', `statut` de `PUT /reseau/valider`, '' = retiré ; `hors` = les
   emplacements masqués) ; les anciens choix « En ouverture / En recherche » sont ignorés.
+  · **« DIP signé » / « Contrat signé »** (client, 5 nov. 2026 : « dans Éditer, Type (affiché), rajouter DIP / Contrat
+  signé ») : nouvelle valeur `dip` de `kind` (« DIP signé », NL « DIP ondertekend » ; ENUM élargi par
+  `opp_ensure_market_columns`, `schema.sql`, `atelierby_db.sql`) ; « Signé » (`signed`) s'appelle « Contrat signé »
+  (NL « Contract ondertekend »). Réseau : un « DIP signé » reste en Prospection ; page franchise : en recherche.
   · **Type « Ouvert »** (il s'appelait « Magasin en activité (signé) », client, 1er nov. 2026) : valeur
   `open` de `crm_cd_opportunities.kind` (l'ENUM est élargi par `opp_ensure_market_columns`,
   `schema.sql` / `atelierby_db.sql` aussi). Page franchise : pas de punaise pour lui (le magasin

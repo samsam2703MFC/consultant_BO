@@ -1364,8 +1364,9 @@ function opp_ensure_market_columns(): void
         }
         // Type « Ouvert » (ex « Magasin en activité (signé) ») (client, 1er nov. 2026) : la valeur `open` de l'ENUM.
         $col = db()->query("SHOW COLUMNS FROM crm_cd_opportunities LIKE 'kind'")->fetch();
-        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && stripos((string) $col['Type'], "'open'") === false) {
-            db()->exec("ALTER TABLE crm_cd_opportunities MODIFY kind ENUM('avail','signed','works','prospect','open') NOT NULL");
+        // « DIP signé » (client, 5 nov. 2026) : la valeur `dip` ; « Signé » devient « Contrat signé » (même valeur `signed`).
+        if ($col && stripos((string) $col['Type'], 'enum(') === 0 && (stripos((string) $col['Type'], "'open'") === false || stripos((string) $col['Type'], "'dip'") === false)) {
+            db()->exec("ALTER TABLE crm_cd_opportunities MODIFY kind ENUM('avail','dip','signed','works','prospect','open') NOT NULL");
         }
     } catch (Throwable $e) { /* privilèges/absence : dégradation propre */ }
 }
@@ -1981,7 +1982,7 @@ function opp_has_nature(): bool
 function opp_save(?int $id, array $b): int
 {
     opp_ensure_market_columns();                    // crée postal_code au besoin
-    $kinds = ['avail', 'signed', 'works', 'prospect', 'open'];
+    $kinds = ['avail', 'dip', 'signed', 'works', 'prospect', 'open'];
     $f = [
         'position'   => (int) ($b['position'] ?? 0),
         'city'       => mb_substr(opp_nom_propre((string) ($b['city'] ?? '')), 0, 80),

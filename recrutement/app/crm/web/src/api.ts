@@ -9,7 +9,7 @@ export type CrmState = {
 export type CrmUser = { name: string; email: string; role: string }
 export type Session = { authenticated: boolean; user: CrmUser | null }
 
-export type OppKind = 'avail' | 'signed' | 'works' | 'prospect' | 'open'
+export type OppKind = 'avail' | 'dip' | 'signed' | 'works' | 'prospect' | 'open'
 export type Opportunity = {
   id: number; position: number; city: string; spot: string; postalCode?: string; surface: string
   revenue: string; investment: string; completion: string; status: string

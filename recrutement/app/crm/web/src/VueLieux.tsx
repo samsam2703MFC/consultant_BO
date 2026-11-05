@@ -39,7 +39,7 @@ export type LieuVue = {
 }
 
 /** Les mêmes libellés que « Gérer les emplacements » (KINDS, Emplacements.tsx). */
-const STATUT: Record<string, string> = { avail: 'Disponible', prospect: 'Prospection', signed: 'Signé', works: 'En travaux', open: 'Ouvert' }
+const STATUT: Record<string, string> = { avail: 'Disponible', prospect: 'Prospection', dip: 'DIP signé', signed: 'Contrat signé', works: 'En travaux', open: 'Ouvert' }
 
 export function VueLieux(p: {
   lieux: LieuVue[]

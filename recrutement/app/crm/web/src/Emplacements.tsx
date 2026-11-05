@@ -23,7 +23,9 @@ const FONT = "'Inter',-apple-system,system-ui,sans-serif"
 export const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] = [
   { value: 'avail', label: 'Disponible', bg: '#EAF0FB', fg: '#2457A6' },
   { value: 'prospect', label: 'Prospection', bg: '#EAF0FB', fg: '#2457A6' },
-  { value: 'signed', label: 'Signé', bg: '#FBF0DC', fg: '#A0610A' },
+  // « DIP signé » / « Contrat signé » (client, 5 nov. 2026 : « dans Éditer, Type (affiché), rajouter DIP / Contrat signé »).
+  { value: 'dip', label: 'DIP signé', bg: '#FFF6E5', fg: '#A0610A' },
+  { value: 'signed', label: 'Contrat signé', bg: '#FBF0DC', fg: '#A0610A' },
   { value: 'works', label: 'En travaux', bg: '#F6E3E6', fg: ACCENT },
   { value: 'open', label: 'Ouvert', bg: '#E3F1E6', fg: '#1A6629' },
 ]

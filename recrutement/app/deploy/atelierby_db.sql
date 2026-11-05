@@ -163,7 +163,7 @@ CREATE TABLE crm_cd_opportunities (
   investment VARCHAR(20) NOT NULL,            -- level 2 only
   completion VARCHAR(20) NOT NULL,            -- fin des travaux
   status    VARCHAR(40)  NOT NULL,
-  kind      ENUM('avail','signed','works','prospect','open') NOT NULL,
+  kind      ENUM('avail','dip','signed','works','prospect','open') NOT NULL,
   photo     VARCHAR(255) NULL,
   archived  TINYINT(1)   NOT NULL DEFAULT 0,
   on_landing TINYINT(1)  NOT NULL DEFAULT 0,  -- proposé dans la liste de la page franchise

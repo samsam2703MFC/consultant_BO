@@ -162,7 +162,7 @@ export const paraphe2 = (html: string, v: Record<string, string>): string =>
         ? bloc.replace('<th>De Kandidaat</th>', '<th>De Kandidaat</th><th>De tweede Kandidaat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
         : bloc))
 /** Statut d'un emplacement dans la langue du document (page « Présentation du projet »). */
-const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', signed: 'Ondertekend', works: 'In werken', open: 'Open' }
+const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', dip: 'DIP ondertekend', signed: 'Contract ondertekend', works: 'In werken', open: 'Open' }
 
 /** La zone de chalandise de l'emplacement du candidat, éditée depuis la génération du DIP
  *  (annexe 1 « Territoire concédé ») : le MÊME outil qu'« Éditer l'emplacement », la même
