@@ -2983,7 +2983,7 @@
   (variables), compris / non compris, formation continue (= redevance d'assistance, art. 26.3.2 — la
   « formation 2 % » du client), business plan et investissement (base prudente), recommandations
   financières (`bfr_conseille` 15.000 €, `ligne_credit_conseillee` 30.000 €, leasing). EN ROUGE « [À
-  CONFIRMER] » les points du client qui contredisent le contrat : première publicité de lancement
+  CONFIRMER] » (TOUS tranchés en v35 : compris, texte aligné) les points du client qui contredisaient le contrat : première publicité de lancement
   comprise (le contrat fait payer `com_lancement`, art. 7.1), accompagnement 7 premiers jours et coach
   du 5e au 15e jour à `coach_tarif` (350 €/jour ; tranché en v35 : retiré) — l'art. 4.5 donne SIX semaines de garant compris —,
   plans d'architecte, étude « Geo Consulting » (le DIP la met à charge du candidat, II.A.8).
@@ -3085,8 +3085,17 @@
   art. 8.1 (et sa citation dans le DIP) et l'annexe 17 comptent dans le droit d'entrée **les frais de
   recrutement et de sélection du franchisé** (analyse de la candidature, entretiens, journée d'immersion,
   validation du dossier) et **le suivi pré-ouverture** (de la signature à l'ouverture : rétro-planning,
-  countdown partagé, points de suivi avec le consultant). FR + NL (NL à relire). PDF relus (DIP 145 p.,
-  contrat 66 p.).
+  countdown partagé, points de suivi avec le consultant). Enfin (« 1. oui 2. oui, retirer le à confirmer ;
+  rajouter que le franchisé doit donner son aval pour l'emplacement ») : **tarif de la prolongation**
+  `lancement_prolongation_tarif` (« 350 € HT … par jour de présence du garant d'ouverture », NL « 350 € excl.
+  btw … », groupe « Période de lancement ») cité par 4.5.5 et l'annexe 17 (non compris) ; les trois
+  « [À CONFIRMER] » rouges de l'annexe 17 sont TRANCHÉS (compris) et le texte suit : **recherche du local** =
+  assistance du franchiseur comprise dans la redevance initiale (contrat 4.3.1, préambule (e), DIP chap. II
+  « 4 - Recherche du local ») et **aucun emplacement sans l'AVAL ÉCRIT du franchisé**, qui reste seul
+  responsable du choix ; **plans de l'Architecte** (adaptation et exécution) compris (4.3.2) ; **conception du
+  plan de communication de lancement et première publicité** compris (7.1), le budget `com_lancement` s'y
+  ajoute (non compris) ; **étude de marché Geo Consulting** comprise (DIP II.A.8 : seule une étude
+  complémentaire reste à charge). FR + NL (NL à relire). PDF relus (DIP 145 p., contrat 66 p.).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (35) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le

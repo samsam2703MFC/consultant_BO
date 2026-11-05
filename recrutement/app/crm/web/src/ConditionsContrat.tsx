@@ -22,7 +22,7 @@ export const GROUPES: { titre: string; cles: string[] }[] = [
   { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique', 'formation_cessionnaire'] },
   { titre: 'Contrat', cles: ['delai_mobilier', 'ref_territoire', 'nom_domaine'] },
   { titre: 'Ouverture et accompagnement', cles: ['delai_signature_ouverture'] },
-  { titre: 'Période de lancement', cles: ['lancement_garant_presence', 'lancement_rupture_max', 'lancement_ecart_production', 'lancement_prolongation_max'] },
+  { titre: 'Période de lancement', cles: ['lancement_garant_presence', 'lancement_rupture_max', 'lancement_ecart_production', 'lancement_prolongation_max', 'lancement_prolongation_tarif'] },
   { titre: 'Bail commercial', cles: ['bail_preavis', 'bail_paliers', 'bail_deduction', 'bail_preemption_delai', 'bail_financement_delai', 'bail_permis_delai'] },
   { titre: 'Le franchiseur (ASIMA)', cles: ['franchiseur_siege', 'franchiseur_bce', 'franchiseur_representant'] },
   { titre: 'Convention de prêt', cles: ['pret_taux'] },
