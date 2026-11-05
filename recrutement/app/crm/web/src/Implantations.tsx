@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   listImplantations, getImplantation, saveImplantation, saveImplReseau, listConsultantNames,
-  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste, saveImplPrixM2, saveImplFournisseur,
+  addImplLigne, updateImplLigne, deleteImplLigne, publishImplScenario, saveImplPoste, saveImplPrixM2, addImplPrixM2, deleteImplPrixM2, saveImplFournisseur,
   saveImplOverrides, uploadImplFile, deleteImplFile, renameImplFile, type ImplListItem, type Implantation, type ImplReseau, type ImplOverride, type ImplFile,
 } from './api'
 import type { Candidate } from './data'
@@ -856,44 +856,110 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
   )
 }
 
-/* Prix de référence au m² (client, 5 nov. 2026 : « mettre un champ éditable min et max ») : chaque fourchette se
- * corrige sur place et s'enregistre en quittant le champ (min ≤ max, vérifié par le serveur). */
+/* Prix de référence (client, 5 nov. 2026 : « mettre un champ éditable min et max », « même les noms doivent être
+ * éditables, avec en plus la possibilité de mettre un fournisseur », « et une liste : forfait, m² ou mètre courant ») :
+ * chaque ligne se corrige sur place et s'enregistre en quittant le champ (min ≤ max, vérifié par le serveur) ;
+ * le fournisseur se tape ou se choisit parmi ceux déjà connus ; « ＋ Ajouter une ligne », ✕ la retire. */
+const UNITES_PRIX: [string, string, string][] = [['m2', 'au m²', '€/m²'], ['ml', 'mètre courant', '€/ml'], ['forfait', 'forfait', '€']]
+type EdPrix = { libelle: string; fournisseur: string; min: string; max: string }
 function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void }) {
-  const [ed, setEd] = useState<Record<string, { min: string; max: string }>>({})
+  const [ed, setEd] = useState<Record<string, EdPrix>>({})
   const [etat, setEtat] = useState<Record<string, string>>({})
-  useEffect(() => { setEd(Object.fromEntries(reseau.prixM2.map((p) => [p.ouvrage, { min: String(p.prixMin), max: String(p.prixNet) }]))) }, [reseau])
-  const enregistrer = async (o: string) => {
+  const [focus, setFocus] = useState('')
+  useEffect(() => {
+    setEd(Object.fromEntries(reseau.prixM2.map((p) => [p.ouvrage, { libelle: p.libelle, fournisseur: p.fournisseur ?? '', min: String(p.prixMin), max: String(p.prixNet) }])))
+  }, [reseau])
+  const connus = useMemo(() => {
+    const set = new Set<string>()
+    reseau.fournisseurs.forEach((f) => { if (f.entreprise) set.add(f.entreprise); (f.choix ?? []).forEach((n) => set.add(n)) })
+    reseau.prixM2.forEach((p) => { if (p.fournisseur) set.add(p.fournisseur) })
+    reseau.postes.forEach((p) => p.lignes.forEach((l) => { if (l.fournisseur) set.add(l.fournisseur) }))
+    set.delete('')
+    return [...set].sort((a, b) => a.localeCompare(b, 'fr'))
+  }, [reseau])
+  const dire = (o: string, x: string) => setEtat((e) => ({ ...e, [o]: x }))
+  const envoyer = async (o: string, body: Parameters<typeof saveImplPrixM2>[1]) => {
+    dire(o, '…')
+    const r = await saveImplPrixM2(o, body)
+    if (r && !('error' in r)) { onSaved(r); dire(o, '✓') } else dire(o, r && 'message' in r && r.message ? '⚠ ' + r.message : '⚠ échec')
+  }
+  const enregistrer = (o: string) => {
     const v = ed[o], p = reseau.prixM2.find((x) => x.ouvrage === o)
     if (!v || !p) return
     const min = Number(v.min.replace(',', '.')), max = Number(v.max.replace(',', '.'))
-    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < 0) { setEtat((e) => ({ ...e, [o]: '⚠ nombre' })); return }
-    if (min === p.prixMin && max === p.prixNet) return
-    if (min > max) { setEtat((e) => ({ ...e, [o]: '⚠ min > max' })); return }
-    setEtat((e) => ({ ...e, [o]: '…' }))
-    const r = await saveImplPrixM2(o, { prixMin: min, prixNet: max })
-    if (r && !('error' in r)) { onSaved(r); setEtat((e) => ({ ...e, [o]: '✓' })) } else setEtat((e) => ({ ...e, [o]: r && 'message' in r && r.message ? '⚠ ' + r.message : '⚠ échec' }))
+    if (!Number.isFinite(min) || !Number.isFinite(max) || min < 0 || max < 0) { dire(o, '⚠ nombre'); return }
+    if (min > max) { dire(o, '⚠ min > max'); return }
+    if (!v.libelle.trim()) { dire(o, '⚠ nom vide'); return }
+    const body: Parameters<typeof saveImplPrixM2>[1] = {}
+    if (min !== p.prixMin || max !== p.prixNet) { body.prixMin = min; body.prixNet = max }
+    if (v.libelle.trim() !== p.libelle) body.libelle = v.libelle.trim()
+    if (v.fournisseur.trim() !== (p.fournisseur ?? '')) body.fournisseur = v.fournisseur.trim()
+    if (Object.keys(body).length) void envoyer(o, body)
   }
-  const champ = (o: string, k: 'min' | 'max') => (
-    <input type="text" inputMode="decimal" value={ed[o]?.[k] ?? ''} aria-label={k === 'min' ? 'Minimum' : 'Maximum'}
-      onChange={(e) => { const x = e.target.value; setEd((m) => ({ ...m, [o]: { ...m[o], [k]: x } })); setEtat((s) => ({ ...s, [o]: '' })) }}
-      onBlur={() => void enregistrer(o)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-      style={{ width: 64, flex: '0 0 auto', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', fontWeight: 500, textAlign: 'right', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 7px' }} />
-  )
+  const maj = (o: string, k: keyof EdPrix, x: string) => { setEd((m) => ({ ...m, [o]: { ...m[o], [k]: x } })); dire(o, '') }
+  const champ: React.CSSProperties = { boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 7px', height: 28 }
+  const touche = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }
+  const ajouter = async () => {
+    const r = await addImplPrixM2('Nouvel ouvrage')
+    if (r) { onSaved(r); if (r.nouveau) setFocus(r.nouveau) }
+  }
+  const retirer = async (p: ImplReseau['prixM2'][number]) => {
+    if (!confirm(`Retirer « ${p.libelle} » des prix de référence ?`)) return
+    const r = await deleteImplPrixM2(p.ouvrage)
+    if (r) onSaved(r); else dire(p.ouvrage, '⚠ échec')
+  }
   return (
-    <div style={card}>
-      <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '10.5px', color: '#86868B', padding: '0 0 4px', borderBottom: '1px solid #E5E5EA' }}>
-        <span style={{ flex: 1 }}>Ouvrage</span><span style={{ width: 64, flex: '0 0 auto', textAlign: 'right' }}>Min</span><span style={{ width: 10, flex: '0 0 auto' }} />
-        <span style={{ width: 64, flex: '0 0 auto', textAlign: 'right' }}>Max</span><span style={{ width: 34, flex: '0 0 auto' }} /><span style={{ width: 74, flex: '0 0 auto', textAlign: 'right' }}>Surface</span>
-      </div>
-      {reseau.prixM2.map((p) => (
-        <div key={p.ouvrage} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
-          <span style={{ flex: 1, minWidth: 0 }}>{p.libelle}</span>
-          {champ(p.ouvrage, 'min')}<span style={{ width: 10, flex: '0 0 auto', textAlign: 'center', color: '#86868B' }}>–</span>{champ(p.ouvrage, 'max')}
-          <span style={{ width: 34, flex: '0 0 auto', fontSize: '11px', color: '#86868B' }}>€/m²</span>
-          <span title={etat[p.ouvrage]?.startsWith('⚠') ? etat[p.ouvrage] : p.surface} style={{ width: 74, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: etat[p.ouvrage]?.startsWith('⚠') ? '#9B2C2C' : etat[p.ouvrage] === '✓' ? '#1A6629' : '#86868B' }}>{etat[p.ouvrage] || p.surface}</span>
+    <div style={{ ...card, gridColumn: '1 / -1' }}>
+      <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence <span style={mono}>crm_loc_ref_prix_m2</span></h3>
+      <datalist id="ref-prix-fournisseurs">{connus.map((n) => <option key={n} value={n} />)}</datalist>
+      <div style={{ overflowX: 'auto' }}>
+        <div style={{ minWidth: 820 }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '10.5px', color: '#86868B', padding: '0 0 4px', borderBottom: '1px solid #E5E5EA' }}>
+            {[
+              <span key="o" style={{ flex: 1 }}>Ouvrage</span>,
+              <span key="f" style={{ width: 180, flex: '0 0 auto' }}>Fournisseur</span>,
+              <span key="u" style={{ width: 118, flex: '0 0 auto' }}>Unité</span>,
+              <span key="mi" style={{ width: 70, flex: '0 0 auto', textAlign: 'right' }}>Min</span>,
+              <span key="t" style={{ width: 10, flex: '0 0 auto' }} />,
+              <span key="ma" style={{ width: 70, flex: '0 0 auto', textAlign: 'right' }}>Max</span>,
+              <span key="ul" style={{ width: 36, flex: '0 0 auto' }} />,
+              <span key="s" style={{ width: 80, flex: '0 0 auto', textAlign: 'right' }}>Surface</span>,
+              <span key="x" style={{ width: 24, flex: '0 0 auto' }} />,
+            ]}
+          </div>
+          {reseau.prixM2.map((p) => {
+            const v = ed[p.ouvrage]
+            if (!v) return null
+            const u = UNITES_PRIX.find((x) => x[0] === (p.unite ?? 'm2')) ?? UNITES_PRIX[0]
+            const st = etat[p.ouvrage] ?? ''
+            return (
+              <div key={p.ouvrage} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
+                <input value={v.libelle} aria-label="Ouvrage" autoFocus={focus === p.ouvrage} onFocus={(e) => { if (focus === p.ouvrage) { e.target.select(); setFocus('') } }}
+                  onChange={(e) => maj(p.ouvrage, 'libelle', e.target.value)} onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche}
+                  style={{ ...champ, flex: 1, minWidth: 0, fontWeight: 500 }} />
+                <input value={v.fournisseur} aria-label="Fournisseur" list="ref-prix-fournisseurs" placeholder="—" maxLength={160}
+                  onChange={(e) => maj(p.ouvrage, 'fournisseur', e.target.value)} onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche}
+                  style={{ ...champ, width: 180, flex: '0 0 auto' }} />
+                <select value={u[0]} aria-label="Unité" onChange={(e) => void envoyer(p.ouvrage, { unite: e.target.value })}
+                  style={{ ...champ, width: 118, flex: '0 0 auto', padding: '4px 4px' }}>
+                  {UNITES_PRIX.map(([k, lib]) => <option key={k} value={k}>{lib}</option>)}
+                </select>
+                <input type="text" inputMode="decimal" value={v.min} aria-label="Minimum" onChange={(e) => maj(p.ouvrage, 'min', e.target.value)}
+                  onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche} style={{ ...champ, width: 70, flex: '0 0 auto', textAlign: 'right', fontWeight: 500 }} />
+                <span style={{ width: 10, flex: '0 0 auto', textAlign: 'center', color: '#86868B' }}>–</span>
+                <input type="text" inputMode="decimal" value={v.max} aria-label="Maximum" onChange={(e) => maj(p.ouvrage, 'max', e.target.value)}
+                  onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche} style={{ ...champ, width: 70, flex: '0 0 auto', textAlign: 'right', fontWeight: 500 }} />
+                <span style={{ width: 36, flex: '0 0 auto', fontSize: '11px', color: '#86868B' }}>{u[2]}</span>
+                <span title={st.startsWith('⚠') ? st : p.surface} style={{ width: 80, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: st.startsWith('⚠') ? '#9B2C2C' : st === '✓' ? '#1A6629' : '#86868B' }}>{st && st !== '…' ? st : p.surface}</span>
+                <button type="button" title="Retirer cette ligne" onClick={() => void retirer(p)}
+                  style={{ width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#F2F2F7', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5A5A5F', padding: 0 }}>✕</button>
+              </div>
+            )
+          })}
         </div>
-      ))}
+      </div>
+      <button type="button" onClick={() => void ajouter()}
+        style={{ marginTop: 10, background: '#F2F2F7', border: '1px solid transparent', borderRadius: 6, padding: '6px 12px', fontFamily: 'inherit', fontSize: '12px', color: '#1D1D1F', cursor: 'pointer' }}>＋ Ajouter une ligne</button>
     </div>
   )
 }

@@ -6775,6 +6775,14 @@ function ensure_crm_loc_schema(): void
         crm_loc_reff_corps VARCHAR(60) PRIMARY KEY, crm_loc_reff_libelle VARCHAR(160) NOT NULL,
         crm_loc_reff_entreprise VARCHAR(160) NULL, crm_loc_reff_reference VARCHAR(190) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    /* Prix de référence : nom, fournisseur et unité éditables (client, 5 nov. 2026 : « même les noms doivent être
+     * éditables, avec en plus la possibilité de mettre un fournisseur » ; « et une liste : forfait, m² ou mètre
+     * courant ») — unité m2 · ml · forfait. */
+    try {
+        if (!db()->query("SHOW COLUMNS FROM crm_loc_ref_prix_m2 LIKE 'crm_loc_refm_unite'")->fetch()) {
+            db()->exec("ALTER TABLE crm_loc_ref_prix_m2 ADD COLUMN crm_loc_refm_unite VARCHAR(10) NOT NULL DEFAULT 'm2', ADD COLUMN crm_loc_refm_fournisseur VARCHAR(160) NULL, ADD COLUMN crm_loc_refm_position SMALLINT NOT NULL DEFAULT 0");
+        }
+    } catch (Throwable $e) {}
     /* Liste des entreprises proposées pour chaque corps de métier (client, 5 nov. 2026 : « une drop list avec la
      * possibilité de rajouter des entrées ») : chaque nom ajouté reste proposé ensuite. */
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref_four_choix (
@@ -7113,7 +7121,7 @@ function crm_loc_seed_ref(): void
             ['hvac', 'HVAC & extraction', 110, 140, 'labo_reserve'], ['menuiseries_int', 'Menuiseries intérieures', 35, 48, 'murs'],
             ['vitrine', 'Vitrine & menuiseries ext.', 380, 450, 'vente'], ['cafe_amenagement', 'Aménagement salle café', 260, 320, 'cafe'],
         ];
-        $st = db()->prepare('INSERT INTO crm_loc_ref_prix_m2 VALUES (?,?,?,?,?)');
+        $st = db()->prepare('INSERT INTO crm_loc_ref_prix_m2 (crm_loc_refm_ouvrage, crm_loc_refm_libelle, crm_loc_refm_prix_min, crm_loc_refm_prix_net, crm_loc_refm_surface) VALUES (?,?,?,?,?)');
         foreach ($rows as $r) $st->execute($r);
     }
     if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref_fournisseurs')->fetchColumn()) {
@@ -7294,8 +7302,9 @@ function crm_loc_ref_out(): array
     $prix = array_map(fn ($p) => [
         'ouvrage' => $p['crm_loc_refm_ouvrage'], 'libelle' => $p['crm_loc_refm_libelle'],
         'prixMin' => (float) $p['crm_loc_refm_prix_min'], 'prixNet' => (float) $p['crm_loc_refm_prix_net'],
-        'surface' => $p['crm_loc_refm_surface'],
-    ], db()->query('SELECT * FROM crm_loc_ref_prix_m2 ORDER BY crm_loc_refm_ouvrage')->fetchAll());
+        'surface' => $p['crm_loc_refm_surface'], 'unite' => (string) ($p['crm_loc_refm_unite'] ?? 'm2') ?: 'm2',
+        'fournisseur' => $p['crm_loc_refm_fournisseur'] ?? null,
+    ], db()->query('SELECT * FROM crm_loc_ref_prix_m2 ORDER BY ' . (crm_loc_prix_colonnes() ? 'crm_loc_refm_position, ' : '') . 'crm_loc_refm_libelle')->fetchAll());
     $choix = [];
     try {
         foreach (db()->query('SELECT crm_loc_refc_corps c, crm_loc_refc_nom n FROM crm_loc_ref_four_choix ORDER BY crm_loc_refc_nom')->fetchAll() as $c) $choix[$c['c']][] = $c['n'];
@@ -7311,6 +7320,15 @@ function crm_loc_ref_out(): array
     }, db()->query('SELECT * FROM crm_loc_ref_fournisseurs ORDER BY crm_loc_reff_libelle')->fetchAll());
     return ['ref' => $out, 'postes' => $postes, 'prixM2' => $prix, 'fournisseurs' => $fours, 'pnl' => crm_loc_pnl()];
 }
+
+/** Les colonnes unité / fournisseur / position des prix de référence existent (créées par ensure_crm_loc_schema). */
+function crm_loc_prix_colonnes(): bool
+{
+    static $ok = null;
+    if ($ok === null) { try { $ok = (bool) db()->query("SHOW COLUMNS FROM crm_loc_ref_prix_m2 LIKE 'crm_loc_refm_position'")->fetch(); } catch (Throwable $e) { $ok = false; } }
+    return $ok;
+}
+const CRM_LOC_PRIX_UNITES = ['m2', 'ml', 'forfait'];
 
 /** Moteur du simulateur — les formules de la documentation §6, côté serveur.
  *  Reconstruit le budget depuis le catalogue (Σ qty × prix par poste, modules
@@ -13804,8 +13822,45 @@ try {
         $min = array_key_exists('prixMin', $b) ? max(0, round((float) $b['prixMin'], 2)) : (float) $cur['mi'];
         $max = array_key_exists('prixNet', $b) ? max(0, round((float) $b['prixNet'], 2)) : (float) $cur['ma'];
         if ($min > $max) out(['error' => 'min_max', 'message' => 'Le minimum dépasse le maximum.'], 422);
-        db()->prepare('UPDATE crm_loc_ref_prix_m2 SET crm_loc_refm_prix_min = ?, crm_loc_refm_prix_net = ? WHERE crm_loc_refm_ouvrage = ?')->execute([$min, $max, $m[1]]);
-        audit_log('implantation_prix_m2_saved', 'implantation', $m[1], ['min' => $min, 'max' => $max]);
+        $sets = ['crm_loc_refm_prix_min = ?', 'crm_loc_refm_prix_net = ?']; $vals = [$min, $max];
+        if (array_key_exists('libelle', $b)) {
+            $l = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $b['libelle'])), 0, 160);
+            if ($l === '') out(['error' => 'libelle', 'message' => 'Le nom ne peut pas être vide.'], 422);
+            $sets[] = 'crm_loc_refm_libelle = ?'; $vals[] = $l;
+        }
+        if (array_key_exists('surface', $b)) { $sets[] = 'crm_loc_refm_surface = ?'; $vals[] = mb_substr(trim((string) $b['surface']), 0, 20); }
+        if (crm_loc_prix_colonnes()) {
+            if (array_key_exists('unite', $b) && in_array($b['unite'], CRM_LOC_PRIX_UNITES, true)) { $sets[] = 'crm_loc_refm_unite = ?'; $vals[] = $b['unite']; }
+            if (array_key_exists('fournisseur', $b)) { $f = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $b['fournisseur'])), 0, 160); $sets[] = 'crm_loc_refm_fournisseur = ?'; $vals[] = $f !== '' ? $f : null; }
+        }
+        $vals[] = $m[1];
+        db()->prepare('UPDATE crm_loc_ref_prix_m2 SET ' . implode(', ', $sets) . ' WHERE crm_loc_refm_ouvrage = ?')->execute($vals);
+        audit_log('implantation_prix_m2_saved', 'implantation', $m[1], array_keys($b));
+        out(crm_loc_ref_out());
+    }
+    /* Ajouter un prix de référence (« ＋ Ajouter une ligne ») ; le retirer. */
+    if ($method === 'POST' && $path === '/implantations-prix-m2') {
+        ensure_crm_loc_schema();
+        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
+        $l = mb_substr(trim((string) ($b['libelle'] ?? '')), 0, 160) ?: 'Nouvel ouvrage';
+        $base = trim(preg_replace('/[^a-z0-9]+/', '_', strtolower(iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $l) ?: 'ouvrage')), '_') ?: 'ouvrage';
+        $base = substr($base, 0, 50); $code = $base; $n = 2;
+        $ex = db()->prepare('SELECT 1 FROM crm_loc_ref_prix_m2 WHERE crm_loc_refm_ouvrage = ?');
+        while (true) { $ex->execute([$code]); if (!$ex->fetchColumn()) break; $code = $base . '_' . $n++; }
+        $pos = (int) (crm_loc_prix_colonnes() ? db()->query('SELECT COALESCE(MAX(crm_loc_refm_position), 0) + 1 FROM crm_loc_ref_prix_m2')->fetchColumn() : 0);
+        if (crm_loc_prix_colonnes()) {
+            db()->prepare('INSERT INTO crm_loc_ref_prix_m2 (crm_loc_refm_ouvrage, crm_loc_refm_libelle, crm_loc_refm_prix_min, crm_loc_refm_prix_net, crm_loc_refm_surface, crm_loc_refm_unite, crm_loc_refm_position) VALUES (?,?,0,0,\'\',?,?)')
+                ->execute([$code, $l, in_array($b['unite'] ?? '', CRM_LOC_PRIX_UNITES, true) ? $b['unite'] : 'm2', $pos]);
+        } else {
+            db()->prepare('INSERT INTO crm_loc_ref_prix_m2 (crm_loc_refm_ouvrage, crm_loc_refm_libelle, crm_loc_refm_prix_min, crm_loc_refm_prix_net, crm_loc_refm_surface) VALUES (?,?,0,0,\'\')')->execute([$code, $l]);
+        }
+        audit_log('implantation_prix_m2_ajoute', 'implantation', $code, []);
+        out(crm_loc_ref_out() + ['nouveau' => $code]);
+    }
+    if ($method === 'DELETE' && preg_match('#^/implantations-prix-m2/([a-z0-9_]{2,60})$#', $path, $m)) {
+        ensure_crm_loc_schema();
+        db()->prepare('DELETE FROM crm_loc_ref_prix_m2 WHERE crm_loc_refm_ouvrage = ?')->execute([$m[1]]);
+        audit_log('implantation_prix_m2_retire', 'implantation', $m[1], []);
         out(crm_loc_ref_out());
     }
     /* Fournisseur réseau d'un corps de métier : le choisir dans sa liste, en ajouter un (il reste proposé), en retirer

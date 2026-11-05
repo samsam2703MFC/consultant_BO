@@ -1227,7 +1227,7 @@ export type ImplRefLigne = { id: number; produit: string; modele: string; fourni
 export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[]
   /** Nature dans l'annexe 8 du DIP : batiment · materiel · enseigne · '' (hors annexe). */
   annexe8?: string }
-export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
+export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string; /** m2 · ml (mètre courant) · forfait */ unite?: 'm2' | 'ml' | 'forfait'; fournisseur?: string | null }
 export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null; /** les entreprises proposées pour ce corps de métier */ choix?: string[] }
 /* Compte de résultat réseau : la structure de l'exploitation. Un poste = un %
  * du CA (sauf `special: 'loyer'`, lu du bail du dossier) ; un sous-total = une
@@ -1340,8 +1340,14 @@ export async function chatStats(): Promise<ChatStats | null> {
 export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number; financement?: 'credit' | 'leasing'; annexe8?: string }): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-postes/' + code, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
 }
-export async function saveImplPrixM2(ouvrage: string, body: { prixMin?: number; prixNet?: number }): Promise<ImplReseau | { error: string; message?: string } | null> {
+export async function saveImplPrixM2(ouvrage: string, body: { prixMin?: number; prixNet?: number; libelle?: string; unite?: string; fournisseur?: string }): Promise<ImplReseau | { error: string; message?: string } | null> {
   try { const r = await apiFetch('/implantations-prix-m2/' + ouvrage, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => null); return r.ok ? j : (j ?? { error: 'http' }) } catch { return null }
+}
+export async function addImplPrixM2(libelle: string): Promise<(ImplReseau & { nouveau?: string }) | null> {
+  try { const r = await apiFetch('/implantations-prix-m2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ libelle }) }); return r.ok ? await r.json() : null } catch { return null }
+}
+export async function deleteImplPrixM2(ouvrage: string): Promise<ImplReseau | null> {
+  try { const r = await apiFetch('/implantations-prix-m2/' + ouvrage, { method: 'DELETE' }); return r.ok ? await r.json() : null } catch { return null }
 }
 export async function saveImplFournisseur(corps: string, body: { entreprise?: string; ajouter?: string; retirer?: string }): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-fournisseurs/' + corps, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }

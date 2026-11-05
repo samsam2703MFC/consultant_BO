@@ -4166,9 +4166,13 @@
   mène) : `Implantations` sans `assistant`, quatre sous-onglets — Compte de résultat (`PnlEditor`) · Financement
   (conditions de financement et défauts, « Enregistrer ») · Catalogue des postes (colonne « Annexe 8 ») · Prix au m² &
   fournisseurs ; `ReseauTab` prop `partie`. Plus d'entrée dans le menu Développement.
-  · **Prix au m² : min et max éditables** (client, 5 nov. 2026 : « mettre un champ éditable min et max ») —
-  `PrixM2Carte`, enregistré en quittant le champ (`PUT /implantations-prix-m2/{ouvrage}` {prixMin, prixNet} ; min > max =
-  422, dit sur la ligne). Ces prix ne sont toujours PAS lus par l'annexe 8 (c'est le catalogue des postes qui l'est).
+  · **Prix de référence : tout éditable** (client, 5 nov. 2026 : « mettre un champ éditable min et max », « même les noms
+  doivent être éditables, avec en plus la possibilité de mettre un fournisseur », « et une liste : forfait, m² ou mètre
+  courant ») — `PrixM2Carte` (pleine largeur) : nom, fournisseur (champ + liste des fournisseurs connus : listes des corps
+  de métier, autres prix, lignes du catalogue), unité (`crm_loc_refm_unite` m2 · ml · forfait → « €/m² · €/ml · € »),
+  min – max ; enregistré en quittant le champ (`PUT /implantations-prix-m2/{ouvrage}` {libelle, fournisseur, unite,
+  prixMin, prixNet} ; min > max ou nom vide = 422, dit sur la ligne) ; « ＋ Ajouter une ligne » (`POST`), ✕ (`DELETE`).
+  Colonnes `crm_loc_refm_unite`, `_fournisseur`, `_position` ajoutées par `ensure_crm_loc_schema`. Ces prix ne sont toujours PAS lus par l'annexe 8 (c'est le catalogue des postes qui l'est).
   · **Fournisseurs réseau : liste déroulante qui apprend** (client, même jour : « une drop list avec possibilité de
   rajouter des entrées ») — `FournisseursCarte` : par corps de métier « à nommer au dossier » + les entreprises déjà
   proposées (`crm_loc_ref_four_choix` : corps, nom ; rendues en `choix`) + « ＋ Ajouter… » (champ, Entrée = enregistrée et
