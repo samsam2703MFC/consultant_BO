@@ -1498,6 +1498,22 @@
   Bruxelles-Capitale » (1000, mêmes règles) posée UNE fois par la même fonction, drapeau à part
   `opp_bruxelles_2026_11` (`OPP_BRUXELLES_2026_11`, `crm_opp_regions_poser($drapeau, $liste)`) ; la ville
   « Bruxelles » ne compte pas comme la région.
+- **Sans emplacement ciblé → la zone de la province** (client, 5 nov. 2026 : « si on n'a pas de match du formulaire
+  pour un emplacement ciblé, on prend la zone de la province ») : `fl_enregistrer_lead` (API franchise — leads Meta ET
+  page franchise), quand rien n'a désigné d'emplacement (sinon « En attente ») et que rien n'est imposé, appelle
+  `fl_zone_province` : province du code postal de la fiche (`fl_province_du_cp`, les tranches de `be_province`), sinon
+  un code postal écrit dans la demande, sinon un nom de province (`FL_PROVINCES` : « Oost-Vlaanderen », « Hainaut »…)
+  → la localisation « Province de … » / « Région de Bruxelles-Capitale » (non archivée ; une VILLE chef-lieu ne compte
+  pas). `zone` + `opp_id` posés, note « Aucun emplacement ciblé : rattaché à la zone « … » (code postal 9470) » ; la
+  demande reste notée (« Emplacement souhaité »). CRM : 4e règle de « Rattacher les fiches à leur emplacement »
+  (`candidates_link_opps`, `opp_zones_province`) pour une fiche sans emplacement trouvé.
+  **Reclassement UNE fois** (client : « reclasser tous les candidats en attente suivant leur province ») :
+  `crm_en_attente_province_2026_11()` (drapeau `en_attente_province_2026_11`, après `crm_opp_provinces_2026_11`, appelée
+  par `read_state` et le contrôle « inchangé » de `GET /state`) — chaque fiche sans `opp_id` dont le lieu est vide ou
+  « En attente » rejoint sa province (code postal, sinon code postal ou nom de province de sa demande
+  `crm_fl_leads.zone_wish`), note « Rattaché à la zone « … » » au fil (auteur « Reclassement par province »), sous le
+  verrou de `write_state` (`state_rev` + 1) ; bilan sans nom `en_attente_province_2026_11_bilan` (reclassés, par code
+  postal / par demande, sans indice, province absente).
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas
@@ -1569,6 +1585,11 @@
   `NOMINATIM_BASE` vers un faux serveur.
 - **Analyse** s'ouvre sur les six indicateurs (`Indicateurs`, seul contenu
   restant de `Dashboard.tsx`), route de tuile `#analyse/<tuile>`.
+  **Leads par jour** (client, 5 nov. 2026 : « un graphique avec le nombre de leads par jour ») sous les indicateurs :
+  `LeadsParJour.tsx` — une barre par jour (fiches arrivées ce jour, `createdAt` = jour du formulaire pour un import
+  Meta), mêmes filtres que l'écran (période — « Toute la période » = 90 jours —, localisation, campagne) ; total,
+  moyenne / jour, record ; survol = le jour, le nombre et d'où ils viennent (Facebook, Instagram, Page franchise,
+  Encodé à la main). SVG dessiné à la largeur réelle (ResizeObserver) : lisible au téléphone.
 - **Documents** : on y génère et on y classe ; les modèles se créent et se
   modifient UNIQUEMENT dans Paramètres → Documents & mise en page (l'ancien
   second éditeur a été supprimé).
