@@ -3299,7 +3299,17 @@
   reste que pour une vraie vue extérieure ; sans photo, un espace (`dip-couv-sans`). Bouton grisé tant que la photo se
   prépare. Registre légal (aperçu, 🖨) : le cadre gris. Relu avec le moteur de production : une feuille (à 92 mm de
   haut, la page de garde glissait en page 2). FR + NL. Un DIP déjà généré garde l'ancienne page de garde.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (41) + `DIP_ANCIENS`
+- **Version 42 : la page de garde est un document à part, AVANT le DIP** (client, 5 nov. 2026 : « la page de garde
+  ne doit pas contenir le sommaire, la créer comme une annexe mais avant le DIP ») : modèle `dip-page-garde`
+  « DIP · Page de garde » (NL « DIP · Titelpagina ») — annexe du DIP SANS numéro (`annexe_no` NULL : lib `'n' => null`),
+  générée, lue, régénérée et remise au DIP avec lui ; le corps du DIP commence à son titre et au sommaire. Rangée AVANT
+  le DIP partout : `rangAnnexe` (-1), `CODE_PAGE_GARDE` / `estPageGarde` (`api.ts`), onglets et aperçu de Générer
+  (`docs`, enregistrement : le DIP d'abord), `piecesDossier` + `DossierGenere.avant` (`DocumentsGeneres.tsx` : lecture,
+  « PDF du dossier », PDF pour DocuSign de l'assistant), Registre légal (« PDF + N annexes »), listes de modèles
+  (« Garde »). Elle garde un pied « Paraphe des parties » (le pied du dossier est celui du premier document), masqué sur
+  sa page par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
+  pages, dossier : page 1 = garde, paraphe dès la page 2. Les e-mails joignent sa page en PDF à part.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (42) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
