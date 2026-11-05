@@ -146,3 +146,39 @@ export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu'
   }).join('')
   return section.replace(/<\/section>\s*$/, `<div class="dip-presentation">${bref}${blocs}</div></section>`)
 }
+
+/**
+ * Page de garde du DIP (lib v41 ; client, 5 nov. 2026 : « rajouter dans la page de garde les photos
+ * de l'annexe 0 (la principale) », maquette A « bandeau » retenue) : `<section data-couv="photo">`
+ * reçoit la photo principale de la présentation — la vue extérieure (à défaut la photo de
+ * présentation de l'emplacement, déjà mise là par `photosDePresentation`), sinon la première photo
+ * qui n'est pas un plan — recadrée au format du bandeau (178 × 92 mm) dans le navigateur :
+ * wkhtmltopdf ne connaît pas object-fit. Sans photo, le bandeau laisse place à un espace.
+ */
+export const MARQUE_COUV = /<section data-couv="photo"[^>]*>([\s\S]*?)<\/section>/g
+export type PhotoCouv = { src: string; exterieur: boolean }
+const COUV_RATIO = 178 / 92
+export async function photoCouverture(photos: PhotoPres[]): Promise<PhotoCouv | null> {
+  const p = photos.find((x) => x.vue === 'exterieur') ?? photos.find((x) => x.vue !== 'plan')
+  if (!p) return null
+  try {
+    const img = new Image()
+    await new Promise<void>((ok, ko) => { img.onload = () => ok(); img.onerror = () => ko(new Error('image')); img.src = p.src })
+    const w0 = img.naturalWidth, h0 = img.naturalHeight
+    let sw = w0, sh = Math.round(w0 / COUV_RATIO)
+    if (sh > h0) { sh = h0; sw = Math.round(h0 * COUV_RATIO) }
+    const sx = Math.round((w0 - sw) / 2), sy = Math.round((h0 - sh) / 2)
+    const W = Math.min(sw, 1400), H = Math.round(W / COUV_RATIO)
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H
+    const ctx = cv.getContext('2d'); if (!ctx) return null
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H)
+    return { src: cv.toDataURL('image/jpeg', 0.82), exterieur: p.vue === 'exterieur' }
+  } catch { return null }
+}
+/** La section de la page de garde : photo posée, sans photo un espace, `'apercu'` (Registre légal) : le cadre gris. */
+export function couvertureHtml(contenu: string, photo: PhotoCouv | null | 'apercu'): string {
+  if (photo === 'apercu') return contenu
+  if (!photo) return '<div class="dip-couv-sans"></div>'
+  const c = photo.exterieur ? contenu : contenu.replace(/<span class="dip-couv-tag">[\s\S]*?<\/span>/, '')
+  return c.replace('<div class="dip-couv-photo">', `<div class="dip-couv-photo"><img src="${photo.src}" alt="">`)
+}

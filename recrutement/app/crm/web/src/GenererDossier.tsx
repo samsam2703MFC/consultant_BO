@@ -5,7 +5,7 @@ import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
 import { annexeReseauHtml, dateAnnexe, MARQUE_RESEAU } from './reseau'
-import { chargerPhotosPresentation, MARQUE_PRESENTATION, presentationHtml, type PhotoPres } from './presentation'
+import { chargerPhotosPresentation, couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, photoCouverture, presentationHtml, type PhotoCouv, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
 import { lireTraductions } from './langue'
@@ -321,8 +321,18 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const zoneOpp = oppId ? zones?.find((x) => x.oppId === oppId) : undefined
   // Page « Présentation du point de vente proposé » (DIP) : les photos de l'emplacement
   // (vues extérieure, situation, intérieure — Éditer l'emplacement), réduites et intégrées.
-  const aPres = docs.some((d) => d.body.includes('data-presentation="magasin"'))
+  const aCouv = docs.some((d) => (d.body + (d.bodyNl ?? '')).includes('data-couv="photo"'))
+  const aPres = aCouv || docs.some((d) => d.body.includes('data-presentation="magasin"'))
   const [photosPres, setPhotosPres] = useState<PhotoPres[] | null>(null)
+  // Page de garde du DIP : la photo principale, recadrée au format du bandeau (undefined = en cours).
+  const [photoCouv, setPhotoCouv] = useState<PhotoCouv | null | undefined>(undefined)
+  useEffect(() => {
+    if (!aCouv || photosPres === null) { setPhotoCouv(undefined); return }
+    let vivant = true
+    void photoCouverture(photosPres).then((p) => { if (vivant) setPhotoCouv(p) })
+    return () => { vivant = false }
+  }, [aCouv, photosPres])
+  const photosEnLecture = aPres && (photosPres === null || (aCouv && photoCouv === undefined))
   useEffect(() => {
     if (!aPres) return
     if (!oppId) { setPhotosPres([]); return }
@@ -564,10 +574,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     const { body, lang } = version(d)
     return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
+      .replace(MARQUE_COUV, (_m, c: string) => couvertureHtml(c, photoCouv ?? null))
       .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m)
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, infosPres, langDoc, budNl, noEtude, guideHtml])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, photoCouv, infosPres, langDoc, budNl, noEtude, guideHtml])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
@@ -666,7 +677,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const etudeSeul = annexes.length === 0 && docs[0] && sorteEtude(docs[0], false) ? etat(docs[0]) : null
 
   const generer = async () => {
-    if (busy || bloque || verrou || !prospect.trim() || (aPres && photosPres === null)) return
+    if (busy || bloque || verrou || !prospect.trim() || photosEnLecture) return
     setBusy(true)
     // Ce qui a été saisi est retenu pour ce candidat (le contrat, plus tard, reprend les mêmes termes).
     // Une variable lue sur la fiche (téléphone…) mais tapée ici parce que la fiche était vide
@@ -1047,7 +1058,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || (aPres && photosPres === null) || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : aPres && photosPres === null ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || photosEnLecture || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : photosEnLecture ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>

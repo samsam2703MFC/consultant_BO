@@ -31,7 +31,7 @@ import { useBudget, useTfbuddy } from './tfbuddy'
 import { applyLayout, appliquerSi, corpsModele, expandDocCharts, mergeDoc, nomModele, sanitizeDocHtml, valeursAffichees, DOC_REGISTRY, type LangDoc } from './docmerge'
 import { CONDS_CHAINE, condRemplie, dossierDe, etapeDuModele, geste, nomCourt, nomMaillon, racine, type DossierChaine } from './chaine'
 import { aSigne, clamp, type Candidate, type Stage } from './data'
-import { MARQUE_PRESENTATION, presentationHtml } from './presentation'
+import { couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, presentationHtml } from './presentation'
 import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
 import { associeDe, civiliteDe, naissanceDe, nationaliteDe, personne2De, situationDe } from './etatCivil'
 import { CLES_DOSSIER } from './DonneesDossier'
@@ -728,7 +728,7 @@ function rendreModele(modele: DocTemplate, variables: { key: string; defaut: str
   const corps = mergeDoc(appliquerSi(expandDocCharts(body, vals, lg), vals), valeursAffichees(vals, lg))
     .replace(/\{\{\s*([\w.-]+)\s*\}\}/g, '<mark style="background:#FDF0C8;padding:0 2px;border-radius:3px">{{ $1 }}</mark>')
   // la page « Présentation du point de vente » du DIP : des cadres à la place des photos de l'emplacement
-  return sanitizeDocHtml(corps).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, 'apercu', [], lg))
+  return sanitizeDocHtml(corps).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, 'apercu', [], lg)).replace(MARQUE_COUV, (_m, c: string) => couvertureHtml(c, 'apercu'))
 }
 
 /** L'aperçu d'un modèle : valeurs du réseau et défauts posés, données du candidat surlignées. */
