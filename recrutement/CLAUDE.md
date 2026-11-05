@@ -2957,12 +2957,13 @@
   lancement et garant d'ouverture » + la clause qui la verrouille ; choix : contrat seul, article
   4.5, prolongation à la charge du franchisé, le garant évalue pour le parcours tremplin) :
   **article 4.5** à la fin de l'article 4 (aucun article renuméroté) — 4.5.1 objet (les six
-  premières semaines, « Période de Lancement ») · 4.5.2 garant d'ouverture à temps plein, compris
-  dans la redevance forfaitaire initiale · 4.5.3 paramètres fixés par le franchiseur (volumes par
+  premières semaines, « Période de Lancement ») · 4.5.2 garant d'ouverture (à temps plein ; depuis la v35 au
+  rythme `lancement_garant_presence`), compris dans la redevance forfaitaire initiale · 4.5.3 paramètres fixés par le franchiseur (volumes par
   famille, assortiment, horaires, effectif minimum par créneau, présentation), demande d'adaptation
   tranchée sous 48 h · 4.5.4 fin : six semaines, ou plus tôt si rupture avant 17 h sous
   `lancement_rupture_max`, production à ± `lancement_ecart_production`, panier et tickets / heure au
-  niveau cible communiqué avant l'ouverture ; présence réduite dès la 4e semaine · 4.5.5
+  niveau cible communiqué avant l'ouverture ; présence réduite dès la 4e semaine (v35 : en deçà du
+  rythme de 4.5.2) · 4.5.5
   prolongation par semaine, au plus `lancement_prolongation_max`, **à la charge du franchisé** ·
   4.5.6 évaluation écrite du franchisé pour le **parcours tremplin**, EN ROUGE (terme à définir,
   à confirmer par l'avocat) · 4.5.7 manquement au sens de **12.1.2** (avec mise en demeure ; la
@@ -2984,7 +2985,7 @@
   financières (`bfr_conseille` 15.000 €, `ligne_credit_conseillee` 30.000 €, leasing). EN ROUGE « [À
   CONFIRMER] » les points du client qui contredisent le contrat : première publicité de lancement
   comprise (le contrat fait payer `com_lancement`, art. 7.1), accompagnement 7 premiers jours et coach
-  du 5e au 15e jour à `coach_tarif` (350 €/jour) — l'art. 4.5 donne SIX semaines de garant compris —,
+  du 5e au 15e jour à `coach_tarif` (350 €/jour ; tranché en v35 : retiré) — l'art. 4.5 donne SIX semaines de garant compris —,
   plans d'architecte, étude « Geo Consulting » (le DIP la met à charge du candidat, II.A.8).
   · **Annexe 18** « Grille des contrôles » : autocontrôle chaque jour, consultant 1×/mois annoncé,
   Marque 1×/trimestre annoncée ou non, client mystère 1×/trimestre, visite surprise 1×/semestre ;
@@ -3007,7 +3008,7 @@
   du dossier, Registre légal). Série unique : 17-18 produites par le CRM (`LEGAL_SERIE`), 19-30 libres ;
   un document du registre qui portait 17-20 est passé à 21+ une fois (`legal_serie_17_20_2026_11`, bilan).
   Conditions du contrat : `bfr_conseille`, `ligne_credit_conseillee` (Montants), groupe « Ouverture et
-  accompagnement » (`delai_signature_ouverture`, `coach_tarif`).
+  accompagnement » (`delai_signature_ouverture` ; `coach_tarif` retiré en v35).
   · **Les annexes 19 et 20 ont quitté le DIP en v30** : voir « Version 30 ».
 - **Version 30 : « Guide pré-ouverture », hors DIP et hors contrat** (client, 4 nov. 2026 : « mettre
   les annexes 19 et 20 dans le Guide pré-ouverture, hors DIP et hors contrat, mais comme document à
@@ -3070,7 +3071,18 @@
   le contenu de la section (référentiel de départ) ne sert que si la lecture échoue. `formateur_11`. FR + NL.
 - **Version 34** : fiches de validation du guide = Bloquante · Réussi ☐ · Pas réussi ☐, et sous chaque
   formation notée les 5 pôles à entourer de 1 à 5 (`fmt_guide_html`, suit les réglages du CRM).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (34) + `DIP_ANCIENS`
+- **Version 35 : rythme du garant d'ouverture** (client, 5 nov. 2026 : « 2 sem 5/7 + 4 sem 3/7 ») —
+  variable **`lancement_garant_presence`** (groupe « Période de lancement » des Conditions du contrat,
+  adaptable par lieu ; défaut « cinq (5) jours sur sept (7) pendant les deux (2) premières semaines,
+  puis trois (3) jours sur sept (7) pendant les quatre (4) semaines suivantes », NL « vijf (5) dagen op
+  zeven (7)… ») lue par : contrat 4.5.2 (plus « à temps plein »), 4.5.4 (indicateurs atteints = présence
+  réduite « en deçà du rythme prévu à l'article 4.5.2 », plus « dès la 4e semaine »), 8.1 et sa citation
+  dans le DIP (« selon le rythme prévu à l'article 4.5.2 »), annexe 17 (compris : l'accompagnement avant
+  l'ouverture puis le garant six semaines à ce rythme — le point rouge « 7 premiers jours + coach du 5e
+  au 15e jour à 350 €/jour » est TRANCHÉ et retiré, `coach_tarif` supprimé ; non compris : la
+  prolongation au-delà des six semaines, art. 4.5.5, sans tarif dans le texte), Guide pré-ouverture
+  annexe 1 (ligne « J à J + 6 semaines »). FR + NL (NL à relire). PDF relus (DIP 145 p., contrat 66 p.).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (35) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
