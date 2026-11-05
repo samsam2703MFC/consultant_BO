@@ -1,4 +1,6 @@
 import type { PortalProfile } from './data'
+import type { ImplReseau } from './api'
+import { amenagementHtml, MARQUE_AMENAGEMENT } from './amenagement'
 
 /** Placeholders {{ key }} (documenté) ou { key } (e-mails d'étape). */
 export const PLACEHOLDER_RE = /\{\{\s*([\w.-]+)\s*\}\}|\{\s*([\w.-]+)\s*\}/g
@@ -701,9 +703,23 @@ export function expandBudget(body: string, values: Record<string, string>, lang:
   return body.replace(/<section data-budget="(\w+)">([\s\S]*?)<\/section>/g, (_m, _quoi: string, repli: string) => (budRef ? budgetHtml(budRef, values, lang) : repli))
 }
 
+/* ---- Annexe 8 : frais d'aménagement (amenagement.ts) ----
+ * Le référentiel (Catalogue des postes) est posé par tfbuddy.ts (`chargerReferentiel`) ; la surface du point de
+ * vente vient de la clé `__surface_pdv` (posée par Générer : dossier d'implantation, sinon emplacement), sinon de
+ * `pdv_surface`. Sans référentiel, le tableau du modèle reste. */
+let amenRef: ImplReseau | null = null
+let amenTrad: Record<string, string> = {}
+export const poserAmenagement = (r: ImplReseau | null) => { amenRef = r }
+export const poserTraductionsAmenagement = (m: Record<string, string>) => { amenTrad = m }
+export function expandAmenagement(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
+  if (!body.includes('data-amenagement')) return body
+  const s = nombreFr(values.__surface_pdv) || nombreFr(values.pdv_surface)
+  return body.replace(MARQUE_AMENAGEMENT, (m) => amenagementHtml(amenRef, s > 0 ? s : null, lang === 'nl' ? 'nl' : 'fr', amenTrad) ?? m)
+}
+
 export function expandDocCharts(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   // Attribut SVG mangé par l'export (documents importés avant le correctif) : réparé au rendu.
-  body = expandBudget(expandFormation(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='), lang), lang), values, lang)
+  body = expandAmenagement(expandBudget(expandFormation(expandTfbuddy(body.replace(/sc-camel-view-box=/gi, 'viewBox='), lang), lang), values, lang), values, lang)
   if (!/<sc-for\b/i.test(body)) return body
   // Pastille en hexadécimal OU en variable CSS (ex. var(--color-primary)) —
   // la variable est résolue dans le CSS du document pour le calcul de

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { lireImplReseau, lireReferentielFormation, lireTfbuddy, type ImplPnl, type TfbReferentiel } from './api'
-import { poserBudget, poserFormation, poserTfbuddy } from './docmerge'
+import { lireImplReseau, lireReferentielFormation, lireTfbuddy, type ImplPnl, type ImplReseau, type TfbReferentiel } from './api'
+import { poserAmenagement, poserBudget, poserFormation, poserTfbuddy } from './docmerge'
 
 /* Référentiel TF Buddy pour les documents (annexe 9 du DIP) : lu une fois par session
  * (le serveur le garde 6 h), posé dans docmerge — toute génération (fiche, Documents,
@@ -31,13 +31,26 @@ export function useTfbuddy(actif: boolean): TfbReferentiel | null | undefined {
 /* Compte de résultat du référentiel pour l'annexe « Budget indicatif sur cinq ans » (bloc
  * data-budget) : lu une fois par session (15 min), posé dans docmerge, comme TF Buddy. */
 let lectureBud: Promise<ImplPnl | null> | null = null
+let lectureRef: Promise<ImplReseau | null> | null = null
 let luBud = 0
-export function chargerBudget(force = false): Promise<ImplPnl | null> {
-  if (force || !lectureBud || Date.now() - luBud > 15 * 60_000) {
+/** Le référentiel réseau entier (postes du catalogue : annexe 8 ; compte de résultat : annexe 11). */
+export function chargerReferentiel(force = false): Promise<ImplReseau | null> {
+  if (force || !lectureRef || Date.now() - luBud > 15 * 60_000) {
     luBud = Date.now()
-    lectureBud = lireImplReseau().then((r) => { const p = r?.pnl ?? null; poserBudget(p); return p })
+    lectureRef = lireImplReseau().then((r) => { poserAmenagement(r); return r })
+    lectureBud = lectureRef.then((r) => { const p = r?.pnl ?? null; poserBudget(p); return p })
   }
-  return lectureBud
+  return lectureRef
+}
+export function chargerBudget(force = false): Promise<ImplPnl | null> {
+  void chargerReferentiel(force)
+  return lectureBud!
+}
+/** Le référentiel (annexe 8) pour un écran qui génère : undefined pendant la lecture. */
+export function useReferentiel(actif: boolean): ImplReseau | null | undefined {
+  const [r, setR] = useState<ImplReseau | null | undefined>(undefined)
+  useEffect(() => { if (actif) void chargerReferentiel().then(setR) }, [actif])
+  return r
 }
 /** Le référentiel pour un écran qui génère : undefined pendant la lecture, null s'il manque. */
 export function useBudget(actif: boolean): ImplPnl | null | undefined {

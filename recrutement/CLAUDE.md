@@ -3343,6 +3343,21 @@
   rejoint la liste dès qu'il est retenu (génération, fiche) ; défaut `LIEU_REMISE_DEFAUT` « Corbais - Belgique » / NL
   « Corbais - België » (l'ancien défaut « …… » de la lib dans `DIP_ANCIENS_DEFAUTS`). Même liste sur la fiche (Dossier DIP
   et contrat).
+- **Version 45 : annexe 8 = le Catalogue des postes** (client, 5 nov. 2026 : « revoir l'annexe 8 en fonction du
+  référentiel des emplacements, séparer le matériel de la finition du bâtiment » ; trois maquettes, **C retenue** ; « ici
+  j'ai les bons montants » = Implantations → Catalogue des postes) : le tableau d'exemple (« 200 m² », « 3000 €/m² »…) est
+  un `<section data-amenagement="annexe8">` remplacé à la génération par `amenagementHtml` (`amenagement.ts`, via
+  `expandAmenagement` de `expandDocCharts`, référentiel posé par `chargerReferentiel`, `tfbuddy.ts`) : récapitulatif en
+  trois cases (bâtiment et son € / m² sur la surface du point de vente — dossier d'implantation, sinon l'emplacement,
+  clé `__surface_pdv` — · matériel « dont N finançables en leasing » · enseigne), puis A. Finition et aménagement du
+  bâtiment (chaque LIGNE des postes « Bâtiment ») · B. Matériel et équipements (postes au forfait, crédit / leasing) ·
+  C. Identité de l'Enseigne · total. Montant d'un poste = `posteBrut` (somme de ses lignes). La nature d'un poste =
+  colonne FIXE « Annexe 8 » (112 px) du catalogue (`crm_loc_ref_postes.crm_loc_refp_annexe8` : batiment · materiel ·
+  enseigne · '' hors annexe ; posée une fois d'après le code, `CRM_LOC_ANNEXE8_DEFAUT` ; `PUT /implantations-postes/{code}`
+  `{annexe8}`). Droits, formation, provision et modules sont hors annexe. Le tableau « Autres dépenses relatives à
+  l'Enseigne » (informatique, sono, visite, plans compris dans le droit d'entrée) reste du texte du modèle. NL : postes et
+  lignes lus dans le cache des traductions (ceux du dossier d'implantation). Générer : colonne « 🧱 N postes · X m² ».
+  Sans référentiel lisible, le tableau du modèle reste. Les prix au m² (`crm_loc_ref_prix_m2`) ne sont PAS lus.
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (44) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le

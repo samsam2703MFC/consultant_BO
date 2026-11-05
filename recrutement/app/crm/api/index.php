@@ -2986,9 +2986,12 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // des Conditions du contrat (réglage du réseau `reseau_dip`, `reseauDip.ts`) ; le texte du modèle reste à défaut. FR + NL.
 // v44 (client, 5 nov. 2026 : « pas de Paraphe des parties dans la page de garde ») : la page de garde n'a plus de pied
 // « Paraphe des parties » ; le pied du dossier assemblé est celui du premier document qui en a un (docpdf_rendre).
-const DIP_LIB_VERSION = 44;
+// v45 (client, 5 nov. 2026 : « revoir l'annexe 8 en fonction du référentiel, séparer le matériel de la finition du
+// bâtiment » — proposition C) : le tableau d'exemple de l'annexe 8 est un <section data-amenagement="annexe8"> que la
+// génération remplace par le Catalogue des postes (amenagement.ts) — bâtiment · matériel (crédit / leasing) · enseigne.
+const DIP_LIB_VERSION = 45;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip-page-garde' => ['d27e45212bf8110f3e4c3da26e351a1b6589a8f3'], 'dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658', '5ce374b250da044718e2d621f6125f25f7b42e8e', 'f1bb3c556e4507f4fd62afb4ee17aa647af2693a', 'da20c139025f57c05157370880e29abcd225b174', 'ca6677b2ae161c448bc2f9f5b734aff353622fcb'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255', '185d18c83b337e567e94a2c49440a773027372af'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17'], 'guide-pre-ouverture' => ['2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c', 'abcc1694ee3fa9ecbe32d162da2d96077fc717d5'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab']];
+const DIP_ANCIENS_NL = ['dip-page-garde' => ['d27e45212bf8110f3e4c3da26e351a1b6589a8f3'], 'dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658', '5ce374b250da044718e2d621f6125f25f7b42e8e', 'f1bb3c556e4507f4fd62afb4ee17aa647af2693a', 'da20c139025f57c05157370880e29abcd225b174', 'ca6677b2ae161c448bc2f9f5b734aff353622fcb'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255', '185d18c83b337e567e94a2c49440a773027372af'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17'], 'guide-pre-ouverture' => ['2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c', 'abcc1694ee3fa9ecbe32d162da2d96077fc717d5'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab', 'd3aeebfe7de2e55fec63d41d18a7e71ab377f336']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -3046,7 +3049,7 @@ const DIP_ANCIENS = [
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72', 'a529c76f36942ee5ce3debdc390add7351729ed3'],
     'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f', '81fa54bd085313d16c76f8f370bfb9bb2129a1f7', 'f5d7ad1f3b0a4c79f194eb104a4eb9375d6f6bbd', '78f555af3ee6b67d1ce1ab58d16f83d6f40097d8', '32cf358925d825890b02da29898d7504ddeddc6d', '08c3bc09d6760013e2b729096949e3ab9466a315', 'c1b734a4a08316807a49b7562373953c2d4093dd', '6980b562258a7b9b1b61980b8e369efbd5371167', '2d7e9efc61ce1feb89e8a1a056b1e702bc97b4b9', '2155db40bfe39b082aac4cedc91561378fb7261f'],
-    'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1', '94b5a889a4d1d34d5d8a76b7e8a88f5757c9f477'],
+    'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1', '94b5a889a4d1d34d5d8a76b7e8a88f5757c9f477', 'fb3af69a42735dceaf1aec7a719c89cc5b062bf3'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c', '780118735cc3c7ede5566cef998687074d1cce3c'],
     'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
     'dip-annexe-11' => ['39058d8541e8c740b31b49badf8eebdc0cd23419'],
@@ -6722,6 +6725,15 @@ function ensure_crm_loc_schema(): void
         crm_loc_refp_echelle DECIMAL(6,3) NOT NULL DEFAULT 1,
         crm_loc_refp_position SMALLINT NOT NULL DEFAULT 0
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    // Annexe 8 du DIP (client, 5 nov. 2026 : « séparer le matériel de la finition du bâtiment ») : la nature de
+    // chaque poste du catalogue — batiment (finition du bâtiment) · materiel · enseigne · '' (hors annexe 8 :
+    // droits, formation, provision, modules). Posée une fois d'après le code, modifiable dans le catalogue.
+    try {
+        if (!db()->query("SHOW COLUMNS FROM crm_loc_ref_postes LIKE 'crm_loc_refp_annexe8'")->fetch()) {
+            db()->exec("ALTER TABLE crm_loc_ref_postes ADD COLUMN crm_loc_refp_annexe8 VARCHAR(12) NULL");
+            foreach (CRM_LOC_ANNEXE8_DEFAUT as $code => $nat) db()->prepare('UPDATE crm_loc_ref_postes SET crm_loc_refp_annexe8 = ? WHERE crm_loc_refp_code = ?')->execute([$nat, $code]);
+        }
+    } catch (Throwable $e) {}
     db()->exec('CREATE TABLE IF NOT EXISTS crm_loc_ref_lignes (
         crm_loc_refl_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         crm_loc_refl_poste VARCHAR(60) NOT NULL, crm_loc_refl_produit VARCHAR(190) NOT NULL,
@@ -6972,6 +6984,11 @@ function crm_loc_overrides(string $locId): array
 }
 
 /** Défauts réseau + catalogues, semés une seule fois (modifiables ensuite en base / ⚙️). */
+/** Nature des postes du référentiel dans l'annexe 8 du DIP (défaut, d'après le code du poste). */
+const CRM_LOC_ANNEXE8_DEFAUT = ['honoraires' => 'batiment', 'gros_oeuvre' => 'batiment', 'electricite' => 'batiment', 'froid' => 'materiel',
+    'production' => 'materiel', 'agencement' => 'materiel', 'petit_materiel' => 'materiel', 'enseigne' => 'enseigne'];
+const CRM_LOC_ANNEXE8 = ['', 'batiment', 'materiel', 'enseigne'];
+
 function crm_loc_seed_ref(): void
 {
     if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref')->fetchColumn()) {
@@ -7003,6 +7020,7 @@ function crm_loc_seed_ref(): void
         ];
         $st = db()->prepare('INSERT INTO crm_loc_ref_postes (crm_loc_refp_code,crm_loc_refp_libelle,crm_loc_refp_description,crm_loc_refp_financement,crm_loc_refp_confrontable,crm_loc_refp_module,crm_loc_refp_brut,crm_loc_refp_echelle,crm_loc_refp_position) VALUES (?,?,?,?,?,?,?,?,?)');
         foreach ($postes as $i => $p) $st->execute([...$p, $i]);
+        try { foreach (CRM_LOC_ANNEXE8_DEFAUT as $code => $nat) db()->prepare('UPDATE crm_loc_ref_postes SET crm_loc_refp_annexe8 = ? WHERE crm_loc_refp_code = ?')->execute([$nat, $code]); } catch (Throwable $e) {}
     }
     if (!(int) db()->query('SELECT COUNT(*) FROM crm_loc_ref_lignes')->fetchColumn()) {
         // Catalogue de départ : les lignes de chaque poste (somme = brut du poste).
@@ -7240,6 +7258,7 @@ function crm_loc_ref_out(): array
         'description' => (string) ($p['crm_loc_refp_description'] ?? ''), 'financement' => $p['crm_loc_refp_financement'],
         'apportPct' => (float) $p['crm_loc_refp_apport_pct'], 'confrontable' => (bool) $p['crm_loc_refp_confrontable'],
         'module' => $p['crm_loc_refp_module'], 'brut' => (float) $p['crm_loc_refp_brut'], 'echelle' => (float) $p['crm_loc_refp_echelle'],
+        'annexe8' => (string) ($p['crm_loc_refp_annexe8'] ?? ''),
         'lignes' => $byPoste[$p['crm_loc_refp_code']] ?? [],
     ], db()->query('SELECT * FROM crm_loc_ref_postes ORDER BY crm_loc_refp_position')->fetchAll());
     $prix = array_map(fn ($p) => [
@@ -13368,7 +13387,7 @@ try {
         ensure_crm_loc_schema();
         crm_loc_seed_from_opportunities();
         $rows = db()->query('SELECT crm_loc_id, crm_loc_code, crm_loc_nom, crm_loc_ville, crm_loc_adresse, crm_loc_statut,
-                crm_loc_opp_id, crm_loc_surface_totale_m2, crm_loc_ca_annuel_plan, crm_loc_investissement_total, crm_loc_date_ouverture_cible
+                crm_loc_opp_id, crm_loc_surface_totale_m2, crm_loc_surface_vente_m2, crm_loc_surface_reserve_m2, crm_loc_ca_annuel_plan, crm_loc_investissement_total, crm_loc_date_ouverture_cible
             FROM crm_loc ORDER BY crm_loc_ville, crm_loc_code')->fetchAll();
         out(['implantations' => array_map(fn ($r) => [
             'id' => $r['crm_loc_id'], 'code' => $r['crm_loc_code'], 'nom' => $r['crm_loc_nom'],
@@ -13378,6 +13397,8 @@ try {
             // des chiffres, la modale d'emplacement ne les ressaisit plus.
             'oppId' => $r['crm_loc_opp_id'] !== null ? (int) $r['crm_loc_opp_id'] : null,
             'surface' => $r['crm_loc_surface_totale_m2'] !== null ? (float) $r['crm_loc_surface_totale_m2'] : null,
+            'surfaceVente' => $r['crm_loc_surface_vente_m2'] !== null ? (float) $r['crm_loc_surface_vente_m2'] : null,
+            'surfaceReserve' => $r['crm_loc_surface_reserve_m2'] !== null ? (float) $r['crm_loc_surface_reserve_m2'] : null,
             'caPlan' => $r['crm_loc_ca_annuel_plan'] !== null ? (float) $r['crm_loc_ca_annuel_plan'] : null,
             'invest' => $r['crm_loc_investissement_total'] !== null ? (float) $r['crm_loc_investissement_total'] : null,
             'ouverture' => (string) ($r['crm_loc_date_ouverture_cible'] ?? ''),
@@ -13724,6 +13745,7 @@ try {
         if (array_key_exists('confrontable', $b)) { $sets[] = 'crm_loc_refp_confrontable = ?'; $vals[] = !empty($b['confrontable']) ? 1 : 0; }
         if (array_key_exists('echelle', $b)) { $sets[] = 'crm_loc_refp_echelle = ?'; $vals[] = max(0, (float) $b['echelle']); }
         if (array_key_exists('financement', $b) && in_array($b['financement'], ['credit', 'leasing'], true)) { $sets[] = 'crm_loc_refp_financement = ?'; $vals[] = $b['financement']; }
+        if (array_key_exists('annexe8', $b) && in_array($b['annexe8'], CRM_LOC_ANNEXE8, true)) { $sets[] = 'crm_loc_refp_annexe8 = ?'; $vals[] = $b['annexe8']; }
         if ($sets) {
             $vals[] = $m[1];
             db()->prepare('UPDATE crm_loc_ref_postes SET ' . implode(', ', $sets) . ' WHERE crm_loc_refp_code = ?')->execute($vals);

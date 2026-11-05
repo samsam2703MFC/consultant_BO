@@ -6,6 +6,7 @@ import {
 } from './api'
 import type { Candidate } from './data'
 import { OPT, SECTIONS, fmtE, posteBrut, calculerDossier, SOURCE_LABEL, pnlLabels, type Champ } from './implref'
+import { NATURES_ANNEXE8 } from './amenagement'
 import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 import PnlEditor from './PnlEditor'
 
@@ -829,6 +830,14 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
                 ) : (
                   <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span>
                 )}
+              </span>
+              {/* Annexe 8 du DIP : bâtiment · matériel · enseigne · hors annexe (colonne fixe). */}
+              <span style={{ width: 112, flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
+                <select value={p.annexe8 ?? ''} disabled={busy} title="Où ce poste figure dans l’annexe 8 du DIP (frais d’aménagement) : finition du bâtiment, matériel et équipements, enseigne — ou pas du tout"
+                  onChange={(e) => void run(saveImplPoste(p.code, { annexe8: e.target.value }))}
+                  style={{ fontFamily: FONT, fontSize: '11px', fontWeight: 600, width: '100%', background: '#F2F2F7', border: '1px solid transparent', borderRadius: 6, padding: '3px 6px', color: p.annexe8 ? '#1D1D1F' : '#86868B', cursor: 'pointer' }}>
+                  {NATURES_ANNEXE8.map(([v, l]) => <option key={v} value={v}>{v ? `Annexe 8 · ${l}` : 'Hors annexe 8'}</option>)}
+                </select>
               </span>
               <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px' }}>module</span> : ''}</span>
               <span style={{ width: 110, flex: '0 0 auto', fontSize: '13px', fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? 'calculée' : fmtE(brut)}</span>

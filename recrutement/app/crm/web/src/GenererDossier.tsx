@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import FrDateInput from './FrDateInput'
 import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
-import { useBudget, useTfbuddy } from './tfbuddy'
+import { useBudget, useReferentiel, useTfbuddy } from './tfbuddy'
+import { libellesAnnexe8 } from './amenagement'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
 import { annexeReseauHtml, dateAnnexe, MARQUE_RESEAU } from './reseau'
 import { appliquerReseauDip, lireReseauDip, MARQUE_RESEAU_DIP, RESEAU_DIP_CLE } from './reseauDip'
 import { chargerPhotosPresentation, couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, photoCouverture, presentationHtml, type PhotoCouv, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
-import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
+import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsAmenagement, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
 import { lireTraductions } from './langue'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
@@ -308,6 +309,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Budget indicatif (annexe 11) : le CA à maturité = le CA de son emplacement (Emplacements → le lieu → CA,
   // celui de l'étude de faisabilité), quand le lieu n'a pas sa propre condition.
   const aBudget = docs.some((d) => d.body.includes('data-budget'))
+  // Annexe 8 : les frais d'aménagement lus dans le Catalogue des postes (amenagement.ts), surface du point de vente.
+  const aAmen = docs.some((d) => d.body.includes('data-amenagement'))
   // Les emplacements : celui du candidat porte ses conditions, sa zone, son CA.
   const [opps, setOpps] = useState<Opportunity[] | null>(null)
   useEffect(() => { void lireOpportunites().then(setOpps) }, [])
@@ -315,7 +318,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // (Emplacements → Éditer le lit là quand le dossier existe).
   const [impls, setImpls] = useState<ImplListItem[] | null>(null)
   // le CA plan des dossiers d'implantation : annexe 11 (budget) et page de présentation du point de vente
-  const lireImpls = aBudget || docs.some((d) => d.body.includes('data-presentation="magasin"'))
+  const lireImpls = aBudget || aAmen || docs.some((d) => d.body.includes('data-presentation="magasin"'))
   useEffect(() => { if (lireImpls) void listImplantations().then(setImpls).catch(() => setImpls([])) }, [lireImpls])
   // Points de vente du réseau (DIP) : les boutiques actives du Cockpit.
   const aCockpit = docs.some((d) => /\{\{\s*reseau_(points_vente|franchises)\s*\}\}/.test(d.body))
@@ -598,10 +601,24 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 
   // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul (ou avec
   // le contrat d'associé), non.
-  const valeursRendu = useMemo(() => (annexes.length > 0 ? { ...values, dans_dossier: 'oui' } : values), [values, annexes.length])
+  // Surface du point de vente (annexe 8) : le dossier d'implantation de l'emplacement, sinon la surface saisie sur l'emplacement.
+  const surfacePdv = (implCand?.surface && implCand.surface > 0 ? implCand.surface : nombreFr(oppCand?.surface ?? '')) || 0
+  const valeursRendu = useMemo(() => {
+    const v = annexes.length > 0 ? { ...values, dans_dossier: 'oui' } : values
+    return aAmen && surfacePdv > 0 ? { ...v, __surface_pdv: String(surfacePdv) } : v
+  }, [values, annexes.length, aAmen, surfacePdv])
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const bud = useBudget(aBudget)
+  const refAmen = useReferentiel(aAmen)
+  // Annexe 8 en NL : postes et lignes du catalogue lus dans le cache des traductions (ceux du dossier d'implantation).
+  const [amenNl, setAmenNl] = useState(0)
+  useEffect(() => {
+    if (langDoc !== 'nl' || !refAmen) return
+    const l = libellesAnnexe8(refAmen)
+    if (!l.length) return
+    void lireTraductions(l, 'nl').then((t) => { poserTraductionsAmenagement(Object.fromEntries(t.filter((x) => x.txt).map((x) => [x.fr, x.txt]))); setAmenNl((n) => n + 1) })
+  }, [langDoc, refAmen])
   // Budget (annexe 11) en NL : les postes du référentiel dans le cache des traductions (ceux du
   // dossier d'implantation) ; un poste sans traduction reste en français.
   const [budNl, setBudNl] = useState(0)
@@ -629,7 +646,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m)
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml])
+    [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
@@ -681,6 +698,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       if (photosPres.length) return { txt: `📷 ${photosPres.length} photo${photosPres.length > 1 ? 's' : ''}`, ton: 'ok', titre: 'Annexe 0 « Présentation du projet » : la fiche de l’emplacement en bref (CA cible, surface…) et ses photos (extérieur, situation, intérieur, plan)' }
       if (oppId && infosPres.some(([, v]) => v.trim())) return { txt: '⚠ sans photo', ton: 'ko', titre: 'La présentation du projet n’a que la fiche de l’emplacement en bref : ajoutez ses photos (Emplacements → Éditer → Présentation du point de vente).' }
       return { txt: oppId ? '⚠ sans photo' : '⚠ sans emplacement', ton: 'ko', titre: oppId ? 'L’emplacement n’a aucune photo classée (Emplacements → Éditer → Présentation du point de vente) : l’annexe 0 n’aura que son introduction.' : 'Le candidat n’est rattaché à aucun emplacement : l’annexe 0 n’aura que son introduction.' }
+    }
+    if (d.body.includes('data-amenagement')) {
+      if (refAmen === undefined) return { txt: '🧱 catalogue…', ton: 'neutre' }
+      const cles = refAmen?.postes.filter((p) => p.annexe8) ?? []
+      if (!cles.length) return { txt: '⚠ catalogue illisible', ton: 'ko', titre: 'Le Catalogue des postes (Implantations) n’a pas pu être lu, ou aucun poste n’est classé « Annexe 8 » : l’annexe garde le tableau du modèle.' }
+      return { txt: `🧱 ${cles.length} postes${surfacePdv ? ` · ${surfacePdv} m²` : ''}`, ton: surfacePdv ? 'ok' : 'neutre',
+        titre: `Frais d’aménagement lus dans Implantations → Catalogue des postes (bâtiment · matériel · enseigne).${surfacePdv ? ` Bâtiment ramené à ${surfacePdv} m².` : ' Surface du point de vente inconnue : pas de € / m².'}` }
     }
     if (d.body.includes('data-reseau="annexe"')) {
       if (reseau === undefined) return { txt: '🗺 réseau…', ton: 'neutre' }

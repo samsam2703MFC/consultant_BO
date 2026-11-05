@@ -1222,7 +1222,9 @@ export type ImplListItem = {
   oppId: number | null; surface: number | null; caPlan: number | null; invest: number | null; ouverture: string
 }
 export type ImplRefLigne = { id: number; produit: string; modele: string; fournisseur: string | null; qty: number; prixNet: number }
-export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[] }
+export type ImplRefPoste = { code: string; libelle: string; description: string; financement: string; apportPct: number; confrontable: boolean; module: string | null; brut: number; echelle: number; lignes: ImplRefLigne[]
+  /** Nature dans l'annexe 8 du DIP : batiment · materiel · enseigne · '' (hors annexe). */
+  annexe8?: string }
 export type ImplRefPrix = { ouvrage: string; libelle: string; prixMin: number; prixNet: number; surface: string }
 export type ImplRefFour = { corps: string; libelle: string; entreprise: string | null; reference: string | null }
 /* Compte de résultat réseau : la structure de l'exploitation. Un poste = un %
@@ -1333,7 +1335,7 @@ export async function chatStats(): Promise<ChatStats | null> {
 
 /* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
    Chaque appel renvoie le référentiel réseau complet mis à jour. */
-export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number; financement?: 'credit' | 'leasing' }): Promise<ImplReseau | null> {
+export async function saveImplPoste(code: string, body: { apportPct?: number; confrontable?: boolean; echelle?: number; financement?: 'credit' | 'leasing'; annexe8?: string }): Promise<ImplReseau | null> {
   try { const r = await apiFetch('/implantations-postes/' + code, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok ? await r.json() : null } catch { return null }
 }
 export async function addImplLigne(poste: string, body: { produit?: string; modele?: string; fournisseur?: string; qty?: number; prixNet?: number }): Promise<ImplReseau | null> {
