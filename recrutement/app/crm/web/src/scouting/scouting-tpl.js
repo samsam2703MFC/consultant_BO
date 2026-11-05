@@ -678,7 +678,8 @@ function renderDossier(c, x){
       <div class="sc-seg" role="group" aria-label="Langue du dossier" title="La langue du dossier : la page, le PDF, l’impression et le CSV la suivent">
         ${d.langues.map(l => `<button ${x.A(l.go)} class="${l.on ? 'on' : ''}" title="${esc(l.nom)}">${esc(l.code.toUpperCase())}</button>`).join('')}
       </div>
-      <button ${x.A(d.pdf)} class="btn-primary" style="padding:7px 12px;font-size:12px${d.busy ? ';opacity:.6' : ''}">${d.busy ? (d.busyTxt || 'PDF en cours…') : 'Télécharger le PDF'}</button>
+      <button ${x.A(d.pdf)} class="btn-primary" ${d.busy ? 'disabled' : ''} style="padding:7px 12px;font-size:12px${d.busy ? ';opacity:.6;cursor:default' : ''}">${d.busy ? (d.busyTxt || 'PDF en cours…') : d.fichier ? 'Refaire le PDF' : 'Télécharger le PDF'}</button>
+      ${d.fichier && !d.busy ? `<a href="${esc(d.fichier.url)}" download="${esc(d.fichier.nom)}" class="btn-secondary" style="padding:7px 12px;font-size:12px;text-decoration:none;border-color:#1A6629;color:#1A6629" title="${esc(d.fichier.nom)} · ${d.fichier.ko} Ko">⬇ Enregistrer le PDF</a><a href="${esc(d.fichier.url)}" target="_blank" rel="noopener" class="btn-secondary" style="padding:7px 12px;font-size:12px;text-decoration:none">Ouvrir</a>` : ''}
       <button ${x.A(d.csv)} class="btn-secondary" style="padding:7px 12px;font-size:12px">Exporter les tableaux (CSV)</button>
       <button ${x.A(d.imprimer)} class="btn-secondary" style="padding:7px 12px;font-size:12px">Imprimer</button>
       <button ${x.A(d.fermer)} class="btn-secondary" style="padding:7px 12px;font-size:12px">Fermer</button>
@@ -926,7 +927,8 @@ function renderPlan(c, x){
         ${d.langues.map(l => `<button ${x.A(l.go)} class="${l.on ? 'on' : ''}" title="${esc(l.nom)}">${esc(l.code.toUpperCase())}</button>`).join('')}
       </div>
       <div style="flex:1"></div>
-      <button ${x.A(d.pdf)} class="btn-primary" style="${btn}${d.busy || d.enCours ? ';opacity:.6' : ''}" title="Tout le plan : la synthèse, puis une page par province">${d.busy ? (d.cartesBusy ? 'Cartes ' + esc(d.cartesBusy) + '…' : 'PDF en cours…') : 'PDF du plan'}</button>
+      <button ${x.A(d.pdf)} class="btn-primary" ${d.busy ? 'disabled' : ''} style="${btn}${d.busy || d.enCours ? ';opacity:.6' : ''}" title="Tout le plan : la synthèse, puis une page par province">${d.busy ? (d.cartesBusy ? 'Cartes ' + esc(d.cartesBusy) + '…' : 'PDF en cours…') : 'PDF du plan'}</button>
+      ${d.fichier && !d.busy ? `<a href="${esc(d.fichier.url)}" download="${esc(d.fichier.nom)}" class="btn-secondary" style="${btn};text-decoration:none;border-color:#1A6629;color:#1A6629" title="${esc(d.fichier.nom)} · ${d.fichier.ko} Ko">⬇ Enregistrer le PDF</a>` : ''}
       ${d.provCourante ? `<button ${x.A(d.provCourante.pdf)} class="btn-secondary" style="${btn};border-color:#1b5e20;color:#1b5e20${att}" title="La page de cette province seule, avec la méthode et les hypothèses">PDF ${esc(d.provCourante.nom)}</button>` : ''}
       <button ${x.A(d.csv)} class="btn-secondary" style="${btn}${att}">CSV</button>
       <button ${x.A(d.imprimer)} class="btn-secondary" style="${btn}${att}">Imprimer</button>

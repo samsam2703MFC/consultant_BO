@@ -2051,6 +2051,7 @@ export class Scouting {
   // province a sa page (marché, concurrence, arrondissements, réseau), et le
   // document sort en français ou en néerlandais.
   ouvrirPlan(){
+    this.oublierPdf('planPdf');
     this.setState({ plan: true, planImg: '', planOnglet: 'synthese', planProvOuvert: false, planReglages: null, dossier: false, compare: false, reseau: false, view: 'map' });
     this.carteStatiquePlan().then(uri => { if (this.state.plan) this.setState({ planImg: uri }); });
   }
@@ -2389,7 +2390,7 @@ export class Scouting {
     const champ = (k, label, unite, step, tip, placeholder) => ({ id: 'sc-pr-' + k, k: k, label: label, unite: unite, step: step, tip: tip || '', placeholder: placeholder || '',
       v: R && R[k] != null ? R[k] : '', set: e => self.reglagePlan(k, e.target.value, false) });
     return Object.assign(d, {
-      img: s.planImg, busy: s.planBusy, cartesBusy: s.planCartesBusy, onglet: onglet, onglets: onglets,
+      img: s.planImg, busy: s.planBusy, fichier: s.planPdf || null, cartesBusy: s.planCartesBusy, onglet: onglet, onglets: onglets,
       cartes: s.planCartes, provSel: provSel, resumeReglages: resume,
       arrFiltre: s.arr !== 'all' ? { nom: s.arr, retirer: () => self.setPlan({ arr: 'all' }) } : null,
       aucuneProv: !cochees.length,
@@ -2730,7 +2731,7 @@ export class Scouting {
 
   async telechargerPlanPdf(code){
     const d = this.planDonnees();
-    if (!this.planPret(d)) return;
+    if (!this.planPret(d) || this.state.planBusy) return;
     if (!this.useApi()){ this.imprimerPlan(code); return; }
     this.setState({ planBusy: true });
     try {
@@ -2745,10 +2746,11 @@ export class Scouting {
       clearTimeout(t);
       if (r.status === 501){ this.notify('Aucun moteur PDF sur ce serveur : la fenêtre d’impression produit le même document.'); this.imprimerPlan(code); return; }
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const url = URL.createObjectURL(await r.blob());
+      const nomPlan = this.planFichier(d, code, 'pdf');
+      const url = this.garderPdf('planPdf', await r.blob(), nomPlan);
       const a = document.createElement('a');
-      a.href = url; a.download = this.planFichier(d, code, 'pdf'); a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      a.href = url; a.download = nomPlan; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
       const p = code ? d.provinces.find(x => x.code === code) : null;
       this.notify(p ? 'Plan de la province téléchargé — ' + p.nom + ', ' + p.lignes.length + ' ouvertures, ' + fmtEur(p.sousTotal)
         : 'Plan d’expansion téléchargé — ' + d.nPts + ' ouvertures, ' + fmtEur(d.total) + (d.lang === 'nl' ? ' (en néerlandais)' : ''));
@@ -2817,6 +2819,7 @@ export class Scouting {
   ouvrirDossier(cand){
     if (!this.state.sel) return;
     const x = this.state.sel;
+    this.oublierPdf('dossierPdf');
     this.setState({ dossier: true, dossierCand: cand || null, dossierImg: '', view: 'map', compare: false, reseau: false,
       terrainForm: cand ? { id: cand.id, v: Object.assign({ visiteLe: '', visibilite: '', acces: '', facade: '', parking: '', remarques: '', flux: [] }, cand.terrain || {}), busy: false, msg: '' } : null });
     // la carte part tout de suite avec la zone ; elle est refaite avec les
@@ -3047,6 +3050,7 @@ export class Scouting {
   dossierLangue(l){
     if (!LANGUES.some(x => x[0] === l)) return;
     ls.set('dossierLang', l);
+    this.oublierPdf('dossierPdf');
     this.setState({ dossierLang: l });
     if (this.state.dossier) this.carteStatique().then(uri => { if (this.state.dossier) this.setState({ dossierImg: uri }); });
   }
@@ -3454,16 +3458,20 @@ export class Scouting {
 
   // Le PDF vient du serveur (même chaîne que l'analyse magasin) ; sans moteur
   // PDF là-bas, ou hors ligne, la fenêtre d'impression produit le même document.
+  // Un clic pendant la préparation ne relance rien (chaque clic envoyait un PDF de plus au serveur,
+  // et autant de téléchargements que le navigateur bloque ensuite comme « téléchargements multiples »).
+  // Le téléchargement automatique part APRÈS une longue attente, hors du geste : le navigateur peut
+  // l'ignorer. Le fichier reste donc proposé dans la barre (« ⬇ Enregistrer le PDF »), un vrai lien.
   async telechargerPdf(){
-    if (!this.dossierDonnees()) return;
+    if (!this.dossierDonnees() || this.state.dossierBusy) return;
     if (!this.useApi()){ this.imprimerDossier(); return; }
     this.setState({ dossierBusy: true });
     try {
       const r = await this.dossierPdfBlob();
-      const url = URL.createObjectURL(r.blob);
+      const url = this.garderPdf('dossierPdf', r.blob, r.nom);
       const a = document.createElement('a');
-      a.href = url; a.download = r.nom; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      a.href = url; a.download = r.nom; a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
       this.notify('Dossier PDF téléchargé' + (r.d.lang === 'nl' ? ' en néerlandais' : '') + ' — ' + r.d.commune + (r.note ? ' · ' + r.note : ''));
     } catch (e) {
       if (e.message === 'sans_moteur') this.notify('Aucun moteur PDF sur ce serveur : la fenêtre d’impression produit le même document.');
@@ -3472,6 +3480,21 @@ export class Scouting {
     } finally {
       this.setState({ dossierBusy: false, dossierBusyTxt: '' });
     }
+  }
+
+  // Garde le dernier PDF produit (lien « ⬇ Enregistrer le PDF » de la barre) ; l'ancien est libéré.
+  oublierPdf(cle){
+    const avant = this.state[cle];
+    if (avant && avant.url) { try { URL.revokeObjectURL(avant.url); } catch (e) { /* déjà libéré */ } }
+    if (avant) this.setState({ [cle]: null });
+  }
+
+  garderPdf(cle, blob, nom){
+    const avant = this.state[cle];
+    if (avant && avant.url) { try { URL.revokeObjectURL(avant.url); } catch (e) { /* déjà libéré */ } }
+    const url = URL.createObjectURL(blob);
+    this.setState({ [cle]: { url: url, nom: nom, ko: Math.round(blob.size / 1024) } });
+    return url;
   }
 
   // Le PDF du dossier, rendu par le serveur (même chaîne que l'analyse magasin) : attend l'étude
@@ -5350,7 +5373,7 @@ export class Scouting {
       ouvrirPlan: () => self.ouvrirPlan(),
       plan: s.plan ? self.planVue() : null,
       dossier: s.dossier && x ? Object.assign(self.dossierDonnees(), {
-        img: s.dossierImg, busy: s.dossierBusy, busyTxt: s.dossierBusyTxt || '', terrainForm: self.terrainVm(),
+        img: s.dossierImg, busy: s.dossierBusy, busyTxt: s.dossierBusyTxt || '', fichier: s.dossierPdf || null, terrainForm: self.terrainVm(),
         langues: LANGUES.map(([code, nom]) => ({ code: code, nom: nom, on: s.dossierLang === code, go: () => self.dossierLangue(code) })),
         fermer: () => self.fermerDossier(),
         pdf: () => self.telechargerPdf(),

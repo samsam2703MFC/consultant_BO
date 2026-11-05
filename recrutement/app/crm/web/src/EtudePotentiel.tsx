@@ -31,6 +31,9 @@ export default function EtudePotentiel(p: {
   const [lang, setLang] = useState<'fr' | 'nl'>('fr')
   const [pdf, setPdf] = useState<'' | 'calc' | 'ok'>('')
   const [pdfMsg, setPdfMsg] = useState('')
+  // le PDF produit reste ouvrable / téléchargeable ici, même si l'enregistrement sur la fiche échoue
+  const [pdfFichier, setPdfFichier] = useState<{ url: string; nom: string } | null>(null)
+  useEffect(() => () => { if (pdfFichier) URL.revokeObjectURL(pdfFichier.url) }, [pdfFichier])
   const vivant = useRef(true)
   const scRef = useRef<Awaited<ReturnType<typeof etudierZone>>['sc'] | null>(null)
 
@@ -68,6 +71,8 @@ export default function EtudePotentiel(p: {
     try {
       const r = await pdfZone(sc, lang, (t) => vivant.current && setPdfMsg(t))
       const nom = `pre-etude-scouting-${p.lieu.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'zone'}-${new Date().toISOString().slice(0, 10)}${lang === 'nl' ? '-nl' : ''}.pdf`
+      if (!vivant.current) return
+      setPdfFichier({ url: URL.createObjectURL(r.blob), nom })
       const err = await p.onPreEtude(new File([r.blob], nom, { type: 'application/pdf' }), est)
       if (!vivant.current) return
       if (err) { setPdf(''); setPdfMsg(err); return }
@@ -123,6 +128,10 @@ export default function EtudePotentiel(p: {
                 {pdf === 'calc' ? `… ${pdfMsg}` : pdf === 'ok' ? '✓ Pré-étude enregistrée' : `📄 Créer la pré-étude PDF${lang === 'nl' ? ' (NL)' : ''} et l’enregistrer`}
               </button>
               {pdf !== 'calc' && pdfMsg && <div style={{ fontSize: 12, color: pdf === 'ok' ? VERT : ROUGE, textAlign: 'center' }}>{pdfMsg}</div>}
+              {pdf !== 'calc' && pdfFichier && <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                <a href={pdfFichier.url} target="_blank" rel="noopener noreferrer" style={{ ...bouton, textDecoration: 'none' }}>👁 Ouvrir le PDF</a>
+                <a href={pdfFichier.url} download={pdfFichier.nom} style={{ ...bouton, textDecoration: 'none' }}>⬇ Télécharger</a>
+              </div>}
               {!pdf && !pdfMsg && p.aDejaPreEtude && <div style={{ fontSize: 11.5, color: MUT, textAlign: 'center' }}>Remplace la pré-étude actuelle · l’ancienne reste dans 📁 Fichiers</div>}
             </>}
           </div>

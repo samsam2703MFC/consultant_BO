@@ -1022,6 +1022,16 @@
   année close), « ↙ Remplacer par … », FR | NL, « 📄 Créer la pré-étude PDF et l'enregistrer » :
   emplacement existant → `POST /opportunities/{id}/market-file` (slot pre) tout de suite ; nouveau
   → il part avec « Enregistrer ». Nom : `pre-etude-scouting-<lieu>-<date>.pdf`.
+- **PDF du Scouting toujours récupérable** (client, 5 nov. 2026 : « je n'arrive pas à générer le PDF de l'étude de
+  potentiel » — le serveur rendait bien les PDF, journal à l'appui : 200, 340 Ko à 1,4 Mo) : « Télécharger le PDF »
+  (dossier) et « PDF du plan » sont GRISÉS pendant la préparation et un clic de plus ne relance rien (chaque clic
+  envoyait un PDF de plus au serveur, puis autant de téléchargements que le navigateur bloquait) ; le
+  téléchargement automatique part après une longue attente, hors du geste, et peut être ignoré : le PDF produit
+  reste proposé dans la barre (« ⬇ Enregistrer le PDF » · « Ouvrir », `garderPdf` / `oublierPdf`, état
+  `dossierPdf` / `planPdf`, oublié en changeant de zone ou de langue). Étude de potentiel : « 👁 Ouvrir le PDF » ·
+  « ⬇ Télécharger » sous le bouton, même si l'enregistrement sur la fiche échoue. Diagnostic : workflow
+  « Diagnostic du PDF du Scouting » (`diag-scouting-pdf.yml`, `tools/diag-scouting-pdf.php` : appels de
+  `/scouting/dossier.pdf` et `market-file` au journal, erreurs PHP, rendu d'exemple par moteur — lecture seule).
 - **Une étude remplacée n'est plus perdue** : `opp_market_file` copie l'ancienne (pré-étude,
   complète, certifiée) dans 📁 Fichiers → Études de marché du lieu (`opp_market_garder`,
   « Pré-étude de marché (remplacée le jj/mm/aaaa).pdf »).
