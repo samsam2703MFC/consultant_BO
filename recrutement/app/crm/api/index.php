@@ -2975,7 +2975,7 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // candidat(s), projet, n° du DIP, date, mention confidentielle), FR + NL ; le DIP déclare dip_numero.
 // v41 (client, 5 nov. 2026 : « rajouter dans la page de garde les photos de l'annexe 0 (la principale) », maquette A
 // « bandeau ») : page de garde = logo, la photo principale de la présentation du point de vente (`<section
-// data-couv="photo">`, remplie par Générer : vue extérieure, recadrée 178 × 92 mm), titre, puis « Remis à / Projet » et
+// data-couv="photo">`, remplie par Générer : vue extérieure, recadrée 178 × 80 mm), titre, puis « Remis à / Projet » et
 // « DIP n° / Date » sur deux colonnes (tableau : wkhtmltopdf). FR + NL.
 const DIP_LIB_VERSION = 41;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */

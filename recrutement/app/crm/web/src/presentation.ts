@@ -152,12 +152,12 @@ export function presentationHtml(section: string, photos: PhotoPres[] | 'apercu'
  * de l'annexe 0 (la principale) », maquette A « bandeau » retenue) : `<section data-couv="photo">`
  * reçoit la photo principale de la présentation — la vue extérieure (à défaut la photo de
  * présentation de l'emplacement, déjà mise là par `photosDePresentation`), sinon la première photo
- * qui n'est pas un plan — recadrée au format du bandeau (178 × 92 mm) dans le navigateur :
+ * qui n'est pas un plan — recadrée au format du bandeau (178 × 80 mm) dans le navigateur :
  * wkhtmltopdf ne connaît pas object-fit. Sans photo, le bandeau laisse place à un espace.
  */
 export const MARQUE_COUV = /<section data-couv="photo"[^>]*>([\s\S]*?)<\/section>/g
 export type PhotoCouv = { src: string; exterieur: boolean }
-const COUV_RATIO = 178 / 92
+const COUV_RATIO = 178 / 80
 export async function photoCouverture(photos: PhotoPres[]): Promise<PhotoCouv | null> {
   const p = photos.find((x) => x.vue === 'exterieur') ?? photos.find((x) => x.vue !== 'plan')
   if (!p) return null
