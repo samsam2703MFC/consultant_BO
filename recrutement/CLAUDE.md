@@ -4175,7 +4175,10 @@
 - **Langue du lieu** (client, 5 nov. 2026 : « dans la liste, un petit badge avec la langue de la province ou de
   l'emplacement ») : colonne FIXE de 56 px après le nom, `langueDuLieu` (`Emplacements.tsx`) — code postal 1000-1299
   « FR · NL » (Bruxelles), 1500-3999 / 8000-9999 « NL », 4700-4791 « DE » (germanophone), sinon « FR » ; sans code postal,
-  le nom d'une province ; rien si on ne sait pas. Raison au survol.
+  le nom d'une province ; rien si on ne sait pas. Raison au survol. Aussi dans **Localisations** (client : « mettre
+  aussi le badge langue dans Localisations ») : colonne FIXE de 46 px de la liste et à côté du nom dans le détail.
+  Un seul composant : `BadgeLangue` / `langueDuLieu` (`langueLieu.tsx`) ; sans code postal, le nom de la commune est
+  cherché dans la table bpost (`useTableCp`, commune ou localité : « Wavre — Rue du Commerce » → 1300 → FR).
 - **Gérer les emplacements** : colonne FIXE de 300 px — interrupteur (46 × 27) « Emplacement » / « Zone »
   (`basculerNature`) et, pour un emplacement non archivé, **« Dossier d'implantation › »** (prop `onAssistant`). Les
   boutons 🖨 de la ligne ont rejoint l'assistant.

@@ -15,6 +15,7 @@ import type { Campaign, ImplListItem, Opportunity } from './api'
 import type { Candidate, MotifATraiter, Phase, Stage } from './data'
 import { clamp, phaseInk } from './data'
 import { BadgeEtape, initialesDe, type LigneCand } from './VueCandidats'
+import { BadgeLangue } from './langueLieu'
 
 const ACCENT = '#8D1D2C'
 const MUT = '#86868B'
@@ -104,6 +105,7 @@ export function VueLieux(p: {
                       {l.ouverts.length ? `${l.ouverts.length} candidat${l.ouverts.length > 1 ? 's' : ''} · le plus avancé : ${best.c.name.split(/\s+/)[0]}` : l.opp?.assignedName ? `★ attribué à ${l.opp.assignedName}` : 'aucun candidat en cours'}
                     </span>
                   </span>
+                  <span style={{ width: 46, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>{!l.sansLieu && <BadgeLangue cp={l.opp?.postalCode} nom={l.opp?.city || l.label} />}</span>
                   {best ? <BadgeEtape i={clamp(best.c.stageIdx, N)} N={N} phases={p.phases} /> : <span style={{ width: 44, flex: '0 0 auto' }} />}
                   <span style={{ width: 30, flex: '0 0 auto', textAlign: 'center' }}>{l.aFaire > 0 && <span title={`${l.aFaire} dossier${l.aFaire > 1 ? 's attendent' : ' attend'} un geste`} style={pastille}>{l.aFaire}</span>}</span>
                 </button>
@@ -167,7 +169,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
       <button type="button" className="crm-vretour" onClick={p.onRetour} style={{ ...lien, marginBottom: 10 }}>‹ Toutes les localisations</button>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 22 }}>{L.label}</h2>
+          <h2 style={{ margin: 0, fontSize: 22, display: 'flex', alignItems: 'center', gap: 10 }}><span style={{ minWidth: 0 }}>{L.label}</span>{!L.sansLieu && <BadgeLangue cp={L.opp?.postalCode} nom={L.opp?.city || L.label} />}</h2>
           <div style={{ fontSize: '12.5px', color: MUT, marginTop: 3 }}>
             {o ? [STATUT[o.kind] ?? o.kind, o.postalCode, o.assignedName ? `★ attribué à ${o.assignedName}` : '', campActives.length ? `campagne ${campActives.map((c) => `« ${c.name} »`).join(', ')}` : ''].filter(Boolean).join(' · ')
               : L.sansLieu ? 'Emplacement pas encore choisi' : 'Lieu saisi sur les fiches'}
