@@ -3275,7 +3275,17 @@
   indexable : il est actualisé chaque année conformément à l'article 26.5 »), 26.2.4 et 26.2.5, les deux listes des
   redevances mensuelles du DIP et l'annexe 17 le disent ; l'indexation elle-même reste celle de l'article 26.5
   (`indexation_debut`, `indexation_indice`). FR + NL (« indexeerbaar »).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (39) + `DIP_ANCIENS`
+- **Version 40 : page de garde du DIP** (client, 5 nov. 2026 : « je ne vois pas la page de garde dans le DIP » — le
+  DIP commençait par son titre et le sommaire) : en tête du corps du DIP, `<div class="dip-couv">` — logo de la mise en
+  page (`var(--logo)`, classe `.dip-couv-logo`, jamais en style en ligne : la valeur porte des guillemets), « Réseau de
+  franchise L’Atelier By », « Document d’information précontractuelle », « Livre X, titre 2 du CDE », puis Remis à
+  (`civilite` `nom`, et `civilite_2` `nom_2` sous `data-si="deuxieme_personne=oui"`), Projet (« L’Atelier By {{ zone }} »),
+  DIP n° (`dip_numero`, désormais déclaré par le DIP lui-même), Date (`date`), mention confidentielle (art. X.26 à X.33) ;
+  `page-break-after: always`. Mise en page en blocs et en mm (wkhtmltopdf). FR + NL (« Precontractueel
+  informatiedocument », « Overhandigd aan »). Relue avec le moteur de production (diagnostic des données sur la branche :
+  une feuille, paraphe et « 1 / 48 ») ; le DIP d'exemple (`tools/fixtures/docpdf-exemple.json`) la porte. Un DIP déjà
+  généré n'en a pas : le régénérer.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (40) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
