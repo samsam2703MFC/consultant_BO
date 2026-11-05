@@ -570,6 +570,7 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
     $info = ['pieces' => [], 'manquees' => []];
     $morceaux = [['html' => [], 'apres' => []]];
     $etudeVue = [];
+    $vus = [];   // un même fichier d'origine (registre : annexe du DIP ET du contrat) une seule fois
     $fusion = docpdf_outil_fusion() !== null;
     foreach ($docs as $d) {
         $i = count($morceaux) - 1;
@@ -587,6 +588,9 @@ function docpdf_dossier(array $docs, ?string &$err = null, array &$info = []): ?
         foreach ($pieces as $p) {
             $data = (string) ($p['data'] ?? '');
             $nom = (string) ($p['filename'] ?? 'pièce');
+            $emp = (string) ($p['empreinte'] ?? md5($data));
+            if (isset($vus[$emp])) continue;
+            $vus[$emp] = true;
             if (str_starts_with($data, '%PDF-')) {
                 if (!$fusion || !docpdf_pdf_lisible($data)) { $info['manquees'][] = $nom . ($fusion ? ' (fichier illisible)' : ''); continue; }
                 $pdfs[] = $data;

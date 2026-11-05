@@ -3505,6 +3505,20 @@
   pièces déposées « <candidat> <n° DIP> - DocuSign - <lieu> » (`legal_lieu_candidat`, `lib/legal.php`).
   Un document généré avant garde son nom.
 
+## Une annexe ne part jamais deux fois (DIP et contrat, 5 nov. 2026)
+
+- Client : « vérifier que lors de l'édition du DIP les annexes ne se doublent pas (DIP et contrats) ». Un document
+  du registre peut être joint à une annexe du DIP ET au contrat (série unique : annexe 2 = certificats des deux
+  côtés) ; le projet de contrat (annexe 7) part avec le DIP. Depuis la mention « DIP · Annexe n° 2 » /
+  « Contrat de franchise · Annexe n° 2 » posée sur chaque page, les deux copies n'avaient plus le même contenu
+  et le contrôle par empreinte les laissait partir toutes les deux. `template_annex_files` rend désormais
+  **`empreinte`** = md5 du fichier d'ORIGINE (avant la mention) ; `stage_document_attachments` (e-mail d'étape)
+  ET `docpdf_dossier` (PDF du dossier, qui n'avait aucun contrôle) ne gardent qu'une fois une même empreinte.
+  Un DIP régénéré : seule la dernière version de chaque modèle part (clé = le modèle ; un avenant = son
+  numéro, `Avenant n° N`, le nom portant aussi le candidat et la localisation). Générer : chaque modèle une
+  seule fois dans la liste (`docs`, un document « avec » déjà annexe n'est pas doublé). Testé sur base locale
+  (même certificat sur l'annexe 2 et le contrat : 1 fois dans l'e-mail et le PDF ; DIP régénéré : 4 pièces).
+
 ## Lire un document généré (31 oct. 2026)
 
 - Client : « où je peux lire ou avoir le DIP une fois généré ? » — il ne se lisait

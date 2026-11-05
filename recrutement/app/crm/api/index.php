@@ -8292,7 +8292,9 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
     // FR puis NL) ne part donc qu'une fois : la dernière.
     static $codes = null;
     if ($codes === null) { $codes = []; try { foreach (db()->query('SELECT id, code FROM crm_doc_templates') as $t) $codes[(int) $t['id']] = (string) ($t['code'] ?? ''); } catch (Throwable $e) {} }
-    $cleDoc = static fn (array $d): string => (int) $d['template_id'] . (($codes[(int) $d['template_id']] ?? '') === 'avenant-contrat' ? '|' . trim((string) $d['name']) : '');
+    // Un avenant : son numéro (« Avenant n° 2 », avant le premier « — ») — le nom porte aussi le candidat
+    // et, depuis le 5 nov. 2026, la localisation.
+    $cleDoc = static fn (array $d): string => (int) $d['template_id'] . (($codes[(int) $d['template_id']] ?? '') === 'avenant-contrat' ? '|' . trim((string) preg_split('/\s+—\s+/u', (string) $d['name'])[0]) : '');
     $dernier = [];
     foreach ($lignes as $d) {
         if (!empty($d['template_id']) && empty($d['file_path'])) $dernier[$cleDoc($d)] = (int) $d['id'];
@@ -8330,7 +8332,9 @@ function stage_document_attachments(string $prospect, string $stageLabel): array
             $sorteEtude = etude_pour_document($tplId, (string) ($d['body'] ?? ''));
             if ($sorteEtude !== '' && !isset($etudeVue[$sorteEtude])) { $etudeVue[$sorteEtude] = true; $pieces = array_merge($pieces, etude_emplacement_piece($prospect, $sorteEtude)); }
             foreach ($pieces as $a) {
-                $empreinte = md5((string) $a['data']);
+                // l'empreinte du fichier d'origine : la mention « DIP · Annexe n° 2 » / « Contrat · Annexe
+                // n° 2 » rend deux copies d'un même document différentes, elles ne partent qu'une fois.
+                $empreinte = (string) ($a['empreinte'] ?? md5((string) $a['data']));
                 if (isset($vus[$empreinte])) continue;
                 $vus[$empreinte] = true;
                 $total += strlen((string) $a['data']);
@@ -12154,7 +12158,9 @@ function template_annex_files(int $templateId, string $prefix = '', ?string $lan
         $ext = pathinfo((string) ($f['file_path'] ?: $name), PATHINFO_EXTENSION);
         if ($ext && !preg_match('/\.' . preg_quote($ext, '/') . '$/i', $name)) $name .= '.' . $ext;
         $lf = stage_file_lang_clean($f['lang'] ?? '');
-        $out[] = annexe_marquer(['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id'],
+        // `empreinte` = le fichier d'ORIGINE (avant la mention « Annexe n° N ») : un même document du
+        // registre joint à l'annexe du DIP ET au contrat ne part qu'une fois (e-mail, PDF du dossier).
+        $out[] = annexe_marquer(['filename' => ($prefix ? $prefix . ' — ' : '') . $name, 'mime' => (string) ($f['mime'] ?: 'application/octet-stream'), 'data' => $data, 'key' => 'tf:' . (int) $f['id'], 'empreinte' => md5($data),
                   'lang' => $lf, 'repli' => (string) ($f['repli'] ?? '')], annexe_libelle($templateId, $name, $lf !== '' ? $lf : ($lang ?? 'fr')));
     }
     return $out;

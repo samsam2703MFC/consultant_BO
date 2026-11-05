@@ -93,6 +93,8 @@ function cles_schema(PDO $pdo): void
 function cles_dechiffrer_tout(PDO $pdo): array
 {
     $bilan = ['passees' => [], 'illisibles' => []];
+    // Une table créée par cette version n'a pas de colonne ciphertext : rien à déchiffrer.
+    try { if (!$pdo->query("SHOW COLUMNS FROM crm_keys LIKE 'ciphertext'")->fetch()) return $bilan; } catch (Throwable $e) { return $bilan; }
     $rows = $pdo->query("SELECT name, ciphertext FROM crm_keys WHERE (value IS NULL OR value = '') AND ciphertext IS NOT NULL AND ciphertext <> ''")->fetchAll(PDO::FETCH_ASSOC);
     $up = $pdo->prepare('UPDATE crm_keys SET value = ?, ciphertext = NULL WHERE name = ?');
     foreach ($rows as $r) {

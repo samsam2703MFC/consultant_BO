@@ -238,7 +238,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   onEmplacement?: (oppId: number, implId: string | null) => void
 }) {
   const annexes = useMemo(() => annexesDe(modele, tous), [modele, tous])
-  const docs = useMemo(() => [modele, ...annexes, ...(avec ?? []).filter((t) => t.id !== modele.id)], [modele, annexes, avec])
+  // Chaque modèle UNE fois (un document « avec » qui serait déjà une annexe du modèle n'est pas généré deux fois).
+  const docs = useMemo(() => [modele, ...annexes, ...(avec ?? [])].filter((t, i, l) => l.findIndex((x) => x.id === t.id) === i), [modele, annexes, avec])
   const [candIdx, setCandIdx] = useState<number>(fixe ? -2 : (candidats.length ? 0 : -1))
   const cand: ProspectLite | null = fixe ?? (candIdx >= 0 ? candidats[candIdx] : null)
   const [prospect, setProspect] = useState(cand?.name ?? '')
