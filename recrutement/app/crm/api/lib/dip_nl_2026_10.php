@@ -760,7 +760,6 @@ NLHTML,
 <p class="dip-couv-conf">Vertrouwelijk document, aan de Kandidaat overhandigd overeenkomstig de artikelen X.26 tot X.33 van het Wetboek van economisch recht. Het mag niet worden gekopieerd of aan derden worden meegedeeld, behalve aan zijn adviseurs.</p>
 </div>
 </div>
-<div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,
     ],
     'dip-annexe-0' => [

@@ -752,7 +752,6 @@ DIPHTML,
 <p class="dip-couv-conf">Document confidentiel, remis au Candidat en application des articles X.26 à X.33 du Code de droit économique. Il ne peut être ni copié ni communiqué à des tiers, sauf à ses conseils.</p>
 </div>
 </div>
-<div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
     ],
     [
