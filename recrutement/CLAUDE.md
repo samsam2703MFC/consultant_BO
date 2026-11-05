@@ -3576,6 +3576,21 @@
   `MailAttachment.erreur`), `msg_create` REFUSE l'envoi (statut échec, « PDF
   impossible — « X » : raison ») tant qu'elle est cochée. DocuSign
   (`docusign_resolve_doc`) reçoit le PDF, sinon 422.
+- **Mise en page du PDF des documents du Registre légal** (client, 5 nov. 2026 : « vérifier la mise en
+  page, le design system, les sauts de page, le logo » — DIP de test relu : 206 pages, dont des dizaines
+  presque vides) : `docpdf_sauts` (`lib/docpdf.php`, les deux moteurs) — pour un corps `.dip`, les
+  réglages « saut avant chaque H2 / H3 » (`#doc-breaks`) ne s'appliquent plus ; seuls « CHAPITRE … » /
+  « HOOFDSTUK … », les parties du contrat (« I. … ») et ses annexes (« ANNEXE n : … ») ouvrent une page
+  (classe `dip-chap`, jamais le premier titre du document) ; ailleurs un titre qui suit un titre ne repart
+  plus seul. `docpdf_garde` (wkhtmltopdf ignore `page-break-after: avoid`) : titres / annonces
+  (`p.dip-intro`, « Le Candidat : ») + le bloc suivant (paragraphe ≤ 1100 caractères, premier point d'une
+  liste, tableau ≤ 8 lignes) dans un cadre insécable. `docpdf_bords_opaques` : une bordure `rgba()`
+  devient sa couleur opaque sur blanc — ce WebKit dessinait l'image suivante avec l'opacité du filet (le
+  logo de l'en-tête sortait à 14 %). `withDocBreaks` (aperçu) suit la même règle. `DOCPDF_PAPIER_V`
+  entre dans l'empreinte du cache `crm_doc_pdf` : l'augmenter à chaque changement du rendu papier.
+  Relu avec le moteur de production (workflow « Relire un PDF généré (DIP) », version « branche ») :
+  162 pages. Le journal du workflow porte le PDF en base64 coupé de « - » tous les 3 caractères
+  (GitHub masquait le nom d'utilisateur SSH dans le base64) ; supprimer le journal une fois relu.
 - **Les fichiers des annexes DANS le dossier** (client, 1er nov. 2026 : « dans les annexes,
   vraiment montrer les annexes en PDF, de la langue du candidat ») :
   · Générer : l'onglet d'une annexe qui porte des fichiers (certificats de marque, état du
