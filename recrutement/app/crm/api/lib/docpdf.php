@@ -381,14 +381,14 @@ function docpdf_rendre(string|array $html, ?string &$err = null, ?string &$moteu
             // parties » (la page de garde du DIP n'en a pas : le pied vient du DIP, masqué sur sa
             // page) ; « n / N » compte tout le fichier.
             $ref = 0;
-            foreach ($pieds as $i => $pp) if (str_contains($pp, 'doc-paraphe')) { $ref = $i; break; }
+            foreach ($docs as $i => $h) if (docpdf_paraphe($h)[0] !== '') { $ref = $i; break; }
             $couv = docpdf_a_couverture($docs[0]) && (int) ($num['decalage'] ?? 0) === 0;
             $pied = tempnam(sys_get_temp_dir(), 'docpdf') . '.html';
             file_put_contents($pied, ($num || $ref > 0 || $couv)
                 ? docpdf_pied_html(docpdf_paraphe($docs[$ref])[0], (int) ($num['decalage'] ?? 0), (int) ($num['total'] ?? 0), $couv)
                 : $pieds[0]);
             $tmp[] = $pied;
-            $bas = str_contains($pieds[$ref], 'doc-paraphe') ? 32 : 14;
+            $bas = docpdf_paraphe($docs[$ref])[0] !== '' ? 32 : 14;
             // Options globales, puis chaque page avec SES options (un pied par objet : wkhtmltopdf
             // ne reporte pas les options de page d'un objet à l'autre).
             $cmd = 'timeout ' . DOCPDF_DELAI . ' ' . escapeshellarg($m['bin'])
