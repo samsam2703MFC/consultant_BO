@@ -365,6 +365,18 @@ try {
                            WHERE LOWER(TRIM(c.email)) IN (SELECT LOWER(TRIM(email)) FROM crm_fl_meta_leads WHERE UPPER(form_name) LIKE 'RECRUTEMENT B2B HALLE%' AND email IS NOT NULL)")->fetch();
         printf("  fiches B2B Halle : %d ouverte(s) (dont %d avancée(s)), %d arrêtée(s)\n", $r['ouverts'], $r['avances'], $r['arretes']);
     }
+    // Reclassement des « En attente » par province (crm_en_attente_province_2026_11) — comptes seulement.
+    $s->execute(['en_attente_province_2026_11_bilan']);
+    $b = (string) $s->fetchColumn();
+    echo '  reclassement « En attente » par province : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
+    $aCp = (bool) $pdo->query("SHOW COLUMNS FROM crm_candidates LIKE 'postal_code'")->fetch();
+    $r = $pdo->query("SELECT COUNT(*) AS n, SUM(closed = 0) AS ouverts" . ($aCp ? ", SUM(postal_code IS NOT NULL AND postal_code <> '') AS avec_cp" : ', 0 AS avec_cp') . "
+                        FROM crm_candidates WHERE opp_id IS NULL AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')")->fetch();
+    printf("  restent « En attente » sans emplacement : %d fiche(s) (%d ouverte(s), %d avec un code postal)\n", $r['n'], $r['ouverts'], $r['avec_cp']);
+    foreach ($pdo->query("SELECT o.city, COUNT(*) AS n FROM crm_candidates c JOIN crm_cd_opportunities o ON o.id = c.opp_id
+                           WHERE o.city LIKE 'Province%' OR o.city LIKE 'Région%' GROUP BY o.city ORDER BY n DESC") as $z) {
+        printf("    %-38s %3d fiche(s)\n", $z['city'], $z['n']);
+    }
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
 // Questions des formulaires et RÉPARTITION des réponses — pour trier les leads
