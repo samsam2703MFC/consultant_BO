@@ -372,8 +372,8 @@ function legal_doc_enregistrer(?int $id, array $b): array
     }
     // une annexe du DIP choisie (à la création ou ensuite) et un fichier déposé : il y est joint
     $err = legal_joindre_si_annexe($id);
-    if ($err !== '') return ['ok' => true, 'avertissement' => $err] + legal_docs();
-    return ['ok' => true] + legal_docs();
+    if ($err !== '') return ['ok' => true, 'id' => $id, 'avertissement' => $err] + legal_docs();
+    return ['ok' => true, 'id' => $id] + legal_docs();
 }
 
 /**

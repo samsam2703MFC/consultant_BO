@@ -64,6 +64,10 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
   const pour = useRef<number>(0)
   // Le fichier déposé est la version française ou néerlandaise du document (registre bilingue).
   const pourLang = useRef<'fr' | 'nl'>('fr')
+  // « ＋ PDF » : plusieurs fichiers pour la MÊME annexe du DIP (bilans de plusieurs exercices…) —
+  // un document du registre par fichier, joint à la même annexe, dans l'ordre choisi.
+  const plusieurs = useRef<HTMLInputElement>(null)
+  const pourAjout = useRef<LegalDoc | null>(null)
 
   const poser = (x: LegalDocs | null, e = '') => { if (x) { setD(x); onCompte?.(x.aRenouveler) } setErreur(e) }
   useEffect(() => { void lireLegalDocs().then((r) => poser(r.d, r.erreur)) }, [])
@@ -90,6 +94,28 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
     if (!r.d) { setFlash({ ok: false, t: r.erreur }); return }
     poser(r.d)
     setFlash(r.d.avertissement ? { ok: false, t: `Fichier enregistré, mais la pièce jointe n’a pas suivi : ${r.d.avertissement}` } : { ok: true, t: `« ${f.name} » enregistré${lg === 'nl' ? ' comme version néerlandaise' : ''}.` })
+  }
+  const ajouterPdfs = async (files: File[]) => {
+    const x = pourAjout.current
+    if (!x || !files.length) return
+    setOccupe(x.id)
+    const base = x.nom.replace(/\s+—\s+.*$/, '').trim() || x.nom
+    const ok: string[] = []; const ko: string[] = []
+    for (const f of files) {
+      const tige = f.name.replace(/\.[a-z0-9]+$/i, '')
+      const an = /(?:19|20)\d{2}/.exec(tige)?.[0]
+      const nom = `${base} — ${an ? `exercice ${an}` : tige}`.slice(0, 190)
+      const c = await creerLegalDoc({ nom, categorie: x.categorie, annexe: x.annexe, rappelJours: x.rappelJours })
+      if (!c.d || !c.d.id) { ko.push(`${f.name} (${c.erreur || 'non créé'})`); continue }
+      poser(c.d)
+      const r = await deposerLegalDoc(c.d.id, f, 'fr')
+      if (!r.d) { ko.push(`${f.name} (${r.erreur})`); continue }
+      poser(r.d); ok.push(f.name)
+    }
+    setOccupe(0)
+    setFlash(ko.length
+      ? { ok: false, t: `${ok.length ? `${ok.length} ajouté(s) ; ` : ''}non ajoutés : ${ko.join(', ')}` }
+      : { ok: true, t: `${ok.length} fichier${ok.length > 1 ? 's' : ''} ajouté${ok.length > 1 ? 's' : ''} à l’${annexeLabel(x.annexe).toLowerCase()} du DIP.` })
   }
   const changerContrat = async (x: LegalDoc, n: number) => {
     const r = await majLegalDoc(x.id, { contratAnnexe: n || null })
@@ -122,6 +148,8 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
     <div>
       <input ref={fichier} type="file" accept=".pdf,.png,.jpg,.jpeg,.docx" style={{ display: 'none' }}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void deposer(f) }} />
+      <input ref={plusieurs} type="file" multiple accept=".pdf,.png,.jpg,.jpeg" style={{ display: 'none' }}
+        onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void ajouterPdfs(fs) }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>
         {onglet === 'docs' && <span style={{ fontSize: 13, color: MUT }}>{docs.length}</span>}
@@ -160,7 +188,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
           <span style={{ width: 166, flex: '0 0 auto' }} title="Le fichier devient la pièce jointe de cette annexe du DIP">Annexe du DIP</span>
           <span style={{ width: 166, flex: '0 0 auto' }} title={`Le fichier devient cette annexe du contrat (${contratNom}) et part avec lui`}>Annexe du contrat</span>
           <span style={{ width: 96, flex: '0 0 auto' }} title="La version néerlandaise du document : un candidat néerlandophone la reçoit, les autres la française">Version NL</span>
-          <span style={{ width: 150, flex: '0 0 auto' }} />
+          <span style={{ width: 180, flex: '0 0 auto' }} />
         </div>
         {d === null && !erreur && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Lecture du registre…</div>}
         {d !== null && vues.length === 0 && <div style={{ padding: 16, fontSize: 13, color: MUT }}>Aucun document.</div>}
@@ -223,7 +251,10 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                         title={x.taille ? 'Pas de version néerlandaise : un candidat néerlandophone reçoit la française. Déposer la version NL' : 'Déposer la version néerlandaise'}
                         onClick={() => { pour.current = x.id; pourLang.current = 'nl'; fichier.current?.click() }}>⬆ NL</button>}
                 </span>
-                <span className="crm-lg-actions" style={{ width: 150, flex: '0 0 auto', display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                <span className="crm-lg-actions" style={{ width: 180, flex: '0 0 auto', display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+                  {x.annexe && x.taille > 0 && <button type="button" style={bouton} disabled={occupe === x.id}
+                    title={`Ajouter d’autres fichiers à l’${annexeLabel(x.annexe).toLowerCase()} du DIP (plusieurs exercices…) : un document de plus dans le registre par fichier`}
+                    onClick={() => { pourAjout.current = x; plusieurs.current?.click() }}>＋ PDF</button>}
                   <button type="button" style={bouton} disabled={occupe === x.id} onClick={() => { pour.current = x.id; pourLang.current = 'fr'; fichier.current?.click() }}
                     title={x.fichier ? 'Déposer une nouvelle version' : 'Déposer le fichier'}>{occupe === x.id ? '…' : x.fichier ? '⬆ Remplacer' : '⬆ Déposer'}</button>
                   {x.fichier && <a href={urlLegalDoc(x.id)} target="_blank" rel="noopener noreferrer" style={{ ...bouton, textDecoration: 'none' }} title="Ouvrir">👁</a>}

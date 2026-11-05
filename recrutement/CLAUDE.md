@@ -1136,6 +1136,12 @@
   d'annexe ou la retirer détache l'ancienne (`legal_detacher`, seulement une
   pièce en base). Générer le DIP voit alors « 📎 N pièces » au lieu de
   « ⚠ fichier à déposer ».
+  · **Plusieurs fichiers pour une annexe** (client, 5 nov. 2026 : « dans l'annexe 5 pouvoir loader plusieurs
+  PDF, car plusieurs années ») : « ＋ PDF » (colonne d'actions, 180 px) sur un document qui a une annexe du DIP
+  et un fichier — choix MULTIPLE ; chaque fichier devient un document du registre (même catégorie, même
+  annexe, nom « <document> — exercice 2024 » quand le nom du fichier porte une année), déposé puis joint à la
+  même annexe, dans l'ordre choisi. `POST /legal/docs` rend `id`. Générer et le PDF du dossier les montrent
+  tous (une puce par fichier).
   · **Annexe choisie + fichier = joint, toujours** (client, 1er nov. 2026 : « Annexe 2 »
   choisie, certificat déposé, et Générer disait « ⚠ Aucun fichier déposé ») : enregistrer la
   fiche du document renvoyait son annexe et la DÉTACHAIT, et une annexe choisie avant le
@@ -1468,7 +1474,10 @@
   de chalandise (une province entière prendrait les codes postaux de ses villes), « Hors du réseau »
   (`crm_reseau_statut`). Une province déjà là sous un autre nom (« Vlaams-Brabant », « Hainaut », « Province
   de … ») n'est pas recréée ; une VILLE chef-lieu (« Namur ») ne compte pas. Bilan `opp_provinces_2026_11_bilan`.
-  Bruxelles-Capitale n'est pas une province : pas créée.
+  **Bruxelles-Capitale** (client, même jour : « ajoute aussi Bruxelles-Capitale ») : « Région de
+  Bruxelles-Capitale » (1000, mêmes règles) posée UNE fois par la même fonction, drapeau à part
+  `opp_bruxelles_2026_11` (`OPP_BRUXELLES_2026_11`, `crm_opp_regions_poser($drapeau, $liste)`) ; la ville
+  « Bruxelles » ne compte pas comme la région.
 - **Une lecture ratée n'est jamais une liste vide** (client : « Aucun
   emplacement… ne vois pas les emplacements dans la liste ») : « Gérer les
   emplacements » lit par `lireOpportunites` (null = échec) et dit « n'ont pas

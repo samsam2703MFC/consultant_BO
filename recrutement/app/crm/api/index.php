@@ -1803,30 +1803,41 @@ const OPP_PROVINCES_2026_11 = [
     ['Province de Namur', '5000', 50.4674, 4.8720, ['namur', 'namen']],
 ];
 
+/** Bruxelles-Capitale (client, 5 nov. 2026 : « ajoute aussi Bruxelles-Capitale ») : région, pas province — même règle. */
+const OPP_BRUXELLES_2026_11 = [
+    ['Région de Bruxelles-Capitale', '1000', 50.8467, 4.3525, ['region de bruxelles capitale', 'bruxelles capitale', 'brussels hoofdstedelijk gewest', 'brussel hoofdstad', 'brussel hoofdstedelijk gewest']],
+];
+
 function crm_opp_provinces_2026_11(): void
 {
+    crm_opp_regions_poser('opp_provinces_2026_11', OPP_PROVINCES_2026_11);
+    crm_opp_regions_poser('opp_bruxelles_2026_11', OPP_BRUXELLES_2026_11);
+}
+
+function crm_opp_regions_poser(string $drapeau, array $liste): void
+{
     try {
-        if (setting('opp_provinces_2026_11') === '1') return;
+        if (setting($drapeau) === '1') return;
         $pdo = db();
         $norm = function (string $s): string {
             $s = mb_strtolower(trim($s), 'UTF-8');
             $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'ô' => 'o', 'î' => 'i', 'ï' => 'i', 'û' => 'u', 'ü' => 'u', 'ç' => 'c']);
             $s = (string) preg_replace('/[^a-z]+/', ' ', $s);
-            $s = trim((string) preg_replace('/^(province|provincie|prov)\s+(de la|du|de|d|van)?\s*/', '', trim($s)));
+            $s = trim((string) preg_replace('/^(province|provincie|prov|region|gewest)\s+(de la|du|de|d|van)?\s*/', '', trim($s)));
             return trim((string) preg_replace('/\s+/', ' ', $s));
         };
         // Les villes chefs-lieux (« Namur », « Liège ») ne comptent pas : seule la forme « Province de … »
         // ou un nom qui n'est QUE la province (Hainaut, Brabant wallon, Vlaams-Brabant…).
-        $villes = ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg'];
+        $villes = ['anvers', 'antwerpen', 'liege', 'luik', 'namur', 'namen', 'luxembourg', 'luxemburg', 'bruxelles', 'brussel', 'brussels'];
         $existants = [];
         foreach ($pdo->query('SELECT city, spot FROM crm_cd_opportunities')->fetchAll() as $o) {
             $c = trim((string) $o['city']);
-            $estProvince = (bool) preg_match('/^\s*(province|provincie)\b/iu', $c);
+            $estProvince = (bool) preg_match('/^\s*(province|provincie|r[ée]gion|gewest)\b/iu', $c);
             $n = $norm($c);
             if ($n !== '' && ($estProvince || !in_array($n, $villes, true))) $existants[$n] = true;
         }
         $crees = []; $deja = [];
-        foreach (OPP_PROVINCES_2026_11 as [$nom, $cp, $lat, $lng, $variantes]) {
+        foreach ($liste as [$nom, $cp, $lat, $lng, $variantes]) {
             $trouve = false;
             foreach ($variantes as $v) if (isset($existants[$v])) { $trouve = true; break; }
             if ($trouve) { $deja[] = $nom; continue; }
@@ -1836,14 +1847,14 @@ function crm_opp_provinces_2026_11(): void
                 require_once __DIR__ . '/lib/reseau.php'; reseau_schema();
                 $pdo->prepare('INSERT INTO crm_reseau_statut (opp_id, statut, par, le) VALUES (?,?,?,NOW()) ON DUPLICATE KEY UPDATE statut = VALUES(statut)')
                     ->execute([$id, 'hors', 'Localisations par province']);
-            } catch (Throwable $e) { error_log('opp_provinces_2026_11 (hors réseau): ' . $e->getMessage()); }
+            } catch (Throwable $e) { error_log($drapeau . ' (hors réseau): ' . $e->getMessage()); }
             $crees[] = $nom . ' (#' . $id . ')';
         }
         $bilan = ['crees' => $crees, 'deja' => $deja, 'at' => date('Y-m-d H:i:s')];
-        setting_put('opp_provinces_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
-        if ($crees) audit_log('opp_provinces_2026_11', 'opportunity', count($crees) . ' localisation(s) de province créée(s)', $bilan);
-        setting_put('opp_provinces_2026_11', '1');
-    } catch (Throwable $e) { error_log('opp_provinces_2026_11: ' . $e->getMessage()); }
+        setting_put($drapeau . '_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        if ($crees) audit_log($drapeau, 'opportunity', count($crees) . ' localisation(s) de province créée(s)', $bilan);
+        setting_put($drapeau, '1');
+    } catch (Throwable $e) { error_log($drapeau . ': ' . $e->getMessage()); }
 }
 
 /** Insert (id null) or update an opportunity; returns its id. */
