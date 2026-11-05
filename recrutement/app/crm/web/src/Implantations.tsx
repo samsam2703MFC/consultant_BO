@@ -83,6 +83,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [tabEcran, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('reseau')
+  /** Paramètres → Référentiel implantation : ses quatre sous-onglets. */
+  const [partieRef, setPartieRef] = useState<'pnl' | 'financement' | 'references'>('pnl')
   const et = ETAPES_IMPL[Math.min(etape, ETAPES_IMPL.length - 1)]
   // Dans l'assistant, l'onglet suit l'étape ; l'écran du menu n'a que Référentiel et Catalogue.
   const tab: 'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue' | 'dossier' = wiz ? et.tab : tabEcran
@@ -270,7 +272,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     <div style={{ animation: 'crmUp .3s ease' }}>
       {/* En-tête : le nom de la boutique EST la drop-liste (une seule source),
           Enregistrer à droite, les 3 onglets sur leur propre ligne dessous. */}
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12, paddingRight: wiz ? 40 : 0 }}>
+      {wiz && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12, paddingRight: 40 }}>
         <div style={{ flex: '1 1 340px', minWidth: 0 }}>
           <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: '0 0 6px' }}>{wiz ? 'Dossier d’implantation de l’emplacement' : 'Implantations'}</p>
           {wiz ? (
@@ -304,8 +306,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             {<button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
           </div>
         )}
-      </div>
-      {/* Assistant : les étapes en ligne (horizontal), chacune avec son état ; l'écran du menu : ses deux onglets. */}
+      </div>}
+      {/* Assistant : les étapes en ligne (horizontal), chacune avec son état ; Paramètres → Référentiel implantation : ses sous-onglets. */}
       {wiz ? (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
           {ETAPES_IMPL.map((e, i) => {
@@ -324,14 +326,15 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         </div>
       ) : (
         <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 11, padding: 3, marginBottom: 16 }}>
-          {([['reseau', 'Référentiel'], ['catalogue', 'Catalogue des postes']] as const).map(([k, lb]) => (
-            <button key={k} onClick={() => setTab(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: tab === k ? '#fff' : 'transparent', color: tab === k ? ACCENT : '#86868B', boxShadow: tab === k ? '0 1px 3px rgba(60,60,67,.12)' : 'none' }}>{lb}</button>
-          ))}
+          {([['pnl', 'Compte de résultat'], ['financement', 'Financement'], ['catalogue', 'Catalogue des postes'], ['references', 'Prix au m² & fournisseurs']] as const).map(([k, lb]) => {
+            const actif = k === 'catalogue' ? tab === 'catalogue' : tab === 'reseau' && partieRef === k
+            return <button key={k} onClick={() => { if (k === 'catalogue') setTab('catalogue'); else { setTab('reseau'); setPartieRef(k) } }} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: actif ? '#fff' : 'transparent', color: actif ? ACCENT : '#86868B', boxShadow: actif ? '0 1px 3px rgba(60,60,67,.12)' : 'none' }}>{lb}</button>
+          })}
         </div>
       )}
       {wiz && introuvable && <div style={{ ...card, color: '#9B2C2C', fontSize: '13px' }}>Cet emplacement n’a pas encore de dossier d’implantation (un emplacement archivé n’en reçoit pas). Désarchivez-le, ou rouvrez l’assistant dans un instant.</div>}
 
-      {tab === 'reseau' && d && <ReseauTab reseau={d.reseau} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
+      {tab === 'reseau' && d && <ReseauTab partie={partieRef} reseau={d.reseau} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement…</div>}
 
@@ -799,7 +802,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
 
 /* Onglet « Référentiel » : le fixe réseau, réglé une fois. Défauts numériques
  * éditables par un administrateur ; prix au m² et fournisseurs réseau en lecture. */
-function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void }) {
+function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (r: ImplReseau) => void; partie: 'pnl' | 'financement' | 'references' }) {
   // Édition ouverte à tous les utilisateurs connectés (décision client) —
   // même règle que le catalogue des postes, l'audit serveur trace les écritures.
   const isAdmin = true
@@ -829,15 +832,15 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
     <div>
       {/* Le compte de résultat (structure de l'exploitation) : pleine largeur,
           au-dessus des conditions de financement — c'est ce qu'on vient régler. */}
-      <div style={card}><PnlEditor pnl={reseau.pnl} onSaved={onSaved} /></div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14, alignItems: 'start' }}>
-        {groups.map(([titre, items]) => (
+      {partie === 'pnl' && <div style={card}><PnlEditor pnl={reseau.pnl} onSaved={onSaved} /></div>}
+      {partie !== 'pnl' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 14, alignItems: 'start' }}>
+        {partie === 'financement' && groups.map(([titre, items]) => (
           <div key={titre} style={card}>
             <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>{titre}</h3>
             {items.map(([k, lib, unit]) => numField(k, lib, unit))}
           </div>
         ))}
-        <div style={card}>
+        {partie === 'references' && <><div style={card}>
           <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Prix de référence au m² <span style={mono}>crm_loc_ref_prix_m2</span></h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <tbody>
@@ -856,13 +859,15 @@ function ReseauTab({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: ImplR
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
+        </div></>}
+      </div>}
+      {partie === 'financement' && <>
       <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
         {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
       </div>
+      </>}
     </div>
   )
 }

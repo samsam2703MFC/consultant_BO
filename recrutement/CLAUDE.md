@@ -1276,7 +1276,7 @@
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Référentiel implantation** ;
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
   LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
@@ -3355,10 +3355,10 @@
   colonne FIXE « Annexe 8 » (112 px) du catalogue (`crm_loc_ref_postes.crm_loc_refp_annexe8` : batiment · materiel ·
   enseigne · '' hors annexe ; posée une fois d'après le code, `CRM_LOC_ANNEXE8_DEFAUT` ; `PUT /implantations-postes/{code}`
   `{annexe8}`). Droits, formation, provision et modules sont hors annexe. Le tableau « Autres dépenses relatives à
-  l'Enseigne » (informatique, sono, visite, plans compris dans le droit d'entrée) reste du texte du modèle. NL : postes et
+  l'Enseigne » (informatique, sono, visite, plans) a été RETIRÉ en v46 (client : « take off »). NL : postes et
   lignes lus dans le cache des traductions (ceux du dossier d'implantation). Générer : colonne « 🧱 N postes · X m² ».
   Sans référentiel lisible, le tableau du modèle reste. Les prix au m² (`crm_loc_ref_prix_m2`) ne sont PAS lus.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (44) + `DIP_ANCIENS`
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (46) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -4148,8 +4148,11 @@
   langue) ; « ‹ Précédent » · « Suivant › » (enregistre d'abord s'il y a des modifications) · « Terminer ». Mêmes champs,
   même calcul (`calculerDossier`), même « Enregistrer ». Tous les liens vers un dossier y mènent (recherche, Générer →
   CA, Localisations, « Ouvrir l'implantation » d'Éditer l'emplacement).
-- **Menu « Référentiel implantation »** (vue `implantations`, `#/implantations`) : l'écran ne garde que les réglages du
-  réseau — Référentiel et Catalogue des postes.
+- **Paramètres → « Référentiel implantation »** (client, même jour : « descendre le Référentiel réseau dans le menu
+  Paramètres, divisé en plusieurs onglets » ; `#/parametres/referentiel-implantation`, l'ancien `#/implantations` y
+  mène) : `Implantations` sans `assistant`, quatre sous-onglets — Compte de résultat (`PnlEditor`) · Financement
+  (conditions de financement et défauts, « Enregistrer ») · Catalogue des postes (colonne « Annexe 8 ») · Prix au m² &
+  fournisseurs (lecture) ; `ReseauTab` prop `partie`. Plus d'entrée dans le menu Développement.
 
 ## Dossier type (première présentation au candidat) et projection sur 3 ans
 

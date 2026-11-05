@@ -115,7 +115,7 @@ type SourcesCases = {
 type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion'
 
 // ---- onglets du back office « Paramètres » (#3) ----
-type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
+type SettingsTab = 'etapes' | SettingsHubTab | 'implantation' | 'consultants'
 // `adminOnly` : onglet réservé aux administrateurs (gestion des consultants + journal).
 const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; adminOnly?: boolean }[] = [
   { key: 'etapes', label: 'Étapes du parcours', icon: <><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></> },
@@ -124,6 +124,9 @@ const SETTINGS_TABS: { key: SettingsTab; label: string; icon: React.ReactNode; a
   { key: 'documents', label: 'Documents & mise en page', icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 13h6M9 17h6" /></> },
   { key: 'general', label: 'Paramètres généraux', icon: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
   { key: 'integrations', label: 'Intégrations', icon: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></> },
+  // Référentiel implantation (client, 5 nov. 2026 : « descendre le Référentiel réseau dans le menu Paramètres, divisé en
+  // plusieurs onglets ») : compte de résultat · financement · catalogue des postes · prix au m² & fournisseurs.
+  { key: 'implantation', label: 'Référentiel implantation', icon: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
   { key: 'consultants', label: 'Consultants', adminOnly: true, icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13A4 4 0 0 1 16 11" /></> },
 ]
 
@@ -595,6 +598,8 @@ export default function App() {
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => (routeSection('parametres') || 'etapes') as SettingsTab)
+  // L'ancien écran « Implantations » (#/implantations) vit désormais dans Paramètres → Référentiel implantation.
+  useEffect(() => { if (s.view === 'implantations') { setSettingsTab('implantation'); set({ view: 'settings', openIdx: null, openCand: null }) } }, [s.view])   // eslint-disable-line react-hooks/exhaustive-deps
   /** Bloc des Paramètres nommé par l'adresse (#/parametres/<onglet>/<bloc>), pour l'onglet `tab`. */
   const [reglagesAncre, setReglagesAncre] = useState<{ tab: string; a: string }>(() => ({ tab: routeSection('parametres'), a: routeId('parametres') }))
   const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
@@ -3037,7 +3042,6 @@ export default function App() {
       // agence → bien → étude → emplacement → implantation.
       { k: 'emplacements', label: 'Emplacements', actif: s.view === 'locations' || s.view === 'emplacements', onClick: () => aller('emplacements'),
         titre: 'Gérer les emplacements et leur carte', icone: <path d="M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6" /> },
-      { k: 'implantations', label: 'Référentiel implantation', actif: s.view === 'implantations', onClick: () => aller('implantations'), icone: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M9 21v-6h6v6" /></> },
       // Réseau (client, 1er nov. 2026) : magasins ouverts, en ouverture, en recherche — et l'annexe 6 du DIP.
       { k: 'reseau', label: 'Réseau', actif: s.view === 'reseau', onClick: () => aller('reseau'),
         titre: 'La carte et le tableau des magasins ouverts, en ouverture, en recherche (CA par année) — l’annexe 6 du DIP',
@@ -4139,7 +4143,6 @@ export default function App() {
           )}
 
 
-          {s.view === 'implantations' && <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />}
           {implAssistant && <Implantations key={(implAssistant.implId ?? '') + ':' + (implAssistant.oppId ?? '')} isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} assistant={implAssistant} onCloseAssistant={() => setImplAssistant(null)} />}
 
           {s.view === 'analyse' && settings && (
@@ -4258,6 +4261,8 @@ export default function App() {
                     <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
                 </div>
+              ) : settingsTab === 'implantation' ? (
+                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />

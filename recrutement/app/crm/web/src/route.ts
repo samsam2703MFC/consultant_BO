@@ -34,7 +34,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   'manuel-operatoire': { partie: '', postes: 'postes', tablettes: 'tablettes' },
   guides: { dossiers: '', preouverture: 'pre-ouverture', formations: 'formations-et-competences', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
-  parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', consultants: 'consultants' },
+  parametres: { etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations', implantation: 'referentiel-implantation', consultants: 'consultants' },
 }
 
 export type Route = {
