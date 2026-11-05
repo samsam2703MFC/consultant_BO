@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { listTemplates, listOpportunities, lireDocTermes, ecrireDocTermes, lireBoutiquesReseau, listZones, type BoutiquesReseau, type DocTemplate, type DocTermes, type Opportunity, type ZoneLieu } from './api'
 import { texteTerritoire } from './contoursCp'
 import { useTableCp } from './cpBelgique'
+import ReseauDipBloc from './ReseauDipBloc'
 
 /* Conditions du contrat (client, oct. 2026 : « les variables des contrats sont les mêmes
  * pour tous les DIP, avec possibilité de varier ou adapter pour chaque localisation si
@@ -266,6 +267,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
         {modifie && <button onClick={() => setSaisie({ ...(lieuId ? duLieu : reseau) })} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '10px 16px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>}
         {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
       </div>
+      {!lieuId && termes && <ReseauDipBloc termes={termes} onTermes={setTermes} />}
     </div>
   )
 }

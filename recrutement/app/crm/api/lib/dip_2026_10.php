@@ -282,11 +282,11 @@ return [
 <ul>
 <li><strong><u>Belgique </u>:</strong></li>
 </ul>
-<p>Il n’existe pour l’instant aucune entreprise filiale ou succursale exploitée sous l’enseigne en Belgique.</p>
+<section data-reseau="filiales-be"><p>Il n’existe pour l’instant aucune entreprise filiale ou succursale exploitée sous l’enseigne en Belgique.</p></section>
 <ul>
 <li><strong><u>Autres pays :</u></strong></li>
 </ul>
-<p>Il n’existe aucune entreprise filiale ou succursale exploitée sous l’Enseigne dans d’autres pays que ceux visés ci-dessus.</p>
+<section data-reseau="filiales-autres"><p>Il n’existe aucune entreprise filiale ou succursale exploitée sous l’Enseigne dans d’autres pays que ceux visés ci-dessus.</p></section>
 <h4>2.- Entreprises exploitant sous forme de franchise</h4>
 <ul>
 <li><strong><u>En Belgique :</u></strong></li>
@@ -297,7 +297,7 @@ return [
 </ul>
 <h3>C - NOMBRE D’EXPLOITANTS APPARTENANT AU RÉSEAU DEPUIS LES TROIS DERNIÈRES ANNÉES (article X.28, § 1er, 2°, i, et j, du Code de droit économique belge)</h3>
 <h4>1 - Nombre d’exploitants faisant partie du réseau au titre d’un contrat de franchise, depuis ces trois dernières années, est le suivant :</h4>
-<table><thead><tr><td><strong>ANNEE</strong></td><td><strong>BELGIQUE</strong></td></tr></thead><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>1</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr></table>
+<section data-reseau="evolution"><table><thead><tr><td><strong>ANNEE</strong></td><td><strong>BELGIQUE</strong></td></tr></thead><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>1</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Membres du réseau</td><td>2</td></tr><tr><td>Accords conclus</td><td>0</td></tr><tr><td>Résiliés par L’ATELIER BY</td><td>0</td></tr><tr><td>Résiliés par membres</td><td>0</td></tr><tr><td>Non-renouvelés</td><td>0</td></tr></table></section>
 <h3>D. PERSPECTIVES D'ÉVOLUTION ET D’EXPANSION DU RÉSEAU (article X.28, § 1er, 2°, i, du CDE)</h3>
 <p>Perspective d’ouverture de 2 magasins par an à partir de 2025.</p>
 <h3>E. CESSATION DES RELATIONS CONTRACTUELLES AVEC DES FRANCHISES OU LICENCIÉS INTERVENUES AU COURS DE L’ANNEE PRECEDANT LA DATE DE LA REMISE DU PRÉSENT DOCUMENT.</h3>

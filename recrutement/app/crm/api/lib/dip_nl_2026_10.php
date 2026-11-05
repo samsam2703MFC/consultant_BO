@@ -289,11 +289,11 @@ return [
 <ul>
 <li><strong><u>België </u>:</strong></li>
 </ul>
-<p>Er bestaat op dit ogenblik geen enkele dochteronderneming of geen enkel bijkantoor dat onder het uithangbord in België wordt geëxploiteerd.</p>
+<section data-reseau="filiales-be"><p>Er bestaat op dit ogenblik geen enkele dochteronderneming of geen enkel bijkantoor dat onder het uithangbord in België wordt geëxploiteerd.</p></section>
 <ul>
 <li><strong><u>Andere landen:</u></strong></li>
 </ul>
-<p>Er bestaat geen enkele dochteronderneming of geen enkel bijkantoor dat onder het Uithangbord wordt geëxploiteerd in andere landen dan de hierboven bedoelde.</p>
+<section data-reseau="filiales-autres"><p>Er bestaat geen enkele dochteronderneming of geen enkel bijkantoor dat onder het Uithangbord wordt geëxploiteerd in andere landen dan de hierboven bedoelde.</p></section>
 <h4>2.- Ondernemingen die in franchise exploiteren</h4>
 <ul>
 <li><strong><u>In België:</u></strong></li>
@@ -304,7 +304,7 @@ return [
 </ul>
 <h3>C - AANTAL UITBATERS DIE TOT HET NETWERK BEHOREN OVER DE LAATSTE DRIE JAAR (artikel X.28, § 1, 2°, i, en j, van het Belgische Wetboek van economisch recht)</h3>
 <h4>1 - Het aantal uitbaters dat op grond van een franchiseovereenkomst deel uitmaakt van het netwerk, over de laatste drie jaar, is het volgende:</h4>
-<table><thead><tr><td><strong>JAAR</strong></td><td><strong>BELGIË</strong></td></tr></thead><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>1</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>0</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>0</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr></table>
+<section data-reseau="evolution"><table><thead><tr><td><strong>JAAR</strong></td><td><strong>BELGIË</strong></td></tr></thead><tr><td><strong>2025</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>1</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr><tr><td><strong>2024</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>0</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr><tr><td><strong>2023</strong></td><td></td></tr><tr><td>Leden van het netwerk</td><td>2</td></tr><tr><td>Gesloten overeenkomsten</td><td>0</td></tr><tr><td>Beëindigd door L’ATELIER BY</td><td>0</td></tr><tr><td>Beëindigd door leden</td><td>0</td></tr><tr><td>Niet hernieuwd</td><td>0</td></tr></table></section>
 <h3>D. VOORUITZICHTEN INZAKE EVOLUTIE EN EXPANSIE VAN HET NETWERK (artikel X.28, § 1, 2°, i, van het WER)</h3>
 <p>Vooruitzicht van de opening van 2 winkels per jaar vanaf 2025.</p>
 <h3>E. BEËINDIGING VAN DE CONTRACTUELE RELATIES MET FRANCHISENEMERS OF LICENTIEHOUDERS IN DE LOOP VAN HET JAAR VOORAFGAAND AAN DE DATUM VAN OVERHANDIGING VAN DIT DOCUMENT.</h3>

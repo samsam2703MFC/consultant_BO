@@ -5,6 +5,7 @@ import { useBudget, useTfbuddy } from './tfbuddy'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
 import { annexeReseauHtml, dateAnnexe, MARQUE_RESEAU } from './reseau'
+import { appliquerReseauDip, lireReseauDip, MARQUE_RESEAU_DIP, RESEAU_DIP_CLE } from './reseauDip'
 import { chargerPhotosPresentation, couvertureHtml, MARQUE_COUV, MARQUE_PRESENTATION, photoCouverture, presentationHtml, type PhotoCouv, type PhotoPres } from './presentation'
 import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
@@ -286,6 +287,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const [termes, setTermes] = useState<DocTermes | null>(null)
   useEffect(() => { void lireDocTermes().then(setTermes) }, [])
   const duReseau = termes?.reseau ?? {}
+  // Réseau du DIP (chapitre I, B et C) : le tableau des Conditions du contrat (null : texte du modèle).
+  const reseauDip = lireReseauDip(duReseau[RESEAU_DIP_CLE])
   // Territoire concédé (annexe 1) : la zone de chalandise de son emplacement, quand elle existe.
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
   const [tableCp, setTableCp] = useState<TableCp | null>(null)
@@ -466,6 +469,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     }
     if (CLES_CONDITIONS.has(k)) {
       if (!estDip && retenues[k] && !CLES_COCKPIT[k]) return { val: retenues[k], src: 'ce candidat' }
+      // « Points de vente en franchise en Belgique » saisi dans le tableau « Réseau du DIP » : il l'emporte sur le Cockpit.
+      if (k === 'reseau_franchises' && reseauDip?.franchises) return { val: reseauDip.franchises, src: 'réseau' }
       if (duCockpit[k]) return { val: duCockpit[k], src: 'Cockpit' }
       // Document néerlandais : la version NL de la condition (clé « <clé>.nl » des Conditions du
       // contrat), sinon la française — dite (« FR ») pour qu'elle soit réécrite.
@@ -604,10 +609,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
       .replace(MARQUE_COUV, (_m, c: string) => couvertureHtml(c, photoCouv ?? null))
+      .replace(MARQUE_RESEAU_DIP, (m) => appliquerReseauDip(m, reseauDip, lang))
       .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m)
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, photoCouv, infosPres, langDoc, budNl, noEtude, guideHtml])
+    [docs, onglet, valeursRendu, layout, tfb, bud, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'

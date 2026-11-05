@@ -3316,7 +3316,18 @@
   jour du DIP — et la recalcule quand on tape la date de remise, tant qu'elle n'a pas été changée à la main. Fiche →
   Dossier DIP et contrat (dates en « jj/mm/aaaa », `FrDateInput`) et assistant franchisé (étape 2) : poser la date de
   remise pose aussi la date d'effet (sauf une autre date choisie) ; « ↙ <date> (remise + 31 j) » sinon.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (42) + `DIP_ANCIENS`
+- **Version 43 : « Réseau du DIP » éditable en tableau** (client, 5 nov. 2026 : « B - Liste des entreprises appartenant
+  au réseau et le nombre d'exploitants des trois dernières années doivent être éditables dans un tableau, les données
+  reprises ne sont pas bonnes ») : Légal → Contrats → Conditions du contrat (portée « Tout le réseau ») → bloc
+  `ReseauDipBloc.tsx` — B : filiales / succursales en Belgique, dans d'autres pays (nombres ; 0 = la phrase « il
+  n'existe aucune… »), points de vente en franchise en Belgique (vide = le Cockpit ; saisi, il l'emporte sur lui pour
+  `reseau_franchises`) ; C : une ligne par année (membres du réseau, accords conclus, résiliés par L'Atelier By, par
+  les membres, non-renouvelés ; « ＋ Année », ✕), départ = les chiffres du modèle. Réglage du réseau `reseau_dip`
+  (JSON, `crm_doc_termes`), « Enregistrer le tableau ». Lib v43 : `<section data-reseau="filiales-be|filiales-autres|
+  evolution">` (FR + NL) remplacées par `appliquerReseauDip` (`reseauDip.ts`, phrases et en-têtes FR / NL écrits) à la
+  génération et dans l'aperçu du Registre légal ; rien d'enregistré = le texte du modèle. Un DIP déjà généré garde ses
+  chiffres.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (43) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
