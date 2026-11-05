@@ -855,3 +855,10 @@ button, input, select, textarea { font-family: inherit; }
   .crm-mo-tiroir { width: 100% !important; flex: 0 0 auto !important; border-left: none !important; border-top: 1px solid #E5E5EA; }
   .crm-mo-droite { flex: 1 1 100% !important; }
 }
+
+/* Assistant expansion (Développement) : sous 1000 px le rail passe au-dessus, les deux colonnes s'empilent. */
+@media (max-width: 1000px) {
+  .crm-exp { grid-template-columns: minmax(0, 1fr) !important; }
+  .crm-exp-rail { position: static !important; }
+  .crm-exp-2col { grid-template-columns: minmax(0, 1fr) !important; }
+}

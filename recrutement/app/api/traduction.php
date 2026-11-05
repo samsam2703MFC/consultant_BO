@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cles.php';
 /**
  * Langue du candidat — tout ce qu'on lui envoie part dans SA langue
  * (français, néerlandais, anglais). Demande client, oct. 2026.
@@ -65,6 +66,7 @@ function tr_hash(string $fr): string
 
 function tr_setting(PDO $pdo, string $k): ?string
 {
+    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys (chiffrée) d'abord
     try {
         $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$k]);

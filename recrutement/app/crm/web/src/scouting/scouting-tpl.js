@@ -930,6 +930,7 @@ function renderPlan(c, x){
       ${d.provCourante ? `<button ${x.A(d.provCourante.pdf)} class="btn-secondary" style="${btn};border-color:#1b5e20;color:#1b5e20${att}" title="La page de cette province seule, avec la méthode et les hypothèses">PDF ${esc(d.provCourante.nom)}</button>` : ''}
       <button ${x.A(d.csv)} class="btn-secondary" style="${btn}${att}">CSV</button>
       <button ${x.A(d.imprimer)} class="btn-secondary" style="${btn}${att}">Imprimer</button>
+      ${d.expansion ? `<button ${x.A(d.expansion)} class="btn-secondary" style="${btn}${att}" title="Envoyer les points du plan dans l’Assistant expansion : agences immobilières du rayon, brochure, publicité Meta">✦ Assistant expansion</button>` : ''}
       <button ${x.A(d.fermer)} class="btn-secondary" style="${btn}">Fermer</button>
     </div>
     <div class="sc-plan-res">

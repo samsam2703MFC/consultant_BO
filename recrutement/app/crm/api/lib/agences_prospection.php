@@ -700,14 +700,15 @@ function agp_brochure_nom(string $lang): string
 /* ------------------------------------------------------------------- envoi */
 
 /** Objet et texte d'un contact, dans sa langue. */
-function agp_composer(array $c, array $modele, string $moi): array
+function agp_composer(array $c, array $modele, string $moi, string $forcer = '', ?array $mail = null, array $extra = []): array
 {
-    $lang = ($c['lang'] ?? '') === 'nl' ? 'nl' : 'fr';
-    $mm = $modele['mail'][$lang];
+    // L'assistant d'expansion écrit dans la langue du LIEU (forcer) et peut retoucher le texte (mail).
+    $lang = in_array($forcer, ['fr', 'nl'], true) ? $forcer : (($c['lang'] ?? '') === 'nl' ? 'nl' : 'fr');
+    $mm = $mail && trim((string) ($mail['texte'] ?? '')) !== '' ? ['objet' => (string) ($mail['objet'] ?? $modele['mail'][$lang]['objet']), 'texte' => (string) $mail['texte']] : $modele['mail'][$lang];
     $prenom = trim((string) ($c['prenom'] ?? ''));
     $sal = $lang === 'nl' ? ($prenom !== '' ? "Beste $prenom," : 'Geachte heer, mevrouw,') : ($prenom !== '' ? "Bonjour $prenom," : 'Madame, Monsieur,');
     $vars = ['{salutation}' => $sal, '{prenom}' => $prenom, '{nom}' => (string) ($c['nom'] ?? ''), '{agence}' => (string) ($c['agence'] ?? ''),
-        '{ville}' => (string) ($c['ville'] ?? ''), '{moi}' => $moi];
+        '{ville}' => (string) ($c['ville'] ?? ''), '{moi}' => $moi] + $extra;
     $nettoie = fn ($s) => trim((string) preg_replace(['/\s*\(\s*\)/u', '/[ \t]+\n/'], ['', "\n"], $s));
     return [$lang, $nettoie(strtr((string) $mm['objet'], $vars)), $nettoie(strtr((string) $mm['texte'], $vars))];
 }
@@ -726,15 +727,22 @@ function agp_envoyer(array $b): array
     if ($avecSms && function_exists('msgs_canal_sms')) msgs_canal_sms();
     $modele = agp_modele();
     $moi = (string) (crm_current_user()['name'] ?? '');
+    $forcer = in_array((string) ($b['lang'] ?? ''), ['fr', 'nl'], true) ? (string) $b['lang'] : '';
+    $mail = is_array($b['mail'] ?? null) ? $b['mail'] : null;
+    $extra = [];
+    foreach ((array) ($b['vars'] ?? []) as $k => $v) if (preg_match('/^\{[a-z_]+\}$/', (string) $k)) $extra[(string) $k] = mb_substr((string) $v, 0, 120);
+    $expId = (int) ($b['expansionId'] ?? 0);
+    if ($expId > 0) require_once __DIR__ . '/expansion.php';
+    $smsForce = trim((string) ($b['smsTexte'] ?? ''));
     $q = db()->prepare('SELECT c.*, a.nom AS agence, a.ville AS ville, a.id AS aid, a.statut AS astatut, a.telephone AS atel FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id
         WHERE c.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
     $q->execute($ids);
     $res = ['ok' => true, 'resultats' => []];
     foreach ($q->fetchAll() as $c) {
-        [$lang, $o, $t] = agp_composer($c, $modele, $moi);
+        [$lang, $o, $t] = agp_composer($c, $modele, $moi, $forcer, $mail, $extra);
         $a = strtolower(trim((string) ($c['email'] ?? '')));
         $r = ['id' => (int) $c['id'], 'agence' => (string) $c['agence'], 'email' => $a, 'lang' => $lang];
-        $smsTxt = trim((string) ($modele['sms'][$lang]['texte'] ?? ''));
+        $smsTxt = $smsForce !== '' ? $smsForce : trim((string) ($modele['sms'][$lang]['texte'] ?? ''));
         $num = sms_e164((string) (($c['telephone'] ?? '') ?: ($c['atel'] ?? '')));
         $smsEtat = $num === '' ? 'sans_numero' : (sms_mobile($num) ? 'pret' : 'fixe');
         if ($apercu) { $res['resultats'][] = $r + ['objet' => $o, 'texte' => $t, 'smsTexte' => $smsTxt, 'smsNum' => $num, 'smsEtat' => $smsEtat]; continue; }
@@ -777,6 +785,7 @@ function agp_envoyer(array $b): array
                 } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
             }
         }
+        if ($expId > 0 && function_exists('exp_agence_noter')) exp_agence_noter($expId, (int) $c['aid'], (int) $c['id'], $ok ? 'envoye' : 'echec', $sms);
         $res['resultats'][] = $r + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'sms' => $sms, 'smsNum' => $num];
     }
     return $res;

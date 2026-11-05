@@ -15,7 +15,10 @@ try {
     $pdo = new PDO("mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4", $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 } catch (Throwable $e) { echo '  connexion MySQL KO : ' . $e->getMessage() . "\n"; exit; }
 
+// Clés d'intégration chiffrées (crm_keys) : la lib du CRM déployé, lue si l'utilisateur peut lire la clé maîtresse.
+@include_once '/var/www/crm/public/api/lib/cles.php';
 $r = function (string $k) use ($pdo): string {
+    if (function_exists('cles_lire') && cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return trim($c);
     $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
     $st->execute([$k]);
     return trim((string) ($st->fetchColumn() ?: ''));

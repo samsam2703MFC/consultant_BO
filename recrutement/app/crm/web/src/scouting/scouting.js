@@ -2418,7 +2418,12 @@ export class Scouting {
         ],
         appliquer: () => self.appliquerReglagesPlan(), annuler: () => self.setState({ planReglages: null })
       } : null,
-      fermer: () => self.fermerPlan(), pdf: () => self.telechargerPlanPdf(), csv: () => self.exporterPlanCsv(), imprimer: () => self.imprimerPlan()
+      fermer: () => self.fermerPlan(), pdf: () => self.telechargerPlanPdf(), csv: () => self.exporterPlanCsv(), imprimer: () => self.imprimerPlan(),
+      // CRM : les points du plan partent dans l'Assistant expansion (Développement) — agences du rayon, brochure, pub Meta.
+      expansion: () => {
+        const pts = self.planDonnees().provinces.flatMap(p => p.lignes).map(l => ({ commune: l.commune, lat: l.lat, lng: l.lng, score: Math.round(l.score), ca: Math.round(l.ca) }));
+        if (pts.length) window.dispatchEvent(new CustomEvent('crm-expansion', { detail: { points: pts } }));
+      }
     });
   }
 

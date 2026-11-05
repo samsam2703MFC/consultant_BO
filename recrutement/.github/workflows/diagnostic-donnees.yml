@@ -42,7 +42,7 @@ jobs:
           { printf '<?php $FIX = json_decode(base64_decode("%s"), true); ?>' "$(base64 -w0 tools/fixtures/docpdf-exemple.json)"; cat app/crm/api/lib/docpdf.php; printf '\n?>'; cat tools/diag-docpdf.php; } | $SSH 'php -f /dev/stdin' || echo "  (rendu impossible)"
           echo
           echo "— Meta (Facebook / Instagram) : réponse complète de Meta, GET seulement —"
-          $SSH 'php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
+          $SSH 'if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php -f /dev/stdin' < tools/diag-meta.php || echo "  (diagnostic Meta impossible)"
           echo
           echo "— Webhook Meta : appels reçus sur /meta/leads (journal d'accès, sans adresse IP) —"
           $SSH 'grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | awk "{split(\$7, a, \"?\"); print \$4, \$5, \$6, a[1], \$9}" | tail -15; echo "  total : $(grep -h "meta/leads" /var/log/apache2/*access*.log 2>/dev/null | wc -l) appel(s) dans les journaux courants"' \

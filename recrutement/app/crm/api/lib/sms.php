@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/cles.php';
 /**
  * SMS (SMSAPI) — règles partagées par le CRM et l'API de la page franchise.
  *
@@ -50,6 +51,7 @@ const SMS_PREMIER_HEURES = [8, 21];
 /** Un réglage du CRM tel qu'il est en base ; null = jamais réglé (≠ vidé). */
 function sms_reglage(PDO $pdo, string $k): ?string
 {
+    if (cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;   // crm_keys (chiffrée) d'abord
     try {
         $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$k]);
@@ -247,7 +249,8 @@ function sms_suivi_url(PDO $pdo): string
     if ($k === '') {
         $k = bin2hex(random_bytes(16));
         try {
-            $pdo->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = svalue')->execute(['sms_reponse_cle', $k]);
+            if (!cles_ecrire($pdo, 'sms_reponse_cle', $k, 'auto'))
+                $pdo->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = svalue')->execute(['sms_reponse_cle', $k]);
             $k = trim((string) sms_reglage($pdo, 'sms_reponse_cle'));
         } catch (Throwable $e) { return ''; }
     }

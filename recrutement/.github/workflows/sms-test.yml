@@ -43,4 +43,6 @@ jobs:
           # Seuls chiffres et « + » (numéro), lettres et tiret (prénom) atteignent la ligne de commande distante.
           N=$(printf '%s' "$NUMERO" | tr -cd '0-9+' | cut -c1-16)
           P=$(printf '%s' "$PRENOM" | tr -cd 'A-Za-z-' | cut -c1-20)
-          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$N' '${P:-Marie}'" < tools/sms-test.php
+          # En www-data quand c'est possible : la clé maîtresse de crm_keys (clés chiffrées) n'est lisible que par lui.
+          RUN='if sudo -n -u www-data true 2>/dev/null; then S="sudo -n -u www-data"; else S=""; fi; $S php /dev/stdin'
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "$RUN '$N' '${P:-Marie}'" < tools/sms-test.php

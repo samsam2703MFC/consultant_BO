@@ -37,3 +37,8 @@ for c in app/api/db.php app/franchise/api/db.php; do
   if ! cmp -s app/crm/api/db.php "$c"; then echo "DIVERGENCE : $c diffère de app/crm/api/db.php — recopiez-le." >&2; exit 1; fi
 done
 echo "db.php : 3 copies identiques."
+# Clés d'intégration chiffrées (crm_keys) : trois copies, à côté de traduction.php / sms.php / mailer.php.
+for c in app/api/cles.php app/franchise/api/cles.php; do
+  if ! cmp -s app/crm/api/lib/cles.php "$c"; then echo "DIVERGENCE : $c diffère de app/crm/api/lib/cles.php — recopiez-le." >&2; exit 1; fi
+done
+echo "cles.php : 3 copies identiques."

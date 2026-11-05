@@ -812,6 +812,98 @@
   supervision (`sms_copie_numero`) ; trace `crm_messages` canal `sms` (`to_addr` = l'e-mail du contact :
   il apparaît dans le fil de l'agence, étiquettes « Agence,<nom>,SMS »). `GET /agences/sms-pret`.
 
+## Assistant expansion et Publicités Meta (5 nov. 2026)
+
+- Client : « suivant les points décidés dans le plan d'expansion, envoyer les mails aux agences
+  immobilières de la région (+ xx km) avec la brochure dans la langue désirée, ensuite créer une
+  publicité Meta (formulaire) — tout interlié » ; « copier depuis Social l'intégralité du code nécessaire
+  (et la clé en paramètre) pour que le CRM soit indépendant ; tables en crm_, clés d'intégration en
+  crm_keys » ; choix : rayon 15 km d'office, pas d'emplacement créé tout seul, brochure générale dans la
+  langue du lieu, agence contactée = inactive pour les suivantes, 10 €/jour pendant 60 jours, l'app de
+  Social, DSA = ASIMA, visuel = image, vidéo (fichier ou lien) ou publication de la Page. Maquette v2 validée.
+- **Écran** `VueExpansion.tsx` (vue `expansion`, `#/assistant-expansion`, rail DÉVELOPPEMENT juste après
+  Étude de faisabilité, barre de commande « Assistant expansion ») : à gauche le point et ses cinq étapes,
+  puis la liste des lieux (« ＋ Depuis le plan d'expansion », « ＋ Un lieu » par code postal) ; à droite
+  l'étape. **Scouting → plan d'expansion → « ✦ Assistant expansion »** (`scouting.js`, action `expansion`,
+  évènement `crm-expansion` écouté par App) : chaque point du plan devient un lieu (code postal = contour
+  le plus proche ; un lieu actif de même commune + CP n'est pas recréé).
+  1. **Le lieu** : emplacement « Aucun » · « Rattacher… » (liste) · « ＋ Créer l'emplacement »
+  (`NouvelEmplacement` prérempli, type Prospection) — JAMAIS créé d'office ; rayon 5-25 km (agences ET pub) ;
+  communes et codes postaux du rayon (centres des contours `contoursCp.ts`, communes bpost) ; langue du lieu
+  (CP 1500-3999 / 8000-9999 = NL, modifiable, « ≠ CP » si changée) ; carte Leaflet du cercle.
+  2. **Agences** : « 🔎 Chercher sur Google » = `/agences/recherche` par lots de 4 communes (une commune vue
+  il y a < 30 jours est passée) · « E-mails des sites » · « Créer les fiches » (les routes de la prospection)
+  ; liste `POST /expansions/{id}/agences {cps}` : pistes situées dans le rayon (distance) + fiches des codes
+  postaux du rayon, chaque contact **joignable** ou **inactif** (colonne FIXE de 150 px : « contacté le jj/mm
+  · <lieu> » — écrit il y a moins de 90 jours, `prospecte_le` ou `crm_expansion_agences` —, « sans e-mail »,
+  « ne reçoit pas ») ; les joignables sont cochés d'office, un inactif ne se coche pas.
+  3. **E-mail + brochure** : le mail type des Agences dans la LANGUE DU LIEU (`lang` forcé, `mail` retouché
+  pour ce lieu seulement, gardé dans `crm_expansions.mail` ; `{ville}` d'office remplacé par `{lieu}` = la
+  commune), brochure PDF de cette langue, SMS après l'e-mail (mobiles), « 👁 Aperçu », envoi par lots de 5
+  (`POST /agences/envoi` + `expansionId` → `exp_agence_noter`).
+  4. **Publicité Meta** : budget/jour, durée, début, rayon, âges, texte, titre, description ; visuel =
+  **Image** (📁 Fichiers de l'emplacement, sinon Réseau, ou « ＋ Importer ») · **Vidéo** (« ＋ Importer » MP4/MOV
+  dans 📁 Fichiers — `proj_mime` accepte mp4/mov/m4v, signature « ftyp » — ou un lien DIRECT vers le fichier)
+  · **Publication de la Page** (`GET /meta-ads/publications` : sa vidéo ou sa photo reprise) ; formulaire =
+  nom, e-mail, téléphone, code postal + les TROIS questions des formulaires franchise (mêmes mots FR / NL :
+  `lead_reponses_norm` les lit, « Réponses & tri ») + « De quel apport disposez-vous ? » (case, ÉTEINTE
+  d'office) ; « Créer chez Meta (en pause) » puis « ▶ Publier » / « ⏸ Mettre en pause ».
+  5. **Suivi** : agences écrites, réponses d'agences (e-mails reçus de leurs adresses depuis l'envoi),
+  dépense, prospects Meta (coût par prospect), candidats (`crm_candidates.campaign_id`), par jour ; « ↻ Relire
+  chez Meta ».
+- **Serveur** `lib/expansion.php` (`expansion_route`, routes `/expansions*` et `/meta-ads*`) : tables
+  `crm_expansions` (point, rayon, langue, `opp_id`, `mail`, `pub`, `meta` = ids Meta en JSON, statut, erreur,
+  `campaign_id`), `crm_expansion_agences` (qui a été écrit, quand), `crm_meta_resultat` (par jour : dépense,
+  vues, clics, prospects) ; drapeau `expansion_schema_v`. Créer la pub (`exp_meta_creer`) : le formulaire
+  devient un formulaire VALIDÉ du CRM (`meta_forms[formId] = {lang, oppId}` : ses leads deviennent des
+  candidats du lieu, dans sa langue, par le même chemin que les autres leads Meta) et une campagne du CRM
+  (`crm_campaigns`, plateforme Meta, coût = budget × jours, `meta_campaign_id`, magasin relié). `exp_passe`
+  (cron, une fois par jour) relit les pubs. Un lieu avec une pub s'archive, ne se supprime pas.
+- **Publicités Meta** `lib/meta_ads.php` = le code de Social & Ads RECOPIÉ (`Meta::call` → `mads_call`
+  avec ses reprises, `pageTokens` → `mads_page_token`, `socLeadformBody` → `mads_formulaire_corps`,
+  `socAdImageHash`, `socAdVideo` — lien `file_url` ou fichier envoyé à graph-video —, `socCreative`,
+  `socAdCreate` → `mads_creer`, `socAdsSync` → `mads_lire`) : campagne OUTCOME_LEADS, ensemble
+  LEAD_GENERATION (cercle autour du lieu, âge, Facebook + Instagram, budget journalier, dates de Bruxelles,
+  DSA bénéficiaire et payeur), créa `link_data` (image) ou `video_data` (vidéo) avec le bouton « S'inscrire »
+  vers le formulaire, pub — TOUT EN PAUSE ; au moindre échec la campagne vide est supprimée et le formulaire
+  archivé. Réglages : Paramètres → Intégrations → **« 📣 Publicités Meta »** (`#/parametres/integrations/
+  publicites-meta`) : application, clé secrète et jeton de l'utilisateur système (crm_keys, jamais renvoyés),
+  compte publicitaire et Page (listes lues chez Meta après « Vérifier »), DSA (défaut ASIMA), page de
+  confidentialité ; « ⇄ Reprendre les clés de Social & Ads » (`mads_social_lire` : `mar_variable` /
+  `mar_keys` déchiffrées avec la clé maîtresse de Social — `SOCIAL_KEYS_FILE`, défaut
+  `/var/www/private/marketing/master.key` —, sinon `mar_sa_parametre` / `social_parametre` ; compte et Page
+  de sa ligne « marque », `mar_sa_boutique`) — UNE fois, ensuite le CRM ne lit plus rien chez Social.
+  Essais : `META_GRAPH_BASE` (faux Graph : routes `act_88/*`, `555/leadgen_forms`, `published_posts`).
+- **Tables de Social renommées** (social_meta_objet → mar_sa_meta_objet, social_parametre → mar_variable /
+  mar_keys, sans vue) : `fl_form_social` (API franchise, relais des webhooks) lit les deux noms ;
+  `meta_social_connexion` (« ⇄ Reprendre la connexion de Social & Ads » des Formulaires) passe par
+  `mads_social_lire`.
+
+## Clés d'intégration chiffrées : crm_keys (5 nov. 2026)
+
+- Client : « la table avec les clés d'intégration en crm_keys ». `lib/cles.php` — COPIE IDENTIQUE dans
+  `app/crm/api/lib/`, `app/api/`, `app/franchise/api/` (`tools/check-traduction.sh`). Table `crm_keys`
+  (`name`, `ciphertext` « g1: » AES-256-GCM, données associées `crm_keys:<nom>`, `hint` = 4 derniers
+  caractères, `integration`, `updated_at/_by`) ; clé maîtresse de 32 octets dans un FICHIER hors du site :
+  `CRM_KEYS_FILE`, sinon `/var/www/crm/prive/cles.key` (créé par le CRM au premier besoin, 0640, dossier
+  `prive` de www-data), sinon (poste de dev) le dossier temporaire. **Perdre ce fichier = perdre les clés**
+  (à ressaisir) : le sauvegarder avec la base.
+- Clés concernées (`CLES_NOMS`) : `meta_app_secret`, `meta_page_token`, `meta_verify_token`,
+  `meta_ads_app_secret`, `meta_ads_system_token`, `smtp_pass`, `imap_pass`, `smsapi_token`,
+  `anthropic_api_key`, `scouting_google_key`, `google_service_account_json`, `docusign_integration_key`,
+  `docusign_private_key` et les secrets internes `cron_token`, `nl_cle`, `cdn_cle`, `sms_reponse_cle`,
+  `vapid_private`. Lecture : `setting()` (CRM, espace candidat, `mailer.php` de l'API franchise),
+  `tr_setting`, `sms_reglage` demandent d'abord `cles_lire()`, puis `crm_settings`. Écriture : `setting_put`
+  d'une de ces clés → `cles_ecrire` (et sa ligne de `crm_settings` est retirée) ; sans clé maîtresse, elle
+  reste dans `crm_settings` comme avant. Reprise UNE fois `cles_migrer` (drapeau `cles_2026_11`, bilan,
+  appelée par `ensure_crm_marketing_schema`) : chaque clé encore en clair passe dans `crm_keys`, relue avant
+  d'effacer l'originale. Écran : Paramètres → Intégrations → « 🔐 Clés d'intégration (chiffrées) »
+  (administrateur, `GET /cles` : nom, intégration, indice, date, lisible — jamais une valeur).
+- Outils lancés par GitHub (SMS de test, traduction des SMS, diagnostic Meta) : ils incluent la lib du CRM
+  déployé et tournent **en www-data** quand `sudo -n -u www-data` est permis (seul lui lit la clé
+  maîtresse) ; sinon ils ne voient plus les clés passées dans `crm_keys`. Les autres produits de la base
+  (BO consultant, Social & Ads) ne lisent pas ces clés-là.
+
 ## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
 
 - Client : « un sous-menu Réseau : au-dessus une carte avec les codes postaux des magasins
@@ -1154,7 +1246,7 @@
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
-  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Agences · Biens proposés · Emplacements · Implantations** ;
+  Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Implantations** ;
   LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail

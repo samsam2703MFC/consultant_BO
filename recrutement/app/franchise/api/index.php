@@ -1377,17 +1377,21 @@ function fl_meta_connexion(PDO $pdo, string $cle): string
         return trim((string) ($st->fetchColumn() ?: ''));
     } catch (Throwable $e) { return ''; }
 }
-/** Un formulaire de prospects créé par Social & Ads (social_meta_objet) ? Table absente : non. */
+/** Un formulaire de prospects créé par Social & Ads (mar_sa_meta_objet, anciennement social_meta_objet) ? Table absente : non. */
 function fl_form_social(PDO $pdo, string $formId): bool
 {
     static $cache = [];
     if ($formId === '') return false;
     if (array_key_exists($formId, $cache)) return $cache[$formId];
-    try {
-        $st = $pdo->prepare("SELECT 1 FROM social_meta_objet WHERE kind = 'leadform' AND form_id = ? LIMIT 1");
-        $st->execute([$formId]);
-        return $cache[$formId] = (bool) $st->fetchColumn();
-    } catch (Throwable $e) { return $cache[$formId] = false; }
+    // Social & Ads a renommé sa table (social_meta_objet → mar_sa_meta_objet) sans vue : les deux noms.
+    foreach (['mar_sa_meta_objet', 'social_meta_objet'] as $t) {
+        try {
+            $st = $pdo->prepare("SELECT 1 FROM $t WHERE kind = 'leadform' AND form_id = ? LIMIT 1");
+            $st->execute([$formId]);
+            if ($st->fetchColumn()) return $cache[$formId] = true;
+        } catch (Throwable $e) { /* table absente */ }
+    }
+    return $cache[$formId] = false;
 }
 /**
  * Relaie un webhook Meta à Social & Ads : le corps TEL QUEL avec la signature

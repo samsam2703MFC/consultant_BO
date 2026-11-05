@@ -27,9 +27,12 @@ try {
 } catch (Throwable $e) { echo 'connexion MySQL KO : ' . $e->getMessage() . "\n"; exit(1); }
 
 // La clé et le modèle de l'IA, lus comme le CRM les lit (ai_key / ai_model).
+// Clés d'intégration chiffrées (crm_keys) : la lib du CRM déployé, lue si l'utilisateur peut lire la clé maîtresse.
+@include_once '/var/www/crm/public/api/lib/cles.php';
 function crm_reglage(string $k): ?string
 {
     global $pdo;
+    if (function_exists('cles_lire') && cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return $c;
     $st = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
     $st->execute([$k]);
     $v = $st->fetchColumn();

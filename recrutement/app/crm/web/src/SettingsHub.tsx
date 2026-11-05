@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ancreDe } from './route'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, reprendreClesSocial, lireCles, type MetaAdsEtat, type CleIntegration } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -173,6 +173,8 @@ export default function SettingsHub({ settings, onSaved, tab, stageNames, candid
         <CockpitBlock />
         <TfbuddyBlock />
         <ScoutingBlock />
+        <MetaAdsBlock />
+        {isAdmin && <ClesBlock />}
         <AiBlock settings={settings} onSaved={onSaved} />
         <DocusignBlock settings={settings} onSaved={onSaved} />
       </>)}
@@ -1375,6 +1377,100 @@ function TfbuddyBlock() {
         {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture de TF Buddy…</span>}
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void relire()}>{busy ? 'Lecture…' : '↻ Relire TF Buddy'}</button>
       </div>
+    </Section>
+  )
+}
+
+/* ---------------- Publicités Meta (Assistant expansion) ---------------- */
+function MetaAdsBlock() {
+  const [r, setR] = useState<MetaAdsEtat | null | undefined>(undefined)
+  const [f, setF] = useState({ appId: '', appSecret: '', token: '', pageId: '', act: '', dsaBeneficiaire: '', dsaPayeur: '', confidentialite: '' })
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const poser = (x: MetaAdsEtat | null) => {
+    setR(x)
+    if (x) setF({ appId: x.appId, appSecret: '', token: '', pageId: x.pageId, act: x.act, dsaBeneficiaire: x.dsaBeneficiaire, dsaPayeur: x.dsaPayeur, confidentialite: x.confidentialite })
+  }
+  useEffect(() => { void lireMetaAds().then((x) => poser(x.d)) }, [])
+  const verifier = async () => { setBusy(true); setMsg(null); const x = await lireMetaAds(true); setBusy(false); poser(x.d); if (!x.d) setMsg({ ok: false, text: x.erreur }) }
+  const enregistrer = async () => {
+    setBusy(true); setMsg(null)
+    const x = await reglerMetaAds({ ...f, verifier: true })
+    setBusy(false)
+    if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
+    poser(x.d); setMsg({ ok: !x.d.erreur, text: x.d.erreur ? 'Enregistré — Meta répond : ' + x.d.erreur : 'Enregistré et vérifié chez Meta.' })
+  }
+  const reprendre = async () => {
+    if (!window.confirm('Copier l’application, la clé secrète, le jeton de l’utilisateur système, le compte publicitaire et la Page de Social & Ads dans le CRM ?')) return
+    setBusy(true); setMsg(null)
+    const x = await reprendreClesSocial()
+    setBusy(false)
+    if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
+    poser(x.d); setMsg({ ok: !x.d.erreur, text: x.d.erreur ? 'Clés reprises — Meta répond : ' + x.d.erreur : 'Clés reprises de Social & Ads et vérifiées.' })
+  }
+  const j = r?.jeton
+  return (
+    <Section icon="📣" title="Publicités Meta" status={r ? <Dot on={r.pret} /> : undefined}
+      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés <b>chiffrés</b> (crm_keys) et jamais renvoyés. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' }}>
+        <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void reprendre()} title="Une fois : ensuite le CRM ne lit plus rien chez Social & Ads">⇄ Reprendre les clés de Social & Ads</button>
+        {r?.reprisSocial && <span style={{ fontSize: '12.5px', color: '#5A5A5F' }}>reprises le {r.reprisSocial.slice(8, 10)}/{r.reprisSocial.slice(5, 7)}/{r.reprisSocial.slice(0, 4)}</span>}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+        <div><label style={label}>ID de l’application</label><input style={input} value={f.appId} onChange={(e) => setF({ ...f, appId: e.target.value })} /></div>
+        <div><label style={label}>Clé secrète {r?.appSecretSet && <span style={{ color: '#1A6629' }}>· gardée</span>}</label><input style={input} type="password" placeholder={r?.appSecretSet ? '•••••• (inchangée)' : ''} value={f.appSecret} onChange={(e) => setF({ ...f, appSecret: e.target.value })} /></div>
+        <div><label style={label}>Jeton de l’utilisateur système {r?.tokenSet && <span style={{ color: '#1A6629' }}>· gardé</span>}</label><input style={input} type="password" placeholder={r?.tokenSet ? '•••••• (inchangé)' : ''} value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} /></div>
+        <div><label style={label}>Compte publicitaire</label>
+          {r?.comptes?.length ? <select style={input} value={f.act} onChange={(e) => setF({ ...f, act: e.target.value })}><option value="">—</option>{r.comptes.map((c) => <option key={c.id} value={c.id}>{c.nom} ({c.id})</option>)}</select>
+            : <input style={input} placeholder="act_123…" value={f.act} onChange={(e) => setF({ ...f, act: e.target.value })} />}</div>
+        <div><label style={label}>Page Facebook</label>
+          {r?.pages?.length ? <select style={input} value={f.pageId} onChange={(e) => setF({ ...f, pageId: e.target.value })}><option value="">—</option>{r.pages.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select>
+            : <input style={input} value={f.pageId} onChange={(e) => setF({ ...f, pageId: e.target.value })} />}</div>
+        <div><label style={label} title="Règlement européen sur les services numériques : qui bénéficie de la publicité et qui la paie">DSA : bénéficiaire</label><input style={input} value={f.dsaBeneficiaire} onChange={(e) => setF({ ...f, dsaBeneficiaire: e.target.value })} /></div>
+        <div><label style={label}>DSA : payeur</label><input style={input} value={f.dsaPayeur} onChange={(e) => setF({ ...f, dsaPayeur: e.target.value })} /></div>
+        <div><label style={label}>Page de confidentialité (formulaire)</label><input style={input} value={f.confidentialite} onChange={(e) => setF({ ...f, confidentialite: e.target.value })} /></div>
+      </div>
+      {j && (
+        <div style={{ fontSize: '12.5px', marginTop: 12, color: j.valide && !j.manque.length ? '#1A6629' : '#9B2C2C' }}>
+          {j.valide ? '✓ Jeton valide' : '⚠ Jeton refusé par Meta'}{j.expire ? ` · expire le ${new Date(j.expire * 1000).toLocaleDateString('fr-BE')}` : ' · n’expire pas'}
+          {!j.appOk && ' · ⚠ créé pour une autre application'}{j.manque.length ? ` · permissions manquantes : ${j.manque.join(', ')}` : ''}
+        </div>
+      )}
+      {r?.erreur && <div style={{ fontSize: '12.5px', marginTop: 8, color: '#9B2C2C' }}>⚠ {r.erreur}</div>}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
+        <Saved msg={msg} />
+        <span style={{ display: 'flex', gap: 8 }}>
+          <button style={{ ...primary, background: '#F2F2F7', color: '#1D1D1F', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void verifier()}>Vérifier chez Meta</button>
+          <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void enregistrer()}>Enregistrer</button>
+        </span>
+      </div>
+    </Section>
+  )
+}
+
+/* ---------------- Clés d'intégration chiffrées (crm_keys) ---------------- */
+function ClesBlock() {
+  const [r, setR] = useState<{ cles: CleIntegration[]; fichier: boolean; reprise: { le?: string; passees?: string[]; echecs?: string[]; erreur?: string } | null } | null | undefined>(undefined)
+  useEffect(() => { void lireCles().then((x) => setR(x.d)) }, [])
+  return (
+    <Section icon="🔐" title="Clés d’intégration (chiffrées)" status={r ? <Dot on={r.fichier && r.cles.every((c) => c.lisible)} /> : undefined}
+      help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, DocuSign…) et les secrets internes sont rangés <b>chiffrés</b> dans la table <b>crm_keys</b> (AES-256-GCM), avec une clé maîtresse gardée hors du site, sur le serveur. Seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Intégrations.</>}>
+      {r === undefined ? <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 12 }}>Lecture…</div> : !r ? <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 12 }}>Lecture impossible.</div> : (
+        <div style={{ marginTop: 12 }}>
+          {!r.fichier && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ Clé maîtresse illisible : les clés restent en clair dans les réglages tant qu’elle manque.</div>}
+          {r.reprise?.erreur && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ {r.reprise.erreur}</div>}
+          {r.cles.map((c) => (
+            <div key={c.nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 0', borderTop: '1px solid rgba(60,60,67,.07)', fontSize: '13px' }}>
+              <span style={{ width: 200, flex: '0 0 auto', color: '#5A5A5F' }}>{c.integration}</span>
+              <code style={{ flex: 1, minWidth: 0, fontSize: '12.5px' }}>{c.nom}</code>
+              <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right' }}>{c.indice}</span>
+              <span style={{ width: 96, flex: '0 0 auto', textAlign: 'right', color: '#86868B', fontSize: '12px' }}>{c.le.slice(8, 10)}/{c.le.slice(5, 7)}/{c.le.slice(0, 4)}</span>
+              <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right', fontSize: '12px', color: c.lisible ? '#1A6629' : '#9B2C2C' }}>{c.lisible ? '✓ lisible' : '⚠ illisible'}</span>
+            </div>
+          ))}
+          {!r.cles.length && <div style={{ fontSize: '12.5px', color: '#86868B' }}>Aucune clé chiffrée pour l’instant.</div>}
+        </div>
+      )}
     </Section>
   )
 }

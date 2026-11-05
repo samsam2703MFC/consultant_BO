@@ -56,6 +56,7 @@ import VueCountdown from './VueCountdown'
 import VueManuel, { type OngletManuel } from './VueManuel'
 import VueAppMobile from './VueAppMobile'
 import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
+import VueExpansion, { type PointExpansion } from './VueExpansion'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
 import VueFranchises from './VueFranchises'
@@ -109,7 +110,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = 'etapes' | SettingsHubTab | 'consultants'
@@ -2562,6 +2563,17 @@ export default function App() {
   }, [])
   /** Le point que l'Étude de faisabilité doit étudier en s'ouvrant (bien d'agence, lien `#scouting=`). */
   const [cibleScouting, setCibleScouting] = useState<CibleScouting | null>(null)
+  /** Assistant expansion : les points envoyés par le plan d'expansion du Scouting (« ✦ Assistant expansion »). */
+  const [expPoints, setExpPoints] = useState<PointExpansion[] | null>(null)
+  useEffect(() => {
+    const ecoute = (ev: Event) => {
+      const pts = (ev as CustomEvent<{ points: PointExpansion[] }>).detail?.points
+      if (!pts?.length) return
+      setExpPoints(pts); set({ view: 'expansion', openIdx: null, openCand: null }); window.scrollTo({ top: 0 })
+    }
+    window.addEventListener('crm-expansion', ecoute)
+    return () => window.removeEventListener('crm-expansion', ecoute)
+  }, [])
   const etudierPoint = (lat: number, lng: number) => { setCibleScouting({ lat, lng, n: Date.now() }); set({ view: 'scouting', openIdx: null, openCand: null }) }
   const [chercheLieu, setChercheLieu] = useState('')
   const [implList, setImplList] = useState<ImplListItem[]>([])
@@ -3006,6 +3018,9 @@ export default function App() {
       { k: 'scouting', label: 'Étude de faisabilité', actif: s.view === 'scouting', onClick: () => aller('scouting'),
         titre: 'Scouting : où ouvrir, pour combien — ménages, concurrence, CA estimé, dossier d’implantation PDF',
         icone: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></> },
+      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'),
+        titre: 'Un point du plan d’expansion → les agences immobilières du rayon (e-mail + brochure dans la langue du lieu) → une publicité Meta avec formulaire → le suivi',
+        icone: <><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4z" /><path d="M18 15l.8 2 2 .7-2 .8L18 21l-.8-2.5-2-.8 2-.7z" /></> },
       { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
         titre: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails, newsletter des nouvelles localisations',
         icone: <><path d="M3 21h18" /><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M15 9h3a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3" /></> },
@@ -3668,6 +3683,12 @@ export default function App() {
             <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: '#86868B' }}>Chargement de l'Étude de faisabilité…</div>}>
               <VueScouting allerReglages={() => allerReglages('integrations')} cible={cibleScouting} />
             </Suspense>
+          )}
+          {s.view === 'expansion' && (
+            <VueExpansion points={expPoints} onPointsLus={() => setExpPoints(null)} mapsKey={settings?.mapsApiKey ?? ''} onFlash={showFlash}
+              onScouting={() => aller('scouting')}
+              onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }}
+              onReglages={() => { setReglagesAncre({ tab: 'integrations', a: 'publicites-meta' }); allerReglages('integrations') }} />
           )}
           {s.view === 'agences' && (
             <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
@@ -5510,6 +5531,7 @@ export default function App() {
             case 'goto-locations': set({ view: 'locations', openIdx: null, openCand: null }); break
             case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
+            case 'goto-expansion': set({ view: 'expansion', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
@@ -7116,6 +7138,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   manuel: 1640,
   appmobile: 1320,
   guides: 1680,
+  expansion: 1600,
   franchises: 1640,
   contrats: 1320,
   marque: 1460,

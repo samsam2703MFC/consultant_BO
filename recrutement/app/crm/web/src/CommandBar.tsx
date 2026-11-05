@@ -19,7 +19,7 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 export type CommandKind =
   | 'fiche' | 'etape' | 'mail' | 'compose' | 'rendezvous' | 'reminderDone' | 'stop'
-  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-manuel' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
+  | 'goto-atraiter' | 'goto-nouveaux' | 'renvoi-etape1' | 'goto-parcours' | 'goto-fichiers' | 'goto-newsletters' | 'goto-leads' | 'goto-rendezvous' | 'goto-messagerie' | 'goto-locations' | 'goto-analyse' | 'goto-scouting' | 'goto-expansion' | 'goto-agences' | 'goto-biens' | 'goto-reseau' | 'goto-countdown' | 'goto-appmobile' | 'goto-guides' | 'goto-manuel' | 'goto-franchises' | 'goto-contrats' | 'goto-marque' | 'copier-lien'
 
 export type Command = { kind: CommandKind; candidate?: string; label: string; icon: string; hint?: string }
 
@@ -74,6 +74,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-fichiers', label: 'Fichiers', icon: '📁', hint: 'Business plans, plans d’implantation, études, devis, photos — par lieu' },
     { kind: 'goto-newsletters', label: 'Newsletters', icon: '📰', hint: 'Types, calendrier de l’année, éditions à préparer' },
     { kind: 'goto-scouting', label: 'Étude de faisabilité', icon: '🔎', hint: 'Scouting : où ouvrir, ménages, concurrence, CA estimé, dossier PDF' },
+    { kind: 'goto-expansion', label: 'Assistant expansion', icon: '✦', hint: 'Un point du plan d’expansion : agences du rayon, e-mail + brochure, publicité Meta, suivi' },
     { kind: 'goto-agences', label: 'Agences', icon: '🏢', hint: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails' },
     { kind: 'goto-biens', label: 'Biens proposés', icon: '🏬', hint: 'Tous les locaux des agences : proposé, à étudier, visité, retenu' },
     { kind: 'goto-reseau', label: 'Réseau', icon: '🗺', hint: 'Magasins ouverts, en ouverture, en recherche : carte, CA par année — annexe 6 du DIP' },

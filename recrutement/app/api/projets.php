@@ -95,6 +95,8 @@ function proj_mime(string $nom): string
         'odt' => 'application/vnd.oasis.opendocument.text', 'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
         'ppt' => 'application/vnd.ms-powerpoint', 'odp' => 'application/vnd.oasis.opendocument.presentation',
         'txt' => 'text/plain', 'zip' => 'application/zip', 'dwg' => 'image/vnd.dwg', 'dxf' => 'image/vnd.dxf',
+        // vidéos (publicité de l'assistant d'expansion)
+        'mp4' => 'video/mp4', 'mov' => 'video/quicktime', 'm4v' => 'video/mp4',
     ];
     return $m[strtolower(pathinfo($nom, PATHINFO_EXTENSION))] ?? 'application/octet-stream';
 }

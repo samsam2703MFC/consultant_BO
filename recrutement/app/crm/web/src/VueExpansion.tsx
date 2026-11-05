@@ -1,0 +1,851 @@
+/**
+ * Développement → Assistant expansion (client, 5 nov. 2026 : « suivant les points décidés dans le plan
+ * d'expansion, envoyer les mails aux agences immobilières de la région avec la brochure dans la langue
+ * désirée, ensuite créer une publicité Meta (formulaire) — tout interlié » ; maquette v2 validée : « 1 toutes
+ * 2 Social 3 ASIMA, go » + « le lien ou l'upload de la vidéo, ou via quel post elle est renvoyée »).
+ * Cinq étapes par point : 1 Le lieu (rayon 15 km, langue du lieu, emplacement rattaché ou créé à la
+ * demande — jamais tout seul) · 2 Agences du rayon (Google, e-mails des sites, fiches ; contactées il y a
+ * moins de 90 jours = inactives) · 3 E-mail + brochure (langue du lieu, SMS) · 4 Publicité Meta (10 €/j ×
+ * 60 j, image, vidéo ou publication de la Page, formulaire 3 questions + code postal, créée EN PAUSE puis
+ * publiée) · 5 Suivi (agences écrites, réponses, dépense, prospects, candidats). Serveur : lib/expansion.php,
+ * lib/meta_ads.php.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import {
+  agencesExpansion, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
+  lireModeleAgences, lirePubExpansion, listerExpansions, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
+  reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
+  type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
+  type FichierProjet, type ModeleAgences, type Opportunity,
+} from './api'
+import { infoCp, useTableCp, type TableCp } from './cpBelgique'
+import { chargerContours, type Contour } from './contoursCp'
+import { coutSms } from './EcrireGroupe'
+import NouvelEmplacement from './NouvelEmplacement'
+import { KINDS } from './Emplacements'
+
+const ACCENT = '#8D1D2C'
+const VERT = '#1A6629'
+const AMBRE = '#A0610A'
+const MUT = '#86868B'
+const SEC = '#5A5A5F'
+const LIGNE = 'rgba(60,60,67,.12)'
+const GRIS = '#F2F2F7'
+
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1D1D1F', borderRadius: 6, padding: '5px 11px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btnP: React.CSSProperties = { ...btn, background: ACCENT, color: '#fff' }
+const btnHaut: React.CSSProperties = { ...btnP, padding: '8px 16px', borderRadius: 9, fontSize: 14 }
+const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 6, padding: '6px 9px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%', boxSizing: 'border-box' }
+const carte: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '14px 16px', background: '#fff', marginBottom: 14 }
+const titreCarte: React.CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, marginBottom: 10 }
+const etiq: React.CSSProperties = { fontSize: 12, color: SEC, marginBottom: 4, display: 'block' }
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 5, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', boxSizing: 'border-box', ...(w ? { width: w } : {}) })
+const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC)
+const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1D1D1F' })
+
+const ETAPES = ['Le lieu', 'Agences', 'E-mail + brochure', 'Publicité Meta', 'Suivi']
+const jja = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
+const jj = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : '' }
+const plusJours = (d: string, n: number) => { const x = new Date(d.slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
+const eur = (n: number) => n.toLocaleString('fr-BE', { maximumFractionDigits: n < 100 ? 2 : 0 }) + ' €'
+function km(a: number, b: number, c: number, d: number) {
+  const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2
+  return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x))
+}
+const langCp = (cp: string) => { const n = parseInt(cp, 10) || 0; return (n >= 1500 && n <= 3999) || (n >= 8000 && n <= 9999) ? 'nl' : 'fr' }
+
+/** Les codes postaux dont le centre est dans le rayon, du plus proche au plus loin. */
+function cpsDuRayon(e: Expansion, contours: Contour[]): { cp: string; km: number }[] {
+  if (e.lat === null || e.lng === null) return []
+  return contours.map((c) => ({ cp: c.cp, km: km(e.lat!, e.lng!, c.lat, c.lng) })).filter((x) => x.km <= e.rayon).sort((a, b) => a.km - b.km)
+}
+/** Une commune par nom (le code postal le plus proche) — ce que la recherche Google interroge. */
+function communesDuRayon(cps: { cp: string; km: number }[], t: TableCp | null): { nom: string; cp: string }[] {
+  const vu = new Map<string, string>()
+  for (const x of cps) { const i = infoCp(t, x.cp); if (i && !vu.has(i.commune)) vu.set(i.commune, x.cp) }
+  return [...vu].map(([nom, cp]) => ({ nom, cp }))
+}
+
+export type PointExpansion = { commune: string; lat: number; lng: number; score?: number; ca?: number; cp?: string }
+
+export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, onScouting, onAgence, onReglages }: {
+  /** Points envoyés par le plan d'expansion du Scouting (à créer ici), puis oubliés (onPointsLus). */
+  points: PointExpansion[] | null
+  onPointsLus: () => void
+  mapsKey: string
+  onFlash: (ok: boolean, msg: string) => void
+  onScouting: () => void
+  onAgence: (id: number) => void
+  onReglages: () => void
+}) {
+  const [liste, setListe] = useState<ExpListe | null>(null)
+  const [erreur, setErreur] = useState('')
+  const [selId, setSelId] = useState<number | null>(null)
+  const [etape, setEtape] = useState(0)
+  const [contours, setContours] = useState<Contour[]>([])
+  const [opps, setOpps] = useState<Opportunity[]>([])
+  const [coches, setCoches] = useState<Set<number>>(new Set())
+  const [nouveau, setNouveau] = useState<string | null>(null)
+  const table = useTableCp()
+
+  const relire = async (choisir?: number) => {
+    const r = await listerExpansions()
+    if (!r.d) { setErreur(r.erreur); return }
+    setErreur(''); setListe(r.d)
+    if (choisir) setSelId(choisir)
+    else if (selId === null && r.d.expansions[0]) setSelId(r.d.expansions.find((x) => !x.archive)?.id ?? null)
+  }
+  useEffect(() => { void relire(); void chargerContours().then(setContours).catch(() => setContours([])); void listOpportunities().then(setOpps) }, [])
+
+  // Les points du plan d'expansion : un code postal (le contour le plus proche), puis créés.
+  useEffect(() => {
+    if (!points?.length || !contours.length) return
+    const avecCp = points.map((p) => {
+      let best = '', d = 1e9
+      for (const c of contours) { const k = km(p.lat, p.lng, c.lat, c.lng); if (k < d) { d = k; best = c.cp } }
+      return { nom: p.commune, commune: p.commune, cp: p.cp || best, lat: p.lat, lng: p.lng, score: p.score ?? null, ca: p.ca ?? null }
+    })
+    void (async () => {
+      let premier = 0, n = 0, deja = 0
+      for (let i = 0; i < avecCp.length; i += 30) {
+        const r = await creerExpansions(avecCp.slice(i, i + 30), 'scouting')
+        if (!r.d) { onFlash(false, r.erreur); break }
+        n += r.d.ids.length; deja += r.d.deja.length
+        if (!premier) premier = r.d.ids[0] || r.d.deja[0] || 0
+      }
+      onPointsLus()
+      onFlash(true, `${n} point${n > 1 ? 's' : ''} du plan ajouté${n > 1 ? 's' : ''}${deja ? ` · ${deja} déjà là` : ''}`)
+      await relire(premier || undefined); setEtape(0)
+    })()
+  }, [points, contours.length])
+
+  const e = liste?.expansions.find((x) => x.id === selId) ?? null
+  useEffect(() => { setCoches(new Set()) }, [selId])
+  const cps = useMemo(() => (e ? cpsDuRayon(e, contours) : []), [e?.id, e?.lat, e?.lng, e?.rayon, contours])
+  const communes = useMemo(() => communesDuRayon(cps, table), [cps, table])
+  const remplacer = (x: Expansion) => setListe((l) => (l ? { ...l, expansions: l.expansions.map((y) => (y.id === x.id ? x : y)) } : l))
+  const maj = async (p: Parameters<typeof majExpansion>[1]) => {
+    if (!e) return
+    const r = await majExpansion(e.id, p)
+    if (r.d?.expansion) remplacer(r.d.expansion); else onFlash(false, r.erreur)
+  }
+
+  const ajouterManuel = async (cp: string) => {
+    const i = infoCp(table, cp)
+    const c = contours.find((x) => x.cp === cp)
+    if (!i || !c) { onFlash(false, 'Code postal inconnu'); return }
+    const r = await creerExpansions([{ commune: i.commune, cp, lat: c.lat, lng: c.lng }], 'manuel')
+    if (!r.d) { onFlash(false, r.erreur); return }
+    setNouveau(null)
+    await relire(r.d.ids[0] || r.d.deja[0]); setEtape(0)
+  }
+
+  const fait = (k: number): boolean => {
+    if (!e) return false
+    if (k === 0) return e.lat !== null
+    if (k === 1 || k === 2) return e.envoyes > 0
+    if (k === 3) return !!e.meta.campaignId
+    return false
+  }
+  const sousTitre = (k: number): string => {
+    if (!e) return ''
+    if (k === 0) return `${e.rayon} km · ${e.lang.toUpperCase()}`
+    if (k === 1) return coches.size ? `${coches.size} choisi${coches.size > 1 ? 's' : ''}` : e.envoyes ? `${e.envoyes} écrite${e.envoyes > 1 ? 's' : ''}` : 'à chercher'
+    if (k === 2) return e.envoyes ? `${e.envoyes} parti${e.envoyes > 1 ? 's' : ''}` : `langue du lieu : ${e.lang.toUpperCase()}`
+    if (k === 3) return e.meta.campaignId ? (e.metaStatut || 'créée') : `${e.pub.budgetJour} €/j · ${e.pub.jours} j`
+    return e.prospects ? `${e.prospects} prospect${e.prospects > 1 ? 's' : ''}` : '—'
+  }
+
+  return (
+    <div className="crm-exp" style={{ display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
+      <aside className="crm-exp-rail" style={{ position: 'sticky', top: 12 }}>
+        <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>Assistant expansion</div>
+        <div style={{ fontSize: 20, fontWeight: 600, margin: '2px 0 12px' }}>{e ? e.nom : '—'}</div>
+        {e && ETAPES.map((t, k) => (
+          <button key={k} onClick={() => setEtape(k)} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', fontFamily: 'inherit',
+            background: etape === k ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '8px 10px', marginBottom: 2 }}>
+            <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+              background: etape === k ? ACCENT : fait(k) ? '#E7F1E8' : GRIS, color: etape === k ? '#fff' : fait(k) ? VERT : SEC }}>{fait(k) && etape !== k ? '✓' : k + 1}</span>
+            <span style={{ minWidth: 0 }}>
+              <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F' }}>{k === 1 && e ? `Agences ${e.rayon} km` : t}</span>
+              <span style={{ display: 'block', fontSize: 12, color: MUT }}>{sousTitre(k)}</span>
+            </span>
+          </button>
+        ))}
+        <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, margin: '18px 0 6px' }}>Expansions</div>
+        {!liste && !erreur && <div style={{ color: MUT, fontSize: 13 }}>Lecture…</div>}
+        {erreur && <div style={{ color: ACCENT, fontSize: 13 }}>⚠ {erreur} <button style={btn} onClick={() => void relire()}>Réessayer</button></div>}
+        {liste && liste.expansions.length === 0 && <div style={{ color: MUT, fontSize: 13, marginBottom: 8 }}>Aucun lieu.</div>}
+        <div style={{ maxHeight: 360, overflow: 'auto' }}>
+          {liste?.expansions.filter((x) => !x.archive).map((x) => (
+            <button key={x.id} onClick={() => { setSelId(x.id); setEtape(x.meta.campaignId ? 4 : x.envoyes ? 3 : 0) }} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left',
+              border: 0, cursor: 'pointer', fontFamily: 'inherit', background: x.id === selId ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '6px 10px' }}>
+              <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+                background: x.meta.campaignId ? '#E7F1E8' : x.id === selId ? ACCENT : GRIS, color: x.meta.campaignId ? VERT : x.id === selId ? '#fff' : SEC }}>{x.nom.slice(0, 1).toUpperCase()}</span>
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
+                <span style={{ display: 'block', fontSize: 12, color: MUT }}>
+                  {x.meta.campaignId ? `pub ${x.metaStatut.toLowerCase() || 'créée'}${x.prospects ? ` · ${x.prospects} prospects` : ''}` : x.envoyes ? `${x.envoyes} agences écrites` : 'à faire'}
+                </span>
+              </span>
+              <span style={badge(GRIS, SEC, 30)}>{x.lang.toUpperCase()}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+          <button style={btn} onClick={onScouting} title="Ouvrir l'Étude de faisabilité : « Plan d'expansion » → « ✦ Assistant expansion » envoie ses points ici">＋ Depuis le plan d'expansion</button>
+          {nouveau === null ? <button style={btn} onClick={() => setNouveau('')}>＋ Un lieu</button> : (
+            <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input autoFocus value={nouveau} onChange={(ev) => setNouveau(ev.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Code postal" style={{ ...champ, width: 110 }}
+                onKeyDown={(ev) => { if (ev.key === 'Enter' && nouveau.length === 4) void ajouterManuel(nouveau); if (ev.key === 'Escape') setNouveau(null) }} />
+              <span style={{ fontSize: 12, color: SEC, minWidth: 0 }}>{nouveau.length === 4 ? infoCp(table, nouveau)?.commune ?? '?' : ''}</span>
+              <button style={btnP} disabled={nouveau.length !== 4} onClick={() => void ajouterManuel(nouveau)}>Ajouter</button>
+            </span>
+          )}
+        </div>
+      </aside>
+
+      <main style={{ minWidth: 0 }}>
+        {!e ? (
+          <div style={{ ...carte, color: SEC }}>Choisissez un lieu, ou ajoutez-en un depuis le plan d'expansion de l'Étude de faisabilité.</div>
+        ) : etape === 0 ? (
+          <EtapeLieu e={e} cps={cps} communes={communes} opps={opps} mapsKey={mapsKey} onMaj={maj} onSuite={() => setEtape(1)} onOpps={() => void listOpportunities().then(setOpps)}
+            onSupprimer={async () => {
+              if (!window.confirm(`Retirer « ${e.nom} » de l'assistant ?`)) return
+              const r = e.meta.campaignId ? await majExpansion(e.id, { archive: true }) : await supprimerExpansion(e.id)
+              if (!r.d) { onFlash(false, r.erreur); return }
+              setSelId(null); await relire()
+            }} />
+        ) : etape === 1 ? (
+          <EtapeAgences e={e} communes={communes} cps={cps.map((x) => x.cp)} coches={coches} setCoches={setCoches} onFlash={onFlash} onAgence={onAgence} onSuite={() => setEtape(2)} />
+        ) : etape === 2 ? (
+          <EtapeEmail e={e} coches={coches} onMaj={maj} onFlash={onFlash} onEnvoye={() => { setCoches(new Set()); void relire(e.id) }} onSuite={() => setEtape(3)} onAgences={() => setEtape(1)} />
+        ) : etape === 3 ? (
+          <EtapePub e={e} liste={liste!} onMaj={maj} onRemplacer={remplacer} onFlash={onFlash} onReglages={onReglages} onRelire={() => void relire(e.id)} onSuite={() => setEtape(4)} />
+        ) : (
+          <EtapeSuivi e={e} onRemplacer={remplacer} onFlash={onFlash} onAgence={onAgence} />
+        )}
+      </main>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------------- 1. le lieu */
+
+function CarteRayon({ lat, lng, rayon, nom, points }: { lat: number; lng: number; rayon: number; nom: string; points?: { lat: number; lng: number; titre: string }[] }) {
+  const boite = useRef<HTMLDivElement>(null)
+  const carteRef = useRef<L.Map | null>(null)
+  const calque = useRef<L.LayerGroup | null>(null)
+  useEffect(() => {
+    if (!boite.current || carteRef.current) return
+    const m = L.map(boite.current, { preferCanvas: true, zoomControl: true, attributionControl: true }).setView([lat, lng], 11)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap', opacity: 0.85 }).addTo(m)
+    carteRef.current = m; calque.current = L.layerGroup().addTo(m)
+    return () => { m.remove(); carteRef.current = null }
+  }, [])
+  useEffect(() => {
+    const m = carteRef.current, g = calque.current
+    if (!m || !g) return
+    g.clearLayers()
+    L.circle([lat, lng], { radius: rayon * 1000, color: ACCENT, weight: 1.5, dashArray: '5 5', fillColor: ACCENT, fillOpacity: 0.07 }).addTo(g)
+    L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: ACCENT, fillOpacity: 1 }).bindTooltip(nom, { permanent: true, direction: 'right', offset: [8, 0] }).addTo(g)
+    for (const p of points ?? []) L.circleMarker([p.lat, p.lng], { radius: 4, color: '#1D1D1F', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(p.titre).addTo(g)
+    m.fitBounds(L.latLng(lat, lng).toBounds(rayon * 2000), { padding: [10, 10] })
+    setTimeout(() => m.invalidateSize(), 50)
+  }, [lat, lng, rayon, nom, points?.length])
+  return <div ref={boite} style={{ height: 320, borderRadius: 10, overflow: 'hidden', border: `0.5px solid ${LIGNE}`, background: '#F2F2F7' }} />
+}
+
+function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, onSupprimer }: {
+  e: Expansion; cps: { cp: string; km: number }[]; communes: { nom: string; cp: string }[]; opps: Opportunity[]; mapsKey: string
+  onMaj: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onSuite: () => void; onOpps: () => void; onSupprimer: () => void
+}) {
+  const [creer, setCreer] = useState(false)
+  const opp = opps.find((o) => o.id === e.oppId)
+  const actifs = opps.filter((o) => !o.archived || o.id === e.oppId)
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Le lieu</h2>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
+        {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.commune} (${e.cp})`, e.ca ? `CA estimé ${Math.round(e.ca / 1000)} k€ HT` : '', e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
+      </div>
+      <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+        <div>
+          <div style={carte}>
+            <div style={titreCarte} title="Aucun emplacement n'est créé tout seul : rattachez le lieu à un emplacement existant, ou créez-le quand un bien se présente. Les leads de la publicité rejoignent alors cet emplacement.">Emplacement</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button style={puce(!e.oppId)} onClick={() => void onMaj({ oppId: null })}>Aucun pour l'instant</button>
+              <select value={e.oppId ?? ''} onChange={(ev) => void onMaj({ oppId: ev.target.value ? Number(ev.target.value) : null })} style={{ ...champ, width: 'auto', maxWidth: 320 }}>
+                <option value="">Rattacher à un emplacement existant…</option>
+                {actifs.map((o) => <option key={o.id} value={o.id}>{o.city}{o.spot ? ' — ' + o.spot : ''}{o.postalCode ? ` (${o.postalCode})` : ''}</option>)}
+              </select>
+              <button style={btn} onClick={() => setCreer(true)}>＋ Créer l'emplacement</button>
+            </div>
+            {opp && <div style={{ marginTop: 10, fontSize: 13 }}><span style={B_OK} title="Les leads de la publicité rejoignent cet emplacement">📍 {opp.city}</span></div>}
+          </div>
+          <div style={carte}>
+            <div style={titreCarte} title="Le rayon vaut pour les agences ET pour la publicité">Rayon</div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              {[5, 10, 15, 20, 25].map((r) => <button key={r} style={puce(e.rayon === r)} onClick={() => void onMaj({ rayon: r, pub: { ...e.pub, rayon: r } })}>{r} km</button>)}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 14, fontSize: 13.5 }}>
+              <div><span style={etiq}>Communes</span><b>{communes.length}</b></div>
+              <div><span style={etiq}>Codes postaux</span><b>{cps.length}</b></div>
+              <div>
+                <span style={etiq} title="Langue de l'e-mail, de la brochure et de la publicité — d'après le code postal ; modifiable">Langue du lieu</span>
+                <span style={{ display: 'inline-flex', gap: 4 }}>
+                  {(['fr', 'nl'] as const).map((l) => <button key={l} style={{ ...puce(e.lang === l), padding: '2px 9px' }} onClick={() => void onMaj({ lang: l })}>{l.toUpperCase()}</button>)}
+                </span>
+                {e.lang !== langCp(e.cp) && <span style={{ ...B_AMB, marginLeft: 6 }} title={`Le code postal ${e.cp} dit ${langCp(e.cp).toUpperCase()}`}>≠ CP</span>}
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
+            <button style={{ ...btn, color: ACCENT }} onClick={onSupprimer}>{e.meta.campaignId ? 'Archiver ce lieu' : 'Retirer ce lieu'}</button>
+            <button style={btnHaut} onClick={onSuite} disabled={e.lat === null}>Chercher les agences du rayon →</button>
+          </div>
+        </div>
+        <div>
+          {e.lat !== null && e.lng !== null ? <CarteRayon lat={e.lat} lng={e.lng} rayon={e.rayon} nom={e.commune} />
+            : <div style={{ ...carte, color: ACCENT }}>⚠ Lieu non situé : code postal inconnu.</div>}
+        </div>
+      </div>
+      {creer && (
+        <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setCreer(false)}
+          initial={{ city: e.commune, postalCode: e.cp, lat: e.lat, lng: e.lng, kind: 'prospect', status: 'Prospection' } as Partial<Opportunity>}
+          onCree={(id) => { void onMaj({ oppId: id }); onOpps() }} />
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------- 2. les agences */
+
+function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, onSuite }: {
+  e: Expansion; communes: { nom: string; cp: string }[]; cps: string[]; coches: Set<number>; setCoches: (s: Set<number>) => void
+  onFlash: (ok: boolean, m: string) => void; onAgence: (id: number) => void; onSuite: () => void
+}) {
+  const [ag, setAg] = useState<ExpAgence[] | null>(null)
+  const [occupe, setOccupe] = useState('')
+  const stop = useRef(false)
+  const lire = async (cocherActifs = false) => {
+    const r = await agencesExpansion(e.id, cps)
+    if (!r.d) { onFlash(false, r.erreur); return }
+    setAg(r.d.agences)
+    if (cocherActifs) setCoches(new Set(r.d.agences.flatMap((a) => a.contacts.filter((c) => !c.inactif).map((c) => c.id))))
+  }
+  useEffect(() => { void lire(coches.size === 0) }, [e.id, e.rayon, cps.length])
+
+  const chercher = async () => {
+    stop.current = false
+    let nouv = 0
+    for (let i = 0; i < communes.length; i += 4) {
+      if (stop.current) break
+      setOccupe(`Google : ${Math.min(i + 4, communes.length)} / ${communes.length} communes`)
+      const r = await rechercherAgences(communes.slice(i, i + 4))
+      if (!r.d) { onFlash(false, r.erreur); break }
+      nouv += r.d.nouvelles
+      if (r.d.erreurs.length) onFlash(false, r.d.erreurs[0])
+    }
+    setOccupe(''); onFlash(true, `${nouv} nouvelle${nouv > 1 ? 's' : ''} agence${nouv > 1 ? 's' : ''} trouvée${nouv > 1 ? 's' : ''}`)
+    await lire()
+  }
+  const sansFiche = (ag ?? []).filter((a) => a.agenceId === null)
+  const aChercher = sansFiche.filter((a) => a.site && !a.emailEtat)
+  const aCreer = sansFiche.filter((a) => a.email)
+  const emails = async () => {
+    stop.current = false
+    for (let i = 0; i < aChercher.length; i += 6) {
+      if (stop.current) break
+      setOccupe(`E-mails des sites : ${Math.min(i + 6, aChercher.length)} / ${aChercher.length}`)
+      const r = await chercherEmailsPistes(aChercher.slice(i, i + 6).map((a) => a.placeId))
+      if (!r.d) { onFlash(false, r.erreur); break }
+    }
+    setOccupe(''); await lire()
+  }
+  const creer = async () => {
+    setOccupe('Création des fiches…')
+    const r = await creerAgencesDepuisPistes(aCreer.map((a) => a.placeId))
+    setOccupe('')
+    if (!r.d) { onFlash(false, r.erreur); return }
+    onFlash(true, `${r.d.creees} fiche${r.d.creees > 1 ? 's' : ''} créée${r.d.creees > 1 ? 's' : ''}${r.d.deja ? ` · ${r.d.deja} déjà connue${r.d.deja > 1 ? 's' : ''}` : ''}`)
+    const avant = new Set(coches)
+    const r2 = await agencesExpansion(e.id, cps)
+    if (r2.d) {
+      setAg(r2.d.agences)
+      for (const a of r2.d.agences) for (const c of a.contacts) if (!c.inactif && !(ag ?? []).some((x) => x.contacts.some((y) => y.id === c.id))) avant.add(c.id)
+      setCoches(avant)
+    }
+  }
+  const basculer = (id: number) => { const s = new Set(coches); if (s.has(id)) s.delete(id); else s.add(id); setCoches(s) }
+  const actifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => !c.inactif))
+  const inactifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => c.inactif)).length
+
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Agences à {e.rayon} km</h2>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
+        {communes.length} communes · {ag ? `${ag.length} agences` : 'lecture…'} · {actifs.length} contacts joignables{inactifs ? ` · ${inactifs} inactifs` : ''}
+      </div>
+      <div style={{ ...carte, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button style={btnP} disabled={!!occupe || !communes.length} onClick={() => void chercher()} title="Google Places, « agence immobilière à <commune> » / « immokantoor in <commune> » ; une commune cherchée il y a moins de 30 jours est passée">🔎 Chercher sur Google ({communes.length} communes)</button>
+        <button style={btn} disabled={!!occupe || !aChercher.length} onClick={() => void emails()} title="Lit la page d'accueil et la page contact du site de chaque agence trouvée">🔎 E-mails des sites ({aChercher.length})</button>
+        <button style={btn} disabled={!!occupe || !aCreer.length} onClick={() => void creer()}>＋ Créer les fiches ({aCreer.length})</button>
+        {occupe && <><span style={{ fontSize: 13, color: SEC }}>{occupe}</span><button style={btn} onClick={() => { stop.current = true }}>■ Arrêter</button></>}
+      </div>
+      <div style={carte}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+          <div style={{ ...titreCarte, marginBottom: 0, flex: 1 }} title="Un contact écrit il y a moins de 90 jours (ici ou pour un autre lieu) est inactif : il ne reçoit pas deux fois la même demande">Destinataires</div>
+          <button style={btn} onClick={() => setCoches(new Set(actifs.map((c) => c.id)))}>Tout cocher</button>
+          <button style={btn} onClick={() => setCoches(new Set())}>Tout décocher</button>
+        </div>
+        {!ag && <div style={{ color: MUT }}>Lecture…</div>}
+        {ag && ag.length === 0 && <div style={{ color: MUT }}>Aucune agence dans le rayon : lancez la recherche Google.</div>}
+        {ag?.map((a) => (
+          <div key={(a.agenceId ?? '') + a.placeId} style={{ borderTop: `0.5px solid ${LIGNE}`, padding: '7px 0' }}>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+              <span style={{ width: 22, flex: '0 0 auto' }} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
+                {a.agenceId ? <button onClick={() => onAgence(a.agenceId!)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: '#1D1D1F', cursor: 'pointer', textAlign: 'left' }}>{a.nom}</button> : a.nom}
+                <span style={{ color: MUT, fontWeight: 400, fontSize: 12.5 }}> · {[a.cp, a.ville].filter(Boolean).join(' ')}{a.note ? ` · ${a.note.toFixed(1)} ★` : ''}</span>
+              </span>
+              <span style={{ width: 60, flex: '0 0 auto', textAlign: 'right', fontSize: 12.5, color: SEC }}>{a.km !== null ? `${a.km.toFixed(1)} km` : ''}</span>
+              <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
+                {a.agenceId === null && (a.email ? <span style={badge(GRIS, SEC, 150)} title={a.email}>à créer · e-mail trouvé</span>
+                  : a.emailEtat === 'absent' ? <span style={badge(GRIS, MUT, 150)}>e-mail introuvable</span>
+                    : a.site ? <span style={badge(GRIS, SEC, 150)}>e-mail à chercher</span> : <span style={badge(GRIS, MUT, 150)}>pas de site</span>)}
+              </span>
+            </div>
+            {a.contacts.map((c) => (
+              <div key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '4px 0', opacity: c.inactif ? 0.55 : 1 }}>
+                <input type="checkbox" disabled={c.inactif} checked={coches.has(c.id)} onChange={() => basculer(c.id)} style={{ width: 22, flex: '0 0 auto', accentColor: ACCENT }} />
+                <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[c.nom, c.email].filter(Boolean).join(' · ') || '—'}</span>
+                <span style={{ width: 60, flex: '0 0 auto' }} />
+                <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
+                  {c.inactif ? <span style={badge(GRIS, MUT, 150)} title={c.raison}>{c.raison}</span> : <span style={badge('#E7F1E8', VERT, 150)}>joignable</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button style={btnHaut} onClick={onSuite}>E-mail + brochure aux {coches.size} →</button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- 3. e-mail + brochure */
+
+function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }: {
+  e: Expansion; coches: Set<number>; onMaj: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onFlash: (ok: boolean, m: string) => void
+  onEnvoye: () => void; onSuite: () => void; onAgences: () => void
+}) {
+  const [modele, setModele] = useState<ModeleAgences | null>(null)
+  const [objet, setObjet] = useState(''); const [texte, setTexte] = useState(''); const [sms, setSms] = useState('')
+  const [brochure, setBrochure] = useState(true); const [avecSms, setAvecSms] = useState(false); const [smsPret, setSmsPret] = useState(false)
+  const [apercu, setApercu] = useState<EnvoiAgenceResultat | null>(null)
+  const [envoi, setEnvoi] = useState<{ n: number; total: number; res: EnvoiAgenceResultat[] } | null>(null)
+  const L2 = e.lang
+  useEffect(() => {
+    void lireModeleAgences().then((r) => {
+      if (!r.d) return
+      setModele(r.d)
+      setObjet(e.mail?.objet || r.d.mail[L2].objet); setTexte(e.mail?.texte || r.d.mail[L2].texte.replace(/\{ville\}/g, '{lieu}')); setSms(e.mail?.sms || r.d.sms[L2].texte)
+      if (e.mail?.brochure === false) setBrochure(false)
+    })
+    void smsPretAgences().then((r) => { const p = !!r.d?.pret; setSmsPret(p); setAvecSms(p && e.mail?.avecSms !== false) })
+  }, [e.id, L2])
+  const garder = () => void onMaj({ mail: { objet, texte, sms, brochure, avecSms } })
+  const ids = [...coches]
+  const vars = { '{lieu}': e.commune }
+  const voir = async () => {
+    if (!ids.length) return
+    const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(0, 1), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms, apercu: true })
+    if (!r.d) { onFlash(false, r.erreur); return }
+    setApercu(r.d.resultats[0] ?? null)
+  }
+  const envoyer = async () => {
+    if (!ids.length || !window.confirm(`Envoyer l'e-mail${brochure ? ' et la brochure' : ''} (${L2.toUpperCase()}) à ${ids.length} contact${ids.length > 1 ? 's' : ''}${avecSms ? ', puis le SMS' : ''} ?`)) return
+    garder()
+    const res: EnvoiAgenceResultat[] = []
+    setEnvoi({ n: 0, total: ids.length, res })
+    for (let i = 0; i < ids.length; i += 5) {
+      const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(i, i + 5), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms })
+      if (!r.d) { onFlash(false, r.erreur); break }
+      res.push(...r.d.resultats)
+      setEnvoi({ n: Math.min(i + 5, ids.length), total: ids.length, res: [...res] })
+    }
+    const ok = res.filter((x) => x.statut === 'envoye').length
+    onFlash(ok > 0, `${ok} e-mail${ok > 1 ? 's' : ''} parti${ok > 1 ? 's' : ''}${res.length - ok ? ` · ${res.length - ok} non parti${res.length - ok > 1 ? 's' : ''}` : ''}`)
+    onEnvoye()
+  }
+  const cout = coutSms(sms)
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>E-mail + brochure</h2>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
+        Langue du lieu : <b>{L2 === 'nl' ? 'néerlandais' : 'français'}</b> · {ids.length} destinataire{ids.length > 1 ? 's' : ''}{e.envoyes ? ` · ${e.envoyes} déjà écrite${e.envoyes > 1 ? 's' : ''}` : ''}
+      </div>
+      {!modele ? <div style={{ color: MUT }}>Lecture du modèle…</div> : (
+        <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+          <div style={carte}>
+            <div style={titreCarte} title="{salutation} {prenom} {nom} {agence} {ville} {moi} {lieu} — modifié ici pour ce lieu seulement ; le modèle se règle dans Agences → ✉ Envoi">E-mail · {L2.toUpperCase()}</div>
+            <label style={etiq}>Objet</label>
+            <input value={objet} onChange={(ev) => setObjet(ev.target.value)} onBlur={garder} style={{ ...champ, marginBottom: 10 }} />
+            <label style={etiq}>Texte</label>
+            <textarea value={texte} onChange={(ev) => setTexte(ev.target.value)} onBlur={garder} rows={14} style={{ ...champ, resize: 'vertical', lineHeight: 1.45 }} />
+            <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center', marginTop: 10, fontSize: 13.5 }}>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={brochure} onChange={(ev) => { setBrochure(ev.target.checked) }} onBlur={garder} style={{ accentColor: ACCENT }} />Joindre la brochure ({L2.toUpperCase()})</label>
+              <a href={urlBrochureAgences(L2)} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none' }}>👁 Brochure</a>
+            </div>
+          </div>
+          <div>
+            <div style={carte}>
+              <div style={titreCarte}>SMS après l'e-mail</div>
+              <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13.5, marginBottom: 8, opacity: smsPret ? 1 : 0.5 }} title={smsPret ? '' : 'SMS non connecté (Paramètres → Intégrations → SMS)'}>
+                <input type="checkbox" disabled={!smsPret} checked={avecSms} onChange={(ev) => setAvecSms(ev.target.checked)} onBlur={garder} style={{ accentColor: ACCENT }} />Envoyer aussi le SMS (mobiles seulement)
+              </label>
+              <textarea value={sms} disabled={!avecSms} onChange={(ev) => setSms(ev.target.value)} onBlur={garder} rows={3} style={{ ...champ, resize: 'vertical' }} />
+              <div style={{ fontSize: 12, color: cout.parts > 1 ? AMBRE : MUT, marginTop: 4 }}>{[...sms].length} caractères · {cout.parts} SMS{cout.unicode ? ' · accents hors GSM' : ''}</div>
+            </div>
+            <div style={carte}>
+              <div style={titreCarte}>Envoi</div>
+              {ids.length === 0 ? <div style={{ fontSize: 13.5, color: SEC, marginBottom: 10 }}>Aucun destinataire coché. <button style={btn} onClick={onAgences}>‹ Agences</button></div> : null}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button style={btn} disabled={!ids.length} onClick={() => void voir()}>👁 Aperçu</button>
+                <button style={btnP} disabled={!ids.length || !!(envoi && envoi.n < envoi.total)} onClick={() => void envoyer()}>Envoyer aux {ids.length}</button>
+              </div>
+              {envoi && (
+                <div style={{ marginTop: 10, fontSize: 13 }}>
+                  <div style={{ color: SEC, marginBottom: 6 }}>{envoi.n} / {envoi.total}</div>
+                  {envoi.res.map((r) => (
+                    <div key={r.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '2px 0' }}>
+                      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.agence}</span>
+                      <span style={r.statut === 'envoye' ? badge('#E7F1E8', VERT, 84) : badge('#F6E8EA', ACCENT, 84)} title={r.erreur || ''}>{r.statut === 'envoye' ? 'parti' : r.statut === 'exclu' ? 'ne reçoit pas' : r.statut === 'sans_email' ? 'sans e-mail' : 'échec'}</span>
+                      <span style={badge(GRIS, SEC, 70)}>{r.sms === 'envoye' ? 'SMS ✓' : r.sms === 'fixe' ? 'fixe' : r.sms ? 'SMS —' : '—'}</span>
+                    </div>
+                  ))}
+                  {envoi.n >= envoi.total && <button style={{ ...btnHaut, marginTop: 10 }} onClick={onSuite}>Publicité Meta →</button>}
+                </div>
+              )}
+            </div>
+            {apercu && (
+              <div style={carte}>
+                <div style={{ ...titreCarte, display: 'flex' }}><span style={{ flex: 1 }}>Aperçu · {apercu.agence}</span><button style={btn} onClick={() => setApercu(null)}>✕</button></div>
+                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{apercu.objet}</div>
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, color: '#1D1D1F', maxHeight: 280, overflow: 'auto' }}>{apercu.texte}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {e.envoyes > 0 && !envoi && <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button style={btnHaut} onClick={onSuite}>Publicité Meta →</button></div>}
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- 4. la publicité Meta */
+
+function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire, onSuite }: {
+  e: Expansion; liste: ExpListe; onMaj: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onRemplacer: (x: Expansion) => void
+  onFlash: (ok: boolean, m: string) => void; onReglages: () => void; onRelire: () => void; onSuite: () => void
+}) {
+  const [p, setP] = useState<ExpPub>(e.pub)
+  const [occupe, setOccupe] = useState('')
+  const [fichiers, setFichiers] = useState<FichierProjet[] | null>(null)
+  const [posts, setPosts] = useState<ExpPublication[] | null>(null)
+  const [progres, setProgres] = useState(0)
+  useEffect(() => { setP(e.pub) }, [e.id])
+  const cree = !!e.meta.campaignId
+  const opp = e.oppId ?? 0
+  const media = p.media ?? { type: '' }
+  const fin = plusJours(p.debut, Math.max(1, p.jours) - 1)
+  const garder = (n: ExpPub = p) => void onMaj({ pub: n })
+  const changer = (x: Partial<ExpPub>, sauver = false) => { const n = { ...p, ...x }; setP(n); if (sauver) garder(n) }
+  const choisirMedia = (m: ExpMedia) => changer({ media: m }, true)
+  useEffect(() => {
+    if (media.type === 'image' || media.type === 'video') void listFichiersProjet(opp).then(setFichiers)
+    if (media.type === 'post' && posts === null) void publicationsPage().then((r) => { if (r.d) setPosts(r.d.publications); else { setPosts([]); onFlash(false, r.erreur) } })
+  }, [media.type, opp])
+  const deposer = async (f: File, type: 'image' | 'video') => {
+    setProgres(1)
+    const r = await deposerFichierProjet(opp, f, 'photos', (x) => setProgres(Math.max(1, x)))
+    setProgres(0)
+    if (!r.ok || !r.ref) { onFlash(false, r.error || 'dépôt impossible'); return }
+    if (r.fichiers) setFichiers(r.fichiers)
+    choisirMedia({ type, ref: r.ref, opp, nom: f.name })
+  }
+  const meta = liste.meta
+  const reprendre = async () => {
+    setOccupe('Reprise des clés…')
+    const r = await reprendreClesSocial()
+    setOccupe('')
+    if (!r.d) { onFlash(false, r.erreur); return }
+    onFlash(true, 'Clés de Social & Ads reprises dans le CRM'); onRelire()
+  }
+  const creer = async () => {
+    garder()
+    if (!window.confirm(`Créer chez Meta (EN PAUSE) : formulaire, campagne « Recrutement · ${e.nom} », ${p.budgetJour} €/jour du ${jja(p.debut)} au ${jja(fin)} (${eur(p.budgetJour * p.jours)}), rayon ${p.rayon} km ?`)) return
+    setOccupe('Création chez Meta…')
+    await majExpansion(e.id, { pub: p })
+    const r = await creerPubExpansion(e.id)
+    setOccupe('')
+    if (!r.d) { onFlash(false, r.erreur); onRelire(); return }
+    onRemplacer(r.d.expansion); onFlash(true, 'Publicité créée chez Meta, en pause')
+  }
+  const statut = async (actif: boolean) => {
+    if (actif && !window.confirm(`Publier : la publicité passe en revue chez Meta puis dépense ${p.budgetJour} €/jour jusqu'au ${jja(e.meta.fin || fin)}.`)) return
+    setOccupe(actif ? 'Publication…' : 'Mise en pause…')
+    const r = await statutPubExpansion(e.id, actif)
+    setOccupe('')
+    if (!r.d) { onFlash(false, r.erreur); return }
+    onRemplacer(r.d.expansion)
+  }
+  const qs = liste.questions[e.lang] ?? []
+  const images = (fichiers ?? []).filter((f) => f.mime.startsWith('image/'))
+  const videos = (fichiers ?? []).filter((f) => f.mime.startsWith('video/'))
+  const lect = cree
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Publicité Meta</h2>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>Formulaire de prospects · {e.commune} · langue {e.lang.toUpperCase()} · DSA : {meta.dsaBeneficiaire}</div>
+      {!meta.pret && (
+        <div style={{ ...carte, borderColor: '#F0D9A8', background: '#FFFBF2' }}>
+          <div style={{ fontWeight: 600, color: AMBRE, marginBottom: 6 }}>⚠ Publicités Meta non connectées</div>
+          <div style={{ fontSize: 13.5, color: SEC, marginBottom: 10 }}>
+            {[!meta.tokenSet && 'jeton de l’utilisateur système', !meta.act && 'compte publicitaire', !meta.pageId && 'Page Facebook'].filter(Boolean).join(', ')} à renseigner.
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button style={btnP} disabled={!!occupe} onClick={() => void reprendre()} title="Copie une fois l'application, la clé secrète, le jeton système, le compte publicitaire et la Page de Social & Ads dans le CRM (crm_keys)">⇄ Reprendre les clés de Social & Ads</button>
+            <button style={btn} onClick={onReglages}>Paramètres → Publicités Meta</button>
+          </div>
+        </div>
+      )}
+      <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 300px', gap: 16, alignItems: 'start' }}>
+        <div>
+          <div style={carte}>
+            <div style={titreCarte}>Campagne</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
+              <div><label style={etiq}>Budget / jour (€)</label><input type="number" min={1} disabled={lect} value={p.budgetJour} onChange={(ev) => changer({ budgetJour: Number(ev.target.value) || 1 })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Durée (jours)</label><input type="number" min={1} disabled={lect} value={p.jours} onChange={(ev) => changer({ jours: Number(ev.target.value) || 1 })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Début</label><input type="date" disabled={lect} value={p.debut} onChange={(ev) => changer({ debut: ev.target.value }, true)} style={champ} /></div>
+              <div><label style={etiq}>Total</label><div style={{ ...champ, background: GRIS }}>{eur(p.budgetJour * p.jours)}</div></div>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginTop: 10 }}>
+              <div><label style={etiq}>Rayon (km)</label><input type="number" min={2} max={60} disabled={lect} value={p.rayon} onChange={(ev) => changer({ rayon: Number(ev.target.value) || 15 })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Âge min.</label><input type="number" min={18} max={65} disabled={lect} value={p.ageMin} onChange={(ev) => changer({ ageMin: Number(ev.target.value) || 18 })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Âge max.</label><input type="number" min={18} max={65} disabled={lect} value={p.ageMax} onChange={(ev) => changer({ ageMax: Number(ev.target.value) || 65 })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Fin</label><div style={{ ...champ, background: GRIS }}>{jja(e.meta.fin || fin)}</div></div>
+            </div>
+          </div>
+
+          <div style={carte}>
+            <div style={titreCarte}>Annonce · {e.lang.toUpperCase()}</div>
+            <label style={etiq}>Texte</label>
+            <textarea disabled={lect} value={p.message} onChange={(ev) => changer({ message: ev.target.value })} onBlur={() => garder()} rows={4} style={{ ...champ, resize: 'vertical', marginBottom: 10 }} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 10 }}>
+              <div><label style={etiq}>Titre</label><input disabled={lect} value={p.titre} onChange={(ev) => changer({ titre: ev.target.value })} onBlur={() => garder()} style={champ} /></div>
+              <div><label style={etiq}>Description</label><input disabled={lect} value={p.description} onChange={(ev) => changer({ description: ev.target.value })} onBlur={() => garder()} style={champ} /></div>
+            </div>
+            <label style={{ ...etiq, marginTop: 12 }}>Visuel</label>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              {([['image', 'Image'], ['video', 'Vidéo'], ['post', 'Publication de la Page']] as const).map(([k, t]) => (
+                <button key={k} disabled={lect} style={puce(media.type === k)} onClick={() => choisirMedia({ type: k })}>{t}</button>
+              ))}
+            </div>
+            {media.type === 'image' && (
+              <div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {images.map((f) => (
+                    <button key={f.ref} disabled={lect} onClick={() => choisirMedia({ type: 'image', ref: f.ref, opp, nom: f.nom })} title={f.nom}
+                      style={{ padding: 0, border: media.ref === f.ref ? `2px solid ${ACCENT}` : `0.5px solid ${LIGNE}`, borderRadius: 8, overflow: 'hidden', width: 112, height: 76, cursor: 'pointer', background: GRIS }}>
+                      <img src={urlFichierProjet(opp, f.ref)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    </button>
+                  ))}
+                  {fichiers && !images.length && <span style={{ fontSize: 13, color: MUT }}>Aucune image dans 📁 Fichiers{opp ? '' : ' → Réseau'}.</span>}
+                </div>
+                {!lect && <label style={{ ...btn, display: 'inline-block', marginTop: 8 }}>＋ Importer une image<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void deposer(f, 'image'); ev.target.value = '' }} /></label>}
+              </div>
+            )}
+            {media.type === 'video' && (
+              <div>
+                {videos.map((f) => (
+                  <label key={f.ref} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, padding: '3px 0' }}>
+                    <input type="radio" disabled={lect} checked={media.ref === f.ref} onChange={() => choisirMedia({ type: 'video', ref: f.ref, opp, nom: f.nom })} style={{ accentColor: ACCENT }} />{f.nom}
+                    <span style={{ color: MUT, fontSize: 12 }}>{Math.round(f.taille / 1e6)} Mo</span>
+                  </label>
+                ))}
+                {!lect && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+                    <label style={btn}>＋ Importer une vidéo (MP4, MOV)<input type="file" accept="video/mp4,video/quicktime" hidden onChange={(ev) => { const f = ev.target.files?.[0]; if (f) void deposer(f, 'video'); ev.target.value = '' }} /></label>
+                    <span style={{ fontSize: 13, color: MUT }}>ou</span>
+                    <input placeholder="Lien direct vers un .mp4 (https://…)" value={media.lien ?? ''} onChange={(ev) => changer({ media: { type: 'video', lien: ev.target.value } })} onBlur={() => garder()}
+                      title="Un lien qui télécharge le fichier vidéo lui-même (pas une page YouTube)" style={{ ...champ, width: 320 }} />
+                  </div>
+                )}
+                {progres > 0 && <div style={{ fontSize: 12.5, color: SEC, marginTop: 6 }}>Envoi : {progres} %</div>}
+              </div>
+            )}
+            {media.type === 'post' && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
+                {posts === null && <span style={{ color: MUT, fontSize: 13 }}>Lecture des publications de la Page…</span>}
+                {posts?.filter((x) => x.type !== 'texte').map((x) => (
+                  <button key={x.id} disabled={lect} onClick={() => choisirMedia({ type: 'post', postId: x.id, videoId: x.videoId, image: x.image })}
+                    style={{ textAlign: 'left', padding: 0, border: media.postId === x.id ? `2px solid ${ACCENT}` : `0.5px solid ${LIGNE}`, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: '#fff', fontFamily: 'inherit' }}>
+                    {x.image && <img src={x.image} alt="" style={{ width: '100%', height: 100, objectFit: 'cover', display: 'block' }} />}
+                    <span style={{ display: 'block', padding: '6px 8px', fontSize: 12.5, color: '#1D1D1F' }}>
+                      <span style={{ ...badge(GRIS, SEC), marginRight: 6 }}>{x.type === 'video' ? 'Vidéo' : 'Photo'}</span>{jj(x.le)}
+                      <span style={{ display: 'block', color: SEC, marginTop: 3, maxHeight: 34, overflow: 'hidden' }}>{x.texte}</span>
+                    </span>
+                  </button>
+                ))}
+                {posts && !posts.some((x) => x.type !== 'texte') && <span style={{ color: MUT, fontSize: 13 }}>Aucune publication avec photo ou vidéo.</span>}
+              </div>
+            )}
+          </div>
+
+          <div style={carte}>
+            <div style={titreCarte} title="Les mêmes questions que les formulaires franchise : les réponses rejoignent « Réponses & tri »">Formulaire</div>
+            <div style={{ fontSize: 13.5 }}>
+              <div style={{ display: 'flex', gap: 10, padding: '6px 0', borderBottom: `0.5px solid ${LIGNE}` }}>
+                <input type="checkbox" checked disabled style={{ width: 22, accentColor: ACCENT }} />
+                <span style={{ flex: 1 }}>{e.lang === 'nl' ? 'Naam · e-mail · telefoon · postcode' : 'Nom · e-mail · téléphone · code postal'}</span>
+                <span style={{ color: MUT, width: 280 }}>champs Meta</span>
+              </div>
+              {qs.map((q) => (
+                <div key={q.key} style={{ display: 'flex', gap: 10, padding: '6px 0', borderBottom: `0.5px solid ${LIGNE}` }}>
+                  <input type="checkbox" checked disabled style={{ width: 22, accentColor: ACCENT }} />
+                  <span style={{ flex: 1 }}>{q.label}</span>
+                  <span style={{ color: MUT, width: 280, fontSize: 12.5 }}>{q.options.join(' · ')}</span>
+                </div>
+              ))}
+              {liste.apport[e.lang] && (
+                <div style={{ display: 'flex', gap: 10, padding: '6px 0' }}>
+                  <input type="checkbox" disabled={lect} checked={p.apport} onChange={(ev) => changer({ apport: ev.target.checked }, true)} style={{ width: 22, accentColor: ACCENT }} />
+                  <span style={{ flex: 1, color: p.apport ? '#1D1D1F' : MUT }}>{liste.apport[e.lang].label}</span>
+                  <span style={{ color: MUT, width: 280, fontSize: 12.5 }}>{liste.apport[e.lang].options.join(' · ')}</span>
+                </div>
+              )}
+            </div>
+            <label style={{ ...etiq, marginTop: 10 }}>Message de remerciement</label>
+            <input disabled={lect} value={p.merci} onChange={(ev) => changer({ merci: ev.target.value })} onBlur={() => garder()} style={champ} />
+          </div>
+        </div>
+
+        <div style={{ position: 'sticky', top: 12 }}>
+          <div style={carte}>
+            <div style={titreCarte}>Chez Meta</div>
+            {cree ? (
+              <>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+                  <span style={e.metaStatut === 'Active' ? B_OK : e.metaStatut === 'Refusée' ? B_RUB : e.metaStatut === 'En revue' ? B_AMB : B_GR}>{e.metaStatut || 'créée'}</span>
+                  <span style={{ fontSize: 12.5, color: MUT }}>créée le {jja(e.meta.creeLe || '')}</span>
+                </div>
+                <div style={{ fontSize: 12.5, color: SEC, lineHeight: 1.6, marginBottom: 10 }}>
+                  Campagne {e.meta.campaignId}<br />Formulaire {e.meta.formId} · validé dans le CRM ({e.lang.toUpperCase()}{e.oppId ? ', emplacement rattaché' : ''})
+                </div>
+                {e.metaStatut === 'En pause' || e.metaStatut === 'Terminée'
+                  ? <button style={{ ...btnHaut, width: '100%' }} disabled={!!occupe} onClick={() => void statut(true)}>▶ Publier</button>
+                  : <button style={{ ...btn, width: '100%', padding: '8px 0' }} disabled={!!occupe} onClick={() => void statut(false)}>⏸ Mettre en pause</button>}
+                <button style={{ ...btn, width: '100%', marginTop: 8 }} onClick={onSuite}>Suivi →</button>
+              </>
+            ) : (
+              <>
+                <ol style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: 13, color: SEC, lineHeight: 1.6 }}>
+                  <li>formulaire sur la Page</li><li>campagne « Prospects »</li><li>ensemble : {p.rayon} km, {p.budgetJour} €/j, DSA</li><li>créa + pub (bouton « S’inscrire »)</li>
+                  <li>formulaire validé dans le CRM ({e.lang.toUpperCase()})</li><li>campagne ajoutée à « Campagnes »</li>
+                </ol>
+                <button style={{ ...btnHaut, width: '100%' }} disabled={!!occupe || !meta.pret || !media.type} onClick={() => void creer()}
+                  title={!meta.pret ? 'Publicités Meta non connectées' : !media.type ? 'Choisissez le visuel' : ''}>Créer chez Meta (en pause)</button>
+              </>
+            )}
+            {occupe && <div style={{ fontSize: 13, color: SEC, marginTop: 8 }}>{occupe}</div>}
+            {e.metaErreur && <div style={{ fontSize: 13, color: ACCENT, marginTop: 10 }}>⚠ {e.metaErreur}</div>}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ----------------------------------------------------------------------- 5. le suivi */
+
+function EtapeSuivi({ e, onRemplacer, onFlash, onAgence }: { e: Expansion; onRemplacer: (x: Expansion) => void; onFlash: (ok: boolean, m: string) => void; onAgence: (id: number) => void }) {
+  const [s, setS] = useState<ExpSuivi | null>(null)
+  const [occupe, setOccupe] = useState(false)
+  const lire = async () => { const r = await suiviExpansion(e.id); if (r.d) setS(r.d); else onFlash(false, r.erreur) }
+  useEffect(() => { void lire() }, [e.id])
+  const relireMeta = async () => {
+    setOccupe(true)
+    const r = await lirePubExpansion(e.id)
+    setOccupe(false)
+    if (!r.d) { onFlash(false, r.erreur); return }
+    onRemplacer(r.d.expansion); await lire()
+  }
+  const dep = s ? s.jours.reduce((a, j) => a + j.depense, 0) : 0
+  const pros = s ? s.jours.reduce((a, j) => a + j.prospects, 0) : 0
+  const tuile = (t: string, v: string, sous = '') => (
+    <div style={{ ...carte, marginBottom: 0 }}><div style={{ fontSize: 12, color: SEC }}>{t}</div><div style={{ fontSize: 24, fontWeight: 600, marginTop: 2 }}>{v}</div>{sous && <div style={{ fontSize: 12, color: MUT }}>{sous}</div>}</div>
+  )
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Suivi</h2>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
+        <span>{e.nom} · {e.metaStatut ? `pub ${e.metaStatut.toLowerCase()}` : 'pas de publicité'}{e.metaLuLe ? ` · relu le ${jja(e.metaLuLe)}` : ''}</span>
+        {e.meta.campaignId && <button style={btn} disabled={occupe} onClick={() => void relireMeta()}>{occupe ? 'Lecture…' : '↻ Relire chez Meta'}</button>}
+      </div>
+      {!s ? <div style={{ color: MUT }}>Lecture…</div> : (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 14 }}>
+            {tuile('Agences écrites', String(s.agences.filter((a) => a.statut === 'envoye').length))}
+            {tuile('Réponses d’agences', String(s.reponses))}
+            {tuile('Dépense', eur(dep), e.pub ? `sur ${eur(e.pub.budgetJour * e.pub.jours)}` : '')}
+            {tuile('Prospects Meta', String(pros), pros && dep ? `${eur(dep / pros)} / prospect` : '')}
+            {tuile('Candidats', String(s.candidats.length), s.candidats.filter((c) => !c.arrete).length + ' ouverts')}
+          </div>
+          {e.metaErreur && <div style={{ ...carte, color: ACCENT }}>⚠ {e.metaErreur}</div>}
+          <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+            <div style={carte}>
+              <div style={titreCarte}>Candidats venus de la publicité</div>
+              {s.candidats.length === 0 && <div style={{ color: MUT, fontSize: 13 }}>Aucun pour l'instant.</div>}
+              {s.candidats.map((c) => (
+                <div key={c.email + c.le} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', fontSize: 13.5 }}>
+                  <span style={{ width: 44, flex: '0 0 auto', ...badge(GRIS, SEC, 44) }}>{c.etape + 1}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.nom}</span>
+                  <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right', color: MUT, fontSize: 12.5 }}>{c.arrete ? 'arrêté' : jj(c.le)}</span>
+                </div>
+              ))}
+              {s.jours.length > 0 && (
+                <>
+                  <div style={{ ...titreCarte, marginTop: 14 }}>Par jour</div>
+                  {s.jours.slice(-14).reverse().map((j) => (
+                    <div key={j.jour} style={{ display: 'flex', gap: 8, fontSize: 13, padding: '2px 0' }}>
+                      <span style={{ width: 54 }}>{jj(j.jour)}</span><span style={{ width: 80, textAlign: 'right' }}>{eur(j.depense)}</span>
+                      <span style={{ width: 90, textAlign: 'right', color: SEC }}>{j.impressions.toLocaleString('fr-BE')} vues</span>
+                      <span style={{ width: 70, textAlign: 'right', color: SEC }}>{j.clics} clics</span><span style={{ width: 90, textAlign: 'right' }}>{j.prospects} prospects</span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+            <div style={carte}>
+              <div style={titreCarte}>Agences écrites</div>
+              {s.agences.length === 0 && <div style={{ color: MUT, fontSize: 13 }}>Aucune.</div>}
+              {s.agences.map((a, i) => (
+                <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '4px 0', fontSize: 13.5 }}>
+                  <button onClick={() => onAgence(a.agenceId)} style={{ flex: 1, minWidth: 0, border: 0, background: 'none', padding: 0, font: 'inherit', textAlign: 'left', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.agence}<span style={{ color: MUT }}> · {a.email}</span></button>
+                  <span style={a.statut === 'envoye' ? badge('#E7F1E8', VERT, 64) : badge('#F6E8EA', ACCENT, 64)}>{a.statut === 'envoye' ? jj(a.le) : 'échec'}</span>
+                  <span style={badge(GRIS, SEC, 54)}>{a.sms === 'envoye' ? 'SMS ✓' : '—'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

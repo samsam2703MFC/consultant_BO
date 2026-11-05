@@ -3207,3 +3207,48 @@ export const majEquipier = (id: number, b: { nom?: string; profil?: FmtProfil; v
 export const retirerEquipier = (id: number) => agJson<{ ok: boolean; equipe: GdEquipier[] }>(`/guides/equipe/${id}`, 'DELETE')
 export const noterRecyclage = (prospect: string, item: string, le?: string) => agJson<{ ok: boolean; renouvellements: GdRenouv[] }>('/guides/recyclage', 'POST', { prospect, item, ...(le ? { le } : {}) })
 export const urlRapportFormation = (prospect: string, dl = false) => `${BASE}/formation/rapport?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`
+
+/* ---- Développement → Assistant expansion (agences du rayon, brochure, publicité Meta) ---- */
+export type ExpMedia = { type: '' | 'image' | 'video' | 'post'; ref?: string; opp?: number; lien?: string; postId?: string; videoId?: string; image?: string; nom?: string }
+export type ExpPub = { budgetJour: number; jours: number; debut: string; rayon: number; ageMin: number; ageMax: number; apport: boolean
+  titre: string; message: string; description: string; merci: string; media: ExpMedia }
+export type ExpMail = { objet: string; texte: string; sms?: string; brochure?: boolean; avecSms?: boolean }
+export type ExpMeta = { formId?: string; campaignId?: string; adsetId?: string; creativeId?: string; adId?: string; videoId?: string; fin?: string; creeLe?: string }
+export type Expansion = { id: number; nom: string; commune: string; cp: string; lat: number | null; lng: number | null; lang: 'fr' | 'nl'; rayon: number
+  oppId: number | null; score: number | null; ca: number | null; source: string; mail: ExpMail | null; pub: ExpPub; meta: ExpMeta
+  metaStatut: string; metaErreur: string; metaLuLe: string; campaignId: number | null; archive: boolean; creePar: string; creeLe: string
+  envoyes: number; depense: number; prospects: number }
+export type ExpQuestion = { key: string; label: string; options: string[] }
+export type MetaAdsEtat = { appId: string; appSecretSet: boolean; tokenSet: boolean; pageId: string; act: string; version: string
+  dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; reprisSocial: string; pret: boolean; erreur?: string; source?: string
+  jeton?: { valide: boolean; type: string; expire: number; permissions: string[]; appOk: boolean; manque: string[] }
+  comptes?: { id: string; nom: string; statut: number; devise: string }[]; pages?: { id: string; nom: string }[] }
+export type ExpListe = { expansions: Expansion[]; meta: MetaAdsEtat; questions: Record<'fr' | 'nl', ExpQuestion[]>; apport: Record<'fr' | 'nl', ExpQuestion>
+  defaut: { rayon: number; budgetJour: number; jours: number; inactifJours: number } }
+export type ExpContact = { id: number; nom: string; email: string; telephone: string; lang: string; contacteLe: string; ici: boolean; inactif: boolean; raison: string }
+export type ExpAgence = { agenceId: number | null; placeId: string; nom: string; ville: string; cp: string; km: number | null; note: number | null; type?: string
+  site?: string; email?: string; emailEtat?: string; telephone?: string; contacts: ExpContact[] }
+export type ExpSuivi = { expansion: Expansion; agences: { agence: string; agenceId: number; contact: string; email: string; statut: string; sms: string; le: string }[]
+  reponses: number; candidats: { nom: string; email: string; etape: number; arrete: boolean; le: string }[]
+  jours: { jour: string; depense: number; impressions: number; clics: number; prospects: number }[] }
+export type ExpPublication = { id: string; texte: string; le: string; lien: string; image: string; type: 'photo' | 'video' | 'texte'; videoId: string }
+export const listerExpansions = () => agJson<ExpListe>('/expansions')
+export const creerExpansions = (points: { nom?: string; commune: string; cp: string; lat?: number | null; lng?: number | null; score?: number | null; ca?: number | null; oppId?: number | null }[], source: 'scouting' | 'manuel' | 'emplacement') =>
+  agJson<{ ok: boolean; ids: number[]; deja: number[]; expansions: Expansion[] }>('/expansions', 'POST', { points, source })
+export const majExpansion = (id: number, p: Partial<Pick<Expansion, 'nom' | 'rayon' | 'lang' | 'oppId' | 'lat' | 'lng' | 'archive' | 'mail' | 'pub'>>) =>
+  agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}`, 'PUT', p)
+export const supprimerExpansion = (id: number) => agJson<{ ok: boolean }>(`/expansions/${id}`, 'DELETE')
+export const agencesExpansion = (id: number, cps: string[]) => agJson<{ agences: ExpAgence[]; rayon: number }>(`/expansions/${id}/agences`, 'POST', { cps })
+export const envoyerAgencesExpansion = (p: { expansionId: number; contacts: number[]; lang: 'fr' | 'nl'; mail: { objet: string; texte: string }; vars: Record<string, string>; brochure: boolean; sms: boolean; smsTexte?: string; apercu?: boolean }) =>
+  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', p)
+export const creerPubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta`, 'POST', {})
+export const statutPubExpansion = (id: number, actif: boolean) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/statut`, 'POST', { actif })
+export const lirePubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/lire`, 'POST', {})
+export const suiviExpansion = (id: number) => agJson<ExpSuivi>(`/expansions/${id}/suivi`)
+export const lireMetaAds = (verifier = false) => agJson<MetaAdsEtat>('/meta-ads' + (verifier ? '?verifier=1' : ''))
+export const reglerMetaAds = (p: Partial<{ appId: string; appSecret: string; token: string; pageId: string; act: string; dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; verifier: boolean }>) =>
+  agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reglages', 'PUT', p)
+export const reprendreClesSocial = () => agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reprendre-social', 'POST', {})
+export const publicationsPage = () => agJson<{ publications: ExpPublication[] }>('/meta-ads/publications')
+export type CleIntegration = { nom: string; integration: string; indice: string; le: string; par: string; lisible: boolean }
+export const lireCles = () => agJson<{ cles: CleIntegration[]; fichier: boolean; reprise: { le?: string; passees?: string[]; echecs?: string[]; erreur?: string } | null }>('/cles')

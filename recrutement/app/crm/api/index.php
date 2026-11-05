@@ -16,6 +16,7 @@ error_reporting(E_ALL);
 
 require __DIR__ . '/db.php';
 // Langue du candidat : traduction des messages (copie partagée, voir le fichier).
+require_once __DIR__ . '/lib/cles.php';
 require_once __DIR__ . '/lib/traduction.php';
 require_once __DIR__ . '/lib/sms.php';
 require_once __DIR__ . '/lib/meta_graph.php';
@@ -1581,6 +1582,8 @@ function proj_contenu_suspect(string $abs, string $ext): string
         'jpg' => strncmp($h, "\xFF\xD8\xFF", 3) === 0, 'jpeg' => strncmp($h, "\xFF\xD8\xFF", 3) === 0,
         'png' => strncmp($h, "\x89PNG", 4) === 0, 'gif' => strncmp($h, 'GIF8', 4) === 0,
         'webp' => substr($h, 0, 4) === 'RIFF' && substr($h, 8, 4) === 'WEBP',
+        'mp4' => substr($h, 4, 4) === 'ftyp', 'mov' => substr($h, 4, 4) === 'ftyp' || in_array(substr($h, 4, 4), ['moov', 'mdat', 'wide', 'free'], true),
+        'm4v' => substr($h, 4, 4) === 'ftyp',
     ];
     foreach (['xlsx', 'xlsm', 'docx', 'pptx', 'ods', 'odt', 'odp', 'zip'] as $z) $ok[$z] = strncmp($h, "PK\x03\x04", 4) === 0;
     foreach (['xls', 'doc', 'ppt'] as $o) $ok[$o] = strncmp($h, "\xD0\xCF\x11\xE0", 4) === 0;
@@ -3435,6 +3438,7 @@ function document_get(int $id): ?array
 /** Read a single setting value, or null. */
 function setting(string $key): ?string
 {
+    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys (chiffrée) d'abord
     try {
         $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$key]);
@@ -3445,6 +3449,13 @@ function setting(string $key): ?string
 
 function setting_put(string $key, string $value): void
 {
+    // Une clé d'intégration part chiffrée dans crm_keys (sa copie en clair est retirée) ; sans clé
+    // maîtresse, elle reste dans crm_settings comme avant.
+    if (cles_est($key)) {
+        $par = '';
+        try { $u = function_exists('crm_current_user') ? crm_current_user() : null; $par = (string) ($u['name'] ?? $u['email'] ?? ''); } catch (Throwable $e) {}
+        try { if (cles_ecrire(db(), $key, $value, $par)) return; } catch (Throwable $e) { error_log('crm keys: ' . $e->getMessage()); }
+    }
     db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
         ->execute([$key, $value]);
 }
@@ -4182,13 +4193,11 @@ function crm_meta_connexion_2026_10(): void
  */
 function meta_social_connexion(): ?array
 {
-    try {
-        $v = [];
-        foreach (db()->query("SELECT cle, valeur FROM social_parametre WHERE cle IN ('meta_app_id', 'meta_app_secret', 'meta_system_token', 'meta_verify_token')") as $r) {
-            $d = json_decode((string) $r['valeur'], true);
-            $v[(string) $r['cle']] = trim(is_scalar($d) ? (string) $d : '');
-        }
-    } catch (Throwable $e) { return null; }
+    // Social & Ads a renommé ses tables (social_parametre → mar_variable / mar_keys chiffrées) : la lecture
+    // de Publicités Meta (mads_social_lire) sait les lire toutes.
+    require_once __DIR__ . '/lib/meta_ads.php';
+    $v = [];
+    foreach (mads_social_lire()['valeurs'] as $k => $d) $v[(string) $k] = trim(is_scalar($d) ? (string) $d : '');
     $c = ['appId' => preg_replace('/\D/', '', $v['meta_app_id'] ?? ''), 'appSecret' => $v['meta_app_secret'] ?? '', 'systemToken' => $v['meta_system_token'] ?? ''];
     return in_array('', $c, true) ? null : $c;
 }
@@ -8833,6 +8842,7 @@ function ensure_crm_marketing_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
+    try { $b = cles_migrer(db()); if (!empty($b['erreur'])) error_log('crm keys: ' . $b['erreur']); } catch (Throwable $e) { error_log('crm keys: ' . $e->getMessage()); }
     try {
         db()->exec('CREATE TABLE IF NOT EXISTS crm_campaigns (
             id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -12647,6 +12657,7 @@ try {
         try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
         // Formations à renouveler (HACCP chaque année…) : rappel 30 jours avant, 1×/jour.
         try { require_once __DIR__ . '/lib/guides.php'; gd_passe(); } catch (Throwable $e) { error_log('gd_passe: ' . $e->getMessage()); }
+        try { require_once __DIR__ . '/lib/expansion.php'; exp_passe(); } catch (Throwable $e) { error_log('exp_passe: ' . $e->getMessage()); }
         // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
@@ -13383,7 +13394,7 @@ try {
         $dossier = in_array($_POST['dossier'] ?? '', PROJ_DOSSIERS, true) ? (string) $_POST['dossier'] : 'autres';
         $ext = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
         if (!preg_match('/^[0-9a-f]{32}$/', $id) || $n < 0 || $total < 1 || $n >= $total || $nom === '') out(['error' => 'bad_body', 'message' => 'Envoi incomplet.'], 422);
-        if (proj_mime($nom) === 'application/octet-stream') out(['error' => 'bad_type', 'message' => "Type de fichier refusé (.$ext). Acceptés : PDF, Excel, Word, PowerPoint, images, CSV, ZIP, DWG/DXF."], 422);
+        if (proj_mime($nom) === 'application/octet-stream') out(['error' => 'bad_type', 'message' => "Type de fichier refusé (.$ext). Acceptés : PDF, Excel, Word, PowerPoint, images, vidéos MP4/MOV, CSV, ZIP, DWG/DXF."], 422);
         if ($taille <= 0 || $taille > 200 * 1024 * 1024) out(['error' => 'too_large', 'message' => 'Fichier trop volumineux (200 Mo au plus).'], 422);
         if (empty($_FILES['morceau']) || ($_FILES['morceau']['error'] ?? 1) !== UPLOAD_ERR_OK) {
             $lim = ini_get('post_max_size') ?: '?';
@@ -15488,6 +15499,18 @@ try {
         require_once __DIR__ . '/lib/legal.php';
         $r = legal_route($method, $path);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Développement → Assistant expansion (agences du rayon, brochure, pub Meta) et Publicités Meta --- */
+    if ($path === '/expansions' || str_starts_with($path, '/expansions/') || $path === '/meta-ads' || str_starts_with($path, '/meta-ads/')) {
+        require_once __DIR__ . '/lib/expansion.php';
+        $r = expansion_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, $c); }
+    }
+    /* --- Clés d'intégration chiffrées (crm_keys) : la liste, jamais une valeur (administrateur) --- */
+    if ($method === 'GET' && $path === '/cles') {
+        require_crm_admin();
+        out(['cles' => cles_liste(db()), 'fichier' => cles_maitresse() !== null, 'reprise' => json_decode((string) setting('cles_2026_11'), true)]);
     }
 
     /* --- Développement → Agences : agences immobilières et promoteurs --- */

@@ -9,11 +9,13 @@
  * modification, reporter le changement des deux côtés.
  */
 declare(strict_types=1);
+require_once __DIR__ . '/cles.php';
 
 /** Lecture d'un réglage du CRM (crm_settings) — partagé par les deux apps. */
 if (!function_exists('setting')) {
     function setting(string $key): ?string
     {
+        if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys (chiffrée) d'abord
         try {
             $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
             $st->execute([$key]);
