@@ -35,6 +35,24 @@ const kindStyle = (k: string): React.CSSProperties => {
 }
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
 
+/** Langue d'un lieu (client, 5 nov. 2026 : « un petit badge avec la langue de la province ou de l'emplacement ») :
+ * d'après le code postal — Bruxelles (1000-1299) bilingue, Flandre et Brabant flamand (1500-3999, 8000-9999) NL,
+ * Communauté germanophone (4700-4791) DE, le reste FR ; sans code postal, le nom d'une province flamande ou wallonne. */
+export function langueDuLieu(cp: string | null | undefined, nom: string): { code: string; titre: string } | null {
+  const n = Number(String(cp ?? '').replace(/\D/g, '').slice(0, 4))
+  if (n >= 1000 && n <= 9999) {
+    if (n <= 1299) return { code: 'FR · NL', titre: 'Bruxelles-Capitale : bilingue français / néerlandais' }
+    if ((n >= 1500 && n <= 3999) || n >= 8000) return { code: 'NL', titre: `Code postal ${n} : néerlandophone` }
+    if (n >= 4700 && n <= 4791) return { code: 'DE', titre: `Code postal ${n} : germanophone (les documents partent en français)` }
+    return { code: 'FR', titre: `Code postal ${n} : francophone` }
+  }
+  const t = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  if (/vlaanderen|vlaams|antwerpen|anvers|limbu?o?rg|flandre|brabant flamand/.test(t)) return { code: 'NL', titre: 'Province néerlandophone' }
+  if (/bruxelles|brussel/.test(t)) return { code: 'FR · NL', titre: 'Bruxelles-Capitale : bilingue' }
+  if (/hainaut|namur|liege|luxembourg|brabant wallon|wallonie/.test(t)) return { code: 'FR', titre: 'Province francophone' }
+  return null
+}
+
 const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
@@ -251,6 +269,16 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
               <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
+            {/* Langue du lieu : colonne de largeur FIXE (les badges restent alignés d'une ligne à l'autre). */}
+            {(() => {
+              const lg = langueDuLieu(o.postalCode, o.city)
+              return (
+                <span style={{ width: 56, flex: '0 0 auto', display: 'inline-flex', justifyContent: 'center' }}>
+                  {lg && <span title={lg.titre} style={{ display: 'inline-block', minWidth: 30, textAlign: 'center', boxSizing: 'border-box', borderRadius: 5, padding: '3px 6px', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.03em', whiteSpace: 'nowrap',
+                    background: lg.code === 'NL' ? '#EAF1FB' : lg.code === 'FR' ? '#F2F2F7' : '#F4EEF8', color: lg.code === 'NL' ? '#2457A6' : lg.code === 'FR' ? '#1D1D1F' : '#5B3A7A' }}>{lg.code}</span>}
+                </span>
+              )
+            })()}
             {/* Zone de développement ou emplacement précis (client, 5 nov. 2026) : l'interrupteur ; un emplacement a son
                 dossier d'implantation, rempli par l'assistant (« Dossier d'implantation › »). Colonne de largeur FIXE. */}
             {(() => {

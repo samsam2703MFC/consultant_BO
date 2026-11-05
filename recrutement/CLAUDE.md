@@ -4172,6 +4172,10 @@
   `opp_ensure_market_columns`, qui passe UNE fois en zone les « Province … » et « Région de Bruxelles… » ; les régions
   posées par `crm_opp_regions_poser` naissent zones) ; `nature` dans `opp_row` / `opp_save` (clé absente = conservée).
   Une zone n'a pas de dossier d'implantation (`crm_loc_seed_from_opportunities` l'ignore).
+- **Langue du lieu** (client, 5 nov. 2026 : « dans la liste, un petit badge avec la langue de la province ou de
+  l'emplacement ») : colonne FIXE de 56 px après le nom, `langueDuLieu` (`Emplacements.tsx`) — code postal 1000-1299
+  « FR · NL » (Bruxelles), 1500-3999 / 8000-9999 « NL », 4700-4791 « DE » (germanophone), sinon « FR » ; sans code postal,
+  le nom d'une province ; rien si on ne sait pas. Raison au survol.
 - **Gérer les emplacements** : colonne FIXE de 300 px — interrupteur (46 × 27) « Emplacement » / « Zone »
   (`basculerNature`) et, pour un emplacement non archivé, **« Dossier d'implantation › »** (prop `onAssistant`). Les
   boutons 🖨 de la ligne ont rejoint l'assistant.
