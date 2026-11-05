@@ -3251,7 +3251,12 @@
   avant « 3. Après l'ouverture ») sont remplacés à la génération par `GET /guides/html?prospect=&lang=`
   (`gd_html`) : les sections et points réglés dans Guides → Guide pré-ouverture, datés depuis l'ouverture du
   countdown du dossier (J-), et « Votre calendrier » = les points de SON countdown. FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (38) + `DIP_ANCIENS`
+- **Version 39 : redevances caisse et CashDro indexables** (client, 5 nov. 2026 : « les redevances caisse et webshop
+  de 399 et du monnayeur de 150 : mentionner que c'est indexable ») — contrat 8.2.4 et 8.2.5 (« Ce montant est
+  indexable : il est actualisé chaque année conformément à l'article 26.5 »), 26.2.4 et 26.2.5, les deux listes des
+  redevances mensuelles du DIP et l'annexe 17 le disent ; l'indexation elle-même reste celle de l'article 26.5
+  (`indexation_debut`, `indexation_indice`). FR + NL (« indexeerbaar »).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (39) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
