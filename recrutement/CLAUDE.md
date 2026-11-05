@@ -3096,6 +3096,23 @@
   plan de communication de lancement et première publicité** compris (7.1), le budget `com_lancement` s'y
   ajoute (non compris) ; **étude de marché Geo Consulting** comprise (DIP II.A.8 : seule une étude
   complémentaire reste à charge). FR + NL (NL à relire). PDF relus (DIP 145 p., contrat 66 p.).
+  · **Relecture de concordance** (client, 5 nov. 2026 : « refais un check si tous les documents sont
+  concordants ») — contrôle mécanique des 25 modèles (variables déclarées, mêmes variables, mêmes balises
+  et mêmes `data-si` en FR et NL : aucun écart) puis sujet par sujet (garant, redevances, droit d'entrée,
+  local, architecte, communication, études, délais, numéros d'annexes). Corrigé : **annexe 8** — la ligne
+  « Plans d'adaptation… et plans d'exécution » disait 14.000 € à charge du candidat → « Compris dans le
+  droit d'entrée · Article 4.3.2 du Contrat » ; son titre (« … et autres dépenses spécifiques liées à
+  l'Enseigne », accents) repris dans la liste des annexes du DIP et l'accusé (libellé court : une ligne de
+  plus ajoutait une page presque vide au DIP) ; « Autres dépenses relatives à l'Enseigne » tenu avec son
+  tableau (bloc `page-break-inside: avoid` : le titre restait seul en bas de page) · **communication
+  locale** du DIP (deux tableaux) = les mots de l'art. 26.4.2 (« 1 % du Chiffre d'Affaires mensuel du
+  Franchisé », plus « l'ensemble des Point de Ventes du Territoire ») · « communication numérique » comme
+  l'art. 7.3 (plus « et nationale » : le national est la redevance marketing) · **contrat 26.3.2** :
+  formation permanente « comprise dans la redevance d'assistance (8.2.2) » (« royalties ») · **DIP II.A.5** :
+  la redevance de communication de lancement s'ajoute à la conception et à la première publicité,
+  comprises. Diagnostic des données : section « Concordance des montants » (Conditions du contrat du
+  réseau, défauts des modèles, lieux adaptés, référentiel du dossier d'implantation : postes droits,
+  formation, honoraires et leurs lignes).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (35) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
