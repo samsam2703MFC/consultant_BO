@@ -3288,7 +3288,18 @@
   informatiedocument », « Overhandigd aan »). Relue avec le moteur de production (diagnostic des données sur la branche :
   une feuille, paraphe et « 1 / 48 ») ; le DIP d'exemple (`tools/fixtures/docpdf-exemple.json`) la porte. Un DIP déjà
   généré n'en a pas : le régénérer.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (40) + `DIP_ANCIENS`
+- **Version 41 : la photo principale sur la page de garde** (client, 5 nov. 2026 : « rajouter dans la page de garde
+  les photos de l'annexe 0 (la principale) » ; trois maquettes, **A « bandeau » retenue**) : logo, puis
+  `<section data-couv="photo">` (bandeau 178 × 80 mm, étiquette « Visualisation extérieure » / « Buitenaanzicht »,
+  légende « L’Atelier By {{ zone }} · photo de l’emplacement (annexe 0) »), titre, puis « Remis à / Projet » et
+  « DIP n° / Date » sur DEUX colonnes (tableau `dip-couv-infos` : wkhtmltopdf), mention confidentielle. Générer
+  (`photoCouverture`, `couvertureHtml`, `MARQUE_COUV`, `presentation.ts`) y pose la photo principale de la
+  présentation — la vue « Extérieur », à défaut la photo de présentation de la fiche, sinon la première photo qui n'est
+  pas un plan — RECADRÉE au format du bandeau dans le navigateur (wkhtmltopdf ignore object-fit) ; l'étiquette ne
+  reste que pour une vraie vue extérieure ; sans photo, un espace (`dip-couv-sans`). Bouton grisé tant que la photo se
+  prépare. Registre légal (aperçu, 🖨) : le cadre gris. Relu avec le moteur de production : une feuille (à 92 mm de
+  haut, la page de garde glissait en page 2). FR + NL. Un DIP déjà généré garde l'ancienne page de garde.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (41) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
