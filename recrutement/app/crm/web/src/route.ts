@@ -19,7 +19,7 @@
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
-  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', guides: 'guides', expansion: 'assistant-expansion', franchises: 'franchises', manuel: 'manuel-operatoire',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', guides: 'guides', expansion: 'assistant-expansion', franchises: 'franchises', manuel: 'manuel-du-reseau',
   emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
   contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
 }
@@ -31,7 +31,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   contrats: { suivi: '', conditions: 'conditions' },
   'registre-legal': { docs: '', modeles: 'dip-et-contrat' },
   leads: { journal: '', tri: 'reponses-et-tri' },
-  'manuel-operatoire': { partie: '', postes: 'postes', tablettes: 'tablettes' },
+  'manuel-du-reseau': { classeur: '', tablettes: 'tablettes' },
   guides: { dossiers: '', preouverture: 'pre-ouverture', formations: 'formations-et-competences', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
   // Rubriques des Paramètres (parametres.ts) ; les anciens onglets restent LISIBLES (liens déjà envoyés) — rubriqueDe.
@@ -53,6 +53,9 @@ export type Route = {
 /** Écrans où `?candidat=` ouvre l'assistant franchisé (et `?fiche=` la fiche). */
 export const PAGES_ASSISTANT = new Set(['contrats', 'franchises'])
 
+/** Anciens noms de page encore lus (liens déjà envoyés) : « Manuel opératoire » est devenu le Manuel du réseau (6 nov. 2026). */
+const ALIAS_PAGES: Record<string, string> = { 'manuel-operatoire': 'manuel-du-reseau' }
+
 const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 const enc = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%40/g, '@')
 
@@ -61,7 +64,7 @@ export function lireRoute(hash: string): Route | null {
   if (!hash.startsWith('#/')) return null
   const [chemin, query = ''] = hash.slice(2).split('?')
   const segs = chemin.split('/').filter(Boolean).map(dec)
-  const page = segs[0] ?? ''
+  const page = ALIAS_PAGES[segs[0] ?? ''] ?? segs[0] ?? ''
   const q = new URLSearchParams(query)
   const r: Route = { page, section: '', id: '', candidat: q.get('candidat') ?? q.get('nom') ?? '', form: q.get('form') ?? '', fiche: q.get('fiche') ?? '' }
   const sec = SECTIONS[page]

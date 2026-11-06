@@ -3195,6 +3195,37 @@ export const creerMagasinMo = (b: { nom: string; storeId?: number | null }) => a
 export const majMagasinMo = (id: number, b: { nom?: string; archive?: boolean }) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}`, 'PUT', b)
 export const nouveauPinMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}/pin`, 'POST', {})
 export const deconnecterAppareilMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/acces/${id}`, 'DELETE')
+/* ---- Manuel du réseau : le référentiel commun, édité dans le Cockpit › Formation, lu ici (GET /manuel/referentiel) ---- */
+export type MrPhase = { cle: string; fr: string; nl: string | null }
+export type MrPoste = { code: string; fr: string; nl: string | null }
+export type MrSouscat = { cle: string; fr: string; nl: string | null; description: string; competences: string[]; formations: string[]; checklists: string[] }
+export type MrDomaine = { code: string; fr: string; nl: string | null; souscats: MrSouscat[] }
+export type MrStandard = {
+  id: string; code: string; fr: string; nl: string | null
+  /** `publiee`, `brouillon`, ou un autre état de relecture du Cockpit (`a_valider`…). */
+  statut: string; version: string; souscat: string
+  phases: string[]; postes: string[]; competences: string[]; formations: string[]; checklists: string[]; moment: string
+  /** Relatif au module Formation du Cockpit : cockpitFormation + lien ouvre la fiche. */
+  lien: string
+}
+export type MrFormation = { code: string; fr: string; nl: string | null; controleur: string; frequence: string }
+export type MrCompetence = { code: string; famille: string; fr: string; nl: string | null; description: string; formation: string; standards: string[]
+  panel: { id: number | null; nom: string; etat: string } | null }
+export type MrReferentiel = {
+  version: string; phases: MrPhase[]; postes: MrPoste[]; domaines: MrDomaine[]; standards: MrStandard[]
+  formations: MrFormation[]; competences: MrCompetence[]; plans: { code: string; fr: string }[]
+  manques: { competencesSansStandard: string[]; standardsSansCompetence: string[]; standardsSansSouscat: string[] }
+  formationUrl: string
+  /** false = aucune copie lisible (le Cockpit n'a jamais répondu). */
+  disponible: boolean
+  /** true = la copie gardée sert (Cockpit muet) ; `erreur` dit pourquoi, `lu` de quand elle date. */
+  perime: boolean; erreur: string; lu: string
+  /** L'adresse du module Formation du Cockpit (« Modifier dans le Cockpit ↗ »). */
+  cockpitFormation: string
+}
+export const lireReferentielReseau = (frais = false) => agJson<MrReferentiel>('/manuel/referentiel' + (frais ? '?frais=1' : ''))
+/** L'adresse d'un standard dans le Cockpit (nouvel onglet) ; sans lien, le module Formation. */
+export const lienCockpit = (r: Pick<MrReferentiel, 'cockpitFormation'>, lien = '') => r.cockpitFormation + (lien.startsWith('#') || lien === '' ? lien : lien.replace(/^\/+/, ''))
 /* ============ Application mobile : formation des candidats franchisés (lib/formation.php) ============ */
 export type FmtBlocCand = { n: number; formateur: string; source: '' | 'candidat' | 'reseau'; email: string; lien: string; valideLe: string; acquis: number; total: number; photos: number }
 export type FmtCandidat = { nom: string; email: string; lang: string; zone: string; etape: number; etapeNom: string; lien: string; valides: number; blocs: FmtBlocCand[]

@@ -80,7 +80,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
     { kind: 'goto-reseau', label: 'Réseau', icon: '🗺', hint: 'Magasins ouverts, en ouverture, en recherche : carte, CA par année — annexe 6 du DIP' },
     { kind: 'goto-franchises', label: 'Candidats franchisés', icon: '👥', hint: 'Où en est chaque candidat franchisé : DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et l’assistant' },
     { kind: 'goto-countdown', label: 'Countdown', icon: '⏳', hint: 'Le compte à rebours de chaque ouverture : points, dates, app du franchisé' },
-    { kind: 'goto-manuel', label: 'Manuel opératoire', icon: '📘', hint: 'Les procédures (SOP) du magasin : édition, publication sur les tablettes, formations liées' },
+    { kind: 'goto-manuel', label: 'Manuel du réseau', icon: '📘', hint: 'Les standards du réseau (SOP) par domaine, lus dans le Cockpit : formations, compétences, « Modifier dans le Cockpit »' },
     { kind: 'goto-appmobile', label: 'Application mobile', icon: '📱', hint: 'Formation des candidats : liens et QR codes des formateurs, avancement, rapport PDF' },
     { kind: 'goto-guides', label: 'Guides', icon: '📘', hint: 'Après la signature : qui fait quoi, Guide pré-ouverture, formations et compétences, examen' },
     { kind: 'goto-contrats', label: 'Contrats', icon: '✍', hint: 'DIP remis, délai légal, contrat généré, envoyé, signé — conditions du contrat' },

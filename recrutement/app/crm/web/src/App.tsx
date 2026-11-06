@@ -548,12 +548,12 @@ export default function App() {
   const [projetSel, setProjetSel] = useState<number | null>(() => { const id = routeId('fichiers'); return /^\d+$/.test(id) ? Number(id) : null })
   /** Countdown d'ouverture affiché (0 = le modèle) ; points en retard de tous les dossiers (pastille du menu). */
   const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown'); return /^\d+$/.test(id) ? Number(id) : null })
-  // Manuel opératoire : l'onglet et la procédure ouverte (#/manuel-operatoire[/postes|/tablettes][/<id>]).
-  const [mnOnglet, setMnOnglet] = useState<OngletManuel>(() => (routeSection('manuel-operatoire') || 'partie') as OngletManuel)
+  // Manuel du réseau : l'onglet et le standard ouvert (#/manuel-du-reseau[/tablettes][/<id du standard>] ; #/manuel-operatoire y mène).
+  const [mnOnglet, setMnOnglet] = useState<OngletManuel>(() => (routeSection('manuel-du-reseau') || 'classeur') as OngletManuel)
   const [gdOnglet, setGdOnglet] = useState<OngletGuides>(() => (routeSection('guides') || 'dossiers') as OngletGuides)
   /** Guides : l'état de formation du candidat ouvert, pour les règles « journée test » et « ouverture ». */
   const [etatGuides, setEtatGuides] = useState<GdEtat | null>(null)
-  const [mnProc, setMnProc] = useState<number | null>(() => { const id = routeId('manuel-operatoire'); return /^\d+$/.test(id) ? Number(id) : null })
+  const [mnStd, setMnStd] = useState<string | null>(() => routeId('manuel-du-reseau') || null)
   const [cdnRetard, setCdnRetard] = useState(0)
   /** Éditions de newsletter à préparer maintenant (pastille du menu). */
   const [nlAPreparer, setNlAPreparer] = useState(0)
@@ -2488,7 +2488,7 @@ export default function App() {
     if (v === 'agences' && agenceSel) id = String(agenceSel)
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
     if (v === 'countdown' && cdnSel != null) id = cdnSel === 0 ? 'modele' : String(cdnSel)
-    if (v === 'manuel') { section = mnOnglet; if (mnProc != null) id = String(mnProc) }
+    if (v === 'manuel') { section = mnOnglet; if (mnStd && mnOnglet === 'classeur') id = mnStd }
     if (v === 'guides') section = gdOnglet
     const c = s.openCand != null ? s.candidates[s.openCand] : null
     const cle = (x: Candidate) => (x.email ?? '').trim() || x.name
@@ -2516,7 +2516,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnProc, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2548,7 +2548,7 @@ export default function App() {
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
-    if (v === 'manuel') { setMnOnglet((r.section || 'partie') as OngletManuel); setMnProc(/^\d+$/.test(r.id) ? Number(r.id) : null) }
+    if (v === 'manuel') { setMnOnglet((r.section || 'classeur') as OngletManuel); setMnStd(r.id || null) }
     if (v === 'guides') setGdOnglet((r.section || 'dossiers') as OngletGuides)
     const trouver = (k: string) => { const t = k.trim().toLowerCase(); return t ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === t || c.name.trim().toLowerCase() === t) : -1 }
     const assistantIci = PAGES_ASSISTANT.has(r.page)
@@ -3074,12 +3074,12 @@ export default function App() {
         titre: 'Après la signature : qui fait quoi par dossier, le Guide pré-ouverture, les formations et compétences, l’examen et les renouvellements',
         icone: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z" /><path d="M9 3v18M12 8h4M12 11.5h4" /></> },
     ] },
-    /* Exploitation (client, 4 nov. 2026 : « le module Manuel opératoire dans le rail, avec
-       édition ; l'output sur une application tablette ») : les procédures du magasin et les
-       tablettes qui les lisent (un code PIN par magasin). */
+    /* Exploitation (client, 4 nov. 2026 : « le module Manuel opératoire dans le rail » ; 6 nov. 2026 : le
+       Cockpit › Formation devient l'éditeur unique) : le Manuel du réseau, LU dans le Cockpit, et les
+       tablettes des magasins (un code PIN par magasin). */
     { k: 'exploitation', titre: 'Exploitation', entrees: [
-      { k: 'manuel', label: 'Manuel opératoire', actif: s.view === 'manuel' && mnOnglet !== 'tablettes', onClick: () => { setMnOnglet('partie'); aller('manuel') },
-        titre: 'Les procédures (SOP) du magasin : édition, publication sur les tablettes, formations liées et guide de formation',
+      { k: 'manuel', label: 'Manuel du réseau', actif: s.view === 'manuel' && mnOnglet !== 'tablettes', onClick: () => { setMnOnglet('classeur'); aller('manuel') },
+        titre: 'Les standards du réseau (SOP) par domaine, leurs formations et compétences — lus dans le Cockpit, modifiés dans le Cockpit',
         icone: <><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z" /><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3" /><path d="M8 7h7M8 10.5h5" /></> },
       { k: 'manuel-tablettes', label: 'Tablettes', actif: s.view === 'manuel' && mnOnglet === 'tablettes', onClick: () => { setMnOnglet('tablettes'); aller('manuel') },
         titre: 'Les tablettes des magasins : code PIN, appareils connectés, procédures faites aujourd’hui',
@@ -3727,7 +3727,7 @@ export default function App() {
               onNouvelEmplacement={(v) => { setEmplNouveau(v); aller('emplacements') }} />
           )}
           {s.view === 'manuel' && (
-            <VueManuel onglet={mnOnglet} onOnglet={setMnOnglet} procInitiale={mnProc} onProc={setMnProc} onFlash={showFlash} />
+            <VueManuel onglet={mnOnglet} onOnglet={setMnOnglet} stdInitial={mnStd} onStd={setMnStd} onFlash={showFlash} />
           )}
           {s.view === 'countdown' && (
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
@@ -5597,7 +5597,7 @@ export default function App() {
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
-            case 'goto-manuel': setMnOnglet('partie'); set({ view: 'manuel', openIdx: null, openCand: null }); break
+            case 'goto-manuel': setMnOnglet('classeur'); set({ view: 'manuel', openIdx: null, openCand: null }); break
             case 'goto-appmobile': set({ view: 'appmobile', openIdx: null, openCand: null }); break
             case 'goto-guides': setGdOnglet('dossiers'); set({ view: 'guides', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break

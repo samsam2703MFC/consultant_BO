@@ -922,6 +922,26 @@ button, input, select, textarea { font-family: inherit; }
   .crm-mo-droite { flex: 1 1 100% !important; }
 }
 
+/* Manuel du réseau (VueManuel.tsx, lu dans le Cockpit) : la ligne d'un standard en colonnes fixes ; sous 1320 px
+   phases · postes · compétences · formations passent sous le titre, au téléphone la ligne devient une carte. */
+@media (max-width: 1320px) {
+  .crm-mr-tete { display: none !important; }
+  .crm-mr-l { flex-wrap: wrap; row-gap: 6px; }
+  .crm-mr-b { order: 5; flex: 1 1 100% !important; padding-left: 122px; }
+}
+@media (max-width: 760px) {
+  .crm-mr-l { padding-left: 6px !important; }
+  .crm-mr-code { order: 0; }
+  .crm-mr-statut { order: 1; margin-left: auto; }
+  .crm-mr-lien { order: 2; width: auto !important; flex: 0 0 auto !important; }
+  .crm-mr-titre { order: 3; flex: 1 1 100% !important; white-space: normal !important; }
+  .crm-mr-b { order: 4; padding-left: 0; flex-wrap: wrap; row-gap: 4px; }
+  .crm-mr-detail { padding-left: 6px !important; }
+  .crm-mr-ind { margin-left: 0 !important; }
+  .crm-mr-std + .crm-mr-std { border-top: 1px solid rgba(34, 34, 34, 0.06); }
+  .crm-mr-l { padding-top: 9px !important; padding-bottom: 9px !important; }
+}
+
 /* Assistant expansion (Développement) : sous 1000 px le rail passe au-dessus, les deux colonnes s'empilent. */
 @media (max-width: 1000px) {
   .crm-exp { grid-template-columns: minmax(0, 1fr) !important; }
