@@ -40,7 +40,7 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
   const etape = (r: ReconcileReport) => r.basculeName || `l'étape ${r.basculeIdx + 1}`
 
   return (
-    <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 16 }}>
+    <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', marginBottom: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#FBF1E6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={APRICOT} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
@@ -49,8 +49,8 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
           <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Vérifier la répartition contacts / candidats</div>
         </div>
         <button onClick={verifier} disabled={busy} title="Compare les fiches en cours à l'étape de bascule actuelle" style={{
-          flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F',
-          borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
+          flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17',
+          borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600,
           cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
         }}>{busy ? 'Vérification…' : 'Vérifier'}</button>
       </div>
@@ -72,23 +72,23 @@ export function ReconcileBlock({ onFixed }: { onFixed: () => void }) {
           <div style={{ fontSize: '12.5px', color: '#8A6215', background: '#FBF6EC', border: '1px solid rgba(158,113,35,.28)', borderRadius: 10, padding: '11px 14px', lineHeight: 1.5, marginBottom: 10 }}>
             <b>{rep.ecarts.length} fiche{rep.ecarts.length > 1 ? 's' : ''}</b> {rep.ecarts.length > 1 ? 'ne sont pas' : "n'est pas"} du bon côté de « {etape(rep)} », sur {rep.checked} vérifiée{rep.checked > 1 ? 's' : ''}. Les dossiers arrêtés ne sont pas concernés.
           </div>
-          <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, overflow: 'hidden', maxHeight: 280, overflowY: 'auto' }}>
+          <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', maxHeight: 280, overflowY: 'auto' }}>
             {rep.ecarts.map((e, i) => (
-              <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: i ? '1px solid rgba(60,60,67,.07)' : 'none', background: '#fff' }}>
+              <div key={e.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: i ? '1px solid rgba(34,34,34,.07)' : 'none', background: '#fff' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name}</div>
-                  <div style={{ fontSize: '11px', color: '#AEAEB2', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>étape {e.stageIdx + 1}{e.email ? ` · ${e.email}` : ''}</div>
+                  <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>étape {e.stageIdx + 1}{e.email ? ` · ${e.email}` : ''}</div>
                 </div>
                 {/* Le sens du déplacement, écrit : « corriger » ne dit pas dans
                     quel écran la fiche va atterrir. */}
-                <div style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: 600, color: '#5A5A5F', whiteSpace: 'nowrap' }}>
+                <div style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: 600, color: '#5C5852', whiteSpace: 'nowrap' }}>
                   {e.from === 'candidat' ? 'Candidats' : 'Contacts'} <span style={{ color: APRICOT }}>→</span> {e.to === 'candidat' ? 'Candidats' : 'Contacts'}
                 </div>
               </div>
             ))}
           </div>
           <button onClick={corriger} disabled={busy} style={{
-            marginTop: 12, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9,
+            marginTop: 12, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8,
             padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit',
           }}>{busy ? 'Correction…' : `Replacer ${rep.ecarts.length} fiche${rep.ecarts.length > 1 ? 's' : ''}`}</button>
         </div>

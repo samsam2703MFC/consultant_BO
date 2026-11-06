@@ -78,9 +78,9 @@ export function ActivityLog({ candidate }: { candidate: string }) {
     return () => { vivant = false }
   }, [candidate])
 
-  if (rows === null) return <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Lecture du journal…</div>
+  if (rows === null) return <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Lecture du journal…</div>
   if (rows.length === 0) return (
-    <div style={{ fontSize: '12.5px', color: '#86868B', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, padding: '11px 13px', lineHeight: 1.5 }}>
+    <div style={{ fontSize: '12.5px', color: '#7A736A', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, padding: '11px 13px', lineHeight: 1.5 }}>
       Aucun acte enregistré sur ce dossier pour l'instant.
     </div>
   )
@@ -88,20 +88,20 @@ export function ActivityLog({ candidate }: { candidate: string }) {
   const vues = tout ? rows : rows.slice(0, 8)
   return (
     <>
-      <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+      <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
         {vues.map((r, i) => {
           const detail = detailLisible(r.detail)
           return (
-            <div key={r.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 11, padding: '10px 13px', borderTop: i ? '1px solid rgba(60,60,67,.07)' : 'none' }}>
+            <div key={r.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 11, padding: '10px 13px', borderTop: i ? '1px solid rgba(34,34,34,.07)' : 'none' }}>
               <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center', fontSize: 13, marginTop: 1 }}>{ICONES[r.action] ?? '·'}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: '13px', fontWeight: 600 }}>{LIBELLES[r.action] ?? r.action}</div>
-                {detail && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 1, lineHeight: 1.45, wordBreak: 'break-word' }}>{detail}</div>}
+                {detail && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 1, lineHeight: 1.45, wordBreak: 'break-word' }}>{detail}</div>}
               </div>
               <div style={{ flex: '0 0 auto', textAlign: 'right' }}>
                 {/* Par qui : c'est la moitié de la question que pose un journal. */}
                 <div style={{ fontSize: '11.5px', fontWeight: 600, color: ACCENT, whiteSpace: 'nowrap' }}>{r.userName || '— système'}</div>
-                <div style={{ fontSize: '10.5px', color: '#AEAEB2', whiteSpace: 'nowrap', marginTop: 1 }}>{quand(r.createdAt)}</div>
+                <div style={{ fontSize: '10.5px', color: '#B8B2A8', whiteSpace: 'nowrap', marginTop: 1 }}>{quand(r.createdAt)}</div>
               </div>
             </div>
           )
@@ -109,7 +109,7 @@ export function ActivityLog({ candidate }: { candidate: string }) {
       </div>
       {rows.length > 8 && (
         <button onClick={() => setTout((v) => !v)}
-          style={{ marginTop: 9, border: 'none', background: 'none', color: '#86868B', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
+          style={{ marginTop: 9, border: 'none', background: 'none', color: '#7A736A', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
           {tout ? 'Réduire' : `Voir les ${rows.length} actes`}
         </button>
       )}

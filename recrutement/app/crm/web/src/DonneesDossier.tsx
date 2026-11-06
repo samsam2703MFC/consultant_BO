@@ -125,7 +125,7 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
 
   const interrupteur = (on: boolean, k: string) => (
     <button type="button" role="switch" aria-checked={on} onClick={() => { const v = on ? 'non' : 'oui'; poser(k, v); void ecrire({ [k]: v }) }}
-      style={{ width: 46, height: 27, borderRadius: 999, border: 'none', background: on ? accent : '#D1D1D6', position: 'relative', cursor: 'pointer', flex: '0 0 auto', padding: 0 }}>
+      style={{ width: 46, height: 27, borderRadius: 999, border: 'none', background: on ? accent : '#E6E0D8', position: 'relative', cursor: 'pointer', flex: '0 0 auto', padding: 0 }}>
       <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: 999, background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left .15s' }} />
     </button>
   )
@@ -152,14 +152,14 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
               for (const [k2, v2] of Object.entries(patch)) poser(k2, v2)
               void ecrire(patch)
             }} />
-          {v && !d && <div style={{ fontSize: 11, color: '#86868B', marginTop: 3 }}>{v}</div>}
+          {v && !d && <div style={{ fontSize: 11, color: '#7A736A', marginTop: 3 }}>{v}</div>}
           {c.k === 'date_effet' && (() => {
             const e = effetDuDip(vals.date_signature_dip)
             if (!e) return null
             return v.trim() === e
-              ? <div style={{ fontSize: 11, color: '#86868B', marginTop: 3 }} title="Date de remise / signature du DIP + 31 jours (art. X.27 du Code de droit économique)">= remise du DIP + 31 jours</div>
+              ? <div style={{ fontSize: 11, color: '#7A736A', marginTop: 3 }} title="Date de remise / signature du DIP + 31 jours (art. X.27 du Code de droit économique)">= remise du DIP + 31 jours</div>
               : <button type="button" onClick={() => { poser('date_effet', e); void ecrire({ date_effet: e }) }} title="Date de remise / signature du DIP + 31 jours (art. X.27)"
-                  style={{ marginTop: 4, fontSize: 11, border: 'none', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 5, padding: '3px 7px', cursor: 'pointer', fontFamily: 'inherit' }}>↙ {e} (remise + 31 j)</button>
+                  style={{ marginTop: 4, fontSize: 11, border: 'none', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, padding: '3px 7px', cursor: 'pointer', fontFamily: 'inherit' }}>↙ {e} (remise + 31 j)</button>
           })()}
         </div>
       )
@@ -181,41 +181,41 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
   }
 
   return (
-    <section style={{ marginTop: 22, border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, background: '#fff' }}>
+    <section style={{ marginTop: 22, border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, background: '#fff' }}>
       <button type="button" onClick={() => setOuvert((o) => !o)}
         title="Données propres au dossier, reprises par le DIP, le contrat, le contrat d’associé, la convention de prêt et le pacte (les mêmes que la fenêtre Générer et l’assistant franchisé)"
         style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '12px 14px', border: 'none', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-        <span style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#1D1D1F', fontWeight: 600, flex: 1 }}>Dossier DIP et contrat</span>
-        <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', fontSize: 11, fontWeight: 600, borderRadius: 5, padding: '3px 0', background: '#F2F2F7', color: '#5A5A5F' }}>
+        <span style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#1C1A17', fontWeight: 600, flex: 1 }}>Dossier DIP et contrat</span>
+        <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', fontSize: 11, fontWeight: 600, borderRadius: 999, padding: '3px 0', background: '#EDE7DE', color: '#5C5852' }}>
           {lu ? `${remplis} renseigné${remplis > 1 ? 's' : ''}` : 'lecture…'}
         </span>
         <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right', fontSize: 11.5, fontWeight: 500, color: etat === 'err' ? '#B42318' : '#1A6629' }}>
           {etat === 'ok' ? '✓ Enregistré' : etat === 'err' ? '⚠ Échec' : ''}
         </span>
-        <span style={{ color: '#86868B', fontSize: 13, width: 14, flex: '0 0 auto' }}>{ouvert ? '▾' : '▸'}</span>
+        <span style={{ color: '#7A736A', fontSize: 13, width: 14, flex: '0 0 auto' }}>{ouvert ? '▾' : '▸'}</span>
       </button>
       {ouvert && (
         <div style={{ padding: '0 14px 14px' }}>
-          {!lu ? <div style={{ fontSize: 12.5, color: '#86868B' }}>Lecture…</div> : GROUPES_DOSSIER.map((g) => {
+          {!lu ? <div style={{ fontSize: 12.5, color: '#7A736A' }}>Lecture…</div> : GROUPES_DOSSIER.map((g) => {
             const on = g.bascule ? oui(vals, g.bascule.k, g.bascule.defautOui) : true
             return (
-              <div key={g.titre} style={{ borderTop: '1px solid rgba(60,60,67,.1)', paddingTop: 12, marginTop: 12 }}>
+              <div key={g.titre} style={{ borderTop: '1px solid rgba(34,34,34,.1)', paddingTop: 12, marginTop: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1D1D1F', flex: 1 }}>{g.titre}</span>
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1C1A17', flex: 1 }}>{g.titre}</span>
                   {g.titre === 'Société du franchisé' && (
                     <span style={{ display: 'flex', gap: 4 }}>
                       {(['en formation', 'constituée'] as const).map((s) => {
                         const choisi = (s === 'constituée') === constituee(vals)
                         return (
                           <button key={s} type="button" onClick={() => { if (!choisi) { poser('franchise_statut', s); void ecrire({ franchise_statut: s }) } }}
-                            style={{ border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: choisi ? accent : '#F2F2F7', color: choisi ? '#fff' : '#1D1D1F' }}>
+                            style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: choisi ? accent : '#EDE7DE', color: choisi ? '#fff' : '#1C1A17' }}>
                             {s === 'constituée' ? 'Constituée' : 'En formation'}
                           </button>
                         )
                       })}
                     </span>
                   )}
-                  {g.bascule && <><span style={{ fontSize: 12, color: '#5A5A5F' }}>{g.bascule.l}</span>{interrupteur(on, g.bascule.k)}</>}
+                  {g.bascule && <><span style={{ fontSize: 12, color: '#5C5852' }}>{g.bascule.l}</span>{interrupteur(on, g.bascule.k)}</>}
                 </div>
                 {on && (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 12px' }}>
@@ -226,18 +226,18 @@ export default function DonneesDossier({ nom, gender, styleLbl, styleIn, accent,
             )
           })}
           {lu && (
-            <div style={{ borderTop: '1px solid rgba(60,60,67,.1)', paddingTop: 12, marginTop: 12 }}>
+            <div style={{ borderTop: '1px solid rgba(34,34,34,.1)', paddingTop: 12, marginTop: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1D1D1F', flex: 1 }}>Formateurs (guide des formations)</span>
-                {onAppMobile && <button type="button" onClick={onAppMobile} style={{ border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: '#F2F2F7', color: '#1D1D1F' }}>Application mobile ›</button>}
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#1C1A17', flex: 1 }}>Formateurs (guide des formations)</span>
+                {onAppMobile && <button type="button" onClick={onAppMobile} style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: '#EDE7DE', color: '#1C1A17' }}>Application mobile ›</button>}
               </div>
               {formateurs.length === 0
-                ? <div style={{ fontSize: 12.5, color: '#86868B' }}>Aucun formateur désigné.</div>
+                ? <div style={{ fontSize: 12.5, color: '#7A736A' }}>Aucun formateur désigné.</div>
                 : formateurs.map((f) => (
                   <div key={f.n} style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '3px 0' }}>
-                    <span style={{ width: 22, flex: '0 0 auto', color: '#86868B' }}>{f.n}</span>
-                    <span style={{ flex: 1, minWidth: 0, color: '#5A5A5F' }}>{f.b}</span>
-                    <span style={{ fontWeight: 500, color: '#1D1D1F' }}>{f.v}</span>
+                    <span style={{ width: 22, flex: '0 0 auto', color: '#7A736A' }}>{f.n}</span>
+                    <span style={{ flex: 1, minWidth: 0, color: '#5C5852' }}>{f.b}</span>
+                    <span style={{ fontWeight: 500, color: '#1C1A17' }}>{f.v}</span>
                   </div>
                 ))}
             </div>

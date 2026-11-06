@@ -13,14 +13,14 @@ import { useEffect, useState } from 'react'
 import { listSlots, createSlots, deleteSlot, saveSettings, type AgendaSlot, type AiSettings } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', marginBottom: 4, fontWeight: 600 }
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', marginBottom: 4, fontWeight: 600 }
 const input: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', background: '#fff',
-  borderRadius: 9, padding: '9px 11px', fontSize: '13px', fontFamily: FONT, color: '#1D1D1F',
+  width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', background: '#fff',
+  borderRadius: 8, padding: '9px 11px', fontSize: '13px', fontFamily: FONT, color: '#1C1A17',
 }
 const btn: React.CSSProperties = {
-  border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9,
+  border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
   padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px' }
@@ -74,8 +74,8 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
   const pris = slots.filter((s) => s.booked)
 
   return (
-    <div style={{ background: '#FFFFFF', border: '1px solid rgba(60,60,67,.08)', borderRadius: 14, padding: '18px 20px', marginBottom: 18, fontFamily: FONT }}>
-      <div style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F' }}>Créneaux de rendez-vous</div>
+    <div style={{ background: '#FFFFFF', border: '1px solid rgba(34,34,34,.08)', borderRadius: 12, padding: '18px 20px', marginBottom: 18, fontFamily: FONT }}>
+      <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>Créneaux de rendez-vous</div>
 
       {/* ---- Générateur ---- */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 16 }}>
@@ -92,7 +92,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
           <input type="number" min={15} max={240} step={15} style={input} value={dur} onChange={(e) => setDur(parseInt(e.target.value, 10) || 45)} />
         </div>
         <div>
-          <label style={label}>Lieu <span style={{ color: '#AEAEB2', fontWeight: 400 }}>(facultatif)</span></label>
+          <label style={label}>Lieu <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(facultatif)</span></label>
           <input style={input} value={loc} onChange={(e) => setLoc(e.target.value)} placeholder="Bureau de Namur, visio…" />
         </div>
       </div>
@@ -104,7 +104,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
             const on = days.includes(j.n)
             return (
               <button key={j.n} onClick={() => setDays((d) => (on ? d.filter((x) => x !== j.n) : [...d, j.n]))}
-                style={{ ...btn, padding: '6px 13px', background: on ? '#F9EEF0' : '#fff', borderColor: on ? 'rgba(141,29,44,.35)' : 'rgba(60,60,67,.16)', color: on ? ACCENT : '#5A5A5F' }}>
+                style={{ ...btn, padding: '6px 13px', background: on ? '#F9EEF0' : '#fff', borderColor: on ? 'rgba(141,29,44,.35)' : 'rgba(34,34,34,.16)', color: on ? ACCENT : '#5C5852' }}>
                 {j.l}
               </button>
             )
@@ -113,7 +113,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
       </div>
 
       <div style={{ marginTop: 12 }}>
-        <label style={label}>Heures <span style={{ color: '#AEAEB2', fontWeight: 400 }}>(séparées par des virgules)</span></label>
+        <label style={label}>Heures <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(séparées par des virgules)</span></label>
         <input style={input} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="09:00, 10:00, 14:00" />
       </div>
 
@@ -125,26 +125,26 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
       </div>
 
       {/* ---- Ce qui est ouvert ---- */}
-      <div style={{ marginTop: 20, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 16 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F', marginBottom: 8 }}>
+      <div style={{ marginTop: 20, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 16 }}>
+        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', marginBottom: 8 }}>
           {libres.length} libre{libres.length > 1 ? 's' : ''}
-          {pris.length > 0 && <span style={{ color: '#86868B', fontWeight: 400 }}> · {pris.length} réservé{pris.length > 1 ? 's' : ''}</span>}
+          {pris.length > 0 && <span style={{ color: '#7A736A', fontWeight: 400 }}> · {pris.length} réservé{pris.length > 1 ? 's' : ''}</span>}
         </div>
         {slots.length === 0 && (
-          <div style={{ fontSize: '12.5px', color: '#86868B' }}>
+          <div style={{ fontSize: '12.5px', color: '#7A736A' }}>
             Aucun créneau ouvert.
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 320, overflowY: 'auto' }}>
           {slots.map((s) => (
-            <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid rgba(60,60,67,.06)' }}>
+            <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid rgba(34,34,34,.06)' }}>
               {/* Colonne d'état à largeur fixe : les pastilles restent alignées. */}
               <span style={{ width: 78, flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.06em', color: s.booked ? ACCENT : '#1A6629' }}>
                 {s.booked ? 'RÉSERVÉ' : 'LIBRE'}
               </span>
-              <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#1D1D1F' }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#1C1A17' }}>
                 {s.dayLabel} · <b>{s.timeLabel}</b>
-                <span style={{ color: '#86868B', fontSize: '11.5px' }}>
+                <span style={{ color: '#7A736A', fontSize: '11.5px' }}>
                   {' '}· {s.durationMin} min{s.location ? ` · ${s.location}` : ''}
                   {s.booked && s.bookedBy ? ` · ${s.bookedBy}` : ''}
                 </span>
@@ -199,19 +199,19 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
   const alerteSms = inconnues(smsBody)
 
   const check = (on: boolean, set: (v: boolean) => void, text: string, hint?: string) => (
-    <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: 'pointer', fontSize: '13px', color: '#1D1D1F' }}>
+    <label style={{ display: 'flex', gap: 9, alignItems: 'flex-start', cursor: 'pointer', fontSize: '13px', color: '#1C1A17' }}>
       <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
       <span>
         {text}
-        {hint && <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', lineHeight: 1.5, marginTop: 2 }}>{hint}</span>}
+        {hint && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', lineHeight: 1.5, marginTop: 2 }}>{hint}</span>}
       </span>
     </label>
   )
 
   return (
-    <div style={{ marginTop: 20, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 16 }}>
-      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>Confirmation au candidat</div>
-      <div style={{ fontSize: '12px', color: '#86868B', marginTop: 3, marginBottom: 12, lineHeight: 1.5 }}>
+    <div style={{ marginTop: 20, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 16 }}>
+      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>Confirmation au candidat</div>
+      <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 3, marginBottom: 12, lineHeight: 1.5 }}>
         Variables : <b>{'{prenom}'}</b>, <b>{'{nom}'}</b>, <b>{'{date}'}</b>, <b>{'{lieu}'}</b>.
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

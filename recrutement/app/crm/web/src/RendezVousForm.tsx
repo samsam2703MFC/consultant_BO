@@ -29,7 +29,7 @@ import { coutSms } from './EcrireGroupe'
 import { e164, smsMobile } from './PremierMailGroupe'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 const STATUTS: { value: ApptStatus; label: string }[] = [
   { value: 'prevu', label: 'Prévu' },
@@ -171,9 +171,9 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
     onDone(bits.join(' — ') + '.', { id, debut, candidat })
   }
 
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 5 }
-  const fld: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1D1D1F', outline: 'none', fontSize: '14px', fontFamily: FONT }
-  const sep: React.CSSProperties = { borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 14 }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 5 }
+  const fld: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1C1A17', outline: 'none', fontSize: '14px', fontFamily: FONT }
+  const sep: React.CSSProperties = { borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 14 }
   const libCase = statut === 'annule' && !nouveau ? "Prévenir le candidat de l'annulation"
     : nouveau ? 'Envoyer la confirmation au candidat' : 'Prévenir le candidat du changement'
 
@@ -186,13 +186,13 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 265, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(2px)' }} />
       <div role="dialog" aria-label={nouveau ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}
-        style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#1D1D1F' }}>
+        style={{ position: 'relative', width: 'min(560px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#1C1A17' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em' }}>{nouveau ? 'Nouveau rendez-vous' : 'Modifier le rendez-vous'}</div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
-        <div style={{ fontSize: '12.5px', color: '#86868B', margin: '0 0 16px', lineHeight: 1.5 }}>
-          {candidat ? <>Avec <b style={{ color: '#1D1D1F' }}>{candidat}</b> — </> : null}{joli}.
+        <div style={{ fontSize: '12.5px', color: '#7A736A', margin: '0 0 16px', lineHeight: 1.5 }}>
+          {candidat ? <>Avec <b style={{ color: '#1C1A17' }}>{candidat}</b> — </> : null}{joli}.
         </div>
         {avertissement && (
           <div style={{ background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12px', color: '#8A6215', lineHeight: 1.5 }}>⚠ {avertissement}</div>
@@ -231,7 +231,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
                 const on = type === t.value
                 return (
                   <button key={t.value} type="button" onClick={() => setType(t.value)}
-                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5A5A5F', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ flex: '1 1 120px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, border: '1px solid ' + (on ? ACCENT : 'rgba(34,34,34,.16)'), background: on ? '#F9EEF0' : '#fff', color: on ? ACCENT : '#5C5852', borderRadius: 10, padding: '11px 10px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                     <span>{t.icon}</span>{t.label}
                   </button>
                 )
@@ -260,7 +260,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
                   style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
                 <span style={{ fontSize: '13px', fontWeight: 600 }}>
                   {libCase}
-                  <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
+                  <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
                     {mailPossible
                       ? <>À <b>{email}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b></> : null}</>
                       : <>Aucune adresse e-mail sur sa fiche — rien ne peut partir.</>}
@@ -276,7 +276,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
                       style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 1, flex: '0 0 auto' }} />
                     <span style={{ fontSize: '13px', fontWeight: 600 }}>
                       {statut === 'annule' && !nouveau ? 'Prévenir aussi par SMS' : 'Confirmer aussi par SMS'}
-                      <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
+                      <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', fontWeight: 400, lineHeight: 1.5, marginTop: 2 }}>
                         {smsPossible
                           ? <>Au <b>{telLisible(numero)}</b>{lang !== 'fr' ? <> — en <b>{nomLangue(lang)}</b></> : null}</>
                           : <>{smsRaison}.</>}
@@ -289,7 +289,7 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
                         onChange={(e) => { setSmsTexte(e.target.value); setSmsEdite(true) }}
                         style={{ ...fld, padding: '9px 11px', fontSize: '13px', lineHeight: 1.45, resize: 'vertical' }} />
                       <div style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: '11.5px', marginTop: 4 }}>
-                        <span style={{ color: cout.parts > 1 ? '#A4520F' : '#86868B', fontWeight: cout.parts > 1 ? 600 : 400 }}
+                        <span style={{ color: cout.parts > 1 ? '#A4520F' : '#7A736A', fontWeight: cout.parts > 1 ? 600 : 400 }}
                           title={cout.unicode ? 'Un caractère spécial fait passer la limite à 70 caractères par SMS' : undefined}>
                           {cout.parts > 1 ? '⚠ ' : ''}{cout.parts} SMS · {[...smsTexte].length} car.
                         </span>
@@ -302,20 +302,20 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
               )}
               {prevenir && mailPossible && statut !== 'annule' && (
                 <div style={{ marginTop: 12 }}>
-                  <label style={lbl}>Annexes à joindre <span style={{ color: '#AEAEB2', fontWeight: 400 }}>({joints.length} sur 10 au plus)</span></label>
+                  <label style={lbl}>Annexes à joindre <span style={{ color: '#B8B2A8', fontWeight: 400 }}>({joints.length} sur 10 au plus)</span></label>
                   {docs.length === 0 ? (
-                    <div style={{ fontSize: '12px', color: '#86868B' }}>Aucun document dans la bibliothèque (onglet Documents).</div>
+                    <div style={{ fontSize: '12px', color: '#7A736A' }}>Aucun document dans la bibliothèque (onglet Documents).</div>
                   ) : (
-                    <div style={{ maxHeight: 168, overflowY: 'auto', border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, background: '#fff' }}>
+                    <div style={{ maxHeight: 168, overflowY: 'auto', border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, background: '#fff' }}>
                       {docs.map((d) => {
                         const on = joints.includes(d.id)
                         return (
-                          <label key={d.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '8px 11px', cursor: 'pointer', borderBottom: '1px solid rgba(60,60,67,.05)', fontSize: '12.5px' }}>
+                          <label key={d.id} style={{ display: 'flex', gap: 9, alignItems: 'center', padding: '8px 11px', cursor: 'pointer', borderBottom: '1px solid rgba(34,34,34,.05)', fontSize: '12.5px' }}>
                             <input type="checkbox" checked={on}
                               onChange={() => setJoints((l) => (on ? l.filter((x) => x !== d.id) : l.length >= 10 ? l : [...l, d.id]))}
                               style={{ width: 15, height: 15, accentColor: ACCENT, flex: '0 0 auto' }} />
                             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
-                            {d.typeLabel && <span style={{ flex: '0 0 auto', fontSize: '10.5px', color: '#86868B' }}>{d.typeLabel}</span>}
+                            {d.typeLabel && <span style={{ flex: '0 0 auto', fontSize: '10.5px', color: '#7A736A' }}>{d.typeLabel}</span>}
                           </label>
                         )
                       })}
@@ -340,8 +340,8 @@ export function RendezVousForm({ cible, email, telephone, smsPret = false, lang 
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button onClick={onClose} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-            <button className="crm-cta" onClick={() => void valider()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '12px 22px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
+            <button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button className="crm-cta" onClick={() => void valider()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '12px 22px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>
               {busy ? 'Enregistrement…' : nouveau ? 'Valider le rendez-vous' : 'Enregistrer'}
             </button>
           </div>

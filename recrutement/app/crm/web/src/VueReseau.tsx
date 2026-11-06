@@ -10,8 +10,8 @@ import { STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, 
  * (Cockpit, emplacements, countdowns, dossiers d'implantation) — rien ne se saisit ici. Le même
  * contenu devient l'annexe 6 du DIP (maquette C) : « 🖨 Annexe 6 du DIP » en montre l'aperçu. */
 
-const ENCRE = '#1D1D1F', SEC = '#5A5A5F', MUT = '#86868B', FILET = '#E5E5EA', ACCENT = '#8D1D2C', AMBRE = '#8A6215'
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: ENCRE, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const ENCRE = '#1C1A17', SEC = '#5C5852', MUT = '#7A736A', FILET = '#E6E0D8', ACCENT = '#8D1D2C', AMBRE = '#8A6215'
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: ENCRE, borderRadius: 8, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
 const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
 const COL = { exp: 200, cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96, hab: 104, cli: 104, pen: 92 }
@@ -78,7 +78,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
     const c = code || cpDeVille(ville, table)
     return (
       <span style={{ width: COL.cp, flex: '0 0 auto', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span style={{ background: STATUTS[s].bg, color: STATUTS[s].c, borderRadius: 5, padding: '2px 7px', fontSize: 11, fontWeight: 600, width: 46, textAlign: 'center', flex: '0 0 auto' }}>{c || '—'}</span>
+        <span style={{ background: STATUTS[s].bg, color: STATUTS[s].c, borderRadius: 999, padding: '2px 7px', fontSize: 11, fontWeight: 600, width: 46, textAlign: 'center', flex: '0 0 auto' }}>{c || '—'}</span>
         <span style={{ color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ville}</span>
       </span>
     )
@@ -87,19 +87,19 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const etatVal = (v: { valide: unknown | null }) => (
     <span style={{ width: COL.val, flex: '0 0 auto', padding: '0 10px', textAlign: 'right' }}>
       {v.valide
-        ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
-        : <span style={{ fontSize: 11, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 5, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
+        ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
+        : <span style={{ fontSize: 11, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 999, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
     </span>
   )
   const expl = (nom?: string, mail?: string) => (
     <span style={{ width: COL.exp, flex: '0 0 auto', padding: '0 10px', minWidth: 0, overflow: 'hidden' }}>
-      <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: nom ? '#1D1D1F' : MUT }} title={nom || 'À renseigner sur la fiche de l’emplacement'}>{nom || '—'}</div>
+      <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: nom ? '#1C1A17' : MUT }} title={nom || 'À renseigner sur la fiche de l’emplacement'}>{nom || '—'}</div>
       {mail && <a href={'mailto:' + mail} onClick={(e) => e.stopPropagation()} style={{ display: 'block', fontSize: 11, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={mail}>{mail}</a>}
     </span>
   )
   const ligne = (cle: string, nom: React.ReactNode, cellules: React.ReactNode, onClick?: () => void, titre?: string) => (
     <div key={cle} onClick={onClick} title={titre} className="crm-res-ligne"
-      style={{ display: 'flex', alignItems: 'center', padding: '9px 0', borderTop: '1px solid #F2F2F7', fontSize: 13, cursor: onClick ? 'pointer' : 'default' }}>
+      style={{ display: 'flex', alignItems: 'center', padding: '9px 0', borderTop: '1px solid #EDE7DE', fontSize: 13, cursor: onClick ? 'pointer' : 'default' }}>
       <span style={{ flex: '1 1 auto', minWidth: 180, padding: '0 10px' }}>{nom}</span>{cellules}
     </div>
   )
@@ -132,10 +132,10 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const vide = <span style={{ width: COL.a, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>
   const section = (s: Statut, contenu: React.ReactNode, n: number) => voir[s] && (
     <div key={s}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#FBFBFD', borderTop: `1px solid ${FILET}`, fontSize: 12, fontWeight: 600 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#FBF9F5', borderTop: `1px solid ${FILET}`, fontSize: 12, fontWeight: 600 }}>
         <span style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c }} />{STATUTS[s].fr}<span style={{ color: MUT, fontWeight: 400 }}>{n}</span>
       </div>
-      {n === 0 ? <div style={{ padding: '10px 10px', color: MUT, fontSize: 12.5, borderTop: '1px solid #F2F2F7' }}>Aucun.</div> : contenu}
+      {n === 0 ? <div style={{ padding: '10px 10px', color: MUT, fontSize: 12.5, borderTop: '1px solid #EDE7DE' }}>Aucun.</div> : contenu}
     </div>
   )
 
@@ -150,15 +150,15 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
         <button type="button" style={bouton} onClick={exporter}>⬇ Exporter</button>
         <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => setApercu(true)}>🖨 Annexe 6 du DIP</button>
       </div>
-      {r.erreur && <div style={{ fontSize: 12.5, color: AMBRE, background: '#FBEBD9', borderRadius: 9, padding: '8px 12px', marginBottom: 10 }}>⚠ {r.erreur}</div>}
+      {r.erreur && <div style={{ fontSize: 12.5, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '8px 12px', marginBottom: 10 }}>⚠ {r.erreur}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
         {(Object.keys(STATUTS) as Statut[]).map((s) => (
           <button key={s} type="button" aria-pressed={voir[s]} onClick={() => setVoir({ ...voir, [s]: !voir[s] })}
-            style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: voir[s] ? 1 : 0.45, borderRadius: 6 }}>
+            style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: voir[s] ? 1 : 0.45, borderRadius: 8 }}>
             <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb(s)}</b>
           </button>
         ))}
-        {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 6, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
+        {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
       </div>
       <div style={{ ...carte, padding: 6 }}>
         {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
@@ -219,18 +219,18 @@ function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | n
   const date = dateAnnexe(lang)
   const corps = annexeReseauHtml(p.d, { contours: p.contours, table, zones: p.zones, lang, date })
   const titre = lang === 'nl' ? 'BIJLAGE 6: LIJST VAN DE ONDERNEMINGEN DIE TOT HET NETWERK BEHOREN' : 'ANNEXE 6 : LISTE DES ENTREPRISES APPARTENANT AU RÉSEAU'
-  const doc = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#1D1D1F}.p{width:178mm;margin:0 auto;padding:12mm 0;font-size:10.5pt;line-height:1.45}h1{font-size:16pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}td{border:.3mm solid rgba(35,34,32,.24);padding:1.6mm 2mm;vertical-align:top}@page{size:A4;margin:14mm}@media print{.p{padding:0}}</style></head><body><div class="p"><h1>${titre}</h1>${corps}</div></body></html>`
+  const doc = `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Arial,Helvetica,sans-serif;color:#1C1A17}.p{width:178mm;margin:0 auto;padding:12mm 0;font-size:10.5pt;line-height:1.45}h1{font-size:16pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}td{border:.3mm solid rgba(35,34,32,.24);padding:1.6mm 2mm;vertical-align:top}@page{size:A4;margin:14mm}@media print{.p{padding:0}}</style></head><body><div class="p"><h1>${titre}</h1>${corps}</div></body></html>`
   const basculer = async (k: 'ouverture' | 'recherche') => {
     const a = await ecrireAnnexeReseau({ [k]: !p.d.annexe[k] })
     if (a) p.onMaj(a); else p.onFlash(false, 'Réglage non enregistré.')
   }
   return (
     <div className="crm-plein-fond" onClick={p.onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(1100px, 100%)', height: 'min(900px, 100%)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 'min(1100px, 100%)', height: 'min(900px, 100%)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${FILET}`, flexWrap: 'wrap' }}>
           <b style={{ fontSize: 15, fontWeight: 600 }}>Annexe 6 du DIP</b>
-          <span style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 8, padding: 2 }}>
-            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
+          <span style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 2 }}>
+            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
           </span>
           <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « En travaux » et « Signé »"><input type="checkbox" checked={p.d.annexe.ouverture} onChange={() => void basculer('ouverture')} /> En travaux et signés</label>
           <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « Prospection » et « Disponible »"><input type="checkbox" checked={p.d.annexe.recherche} onChange={() => void basculer('recherche')} /> Prospection</label>
@@ -238,7 +238,7 @@ function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | n
           <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => cadre.current?.contentWindow?.print()}>🖨 Imprimer</button>
           <button type="button" style={{ ...bouton, width: 32, padding: '7px 0' }} onClick={p.onFermer} aria-label="Fermer">✕</button>
         </div>
-        <iframe ref={cadre} title="Annexe 6" srcDoc={doc} style={{ flex: 1, border: 'none', background: '#F2F2F7' }} />
+        <iframe ref={cadre} title="Annexe 6" srcDoc={doc} style={{ flex: 1, border: 'none', background: '#EDE7DE' }} />
       </div>
     </div>
   )

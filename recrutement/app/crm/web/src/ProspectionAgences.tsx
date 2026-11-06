@@ -18,15 +18,15 @@ import { e164, smsMobile } from './PremierMailGroupe'
  */
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
 const VERT = '#1A6629'
 const AMBRE = '#A0610A'
-const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1D1D1F' }
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const boutonPlein: React.CSSProperties = { ...bouton, background: ACCENT, color: '#fff' }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 5, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 999, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
 const col = (w: number): React.CSSProperties => ({ width: w, flex: '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 
 function Fenetre({ titre, onClose, children, large = 1280 }: { titre: string; onClose: () => void; children: React.ReactNode; large?: number }) {
@@ -38,10 +38,10 @@ function Fenetre({ titre, onClose, children, large = 1280 }: { titre: string; on
   return (
     <div className="crm-plein-fond" onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(29,29,31,.32)', zIndex: 210, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '28px 16px', overflowY: 'auto' }}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={titre}
-        style={{ background: '#fff', borderRadius: 14, width: '100%', maxWidth: large, boxShadow: '0 20px 60px rgba(0,0,0,.18)', display: 'flex', flexDirection: 'column', maxHeight: 'calc(100vh - 56px)' }}>
+        style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: large, boxShadow: '0 20px 60px rgba(0,0,0,.18)', display: 'flex', flexDirection: 'column', maxHeight: 'calc(100vh - 56px)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `1px solid ${LIGNE}` }}>
           <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{titre}</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', border: 'none', background: '#F2F2F7', width: 28, height: 28, borderRadius: 6, cursor: 'pointer', fontSize: 14 }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', border: 'none', background: '#EDE7DE', width: 28, height: 28, borderRadius: 8, cursor: 'pointer', fontSize: 14 }}>✕</button>
         </div>
         {children}
       </div>
@@ -182,10 +182,10 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
     if (!p.site || p.emailEtat === 'sans_site') return libre(<span style={{ color: MUT }}>pas de site</span>, 'Google ne connaît pas son site')
     return libre(<span style={{ color: MUT }}>à chercher</span>, 'Pas encore lu sur le site')
   }
-  const etat = (p: PisteAgence) => p.ecarte ? <span style={badge('#F2F2F7', MUT, 92)}>Écartée</span>
+  const etat = (p: PisteAgence) => p.ecarte ? <span style={badge('#EDE7DE', MUT, 92)}>Écartée</span>
     : p.creee ? <span style={badge('#E3F1E6', VERT, 92)}>✓ Fiche créée</span>
       : p.agenceId ? <span style={badge('#EEF2FA', '#2457A6', 92)} title="Une fiche existe déjà (même site, même nom ou même fiche Google)">Déjà connue</span>
-        : <span style={badge('#F2F2F7', SEC, 92)}>À créer</span>
+        : <span style={badge('#EDE7DE', SEC, 92)}>À créer</span>
 
   const chip = (k: typeof filtre, l: string) => (
     <button key={k} type="button" onClick={() => setFiltre(k)} aria-pressed={filtre === k}
@@ -221,7 +221,7 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
         {encours && (
           <div style={{ width: '100%' }}>
             <div style={{ fontSize: '12px', color: SEC, marginBottom: 4 }}>{encours.quoi} {encours.fait}/{encours.total}</div>
-            <div style={{ height: 6, background: '#F2F2F7', borderRadius: 3, overflow: 'hidden' }}><div style={{ width: `${Math.round(100 * encours.fait / Math.max(1, encours.total))}%`, height: '100%', background: ACCENT }} /></div>
+            <div style={{ height: 6, background: '#EDE7DE', borderRadius: 3, overflow: 'hidden' }}><div style={{ width: `${Math.round(100 * encours.fait / Math.max(1, encours.total))}%`, height: '100%', background: ACCENT }} /></div>
           </div>
         )}
         {bilan && !encours && <div style={{ width: '100%', fontSize: '12.5px', color: bilan.includes('⚠') ? AMBRE : VERT }}>{bilan}</div>}
@@ -259,7 +259,7 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
           {!data ? <div style={{ padding: 18, color: MUT, fontSize: '13px' }}>Lecture…</div>
             : vue.length === 0 ? <div style={{ padding: 18, color: MUT, fontSize: '13px' }}>{pistes.length ? 'Aucune agence dans ce filtre.' : 'Aucune agence trouvée pour l’instant.'}</div>
               : vue.slice(0, voir).map((p) => (
-                <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 18px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', background: coche.has(p.id) ? '#EDEDF2' : undefined, opacity: p.ecarte ? .55 : 1 }}>
+                <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 18px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', background: coche.has(p.id) ? '#F6EDEE' : undefined, opacity: p.ecarte ? .55 : 1 }}>
                   <span style={col(22)}><input type="checkbox" checked={coche.has(p.id)} onChange={() => setCoche((s) => { const x = new Set(s); if (x.has(p.id)) x.delete(p.id); else x.add(p.id); return x })} aria-label={p.nom} /></span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.adresse}>{p.nom}</span>
@@ -427,7 +427,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                 : vue.slice(0, 600).map((c) => {
                   const x = exclu(c)
                   return (
-                    <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 16px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', cursor: x ? 'default' : 'pointer', opacity: x ? .5 : 1, background: coche.has(c.id) ? '#EDEDF2' : undefined }}>
+                    <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 16px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', cursor: x ? 'default' : 'pointer', opacity: x ? .5 : 1, background: coche.has(c.id) ? '#F6EDEE' : undefined }}>
                       <span style={col(22)}><input type="checkbox" disabled={!!x} checked={coche.has(c.id)} onChange={() => setCoche((s) => { const y = new Set(s); if (y.has(c.id)) y.delete(c.id); else y.add(c.id); return y })} /></span>
                       <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                         <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.agence}</span>
@@ -435,7 +435,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                       </span>
                       <span style={{ ...col(200), color: x ? AMBRE : SEC }}>{x && !c.email ? x : c.email}{x && c.email ? ` · ${x}` : ''}</span>
                       <span style={col(34)}><span style={badge(c.lang === 'nl' ? '#FFF4D6' : '#EEF2FA', c.lang === 'nl' ? '#8A5A00' : '#2457A6', 30)}>{c.lang === 'nl' ? 'NL' : 'FR'}</span></span>
-                      <span style={col(54)} title={tel(c).n || 'Aucun numéro'}>{tel(c).etat === 'mobile' ? <span style={badge('#E3F1E6', VERT, 50)}>mobile</span> : tel(c).etat === 'fixe' ? <span style={badge('#F2F2F7', MUT, 50)}>fixe</span> : <span style={{ color: MUT, fontSize: '11.5px' }}>—</span>}</span>
+                      <span style={col(54)} title={tel(c).n || 'Aucun numéro'}>{tel(c).etat === 'mobile' ? <span style={badge('#E3F1E6', VERT, 50)}>mobile</span> : tel(c).etat === 'fixe' ? <span style={badge('#EDE7DE', MUT, 50)}>fixe</span> : <span style={{ color: MUT, fontSize: '11.5px' }}>—</span>}</span>
                       <span style={{ ...col(86), fontSize: '11.5px', color: recent(c) ? AMBRE : MUT }}>{c.prospecteLe ? new Date(c.prospecteLe.replace(' ', 'T')).toLocaleDateString('fr-BE') : '—'}</span>
                     </label>
                   )
@@ -491,7 +491,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                       const manque = k === 'fichier' && !!m.fichiers && (!m.fichiers.fr || !m.fichiers.nl)
                       return <button key={k} type="button" disabled={manque} title={k === 'fichier' ? 'La brochure « Emplacements » de la marque, FR ou NL selon la langue du contact' : 'La brochure de deux pages composée par le CRM (textes ci-dessous, photos, villes recherchées)'}
                         onClick={() => { setModifie(true); setModele((x) => x && { ...x, source: k }) }}
-                        style={{ ...bouton, padding: '4px 9px', fontSize: '12px', borderRadius: 6, ...(on ? { background: '#8D1D2C', color: '#fff', borderColor: '#8D1D2C' } : {}), opacity: manque ? .5 : 1 }}>{l}</button>
+                        style={{ ...bouton, padding: '4px 9px', fontSize: '12px', borderRadius: 8, ...(on ? { background: '#8D1D2C', color: '#fff', borderColor: '#8D1D2C' } : {}), opacity: manque ? .5 : 1 }}>{l}</button>
                     })}
                   </span>
                   <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
@@ -535,10 +535,10 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                         const i = (m.photos ?? []).indexOf(p.ref)
                         return (
                           <button key={p.ref} type="button" onClick={() => basculerPhoto(p.ref)} title={`${p.nom}${p.ville ? ' · ' + p.ville : ''}${p.vue ? ' · ' + p.vue : ''}`}
-                            style={{ position: 'relative', width: 96, height: 64, padding: 0, border: i >= 0 ? '2px solid #8D1D2C' : `1px solid ${LIGNE}`, borderRadius: 6, overflow: 'hidden', cursor: 'pointer', background: '#F2F2F7', flex: '0 0 auto' }}>
+                            style={{ position: 'relative', width: 96, height: 64, padding: 0, border: i >= 0 ? '2px solid #8D1D2C' : `1px solid ${LIGNE}`, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: '#EDE7DE', flex: '0 0 auto' }}>
                             <img src={urlFichierProjet(p.opp, p.ref)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                            {i >= 0 && <span style={{ position: 'absolute', top: 3, left: 3, background: '#8D1D2C', color: '#fff', borderRadius: 5, fontSize: '10.5px', fontWeight: 600, padding: '0 5px' }}>{i + 1}</span>}
-                            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.85)', fontSize: '10px', color: '#1D1D1F', padding: '1px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>{p.ville || 'Réseau'}{p.vue ? ' · ' + p.vue : ''}</span>
+                            {i >= 0 && <span style={{ position: 'absolute', top: 3, left: 3, background: '#8D1D2C', color: '#fff', borderRadius: 999, fontSize: '10.5px', fontWeight: 600, padding: '0 5px' }}>{i + 1}</span>}
+                            <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.85)', fontSize: '10px', color: '#1C1A17', padding: '1px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>{p.ville || 'Réseau'}{p.vue ? ' · ' + p.vue : ''}</span>
                           </button>
                         )
                       })}
@@ -552,7 +552,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
               </div>
 
               {apercu && (
-                <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBFBFD' }}>
+                <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBF9F5' }}>
                   <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>Aperçu pour {apercu.agence} · {apercu.email || 'sans e-mail'} · {apercu.lang.toUpperCase()}</div>
                   <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '12.5px', lineHeight: 1.5 }}>{apercu.texte}</div>
@@ -560,7 +560,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   {sms && (
                     <div style={{ marginTop: 10, borderTop: `1px solid ${LIGNE}`, paddingTop: 8 }}>
                       <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>SMS · {apercu.smsEtat === 'pret' ? apercu.smsNum : apercu.smsEtat === 'fixe' ? `${apercu.smsNum} est un fixe : pas de SMS` : 'aucun numéro : pas de SMS'}</div>
-                      {apercu.smsEtat === 'pret' && <div style={{ display: 'inline-block', background: '#E9E9EF', borderRadius: 12, padding: '7px 11px', fontSize: '12.5px', maxWidth: 360 }}>{apercu.smsTexte}</div>}
+                      {apercu.smsEtat === 'pret' && <div style={{ display: 'inline-block', background: '#E6E0D8', borderRadius: 12, padding: '7px 11px', fontSize: '12.5px', maxWidth: 360 }}>{apercu.smsTexte}</div>}
                     </div>
                   )}
                 </div>

@@ -14,8 +14,8 @@ import type { Candidate, Phase, Stage } from './data'
 import { phaseInk } from './data'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const LIGNE = 'rgba(34,34,34,.1)'
 const VERT = '#1A6629'
 const ROUGE = '#9B2C2C'
 
@@ -62,25 +62,25 @@ export function VueEtape(p: {
   const franchis = jalons.map((_, k) => p.dossiers.filter((d) => premierManque(d) > k).length)
   const bloques = jalons.map((_, k) => p.dossiers.filter((d) => premierManque(d) === k))
   const prets = p.dossiers.filter((d) => premierManque(d) === J)
-  const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: '13px 15px' }
+  const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '13px 15px' }
   const noms = (l: DossierEtape[], max = 8) => (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px', margin: '8px 0 10px' }}>
       {l.slice(0, max).map((d) => (
         <button key={d.idx} type="button" onClick={() => p.onOuvrir(d.idx)} title={`Ouvrir la fiche de ${d.c.name}`}
-          style={{ border: `1px solid ${LIGNE}`, background: '#F8F8FA', borderRadius: 6, padding: '3px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1D1D1F' }}>
+          style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 8, padding: '3px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>
           {d.c.name}{d.delai ? <span style={{ color: '#B4690E', fontWeight: 600 }}> · {d.delai}</span> : null}
         </button>
       ))}
       {l.length > max && <span style={{ fontSize: '12px', color: MUT, alignSelf: 'center' }}>+ {l.length - max} autres</span>}
     </div>
   )
-  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
+  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
 
   return (
     <div style={{ padding: '20px 24px 40px' }}>
       <button type="button" onClick={p.onRetour} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>‹ Vue d'ensemble</button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-        <span style={{ fontSize: '12px', fontWeight: 600, background: col, color: phaseInk(col), borderRadius: 6, padding: '3px 9px' }}>{p.i + 1}/{p.N}</span>
+        <span style={{ fontSize: '12px', fontWeight: 600, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 9px' }}>{p.i + 1}/{p.N}</span>
         <h2 style={{ margin: 0, fontSize: 21 }}>{p.stage.name}</h2>
         <span style={{ fontSize: '13px', color: MUT }}>{n} dossier{n > 1 ? 's' : ''} en cours</span>
       </div>

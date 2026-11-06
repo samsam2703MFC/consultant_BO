@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { listPortalVideos, savePortalVideo, deletePortalVideo, type PortalVideo } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
-const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 /**
  * Vidéothèque de l'espace candidat (crm_cd_videos), pilotée depuis le CRM :
@@ -39,11 +39,11 @@ export default function VideothequeBlock() {
   }
 
   return (
-    <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '20px 22px' }}>
+    <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '20px 22px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>🎬</span>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#1D1D1F' }}>Vidéothèque de l'espace candidat</div>
+          <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#1C1A17' }}>Vidéothèque de l'espace candidat</div>
         </div>
         <button style={primary} onClick={create}>+ Ajouter une vidéo</button>
       </div>
@@ -51,9 +51,9 @@ export default function VideothequeBlock() {
       {msg && <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
-        {loading && <div style={{ fontSize: '13px', color: '#86868B' }}>Chargement…</div>}
+        {loading && <div style={{ fontSize: '13px', color: '#7A736A' }}>Chargement…</div>}
         {!loading && videos.length === 0 && (
-          <div style={{ fontSize: '13px', color: '#86868B', background: '#F8F8FA', border: '1px dashed rgba(60,60,67,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
+          <div style={{ fontSize: '13px', color: '#7A736A', background: '#FBF9F5', border: '1px dashed rgba(34,34,34,.16)', borderRadius: 12, padding: '18px 16px', lineHeight: 1.55 }}>
             Aucune vidéo.
           </div>
         )}
@@ -73,7 +73,7 @@ function VideoRow({ video, first, last, onPatch, onDelete }: {
 }) {
   // Champs libres enregistrés à la sortie (pas à chaque frappe).
   return (
-    <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: '13px 15px' }}>
+    <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '13px 15px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 90px 2fr auto', gap: 10, alignItems: 'end' }} className="crm-contacts-grid">
         <div>
           <label style={label}>Titre</label>
@@ -86,7 +86,7 @@ function VideoRow({ video, first, last, onPatch, onDelete }: {
             onBlur={(e) => { const d = e.target.value.trim(); if (d !== video.duration) onPatch({ duration: d }) }} />
         </div>
         <div>
-          <label style={label}>Lien de la vidéo <span style={{ color: '#AEAEB2', fontWeight: 400 }}>(YouTube, Vimeo, .mp4 — facultatif)</span></label>
+          <label style={label}>Lien de la vidéo <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(YouTube, Vimeo, .mp4 — facultatif)</span></label>
           <input key={'u' + video.id + video.url} style={input} defaultValue={video.url} placeholder="https://youtu.be/…"
             onBlur={(e) => { const u = e.target.value.trim(); if (u !== video.url) onPatch({ url: u }) }} />
         </div>
@@ -96,7 +96,7 @@ function VideoRow({ video, first, last, onPatch, onDelete }: {
           <button style={{ ...btn, color: ACCENT }} title="Supprimer" onClick={onDelete}>✕</button>
         </div>
       </div>
-      <label title="Verrouillée tant que le candidat n'est pas au Niveau 2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5A5A5F', cursor: 'pointer' }}>
+      <label title="Verrouillée tant que le candidat n'est pas au Niveau 2" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 10, fontSize: '12.5px', color: '#5C5852', cursor: 'pointer' }}>
         <input type="checkbox" checked={video.requiresN2} onChange={(e) => onPatch({ requiresN2: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
         Réservée au Niveau 2
       </label>

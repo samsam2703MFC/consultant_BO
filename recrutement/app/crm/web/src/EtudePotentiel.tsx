@@ -10,8 +10,8 @@ import { keur } from './reseau'
  * du DIP) — l'ancienne reste dans 📁 Fichiers. Au-dessus d'« Éditer l'emplacement » (z-index 260),
  * Échap la ferme seule. */
 
-const ENCRE = '#1D1D1F', SEC = '#5A5A5F', MUT = '#86868B', FILET = '#E5E5EA', ACCENT = '#8D1D2C', VERT = '#1A6629', ROUGE = '#B42318', AMBRE = '#8A6215'
-const bouton: React.CSSProperties = { border: 0, background: '#F2F2F7', color: ENCRE, borderRadius: 9, padding: '8px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const ENCRE = '#1C1A17', SEC = '#5C5852', MUT = '#7A736A', FILET = '#E6E0D8', ACCENT = '#8D1D2C', VERT = '#1A6629', ROUGE = '#B42318', AMBRE = '#8A6215'
+const bouton: React.CSSProperties = { border: 0, background: '#EDE7DE', color: ENCRE, borderRadius: 8, padding: '8px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const nf = (n: number) => Math.round(n).toLocaleString('fr-BE')
 
 export type Comparaison = { nom: string; ca: number }
@@ -86,14 +86,14 @@ export default function EtudePotentiel(p: {
   const titreZone = p.cps.length ? `${p.cps.length} code${p.cps.length > 1 ? 's' : ''} postal${p.cps.length > 1 ? 'aux' : ''}` : 'rayon du Scouting (zone à tracer)'
   const caHt = est ? est.caHt : 0
   return createPortal(
-    <div className="crm-plein-fond" onClick={() => pdf !== 'calc' && p.onFermer()} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Inter', -apple-system, sans-serif" }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(1180px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)', color: ENCRE }}>
+    <div className="crm-plein-fond" onClick={() => pdf !== 'calc' && p.onFermer()} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham UI', -apple-system, sans-serif" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 'min(1180px, 100%)', maxHeight: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)', color: ENCRE }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${FILET}`, flexWrap: 'wrap' }}>
           <b style={{ fontSize: 15, fontWeight: 600 }}>Étude de potentiel — {p.lieu}</b>
-          <span style={{ fontSize: 11, fontWeight: 600, background: '#F2F2F7', borderRadius: 5, padding: '2px 7px', color: p.cps.length ? SEC : AMBRE }} title={p.cps.join(', ')}>{titreZone}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, background: '#EDE7DE', borderRadius: 999, padding: '2px 7px', color: p.cps.length ? SEC : AMBRE }} title={p.cps.join(', ')}>{titreZone}</span>
           <span style={{ flex: 1 }} />
-          <span style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 8, padding: 2 }} title="Langue du PDF de la pré-étude">
-            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} disabled={pdf === 'calc'} style={{ border: 'none', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE, fontFamily: 'inherit' }}>{l.toUpperCase()}</button>)}
+          <span style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 2 }} title="Langue du PDF de la pré-étude">
+            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} disabled={pdf === 'calc'} style={{ border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE, fontFamily: 'inherit' }}>{l.toUpperCase()}</button>)}
           </span>
           <button type="button" onClick={p.onFermer} disabled={pdf === 'calc'} aria-label="Fermer" style={{ ...bouton, width: 32, padding: '7px 0' }}>✕</button>
         </div>
@@ -108,7 +108,7 @@ export default function EtudePotentiel(p: {
                 <div style={{ fontSize: 30, fontWeight: 600 }} title={`Modèle du Scouting : ${nf(est.caTtc)} € TTC ; HT = TTC ÷ 1,06 (TVA boulangerie)`}>{keur(caHt)}</div>
                 <div>
                   <div style={{ fontSize: 12, color: SEC }}>CA estimé HT / an · {keur(est.caTtc)} TTC</div>
-                  <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, borderRadius: 5, padding: '2px 7px', marginTop: 3, background: est.bloque ? '#FBE4E2' : est.score >= 55 ? '#E3F1E6' : '#FBEBD9', color: est.bloque ? ROUGE : est.score >= 55 ? VERT : AMBRE }}>
+                  <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, borderRadius: 999, padding: '2px 7px', marginTop: 3, background: est.bloque ? '#FBE4E2' : est.score >= 55 ? '#E3F1E6' : '#FBEBD9', color: est.bloque ? ROUGE : est.score >= 55 ? VERT : AMBRE }}>
                     score {est.score} / 100 · {est.bloque ? 'concurrent fort au centre' : est.score >= 55 ? 'favorable' : 'à creuser'}
                   </span>
                 </div>

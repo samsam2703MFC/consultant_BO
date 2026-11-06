@@ -18,12 +18,12 @@ import PnlEditor from './PnlEditor'
  * suivent le référentiel réseau (pas de surcharge locale). */
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '20px 24px', marginBottom: 14, scrollMarginTop: 14 }
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '20px 24px', marginBottom: 14, scrollMarginTop: 14 }
 const mono: React.CSSProperties = { fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '10.5px', color: '#B08A8F', fontWeight: 400 }
-const inpS: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 9, padding: '9px 11px' }
-const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, textAlign: 'left', padding: '0 8px 7px 0', borderBottom: '1px solid #ECECF0' }
-const td: React.CSSProperties = { padding: '8px 8px 8px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12.5px', verticalAlign: 'middle' }
+const inpS: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', fontWeight: 600, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '9px 11px' }
+const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'left', padding: '0 8px 7px 0', borderBottom: '1px solid #E6E0D8' }
+const td: React.CSSProperties = { padding: '8px 8px 8px 0', borderBottom: '1px solid #FBF9F5', fontSize: '12.5px', verticalAlign: 'middle' }
 
 
 /* Icônes au trait du design system (stroke, couleur courante) — pas d'emoji. */
@@ -42,12 +42,12 @@ function Help({ title, children }: { title?: string; children: React.ReactNode }
   const [open, setOpen] = useState(false)
   return (
     <span style={{ position: 'relative', display: 'inline-flex', verticalAlign: 'middle' }}>
-      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'transparent'), background: open ? ACCENT : '#F2F2F7', color: open ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+      <button onClick={() => setOpen((v) => !v)} title="Aide" aria-label="Aide" style={{ width: 19, height: 19, borderRadius: '50%', border: '1px solid ' + (open ? ACCENT : 'transparent'), background: open ? ACCENT : '#EDE7DE', color: open ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
       {open && (
         <>
           <span onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 79 }} />
-          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 80, width: 'min(340px, 82vw)', background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5A5A5F', fontWeight: 400, textAlign: 'left' }}>
-            {title && <span style={{ display: 'block', fontWeight: 600, color: '#1D1D1F', marginBottom: 5 }}>{title}</span>}
+          <span style={{ position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 80, width: 'min(340px, 82vw)', background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.16)', padding: '13px 15px', fontSize: '12.5px', lineHeight: 1.6, color: '#5C5852', fontWeight: 400, textAlign: 'left' }}>
+            {title && <span style={{ display: 'block', fontWeight: 600, color: '#1C1A17', marginBottom: 5 }}>{title}</span>}
             {children}
           </span>
         </>
@@ -192,7 +192,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
     setOpenSec((prev) => prev ?? (SECTIONS.find((s) => compl.per[s.id].filled < compl.per[s.id].total)?.id ?? 'identification'))
   }, [d, compl])
   const secBadge = (p: { filled: number; total: number }, suffix = '') => (
-    <span style={{ marginLeft: 'auto', flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, borderRadius: 6, padding: '3px 10px', background: p.filled >= p.total ? '#E7F2EA' : '#FBF6EC', color: p.filled >= p.total ? '#1A6629' : '#8A6215' }}>
+    <span style={{ marginLeft: 'auto', flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, borderRadius: 8, padding: '3px 10px', background: p.filled >= p.total ? '#E7F2EA' : '#FBF6EC', color: p.filled >= p.total ? '#1A6629' : '#8A6215' }}>
       {p.filled}/{p.total}{suffix}{p.filled >= p.total ? ' — complet' : ''}
     </span>
   )
@@ -255,15 +255,15 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           <input type={isNum ? 'number' : 'text'} step="any" className="crm-in" value={v == null ? '' : String(v)}
             onChange={(e) => patch((x) => { x.v[col] = e.target.value === '' ? null : (isNum ? Number(e.target.value) : e.target.value) })}
             style={{ ...inpS, paddingRight: unit ? 46 : 11 }} />
-          {unit && <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '10.5px', color: '#AEAEB2', pointerEvents: 'none' }}>{unit}</span>}
+          {unit && <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '10.5px', color: '#B8B2A8', pointerEvents: 'none' }}>{unit}</span>}
         </div>
       )
     }
     return (
       <div key={col}>
-        <label style={{ display: 'block', fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>{full}</span></label>
+        <label style={{ display: 'block', fontSize: '11px', color: '#7A736A', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>{full}</span></label>
         {input}
-        {help && <div style={{ fontSize: '10.5px', color: '#AEAEB2', lineHeight: 1.45, marginTop: 4 }}>{help}</div>}
+        {help && <div style={{ fontSize: '10.5px', color: '#B8B2A8', lineHeight: 1.45, marginTop: 4 }}>{help}</div>}
       </div>
     )
   }
@@ -274,7 +274,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           Enregistrer à droite, les 3 onglets sur leur propre ligne dessous. */}
       {wiz && <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 12, paddingRight: 40 }}>
         <div style={{ flex: '1 1 340px', minWidth: 0 }}>
-          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: '0 0 6px' }}>{wiz ? 'Dossier d’implantation de l’emplacement' : 'Implantations'}</p>
+          <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 6px' }}>{wiz ? 'Dossier d’implantation de l’emplacement' : 'Implantations'}</p>
           {wiz ? (
             <h1 style={{ fontSize: '22px', fontWeight: 600, letterSpacing: '-.01em', margin: 0 }}>{String(d?.v.nom ?? '') || (introuvable ? 'Dossier introuvable' : 'Chargement…')}</h1>
           ) : (
@@ -288,22 +288,22 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 avec un bouton d'enregistrement PDF. Rien n'y est ressaisi. */}
             <ChoixLangueDossier lang={langDos} onChange={setLangDos} />
             <button onClick={() => setDossier('complet')} disabled={!d || !c} title="Le dossier complet en A4 (toutes les pages + annexes) — aperçu et enregistrement PDF"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier complet
             </button>
             <button onClick={() => setDossier('synthese')} disabled={!d || !c} title="Le dossier en UNE page A4 : identité, chiffres clés, financement, compte de résultat, photos"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier 1 page
             </button>
             {/* Le dossier type : la première présentation au candidat — sans nom de
                 lieu, sans fiche Implantation, catalogue ni annexes, avec le compte
                 d'exploitation sur trois ans (demande client, oct. 2026). */}
             <button onClick={() => setDossier('type')} disabled={!d || !c} title="Le dossier type de première présentation : chiffres clés, investissement, exploitation sur 3 ans, référentiel — sans étude de marché, catalogue ni annexes"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: d && c ? 'pointer' : 'default', opacity: d && c ? 1 : 0.5 }}>
               <Ic d={IC_DOC} size={14} />Dossier type
             </button>
-            {<span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 6, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
-            {<button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
+            {<span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 8, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>}
+            {<button onClick={save} disabled={busy || !d} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>}
           </div>
         )}
       </div>}
@@ -316,19 +316,19 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             const cur = i === etape
             return (
               <button key={e.k} onClick={() => setEtape(i)} title={p ? `${p.filled}/${p.total} champs remplis${p.missing.length ? ' — manque : ' + p.missing.join(', ') : ''}` : e.lb}
-                style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 8, border: cur ? `1px solid ${ACCENT}` : '1px solid rgba(60,60,67,.12)', background: cur ? '#fff' : '#F8F8FA', borderRadius: 9, padding: '7px 12px', cursor: 'pointer', fontFamily: FONT }}>
-                <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 600, background: fait ? '#1A6629' : cur ? ACCENT : '#E5E5EA', color: fait || cur ? '#fff' : '#5A5A5F' }}>{fait ? '✓' : i + 1}</span>
-                <span style={{ fontSize: '12.5px', fontWeight: 600, color: cur ? '#1D1D1F' : '#5A5A5F', whiteSpace: 'nowrap' }}>{e.lb}</span>
+                style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 8, border: cur ? `1px solid ${ACCENT}` : '1px solid rgba(34,34,34,.12)', background: cur ? '#fff' : '#FBF9F5', borderRadius: 8, padding: '7px 12px', cursor: 'pointer', fontFamily: FONT }}>
+                <span style={{ width: 22, height: 22, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 600, background: fait ? '#1A6629' : cur ? ACCENT : '#E6E0D8', color: fait || cur ? '#fff' : '#5C5852' }}>{fait ? '✓' : i + 1}</span>
+                <span style={{ fontSize: '12.5px', fontWeight: 600, color: cur ? '#1C1A17' : '#5C5852', whiteSpace: 'nowrap' }}>{e.lb}</span>
                 {p && <span style={{ fontSize: '10.5px', fontWeight: 600, color: fait ? '#1A6629' : '#8A6215' }}>{p.filled}/{p.total}</span>}
               </button>
             )
           })}
         </div>
       ) : (
-        <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 11, padding: 3, marginBottom: 16 }}>
+        <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 11, padding: 3, marginBottom: 16 }}>
           {([['pnl', 'Compte de résultat'], ['financement', 'Financement'], ['catalogue', 'Catalogue des postes'], ['references', 'Prix au m² & fournisseurs']] as const).map(([k, lb]) => {
             const actif = k === 'catalogue' ? tab === 'catalogue' : tab === 'reseau' && partieRef === k
-            return <button key={k} onClick={() => { if (k === 'catalogue') setTab('catalogue'); else { setTab('reseau'); setPartieRef(k) } }} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, background: actif ? '#fff' : 'transparent', color: actif ? ACCENT : '#86868B', boxShadow: actif ? '0 1px 3px rgba(60,60,67,.12)' : 'none' }}>{lb}</button>
+            return <button key={k} onClick={() => { if (k === 'catalogue') setTab('catalogue'); else { setTab('reseau'); setPartieRef(k) } }} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, padding: '8px 15px', borderRadius: 8, background: actif ? '#fff' : 'transparent', color: actif ? ACCENT : '#7A736A', boxShadow: actif ? '0 1px 3px rgba(34,34,34,.12)' : 'none' }}>{lb}</button>
           })}
         </div>
       )}
@@ -336,16 +336,16 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
 
       {tab === 'reseau' && d && <ReseauTab partie={partieRef} reseau={d.reseau} onSaved={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
       {tab === 'catalogue' && d && <CatalogueTab reseau={d.reseau} onReseau={(r) => setD((x) => (x ? { ...x, reseau: r } : x))} />}
-      {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement…</div>}
+      {(tab === 'reseau' || tab === 'catalogue') && !d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement…</div>}
 
       {/* Cockpit (prop 2) + complétude (prop 3) : synthèse fixe à gauche,
           accordéon des sections à droite avec badges x/y et « Manque : … ». */}
       {tab === 'impl' && (
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 320px) 1fr', gap: 16, alignItems: 'start' }} className="crm-msg-grid">
         <div style={{ position: 'sticky', top: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: '#1D1D1F' }}>
-              <span style={{ color: '#86868B', display: 'inline-flex' }}><Ic d={IC_CHART} /></span>Le dossier en un œil
+          <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, color: '#1C1A17' }}>
+              <span style={{ color: '#7A736A', display: 'inline-flex' }}><Ic d={IC_CHART} /></span>Le dossier en un œil
               <Help title="Statut, Endettement, Apport, Plafond — en clair">
                 <b>Statut</b> — où en est l'implantation : prospect, signé, en travaux, ouvert.<br /><br />
                 <b>Budget reconstitué</b> — le coût total du projet (travaux, matériel, stock de départ…), calculé depuis les postes du dossier.<br /><br />
@@ -361,8 +361,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               ['Apport exigé', fmtE(c.apport), ''],
               ['Endettement', c.endet.toFixed(1).replace('.', ',') + ' % / plafond ' + plafond + ' %', c.endet > plafond ? '#9B2C2C' : '#1A6629'],
             ] as const).map(([l, v, col]) => (
-              <div key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', padding: '7px 0', borderBottom: '1px dashed rgba(60,60,67,.08)' }}>
-                <span style={{ color: '#86868B' }}>{l}</span><b style={{ whiteSpace: 'nowrap', color: col || '#1D1D1F' }}>{v}</b>
+              <div key={l} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', padding: '7px 0', borderBottom: '1px dashed rgba(34,34,34,.08)' }}>
+                <span style={{ color: '#7A736A' }}>{l}</span><b style={{ whiteSpace: 'nowrap', color: col || '#1C1A17' }}>{v}</b>
               </div>
             ))}
             {/* L'investissement vit dans son propre onglet (séparation demandée) :
@@ -374,7 +374,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     ? <>✓ Scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))}, lu par l'espace candidat.</>
                     : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
                 </div>
-                <button onClick={() => allerTab('invest')} style={{ display: 'block', width: '100%', marginTop: 9, background: 'none', border: '1px solid rgba(60,60,67,.18)', color: '#5A5A5F', borderRadius: 6, padding: 9, fontSize: '12px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
+                <button onClick={() => allerTab('invest')} style={{ display: 'block', width: '100%', marginTop: 9, background: 'none', border: '1px solid rgba(34,34,34,.18)', color: '#5C5852', borderRadius: 8, padding: 9, fontSize: '12px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>
                   Ouvrir l'Investissement →
                 </button>
               </div>
@@ -385,17 +385,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             const ville = String(d.v.ville ?? '').trim().toLowerCase()
             const linked = ville ? candidates.filter((cd) => (cd.zone || '').trim().toLowerCase().startsWith(ville)) : []
             return (
-              <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: '#86868B', display: 'inline-flex' }}><Ic d={IC_USERS} /></span>Candidats rattachés ({linked.length})</div>
+              <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ color: '#7A736A', display: 'inline-flex' }}><Ic d={IC_USERS} /></span>Candidats rattachés ({linked.length})</div>
                 {linked.length === 0
-                  ? <div style={{ fontSize: '12px', color: '#AEAEB2', lineHeight: 1.5 }}>Aucun candidat n'a choisi cette localisation.</div>
+                  ? <div style={{ fontSize: '12px', color: '#B8B2A8', lineHeight: 1.5 }}>Aucun candidat n'a choisi cette localisation.</div>
                   : (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {linked.map((cd) => (
                         <span key={cd.name} title={cd.closed ? 'Parcours arrêté' : (stages[cd.stageIdx] ? `Étape ${cd.stageIdx + 1} · ${stages[cd.stageIdx]}` : '')}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: cd.closed ? '#F2F2F7' : '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 6, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, color: cd.closed ? '#86868B' : '#1D1D1F' }}>
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: cd.closed ? '#EDE7DE' : '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, color: cd.closed ? '#7A736A' : '#1C1A17' }}>
                           {cd.name}
-                          <small style={{ color: cd.closed ? '#9B2C2C' : '#AEAEB2', fontWeight: 600 }}>{cd.closed ? 'arch.' : `${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}`}</small>
+                          <small style={{ color: cd.closed ? '#9B2C2C' : '#B8B2A8', fontWeight: 600 }}>{cd.closed ? 'arch.' : `${cd.stageIdx + 1}/${Math.max(stages.length, cd.stageIdx + 1)}`}</small>
                         </span>
                       ))}
                     </div>
@@ -403,14 +403,14 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               </div>
             )
           })()}
-          {!wiz && <button onClick={() => setTab('reseau')} title="Fixe pour toutes les implantations — réglé une fois" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#86868B', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
-            <span style={{ width: 32, height: 32, borderRadius: 9, background: '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#86868B', flex: '0 0 auto' }}><Ic d={IC_GEAR} /></span>
-            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5A5A5F', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b></span>
+          {!wiz && <button onClick={() => setTab('reseau')} title="Fixe pour toutes les implantations — réglé une fois" style={{ display: 'flex', alignItems: 'center', gap: 9, color: '#7A736A', cursor: 'pointer', background: 'none', border: 'none', textAlign: 'left', fontFamily: 'inherit', padding: '2px 6px' }}>
+            <span style={{ width: 32, height: 32, borderRadius: 8, background: '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#7A736A', flex: '0 0 auto' }}><Ic d={IC_GEAR} /></span>
+            <span style={{ fontSize: '11px', lineHeight: 1.35 }}><b style={{ display: 'block', color: '#5C5852', fontSize: '12px' }}>Référentiel réseau (verrouillé)</b></span>
           </button>}
         </div>
 
         <main style={{ minWidth: 0 }}>
-          {!d && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+          {!d && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
           {/* Photos de l'emplacement : elles font une page du dossier PDF. Six au
               plus, envoyées dès le choix du fichier, légende modifiable. */}
           {d && (!wiz || et.k === 'photos') && (() => {
@@ -419,17 +419,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               <div style={card}>
                 <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
                   Photos pour le dossier <span style={mono}>crm_loc_files · photo</span>
-                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#86868B', fontWeight: 400 }}>{photos.length} / 6</span>
+                  <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: '#7A736A', fontWeight: 400 }}>{photos.length} / 6</span>
                 </h3>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12, marginTop: 14 }}>
                   {photos.map((f) => (
-                    <div key={f.id} style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, overflow: 'hidden', background: '#F8F8FA' }}>
-                      <a href={f.url} target="_blank" rel="noreferrer" title="Ouvrir la photo" style={{ display: 'block', height: 118, background: `#ECECF0 center/cover no-repeat url("${f.url}")` }} />
+                    <div key={f.id} style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', background: '#FBF9F5' }}>
+                      <a href={f.url} target="_blank" rel="noreferrer" title="Ouvrir la photo" style={{ display: 'block', height: 118, background: `#E6E0D8 center/cover no-repeat url("${f.url}")` }} />
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: 6 }}>
                         <input className="crm-in" defaultValue={f.name} placeholder="légende" title="Légende imprimée sous la photo"
                           onBlur={(e) => void legender(f, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
                           style={{ ...inpS, flex: 1, minWidth: 0, padding: '5px 8px', fontSize: '11.5px', fontWeight: 600, background: '#fff' }} />
-                        <button onClick={() => void retirer(f)} title="Retirer cette photo" style={{ border: 'none', background: '#F2F2F7', color: '#86868B', borderRadius: 999, width: 22, height: 22, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0, flex: '0 0 auto' }}>✕</button>
+                        <button onClick={() => void retirer(f)} title="Retirer cette photo" style={{ border: 'none', background: '#EDE7DE', color: '#7A736A', borderRadius: 999, width: 22, height: 22, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0, flex: '0 0 auto' }}>✕</button>
                       </div>
                     </div>
                   ))}
@@ -447,8 +447,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           {/* Barre de complétude globale : où en est le dossier, en un regard. */}
           {d && compl && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '2px 2px 14px' }}>
-              <div style={{ flex: 1, height: 7, borderRadius: 6, background: '#ECECF0', overflow: 'hidden' }}>
-                <div style={{ width: compl.pct + '%', height: '100%', background: ACCENT, borderRadius: 6, transition: 'width .3s' }} />
+              <div style={{ flex: 1, height: 7, borderRadius: 8, background: '#E6E0D8', overflow: 'hidden' }}>
+                <div style={{ width: compl.pct + '%', height: '100%', background: ACCENT, borderRadius: 8, transition: 'width .3s' }} />
               </div>
               <b style={{ fontSize: '12px', color: ACCENT, whiteSpace: 'nowrap' }}>Dossier complété à {compl.pct} %</b>
             </div>
@@ -460,8 +460,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             return (
               <div key={s.id} id={'impl-' + s.id} style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
                 <button onClick={() => setOpenSec(open ? '' : s.id)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-                  <span style={{ color: '#AEAEB2', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
-                  <b style={{ fontSize: '13.5px', color: '#1D1D1F' }}>{i + 1} · {s.titre}</b>
+                  <span style={{ color: '#B8B2A8', width: 14, flex: '0 0 auto' }}>{open ? '▾' : '▸'}</span>
+                  <b style={{ fontSize: '13.5px', color: '#1C1A17' }}>{i + 1} · {s.titre}</b>
                   <span style={mono}>{s.table}</span>
                   {secBadge(p)}
                 </button>
@@ -472,7 +472,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   </div>
                 )}
                 {open && (
-                  <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #F4F4F7', paddingTop: 14 }}>
+                  <div style={{ padding: '0 18px 18px 42px', borderTop: '1px solid #FBF9F5', paddingTop: 14 }}>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px' }}>{s.champs.map(field)}</div>
                   </div>
                 )}
@@ -499,14 +499,14 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               ['charge_mensuelle', 'Charge mensuelle', fmtE(c.charge)],
               ['taux_endettement', 'Taux d’endettement (leasing exclu)', c.endet.toFixed(1).replace('.', ',') + ' %']] as const).map(([colName, lib, val]) => (
               <div key={colName}>
-                <label style={{ display: 'block', fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>crm_loc_{colName}</span></label>
+                <label style={{ display: 'block', fontSize: '11px', color: '#7A736A', fontWeight: 600, marginBottom: 4 }}>{lib}<span style={{ ...mono, display: 'block', marginTop: 1 }}>crm_loc_{colName}</span></label>
                 <input readOnly value={val} style={{ ...inpS, background: '#F4F6F4', borderStyle: 'dashed', color: c.endet > plafond && colName === 'taux_endettement' ? '#9B2C2C' : '#1A6629' }} />
               </div>
             ))}
             {field(['apport_candidat', 'Apport du candidat', 'money', '€', ''])}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #F4F4F7', paddingTop: 14 }}>
-            <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#86868B' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #FBF9F5', paddingTop: 14 }}>
+            <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#7A736A' }}>
               {d.sim.scenario_publie_at
                 ? <>✓ Dernier scénario publié le <b>{String(d.sim.scenario_publie_at).slice(0, 16).replace('T', ' à ')}</b> — {fmtE(Number(d.sim.investissement_total ?? 0))} d'investissement, lu par l'espace candidat.</>
                 : 'Aucun scénario publié : l’espace candidat ne voit pas encore ce montage.'}
@@ -518,7 +518,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               setPubBusy(false)
               if (sim) { setD((x) => (x ? { ...x, sim } : x)); setMsg('✓ Scénario publié') }
               else setMsg('Échec de la publication.')
-            }} style={{ marginLeft: 'auto', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
+            }} style={{ marginLeft: 'auto', background: '#1A6629', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: pubBusy ? 0.6 : 1 }}>
               {pubBusy ? 'Publication…' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, justifyContent: 'center' }}><Ic d={IC_SEND} size={13} />Publier le scénario</span>}
             </button>
           </div>
@@ -531,17 +531,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         <div style={card}>
           <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
             Détail des postes du catalogue <span style={mono}>crm_loc_ref_postes · crm_loc_ref_lignes</span>
-            {!wiz && <button onClick={() => setTab('catalogue')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+            {!wiz && <button onClick={() => setTab('catalogue')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(34,34,34,.18)', background: 'none', color: '#5C5852', borderRadius: 8, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               Modifier dans le Catalogue des postes →
             </button>}
           </h3>
           {(() => {
             const finLbl: Record<string, string> = { credit: 'Crédit', leasing: 'Leasing', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
-            const ecart = (x: number) => x === 0 ? <span style={{ color: '#AEAEB2' }}>0 €</span> : <span style={{ color: x < 0 ? '#1A6629' : '#9B2C2C', fontWeight: 600 }}>{x < 0 ? '− ' : '+ '}{fmtE(Math.abs(x))}</span>
+            const ecart = (x: number) => x === 0 ? <span style={{ color: '#B8B2A8' }}>0 €</span> : <span style={{ color: x < 0 ? '#1A6629' : '#9B2C2C', fontWeight: 600 }}>{x < 0 ? '− ' : '+ '}{fmtE(Math.abs(x))}</span>
             return (
               <div style={{ marginTop: 14 }}>
                 {/* En-tête de colonnes — largeurs FIXES, alignées ligne à ligne. */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #ECECF0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #E6E0D8' }}>
                   <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Poste</span>
                   <span style={{ width: 118, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'center' }}>Financement</span>
                   <span style={{ width: 96, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>Référentiel</span>
@@ -555,21 +555,21 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   const pieces = (d.files ?? []).filter((f) => f.key === key)
                   return (
                     <div key={p.code}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #F4F4F7', opacity: exclu ? 0.45 : 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 2px', borderBottom: '1px solid #FBF9F5', opacity: exclu ? 0.45 : 1 }}>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <b style={{ fontSize: '12.5px', color: '#1D1D1F', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}{p.module ? <span style={{ marginLeft: 8, fontSize: '10px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '2px 9px' }}>module</span> : null}</b>
-                        <span style={{ fontSize: '10.5px', color: '#AEAEB2' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %)` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
+                        <b style={{ fontSize: '12.5px', color: '#1C1A17', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}{p.module ? <span style={{ marginLeft: 8, fontSize: '10px', fontWeight: 600, background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '2px 9px' }}>module</span> : null}</b>
+                        <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{isProv ? `provision_pct du référentiel (${eff('provision_pct')} %)` : `${p.lignes.length} ligne${p.lignes.length > 1 ? 's' : ''} au catalogue`}{exclu ? ' — module non activé' : ''}</span>
                       </span>
                       <span style={{ width: 118, flex: '0 0 auto', textAlign: 'center' }}>
-                        <span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 6, padding: '3px 10px', whiteSpace: 'nowrap' }}>{finLbl[p.financement] ?? p.financement}</span>
+                        <span style={{ fontSize: '10.5px', fontWeight: 600, background: p.financement === 'leasing' ? '#EAF0F9' : '#F9EEF0', color: p.financement === 'leasing' ? '#2E5FA6' : ACCENT, borderRadius: 8, padding: '3px 10px', whiteSpace: 'nowrap' }}>{finLbl[p.financement] ?? p.financement}</span>
                       </span>
-                      <span style={{ width: 96, flex: '0 0 auto', fontSize: '12.5px', fontWeight: ovr ? 400 : 700, color: ovr ? '#AEAEB2' : '#1D1D1F', textAlign: 'right', fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(ref)}</span>
+                      <span style={{ width: 96, flex: '0 0 auto', fontSize: '12.5px', fontWeight: ovr ? 400 : 700, color: ovr ? '#B8B2A8' : '#1C1A17', textAlign: 'right', fontVariantNumeric: 'tabular-nums', textDecoration: exclu ? 'line-through' : 'none' }}>{fmtE(ref)}</span>
                       <span style={{ width: 112, flex: '0 0 auto' }}>
                         {isProv || exclu
-                          ? <span style={{ display: 'block', textAlign: 'right', fontSize: '12.5px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: isProv ? '#1D1D1F' : '#AEAEB2' }}>{isProv ? fmtE(retenu) : '—'}</span>
+                          ? <span style={{ display: 'block', textAlign: 'right', fontSize: '12.5px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: isProv ? '#1C1A17' : '#B8B2A8' }}>{isProv ? fmtE(retenu) : '—'}</span>
                           : <input type="number" step="any" className="crm-in" placeholder="référentiel" value={ovr ? ovr.valeur : ''}
                               onChange={(e) => { const t = e.target.value; setOvr(key, t === '' ? null : { valeur: Number(t), unit: 'eur', source: ovr?.source ?? 'devis' }) }}
-                              style={{ ...inpS, padding: '6px 9px', fontSize: '12.5px', textAlign: 'right', background: ovr ? '#F8F8FA' : '#fff', fontWeight: ovr ? 700 : 400 }} />}
+                              style={{ ...inpS, padding: '6px 9px', fontSize: '12.5px', textAlign: 'right', background: ovr ? '#FBF9F5' : '#fff', fontWeight: ovr ? 700 : 400 }} />}
                       </span>
                       <span style={{ width: 96, flex: '0 0 auto' }}>
                         {ovr && !isProv
@@ -577,7 +577,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                               style={{ ...inpS, padding: '5px 6px', fontSize: '11px', appearance: 'auto', cursor: 'pointer' }}>
                               {(['devis', 'facture', 'estimation'] as const).map((k) => <option key={k} value={k}>{SOURCE_LABEL[k]}</option>)}
                             </select>
-                          : <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px' }}>référentiel</span>}
+                          : <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '3px 10px' }}>référentiel</span>}
                       </span>
                       <span style={{ width: 88, flex: '0 0 auto', fontSize: '12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{exclu ? '' : ovr || isProv ? ecart(Math.round(retenu - ref)) : <span style={{ color: '#D2CCC2' }}>—</span>}</span>
                     </div>
@@ -585,8 +585,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                         N'apparaît qu'une fois un réel saisi (ou une pièce déjà jointe) :
                         un poste au référentiel n'a pas de devis à documenter. */}
                     {!exclu && !isProv && (ovr || pieces.length > 0) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 2px 9px 18px', borderBottom: '1px solid #F4F4F7', background: '#FBFBFD', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '10px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, flex: '0 0 auto' }}>{SOURCE_LABEL[ovr?.source ?? 'devis']}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 2px 9px 18px', borderBottom: '1px solid #FBF9F5', background: '#FBF9F5', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '10px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, flex: '0 0 auto' }}>{SOURCE_LABEL[ovr?.source ?? 'devis']}</span>
                         <input className="crm-in" placeholder="n° de devis" value={ovr?.devisNo ?? ''} disabled={!ovr}
                           onChange={(e) => ovr && setOvr(key, { ...ovr, devisNo: e.target.value })}
                           style={{ ...inpS, width: 150, padding: '5px 9px', fontSize: '12px', fontWeight: 600 }} />
@@ -594,12 +594,12 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                           onChange={(e) => ovr && setOvr(key, { ...ovr, fournisseur: e.target.value })}
                           style={{ ...inpS, width: 230, padding: '5px 9px', fontSize: '12px', fontWeight: 600 }} />
                         {pieces.map((f) => (
-                          <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
-                            <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#1D1D1F', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
-                            <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#F2F2F7', color: '#86868B', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
+                          <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
+                            <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#1C1A17', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
+                            <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#EDE7DE', color: '#7A736A', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
                           </span>
                         ))}
-                        <label style={{ fontSize: '11.5px', fontWeight: 600, color: ACCENT, cursor: upKey ? 'wait' : 'pointer', border: `1px dashed ${ACCENT}`, borderRadius: 6, padding: '4px 12px', background: '#fff', opacity: upKey ? 0.6 : 1 }}>
+                        <label style={{ fontSize: '11.5px', fontWeight: 600, color: ACCENT, cursor: upKey ? 'wait' : 'pointer', border: `1px dashed ${ACCENT}`, borderRadius: 8, padding: '4px 12px', background: '#fff', opacity: upKey ? 0.6 : 1 }}>
                           {upKey === key ? 'Envoi…' : pieces.length ? '+ autre PDF' : 'Joindre le devis (PDF)'}
                           <input type="file" accept="application/pdf,.pdf" disabled={!!upKey} style={{ display: 'none' }}
                             onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre(key, f) }} />
@@ -612,15 +612,15 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                 <datalist id="impl-fournisseurs">{fournisseursConnus.map((n) => <option key={n} value={n} />)}</datalist>
                 {/* Les deux totaux, côte à côte : ce que le réseau estime, ce que le projet coûte. */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginTop: 14 }}>
-                  <div style={{ background: '#F8F8FA', borderRadius: 11, padding: '11px 14px' }}>
-                    <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600 }}>Budget référentiel</div>
-                    <div style={{ fontSize: '18px', fontWeight: 600, color: '#86868B', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</div>
-                    <div style={{ fontSize: '11px', color: '#AEAEB2' }}>provision incluse</div>
+                  <div style={{ background: '#FBF9F5', borderRadius: 11, padding: '11px 14px' }}>
+                    <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Budget référentiel</div>
+                    <div style={{ fontSize: '18px', fontWeight: 600, color: '#7A736A', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</div>
+                    <div style={{ fontSize: '11px', color: '#B8B2A8' }}>provision incluse</div>
                   </div>
                   <div style={{ background: '#F9EEF0', borderRadius: 11, padding: '11px 14px' }}>
                     <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600 }}>Budget affiné — celui qui compte</div>
                     <div style={{ fontSize: '18px', fontWeight: 600, color: ACCENT, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</div>
-                    <div style={{ fontSize: '11px', color: '#86868B' }}>
+                    <div style={{ fontSize: '11px', color: '#7A736A' }}>
                       {c.nbAffines === 0 ? 'aucune surcharge : identique au référentiel' : <>{ecart(Math.round(c.budget - c.budgetRef))} · {c.postes.filter((x) => x.ovr && !x.exclu).length} poste{c.postes.filter((x) => x.ovr && !x.exclu).length > 1 ? 's' : ''} affiné{c.postes.filter((x) => x.ovr && !x.exclu).length > 1 ? 's' : ''}</>}
                     </div>
                   </div>
@@ -631,17 +631,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   const libres = (d.files ?? []).filter((f) => !f.key)
                   const total = (d.files ?? []).filter((f) => f.key !== 'photo').length
                   return (
-                    <div style={{ marginTop: 14, borderTop: '1px solid #ECECF0', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '12px', color: '#5A5A5F', flex: '0 0 auto' }}>
+                    <div style={{ marginTop: 14, borderTop: '1px solid #E6E0D8', paddingTop: 12, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '12px', color: '#5C5852', flex: '0 0 auto' }}>
                         <b>📎 Annexes</b> — {total === 0 ? 'aucune pièce jointe' : `${total} pièce${total > 1 ? 's' : ''} jointe${total > 1 ? 's' : ''}`}
                       </span>
                       {libres.map((f) => (
-                        <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
-                          <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#1D1D1F', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
-                          <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#F2F2F7', color: '#86868B', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
+                        <span key={f.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '4px 6px 4px 11px', maxWidth: 260 }}>
+                          <a href={f.url} target="_blank" rel="noreferrer" title={`${f.name} · ${Math.round(f.size / 1024)} Ko`} style={{ color: '#1C1A17', textDecoration: 'none', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {f.name}</a>
+                          <button onClick={() => void retirer(f)} title="Retirer cette pièce" style={{ border: 'none', background: '#EDE7DE', color: '#7A736A', borderRadius: 999, width: 18, height: 18, cursor: 'pointer', fontSize: '11px', lineHeight: 1, padding: 0 }}>✕</button>
                         </span>
                       ))}
-                      <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#1D1D1F', cursor: upKey ? 'wait' : 'pointer', border: '1px dashed transparent', borderRadius: 6, padding: '4px 12px', background: '#F2F2F7', marginLeft: 'auto', opacity: upKey ? 0.6 : 1 }}>
+                      <label style={{ fontSize: '11.5px', fontWeight: 600, color: '#1C1A17', cursor: upKey ? 'wait' : 'pointer', border: '1px dashed transparent', borderRadius: 8, padding: '4px 12px', background: '#EDE7DE', marginLeft: 'auto', opacity: upKey ? 0.6 : 1 }}>
                         {upKey === '' ? 'Envoi…' : '+ Joindre une autre pièce (PDF)'}
                         <input type="file" accept="application/pdf,.pdf" disabled={!!upKey} style={{ display: 'none' }}
                           onChange={(e) => { const f = e.target.files?.[0] ?? null; e.target.value = ''; void joindre('', f) }} />
@@ -655,7 +655,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         </div>
         </>
       )}
-      {tab === 'invest' && (!d || !c) && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+      {tab === 'invest' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
       {/* Onglet Exploitation : le compte d'exploitation prévisionnel du dossier —
           les % du référentiel réseau appliqués au CA annuel plan, le loyer réel
@@ -664,17 +664,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
         const caA = c.caA
         const pctOf = (v: number) => (caA > 0 ? (v / caA * 100).toFixed(1).replace('.', ',') + ' %' : '—')
         const row = (lib: string, sub: string, pctTxt: string, an: number, opts?: { bold?: boolean; color?: string; neg?: boolean; ctrl?: React.ReactNode; indent?: boolean; bg?: string; pcmn?: string; key?: string }) => (
-          <div key={opts?.key ?? lib} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: opts?.bold ? '9px 2px' : '6px 2px', paddingLeft: opts?.indent ? 20 : 2, borderBottom: '1px solid #F4F4F7', background: opts?.bg }}>
+          <div key={opts?.key ?? lib} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: opts?.bold ? '9px 2px' : '6px 2px', paddingLeft: opts?.indent ? 20 : 2, borderBottom: '1px solid #FBF9F5', background: opts?.bg }}>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ fontSize: opts?.bold ? '13px' : '12.5px', fontWeight: opts?.bold ? 700 : 600, color: opts?.color ?? '#1D1D1F', display: 'block' }}>{lib}</span>
-              {sub && <span style={{ fontSize: '10.5px', color: '#AEAEB2' }}>{sub}</span>}
+              <span style={{ fontSize: opts?.bold ? '13px' : '12.5px', fontWeight: opts?.bold ? 700 : 600, color: opts?.color ?? '#1C1A17', display: 'block' }}>{lib}</span>
+              {sub && <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>{sub}</span>}
             </span>
             {/* Colonnes FIXES : PCMN, réel du projet, % du CA, € / an, € / mois — alignées ligne à ligne. */}
-            <span style={{ width: 52, flex: '0 0 auto', fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace' }}>{opts?.pcmn ?? ''}</span>
+            <span style={{ width: 52, flex: '0 0 auto', fontSize: '11px', color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{opts?.pcmn ?? ''}</span>
             <span style={{ width: 168, flex: '0 0 auto' }}>{opts?.ctrl ?? null}</span>
-            <span style={{ width: 66, flex: '0 0 auto', fontSize: '11.5px', color: '#86868B', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pctTxt}</span>
-            <span style={{ width: 112, flex: '0 0 auto', fontSize: opts?.bold ? '13.5px' : '12.5px', fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: opts?.color ?? '#1D1D1F' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an))}</span>
-            <span style={{ width: 96, flex: '0 0 auto', fontSize: '11.5px', color: '#86868B', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an) / 12)} / m</span>
+            <span style={{ width: 66, flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{pctTxt}</span>
+            <span style={{ width: 112, flex: '0 0 auto', fontSize: opts?.bold ? '13.5px' : '12.5px', fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums', color: opts?.color ?? '#1C1A17' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an))}</span>
+            <span style={{ width: 96, flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{(opts?.neg || an < 0 ? '− ' : '') + fmtE(Math.abs(an) / 12)} / m</span>
           </div>
         )
         /* Le contrôle « réel » d'une ligne : un montant en € / an ou un %, et le retour au référentiel. */
@@ -685,7 +685,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             <span style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
               <input type="number" step="any" className="crm-in" placeholder="réel" value={o ? o.valeur : ''}
                 onChange={(e) => { const t = e.target.value; setOvr(key, t === '' ? null : { valeur: Number(t), unit: o?.unit ?? 'eur', source: o?.source ?? 'devis' }) }}
-                style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 92, background: o ? '#F8F8FA' : '#fff', fontWeight: o ? 700 : 400 }} />
+                style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 92, background: o ? '#FBF9F5' : '#fff', fontWeight: o ? 700 : 400 }} />
               <select className="crm-in" value={o?.unit ?? 'eur'} disabled={!o} onChange={(e) => o && setOvr(key, { ...o, unit: e.target.value as ImplOverride['unit'] })}
                 title={o ? 'Unité du réel' : 'Saisissez un réel d’abord'}
                 style={{ ...inpS, padding: '5px 4px', fontSize: '11px', width: 66, appearance: 'auto', cursor: o ? 'pointer' : 'default', opacity: o ? 1 : 0.5 }}>
@@ -698,7 +698,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           <div style={card}>
             <h3 style={{ fontSize: '15px', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 10, margin: 0, flexWrap: 'wrap' }}>
               Compte d'exploitation prévisionnel
-              {!wiz && <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.18)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              {!wiz && <button onClick={() => setTab('reseau')} style={{ marginLeft: 'auto', flex: '0 0 auto', border: '1px solid rgba(34,34,34,.18)', background: 'none', color: '#5C5852', borderRadius: 8, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 Régler la structure dans le Référentiel →
               </button>}
             </h3>
@@ -708,7 +708,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
               </div>
             ) : (
               <div style={{ marginTop: 14 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #ECECF0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 2px 6px', borderBottom: '1px solid #E6E0D8' }}>
                   <span style={{ flex: 1, ...th, padding: 0, border: 'none' }}>Ligne</span>
                   <span style={{ width: 52, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>PCMN</span>
                   <span style={{ width: 168, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>Réel du projet</span>
@@ -721,7 +721,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                     projet), sous-totaux par formule — recalculés sur l'affiné. */}
                 {c.pnl.map((it) => it.kind === 'rubrique' ? (
                   <div key={it.key}>
-                    {row(it.libelle, '', pctOf(it.retenuAn), -it.retenuAn, { neg: true, bold: true, bg: '#FBFBFD', key: 'r:' + it.key })}
+                    {row(it.libelle, '', pctOf(it.retenuAn), -it.retenuAn, { neg: true, bold: true, bg: '#FBF9F5', key: 'r:' + it.key })}
                     {it.lignes.map((x) => x.poste.special === 'loyer'
                       ? row(x.lib, x.duBail ? 'bail du dossier — loyer + charges par mois, hors TVA' : `bail non renseigné — estimation au % réseau (${x.refPct} %) en attendant`, pctOf(x.retenuAn), -x.retenuAn, { neg: true, indent: true, pcmn: x.poste.pcmn, key: 'l:' + x.k, ctrl: (
                           <span style={{ display: 'flex', gap: 5, alignItems: 'flex-end' }}>
@@ -729,11 +729,11 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                                 chacune porte son libellé, même quand elle contient un chiffre. */}
                             {([['loyer_mensuel', 'Loyer / mois', 'Loyer mensuel hors charges, hors TVA'], ['charges_mensuelles', 'Charges / mois', 'Charges locatives mensuelles (0 si le bail n’en prévoit pas)']] as const).map(([col, lbl, tip]) => (
                               <label key={col} title={tip} style={{ display: 'flex', flexDirection: 'column', gap: 2, width: 80 }}>
-                                <span style={{ fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, whiteSpace: 'nowrap' }}>{lbl}</span>
+                                <span style={{ fontSize: '9px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, whiteSpace: 'nowrap' }}>{lbl}</span>
                                 <input type="number" step="any" className="crm-in" placeholder="—"
                                   value={d.v[col] == null || d.v[col] === '' ? '' : String(Number(d.v[col]))}
                                   onChange={(e) => { const t = e.target.value; patch((y) => { y.v[col] = t === '' ? null : Number(t) }) }}
-                                  style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 80, background: d.v[col] == null || d.v[col] === '' ? '#fff' : '#F8F8FA', fontWeight: 600 }} />
+                                  style={{ ...inpS, padding: '5px 8px', fontSize: '12px', textAlign: 'right', width: 80, background: d.v[col] == null || d.v[col] === '' ? '#fff' : '#FBF9F5', fontWeight: 600 }} />
                               </label>
                             ))}
                           </span>
@@ -753,7 +753,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           </div>
         )
       })()}
-      {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#AEAEB2', fontSize: '13px' }}>Chargement de l'implantation…</div>}
+      {tab === 'exploit' && (!d || !c) && <div style={{ ...card, color: '#B8B2A8', fontSize: '13px' }}>Chargement de l'implantation…</div>}
 
       {/* Dernière étape : les trois formes du dossier imprimable (rien n'y est ressaisi). */}
       {wiz && tab === 'dossier' && (
@@ -763,23 +763,23 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
             {([['complet', 'Dossier complet', 'Toutes les pages + annexes (études, devis)'], ['synthese', 'Dossier 1 page', 'Identité, chiffres clés, financement, compte de résultat'], ['type', 'Dossier type', 'Première présentation au candidat, exploitation sur 3 ans']] as const).map(([m, lb, tip]) => (
               <button key={m} onClick={() => setDossier(m)} disabled={!d || !c}
-                style={{ textAlign: 'left', border: '1px solid rgba(60,60,67,.12)', background: '#fff', borderRadius: 12, padding: '14px 16px', cursor: d && c ? 'pointer' : 'default', fontFamily: FONT, opacity: d && c ? 1 : 0.5 }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '14px', fontWeight: 600, color: '#1D1D1F' }}><Ic d={IC_DOC} size={15} />{lb}</span>
-                <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 4 }}>{tip}</span>
+                style={{ textAlign: 'left', border: '1px solid rgba(34,34,34,.12)', background: '#fff', borderRadius: 12, padding: '14px 16px', cursor: d && c ? 'pointer' : 'default', fontFamily: FONT, opacity: d && c ? 1 : 0.5 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}><Ic d={IC_DOC} size={15} />{lb}</span>
+                <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 4 }}>{tip}</span>
               </button>
             ))}
           </div>
         </div>
       )}
       {wiz && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.08)' }}>
           <button onClick={() => setEtape((x) => Math.max(0, x - 1))} disabled={etape === 0}
-            style={{ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '10px 18px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: etape === 0 ? 'default' : 'pointer', opacity: etape === 0 ? 0.4 : 1 }}>‹ Précédent</button>
-          <span style={{ fontSize: '12px', color: '#86868B' }}>Étape {etape + 1} sur {ETAPES_IMPL.length}</span>
+            style={{ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '10px 18px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: etape === 0 ? 'default' : 'pointer', opacity: etape === 0 ? 0.4 : 1 }}>‹ Précédent</button>
+          <span style={{ fontSize: '12px', color: '#7A736A' }}>Étape {etape + 1} sur {ETAPES_IMPL.length}</span>
           <span style={{ marginLeft: 'auto' }} />
           {etape < ETAPES_IMPL.length - 1
-            ? <button onClick={() => { if (dirty) void save(); setEtape((x) => x + 1) }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et suivant ›' : 'Suivant ›'}</button>
-            : <button onClick={() => { if (dirty) void save().then(() => onCloseAssistant?.()); else onCloseAssistant?.() }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et fermer' : 'Terminer'}</button>}
+            ? <button onClick={() => { if (dirty) void save(); setEtape((x) => x + 1) }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et suivant ›' : 'Suivant ›'}</button>
+            : <button onClick={() => { if (dirty) void save().then(() => onCloseAssistant?.()); else onCloseAssistant?.() }} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>{dirty ? 'Enregistrer et fermer' : 'Terminer'}</button>}
         </div>
       )}
 
@@ -791,8 +791,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   return createPortal(
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 205, display: 'flex', justifyContent: 'center', overflowY: 'auto', padding: '28px 16px' }}>
       <div onClick={fermerWiz} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 1400, height: 'fit-content', background: '#fff', borderRadius: 18, padding: '22px 26px 24px', boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
-        <button onClick={fermerWiz} aria-label="Fermer" title="Fermer (Échap)" style={{ position: 'absolute', top: 14, right: 14, width: 30, height: 30, border: 'none', background: '#F2F2F7', borderRadius: 8, cursor: 'pointer', fontSize: '15px', color: '#5A5A5F', zIndex: 1 }}>✕</button>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 1400, height: 'fit-content', background: '#fff', borderRadius: 12, padding: '22px 26px 24px', boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
+        <button onClick={fermerWiz} aria-label="Fermer" title="Fermer (Échap)" style={{ position: 'absolute', top: 14, right: 14, width: 30, height: 30, border: 'none', background: '#EDE7DE', borderRadius: 8, cursor: 'pointer', fontSize: '15px', color: '#5C5852', zIndex: 1 }}>✕</button>
         {ecran}
       </div>
     </div>,
@@ -818,11 +818,11 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
   }
   // Étiquettes d'unités en colonne fixe : champs et unités alignés verticalement.
   const numField = (k: string, lib: string, unit: string) => (
-    <div key={k} style={{ display: 'grid', gridTemplateColumns: '1fr 82px 62px', gap: 8, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12.5px' }}>
+    <div key={k} style={{ display: 'grid', gridTemplateColumns: '1fr 82px 62px', gap: 8, alignItems: 'center', padding: '7px 0', borderBottom: '1px solid #FBF9F5', fontSize: '12.5px' }}>
       <span>{lib}<span style={{ ...mono, display: 'block' }}>crm_loc_ref_{k}</span></span>
       <input type="number" step="any" disabled={!isAdmin} value={Number(ref[k] ?? 0)} onChange={(e) => setRef((x) => ({ ...x, [k]: Number(e.target.value) }))}
-        style={{ fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, background: isAdmin ? '#F8F8FA' : '#F2F2F7', border: '1px solid rgba(60,60,67,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box', textAlign: 'right' }} />
-      <span style={{ fontSize: '11px', color: '#86868B', whiteSpace: 'nowrap' }}>{unit}</span>
+        style={{ fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, background: isAdmin ? '#FBF9F5' : '#EDE7DE', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box', textAlign: 'right' }} />
+      <span style={{ fontSize: '11px', color: '#7A736A', whiteSpace: 'nowrap' }}>{unit}</span>
     </div>
   )
   const groups: [string, [string, string, string][]][] = [
@@ -849,7 +849,7 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
       <div style={{ background: '#FBF6EC', border: '1px solid rgba(158,113,35,.25)', borderRadius: 10, padding: '10px 13px', fontSize: '11px', color: '#8A6215', lineHeight: 1.5, margin: '2px 0 12px' }}>⚠ Modifier le référentiel change les valeurs de <b>toutes</b> les implantations.</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         {msg && <span style={{ fontSize: '12px', fontWeight: 600, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
+        {isAdmin && <button onClick={save} disabled={busy} style={{ marginLeft: 'auto', background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: '13px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer les défauts réseau'}</button>}
       </div>
       </>}
     </div>
@@ -897,7 +897,7 @@ function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: Imp
     if (Object.keys(body).length) void envoyer(o, body)
   }
   const maj = (o: string, k: keyof EdPrix, x: string) => { setEd((m) => ({ ...m, [o]: { ...m[o], [k]: x } })); dire(o, '') }
-  const champ: React.CSSProperties = { boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 7px', height: 28 }
+  const champ: React.CSSProperties = { boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E6E0D8', borderRadius: 8, padding: '4px 7px', height: 28 }
   const touche = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }
   const ajouter = async () => {
     const r = await addImplPrixM2('Nouvel ouvrage')
@@ -914,7 +914,7 @@ function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: Imp
       <datalist id="ref-prix-fournisseurs">{connus.map((n) => <option key={n} value={n} />)}</datalist>
       <div style={{ overflowX: 'auto' }}>
         <div style={{ minWidth: 820 }}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '10.5px', color: '#86868B', padding: '0 0 4px', borderBottom: '1px solid #E5E5EA' }}>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: '10.5px', color: '#7A736A', padding: '0 0 4px', borderBottom: '1px solid #E6E0D8' }}>
             {[
               <span key="o" style={{ flex: 1 }}>Ouvrage</span>,
               <span key="f" style={{ width: 180, flex: '0 0 auto' }}>Fournisseur</span>,
@@ -933,7 +933,7 @@ function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: Imp
             const u = UNITES_PRIX.find((x) => x[0] === (p.unite ?? 'm2')) ?? UNITES_PRIX[0]
             const st = etat[p.ouvrage] ?? ''
             return (
-              <div key={p.ouvrage} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
+              <div key={p.ouvrage} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '4px 0', borderBottom: '1px solid #FBF9F5', fontSize: '12px' }}>
                 <input value={v.libelle} aria-label="Ouvrage" autoFocus={focus === p.ouvrage} onFocus={(e) => { if (focus === p.ouvrage) { e.target.select(); setFocus('') } }}
                   onChange={(e) => maj(p.ouvrage, 'libelle', e.target.value)} onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche}
                   style={{ ...champ, flex: 1, minWidth: 0, fontWeight: 500 }} />
@@ -946,20 +946,20 @@ function PrixM2Carte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (r: Imp
                 </select>
                 <input type="text" inputMode="decimal" value={v.min} aria-label="Minimum" onChange={(e) => maj(p.ouvrage, 'min', e.target.value)}
                   onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche} style={{ ...champ, width: 70, flex: '0 0 auto', textAlign: 'right', fontWeight: 500 }} />
-                <span style={{ width: 10, flex: '0 0 auto', textAlign: 'center', color: '#86868B' }}>–</span>
+                <span style={{ width: 10, flex: '0 0 auto', textAlign: 'center', color: '#7A736A' }}>–</span>
                 <input type="text" inputMode="decimal" value={v.max} aria-label="Maximum" onChange={(e) => maj(p.ouvrage, 'max', e.target.value)}
                   onBlur={() => enregistrer(p.ouvrage)} onKeyDown={touche} style={{ ...champ, width: 70, flex: '0 0 auto', textAlign: 'right', fontWeight: 500 }} />
-                <span style={{ width: 36, flex: '0 0 auto', fontSize: '11px', color: '#86868B' }}>{u[2]}</span>
-                <span title={st.startsWith('⚠') ? st : p.surface} style={{ width: 80, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: st.startsWith('⚠') ? '#9B2C2C' : st === '✓' ? '#1A6629' : '#86868B' }}>{st && st !== '…' ? st : p.surface}</span>
+                <span style={{ width: 36, flex: '0 0 auto', fontSize: '11px', color: '#7A736A' }}>{u[2]}</span>
+                <span title={st.startsWith('⚠') ? st : p.surface} style={{ width: 80, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: st.startsWith('⚠') ? '#9B2C2C' : st === '✓' ? '#1A6629' : '#7A736A' }}>{st && st !== '…' ? st : p.surface}</span>
                 <button type="button" title="Retirer cette ligne" onClick={() => void retirer(p)}
-                  style={{ width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#F2F2F7', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5A5A5F', padding: 0 }}>✕</button>
+                  style={{ width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#EDE7DE', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5C5852', padding: 0 }}>✕</button>
               </div>
             )
           })}
         </div>
       </div>
       <button type="button" onClick={() => void ajouter()}
-        style={{ marginTop: 10, background: '#F2F2F7', border: '1px solid transparent', borderRadius: 6, padding: '6px 12px', fontFamily: 'inherit', fontSize: '12px', color: '#1D1D1F', cursor: 'pointer' }}>＋ Ajouter une ligne</button>
+        style={{ marginTop: 10, background: '#EDE7DE', border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontFamily: 'inherit', fontSize: '12px', color: '#1C1A17', cursor: 'pointer' }}>＋ Ajouter une ligne</button>
     </div>
   )
 }
@@ -981,8 +981,8 @@ function FournisseursCarte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (
     setSaisie((s) => ({ ...s, [corps]: null }))
     if (n) void run(corps, { entreprise: n })
   }
-  const ctl: React.CSSProperties = { width: 200, flex: '0 0 auto', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 6, padding: '4px 6px', height: 28 }
-  const petit: React.CSSProperties = { width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#F2F2F7', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5A5A5F', padding: 0 }
+  const ctl: React.CSSProperties = { width: 200, flex: '0 0 auto', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12px', background: '#fff', border: '1px solid #E6E0D8', borderRadius: 8, padding: '4px 6px', height: 28 }
+  const petit: React.CSSProperties = { width: 24, height: 24, flex: '0 0 auto', border: 'none', background: '#EDE7DE', borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit', fontSize: '11px', color: '#5C5852', padding: 0 }
   return (
     <div style={card}>
       <h3 style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 8px' }}>Fournisseurs réseau <span style={mono}>crm_loc_ref_fournisseurs</span></h3>
@@ -990,14 +990,14 @@ function FournisseursCarte({ reseau, onSaved }: { reseau: ImplReseau; onSaved: (
         const choix = f.choix ?? (f.entreprise ? [f.entreprise] : [])
         const enSaisie = saisie[f.corps] != null
         return (
-          <div key={f.corps} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #F4F4F7', fontSize: '12px' }}>
+          <div key={f.corps} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '5px 0', borderBottom: '1px solid #FBF9F5', fontSize: '12px' }}>
             <span style={{ flex: 1, minWidth: 0 }}>{f.libelle}</span>
             {enSaisie
               ? <input autoFocus value={saisie[f.corps] ?? ''} placeholder="Nom de l’entreprise" maxLength={160}
                   onChange={(e) => { const x = e.target.value; setSaisie((s) => ({ ...s, [f.corps]: x })) }}
                   onKeyDown={(e) => { if (e.key === 'Enter') valider(f.corps); if (e.key === 'Escape') { e.stopPropagation(); setSaisie((s) => ({ ...s, [f.corps]: null })) } }}
                   onBlur={() => valider(f.corps)} style={ctl} />
-              : <select value={f.entreprise ?? ''} style={{ ...ctl, color: f.entreprise ? '#1D1D1F' : '#86868B' }}
+              : <select value={f.entreprise ?? ''} style={{ ...ctl, color: f.entreprise ? '#1C1A17' : '#7A736A' }}
                   onChange={(e) => { const v = e.target.value; if (v === AJOUTER) setSaisie((s) => ({ ...s, [f.corps]: '' })); else void run(f.corps, { entreprise: v }) }}>
                   <option value="">à nommer au dossier</option>
                   {choix.map((n) => <option key={n} value={n}>{n}</option>)}
@@ -1033,13 +1033,13 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
   const totBrut = reseau.postes.reduce((s, p) => s + posteBrut(p), 0)
   const nLignes = reseau.postes.reduce((s, p) => s + p.lignes.length, 0)
   const finLbl: Record<string, string> = { credit: 'Crédit bancaire', leasing: 'Leasing matériel', garantie: 'Garantie locative', ligne_credit: 'Ligne de crédit', pret_marque: 'Prêt de la marque' }
-  const cellIn: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
+  const cellIn: React.CSSProperties = { fontFamily: FONT, fontSize: '12.5px', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 9px', width: '100%', boxSizing: 'border-box' }
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         {([['Postes', String(reseau.postes.length)], ['Lignes au catalogue', String(nLignes)], ['Total budget', fmtE(totBrut)]] as const).map(([l, v]) => (
-          <div key={l} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '10px 16px' }}>
-            <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600 }}>{l}</div>
+          <div key={l} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '10px 16px' }}>
+            <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>{l}</div>
             <div style={{ fontSize: '17px', marginTop: 3, fontWeight: 600, whiteSpace: 'nowrap' }}>{v}</div>
           </div>
         ))}
@@ -1051,37 +1051,37 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
           <div key={p.code} style={{ ...card, padding: 0, overflow: 'hidden', marginBottom: 10 }}>
             {/* Ligne du poste : libellé à gauche, badges et montants en COLONNES FIXES. */}
             <button onClick={() => setOpenPoste(open ? null : p.code)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 18px', border: 'none', background: 'none', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-              <span style={{ color: '#AEAEB2', flex: '0 0 auto', width: 14 }}>{open ? '▾' : '▸'}</span>
+              <span style={{ color: '#B8B2A8', flex: '0 0 auto', width: 14 }}>{open ? '▾' : '▸'}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <b style={{ fontSize: '13.5px', color: '#1D1D1F', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
-                <span style={{ fontSize: '11px', color: '#86868B' }}>{p.description}</span>
+                <b style={{ fontSize: '13.5px', color: '#1C1A17', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.libelle}</b>
+                <span style={{ fontSize: '11px', color: '#7A736A' }}>{p.description}</span>
               </span>
               {/* Toggle Crédit / Leasing : un clic bascule le financement du poste et
                   l'enregistre aussitôt. Colonne fixe pour rester aligné ligne à ligne. */}
               <span style={{ width: 148, flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
                 {p.financement === 'credit' || p.financement === 'leasing' ? (
-                  <span style={{ display: 'inline-flex', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, overflow: 'hidden' }}>
+                  <span style={{ display: 'inline-flex', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, overflow: 'hidden' }}>
                     {([['credit', 'Crédit'], ['leasing', 'Leasing']] as const).map(([k, lbl]) => (
                       <span key={k} role="button" title={`Financer ce poste en ${lbl.toLowerCase()}`}
                         onClick={() => { if (p.financement !== k && !busy) void run(saveImplPoste(p.code, { financement: k })) }}
                         style={{ fontSize: '10.5px', fontWeight: 600, padding: '3px 11px', cursor: 'pointer',
                           background: p.financement === k ? (k === 'leasing' ? '#2E5FA6' : ACCENT) : '#fff',
-                          color: p.financement === k ? '#fff' : '#AEAEB2' }}>{lbl}</span>
+                          color: p.financement === k ? '#fff' : '#B8B2A8' }}>{lbl}</span>
                     ))}
                   </span>
                 ) : (
-                  <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span>
+                  <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '3px 10px' }}>{finLbl[p.financement] ?? p.financement}</span>
                 )}
               </span>
               {/* Annexe 8 du DIP : bâtiment · matériel · enseigne · hors annexe (colonne fixe). */}
               <span style={{ width: 112, flex: '0 0 auto' }} onClick={(e) => e.stopPropagation()}>
                 <select value={p.annexe8 ?? ''} disabled={busy} title="Où ce poste figure dans l’annexe 8 du DIP (frais d’aménagement) : finition du bâtiment, matériel et équipements, enseigne — ou pas du tout"
                   onChange={(e) => void run(saveImplPoste(p.code, { annexe8: e.target.value }))}
-                  style={{ fontFamily: FONT, fontSize: '11px', fontWeight: 600, width: '100%', background: '#F2F2F7', border: '1px solid transparent', borderRadius: 6, padding: '3px 6px', color: p.annexe8 ? '#1D1D1F' : '#86868B', cursor: 'pointer' }}>
+                  style={{ fontFamily: FONT, fontSize: '11px', fontWeight: 600, width: '100%', background: '#EDE7DE', border: '1px solid transparent', borderRadius: 8, padding: '3px 6px', color: p.annexe8 ? '#1C1A17' : '#7A736A', cursor: 'pointer' }}>
                   {NATURES_ANNEXE8.map(([v, l]) => <option key={v} value={v}>{v ? `Annexe 8 · ${l}` : 'Hors annexe 8'}</option>)}
                 </select>
               </span>
-              <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px' }}>module</span> : ''}</span>
+              <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center' }}>{p.module ? <span style={{ fontSize: '10.5px', fontWeight: 600, background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '3px 10px' }}>module</span> : ''}</span>
               <span style={{ width: 110, flex: '0 0 auto', fontSize: '13px', fontWeight: 600, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{p.code === 'provision' ? 'calculée' : fmtE(brut)}</span>
             </button>
             {open && (
@@ -1118,10 +1118,10 @@ function CatalogueTab({ reseau, onReseau }: { reseau: ImplReseau; onReseau: (r: 
                   </table>
                   </div>
                 )}
-                {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel).' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
+                {p.lignes.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', padding: '6px 0' }}>{p.code === 'provision' ? 'Poste calculé (provision_pct du référentiel).' : 'Aucune ligne au catalogue pour ce poste.'}</div>}
                 {isAdmin && p.code !== 'provision' && (
                   <div style={{ marginTop: 12 }}>
-                    <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', qty: 1, prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(60,60,67,.25)', background: 'none', color: '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
+                    <button onClick={() => void run(addImplLigne(p.code, { produit: 'Nouvelle ligne', qty: 1, prixNet: 0 }))} disabled={busy} style={{ border: '1px dashed rgba(34,34,34,.25)', background: 'none', color: '#5C5852', borderRadius: 8, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Ajouter une ligne</button>
                   </div>
                 )}
               </div>

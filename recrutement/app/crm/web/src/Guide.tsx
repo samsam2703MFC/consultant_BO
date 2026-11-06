@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 type Entry = { q: string; a: string; where?: string; kw?: string }
 type Group = { icon: string; title: string; view?: string; intro?: string; items: Entry[] }
@@ -111,17 +111,17 @@ function buildPrintHtml(groups: Group[]): string {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Guide — L'Atelier By CRM</title><style>
     @page{size:A4;margin:14mm}
     *{box-sizing:border-box}
-    body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1D1D1F;font-size:10pt;line-height:1.5;margin:0}
+    body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1C1A17;font-size:10pt;line-height:1.5;margin:0}
     h1{font-size:19pt;margin:0 0 2mm;color:#8D1D2C}
-    .sub{color:#86868B;font-size:9pt;margin:0 0 6mm}
+    .sub{color:#7A736A;font-size:9pt;margin:0 0 6mm}
     section{break-inside:avoid;margin:0 0 5mm}
-    h2{font-size:11.5pt;margin:0 0 1.5mm;border-bottom:.4mm solid rgba(60,60,67,.15);padding-bottom:1mm}
+    h2{font-size:11.5pt;margin:0 0 1.5mm;border-bottom:.4mm solid rgba(34,34,34,.15);padding-bottom:1mm}
     .intro{color:#6b4420;font-size:9pt;margin:0 0 2mm}
     .qa{margin:0 0 2mm}
     .qa b{font-size:9.5pt}
     .qa p{margin:.5mm 0 0}
     .where{color:#8D1D2C}
-    footer{margin-top:6mm;border-top:.3mm solid rgba(60,60,67,.15);padding-top:2mm;color:#86868B;font-size:7.5pt}
+    footer{margin-top:6mm;border-top:.3mm solid rgba(34,34,34,.15);padding-top:2mm;color:#7A736A;font-size:7.5pt}
   </style></head><body>
     <h1>Prise en main — L'Atelier By CRM</h1>
     <p class="sub">Guide complet du fonctionnement du CRM · à conserver</p>
@@ -154,46 +154,46 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 220, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '32px 16px', fontFamily: FONT }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(820px, 96vw)', background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', overflow: 'hidden' }}>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(820px, 96vw)', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', overflow: 'hidden' }}>
         {/* En-tête + recherche (collant) */}
         <div style={{ position: 'sticky', top: 0, background: 'linear-gradient(180deg,#FFFFFF,#FFFFFF 70%,rgba(252,251,248,0))', padding: '20px 22px 14px', zIndex: 2 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: '19px', fontWeight: 600, color: '#1D1D1F' }}>Prise en main du CRM</div>
-              <div style={{ fontSize: '13px', color: '#86868B', marginTop: 3 }}>Cherchez une fonction ou une question — tout le fonctionnement du CRM sur une page.</div>
+              <div style={{ fontSize: '19px', fontWeight: 600, color: '#1C1A17' }}>Prise en main du CRM</div>
+              <div style={{ fontSize: '13px', color: '#7A736A', marginTop: 3 }}>Cherchez une fonction ou une question — tout le fonctionnement du CRM sur une page.</div>
             </div>
             <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
-              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
-              <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 38, height: 38, cursor: 'pointer', fontSize: '15px', fontFamily: 'inherit' }}>✕</button>
+              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
+              <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 38, height: 38, cursor: 'pointer', fontSize: '15px', fontFamily: 'inherit' }}>✕</button>
             </div>
           </div>
           <div style={{ position: 'relative' }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#AEAEB2" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)' }}><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher : « envoyer un e-mail », « couleur candidat », « signature »…"
-              style={{ width: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 12, padding: '12px 14px 12px 40px', fontSize: '14px', fontFamily: 'inherit', background: '#fff', outline: 'none' }} />
+              style={{ width: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 12, padding: '12px 14px 12px 40px', fontSize: '14px', fontFamily: 'inherit', background: '#fff', outline: 'none' }} />
           </div>
           {!query && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
               {GUIDE.filter((g) => g.view).map((g) => (
-                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span>{g.icon}</span>{g.title}
                 </button>
               ))}
             </div>
           )}
-          {query && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 10 }}>{count} résultat{count > 1 ? 's' : ''} pour « {q.trim()} »</div>}
+          {query && <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 10 }}>{count} résultat{count > 1 ? 's' : ''} pour « {q.trim()} »</div>}
         </div>
 
         {/* Corps du guide */}
         <div style={{ padding: '4px 22px 24px', maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }}>
           {groups.length === 0 && (
-            <div style={{ textAlign: 'center', color: '#AEAEB2', fontSize: '14px', padding: '40px 0' }}>Aucun résultat. Essayez un autre mot (ex. « e-mail », « RDV », « document »).</div>
+            <div style={{ textAlign: 'center', color: '#B8B2A8', fontSize: '14px', padding: '40px 0' }}>Aucun résultat. Essayez un autre mot (ex. « e-mail », « RDV », « document »).</div>
           )}
           {groups.map((g) => (
             <section key={g.title} style={{ marginBottom: 18 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid rgba(60,60,67,.09)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid rgba(34,34,34,.09)' }}>
                 <span style={{ fontSize: '18px' }}>{g.icon}</span>
-                <div style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F', flex: 1 }}>{g.title}</div>
+                <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17', flex: 1 }}>{g.title}</div>
                 {g.view && onGo && (
                   <button onClick={() => go(g.view)} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 6px' }}>Ouvrir →</button>
                 )}
@@ -201,8 +201,8 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
               {g.intro && !query && <div style={{ fontSize: '12.5px', color: '#6b4420', marginBottom: 10 }}>{g.intro}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {g.items.map((it) => (
-                  <div key={it.q} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.09)', borderRadius: 12, padding: '12px 14px' }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F', marginBottom: 4 }}>{it.q}</div>
+                  <div key={it.q} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.09)', borderRadius: 12, padding: '12px 14px' }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 4 }}>{it.q}</div>
                     <div style={{ fontSize: '13px', color: '#4A4640', lineHeight: 1.55 }}>{it.a}</div>
                     {it.where && <div style={{ fontSize: '11.5px', color: ACCENT, marginTop: 6, fontWeight: 600 }}>📍 {it.where}</div>}
                   </div>

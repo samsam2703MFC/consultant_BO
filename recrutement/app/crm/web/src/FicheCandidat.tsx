@@ -29,8 +29,8 @@ import { smsStatutVue, libelleSmsStatut } from './api'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
-const BD = 'rgba(60,60,67,.09)'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const BD = 'rgba(34,34,34,.09)'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 /** Une ligne du fil. `note` : c'est une annotation (index dans c.notes) —
  *  elle peut alors être épinglée en tête du fil, ou désépinglée. */
@@ -258,52 +258,52 @@ export function FicheCandidat({
   // anciens boutons « Répondu / Sans réponse » du fil n'en posaient aucune.
   const panneauAppel = onRappelTraite && traiteOuvert ? (
                     <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <div style={{ fontSize: '11.5px', color: '#5A5A5F' }}>Que s'est-il passé ?</div>
+                      <div style={{ fontSize: '11.5px', color: '#5C5852' }}>Que s'est-il passé ?</div>
                       {([
                         ['repondu', '📞 A répondu', 0],
                         ['attente', "⏳ En attente de sa réponse", 7],
                         ['sans_reponse', '📵 Pas de réponse', 2],
                       ] as const).map(([k, lbl, j]) => (
                         <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
-                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(60,60,67,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5A5A5F', borderRadius: 9, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
+                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
                       ))}
                       {issue && (
                         <>
-                          <div style={{ fontSize: '11.5px', color: '#5A5A5F', marginTop: 2 }}>
+                          <div style={{ fontSize: '11.5px', color: '#5C5852', marginTop: 2 }}>
                             {issue === 'repondu' ? 'Prochain rappel (facultatif)' : 'On le relance quand ?'}
                           </div>
                           <input type="datetime-local" value={quandSuite} onChange={(e) => setQuandSuite(e.target.value)}
-                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
                         </>
                       )}
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
                         <button disabled={!issue || busy}
                           onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#C7C7CC', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
+                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
                       </div>
                     </div>
                   ) : null
-  const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '0 0 8px' }
-  const ic: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', borderRadius: 9, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
-  const chip: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', borderRadius: 6, padding: '7px 13px', fontSize: '12px', fontWeight: 600, color: '#1D1D1F', cursor: 'pointer', fontFamily: FONT }
-  const champ: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }
+  const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '0 0 8px' }
+  const ic: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
+  const chip: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: '12px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT }
+  const champ: React.CSSProperties = { border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }
   const tab = (k: Onglet, titre: string, n?: React.ReactNode): React.ReactNode => (
     <button onClick={() => setOnglet(k)}
       style={{
         padding: '13px 15px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
         background: 'none', border: 'none', borderBottom: '2px solid ' + (onglet === k ? ACCENT : 'transparent'),
-        color: onglet === k ? '#1D1D1F' : '#86868B', marginBottom: -1,
+        color: onglet === k ? '#1C1A17' : '#7A736A', marginBottom: -1,
       }}>
-      {titre}{n != null && <span style={{ fontSize: '11px', color: '#AEAEB2', marginLeft: 5 }}>{n}</span>}
+      {titre}{n != null && <span style={{ fontSize: '11px', color: '#B8B2A8', marginLeft: 5 }}>{n}</span>}
     </button>
   )
 
   return (
     <div className={inline ? undefined : 'crm-fiche-fond'} style={inline ? { position: 'relative', height: '100%', display: 'flex' } : { position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       {!inline && <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(2px)' }} />}
-      <div className={inline ? undefined : 'crm-fiche-carte'} style={{ position: 'relative', width: inline ? '100%' : 'min(1080px, 97vw)', height: inline ? '100%' : 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', borderRadius: inline ? 0 : 16, overflow: 'hidden', boxShadow: inline ? 'none' : '0 24px 60px rgba(0,0,0,.34)', animation: inline ? undefined : 'crmUp .22s ease', fontFamily: FONT, color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
+      <div className={inline ? undefined : 'crm-fiche-carte'} style={{ position: 'relative', width: inline ? '100%' : 'min(1080px, 97vw)', height: inline ? '100%' : 'min(760px, 94vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', borderRadius: inline ? 0 : 16, overflow: 'hidden', boxShadow: inline ? 'none' : '0 24px 60px rgba(0,0,0,.34)', animation: inline ? undefined : 'crmUp .22s ease', fontFamily: FONT, color: '#1C1A17', WebkitFontSmoothing: 'antialiased' }}>
 
         {/* ---- Barre de titre : qui, et les deux gestes de contact ---- */}
         <div className="crm-fiche-tete" style={{ background: '#fff', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 14, flex: '0 0 auto' }}>
@@ -320,14 +320,14 @@ export function FicheCandidat({
               {/* Langue : visible d'emblée, avant d'écrire ou d'appeler. */}
               {c.lang && c.lang !== 'fr' && (
                 <span title={`Langue du candidat : ${c.lang === 'nl' ? 'néerlandais' : 'anglais'} — tout lui est envoyé dans cette langue (réglable dans Profil).`}
-                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.24)', borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', letterSpacing: '.04em' }}>
+                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.24)', borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', letterSpacing: '.04em' }}>
                   {c.lang.toUpperCase()}
                 </span>
               )}
               {/* Le lieu souhaité à côté du nom (la carte « Candidat X — Lieu
                   souhaité » de la feuille du client) : on le lit avant d'appeler. */}
               <span title={`Lieu souhaité : ${c.zone || 'à définir'} — se change dans Profil → Emplacement visé`} className="crm-fiche-lieu"
-                style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 600, color: c.zone ? ACCENT : '#86868B', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(60,60,67,.12)'), borderRadius: 6, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 600, color: c.zone ? ACCENT : '#7A736A', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(34,34,34,.12)'), borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 📍 Lieu souhaité : {c.zone || 'à définir'}
               </span>
               {/* Langue du lieu visé (FR, NL, FR · NL, DE) — la même que dans Emplacements et Localisations. */}
@@ -336,12 +336,12 @@ export function FicheCandidat({
               <span style={{ flex: '0 0 auto' }}><ChoixFormule valeur={c.formule} onChange={(f) => onFormule?.(f)} desactive={!onFormule} /></span>
               {c.leadStatus && !clos && (
                 <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
-                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 6, padding: '3px 10px', whiteSpace: 'nowrap' }}>
+                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 8, padding: '3px 10px', whiteSpace: 'nowrap' }}>
                   {c.leadStatus}
                 </span>
               )}
             </div>
-            <div className="crm-fiche-sous" style={{ fontSize: '12px', color: '#86868B', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div className="crm-fiche-sous" style={{ fontSize: '12px', color: '#7A736A', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {[c.createdAt ? `Dossier ouvert le ${jour(c.createdAt)}` : '', (c.source || '').trim()].filter(Boolean).join(' · ') || ' '}
             </div>
           </div>
@@ -351,7 +351,7 @@ export function FicheCandidat({
         </div>
 
         {/* ---- La ligne, toujours visible : « où en est-on » ne se cherche pas ---- */}
-        <div className="crm-fiche-rail" style={{ background: '#F8F8FA', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
+        <div className="crm-fiche-rail" style={{ background: '#FBF9F5', borderBottom: '1px solid ' + BD, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 18, flex: '0 0 auto' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <ParcoursLigne c={c} stages={stages} phases={phases} nomsPhases="toutes" onEtape={onVue ? (i) => onVue(i === ici ? null : i) : undefined} actif={vue}
               dates={(i) => (i < ici || (clos && abouti)) ? jjmm(dateEtape(c, i)) : (i === ici && !clos ? 'en cours' : '')} />
@@ -366,7 +366,7 @@ export function FicheCandidat({
             {/* Qui fait cette étape — réglé dans Paramètres → Recrutement → Parcours. */}
             {!clos && qui && (
               <div title="Qui s'occupe de cette étape — Paramètres → Recrutement → Parcours → l'étape → « Qui s'en occupe »"
-                style={{ marginTop: 3, fontSize: '11.5px', color: qui(vueIdx) ? '#5A5A5F' : '#AEAEB2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                style={{ marginTop: 3, fontSize: '11.5px', color: qui(vueIdx) ? '#5C5852' : '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 👤 {qui(vueIdx) || 'personne de désigné'}
               </div>
             )}
@@ -375,7 +375,7 @@ export function FicheCandidat({
 
         {/* ---- Deux colonnes : le permanent à gauche, le travail à droite ---- */}
         <div className="crm-fiche-cols" style={{ flex: 1, minHeight: 0, display: 'flex' }}>
-          <div className="crm-fiche-gauche" style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#F8F8FA', padding: '18px 20px', overflowY: 'auto' }}>
+          <div className="crm-fiche-gauche" style={{ flex: '0 0 292px', borderRight: '1px solid ' + BD, background: '#FBF9F5', padding: '18px 20px', overflowY: 'auto' }}>
             <p style={lb}>Coordonnées</p>
             <Ligne icone="📞" texte={c.phone || '—'} />
             {/* Son dernier SMS n'est jamais arrivé (accusé de l'opérateur) : le numéro est à vérifier. */}
@@ -407,20 +407,20 @@ export function FicheCandidat({
             {/* La carte la plus importante : sans rien de prévu, un dossier
                 disparaît. On le dit, et on propose de le rattraper. */}
             <p style={lb}>Prochaine étape</p>
-            <div style={{ border: '1px solid ' + (rappel ? (rappelEnRetard ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.28)') : 'rgba(60,60,67,.14)'), background: rappel ? (rappelEnRetard ? '#FDF5F5' : '#F4FAF5') : '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
+            <div style={{ border: '1px solid ' + (rappel ? (rappelEnRetard ? 'rgba(155,44,44,.3)' : 'rgba(26,102,41,.28)') : 'rgba(34,34,34,.14)'), background: rappel ? (rappelEnRetard ? '#FDF5F5' : '#F4FAF5') : '#fff', borderRadius: 10, padding: '11px 13px', fontSize: '12.5px' }}>
               {/* Un rappel EXISTANT s'affichait « Rien de prévu » : la carte ne
                   lisait que l'absence, jamais la présence. */}
               {rappel ? (
                 <>
                   <b style={{ fontWeight: 600, color: rappelEnRetard ? '#9B2C2C' : '#1A6629' }}>{rappel.quand}</b>
-                  <div style={{ color: '#5A5A5F', marginTop: 3, lineHeight: 1.5 }}>{rappel.motif}</div>
+                  <div style={{ color: '#5C5852', marginTop: 3, lineHeight: 1.5 }}>{rappel.motif}</div>
                   {/* Refermer un rappel ne disait RIEN de ce qui s'est passé, et
                       ne posait pas la suite : le dossier quittait la file du
                       jour sans trace ni prochain geste. On demande donc l'issue
                       de l'appel, et on propose aussitôt le rappel suivant. */}
                   {onRappelTraite && !traiteOuvert && (
                     <button onClick={() => setTraiteOuvert(true)} disabled={busy}
-                      style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 12px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 12px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                       📞 Traiter l'appel
                     </button>
                   )}
@@ -434,21 +434,21 @@ export function FicheCandidat({
                   modale. Deux champs suffisent : quand, et pourquoi. */}
               {traiteOuvert ? null : !rappelOuvert ? (
                 <button onClick={() => setRappelOuvert(true)}
-                  style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                  style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                   + Planifier un rappel
                 </button>
               ) : (
                 <div style={{ marginTop: 9, display: 'flex', flexDirection: 'column', gap: 7 }}>
                   <input type="datetime-local" value={rappelQuand} onChange={(e) => setRappelQuand(e.target.value)}
-                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
                   <input value={rappelMotif} onChange={(e) => setRappelMotif(e.target.value)} placeholder="Motif (rappeler, relancer…)"
-                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                    style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button onClick={() => { setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
-                      style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                      style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
                     <button disabled={!rappelQuand || busy}
                       onClick={() => { onPlanifier(rappelQuand, rappelMotif.trim() || 'À rappeler'); setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
-                      style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
+                      style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
                   </div>
                 </div>
               )}
@@ -478,7 +478,7 @@ export function FicheCandidat({
                   </span>
                   {onVue && (
                     <button onClick={() => onVue(null)}
-                      style={{ marginLeft: 'auto', border: '1px solid rgba(75,63,122,.3)', background: '#fff', color: '#4B3F7A', borderRadius: 6, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                      style={{ marginLeft: 'auto', border: '1px solid rgba(75,63,122,.3)', background: '#fff', color: '#4B3F7A', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                       Revenir à l'étape en cours
                     </button>
                   )}
@@ -487,7 +487,7 @@ export function FicheCandidat({
                   {onRamener && vueIdx < ici && !c.closed && (
                     <button onClick={() => onRamener(vueIdx)} disabled={busy}
                       title={`Le dossier repasse à l'étape ${vueIdx + 1} ; les étapes suivantes redeviennent à faire. Rien n'est envoyé au candidat.`}
-                      style={{ border: 'none', background: '#4B3F7A', color: '#fff', borderRadius: 6, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      style={{ border: 'none', background: '#4B3F7A', color: '#fff', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                       ↩ Ramener le dossier à cette étape
                     </button>
                   )}
@@ -527,7 +527,7 @@ export function FicheCandidat({
                     </div>
                   )}
                   {noteOuverte && (
-                    <div style={{ border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, background: '#fff', padding: 10, marginBottom: 12 }}>
+                    <div style={{ border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, background: '#fff', padding: 10, marginBottom: 12 }}>
                       <textarea autoFocus rows={2} value={note} onChange={(e) => setNote(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); poserNote() }
@@ -538,11 +538,11 @@ export function FicheCandidat({
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginTop: 6 }}>
                         {/* Privée = interne à l'équipe ; publique = peut figurer
                             sur les documents de suivi imprimés. */}
-                        <div role="radiogroup" aria-label="Visibilité de la note" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 6, padding: 3 }}>
+                        <div role="radiogroup" aria-label="Visibilité de la note" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3 }}>
                           {([[true, '🔒 Privée'], [false, '👁 Publique']] as const).map(([v, lbl]) => (
                             <button key={String(v)} role="radio" aria-checked={notePrivee === v} onClick={() => setNotePrivee(v)}
                               title={v ? 'Interne à l’équipe — jamais sur un document remis au candidat.' : 'Peut figurer sur le document de suivi imprimé.'}
-                              style={{ border: 'none', borderRadius: 6, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: notePrivee === v ? '#fff' : 'transparent', color: notePrivee === v ? '#1D1D1F' : '#86868B', boxShadow: notePrivee === v ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>
+                              style={{ border: 'none', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: notePrivee === v ? '#fff' : 'transparent', color: notePrivee === v ? '#1C1A17' : '#7A736A', boxShadow: notePrivee === v ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
                               {lbl}
                             </button>
                           ))}
@@ -555,7 +555,7 @@ export function FicheCandidat({
                         )}
                         <span style={{ flex: 1 }} />
                         <button onClick={() => { setNote(''); setNoteOuverte(false); setErreurPolir('') }} style={{ ...chip, padding: '6px 12px' }}>Annuler</button>
-                        <button onClick={poserNote} disabled={!note.trim()} style={{ ...chip, padding: '6px 14px', background: note.trim() ? '#1D1D1F' : '#C7C7CC', borderColor: note.trim() ? '#1D1D1F' : '#C7C7CC', color: '#fff', cursor: note.trim() ? 'pointer' : 'default' }}>Ajouter</button>
+                        <button onClick={poserNote} disabled={!note.trim()} style={{ ...chip, padding: '6px 14px', background: note.trim() ? '#1C1A17' : '#B8B2A8', borderColor: note.trim() ? '#1C1A17' : '#B8B2A8', color: '#fff', cursor: note.trim() ? 'pointer' : 'default' }}>Ajouter</button>
                       </div>
                       {erreurPolir && <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 6 }}>{erreurPolir}</div>}
                     </div>
@@ -565,21 +565,21 @@ export function FicheCandidat({
                     : fil.map((f, i) => f.sms ? (
                       /* Un SMS se lit en bulle : envoyé à droite, reçu à gauche
                          (maquette validée). La date reste dans la colonne de gauche. */
-                      <div key={i} style={{ display: 'flex', gap: 13, padding: '8px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(60,60,67,.07)' }}>
-                        <span style={{ flex: '0 0 88px', color: '#86868B', fontSize: '12px' }}>{f.when}</span>
+                      <div key={i} style={{ display: 'flex', gap: 13, padding: '8px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(34,34,34,.07)' }}>
+                        <span style={{ flex: '0 0 88px', color: '#7A736A', fontSize: '12px' }}>{f.when}</span>
                         <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: f.sms.sens === 'out' ? 'flex-end' : 'flex-start' }}>
                           <div style={{ maxWidth: '82%', padding: '8px 11px', borderRadius: 12, lineHeight: 1.45, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap',
                             ...(f.sms.sens === 'out'
                               ? { background: '#F9EEF0', borderBottomRightRadius: 4 }
-                              : { background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderBottomLeftRadius: 4, boxShadow: f.sms.nouveau ? '0 0 0 2px #2E5E8C' : undefined }) }}>
+                              : { background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderBottomLeftRadius: 4, boxShadow: f.sms.nouveau ? '0 0 0 2px #2E5E8C' : undefined }) }}>
                             {f.sms.texte}
-                            <div style={{ fontSize: '10.5px', color: '#86868B', marginTop: 3 }}>
+                            <div style={{ fontSize: '10.5px', color: '#7A736A', marginTop: 3 }}>
                               {f.sms.sens === 'out' ? `SMS envoyé${f.sms.par ? ` · ${f.sms.par}` : ''}` : 'SMS reçu'}
                               {/* Accusé de l'opérateur (maquette validée, oct. 2026) : arrivé ou pas sur son téléphone. */}
                               {(() => {
                                 const v = f.sms.sens === 'out' ? smsStatutVue(f.sms.statut, f.sms.statutAt) : null
-                                return v && <> · <span title={v.titre} style={{ display: 'inline-flex', alignItems: 'center', height: 17, borderRadius: 5, padding: '0 6px', fontWeight: 600,
-                                  background: v.ton === 'ok' ? '#E7F2EA' : v.ton === 'ko' ? '#FBEEEF' : '#F2F2F7', color: v.ton === 'ok' ? '#1A6629' : v.ton === 'ko' ? '#9B2C2C' : '#5A5A5F' }}>{v.label}</span></>
+                                return v && <> · <span title={v.titre} style={{ display: 'inline-flex', alignItems: 'center', height: 17, borderRadius: 999, padding: '0 6px', fontWeight: 600,
+                                  background: v.ton === 'ok' ? '#E7F2EA' : v.ton === 'ko' ? '#FBEEEF' : '#EDE7DE', color: v.ton === 'ok' ? '#1A6629' : v.ton === 'ko' ? '#9B2C2C' : '#5C5852' }}>{v.label}</span></>
                               })()}
                               {f.sms.nouveau && <b style={{ color: '#2E5E8C' }}> · nouveau</b>}
                               {f.sms.sens === 'in' && composeurSms && !smsOuvert && <> · <button onClick={() => setSmsOuvert(true)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '10.5px', cursor: 'pointer', fontFamily: FONT }}>Répondre</button></>}
@@ -589,15 +589,15 @@ export function FicheCandidat({
                         <span style={{ flex: '0 0 auto', width: 30 }} />
                       </div>
                     ) : (
-                      <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(60,60,67,.07)', background: f.note?.starred ? '#FEFBF4' : undefined }}>
-                        <span style={{ flex: '0 0 88px', color: '#86868B', fontSize: '12px' }}>{f.note?.starred ? <b style={{ color: AMBRE }}>★ Épinglée</b> : f.when}</span>
+                      <div key={i} style={{ display: 'flex', gap: 13, padding: '10px 0', fontSize: '13px', borderTop: i === 0 ? 'none' : '1px solid rgba(34,34,34,.07)', background: f.note?.starred ? '#FEFBF4' : undefined }}>
+                        <span style={{ flex: '0 0 88px', color: '#7A736A', fontSize: '12px' }}>{f.note?.starred ? <b style={{ color: AMBRE }}>★ Épinglée</b> : f.when}</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {f.lead
                             // Note d'un lead Meta : provenance, badges, réponses au clic (maquette B).
                             ? <CarteLead lead={f.lead} ouvert={!!leadsOuverts[c.name + '\n' + f.title]} onBascule={() => setLeadsOuverts((o) => ({ ...o, [c.name + '\n' + f.title]: !o[c.name + '\n' + f.title] }))} />
                             : <>
                               <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
-                              {f.sub ? <div style={{ color: '#86868B', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
+                              {f.sub ? <div style={{ color: '#7A736A', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
                             </>}
                         </div>
                         {/* Colonne fixe : l'étoile reste alignée d'une ligne à
@@ -606,7 +606,7 @@ export function FicheCandidat({
                           {f.note && onEpingler && (
                             <button onClick={() => onEpingler(f.note!.idx)} aria-pressed={!!f.note.starred}
                               title={f.note.starred ? 'Désépingler — la note reprend sa place dans le fil' : 'Épingler en tête du fil'}
-                              style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid ' + (f.note.starred ? 'rgba(138,98,21,.3)' : 'rgba(60,60,67,.12)'), background: f.note.starred ? '#FBF6EC' : '#fff', color: f.note.starred ? AMBRE : '#AEAEB2', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: FONT, padding: 0 }}>
+                              style={{ width: 28, height: 28, borderRadius: 8, border: '1px solid ' + (f.note.starred ? 'rgba(138,98,21,.3)' : 'rgba(34,34,34,.12)'), background: f.note.starred ? '#FBF6EC' : '#fff', color: f.note.starred ? AMBRE : '#B8B2A8', cursor: 'pointer', fontSize: 14, lineHeight: 1, fontFamily: FONT, padding: 0 }}>
                               {f.note.starred ? '★' : '☆'}
                             </button>
                           )}
@@ -622,14 +622,14 @@ export function FicheCandidat({
                   : (
                     <>
                       {docs.map((d, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
+                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
                           <span>📄</span>
                           <span style={{ flex: 1, minWidth: 0 }}>
                             <span style={{ fontWeight: 600 }}>{d.nom}</span>
-                            {!d.requis && <span style={{ color: '#AEAEB2', fontWeight: 400 }}> · facultatif</span>}
+                            {!d.requis && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · facultatif</span>}
                             {d.recu && d.quand && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Reçu · {d.quand}</span>}
                           </span>
-                          <span style={{ borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
+                          <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
                             {d.recu ? 'reçu' : 'à recevoir'}
                           </span>
                           {/* Recevoir une pièce se fait ICI. C'était la seule
@@ -637,7 +637,7 @@ export function FicheCandidat({
                               d'empiler une deuxième surface d'action. */}
                           {d.recu
                             ? <button onClick={() => onDoc(d.nom, false)} title="Marquer comme non reçu"
-                                style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#86868B', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Retirer</button>
+                                style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Retirer</button>
                             : (
                               <span style={{ flex: '0 0 auto', display: 'inline-flex', gap: 6 }}>
                                 <label title="Joindre le fichier reçu"
@@ -646,7 +646,7 @@ export function FicheCandidat({
                                   <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onDoc(d.nom, true, f.name) }} style={{ display: 'none' }} />
                                 </label>
                                 <button onClick={() => onDoc(d.nom, true)} title="Reçu par un autre canal (courrier, remise en main propre…)"
-                                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✓ Reçu</button>
+                                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✓ Reçu</button>
                               </span>
                             )}
                         </div>
@@ -665,7 +665,7 @@ export function FicheCandidat({
                   : forms.map((f, i) => {
                     const ouvert = formOuvert === i
                     return (
-                      <div key={i} style={{ border: '1px solid ' + (f.attendu ? 'rgba(138,98,21,.28)' : 'rgba(60,60,67,.12)'), borderRadius: 10, marginBottom: 8, fontSize: '13px', background: f.attendu ? '#FEFBF4' : '#fff', overflow: 'hidden' }}>
+                      <div key={i} style={{ border: '1px solid ' + (f.attendu ? 'rgba(138,98,21,.28)' : 'rgba(34,34,34,.12)'), borderRadius: 10, marginBottom: 8, fontSize: '13px', background: f.attendu ? '#FEFBF4' : '#fff', overflow: 'hidden' }}>
                         {/* Les réponses se lisent ICI, et un questionnaire encore
                             attendu se remplit ICI : les deux n'existaient que
                             dans l'ancienne modale d'étape. */}
@@ -675,40 +675,40 @@ export function FicheCandidat({
                           <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
                           {f.attendu ? (
                             <>
-                              <span style={{ borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
+                              <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
                               {f.formId != null && onRenvoyerForm && (
                                 <span onClick={(e) => { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) }} role="button" tabIndex={0}
                                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) } }}
                                   title="Lui renvoyer le lien du questionnaire par e-mail et par SMS"
-                                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>↻ Renvoyer</span>
+                                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>↻ Renvoyer</span>
                               )}
                               {f.formId != null && (
                                 <span onClick={(e) => { e.stopPropagation(); onRemplir(f.formId!) }} role="button" tabIndex={0}
                                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRemplir(f.formId!) } }}
                                   title="Le candidat est au téléphone ? Posez-lui les questions et saisissez ses réponses."
-                                  style={{ flex: '0 0 auto', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 6, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📞 Remplir avec le candidat</span>
+                                  style={{ flex: '0 0 auto', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📞 Remplir avec le candidat</span>
                               )}
                             </>
                           ) : (
                             <>
-                              <span style={{ color: '#86868B', fontSize: '12px' }}>{f.reponses} réponse{(f.reponses ?? 0) > 1 ? 's' : ''} · {f.quand}</span>
-                              {!!f.detail?.length && <span style={{ color: '#AEAEB2', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
+                              <span style={{ color: '#7A736A', fontSize: '12px' }}>{f.reponses} réponse{(f.reponses ?? 0) > 1 ? 's' : ''} · {f.quand}</span>
+                              {!!f.detail?.length && <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
                             </>
                           )}
                         </button>
                         {ouvert && !!f.detail?.length && (
-                          <div style={{ borderTop: '1px dashed rgba(60,60,67,.14)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, background: '#FFFFFF' }}>
+                          <div style={{ borderTop: '1px dashed rgba(34,34,34,.14)', padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10, background: '#FFFFFF' }}>
                             {f.detail.map((r, ri) => (
                               <div key={ri}>
-                                <div style={{ fontSize: '11.5px', color: '#86868B', marginBottom: 2 }}>{r.label}</div>
+                                <div style={{ fontSize: '11.5px', color: '#7A736A', marginBottom: 2 }}>{r.label}</div>
                                 {/* L'action « mettre à l'agenda » vient du parent : la
                                     fiche affiche une réponse, elle n'a pas à savoir
                                     ce qu'est un rendez-vous. */}
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                                  <div style={{ fontSize: '13px', color: '#1D1D1F', lineHeight: 1.5, whiteSpace: 'pre-wrap', flex: 1, minWidth: 140 }}>
+                                  <div style={{ fontSize: '13px', color: '#1C1A17', lineHeight: 1.5, whiteSpace: 'pre-wrap', flex: 1, minWidth: 140 }}>
                                     {r.value.trim() === 'Photo jointe' && photo?.url
                                       ? <img src={photo.url} alt="" style={{ width: 96, height: 96, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid ' + BD }} />
-                                      : r.value.trim() !== '' ? r.value : <span style={{ color: '#AEAEB2' }}>— sans réponse —</span>}
+                                      : r.value.trim() !== '' ? r.value : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                                   </div>
                                   {agendaAction?.(r)}
                                 </div>
@@ -733,18 +733,18 @@ export function FicheCandidat({
                     réponses est un dossier qu'on ne sait plus expliquer. Les
                     clôtures anciennes (et celles de « Retenir ») n'ont leur
                     note QUE sur la fiche, pas dans le fil. */}
-                <span className="crm-fb-msg" style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#86868B', lineHeight: 1.45 }}>
+                <span className="crm-fb-msg" style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#7A736A', lineHeight: 1.45 }}>
                   <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 600 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
                   {c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}
                   {etapeArret ? <> · à l'étape « {etapeArret} »</> : null}
                   {c.closedBy ? <> · par {c.closedBy}</> : null}
                   {c.closureNote?.trim()
-                    ? <span style={{ display: 'block', color: '#5A5A5F', marginTop: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.closureNote.trim()}</span>
+                    ? <span style={{ display: 'block', color: '#5C5852', marginTop: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{c.closureNote.trim()}</span>
                     : null}
                 </span>
                 {onImprimerDossier && (
                   <button onClick={onImprimerDossier} title="Imprimer le dossier complet (étapes, documents, motif et note de clôture)" className="crm-fb-sec"
-                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                     🖨 Imprimer le dossier
                   </button>
                 )}
@@ -766,7 +766,7 @@ export function FicheCandidat({
                 {onRamener && ici > 0 && (
                   <button onClick={() => onRamener(ici - 1)} disabled={busy}
                     title={`Ramener le dossier à l'étape ${ici} · ${stages[ici - 1]?.name ?? ''} — rien n'est envoyé au candidat. Plus loin en arrière : cliquez l'étape sur le rail.`}
-                    className="crm-fb-sec" style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 600, background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    className="crm-fb-sec" style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 600, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ↩ <span className="crm-m-long">Étape précédente</span><span className="crm-m-court">Précédente</span>
                   </button>
                 )}
@@ -774,12 +774,12 @@ export function FicheCandidat({
                     clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
                 {suivante ? (
                   <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined} className="crm-fb-valider"
-                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#C7C7CC' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#B8B2A8' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     ✓ Valider l'étape {ici + 1} → {suivante.name}
                   </button>
                 ) : (
                   <button onClick={onCloturer} disabled={busy || !onCloturer || !!bloque} title={bloque || undefined} className="crm-fb-valider"
-                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#C7C7CC' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#B8B2A8' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     🏁 Clôturer — parcours abouti
                   </button>
                 )}
@@ -792,9 +792,9 @@ export function FicheCandidat({
                   </button>
                 )}
                 {retenir && retenir.deja && (
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
+                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
-                <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#86868B' }}>
+                <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#7A736A' }}>
                   {bloque
                     || (manquants > 0
                       ? `${manquants} document${manquants > 1 ? 's' : ''} encore attendu${manquants > 1 ? 's' : ''}.`
@@ -837,7 +837,7 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
   }, [grand])
   const choisir = () => ref.current?.click()
   const vue = url && !rate
-  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
   return (
     <>
       <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
@@ -849,14 +849,14 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
         {vue
           ? <img src={url!} alt="" onError={() => setRate(true)} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
           : initiales}
-        {!vue && <span aria-hidden style={{ position: 'absolute', right: -4, bottom: -4, width: 19, height: 19, borderRadius: '50%', background: '#fff', border: '1px solid rgba(60,60,67,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', lineHeight: 1 }}>📷</span>}
+        {!vue && <span aria-hidden style={{ position: 'absolute', right: -4, bottom: -4, width: 19, height: 19, borderRadius: '50%', background: '#fff', border: '1px solid rgba(34,34,34,.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', lineHeight: 1 }}>📷</span>}
       </button>
       {grand && vue && (
         <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 258, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div onClick={() => setGrand(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.6)' }} />
-          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FFFFFF', borderRadius: 16, padding: 16, boxShadow: '0 24px 60px rgba(0,0,0,.34)', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F' }}>{nom}</div>
-            <img src={url!} alt={`Photo de ${nom}`} style={{ width: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 12, background: '#F2F2F7' }} />
+          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FFFFFF', borderRadius: 12, padding: 16, boxShadow: '0 24px 60px rgba(0,0,0,.34)', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{nom}</div>
+            <img src={url!} alt={`Photo de ${nom}`} style={{ width: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 12, background: '#EDE7DE' }} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" onClick={choisir} style={btn(true)}>📷 Remplacer</button>
               <button type="button" onClick={() => { setGrand(false); retirer() }} style={{ ...btn(false), color: '#9B2C2C' }}>Retirer</button>
@@ -890,11 +890,11 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
   const auj = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
   const ouvrir = (k: string, mode: 'mot' | 'resume' | 'montant') => { setOuvert({ k, mode }); setTexte(''); setJourM(auj()) }
   const fermer = () => { setOuvert(null); setTexte(''); setJourM('') }
-  const btn = (couleur?: string): React.CSSProperties => ({ border: '1px solid ' + (couleur ? couleur + '55' : 'transparent'), background: '#F2F2F7', color: couleur ?? '#5A5A5F', borderRadius: 6, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' })
+  const btn = (couleur?: string): React.CSSProperties => ({ border: '1px solid ' + (couleur ? couleur + '55' : 'transparent'), background: '#EDE7DE', color: couleur ?? '#5C5852', borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' })
   const pastille = (txt: string, fond: string, encre: string) => (
     <span style={{ fontSize: '9px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: encre, background: fond, borderRadius: 4, padding: '1px 5px', marginLeft: 5, verticalAlign: 1 }}>{txt}</span>
   )
-  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 9px', background: '#fff' }
+  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px', background: '#fff' }
   const saisie = (x: CaseEtape) => {
     if (!ouvert || ouvert.k !== x.k || !onCase) return null
     const valider = () => {
@@ -937,33 +937,33 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
     return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>{b}</div>
   }
   return (
-    <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+    <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.14)' }}>
-        <span style={{ flex: '0 0 auto', minWidth: 22, height: 20, borderRadius: 5, background: ACCENT, color: '#fff', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{no}</span>
+        <span style={{ flex: '0 0 auto', minWidth: 22, height: 20, borderRadius: 999, background: ACCENT, color: '#fff', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{no}</span>
         <b style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: ACCENT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={nom}>À cocher — {nom}</b>
         {cases.length > 0 && <span style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: faites === cases.length ? VERT : ACCENT }}>{faites} / {cases.length}</span>}
       </div>
       {delai && (
         <div style={{ padding: '10px 12px', borderBottom: cases.length ? '1px solid ' + BD : undefined, background: delai.restant != null && delai.restant <= 0 ? '#F4FAF5' : '#FFF8EC' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D1D1F' }}>⏳ {delai.regle}</div>
+          <div style={{ fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>⏳ {delai.regle}</div>
           {delai.restant == null ? (
             <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 4, lineHeight: 1.45 }}>Date de départ inconnue : à saisir pour valider.</div>
           ) : (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '11.5px', marginTop: 4 }}>
-                <span style={{ color: '#5A5A5F' }}>depuis le {delai.depuis}</span>
+                <span style={{ color: '#5C5852' }}>depuis le {delai.depuis}</span>
                 <b style={{ color: delai.restant <= 0 ? VERT : '#9A5418' }}>{delai.restant <= 0 ? '✓ écoulé' : `dès le ${delai.des}`}</b>
               </div>
               <div style={{ height: 7, borderRadius: 4, background: '#EEE9E1', overflow: 'hidden', margin: '6px 0 4px' }}>
                 <div style={{ height: '100%', width: `${Math.max(3, Math.min(100, delai.total > 0 ? (delai.ecoule / delai.total) * 100 : 100))}%`, background: delai.restant <= 0 ? VERT : '#E38A3C', borderRadius: 4 }} />
               </div>
-              <div style={{ fontSize: '11px', color: '#86868B' }}>{delai.restant <= 0 ? 'La validation est possible.' : `J+${delai.ecoule} · encore ${delai.restant} jour${delai.restant > 1 ? 's' : ''}`}</div>
+              <div style={{ fontSize: '11px', color: '#7A736A' }}>{delai.restant <= 0 ? 'La validation est possible.' : `J+${delai.ecoule} · encore ${delai.restant} jour${delai.restant > 1 ? 's' : ''}`}</div>
             </>
           )}
           {delai.onDepuis && onCase && (corrige || delai.restant == null ? (
             <div style={{ display: 'flex', gap: 6, marginTop: 7 }}>
               <input type="date" value={jourD} onChange={(e) => setJourD(e.target.value)} style={{ ...champ, flex: 1 }} />
-              <button disabled={!jourD} onClick={() => { delai.onDepuis!(jourD); setCorrige(false); setJourD('') }} style={{ ...btn(), border: 'none', background: jourD ? ACCENT : '#C7C7CC', color: '#fff' }}>OK</button>
+              <button disabled={!jourD} onClick={() => { delai.onDepuis!(jourD); setCorrige(false); setJourD('') }} style={{ ...btn(), border: 'none', background: jourD ? ACCENT : '#B8B2A8', color: '#fff' }}>OK</button>
             </div>
           ) : (
             <button onClick={() => setCorrige(true)} style={{ border: 'none', background: 'none', padding: 0, marginTop: 5, fontSize: '11px', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✎ Corriger la date de départ</button>
@@ -972,7 +972,7 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
       )}
       {cases.map((x, n) => (
         <div key={x.k} style={{ display: 'grid', gridTemplateColumns: '18px 1fr auto', gap: 9, padding: '9px 12px', borderTop: n ? '1px solid ' + BD : undefined, alignItems: 'start' }}>
-          <span style={{ width: 18, height: 18, marginTop: 1, borderRadius: 5, boxSizing: 'border-box', border: '1.5px solid ' + (x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#CFC8BE'), background: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#fff', color: '#fff', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ width: 18, height: 18, marginTop: 1, borderRadius: 999, boxSizing: 'border-box', border: '1.5px solid ' + (x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#CFC8BE'), background: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#fff', color: '#fff', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {x.fait ? (x.valeur === 'absent' ? '✕' : '✓') : ''}
           </span>
           <div style={{ minWidth: 0 }}>
@@ -981,14 +981,14 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
               {x.auto && x.fait && pastille('auto', '#E6F0E4', '#4E7A55')}
               {x.requis && !x.fait && pastille('requis', '#F9EEF0', ACCENT)}
             </div>
-            {x.detail && <div style={{ fontSize: '11px', marginTop: 2, lineHeight: 1.4, color: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#86868B', fontWeight: x.fait ? 600 : 400 }}>{x.detail}</div>}
-            {x.mot && <div style={{ fontSize: '11.5px', marginTop: 3, color: '#5A5A5F', fontStyle: 'italic', lineHeight: 1.4, overflowWrap: 'anywhere' }}>« {x.mot.length > 160 ? x.mot.slice(0, 157) + '…' : x.mot} »</div>}
+            {x.detail && <div style={{ fontSize: '11px', marginTop: 2, lineHeight: 1.4, color: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#7A736A', fontWeight: x.fait ? 600 : 400 }}>{x.detail}</div>}
+            {x.mot && <div style={{ fontSize: '11.5px', marginTop: 3, color: '#5C5852', fontStyle: 'italic', lineHeight: 1.4, overflowWrap: 'anywhere' }}>« {x.mot.length > 160 ? x.mot.slice(0, 157) + '…' : x.mot} »</div>}
             {actions(x)}
             {saisie(x)}
           </div>
           {x.fait && !x.auto && onCase && x.type !== 'resume' ? (
             <button onClick={() => onCase(x.k, { type: 'decocher' })} disabled={busy} title="Décocher" aria-label={`Décocher « ${x.label} »`}
-              style={{ border: 'none', background: 'none', color: '#AEAEB2', fontSize: '12px', cursor: busy ? 'default' : 'pointer', padding: '0 2px', fontFamily: FONT }}>✕</button>
+              style={{ border: 'none', background: 'none', color: '#B8B2A8', fontSize: '12px', cursor: busy ? 'default' : 'pointer', padding: '0 2px', fontFamily: FONT }}>✕</button>
           ) : <span />}
         </div>
       ))}
@@ -999,7 +999,7 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
 function Ligne({ icone, texte }: { icone: string; texte: string }) {
   return (
     <div style={{ fontSize: '13px', padding: '4px 0', display: 'flex', gap: 8 }}>
-      <span style={{ flex: '0 0 18px', color: '#AEAEB2' }}>{icone}</span>
+      <span style={{ flex: '0 0 18px', color: '#B8B2A8' }}>{icone}</span>
       <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{texte}</span>
     </div>
   )
@@ -1017,18 +1017,18 @@ function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGen
   if (!modeles.length || !onGenerer) return null
   return (
     <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>
-      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 9 }}>À générer pour ce candidat</div>
+      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 9 }}>À générer pour ce candidat</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {modeles.map((m) => (
-          <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '11px 14px', background: '#fff', flexWrap: 'wrap' }}>
+          <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '11px 14px', background: '#fff', flexWrap: 'wrap' }}>
             <span>📄</span>
             <span style={{ flex: 1, minWidth: 120 }}>
               <span style={{ fontWeight: 600, fontSize: '13px' }}>{m.nom}</span>
-              {(m.annexes ?? 0) > 0 && <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 2 }}>+ {m.annexes} annexes, générées avec</span>}
+              {(m.annexes ?? 0) > 0 && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>+ {m.annexes} annexes, générées avec</span>}
               {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Joint automatiquement à la validation</span>}
             </span>
             <button disabled={busy} onClick={() => onGenerer(m.id, false)}
-              style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>
+              style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>
             <button disabled={busy} onClick={() => onGenerer(m.id, true)} title="Générer puis envoyer au candidat pour signature"
               style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>✍ À signer</button>
           </div>
@@ -1039,7 +1039,7 @@ function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGen
 }
 
 function Vide({ texte }: { texte: string }) {
-  return <div style={{ fontSize: '12.5px', color: '#86868B', lineHeight: 1.6 }}>{texte}</div>
+  return <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.6 }}>{texte}</div>
 }
 
 

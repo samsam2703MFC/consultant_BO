@@ -32,8 +32,8 @@ import ConditionsContrat from './ConditionsContrat'
 import AssistantContrat, { type DemandeGeneration } from './AssistantContrat'
 import { dateFr, finDelaiDip } from './GenererDossier'
 
-const MUT = '#86868B'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 
@@ -132,7 +132,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
     <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
       {([['suivi', 'Suivi des contrats'], ['conditions', 'Conditions du contrat']] as const).map(([k, l]) => (
         <button key={k} type="button" onClick={() => onOnglet(k)} aria-pressed={onglet === k}
-          style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#F2F2F7', color: onglet === k ? '#fff' : '#1D1D1F', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+          style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#EDE7DE', color: onglet === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
       ))}
     </div>
   )
@@ -149,9 +149,9 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         {sigIdx < 0 && <div style={{ fontSize: 13, color: '#A4520F', marginBottom: 10 }}>⚠ Aucune étape du parcours ne s'appelle « Signature » : la signature ne se lit pas.</div>}
         {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Les documents générés n'ont pas pu être lus ({erreur}).</div>}
         <div className="crm-ct-tuiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, marginBottom: 14 }}>
-          {([['attente', 'Délai légal en cours', '#A4520F'], ['possible', 'Signature possible', VERT], ['signe', 'Signés', '#1D1D1F']] as const).map(([k, l, col]) => (
+          {([['attente', 'Délai légal en cours', '#A4520F'], ['possible', 'Signature possible', VERT], ['signe', 'Signés', '#1C1A17']] as const).map(([k, l, col]) => (
             <button key={k} type="button" onClick={() => setFiltre(filtre === k ? 'encours' : k)} aria-pressed={filtre === k}
-              style={{ textAlign: 'left', background: '#fff', border: `1px solid ${filtre === k ? ACCENT : LIGNE}`, borderRadius: 14, padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit' }}
+              style={{ textAlign: 'left', background: '#fff', border: `1px solid ${filtre === k ? ACCENT : LIGNE}`, borderRadius: 12, padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit' }}
               title={k === 'attente' ? 'DIP remis, le contrat ne peut pas encore être signé' : k === 'possible' ? 'Le délai est passé : le contrat peut être signé' : 'Étape « Signature » validée ou parcours abouti'}>
               <div style={{ fontSize: 22, fontWeight: 600, color: col, lineHeight: 1.15 }}>{compte(k)}</div>
               <div style={{ fontSize: 12, color: MUT, fontWeight: 500 }}>{l}</div>
@@ -161,17 +161,17 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
           {([['encours', 'En cours'], ['tous', 'Tous, arrêtés compris']] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => setFiltre(k)} aria-pressed={filtre === k}
-              style={{ border: '0.5px solid transparent', background: filtre === k ? ACCENT : '#F2F2F7', color: filtre === k ? '#fff' : '#1D1D1F', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: '0.5px solid transparent', background: filtre === k ? ACCENT : '#EDE7DE', color: filtre === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
               {l} <span style={{ opacity: .75, marginLeft: 3 }}>{compte(k)}</span>
             </button>
           ))}
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Un candidat, un lieu…" aria-label="Chercher un candidat"
-            style={{ marginLeft: 'auto', width: 220, maxWidth: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
+            style={{ marginLeft: 'auto', width: 220, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
         </div>
         {(() => {
           const l = lignes.find((x) => x.c.name === choisi) ?? null
           const sansContrat = !l || (!l.contratGenere && !l.estSigne)
-          const btn = (actif: boolean, plein: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F' })
+          const btn = (actif: boolean, plein: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17' })
           return (
             <div className="crm-ct-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
               <button type="button" onClick={() => setAssistant(choisi ?? '')} style={btn(true, true)}
@@ -183,7 +183,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
             </div>
           )
         })()}
-        <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
+        <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
           <div className="crm-ct-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
             <span style={{ flex: '1 1 auto' }}>Candidat</span>
             <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
@@ -238,7 +238,7 @@ function dansFiltre(l: Ligne, f: Filtre): boolean {
 
 /** Prêt de la marque : « — » sans prêt ; avec, la convention de prêt et le pacte d'actionnaires. */
 function CelPret({ l }: { l: Ligne }) {
-  if (!l.pretMarque) return <span className="crm-ct-c" data-l="Prêt" style={{ ...COL, color: '#C7C7CC' }} title="Pas de prêt de la marque">—</span>
+  if (!l.pretMarque) return <span className="crm-ct-c" data-l="Prêt" style={{ ...COL, color: '#B8B2A8' }} title="Pas de prêt de la marque">—</span>
   const faits = [l.convention, l.pacte].filter((d): d is Date => !!d)
   const titre = `Prêt de la marque · convention de prêt ${l.convention ? `le ${court(l.convention)}` : 'à générer'} · pacte d’actionnaires ${l.pacte ? `le ${court(l.pacte)}` : 'à générer'}`
   if (faits.length === 2) {
@@ -249,9 +249,9 @@ function CelPret({ l }: { l: Ligne }) {
 }
 
 function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }: { l: Ligne; N: number; phases: Phase[]; aujourdhui: Date; choisi: boolean; onChoisir: () => void; onOuvrir: () => void }) {
-  const date = (d: Date | null, l: string) => <span className="crm-ct-c" data-l={l} style={{ ...COL, color: d ? '#1D1D1F' : '#C7C7CC' }}>{d ? court(d) : '—'}</span>
+  const date = (d: Date | null, l: string) => <span className="crm-ct-c" data-l={l} style={{ ...COL, color: d ? '#1C1A17' : '#B8B2A8' }}>{d ? court(d) : '—'}</span>
   let possible: React.ReactNode
-  if (l.estSigne) possible = <span style={{ color: '#C7C7CC' }}>—</span>
+  if (l.estSigne) possible = <span style={{ color: '#B8B2A8' }}>—</span>
   else if (!l.possibleDes) possible = <span style={{ color: MUT }} title="Le délai part de la remise du DIP">après le DIP</span>
   else if (l.possibleDes.getTime() <= aujourdhui.getTime()) possible = <span style={{ color: VERT, fontWeight: 600 }}>✓ depuis le {court(l.possibleDes)}</span>
   else {
@@ -260,7 +260,7 @@ function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }:
   }
   return (
     <div role="button" tabIndex={0} aria-pressed={choisi} onClick={onChoisir} onDoubleClick={onOuvrir} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onChoisir() } }} className="crm-ct-ligne"
-      style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: choisi ? '#EDEDF2' : '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12.5, color: '#1D1D1F' }}>
+      style={{ width: '100%', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: choisi ? '#F6EDEE' : '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize: 12.5, color: '#1C1A17' }}>
       <span className="crm-ct-nom" style={{ flex: '1 1 auto', minWidth: 0 }}>
         <span style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</span>
         <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -274,12 +274,12 @@ function LigneContrat({ l, N, phases, aujourdhui, choisi, onChoisir, onOuvrir }:
       {date(l.contratGenere, 'Contrat généré')}
       {date(l.associe, 'Contrat d’associé')}
       <CelPret l={l} />
-      <span className="crm-ct-c" data-l="Avenants" style={{ ...COLA, color: l.avenants ? '#1D1D1F' : '#C7C7CC', fontWeight: l.avenants ? 600 : 400 }}>{l.avenants || '—'}</span>
-      <span className="crm-ct-c" data-l="DocuSign" style={{ ...COL, color: l.docusign ? '#1D1D1F' : '#C7C7CC' }} title={l.docusign ? `« ${l.docusign.doc} » envoyé pour signature` : undefined}>{l.docusign ? `✍ ${court(l.docusign.le)}` : '—'}</span>
-      <span className="crm-ct-c" data-l="Signé" style={{ ...COL, color: l.estSigne ? VERT : '#C7C7CC', fontWeight: l.estSigne ? 600 : 400 }}>{l.estSigne ? (l.signe ? `✓ ${court(l.signe)}` : '✓') : '—'}</span>
+      <span className="crm-ct-c" data-l="Avenants" style={{ ...COLA, color: l.avenants ? '#1C1A17' : '#B8B2A8', fontWeight: l.avenants ? 600 : 400 }}>{l.avenants || '—'}</span>
+      <span className="crm-ct-c" data-l="DocuSign" style={{ ...COL, color: l.docusign ? '#1C1A17' : '#B8B2A8' }} title={l.docusign ? `« ${l.docusign.doc} » envoyé pour signature` : undefined}>{l.docusign ? `✍ ${court(l.docusign.le)}` : '—'}</span>
+      <span className="crm-ct-c" data-l="Signé" style={{ ...COL, color: l.estSigne ? VERT : '#B8B2A8', fontWeight: l.estSigne ? 600 : 400 }}>{l.estSigne ? (l.signe ? `✓ ${court(l.signe)}` : '✓') : '—'}</span>
       <span style={COLF}>
         <button type="button" onClick={(e) => { e.stopPropagation(); onOuvrir() }} title="Ouvrir la fiche du candidat"
-          style={{ border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '3px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche ↗</button>
+          style={{ border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '3px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Fiche ↗</button>
       </span>
     </div>
   )

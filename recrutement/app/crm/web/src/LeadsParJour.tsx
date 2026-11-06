@@ -81,14 +81,14 @@ export function LeadsParJour({ candidates, jours }: { candidates: Candidate[]; j
   }
 
   return (
-    <section style={{ background: '#fff', border: '1px solid #E5E5EA', borderRadius: 14, padding: '18px 20px 14px', marginBottom: 24 }}>
+    <section style={{ background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, padding: '18px 20px 14px', marginBottom: 24 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
         <h2 style={{ fontSize: '15px', fontWeight: 600, margin: 0 }} title="Fiches arrivées chaque jour (date de la demande), selon les filtres de l'écran">Leads par jour</h2>
-        <span style={{ fontSize: '12px', color: '#86868B' }}>{jours} derniers jours</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 18, fontSize: '12px', color: '#5A5A5F' }}>
-          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F' }}>{total}</b> leads</span>
-          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F' }}>{(total / jours).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}</b> / jour</span>
-          {record && record.n > 0 && <span title={lib(record.d)}>record <b style={{ fontSize: '15px', fontWeight: 600, color: '#1D1D1F' }}>{record.n}</b> · {record.d.getDate()} {MOIS[record.d.getMonth()]}</span>}
+        <span style={{ fontSize: '12px', color: '#7A736A' }}>{jours} derniers jours</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 18, fontSize: '12px', color: '#5C5852' }}>
+          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{total}</b> leads</span>
+          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{(total / jours).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}</b> / jour</span>
+          {record && record.n > 0 && <span title={lib(record.d)}>record <b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{record.n}</b> · {record.d.getDate()} {MOIS[record.d.getMonth()]}</span>}
         </span>
       </div>
       <div ref={boite} style={{ position: 'relative' }}>
@@ -96,8 +96,8 @@ export function LeadsParJour({ candidates, jours }: { candidates: Candidate[]; j
           aria-label={`Leads par jour sur ${jours} jours : ${total} au total`} onMouseMove={surMouvement} onMouseLeave={() => setSurvol(null)}>
           {Array.from({ length: haut / pas + 1 }, (_, k) => k * pas).map((v) => (
             <g key={v}>
-              <line x1={G} x2={W} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#C7C7CC' : '#EEEEF2'} strokeWidth={1} />
-              <text x={G - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10.5" fill="#86868B">{v}</text>
+              <line x1={G} x2={W} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#B8B2A8' : '#EDE7DE'} strokeWidth={1} />
+              <text x={G - 6} y={y(v) + 3.5} textAnchor="end" fontSize="10.5" fill="#7A736A">{v}</text>
             </g>
           ))}
           {donnees.map((x, i) => {
@@ -109,20 +109,20 @@ export function LeadsParJour({ candidates, jours }: { candidates: Candidate[]; j
             return <path key={i} fill={BORDEAUX} opacity={survol == null || survol === i ? 1 : 0.45}
               d={`M${x0},${y(0)} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + barre - r} Q${x0 + barre},${top} ${x0 + barre},${top + r} V${y(0)} Z`} />
           })}
-          {survol != null && <rect x={G + survol * larg} y={T} width={larg} height={H - T - B} fill="rgba(60,60,67,.06)" pointerEvents="none" />}
+          {survol != null && <rect x={G + survol * larg} y={T} width={larg} height={H - T - B} fill="rgba(34,34,34,.06)" pointerEvents="none" />}
           {ticksX.map(({ x, i }) => (
-            <text key={i} x={G + i * larg + larg / 2} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#86868B">
+            <text key={i} x={G + i * larg + larg / 2} y={H - 8} textAnchor="middle" fontSize="10.5" fill="#7A736A">
               {jours <= 31 ? `${x.d.getDate()}/${x.d.getMonth() + 1}` : `${x.d.getDate() === 1 ? '' : x.d.getDate() + ' '}${MOIS[x.d.getMonth()]}`}
             </text>
           ))}
         </svg>
         {sv && survol != null && (
           <div style={{ position: 'absolute', top: 0, left: `${((G + survol * larg + larg / 2) / W) * 100}%`, transform: `translateX(${survol > donnees.length * 0.7 ? '-100%' : '8px'})`,
-            pointerEvents: 'none', background: '#fff', border: '1px solid #E5E5EA', borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.08)', padding: '8px 10px', fontSize: '12px', minWidth: 150, whiteSpace: 'nowrap' }}>
-            <div style={{ color: '#5A5A5F', marginBottom: 3 }}>{lib(sv.d)}</div>
+            pointerEvents: 'none', background: '#fff', border: '1px solid #E6E0D8', borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.08)', padding: '8px 10px', fontSize: '12px', minWidth: 150, whiteSpace: 'nowrap' }}>
+            <div style={{ color: '#5C5852', marginBottom: 3 }}>{lib(sv.d)}</div>
             <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: Object.keys(sv.src).length ? 4 : 0 }}>{sv.n} lead{sv.n > 1 ? 's' : ''}</div>
             {Object.entries(sv.src).sort((a, b) => b[1] - a[1]).map(([o, n]) => (
-              <div key={o} style={{ display: 'flex', gap: 10, color: '#5A5A5F' }}><span style={{ flex: 1 }}>{o}</span><span style={{ width: 24, textAlign: 'right', color: '#1D1D1F' }}>{n}</span></div>
+              <div key={o} style={{ display: 'flex', gap: 10, color: '#5C5852' }}><span style={{ flex: 1 }}>{o}</span><span style={{ width: 24, textAlign: 'right', color: '#1C1A17' }}>{n}</span></div>
             ))}
           </div>
         )}

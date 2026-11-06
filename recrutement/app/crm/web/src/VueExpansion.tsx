@@ -29,21 +29,21 @@ import { KINDS } from './Emplacements'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A0610A'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.12)'
-const GRIS = '#F2F2F7'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.12)'
+const GRIS = '#EDE7DE'
 
-const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1D1D1F', borderRadius: 6, padding: '5px 11px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '5px 11px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const btnP: React.CSSProperties = { ...btn, background: ACCENT, color: '#fff' }
-const btnHaut: React.CSSProperties = { ...btnP, padding: '8px 16px', borderRadius: 9, fontSize: 14 }
-const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 6, padding: '6px 9px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%', boxSizing: 'border-box' }
+const btnHaut: React.CSSProperties = { ...btnP, padding: '8px 16px', borderRadius: 8, fontSize: 14 }
+const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: '6px 9px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%', boxSizing: 'border-box' }
 const carte: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '14px 16px', background: '#fff', marginBottom: 14 }
 const titreCarte: React.CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, marginBottom: 10 }
 const etiq: React.CSSProperties = { fontSize: 12, color: SEC, marginBottom: 4, display: 'block' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 5, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', boxSizing: 'border-box', ...(w ? { width: w } : {}) })
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 999, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', boxSizing: 'border-box', ...(w ? { width: w } : {}) })
 const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC)
-const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1D1D1F' })
+const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1C1A17' })
 
 const ETAPES = ['Le lieu', 'Agences', 'E-mail + brochure', 'Publicité Meta', 'Suivi']
 const jja = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
@@ -174,11 +174,11 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
         <div style={{ fontSize: 20, fontWeight: 600, margin: '2px 0 12px' }}>{e ? e.nom : '—'}</div>
         {e && ETAPES.map((t, k) => (
           <button key={k} onClick={() => setEtape(k)} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', fontFamily: 'inherit',
-            background: etape === k ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '8px 10px', marginBottom: 2 }}>
+            background: etape === k ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '8px 10px', marginBottom: 2 }}>
             <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
               background: etape === k ? ACCENT : fait(k) ? '#E7F1E8' : GRIS, color: etape === k ? '#fff' : fait(k) ? VERT : SEC }}>{fait(k) && etape !== k ? '✓' : k + 1}</span>
             <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F' }}>{k === 1 && e ? `Agences ${e.rayon} km` : t}</span>
+              <span style={{ display: 'block', fontSize: 14, color: '#1C1A17' }}>{k === 1 && e ? `Agences ${e.rayon} km` : t}</span>
               <span style={{ display: 'block', fontSize: 12, color: MUT }}>{sousTitre(k)}</span>
             </span>
           </button>
@@ -190,10 +190,10 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
           {(liste?.zones ?? []).map((z) => {
             const lie = z.expansionId ? liste?.expansions.find((x) => x.id === z.expansionId) : undefined
             return (
-              <div key={z.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 9, background: lie && lie.id === selId ? '#EDEDF2' : 'transparent' }}>
+              <div key={z.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', borderRadius: 8, background: lie && lie.id === selId ? '#F6EDEE' : 'transparent' }}>
                 <span style={{ ...badge(z.score >= 70 ? '#E7F1E8' : z.score >= 50 ? '#FBF1E1' : GRIS, z.score >= 70 ? VERT : z.score >= 50 ? '#A0610A' : SEC, 34) }} title="Score d'opportunité du Scouting (sur 100)">{z.score}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={z.nom}>{z.nom}</span>
+                  <span style={{ display: 'block', fontSize: 14, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={z.nom}>{z.nom}</span>
                   <span style={{ display: 'block', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {[z.commune !== z.nom ? z.commune : '', z.ca ? `${Math.round(z.ca / 1000)} k€` : '', lie ? (lie.meta.campaignId ? 'pub créée' : lie.envoyes ? `${lie.envoyes} agences` : 'en cours') : ''].filter(Boolean).join(' · ')}
                   </span>
@@ -212,11 +212,11 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
         <div style={{ maxHeight: 360, overflow: 'auto' }}>
           {liste?.expansions.filter((x) => !x.archive).map((x) => (
             <button key={x.id} onClick={() => { setSelId(x.id); setEtape(x.meta.campaignId ? 4 : x.envoyes ? 3 : 0) }} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left',
-              border: 0, cursor: 'pointer', fontFamily: 'inherit', background: x.id === selId ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '6px 10px' }}>
+              border: 0, cursor: 'pointer', fontFamily: 'inherit', background: x.id === selId ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '6px 10px' }}>
               <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
                 background: x.meta.campaignId ? '#E7F1E8' : x.id === selId ? ACCENT : GRIS, color: x.meta.campaignId ? VERT : x.id === selId ? '#fff' : SEC }}>{x.nom.slice(0, 1).toUpperCase()}</span>
               <span style={{ minWidth: 0, flex: 1 }}>
-                <span style={{ display: 'block', fontSize: 14, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
+                <span style={{ display: 'block', fontSize: 14, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUT }}>
                   {x.meta.campaignId ? `pub ${x.metaStatut.toLowerCase() || 'créée'}${x.prospects ? ` · ${x.prospects} prospects` : ''}` : x.envoyes ? `${x.envoyes} agences écrites` : 'à faire'}
                 </span>
@@ -282,11 +282,11 @@ function CarteRayon({ lat, lng, rayon, nom, points }: { lat: number; lng: number
     g.clearLayers()
     L.circle([lat, lng], { radius: rayon * 1000, color: ACCENT, weight: 1.5, dashArray: '5 5', fillColor: ACCENT, fillOpacity: 0.07 }).addTo(g)
     L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: ACCENT, fillOpacity: 1 }).bindTooltip(nom, { permanent: true, direction: 'right', offset: [8, 0] }).addTo(g)
-    for (const p of points ?? []) L.circleMarker([p.lat, p.lng], { radius: 4, color: '#1D1D1F', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(p.titre).addTo(g)
+    for (const p of points ?? []) L.circleMarker([p.lat, p.lng], { radius: 4, color: '#1C1A17', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(p.titre).addTo(g)
     m.fitBounds(L.latLng(lat, lng).toBounds(rayon * 2000), { padding: [10, 10] })
     setTimeout(() => m.invalidateSize(), 50)
   }, [lat, lng, rayon, nom, points?.length])
-  return <div ref={boite} style={{ height: 320, borderRadius: 10, overflow: 'hidden', border: `0.5px solid ${LIGNE}`, background: '#F2F2F7' }} />
+  return <div ref={boite} style={{ height: 320, borderRadius: 10, overflow: 'hidden', border: `0.5px solid ${LIGNE}`, background: '#EDE7DE' }} />
 }
 
 function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, onSupprimer }: {
@@ -439,7 +439,7 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ width: 22, flex: '0 0 auto' }} />
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
-                {a.agenceId ? <button onClick={() => onAgence(a.agenceId!)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: '#1D1D1F', cursor: 'pointer', textAlign: 'left' }}>{a.nom}</button> : a.nom}
+                {a.agenceId ? <button onClick={() => onAgence(a.agenceId!)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: '#1C1A17', cursor: 'pointer', textAlign: 'left' }}>{a.nom}</button> : a.nom}
                 <span style={{ color: MUT, fontWeight: 400, fontSize: 12.5 }}> · {[a.cp, a.ville].filter(Boolean).join(' ')}{a.note ? ` · ${a.note.toFixed(1)} ★` : ''}</span>
               </span>
               <span style={{ width: 60, flex: '0 0 auto', textAlign: 'right', fontSize: 12.5, color: SEC }}>{a.km !== null ? `${a.km.toFixed(1)} km` : ''}</span>
@@ -568,7 +568,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
               <div style={carte}>
                 <div style={{ ...titreCarte, display: 'flex' }}><span style={{ flex: 1 }}>Aperçu · {apercu.agence}</span><button style={btn} onClick={() => setApercu(null)}>✕</button></div>
                 <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{apercu.objet}</div>
-                <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, color: '#1D1D1F', maxHeight: 280, overflow: 'auto' }}>{apercu.texte}</div>
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, color: '#1C1A17', maxHeight: 280, overflow: 'auto' }}>{apercu.texte}</div>
               </div>
             )}
           </div>
@@ -728,7 +728,7 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
                   <button key={x.id} disabled={lect} onClick={() => choisirMedia({ type: 'post', postId: x.id, videoId: x.videoId, image: x.image })}
                     style={{ textAlign: 'left', padding: 0, border: media.postId === x.id ? `2px solid ${ACCENT}` : `0.5px solid ${LIGNE}`, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: '#fff', fontFamily: 'inherit' }}>
                     {x.image && <img src={x.image} alt="" style={{ width: '100%', height: 100, objectFit: 'cover', display: 'block' }} />}
-                    <span style={{ display: 'block', padding: '6px 8px', fontSize: 12.5, color: '#1D1D1F' }}>
+                    <span style={{ display: 'block', padding: '6px 8px', fontSize: 12.5, color: '#1C1A17' }}>
                       <span style={{ ...badge(GRIS, SEC), marginRight: 6 }}>{x.type === 'video' ? 'Vidéo' : 'Photo'}</span>{jj(x.le)}
                       <span style={{ display: 'block', color: SEC, marginTop: 3, maxHeight: 34, overflow: 'hidden' }}>{x.texte}</span>
                     </span>
@@ -757,7 +757,7 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
               {liste.apport[e.lang] && (
                 <div style={{ display: 'flex', gap: 10, padding: '6px 0' }}>
                   <input type="checkbox" disabled={lect} checked={p.apport} onChange={(ev) => changer({ apport: ev.target.checked }, true)} style={{ width: 22, accentColor: ACCENT }} />
-                  <span style={{ flex: 1, color: p.apport ? '#1D1D1F' : MUT }}>{liste.apport[e.lang].label}</span>
+                  <span style={{ flex: 1, color: p.apport ? '#1C1A17' : MUT }}>{liste.apport[e.lang].label}</span>
                   <span style={{ color: MUT, width: 280, fontSize: 12.5 }}>{liste.apport[e.lang].options.join(' · ')}</span>
                 </div>
               )}

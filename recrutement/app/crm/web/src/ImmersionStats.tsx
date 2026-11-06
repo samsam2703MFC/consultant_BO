@@ -22,21 +22,21 @@ import { listImmersions, type ImmersionDay } from './api'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
 const ROUGE = '#9B2C2C'
-const MUT = '#86868B'
-const BD = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const BD = 'rgba(34,34,34,.1)'
 
 /** Sous ce nombre de journées, on n'affiche pas l'écart d'un accompagnant. */
 const MINI_CALIBRAGE = 4
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 16, padding: '18px 20px' }
-const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1D1D1F', margin: '0 0 14px' }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 12, padding: '18px 20px' }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 14px' }
 const th: React.CSSProperties = { textAlign: 'left', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '0 10px 9px', borderBottom: '1px solid ' + BD }
-const td: React.CSSProperties = { padding: '11px 10px', borderBottom: '1px solid rgba(60,60,67,.06)', fontSize: '12.5px' }
+const td: React.CSSProperties = { padding: '11px 10px', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: '12.5px' }
 
 const PALIERS = [
   { min: 40, max: 50, label: '40 – 50', couleur: VERT, texte: "Profil solide. Enchaîner rapidement sur le rendez-vous avec le conjoint." },
-  { min: 30, max: 39, label: '30 – 39', couleur: '#5A5A5F', texte: "GO possible, mais avec un point identifié à creuser. La justification écrite devient déterminante." },
+  { min: 30, max: 39, label: '30 – 39', couleur: '#5C5852', texte: "GO possible, mais avec un point identifié à creuser. La justification écrite devient déterminante." },
   { min: 20, max: 29, label: '20 – 29', couleur: AMBRE, texte: "Doute sérieux. Un GO à ce niveau doit être argumenté par écrit et validé par le responsable recrutement." },
   { min: 0, max: 19, label: '< 20', couleur: ROUGE, texte: "NO GO. On ne prolonge pas un dossier pour ne pas décevoir quelqu'un." },
 ]
@@ -44,7 +44,7 @@ const PALIERS = [
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
     <div style={card}>
-      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: accent ?? '#1D1D1F' }}>{value}</div>
+      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
       <div style={{ fontSize: '11.5px', color: MUT, marginTop: 3 }}>{label}</div>
     </div>
   )
@@ -111,8 +111,8 @@ export default function ImmersionSection() {
                   return (
                     <tr key={p.label}>
                       <td style={{ ...td, fontWeight: 600, color: p.couleur, whiteSpace: 'nowrap' }}>{p.label}</td>
-                      <td style={{ ...td, color: '#5A5A5F', lineHeight: 1.5 }}>{p.texte}</td>
-                      <td style={{ ...td, color: dans.length ? '#1D1D1F' : '#C7C7CC' }}>
+                      <td style={{ ...td, color: '#5C5852', lineHeight: 1.5 }}>{p.texte}</td>
+                      <td style={{ ...td, color: dans.length ? '#1C1A17' : '#B8B2A8' }}>
                         {dans.length ? <>{go} GO · {dans.length - go} NO GO</> : '—'}
                       </td>
                     </tr>
@@ -151,15 +151,15 @@ export default function ImmersionSection() {
                       <td style={td}>
                         {assez ? (
                           <>
-                            <div style={{ height: 8, borderRadius: 6, background: '#F2F2F7', maxWidth: 220, overflow: 'hidden' }}>
-                              <i style={{ display: 'block', height: '100%', borderRadius: 6, width: `${Math.min(100, (Math.abs(h.ecart) / ecartMax) * 100)}%`, background: col }} />
+                            <div style={{ height: 8, borderRadius: 8, background: '#EDE7DE', maxWidth: 220, overflow: 'hidden' }}>
+                              <i style={{ display: 'block', height: '100%', borderRadius: 8, width: `${Math.min(100, (Math.abs(h.ecart) / ecartMax) * 100)}%`, background: col }} />
                             </div>
                             <span style={{ fontSize: '11px', color: col, fontWeight: 600 }}>
                               {h.ecart >= 0 ? '+ ' : '− '}{Math.abs(h.ecart).toFixed(1)} — {mot}
                             </span>
                           </>
                         ) : (
-                          <span style={{ fontSize: '11.5px', color: '#C7C7CC' }}>
+                          <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>
                             {MINI_CALIBRAGE - h.n} évaluation{MINI_CALIBRAGE - h.n > 1 ? 's' : ''} de plus pour comparer
                           </span>
                         )}
@@ -173,11 +173,11 @@ export default function ImmersionSection() {
           </div>
 
           {days.some((d) => d.decision === 'divergent') && (
-            <div style={{ ...card, borderColor: 'rgba(75,63,122,.25)', background: '#FCFBFE' }}>
+            <div style={{ ...card, borderColor: 'rgba(75,63,122,.25)', background: '#FBF9F5' }}>
               <h3 style={{ ...cardTitle, color: '#4B3F7A' }}>Journées à arbitrer</h3>
               {days.filter((d) => d.decision === 'divergent').map((d) => (
-                <div key={d.id} style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.6, marginBottom: 6 }}>
-                  <b style={{ color: '#1D1D1F' }}>{d.candidate}</b> — {d.date}
+                <div key={d.id} style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.6, marginBottom: 6 }}>
+                  <b style={{ color: '#1C1A17' }}>{d.candidate}</b> — {d.date}
                   {d.spot ? ` · ${d.spot}` : ''} : {d.evals.filter((e) => e.decision === 'GO').length} GO ·{' '}
                   {d.evals.filter((e) => e.decision === 'NOGO').length} NO GO.
                 </div>

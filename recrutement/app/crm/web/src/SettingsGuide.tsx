@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { listForms, listTemplates, type AiSettings, type CrmForm } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const OK = '#1A6629'
 const WARN = '#8a6d3b'
 
@@ -30,7 +30,7 @@ type Check = {
 }
 
 const card: React.CSSProperties = {
-  background: '#FFFFFF', border: '1px solid rgba(60,60,67,.08)', borderRadius: 14,
+  background: '#FFFFFF', border: '1px solid rgba(34,34,34,.08)', borderRadius: 12,
   padding: '16px 18px', fontFamily: FONT,
 }
 
@@ -169,24 +169,24 @@ export default function SettingsGuide({ settings, stages, onGo }: {
         <input
           value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage — « sms », « mot de passe », « pondération »…"
           style={{
-            width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', background: '#fff',
-            borderRadius: 10, padding: '10px 13px', fontSize: '13.5px', fontFamily: FONT, color: '#1D1D1F',
+            width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', background: '#fff',
+            borderRadius: 10, padding: '10px 13px', fontSize: '13.5px', fontFamily: FONT, color: '#1C1A17',
           }}
         />
         {q.trim().length >= 2 && (
           <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {hits.length === 0 && <div style={{ fontSize: '12.5px', color: '#86868B', padding: '6px 2px' }}>Aucun réglage ne correspond.</div>}
+            {hits.length === 0 && <div style={{ fontSize: '12.5px', color: '#7A736A', padding: '6px 2px' }}>Aucun réglage ne correspond.</div>}
             {hits.map((h) => (
               <button key={h.label} onClick={() => { onGo(h.tab); setQ('') }}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', width: '100%',
                   border: 'none', background: 'transparent', borderRadius: 8, padding: '8px 8px',
-                  cursor: 'pointer', fontFamily: FONT, color: '#1D1D1F',
+                  cursor: 'pointer', fontFamily: FONT, color: '#1C1A17',
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#F2F2F7' }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = '#EDE7DE' }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}>
                 <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{h.label}</span>
-                <span style={{ fontSize: '11.5px', color: '#86868B' }}>{h.where}</span>
+                <span style={{ fontSize: '11.5px', color: '#7A736A' }}>{h.where}</span>
               </button>
             ))}
           </div>
@@ -197,13 +197,13 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       <div style={card}>
         <button onClick={() => setOpen((o) => !o)}
           style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1D1D1F' }}>Votre configuration</span>
-          <span style={{ fontSize: '12.5px', color: '#86868B' }}>
+          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}>Votre configuration</span>
+          <span style={{ fontSize: '12.5px', color: '#7A736A' }}>
             {ready} prêt{ready > 1 ? 's' : ''}
             {todo.length > 0 && <> · <b style={{ color: ACCENT }}>{todo.length} à régler</b></>}
             {info.length > 0 && <> · <span style={{ color: WARN }}>{info.length} facultatif{info.length > 1 ? 's' : ''}</span></>}
           </span>
-          <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#86868B' }}>{open ? 'Masquer' : 'Voir le détail'}</span>
+          <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#7A736A' }}>{open ? 'Masquer' : 'Voir le détail'}</span>
         </button>
 
         {!open && blocking > 0 && (
@@ -215,20 +215,20 @@ export default function SettingsGuide({ settings, stages, onGo }: {
         {open && (
           <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
             {[...todo, ...info, ...checks.filter((c) => c.level === 'ok')].map((c) => (
-              <div key={c.title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 0', borderTop: '1px solid rgba(60,60,67,.06)' }}>
+              <div key={c.title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 0', borderTop: '1px solid rgba(34,34,34,.06)' }}>
                 {dot(c.level)}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>
                     {c.title}
                     {/* Le badge accompagne le rouge seulement : « indispensable »
                         sur une pastille ambre se contredit à l'œil. */}
                     {c.critical && c.level === 'todo' && <span style={{ fontSize: '10.5px', color: ACCENT, marginLeft: 7, fontWeight: 600 }}>INDISPENSABLE</span>}
                   </div>
-                  <div style={{ fontSize: '12.5px', color: '#86868B', lineHeight: 1.55, marginTop: 2 }}>{c.detail}</div>
+                  <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.55, marginTop: 2 }}>{c.detail}</div>
                 </div>
                 {c.level !== 'ok' && (
                   <button onClick={() => onGo(c.tab)}
-                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '5px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
                     Régler
                   </button>
                 )}
@@ -240,7 +240,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
 
       {/* Version chargée par CE navigateur. Une nouveauté « absente » est le plus
           souvent un fichier gardé en cache : cette ligne le rend vérifiable. */}
-      <div style={{ fontSize: '11.5px', color: '#AEAEB2', fontFamily: FONT, paddingLeft: 2 }}>
+      <div style={{ fontSize: '11.5px', color: '#B8B2A8', fontFamily: FONT, paddingLeft: 2 }}>
         Application compilée le {buildStamp()} · si une nouveauté manque, rechargez avec Ctrl+Maj+R (⌘+Maj+R sur Mac).
       </div>
     </div>

@@ -11,8 +11,8 @@ import { fillFormAnswers, reduirePhoto, type CrmForm, type FillResult, type Form
  * réponse enregistrée est indistinguable d'une réponse du candidat.
  */
 const ACCENT = '#8D1D2C'
-const INK = '#1D1D1F'
-const MUT = '#86868B'
+const INK = '#1C1A17'
+const MUT = '#7A736A'
 
 export default function FormFillModal({ form, candName, email, onClose, onSaved }: {
   form: CrmForm
@@ -58,15 +58,15 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
 
   const inputStyle: React.CSSProperties = {
     width: '100%', boxSizing: 'border-box', font: 'inherit', fontSize: 13.5, color: INK,
-    background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '10px 12px',
+    background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
   }
 
   // Portail vers <body> : la modale sort du tiroir candidat (position fixe)
   // pour s'empiler au-dessus de tout — police redéclarée, comme côté portail.
   return createPortal(
-    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: INK, WebkitFontSmoothing: 'antialiased' }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 500, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: INK, WebkitFontSmoothing: 'antialiased' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(27,26,24,.55)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 18, padding: '28px 28px 22px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 560, maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '28px 28px 22px', boxShadow: '0 40px 90px -30px rgba(0,0,0,.5)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 34, height: 34, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
 
         <p title="Les réponses seront enregistrées comme les siennes et valideront le micro-module."
@@ -102,9 +102,9 @@ export default function FormFillModal({ form, candName, email, onClose, onSaved 
         {err && <p style={{ fontSize: 13, color: ACCENT, margin: '16px 0 0', fontWeight: 500 }}>{err}</p>}
 
         {form.fields.length > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22, paddingTop: 16, borderTop: '1px solid rgba(60,60,67,.08)' }}>
-            <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(60,60,67,.16)', color: '#5A5A5F', borderRadius: 9, padding: '10px 19px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-            <button onClick={submit} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 22, paddingTop: 16, borderTop: '1px solid rgba(34,34,34,.08)' }}>
+            <button onClick={onClose} style={{ background: 'transparent', border: '1px solid rgba(34,34,34,.16)', color: '#5C5852', borderRadius: 8, padding: '10px 19px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={submit} disabled={busy} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: 'inherit' }}>
               {busy ? 'Enregistrement…' : 'Enregistrer les réponses'}
             </button>
           </div>
@@ -183,7 +183,7 @@ function Field({ f, value, onChange, onToggle, style }: {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {f.options.map((o) => (
-          <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: INK, cursor: 'pointer', background: '#F2F2F7', border: '1px solid ' + (arr.includes(o) ? ACCENT : 'transparent'), borderRadius: 10, padding: '10px 13px' }}>
+          <label key={o} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13, color: INK, cursor: 'pointer', background: '#EDE7DE', border: '1px solid ' + (arr.includes(o) ? ACCENT : 'transparent'), borderRadius: 10, padding: '10px 13px' }}>
             <input type="checkbox" checked={arr.includes(o)} onChange={() => onToggle(o)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
             {o}
           </label>
@@ -205,9 +205,9 @@ function PhotoSaisie({ value, onChange }: { value: string; onChange: (v: string)
   const image = value.startsWith('data:image/')
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-      {image && <img src={value} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: '1px solid rgba(60,60,67,.12)' }} />}
+      {image && <img src={value} alt="" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 10, border: '1px solid rgba(34,34,34,.12)' }} />}
       {value && !image && <span style={{ fontSize: 13, fontWeight: 600, color: '#1A6629' }}>✓ {value}</span>}
-      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid ' + ACCENT, color: ACCENT, background: '#fff', borderRadius: 9, padding: '8px 13px', fontSize: 12.5, fontWeight: 600, cursor: busy ? 'wait' : 'pointer' }}>
+      <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid ' + ACCENT, color: ACCENT, background: '#fff', borderRadius: 8, padding: '8px 13px', fontSize: 12.5, fontWeight: 600, cursor: busy ? 'wait' : 'pointer' }}>
         {busy ? 'Préparation…' : value ? '📷 Changer la photo' : '📷 Choisir une photo'}
         <input type="file" accept="image/*" style={{ display: 'none' }} disabled={busy}
           onChange={async (e) => {
@@ -217,7 +217,7 @@ function PhotoSaisie({ value, onChange }: { value: string; onChange: (v: string)
             try { onChange(await reduirePhoto(file)) } catch { setErr(true) } finally { setBusy(false) }
           }} />
       </label>
-      {value && !busy && <button type="button" onClick={() => onChange('')} style={{ border: 'none', background: 'none', color: '#86868B', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>✕ retirer</button>}
+      {value && !busy && <button type="button" onClick={() => onChange('')} style={{ border: 'none', background: 'none', color: '#7A736A', fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>✕ retirer</button>}
       {err && <span style={{ flex: '1 1 100%', fontSize: 12, color: '#9B2C2C' }}>Image illisible — essayez une photo JPEG ou PNG.</span>}
     </div>
   )
@@ -253,7 +253,7 @@ function DispoSaisie({ options, value, onChange, style }: { options: string[]; v
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
       {jours.map((j, i) => (
-        <div key={i} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 12, padding: '10px 12px' }}>
+        <div key={i} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 12, padding: '10px 12px' }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: options.length ? 8 : 0 }}>
             <input type="date" value={j.date} onChange={(e) => patch(i, { date: e.target.value })} style={{ ...style, width: 'auto', flex: '0 0 auto' }} />
             {jours.length > 1 && (
@@ -338,11 +338,11 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
   for (let h = 7; h <= 20; h++) for (const m of ['00', '15', '30', '45']) heures.push(String(h).padStart(2, '0') + ':' + m)
 
   const nav: React.CSSProperties = {
-    border: '1px solid transparent', background: '#F2F2F7', color: INK, borderRadius: 999,
+    border: '1px solid transparent', background: '#EDE7DE', color: INK, borderRadius: 999,
     width: 28, height: 28, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', lineHeight: 1, padding: 0,
   }
   return (
-    <div style={{ border: '1px solid rgba(60,60,67,.16)', borderRadius: 14, padding: 12, background: '#fff', maxWidth: 320 }}>
+    <div style={{ border: '1px solid rgba(34,34,34,.16)', borderRadius: 12, padding: 12, background: '#fff', maxWidth: 320 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 }}>
         <button type="button" aria-label="Mois précédent" disabled={!peutReculer}
           onClick={() => setCurseur(new Date(an, mois - 1, 1))}
@@ -366,14 +366,14 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
               onClick={() => emit(j, heure)}
               style={{
                 aspectRatio: '1', border: '1px solid ' + (choisi ? ACCENT : 'transparent'),
-                background: choisi ? ACCENT : 'transparent', color: choisi ? '#fff' : passe ? '#C7C7CC' : INK,
-                borderRadius: 6, fontSize: '12px', fontWeight: choisi ? 700 : 500,
+                background: choisi ? ACCENT : 'transparent', color: choisi ? '#fff' : passe ? '#B8B2A8' : INK,
+                borderRadius: 8, fontSize: '12px', fontWeight: choisi ? 700 : 500,
                 cursor: passe ? 'not-allowed' : 'pointer', fontFamily: 'inherit', padding: 0,
               }}>{d}</button>
           )
         })}
       </div>
-      <div style={{ borderTop: '1px solid rgba(60,60,67,.1)', marginTop: 10, paddingTop: 9 }}>
+      <div style={{ borderTop: '1px solid rgba(34,34,34,.1)', marginTop: 10, paddingTop: 9 }}>
         {!jour ? (
           <p style={{ margin: 0, fontSize: '11.5px', color: MUT }}>Choisissez d'abord un jour</p>
         ) : (
@@ -386,7 +386,7 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
                 <button key={h} type="button" onClick={() => emit(jour, h)}
                   style={{
                     border: '1px solid ' + (h === heure ? ACCENT : 'transparent'),
-                    background: h === heure ? ACCENT : '#F2F2F7', color: h === heure ? '#fff' : '#5A5A5F',
+                    background: h === heure ? ACCENT : '#EDE7DE', color: h === heure ? '#fff' : '#5C5852',
                     borderRadius: 8, padding: '6px 0', fontSize: '11.5px', fontWeight: h === heure ? 700 : 500,
                     cursor: 'pointer', fontFamily: 'inherit',
                   }}>{h}</button>
@@ -400,8 +400,8 @@ function DateHeureCalendrier({ value, onChange }: { value: string; onChange: (v:
 }
 
 const pill = (on: boolean): React.CSSProperties => ({
-  background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
-  border: '1px solid ' + (on ? ACCENT : 'transparent'), borderRadius: 9,
+  background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#5C5852',
+  border: '1px solid ' + (on ? ACCENT : 'transparent'), borderRadius: 8,
   padding: '9px 17px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit',
 })
 
@@ -468,7 +468,7 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
         Les <b style={{ color: INK }}>3 dernières expériences</b> du candidat, de la plus récente à la plus ancienne.
       </div>
       {entries.map((e, i) => (
-        <div key={i} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 12, padding: '12px 13px' }}>
+        <div key={i} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 12, padding: '12px 13px' }}>
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 9 }}>
             <label style={{ fontSize: 12.5, color: MUT, display: 'flex', alignItems: 'center', gap: 6 }}>
               De <input type="month" value={e.from} onChange={(ev) => patch(i, { from: ev.target.value })} style={{ ...style, width: 'auto', padding: '8px 10px' }} />
@@ -498,11 +498,11 @@ function ExperienceField({ value, onChange, style }: { value: string; onChange: 
       ))}
       {entries.length < MAX_EXPERIENCES ? (
         <button type="button" onClick={() => emit([...entries, { from: '', to: '', poste: '', resp: '' }])}
-          style={{ alignSelf: 'flex-start', background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+          style={{ alignSelf: 'flex-start', background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
           + Ajouter une expérience ({entries.length}/{MAX_EXPERIENCES})
         </button>
       ) : (
-        <div style={{ fontSize: 12, color: '#AEAEB2' }}>Maximum {MAX_EXPERIENCES} expériences — les plus significatives.</div>
+        <div style={{ fontSize: 12, color: '#B8B2A8' }}>Maximum {MAX_EXPERIENCES} expériences — les plus significatives.</div>
       )}
     </div>
   )

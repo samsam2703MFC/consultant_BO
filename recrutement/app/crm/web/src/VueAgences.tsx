@@ -23,33 +23,33 @@ import {
 import NouvelEmplacement from './NouvelEmplacement'
 import { KINDS } from './Emplacements'
 
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 
 export const TYPES_AGENCE: Record<AgenceType, { label: string; bg: string; fg: string }> = {
   agence: { label: 'Agence', bg: '#EAF1FB', fg: '#1F4E8C' },
   promoteur: { label: 'Promoteur', bg: '#F1EAFB', fg: '#5B2C8C' },
-  autre: { label: 'Autre', bg: '#F2F2F7', fg: SEC },
+  autre: { label: 'Autre', bg: '#EDE7DE', fg: SEC },
 }
 const STATUTS_AGENCE: Record<AgenceStatut, string> = { actif: 'Active', a_contacter: 'À contacter', pause: 'En pause' }
 export const STATUTS_BIEN: Record<BienStatut, { label: string; bg: string; fg: string }> = {
-  propose: { label: 'Proposé', bg: '#F2F2F7', fg: SEC },
+  propose: { label: 'Proposé', bg: '#EDE7DE', fg: SEC },
   a_etudier: { label: 'À étudier', bg: '#FBEBD9', fg: '#A4520F' },
   visite: { label: 'Visité', bg: '#EAF1FB', fg: '#1F4E8C' },
   retenu: { label: 'Retenu', bg: '#E3F1E6', fg: VERT },
   refuse: { label: 'Refusé', bg: '#FBEAEA', fg: '#9B2C2C' },
 }
 
-const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1D1D1F' }
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const boutonPlein: React.CSSProperties = { ...bouton, background: ACCENT, color: '#fff' }
 const lien: React.CSSProperties = { border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', padding: 0, fontSize: '12.5px', fontWeight: 500, fontFamily: 'inherit' }
-const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: '14px 16px' }
+const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
 const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: 0 }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 5, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 999, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
 
 const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + ' €')
 const dateCourte = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
@@ -181,14 +181,14 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
             </span>
           </div>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Une agence, un contact, une ville…" aria-label="Chercher une agence"
-            style={{ ...champ, background: '#F8F8FA', marginBottom: 8 }} />
+            style={{ ...champ, background: '#FBF9F5', marginBottom: 8 }} />
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
             {chip('tous', 'Toutes')}{chip('agence', 'Agences')}{chip('promoteur', 'Promoteurs')}{chip('a_contacter', 'À contacter')}
           </div>
         </div>
         <div className="crm-vliste-corps">
           {aRattacher.length > 0 && (
-            <div style={{ borderBottom: `1px solid ${LIGNE}`, background: '#FBFBFD' }}>
+            <div style={{ borderBottom: `1px solid ${LIGNE}`, background: '#FBF9F5' }}>
               <button type="button" onClick={() => setVoirRattacher((v) => !v)} aria-expanded={voirRattacher}
                 style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, padding: '9px 14px 7px' }}
                 title="Des e-mails reçus parlent d’immobilier mais leur expéditeur n’est ni un candidat ni une agence connue">
@@ -224,7 +224,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
                 </span>
                 <span style={badge(ty.bg, ty.fg, 74)}>{ty.label}</span>
                 <span style={{ width: 44, flex: '0 0 auto', textAlign: 'center' }} title={nb ? `${nb} bien${nb > 1 ? 's' : ''} proposé${nb > 1 ? 's' : ''}${actifs ? ` · ${actifs} à étudier ou visité${actifs > 1 ? 's' : ''}` : ''}` : 'Aucun bien'}>
-                  {nb > 0 && <span style={badge(actifs ? '#FBEBD9' : '#F2F2F7', actifs ? '#A4520F' : SEC, 40)}>🏬 {nb}</span>}
+                  {nb > 0 && <span style={badge(actifs ? '#FBEBD9' : '#EDE7DE', actifs ? '#A4520F' : SEC, 40)}>🏬 {nb}</span>}
                 </span>
                 <span style={{ width: 28, flex: '0 0 auto', textAlign: 'center' }}>
                   {a.mails.nonLus > 0 && <span title={`${a.mails.nonLus} e-mail${a.mails.nonLus > 1 ? 's' : ''} non lu${a.mails.nonLus > 1 ? 's' : ''}`} style={{ ...badge(ACCENT, '#fff', 24), padding: '2px 0' }}>{a.mails.nonLus}</span>}
@@ -428,7 +428,7 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
             return (
               <div key={b.id} className="crm-ag-bien" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }}>
                 <select value={b.statut} aria-label="Statut du bien" onChange={async (e) => { const r = await majBien(b.id, { statut: e.target.value as BienStatut }); if (r.d) majUnBien(r.d.bien) }}
-                  style={{ ...champ, width: 104, flex: '0 0 auto', padding: '4px 6px', background: st.bg, color: st.fg, fontWeight: 600, border: '0.5px solid transparent', borderRadius: 6, fontSize: '11.5px' }}>
+                  style={{ ...champ, width: 104, flex: '0 0 auto', padding: '4px 6px', background: st.bg, color: st.fg, fontWeight: 600, border: '0.5px solid transparent', borderRadius: 8, fontSize: '11.5px' }}>
                   {(Object.keys(STATUTS_BIEN) as BienStatut[]).map((k) => <option key={k} value={k}>{STATUTS_BIEN[k].label}</option>)}
                 </select>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
@@ -473,10 +473,10 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
               </span>
               <span className="crm-ag-mail" style={{ width: 200, flex: '0 0 auto', color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={c.email}>{c.email || <span style={{ color: '#A4520F' }}>sans e-mail</span>}</span>
               <span className="crm-ag-tel" style={{ width: 120, flex: '0 0 auto', whiteSpace: 'nowrap' }}>{c.telephone && <a href={`tel:${c.telephone.replace(/\s/g, '')}`} style={{ color: ACCENT }}>{c.telephone}</a>}</span>
-              <span style={badge('#F2F2F7', SEC, 32)}>{c.lang.toUpperCase()}</span>
+              <span style={badge('#EDE7DE', SEC, 32)}>{c.lang.toUpperCase()}</span>
               <span style={{ width: 112, flex: '0 0 auto' }}>
                 {c.nlStop ? <span style={badge('#FBEAEA', '#9B2C2C', 112)} title={`Désinscrit le ${dateCourte(c.nlStop)} — lui seul peut revenir`}>Désabonné</span>
-                  : <button type="button" style={{ ...badge(c.nlChoix === 'non' ? '#F2F2F7' : '#E3F1E6', c.nlChoix === 'non' ? SEC : VERT, 112), border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
+                  : <button type="button" style={{ ...badge(c.nlChoix === 'non' ? '#EDE7DE' : '#E3F1E6', c.nlChoix === 'non' ? SEC : VERT, 112), border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
                     title="Newsletter « Nos nouvelles localisations » — cliquer pour changer"
                     onClick={async () => { const r = await majContactAgence(c.id, { nlChoix: c.nlChoix === 'non' ? '' : 'non' }); if (r.d) onMaj({ ...f, contacts: f.contacts.map((x) => (x.id === c.id ? r.d!.contact : x)) }) }}>
                     {c.nlChoix === 'non' ? 'Ne reçoit pas' : '✉ Reçoit'}
@@ -520,8 +520,8 @@ function LigneMail({ m, ouvert, onOuvrir, onBien }: { m: AgenceMail; ouvert: boo
   return (
     <div style={{ borderTop: `1px solid ${LIGNE}`, padding: '7px 0' }}>
       <button type="button" onClick={onOuvrir} aria-expanded={ouvert}
-        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: '#1D1D1F' }}>
-        <span style={badge(entrant ? '#EAF1FB' : '#F2F2F7', entrant ? '#1F4E8C' : SEC, 60)}>{entrant ? '↘ Reçu' : '↗ Envoyé'}</span>
+        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: '#1C1A17' }}>
+        <span style={badge(entrant ? '#EAF1FB' : '#EDE7DE', entrant ? '#1F4E8C' : SEC, 60)}>{entrant ? '↘ Reçu' : '↗ Envoyé'}</span>
         <span style={{ flex: '1 1 auto', minWidth: 0 }}>
           <span style={{ display: 'block', fontSize: '12.5px', fontWeight: !m.lu ? 600 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.objet || '(sans objet)'}</span>
           <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entrant ? m.de : `à ${m.a}${m.par ? ` · ${m.par}` : ''}`}{m.statut === 'echec' ? ` · ⚠ non parti${m.erreur ? ` (${m.erreur})` : ''}` : ''}</span>
@@ -529,7 +529,7 @@ function LigneMail({ m, ouvert, onOuvrir, onBien }: { m: AgenceMail; ouvert: boo
         <span style={{ width: 58, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', color: MUT }}>{dateCourte(m.le)}</span>
       </button>
       {ouvert && (
-        <div style={{ marginTop: 8, padding: '10px 12px', background: '#F8F8FA', borderRadius: 9 }}>
+        <div style={{ marginTop: 8, padding: '10px 12px', background: '#FBF9F5', borderRadius: 8 }}>
           <div style={{ fontSize: '12.5px', whiteSpace: 'pre-wrap', lineHeight: 1.5, maxHeight: 360, overflowY: 'auto' }}>{m.texte || '(vide)'}</div>
           {entrant && <div style={{ marginTop: 8 }}><button type="button" onClick={onBien} style={bouton} title="Lire l’adresse, la surface, le loyer et le lien dans cet e-mail">＋ En faire un bien</button></div>}
         </div>
@@ -552,7 +552,7 @@ function FormBien({ init, contacts, onEnregistrer, onAnnuler }: { init: Partial<
     </label>
   )
   return (
-    <div style={{ background: '#F8F8FA', borderRadius: 12, padding: 12, margin: '4px 0 10px', display: 'grid', gap: 10 }}>
+    <div style={{ background: '#FBF9F5', borderRadius: 12, padding: 12, margin: '4px 0 10px', display: 'grid', gap: 10 }}>
       {b.msgId && <div style={{ fontSize: '11.5px', color: SEC }}>↙ Lu dans l'e-mail — à vérifier avant d'enregistrer</div>}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{ch('titre', 'Titre', 'Rez commercial, vitrine…', '2 1 260px')}{ch('lien', 'Lien de l’annonce', 'https://…')}</div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{ch('adresse', 'Adresse', 'Rue…', '2 1 220px')}{ch('cp', 'CP', '1480', '0 0 80px')}{ch('ville', 'Ville', '', '1 1 140px')}</div>
@@ -590,7 +590,7 @@ function FormContact({ init, onEnregistrer, onAnnuler }: { init: Partial<AgenceC
     </label>
   )
   return (
-    <div style={{ background: '#F8F8FA', borderRadius: 12, padding: 12, margin: '4px 0 10px', display: 'grid', gap: 10 }}>
+    <div style={{ background: '#FBF9F5', borderRadius: 12, padding: 12, margin: '4px 0 10px', display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{ch('prenom', 'Prénom')}{ch('nom', 'Nom')}{ch('fonction', 'Fonction', 'Agent commercial', '1 1 180px')}</div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {ch('email', 'E-mail', '', '2 1 220px')}{ch('telephone', 'Téléphone', '+32…')}
@@ -623,10 +623,10 @@ function EcrireAgence({ f, onClose, onEnvoye }: { f: AgenceFiche; onClose: () =>
   return (
     <div className="crm-plein-fond" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 250, background: 'rgba(0,0,0,.32)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Écrire à ${f.agence.nom}`}
-        style={{ background: '#fff', borderRadius: 16, width: 'min(640px, 100%)', maxHeight: '92vh', overflowY: 'auto', padding: '18px 20px', boxShadow: '0 22px 56px rgba(0,0,0,.25)' }}>
+        style={{ background: '#fff', borderRadius: 12, width: 'min(640px, 100%)', maxHeight: '92vh', overflowY: 'auto', padding: '18px 20px', boxShadow: '0 22px 56px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}>
           <h3 style={{ margin: 0, fontSize: 17 }}>✉ Écrire à {f.agence.nom}</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', border: 'none', background: '#F2F2F7', width: 28, height: 28, borderRadius: 6, cursor: 'pointer' }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', border: 'none', background: '#EDE7DE', width: 28, height: 28, borderRadius: 8, cursor: 'pointer' }}>✕</button>
         </div>
         <p style={{ ...kick, marginBottom: 6 }}>Destinataires · {choisis.length}</p>
         {avecMail.map((c) => (

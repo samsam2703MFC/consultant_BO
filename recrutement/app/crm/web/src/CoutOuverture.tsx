@@ -21,21 +21,21 @@ import type { AiSettings, Campaign } from './api'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
-const MUT = '#86868B'
-const BD = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const BD = 'rgba(34,34,34,.1)'
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 16, padding: '18px 20px' }
-const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1D1D1F', margin: '0 0 14px' }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 12, padding: '18px 20px' }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 14px' }
 const th: React.CSSProperties = { textAlign: 'left', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '0 10px 9px', borderBottom: '1px solid ' + BD }
-const td: React.CSSProperties = { padding: '11px 10px', borderBottom: '1px solid rgba(60,60,67,.06)', fontSize: '12.5px' }
+const td: React.CSSProperties = { padding: '11px 10px', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: '12.5px' }
 
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 
 function Stat({ label, value, accent, aide }: { label: string; value: string | number; accent?: string; aide?: string }) {
   return (
     <div style={card} title={aide}>
-      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: accent ?? '#1D1D1F' }}>{value}</div>
+      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
       <div style={{ fontSize: '11.5px', color: MUT, marginTop: 3, lineHeight: 1.4 }}>{label}</div>
     </div>
   )
@@ -117,7 +117,7 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
                   Sa part de campagne{parSignature > 0 ? ` + ${eur(parSignature)} de signature` : ''}.
                 </div>
               </div>
-              <div style={{ border: '1px solid rgba(141,29,44,.28)', borderRadius: 12, padding: '14px 16px', background: '#FBFBFD' }}>
+              <div style={{ border: '1px solid rgba(141,29,44,.28)', borderRadius: 12, padding: '14px 16px', background: '#FBF9F5' }}>
                 <div style={{ fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 7 }}>Coût réel — tunnel complet</div>
                 <div style={{ fontSize: '26px', fontWeight: 600, letterSpacing: '-.02em', color: ACCENT }}>{eur(partTunnel)}</div>
                 <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6, lineHeight: 1.5 }}>
@@ -146,9 +146,9 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
                   [`Signatures (${eur(parSignature)} × ${ouvertures.length})`, parSignature * ouvertures.length, 'Un par ouverture'],
                 ] as const).map(([label, montant, src]) => (
                   <tr key={label}>
-                    <td style={{ ...td, fontWeight: montant > 0 ? 600 : 400, color: montant > 0 ? '#1D1D1F' : '#AEAEB2' }}>{label}</td>
+                    <td style={{ ...td, fontWeight: montant > 0 ? 600 : 400, color: montant > 0 ? '#1C1A17' : '#B8B2A8' }}>{label}</td>
                     <td style={{ ...td, color: MUT, fontSize: '11.5px' }}>{src}</td>
-                    <td style={{ ...td, textAlign: 'right', fontWeight: 600, color: montant > 0 ? '#1D1D1F' : '#C7C7CC' }}>{eur(montant)}</td>
+                    <td style={{ ...td, textAlign: 'right', fontWeight: 600, color: montant > 0 ? '#1C1A17' : '#B8B2A8' }}>{eur(montant)}</td>
                   </tr>
                 ))}
                 <tr>
@@ -182,7 +182,7 @@ export default function CoutOuverture({ candidates, settings, campaigns }: {
                   <tr key={l.nom}>
                     <td style={{ ...td, fontWeight: 600 }}>{l.nom}</td>
                     <td style={{ ...td, color: MUT }}>{l.zone}</td>
-                    <td style={{ ...td, color: l.campagne ? '#5A5A5F' : '#C7C7CC' }}>{l.campagne ?? 'non rattachée'}</td>
+                    <td style={{ ...td, color: l.campagne ? '#5C5852' : '#B8B2A8' }}>{l.campagne ?? 'non rattachée'}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{eur(l.coutDirect)}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 600, color: ACCENT }}>{eur(partTunnel)}</td>
                   </tr>

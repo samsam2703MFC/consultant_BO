@@ -28,10 +28,10 @@ export const localeOf = (l?: string | null) => ({ fr: 'fr-BE', nl: 'nl-BE', en: 
 export function ChoixLangue({ value, onChange, taille = 'normal' }: { value?: string | null; onChange: (l: Lang) => void; taille?: 'normal' | 'petit' }) {
   const v = langOf(value)
   return (
-    <div role="radiogroup" aria-label="Langue du candidat" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 6, padding: 3, gap: 2 }}>
+    <div role="radiogroup" aria-label="Langue du candidat" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
       {LANGS.map((l) => (
         <button key={l.v} type="button" role="radio" aria-checked={v === l.v} onClick={() => onChange(l.v)} title={l.nom}
-          style={{ border: 'none', borderRadius: 6, padding: taille === 'petit' ? '4px 10px' : '6px 14px', fontSize: taille === 'petit' ? '11px' : '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: v === l.v ? '#fff' : 'transparent', color: v === l.v ? '#1D1D1F' : '#86868B', boxShadow: v === l.v ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>
+          style={{ border: 'none', borderRadius: 8, padding: taille === 'petit' ? '4px 10px' : '6px 14px', fontSize: taille === 'petit' ? '11px' : '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: v === l.v ? '#fff' : 'transparent', color: v === l.v ? '#1C1A17' : '#7A736A', boxShadow: v === l.v ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
           {l.court}
         </button>
       ))}
@@ -195,7 +195,7 @@ export function BandeauLangue({ lang, nom, textes, onTraduit, genre }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 12px', margin: '0 0 12px', fontSize: '12.5px', color: '#2E5E8C', lineHeight: 1.5 }}>
       <span title="Écrivez-lui dans sa langue, ou rédigez en français puis traduisez." style={{ flex: '1 1 240px' }}><b>{nom.split(' ')[0]}</b> lit le <b>{nomLangue(l)}</b>.</span>
       <button type="button" onClick={() => void go()} disabled={busy || textes.every((t) => !t.trim())}
-        style={{ flex: '0 0 auto', border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: textes.every((t) => !t.trim()) ? 0.5 : 1 }}>
+        style={{ flex: '0 0 auto', border: '1px solid rgba(46,94,140,.35)', background: '#fff', color: '#2E5E8C', borderRadius: 8, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: textes.every((t) => !t.trim()) ? 0.5 : 1 }}>
         ✨ {busy ? 'Traduction…' : `Traduire en ${nomLangue(l)}`}
       </button>
       {err && <span style={{ flexBasis: '100%', color: '#9B2C2C' }}>{err}</span>}

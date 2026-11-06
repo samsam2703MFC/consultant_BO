@@ -39,7 +39,7 @@ export function ChampLocalite({ table, cp, value, onChange, style }: {
 /** La province : déduite du code postal, jamais saisie. */
 export function ChampProvince({ province, cp, style }: { province: string; cp: string; style: React.CSSProperties }) {
   return (
-    <div style={{ ...style, background: '#F2F2F7', color: province ? '#1D1D1F' : '#AEAEB2', cursor: 'default', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+    <div style={{ ...style, background: '#EDE7DE', color: province ? '#1C1A17' : '#B8B2A8', cursor: 'default', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
       title={province ? 'Déduite du code postal' : cp.trim() ? 'Code postal hors Belgique ou inconnu' : 'Se déduit du code postal'}>
       {province || '—'}
     </div>

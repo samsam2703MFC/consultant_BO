@@ -14,7 +14,7 @@ import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 import type { Reminder } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 export type CommandKind =
@@ -149,13 +149,13 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
   let lastGroup = ''
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 300, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '10vh 20px 20px' }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.42)', backdropFilter: 'blur(3px)' }} />
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.42)', backdropFilter: 'blur(3px)' }} />
       <div role="dialog" aria-label="Barre de commande"
-        style={{ position: 'relative', width: 'min(620px,96vw)', background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.3)', overflow: 'hidden', animation: 'crmUp .18s ease', fontFamily: FONT }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid rgba(60,60,67,.08)' }}>
-          <span style={{ color: '#AEAEB2', flex: '0 0 auto' }}>🔍</span>
+        style={{ position: 'relative', width: 'min(620px,96vw)', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.3)', overflow: 'hidden', animation: 'crmUp .18s ease', fontFamily: FONT }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
+          <span style={{ color: '#B8B2A8', flex: '0 0 auto' }}>🔍</span>
           {picked && (
-            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 6, padding: '4px 11px', fontSize: '12.5px', fontWeight: 600 }}>
+            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '12.5px', fontWeight: 600 }}>
               {picked}
               <button onClick={() => { setPicked(null); inRef.current?.focus() }} aria-label="Retirer le candidat"
                 style={{ border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>✕</button>
@@ -163,12 +163,12 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
           )}
           <input ref={inRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
             placeholder={picked ? 'Filtrer les actions…' : 'Un nom, une localisation, un écran…'}
-            style={{ flex: 1, minWidth: 0, border: 'none', background: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '16px', color: '#1D1D1F' }} />
-          <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#AEAEB2', border: '1px solid rgba(60,60,67,.14)', borderRadius: 5, padding: '2px 6px' }}>esc</span>
+            style={{ flex: 1, minWidth: 0, border: 'none', background: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '16px', color: '#1C1A17' }} />
+          <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#B8B2A8', border: '1px solid rgba(34,34,34,.14)', borderRadius: 999, padding: '2px 6px' }}>esc</span>
         </div>
         <div ref={listRef} style={{ maxHeight: '52vh', overflowY: 'auto', padding: '4px 0 8px' }}>
           {rows.length === 0 && (
-            <div style={{ padding: '22px 18px', fontSize: '13px', color: '#AEAEB2', textAlign: 'center' }}>
+            <div style={{ padding: '22px 18px', fontSize: '13px', color: '#B8B2A8', textAlign: 'center' }}>
               {q.trim() ? `Rien pour « ${q.trim()} ».` : 'Aucun résultat.'}
             </div>
           )}
@@ -178,13 +178,13 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
             const on = i === sel
             return (
               <div key={r.cmd.kind + (r.cmd.candidate ?? '') + i}>
-                {head && <div style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, padding: '10px 18px 5px' }}>{head}</div>}
+                {head && <div style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, padding: '10px 18px 5px' }}>{head}</div>}
                 <button data-sel={on ? '1' : undefined} onMouseEnter={() => setSel(i)} onClick={() => run(r.cmd)} title={r.cmd.hint}
-                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, border: 'none', background: on ? '#F9EEF0' : 'none', padding: '9px 18px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', color: '#1D1D1F' }}>
+                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, border: 'none', background: on ? '#F9EEF0' : 'none', padding: '9px 18px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17' }}>
                   {r.badge ?? <span style={{ width: 18, flex: '0 0 auto', textAlign: 'center' }}>{r.cmd.icon}</span>}
                   <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: r.group === 'Candidats' ? 600 : 400 }}>{r.cmd.label}</span>
-                  {r.sub && <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#86868B', maxWidth: '46%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sub}</span>}
-                  {on && <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10px', color: '#AEAEB2' }}>↵</span>}
+                  {r.sub && <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A', maxWidth: '46%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sub}</span>}
+                  {on && <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10px', color: '#B8B2A8' }}>↵</span>}
                 </button>
               </div>
             )

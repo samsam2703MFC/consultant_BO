@@ -24,9 +24,9 @@ import { aSigne, FORMULES, mono, type Candidate } from './data'
 import { TraductionsModele } from './Traductions'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const PALE = '#AEAEB2'
-const LIGNE = 'rgba(60,60,67,.09)'
+const MUT = '#7A736A'
+const PALE = '#B8B2A8'
+const LIGNE = 'rgba(34,34,34,.09)'
 const VERT = '#1A6629'
 const ROUGE = '#9B2C2C'
 const SITE = 'https://franchise.atelierby.be/'
@@ -219,10 +219,10 @@ export default function NewsletterEditeur(p: {
   }
 
   const btn = (plein: boolean): React.CSSProperties => ({
-    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#3A3A3C',
+    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852',
     borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
-  const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(60,60,67,.12)', background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 })
+  const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(34,34,34,.12)', background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 })
   const htmlDe = (b: NlBloc) => (apercu?.lang === 'fr' ? apercu.blocsHtml[b.id] : undefined)
   const dateCourte = date ? new Date(date + 'T12:00:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : ''
 
@@ -237,7 +237,7 @@ export default function NewsletterEditeur(p: {
         <span style={{ fontSize: 11.5, color: sauve === 'erreur' ? ROUGE : PALE, flex: '0 0 auto' }}>
           {sauve === 'encours' ? 'enregistrement…' : sauve === 'ok' ? '✓ enregistré' : sauve === 'erreur' ? '⚠ non enregistré' : ''}
         </span>
-        <span style={{ marginLeft: 'auto', display: 'inline-flex', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, overflow: 'hidden' }}>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, overflow: 'hidden' }}>
           {!lectureSeule && <button type="button" style={seg(vue === 'composer')} onClick={() => setVue('composer')} title="Composer l’e-mail (en français, la source)">✎ Composer</button>}
           {(['fr', 'nl', 'en'] as const).map((l, i) => (
             <button type="button" key={l} style={seg(vue === l, i === 2)} onClick={() => setVue(l)} title={`L’e-mail tel que le recevra un candidat en ${LANGUES[l]}`}>{l.toUpperCase()}</button>
@@ -247,14 +247,14 @@ export default function NewsletterEditeur(p: {
         {edition && !lectureSeule && <button type="button" style={btn(true)} onClick={async () => { await sauver(); setEnvoi(true) }}>Envoyer{dateCourte ? ` · ${dateCourte}` : ''}</button>}
       </div>
       {lectureSeule && edition && (
-        <div style={{ fontSize: 12.5, color: '#3A3A3C', background: '#F4F1EC', borderRadius: 10, padding: '9px 14px', marginBottom: 12 }}>
+        <div style={{ fontSize: 12.5, color: '#5C5852', background: '#F4F1EC', borderRadius: 10, padding: '9px 14px', marginBottom: 12 }}>
           Envoyée le {new Date(edition.envoyeeLe.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })} à <b>{edition.envoyes}</b> destinataire{edition.envoyes > 1 ? 's' : ''}{edition.echecs ? ` · ${edition.echecs} échec${edition.echecs > 1 ? 's' : ''}` : ''}{edition.par ? ` · préparée par ${edition.par}` : ''}.
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
         <span style={{ width: 52, flex: '0 0 auto', fontSize: 12, color: MUT, fontWeight: 600 }}>Objet</span>
         <input value={objet} onChange={(e) => setObjet(e.target.value)} readOnly={lectureSeule} title="Variables : {prenom} {ville} {lieu}"
-          style={{ flex: 1, minWidth: 0, border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '8px 11px', fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', background: lectureSeule ? '#F8F8FA' : '#fff' }} />
+          style={{ flex: 1, minWidth: 0, border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '8px 11px', fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', background: lectureSeule ? '#FBF9F5' : '#fff' }} />
       </div>
 
       <div className="crm-nl-ed" style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
@@ -268,7 +268,7 @@ export default function NewsletterEditeur(p: {
                 onDragEnd={() => { setGlisse(null); setInsert(null) }}
                 onClick={() => ajouter(x.t)} title="Glisser dans l’e-mail, ou cliquer pour l’ajouter sous le bloc choisi"
                 className="crm-nl-pal-it"
-                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: `1px solid ${LIGNE}`, borderRadius: 9, padding: '9px 11px', fontSize: 13, marginBottom: 7, background: '#fff', cursor: 'grab', fontFamily: 'inherit', textAlign: 'left', color: '#1D1D1F' }}>
+                style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: `1px solid ${LIGNE}`, borderRadius: 8, padding: '9px 11px', fontSize: 13, marginBottom: 7, background: '#fff', cursor: 'grab', fontFamily: 'inherit', textAlign: 'left', color: '#1C1A17' }}>
                 <span style={{ color: '#C9C3BA', fontSize: 13, letterSpacing: -2 }}>⠿</span>
                 <span style={{ width: 20, textAlign: 'center', fontSize: 14, flex: '0 0 auto' }}>{mono(x.icone)}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>{x.label}</span>
@@ -282,9 +282,9 @@ export default function NewsletterEditeur(p: {
           {vue === 'composer' ? (
             <div onDragOver={(e) => { if (!glisse) return; e.preventDefault(); if (e.target === e.currentTarget) setInsert(blocs.length) }} onDrop={deposer}
               onClick={(e) => { if (e.target === e.currentTarget) setSel(null) }}
-              className="crm-nl-canvas" style={{ background: '#F5F5F7', borderRadius: 12, padding: '22px 22px 30px', display: 'flex', justifyContent: 'center' }}>
+              className="crm-nl-canvas" style={{ background: '#FBF9F5', borderRadius: 12, padding: '22px 22px 30px', display: 'flex', justifyContent: 'center' }}>
               <div className="crm-nl-mail" onDragOver={(e) => { if (glisse) e.preventDefault() }}
-                style={{ width: '100%', maxWidth: 600, background: '#fff', borderRadius: 12, borderTop: `4px solid ${ACCENT}`, padding: '26px 34px 22px', boxShadow: '0 2px 10px rgba(0,0,0,.06)', color: '#1D1D1F', fontSize: 15, fontWeight: 400, lineHeight: 1.6, fontFamily: "'Inter',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
+                style={{ width: '100%', maxWidth: 600, background: '#fff', borderRadius: 12, borderTop: `4px solid ${ACCENT}`, padding: '26px 34px 22px', boxShadow: '0 2px 10px rgba(0,0,0,.06)', color: '#1C1A17', fontSize: 15, fontWeight: 400, lineHeight: 1.6, fontFamily: "'Gotham UI',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" }}>
                 <img src="img/logo.png" alt="L'Atelier By" style={{ width: 150, display: 'block', margin: '0 0 18px' }} />
                 {blocs.map((b, i) => (
                   <Fragment key={b.id}>
@@ -298,7 +298,7 @@ export default function NewsletterEditeur(p: {
                       className={'crm-nl-blk' + (sel === b.id ? ' on' : '') + (glisse?.kind === 'bloc' && glisse.id === b.id ? ' glisse' : '')}>
                       {sel === b.id && !lectureSeule && <span className="crm-nl-poignee" title="Glisser pour déplacer">⠿</span>}
                       {htmlDe(b) !== undefined
-                        ? <div dangerouslySetInnerHTML={{ __html: htmlDe(b) || '<div style="color:#AEAEB2;font-size:13px;padding:6px 0">(vide)</div>' }} />
+                        ? <div dangerouslySetInnerHTML={{ __html: htmlDe(b) || '<div style="color:#B8B2A8;font-size:13px;padding:6px 0">(vide)</div>' }} />
                         : <div style={{ color: PALE, fontSize: 13, padding: '8px 0' }}>{PALETTE.find((x) => x.t === b.type)?.label}…</div>}
                     </div>
                   </Fragment>
@@ -342,10 +342,10 @@ export default function NewsletterEditeur(p: {
 /** L'e-mail tel que le recevra une langue, et ce qui n'y est pas encore traduit. */
 function ApercuLangue({ apercu, lang, onRelire }: { apercu: ApercuL | null; lang: string; onRelire: () => void }) {
   const [haut, setHaut] = useState(900)
-  if (!apercu) return <div style={{ background: '#F5F5F7', borderRadius: 12, padding: 40, textAlign: 'center', color: MUT, fontSize: 13 }}>Composition de l’aperçu…</div>
+  if (!apercu) return <div style={{ background: '#FBF9F5', borderRadius: 12, padding: 40, textAlign: 'center', color: MUT, fontSize: 13 }}>Composition de l’aperçu…</div>
   return (
     <div>
-      <div style={{ fontSize: 12.5, color: '#3A3A3C', marginBottom: 8 }}><span style={{ color: MUT }}>Objet :</span> <b>{apercu.objet}</b></div>
+      <div style={{ fontSize: 12.5, color: '#5C5852', marginBottom: 8 }}><span style={{ color: MUT }}>Objet :</span> <b>{apercu.objet}</b></div>
       {apercu.manques.length > 0 && (
         <div style={{ fontSize: 12.5, color: ROUGE, background: '#FBEFEF', border: '1px solid #EBCACA', borderRadius: 10, padding: '9px 13px', marginBottom: 10, lineHeight: 1.5 }}>
           ⚠ {apercu.manques.length} texte{apercu.manques.length > 1 ? 's' : ''} sans traduction en {LANGUES[lang]} (en français ci-dessous) : sans traduction, les destinataires {lang === 'nl' ? 'néerlandophones' : 'anglophones'} ne la recevront pas.
@@ -357,7 +357,7 @@ function ApercuLangue({ apercu, lang, onRelire }: { apercu: ApercuL | null; lang
           ⚠ Chiffres du Cockpit indisponibles : le bloc de chiffres ne partira pas.
         </div>
       )}
-      <iframe title={`Aperçu ${lang}`} srcDoc={apercu.html} sandbox="allow-same-origin" style={{ width: '100%', height: haut, border: 'none', borderRadius: 12, background: '#F2F2F7' }}
+      <iframe title={`Aperçu ${lang}`} srcDoc={apercu.html} sandbox="allow-same-origin" style={{ width: '100%', height: haut, border: 'none', borderRadius: 12, background: '#EDE7DE' }}
         onLoad={(e) => { const d = (e.target as HTMLIFrameElement).contentDocument; if (d?.body) setHaut(Math.max(400, d.body.scrollHeight + 20)) }} />
       {lang !== 'fr' && apercu.textes.length > 0 && (
         <div style={{ marginTop: 14 }}>
@@ -370,7 +370,7 @@ function ApercuLangue({ apercu, lang, onRelire }: { apercu: ApercuL | null; lang
 }
 
 const lab: React.CSSProperties = { display: 'block', fontSize: 11, color: MUT, margin: '14px 0 5px', fontWeight: 600 }
-const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', background: '#fff', color: '#1D1D1F' }
+const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
 
 function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, onSupprimer }: {
   titre: string; setTitre: (s: string) => void; date: string; setDate: (s: string) => void
@@ -393,7 +393,7 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
       </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignItems: 'flex-start' }}>
         {type && <button type="button" onClick={onGarder} title="Les prochaines éditions de ce type partiront de ces blocs et de cet objet"
-          style={{ border: '1px solid transparent', background: '#F2F2F7', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1D1D1F' }}>⤓ En faire la structure du type</button>}
+          style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>⤓ En faire la structure du type</button>}
         {onSupprimer && <button type="button" onClick={onSupprimer} style={{ border: 'none', background: 'none', color: ROUGE, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 0' }}>Supprimer ce brouillon</button>}
       </div>
     </div>
@@ -435,9 +435,9 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
     maj({ texte: s.slice(0, a) + v + s.slice(z) })
     window.setTimeout(() => { t.focus(); t.setSelectionRange(a + v.length, a + v.length) }, 0)
   }
-  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 8, width: 30, height: 28, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', color: '#3A3A3C' }
+  const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 8, width: 30, height: 28, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', color: '#5C5852' }
   const choixImage = (cle: 'url' | 'image' | 'photo', label: string) => (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#F2F2F7' }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#EDE7DE' }}>
       {envoiImg === cle ? 'Envoi…' : label}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: 'none' }} onChange={(e) => { void image(e.target.files?.[0], cle); e.target.value = '' }} />
     </label>
@@ -466,7 +466,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           {['{prenom}', '{ville}', '{lieu}'].map((v) => (
             <button type="button" key={v} onClick={() => variable(v)} title="Insérer à la place du curseur"
-              style={{ border: `1px solid ${LIGNE}`, background: '#F8F8FA', borderRadius: 5, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5A5A5F' }}>{v}</button>
+              style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 999, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5C5852' }}>{v}</button>
           ))}
         </div>
       </>}
@@ -511,10 +511,10 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
           <button type="button" onClick={onReglages} title="Adresse de l’API du Cockpit : Paramètres → Connexions" style={{ border: 'none', background: 'none', cursor: 'pointer', color: MUT, fontSize: 13 }}>⚙</button>
         </div>
         <label style={lab}>Période</label>
-        <span style={{ display: 'inline-flex', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, overflow: 'hidden' }}>
+        <span style={{ display: 'inline-flex', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, overflow: 'hidden' }}>
           {([['mois', 'Mois'], ['6mois', '6 mois'], ['12mois', 'Année']] as const).map(([k, l], i) => (
             <button type="button" key={k} onClick={() => maj({ periode: k })} title={k === 'mois' ? 'Le dernier mois encodé' : k === '6mois' ? 'Les six derniers mois encodés' : 'Les douze derniers mois encodés'}
-              style={{ border: 'none', borderRight: i < 2 ? '1px solid rgba(60,60,67,.12)' : 'none', background: b.periode === k ? '#1D1D1F' : '#fff', color: b.periode === k ? '#fff' : '#5A5A5F', padding: '6px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+              style={{ border: 'none', borderRight: i < 2 ? '1px solid rgba(34,34,34,.12)' : 'none', background: b.periode === k ? '#1C1A17' : '#fff', color: b.periode === k ? '#fff' : '#5C5852', padding: '6px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
           ))}
         </span>
         <label style={lab}>Indicateurs</label>
@@ -524,7 +524,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
           return (
             <label key={x.k} title={inactif ? 'Pour une boutique : des pourcentages seulement, jamais de montant' : undefined}
               style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, padding: '3px 0', opacity: inactif ? 0.45 : 1, cursor: inactif ? 'default' : 'pointer' }}>
-              <input type="checkbox" checked={on && !inactif} disabled={inactif} style={{ accentColor: '#1D1D1F', margin: 0 }}
+              <input type="checkbox" checked={on && !inactif} disabled={inactif} style={{ accentColor: '#1C1A17', margin: 0 }}
                 onChange={() => maj({ indicateurs: on ? (b.indicateurs ?? []).filter((k) => k !== x.k) : INDICATEURS.map((y) => y.k).filter((k) => k === x.k || (b.indicateurs ?? []).includes(k)) })} />
               {b.storeId ? (x.boutique ?? x.reseau) : x.reseau}
             </label>
@@ -592,9 +592,9 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
             <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
               <span style={{ flex: '0 0 auto', width: 28, fontSize: 11, fontWeight: 600, color: MUT }}>{l.toUpperCase()}</span>
               {cle
-                ? <a href={urlDocNl(cle)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📄 {b.noms?.[l] || 'document.pdf'}</a>
+                ? <a href={urlDocNl(cle)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📄 {b.noms?.[l] || 'document.pdf'}</a>
                 : <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: l === 'fr' ? ROUGE : PALE }}>{l === 'fr' ? 'à déposer' : '→ version FR'}</span>}
-              <label style={{ flex: '0 0 auto', border: '1px solid transparent', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: '#F2F2F7' }}>
+              <label style={{ flex: '0 0 auto', border: '1px solid transparent', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: '#EDE7DE' }}>
                 {envoiImg === 'pdf-' + l ? 'Envoi…' : cle ? 'Remplacer' : 'Déposer'}
                 <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => { void pdf(e.target.files?.[0], l); e.target.value = '' }} />
               </label>
@@ -751,8 +751,8 @@ function EnvoiNl(p: {
   }
 
   const col: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: fond, color: fg, borderRadius: 5, padding: '2px 0' }}>{t}</span>
-  const puce = (on: boolean, inactif = false): React.CSSProperties => ({ border: `1px solid ${on ? '#1D1D1F' : 'rgba(60,60,67,.16)'}`, background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: inactif ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: inactif ? 0.45 : 1 })
+  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: fond, color: fg, borderRadius: 999, padding: '2px 0' }}>{t}</span>
+  const puce = (on: boolean, inactif = false): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: inactif ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: inactif ? 0.45 : 1 })
   const q = cherche.trim().toLowerCase()
   const montres = q ? liste.filter((c) => [c.name, c.email].some((v) => (v ?? '').toLowerCase().includes(q))) : liste
   const noms = (xs: string[]) => xs.slice(0, 8).join(', ') + (xs.length > 8 ? `, +${xs.length - 8}` : '')
@@ -760,7 +760,7 @@ function EnvoiNl(p: {
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={(e) => { if (e.target === e.currentTarget && !etat) p.onFerme() }}>
-      <div role="dialog" aria-modal="true" style={{ background: '#fff', borderRadius: 16, width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px 26px', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+      <div role="dialog" aria-modal="true" style={{ background: '#fff', borderRadius: 12, width: 'min(860px, 96vw)', maxHeight: '92vh', overflowY: 'auto', padding: '22px 26px', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <b style={{ fontSize: 17, flex: 1, minWidth: 0 }}>Envoyer « {p.edition.titre} »</b>
           {!etat && <button type="button" onClick={p.onFerme} aria-label="Fermer" style={{ border: 'none', background: 'none', fontSize: 18, cursor: 'pointer', color: MUT }}>✕</button>}
@@ -798,16 +798,16 @@ function EnvoiNl(p: {
               // Sans lieu choisi ni lieu d'événement, « Candidats du lieu » ne vise plus personne.
               if (!l && !lieuK) setPour((xs) => (xs.length > 1 ? xs.filter((k) => k !== 'lieu') : xs.map((k) => (k === 'lieu' ? 'en_cours' : k))))
             }}
-              style={{ flex: '0 1 320px', minWidth: 0, border: `1px solid ${lieu ? ACCENT : 'rgba(60,60,67,.16)'}`, background: '#fff', color: '#1D1D1F', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
+              style={{ flex: '0 1 320px', minWidth: 0, border: `1px solid ${lieu ? ACCENT : 'rgba(34,34,34,.16)'}`, background: '#fff', color: '#1C1A17', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', cursor: 'pointer' }}>
               <option value="">Tous les lieux</option>
               {lieux.map((x) => <option key={x.k} value={x.k}>{x.label} ({x.n})</option>)}
             </select>
           </div>
 
-          <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, marginTop: 14, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)' }}>
+          <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, marginTop: 14, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
               <span style={{ fontSize: '12.5px', fontWeight: 600 }}>Destinataires</span>
-              <span style={{ fontSize: '12px', color: MUT }}><b style={{ color: '#1D1D1F' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {liste.length}</span>
+              <span style={{ fontSize: '12px', color: MUT }}><b style={{ color: '#1C1A17' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {liste.length}</span>
               <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
                 <button type="button" style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                   onClick={() => setCoches((xs) => { const n = new Set(xs); for (const c of montres) if (envoyable(c)) n.add(adr(c)); return n })}>Tout cocher</button>
@@ -818,7 +818,7 @@ function EnvoiNl(p: {
             {liste.length > 8 && (
               <div style={{ padding: '8px 12px 0' }}>
                 <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Chercher un nom, une adresse…"
-                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit' }} />
+                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit' }} />
               </div>
             )}
             <div style={{ maxHeight: 260, overflowY: 'auto', padding: '4px 0' }}>
@@ -830,9 +830,9 @@ function EnvoiNl(p: {
                     <input type="checkbox" checked={on} disabled={!ok} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }}
                       onChange={() => setCoches((xs) => { const n = new Set(xs); if (n.has(adr(c))) n.delete(adr(c)); else n.add(adr(c)); return n })} />
                     <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
-                    <span style={{ ...col, width: 220, fontSize: 12, color: adr(c) ? '#5A5A5F' : PALE }}>{c.email || 'pas d’adresse e-mail'}</span>
+                    <span style={{ ...col, width: 220, fontSize: 12, color: adr(c) ? '#5C5852' : PALE }}>{c.email || 'pas d’adresse e-mail'}</span>
                     <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 600, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
-                    {c.nlStop ? pastille('désinscrit', '#F2F2F7', MUT) : !adr(c) ? pastille('sans e-mail', '#FBF6EC', '#8A6215') : c.nlChoix === 'non' ? pastille('ne reçoit pas', '#FFF4E0', '#9A5B00') : c.closed ? pastille('arrêté', '#F2F2F7', MUT) : <span style={{ ...col, width: 92 }} />}
+                    {c.nlStop ? pastille('désinscrit', '#EDE7DE', MUT) : !adr(c) ? pastille('sans e-mail', '#FBF6EC', '#8A6215') : c.nlChoix === 'non' ? pastille('ne reçoit pas', '#FFF4E0', '#9A5B00') : c.closed ? pastille('arrêté', '#EDE7DE', MUT) : <span style={{ ...col, width: 92 }} />}
                   </label>
                 )
               })}
@@ -846,7 +846,7 @@ function EnvoiNl(p: {
             </div>
           )}
           {desinscrits.length > 0 && (
-            <div style={{ fontSize: '11.5px', color: MUT, background: '#F5F5F7', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
+            <div style={{ fontSize: '11.5px', color: MUT, background: '#FBF9F5', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
               <b>{desinscrits.length}</b> désinscrit{desinscrits.length > 1 ? 's' : ''} des newsletters : {noms(desinscrits.map((c) => c.name))}.
             </div>
           )}
@@ -877,7 +877,7 @@ function EnvoiNl(p: {
 
           {etat && (
             <div style={{ marginTop: 14 }}>
-              <div style={{ height: 6, background: '#F2F2F7', borderRadius: 6, overflow: 'hidden' }}>
+              <div style={{ height: 6, background: '#EDE7DE', borderRadius: 8, overflow: 'hidden' }}>
                 <div style={{ width: `${Math.round((etat.fait / etat.total) * 100)}%`, height: '100%', background: ACCENT, transition: 'width .3s' }} />
               </div>
               <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>Envoi… {etat.fait} / {etat.total}</div>

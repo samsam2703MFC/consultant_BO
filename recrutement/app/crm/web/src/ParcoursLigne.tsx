@@ -93,17 +93,17 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               fontSize: libelles ? '10px' : '9px', fontWeight: 600, boxSizing: 'border-box',
               background: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#fff',
               border: '2px solid ' + (e === 'fait' ? VERT : e === 'ici' ? ACCENT : GRIS),
-              color: e === 'reste' ? '#86868B' : '#fff',
+              color: e === 'reste' ? '#7A736A' : '#fff',
               cursor: consultable ? 'pointer' : undefined,
-              boxShadow: consulte ? '0 0 0 4px rgba(60,60,67,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
+              boxShadow: consulte ? '0 0 0 4px rgba(34,34,34,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
             }}>{e === 'fait' ? '✓' : i + 1}</span>
             {dates && !libelles && (
-              <div className="crm-rail-date" style={{ fontSize: '9.5px', fontWeight: 600, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#AEAEB2' }}>{dates(i)}</div>
+              <div className="crm-rail-date" style={{ fontSize: '9.5px', fontWeight: 600, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
             )}
             {libelles && (
               <div style={{
                 fontSize: '9.5px', lineHeight: 1.3, marginTop: 7, padding: '0 3px',
-                color: e === 'ici' ? '#1D1D1F' : '#86868B', fontWeight: e === 'ici' ? 600 : 400,
+                color: e === 'ici' ? '#1C1A17' : '#7A736A', fontWeight: e === 'ici' ? 600 : 400,
                 overflowWrap: 'anywhere',
               }}>{st.name}</div>
             )}
@@ -133,7 +133,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
           return (
             <div key={k} title={`${b.ph.name} · étapes ${b.debut + 1} à ${Math.min(b.fin, N - 1) + 1}`}
               style={{
-                position: 'relative', flex: n, minWidth: 0, borderRadius: 6, height: nomme ? 17 : 6,
+                position: 'relative', flex: n, minWidth: 0, borderRadius: 8, height: nomme ? 17 : 6,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 overflow: 'hidden', whiteSpace: 'nowrap',
               }}>
@@ -142,7 +142,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
                   nom de la phase avec le fond : « CONTRAT » devenait un
                   fantôme blanc sur abricot pâle. */}
               <span style={{
-                position: 'absolute', inset: 0, borderRadius: 6, background: b.ph.color,
+                position: 'absolute', inset: 0, borderRadius: 8, background: b.ph.color,
                 // La phase où l'on se trouve est pleine, les autres s'effacent :
                 // sur une liste de vingt lignes, c'est ce contraste qui donne
                 // la position d'un coup d'œil, pas la couleur elle-même.

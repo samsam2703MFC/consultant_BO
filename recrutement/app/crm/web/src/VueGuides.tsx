@@ -31,15 +31,15 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A0610A'
 const BLEU = '#2457A6'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
-const GRIS = '#F2F2F7'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
+const GRIS = '#EDE7DE'
 
-const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1D1D1F', borderRadius: 6, padding: '4px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const btnP: React.CSSProperties = { ...btn, background: ACCENT, color: '#fff' }
-const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 6, padding: '5px 8px', fontSize: 13, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 5, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', ...(w ? { width: w } : {}) })
+const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: '5px 8px', fontSize: 13, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%' }
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 999, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', ...(w ? { width: w } : {}) })
 const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC), B_BL = badge('#E8EEF8', BLEU)
 const QUI_STYLE: Record<GdQui, React.CSSProperties> = { franchise: B_GR, atelier: B_RUB, ensemble: badge('#F3EAF6', '#6B2A86'), formateurs: B_BL }
 
@@ -89,7 +89,7 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
       </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
         {ONGLETS.map(([k, l]) => (
-          <button key={k} onClick={() => onOnglet(k)} style={{ ...btn, padding: '6px 12px', fontSize: 13, background: onglet === k ? ACCENT : GRIS, color: onglet === k ? '#fff' : '#1D1D1F' }}>{l}</button>
+          <button key={k} onClick={() => onOnglet(k)} style={{ ...btn, padding: '6px 12px', fontSize: 13, background: onglet === k ? ACCENT : GRIS, color: onglet === k ? '#fff' : '#1C1A17' }}>{l}</button>
         ))}
       </div>
       {onglet === 'dossiers' && <ParDossier v={v} stages={stages} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} onGenerer={onGenerer} onCountdown={onCountdown} onAppMobile={onAppMobile} />}
@@ -120,7 +120,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
   const etapeSig = stages.find((s) => /\bsignature\b/i.test(s.name.normalize('NFD').replace(/[̀-ͯ]/g, '')))?.name ?? ''
   const etapeForm = stages.find((s) => /\bformation\b/i.test(s.name))?.name ?? etapeSig
   const generer = (code: string, etape: string) => onGenerer({ code, cand: d.nom, etape })
-  const lienPdf = (id: number, l: string) => <a href={urlPdf([id], l)} target="_blank" rel="noreferrer" style={{ color: '#1D1D1F' }}>📄 {l}</a>
+  const lienPdf = (id: number, l: string) => <a href={urlPdf([id], l)} target="_blank" rel="noreferrer" style={{ color: '#1C1A17' }}>📄 {l}</a>
 
   // ① Le DIP signé, ② le contrat signé : qui fait quoi, documents, liens, état.
   const debutDip = d.dip.valide || d.dip.accuse || d.dip.signe || d.dip.genere
@@ -164,7 +164,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
     { quand: 'J-60 → J-10', faire: 'Recruter et former l’équipe', qui: 'ensemble', docs: <span>📄 Section 2 du guide</span>, lien: <span style={{ color: MUT }}>—</span>,
       etat: <span style={d.equipe.length && eqVal === d.equipe.length ? B_OK : B_AMB}>{eqVal}/{d.equipe.length}</span> },
     { quand: ouv ? jj(plusJours(ouv, -7)) : 'J-7', faire: 'Journée test et examen (bloc 10)', qui: 'formateurs',
-      docs: d.formation.complet ? <a href={urlAttestationFormation(d.nom)} target="_blank" rel="noreferrer" style={{ color: '#1D1D1F' }}>📄 Attestation de formation</a> : <span>📄 Attestation de formation</span>,
+      docs: d.formation.complet ? <a href={urlAttestationFormation(d.nom)} target="_blank" rel="noreferrer" style={{ color: '#1C1A17' }}>📄 Attestation de formation</a> : <span>📄 Attestation de formation</span>,
       lien: <span style={{ color: MUT }}>—</span>,
       etat: d.examen.valideLe ? <span style={d.examen.reussi ? B_OK : B_RUB}>{d.examen.reussi ? '✓' : '✗'} {jj(d.examen.valideLe)}</span> : <span style={B_GR}>prévue</span> },
     { quand: ouv ? jja(ouv) : '—', faire: 'Ouverture · garant d’ouverture six semaines', qui: 'ensemble', docs: <span>📄 Guide · annexe 2</span>, lien: <span style={{ color: MUT }}>—</span>,
@@ -173,7 +173,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
   const filtre = (l: Ligne[]) => l.filter((x) => !quiF || x.qui === quiF)
   const Tableau = ({ titre, lignes }: { titre: string; lignes: Ligne[] }) => (
     <>
-      <div style={{ padding: '8px 10px', background: '#F8F8FA', color: ACCENT, fontWeight: 500, fontSize: 13.5, borderBottom: `0.5px solid ${LIGNE}` }}>{titre}</div>
+      <div style={{ padding: '8px 10px', background: '#FBF9F5', color: ACCENT, fontWeight: 500, fontSize: 13.5, borderBottom: `0.5px solid ${LIGNE}` }}>{titre}</div>
       {filtre(lignes).map((l, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 10px', borderBottom: `0.5px solid ${LIGNE}`, fontSize: 13 }}>
           <span style={{ width: 92, flex: '0 0 auto', color: SEC }}>{l.quand}</span>
@@ -192,7 +192,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
         <input placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, marginBottom: 8 }} />
         {liste.map((x) => (
           <button key={x.nom} onClick={() => setSel(x.nom)}
-            style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, padding: '8px 8px', border: 0, borderRadius: 7, background: x.nom === d.nom ? '#EDEDF2' : 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', marginBottom: 2 }}>
+            style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, padding: '8px 8px', border: 0, borderRadius: 7, background: x.nom === d.nom ? '#F6EDEE' : 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', marginBottom: 2 }}>
             <span style={{ flex: '1 1 auto', minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 13.5, fontWeight: x.nom === d.nom ? 500 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
               <span style={{ display: 'block', fontSize: 11.5, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.zone || '—'}</span>
@@ -202,8 +202,8 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
         ))}
         <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '14px 4px 6px' }}>QUI</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-          <button style={{ ...btn, background: !quiF ? ACCENT : GRIS, color: !quiF ? '#fff' : '#1D1D1F' }} onClick={() => setQuiF('')}>Tous</button>
-          {(Object.keys(v.qui) as GdQui[]).map((k) => <button key={k} style={{ ...btn, background: quiF === k ? ACCENT : GRIS, color: quiF === k ? '#fff' : '#1D1D1F' }} onClick={() => setQuiF(quiF === k ? '' : k)}>{v.qui[k][0]}</button>)}
+          <button style={{ ...btn, background: !quiF ? ACCENT : GRIS, color: !quiF ? '#fff' : '#1C1A17' }} onClick={() => setQuiF('')}>Tous</button>
+          {(Object.keys(v.qui) as GdQui[]).map((k) => <button key={k} style={{ ...btn, background: quiF === k ? ACCENT : GRIS, color: quiF === k ? '#fff' : '#1C1A17' }} onClick={() => setQuiF(quiF === k ? '' : k)}>{v.qui[k][0]}</button>)}
         </div>
       </div>
       <div style={{ flex: '1 1 820px', minWidth: 0 }}>
@@ -283,7 +283,7 @@ function Pack({ d, onFlash, onMaj }: { d: GdDossier; onFlash: (ok: boolean, m: s
         <button style={{ ...btnP, opacity: envoi ? 0.6 : 1 }} disabled={envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer'}</button>
       </div>
       {apercu && (
-        <div style={{ marginTop: 10, border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: 10, background: '#FBFBFD', fontSize: 12.5, whiteSpace: 'pre-wrap' }}>
+        <div style={{ marginTop: 10, border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: 10, background: '#FBF9F5', fontSize: 12.5, whiteSpace: 'pre-wrap' }}>
           <b style={{ fontWeight: 500 }}>{apercu.objet}</b>{'\n\n'}{apercu.corps}
         </div>
       )}
@@ -326,7 +326,7 @@ function FormateursDossier({ d, onFlash, onMaj }: { d: GdDossier; onFlash: (ok: 
       {sans.length > 0 && <div style={{ fontSize: 12, color: AMBRE, marginTop: 6 }}>⚠ Formateur à désigner : bloc{sans.length > 1 ? 's' : ''} {sans.join(', ')}</div>}
       {qr && createPortal(
         <div onClick={() => setQr(null)} style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, padding: 20, textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 20, textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
             <div style={{ fontWeight: 500, marginBottom: 10 }}>{qr.nom}</div>
             <Qr url={qr.url} taille={260} />
             <div style={{ marginTop: 10 }}><button style={btn} onClick={() => copier(qr.url)}>⧉ Copier le lien</button></div>
@@ -432,7 +432,7 @@ function GuidePreouverture({ v, onFlash, onMaj, onGenerer, stages }: {
           <button style={btn} onClick={retablir} title="Revenir au contenu de départ">↺</button>
         </div>
         {v.aTrancher.length > 0 && (
-          <div style={{ marginTop: 14, border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBFBFD' }}>
+          <div style={{ marginTop: 14, border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBF9F5' }}>
             <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, marginBottom: 4 }} title="Les « [À CONFIRMER] » restés dans le texte de l’annexe 2 (Paramètres → Documents)">ANNEXE 2 · À TRANCHER</div>
             {v.aTrancher.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: AMBRE, padding: '1px 0' }}>⚠ {x}</div>)}
           </div>
@@ -442,7 +442,7 @@ function GuidePreouverture({ v, onFlash, onMaj, onGenerer, stages }: {
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
           <input value={t(s.titre)} onChange={(e) => majSection(s.k, { titre: setT(s.titre, e.target.value) })} style={{ ...champ, fontSize: 15, fontWeight: 500, flex: '1 1 260px', width: 'auto' }} placeholder={lang === 'nl' ? 'Titel (Nederlands)' : 'Titre'} />
           <div style={{ display: 'flex', gap: 2 }}>
-            {(['fr', 'nl'] as const).map((l) => <button key={l} style={{ ...btn, background: lang === l ? '#1D1D1F' : GRIS, color: lang === l ? '#fff' : '#1D1D1F' }} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
+            {(['fr', 'nl'] as const).map((l) => <button key={l} style={{ ...btn, background: lang === l ? '#1C1A17' : GRIS, color: lang === l ? '#fff' : '#1C1A17' }} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
           </div>
           <button style={{ ...btn, color: ACCENT }} title="Supprimer la section" onClick={() => { if (window.confirm(`Supprimer la section « ${s.titre.fr} » ?`)) { maj((xs) => xs.filter((x) => x.k !== s.k)); setSelK(sections[0]?.k ?? '') } }}>✕</button>
         </div>
@@ -507,7 +507,7 @@ function GuidePreouverture({ v, onFlash, onMaj, onGenerer, stages }: {
     </div>
   )
 }
-const rowSec = (on: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 8px', borderRadius: 7, background: on ? '#EDEDF2' : 'transparent', fontSize: 13.5, cursor: 'pointer', borderBottom: `0.5px solid ${LIGNE}` })
+const rowSec = (on: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 8px', borderRadius: 7, background: on ? '#F6EDEE' : 'transparent', fontSize: 13.5, cursor: 'pointer', borderBottom: `0.5px solid ${LIGNE}` })
 
 /* ============================ Formations et compétences ============================ */
 
@@ -549,7 +549,7 @@ function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtRefere
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
         <input placeholder="Rechercher dans toutes les compétences" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 280 }} />
         <span style={{ flex: 1 }} />
-        <button style={{ ...btn, background: reglage ? '#1D1D1F' : GRIS, color: reglage ? '#fff' : '#1D1D1F' }} onClick={() => setReglage(!reglage)}>⚙ Les 5 pôles</button>
+        <button style={{ ...btn, background: reglage ? '#1C1A17' : GRIS, color: reglage ? '#fff' : '#1C1A17' }} onClick={() => setReglage(!reglage)}>⚙ Les 5 pôles</button>
         <button style={btn} onClick={exporter}>⬇ Exporter</button>
       </div>
       {reglage && <ReglagePoles r={r} onFlash={onFlash} onR={onR} />}
@@ -583,15 +583,15 @@ function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtRefere
                 <span style={{ width: 52 }} title="Bloquante pour l’attestation">Bloq.</span><span style={{ width: 52 }} title="Notée sur les 5 pôles">Pôles</span><span style={{ width: 60 }}>Renouv.</span><span style={{ width: 44 }}>Fiche</span>
               </div>
               {items.map((it) => (
-                <div key={it.id} onClick={() => setSelId(it.id)} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}`, cursor: 'pointer', background: sel?.id === it.id ? '#EDEDF2' : 'transparent', fontSize: 13 }}>
+                <div key={it.id} onClick={() => setSelId(it.id)} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}`, cursor: 'pointer', background: sel?.id === it.id ? '#F6EDEE' : 'transparent', fontSize: 13 }}>
                   <span style={{ width: 170, flex: '0 0 auto' }}>{it.fr}{f && <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>bloc {it.bloc.n}</span>}</span>
-                  <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 12.5, color: it.critPropose ? SEC : '#1D1D1F', fontStyle: it.critPropose ? 'italic' : 'normal' }}>
+                  <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 12.5, color: it.critPropose ? SEC : '#1C1A17', fontStyle: it.critPropose ? 'italic' : 'normal' }}>
                     {it.critPropose && <span style={{ ...B_AMB, marginRight: 6, fontStyle: 'normal' }}>proposé</span>}{it.crit || <span style={B_AMB}>⚠ à écrire</span>}
                   </span>
                   <span style={{ width: 84, flex: '0 0 auto' }}><span style={{ ...badge(PHASE_COUL[it.phase].bg, PHASE_COUL[it.phase].fg), width: 80 }}>{PHASE_COUL[it.phase].titre}</span></span>
                   <span style={{ width: 52, flex: '0 0 auto' }}><span style={{ ...(it.bloq ? B_RUB : B_GR), width: 44 }}>{it.bloq ? 'oui' : 'non'}</span></span>
                   <span style={{ width: 52, flex: '0 0 auto' }}><span style={{ ...(it.poles ? B_BL : B_GR), width: 44 }}>{it.poles ? 'oui' : 'non'}</span></span>
-                  <span style={{ width: 60, flex: '0 0 auto', color: it.renouv ? '#1D1D1F' : MUT }}>{it.renouv ? `${it.renouv} mois` : '—'}</span>
+                  <span style={{ width: 60, flex: '0 0 auto', color: it.renouv ? '#1C1A17' : MUT }}>{it.renouv ? `${it.renouv} mois` : '—'}</span>
                   <span style={{ width: 44, flex: '0 0 auto' }}>{it.fiche ? '📄' : ''}{it.video ? '▶' : ''}{!it.fiche && !it.video ? <span style={{ color: MUT }}>＋</span> : ''}</span>
                 </div>
               ))}
@@ -654,7 +654,7 @@ function FicheCompetence({ it, bloc, onPoser }: { it: FmtItemRef; bloc: FmtRefer
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {PROFILS.map((p) => {
           const on = it.profils.includes(p.k)
-          return <button key={p.k} style={{ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1D1D1F' }} onClick={() => onPoser({ profils: on ? it.profils.filter((x) => x !== p.k) : [...it.profils, p.k] })}>{p.fr}</button>
+          return <button key={p.k} style={{ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1C1A17' }} onClick={() => onPoser({ profils: on ? it.profils.filter((x) => x !== p.k) : [...it.profils, p.k] })}>{p.fr}</button>
         })}
       </div>
     </div>

@@ -23,9 +23,9 @@ import NewsletterEditeur, { PUBLICS } from './NewsletterEditeur'
 import NlListe, { type NlChoix } from './NlListe'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const PALE = '#AEAEB2'
-const LIGNE = 'rgba(60,60,67,.09)'
+const MUT = '#7A736A'
+const PALE = '#B8B2A8'
+const LIGNE = 'rgba(34,34,34,.09)'
 
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const DELAIS = [0, 3, 6, 12, 24]
@@ -157,14 +157,14 @@ export default function Newsletters(p: {
   }
 
   const btn = (plein: boolean): React.CSSProperties => ({
-    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#3A3A3C',
+    border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852',
     borderRadius: 8, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
   const ongletBtn = (k: typeof onglet, label: string, n?: number) => (
     <button type="button" key={k} onClick={() => setOnglet(k)}
       style={{ border: 'none', background: 'none', padding: '0 0 10px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-        color: onglet === k ? '#1D1D1F' : MUT, boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>
-      {label}{n ? <span style={{ marginLeft: 6, fontSize: '10.5px', fontWeight: 600, background: ACCENT, color: '#fff', borderRadius: 5, padding: '1px 7px' }}>{n}</span> : null}
+        color: onglet === k ? '#1C1A17' : MUT, boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>
+      {label}{n ? <span style={{ marginLeft: 6, fontSize: '10.5px', fontWeight: 600, background: ACCENT, color: '#fff', borderRadius: 999, padding: '1px 7px' }}>{n}</span> : null}
     </button>
   )
   const aPreparerAnnee = occAnnee.filter((o) => o.statut === 'a_preparer').length
@@ -209,7 +209,7 @@ export default function Newsletters(p: {
                   const du = occ.filter((o) => Number(o.date.slice(5, 7)) === i + 1)
                   return (
                     <div key={m} style={{ display: 'flex', gap: 18, padding: '12px 0', borderBottom: `1px solid ${LIGNE}`, alignItems: 'flex-start' }}>
-                      <span style={{ width: 96, flex: '0 0 auto', fontSize: 13, fontWeight: 600, paddingTop: 3, color: du.length ? '#1D1D1F' : PALE, textTransform: 'capitalize' }}>{m}</span>
+                      <span style={{ width: 96, flex: '0 0 auto', fontSize: 13, fontWeight: 600, paddingTop: 3, color: du.length ? '#1C1A17' : PALE, textTransform: 'capitalize' }}>{m}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         {du.length === 0 ? <span style={{ color: PALE, fontSize: 13 }}>—</span> : du.map((o) => {
                           const t = typeDe(o.typeId)
@@ -219,7 +219,7 @@ export default function Newsletters(p: {
                             <button type="button" key={o.typeId + o.cle} onClick={() => ouvrirOccurrence(o)} disabled={!!busy}
                               title={`${new Date(o.date + 'T12:00:00').toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long' })}${o.envoyes ? ` · envoyée à ${o.envoyes}` : ''}`}
                               className="crm-nl-ligne"
-                              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: '4px 6px', margin: '0 -6px', borderRadius: 8, fontFamily: 'inherit', cursor: busy ? 'wait' : 'pointer', textAlign: 'left', fontSize: '13.5px', color: o.statut === 'envoyee' || o.statut === 'manquee' ? '#A9A399' : '#1D1D1F' }}>
+                              style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: '4px 6px', margin: '0 -6px', borderRadius: 8, fontFamily: 'inherit', cursor: busy ? 'wait' : 'pointer', textAlign: 'left', fontSize: '13.5px', color: o.statut === 'envoyee' || o.statut === 'manquee' ? '#A9A399' : '#1C1A17' }}>
                               <span style={{ width: 8, height: 8, borderRadius: '50%', flex: '0 0 auto', background: st.puce, border: st.bord ? `1.5px solid ${st.bord}` : 'none', boxSizing: 'border-box' }} />
                               <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 14 }}>{mono(t?.icone) || '✉'}</span>
                               <span style={{ width: 22, flex: '0 0 auto', fontSize: 12, color: MUT, textAlign: 'right' }}>{Number(o.date.slice(8, 10))}</span>
@@ -422,9 +422,9 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
     const r = await supprimerNlType(type.id)
     if (r.ok) { onSupprime(); onFlash(true, r.d?.archive ? 'Type archivé.' : 'Type supprimé.') } else onFlash(false, r.message || 'Impossible.')
   }
-  const champ: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, background: '#fff', color: '#3A3A3C', fontFamily: 'inherit' }
-  const seg = (on: boolean): React.CSSProperties => ({ border: 'none', borderRight: '1px solid rgba(60,60,67,.12)', background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', padding: '6px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
-  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1D1D1F' : 'rgba(60,60,67,.16)'}`, background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
+  const champ: React.CSSProperties = { border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, background: '#fff', color: '#5C5852', fontFamily: 'inherit' }
+  const seg = (on: boolean): React.CSSProperties => ({ border: 'none', borderRight: '1px solid rgba(34,34,34,.12)', background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', padding: '6px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
+  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit' })
   const lab: React.CSSProperties = { width: 86, flex: '0 0 auto', fontSize: 12, color: MUT }
   const ligne: React.CSSProperties = { display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', padding: '6px 0' }
   return (
@@ -445,7 +445,7 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
       </div>
       <div style={ligne}>
         <span style={lab}>Récurrence</span>
-        <span style={{ display: 'inline-flex', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, overflow: 'hidden' }}>
+        <span style={{ display: 'inline-flex', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, overflow: 'hidden' }}>
           <button type="button" style={seg(mode === 'une')} onClick={() => choisirMode('une')}>Une fois</button>
           <button type="button" style={seg(mode === 'event')} onClick={() => choisirMode('event')}>À un événement</button>
           <button type="button" style={seg(mode === 'periode')} onClick={() => choisirMode('periode')}>Tous les N mois</button>
@@ -485,7 +485,7 @@ function FormType({ type, onFerme, onEnregistre, onSupprime, onFlash, onStructur
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         {type && <button type="button" onClick={supprimer} style={{ border: 'none', background: 'none', color: '#9B2C2C', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>{type.editions ? 'Archiver' : 'Supprimer'}</button>}
         {type && <button type="button" onClick={() => onStructure(type)} title="Les blocs de départ de chaque nouvelle édition de ce type"
-          style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
+          style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>✎ Structure ({type.blocs.length} blocs)</button>}
         <span style={{ marginLeft: 'auto' }} />
         <button type="button" onClick={onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '7px 4px' }}>Annuler</button>
         <button type="button" onClick={enregistrer} disabled={busy}

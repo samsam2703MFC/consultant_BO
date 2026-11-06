@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { listUsers, createUser, updateUser, listAudit, type AdminUser, type AuditEntry, type AiSettings, type CrmUser } from './api'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px' }
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
-const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px' }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 
 const ACTION_LABELS: Record<string, string> = {
   login: 'Connexion', logout: 'Déconnexion',
@@ -42,11 +42,11 @@ export default function Consultants({ settings, user }: { settings: AiSettings; 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Distinction adresse marque ↔ consultant connecté */}
-      <div style={{ ...card, background: '#F8F8FA', display: 'flex', gap: 12, alignItems: 'center' }}>
+      <div style={{ ...card, background: '#FBF9F5', display: 'flex', gap: 12, alignItems: 'center' }}>
         <span style={{ flex: '0 0 auto', fontSize: 20 }}>📮</span>
-        <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#5A5A5F' }}
+        <div style={{ fontSize: '12.5px', lineHeight: 1.55, color: '#5C5852' }}
           title="Chaque action est tracée au nom du consultant connecté (journal ci-dessous).">
-          Expéditeur : <b style={{ color: '#1D1D1F' }}>{brandFrom}</b> · connecté : <b style={{ color: ACCENT }}>{user?.name || '—'}</b>{user?.role === 'admin' ? ' (administrateur)' : ''}
+          Expéditeur : <b style={{ color: '#1C1A17' }}>{brandFrom}</b> · connecté : <b style={{ color: ACCENT }}>{user?.name || '—'}</b>{user?.role === 'admin' ? ' (administrateur)' : ''}
         </div>
       </div>
 
@@ -64,11 +64,11 @@ function ConsultantsBlock({ users, me, onChanged, loading }: { users: AdminUser[
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div>
           <p style={eyebrow}>Accès</p>
-          <h3 style={{ fontSize: '17px', fontWeight: 600, margin: '2px 0 0', color: '#1D1D1F' }}>Consultants ({users.filter((u) => u.active).length} actifs)</h3>
+          <h3 style={{ fontSize: '17px', fontWeight: 600, margin: '2px 0 0', color: '#1C1A17' }}>Consultants ({users.filter((u) => u.active).length} actifs)</h3>
         </div>
         <button style={primary} onClick={() => setAdding((v) => !v)}>{adding ? 'Fermer' : '+ Consultant'}</button>
       </div>
-      {loading && <p style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Chargement…</p>}
+      {loading && <p style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Chargement…</p>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {users.map((u) => <ConsultantRow key={u.id} u={u} isMe={me?.email === u.email} onChanged={onChanged} />)}
       </div>
@@ -89,12 +89,12 @@ function ConsultantRow({ u, isMe, onChanged }: { u: AdminUser; isMe: boolean; on
     if (r.user) { onChanged(); if (data.password !== undefined) { setPw(''); setPwOpen(false); setMsg('Mot de passe changé ✓') } } else setMsg(errText(r.error))
   }
   return (
-    <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '12px 14px', opacity: u.active ? 1 : 0.6 }}>
+    <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '12px 14px', opacity: u.active ? 1 : 0.6 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: '50%', background: u.role === 'admin' ? '#F9EEF0' : '#F2F2F7', color: u.role === 'admin' ? ACCENT : '#5A5A5F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{(u.name || u.email).slice(0, 2).toUpperCase()}</span>
+        <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: '50%', background: u.role === 'admin' ? '#F9EEF0' : '#EDE7DE', color: u.role === 'admin' ? ACCENT : '#5C5852', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{(u.name || u.email).slice(0, 2).toUpperCase()}</span>
         <div style={{ flex: 1, minWidth: 140 }}>
-          <div style={{ fontSize: '14px', fontWeight: 600, color: '#1D1D1F' }}>{u.name}{isMe && <span style={{ fontSize: 10.5, color: ACCENT, fontWeight: 600 }}> · vous</span>}</div>
-          <div style={{ fontSize: '11.5px', color: '#86868B' }}>{u.email} · dernière connexion {fmtDT(u.lastLoginAt)}</div>
+          <div style={{ fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}>{u.name}{isMe && <span style={{ fontSize: 10.5, color: ACCENT, fontWeight: 600 }}> · vous</span>}</div>
+          <div style={{ fontSize: '11.5px', color: '#7A736A' }}>{u.email} · dernière connexion {fmtDT(u.lastLoginAt)}</div>
         </div>
         <select value={u.role} disabled={busy || isMe} onChange={(e) => patch({ role: e.target.value })} style={{ ...input, width: 130, appearance: 'auto', opacity: isMe ? 0.6 : 1 }} title={isMe ? 'Vous ne pouvez pas changer votre propre rôle' : ''}>
           <option value="consultant">Consultant</option>
@@ -128,7 +128,7 @@ function AddConsultant({ onDone }: { onDone: () => void }) {
     if (r.user) onDone(); else setErr(errText(r.error))
   }
   return (
-    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid rgba(60,60,67,.1)' }}>
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.1)' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
         <div><label style={label}>Nom</label><input style={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Marie Dupont" /></div>
         <div><label style={label}>E-mail</label><input type="email" style={input} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="marie@atelierby.be" /></div>
@@ -157,7 +157,7 @@ function AuditBlock({ audit, users, auditUser, setAuditUser, onRefresh, loading 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <div>
           <p style={eyebrow}>Traçabilité</p>
-          <h3 style={{ fontSize: '17px', fontWeight: 600, margin: '2px 0 0', color: '#1D1D1F' }}>Journal d'activité</h3>
+          <h3 style={{ fontSize: '17px', fontWeight: 600, margin: '2px 0 0', color: '#1C1A17' }}>Journal d'activité</h3>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <select value={auditUser} onChange={(e) => setAuditUser(e.target.value)} style={{ ...input, width: 180, appearance: 'auto' }}>
@@ -167,18 +167,18 @@ function AuditBlock({ audit, users, auditUser, setAuditUser, onRefresh, loading 
           <button style={btn} onClick={onRefresh}>↻ Actualiser</button>
         </div>
       </div>
-      {loading ? <p style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Chargement…</p> : audit.length === 0 ? (
-        <p style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '8px 0' }}>Aucune action enregistrée pour l'instant.</p>
+      {loading ? <p style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Chargement…</p> : audit.length === 0 ? (
+        <p style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '8px 0' }}>Aucune action enregistrée pour l'instant.</p>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 460, overflowY: 'auto' }}>
           {audit.map((e) => (
-            <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '8px 4px', borderBottom: '1px solid rgba(60,60,67,.06)' }}>
-              <span style={{ flex: '0 0 auto', width: 96, fontSize: '11px', color: '#86868B' }}>{fmtDT(e.createdAt)}</span>
+            <div key={e.id} style={{ display: 'flex', alignItems: 'baseline', gap: 12, padding: '8px 4px', borderBottom: '1px solid rgba(34,34,34,.06)' }}>
+              <span style={{ flex: '0 0 auto', width: 96, fontSize: '11px', color: '#7A736A' }}>{fmtDT(e.createdAt)}</span>
               <span style={{ flex: '0 0 auto', minWidth: 120, fontSize: '12px', fontWeight: 600, color: actionColor(e.action) }}>{ACTION_LABELS[e.action] || e.action}</span>
-              <span style={{ flex: 1, minWidth: 0, fontSize: '12px', color: '#3A3A3C' }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: '12px', color: '#5C5852' }}>
                 <b style={{ fontWeight: 600 }}>{e.userName || '—'}</b>
-                {e.entityRef && <span style={{ color: '#5A5A5F' }}> → {e.entityRef}</span>}
-                {detailText(e) && <span style={{ color: '#AEAEB2' }}> · {detailText(e)}</span>}
+                {e.entityRef && <span style={{ color: '#5C5852' }}> → {e.entityRef}</span>}
+                {detailText(e) && <span style={{ color: '#B8B2A8' }}> · {detailText(e)}</span>}
               </span>
             </div>
           ))}

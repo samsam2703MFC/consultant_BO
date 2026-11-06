@@ -13,12 +13,12 @@ import { STATUTS_BIEN, etudierBien } from './VueAgences'
 import NouvelEmplacement from './NouvelEmplacement'
 import { KINDS } from './Emplacements'
 
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ACCENT = '#8D1D2C'
 const COLONNES: BienStatut[] = ['propose', 'a_etudier', 'visite', 'retenu']
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '4px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + ' €')
 const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -74,9 +74,9 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
         <span style={{ fontSize: 13, color: MUT }}>{biens?.length ?? ''}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Adresse, ville, agence…" aria-label="Chercher un bien"
-            style={{ width: 210, maxWidth: '100%', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
+            style={{ width: 210, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
           <select value={agence} onChange={(e) => setAgence(Number(e.target.value))} aria-label="Agence"
-            style={{ border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 8px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', maxWidth: 200 }}>
+            style={{ border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 8px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', maxWidth: 200 }}>
             <option value={0}>Toutes les agences</option>
             {agences.map(([id, nom]) => <option key={id} value={id}>{nom}</option>)}
           </select>
@@ -99,9 +99,9 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
               <section key={st} aria-label={s.label}
                 onDragOver={(e) => { e.preventDefault(); setSurvol(st) }} onDragLeave={() => setSurvol((x) => (x === st ? null : x))}
                 onDrop={(e) => { e.preventDefault(); setSurvol(null); const id = Number(e.dataTransfer.getData('text/plain')); if (id) void changer(id, st) }}
-                style={{ background: survol === st ? '#EDEDF2' : '#F8F8FA', borderRadius: 14, padding: 10, minHeight: 120, border: `1px solid ${survol === st ? ACCENT : 'transparent'}` }}>
+                style={{ background: survol === st ? '#F6EDEE' : '#FBF9F5', borderRadius: 12, padding: 10, minHeight: 120, border: `1px solid ${survol === st ? ACCENT : 'transparent'}` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 4px 8px' }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 600, borderRadius: 5, padding: '3px 8px', background: s.bg, color: s.fg }}>{s.label}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 600, borderRadius: 999, padding: '3px 8px', background: s.bg, color: s.fg }}>{s.label}</span>
                   <span style={{ fontSize: 12, color: MUT }}>{l.length}</span>
                 </div>
                 {l.map((b) => (
@@ -120,10 +120,10 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
                     </div>
                     <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
                       <button type="button" style={bouton} disabled={occupe === b.id} onClick={() => void etudier(b)} title="Étude de faisabilité sur ce bien">{occupe === b.id ? '…' : '🔎 Étudier'}</button>
-                      {b.oppId ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 5, padding: '4px 6px' }}>📍 Emplacement créé</span>
+                      {b.oppId ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '4px 6px' }}>📍 Emplacement créé</span>
                         : <button type="button" style={bouton} onClick={() => setEmplacementPour(b)} title="Créer l’emplacement à partir de ce bien">＋ Emplacement</button>}
                       <select className="crm-bn-statut" value={b.statut} onChange={(e) => void changer(b.id, e.target.value as BienStatut)} aria-label="Statut"
-                        style={{ marginLeft: 'auto', border: '1px solid rgba(60,60,67,.16)', borderRadius: 6, padding: '3px 4px', fontSize: 11.5, fontFamily: 'inherit', background: '#fff' }}>
+                        style={{ marginLeft: 'auto', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '3px 4px', fontSize: 11.5, fontFamily: 'inherit', background: '#fff' }}>
                         {(Object.keys(STATUTS_BIEN) as BienStatut[]).map((k) => <option key={k} value={k}>{STATUTS_BIEN[k].label}</option>)}
                       </select>
                     </div>

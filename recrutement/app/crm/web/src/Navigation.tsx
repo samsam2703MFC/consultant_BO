@@ -16,6 +16,13 @@
  * garde la somme de ses pastilles, et le groupe de l'écran affiché reste
  * ouvert. Au téléphone, la feuille « Plus » range ses écrans sous les mêmes
  * titres.
+ *
+ * Rail A (client, 6 nov. 2026 : « réorganiser le rail, les actions les plus
+ * utilisées en icônes rondes » — trois maquettes, A retenue — et « tout le CRM
+ * au design system du Marketing ») : rail BLANC de 246 px ; en tête, sous le
+ * logo et la recherche, les écrans les plus ouverts en RONDS (`favoris`, avec
+ * leur pastille) et trois actions rapides (`actions`) ; puis les menus REPLIÉS
+ * (celui de l'écran affiché ouvert ; choix du poste `atelierby.crm.navOuverts`).
  */
 import { useEffect, useState } from 'react'
 
@@ -23,8 +30,13 @@ const ACCENT = '#8D1D2C'
 
 export type GroupeNav = { k: string; titre: string; entrees: EntreeNav[] }
 
-const CLE_REPLIES = 'atelierby.crm.navReplies'
-const lireReplies = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CLE_REPLIES) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
+const CLE_OUVERTS = 'atelierby.crm.navOuverts'
+const lireOuverts = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CLE_OUVERTS) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
+
+/** Une action rapide du rail (sous les ronds) : ＋ Candidat, Note, Commande. */
+export type ActionNav = { k: string; label: string; icone: React.ReactNode; onClick: () => void; titre?: string }
+/** Libellé court sous un rond (la place est comptée). */
+const COURT: Record<string, string> = { lieux: 'Lieux', rendezvous: 'Agenda', messagerie: 'Messages' }
 
 export type EntreeNav = {
   k: string
@@ -50,12 +62,27 @@ function Entree({ e }: { e: EntreeNav }) {
       className={'crm-nav-it' + (e.or ? ' crm-nav-or' : '') + (e.actif ? ' crm-nav-on' : '')}>
       <Icone>{e.icone}</Icone>
       <span className="crm-nav-lbl">{e.label}</span>
-      {!!e.badge && e.badge > 0 && <span className="crm-nav-badge">{e.badge > 99 ? '99+' : e.badge}</span>}
+      {!!e.badge && e.badge > 0 && <span className="crm-nav-compte">{e.badge > 99 ? '99+' : e.badge}</span>}
     </button>
   )
 }
 
-export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'] }: {
+/** Un écran favori : le rond (pastille comprise) et son nom dessous. */
+function Rond({ e }: { e: EntreeNav }) {
+  return (
+    <button type="button" onClick={e.onClick} title={e.titre || e.label} aria-current={e.actif ? 'page' : undefined}
+      className={'crm-nav-fav' + (e.actif ? ' crm-nav-fav-on' : '') + (e.or ? ' crm-nav-fav-or' : '')}>
+      <span className="crm-nav-rond">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{e.icone}</svg>
+        {!!e.badge && e.badge > 0 && <span className="crm-nav-rbadge">{e.badge > 99 ? '99+' : e.badge}</span>}
+      </span>
+      <span className="crm-nav-flbl">{COURT[e.k] || e.label}</span>
+    </button>
+  )
+}
+
+export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'],
+  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'lieux'], actions = [] }: {
   /** Les menus du rail : Recrutement, Développement. */
   groupes: GroupeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
@@ -66,16 +93,21 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
   onDeconnexion: () => void
   /** Téléphone : les entrées de la barre du bas (clés), le reste va dans « Plus ». */
   onglets?: string[]
+  /** Rail A : les écrans montrés en ronds sous la recherche (clés). */
+  favoris?: string[]
+  /** Rail A : les actions rapides sous les ronds. */
+  actions?: ActionNav[]
 }) {
   const [plus, setPlus] = useState(false)
-  const [replies, setReplies] = useState<string[]>(lireReplies)
-  const basculer = (k: string) => setReplies((l) => {
+  const [ouverts, setOuverts] = useState<string[]>(lireOuverts)
+  const basculer = (k: string) => setOuverts((l) => {
     const n = l.includes(k) ? l.filter((x) => x !== k) : [...l, k]
-    try { localStorage.setItem(CLE_REPLIES, JSON.stringify(n)) } catch { /* poste sans stockage */ }
+    try { localStorage.setItem(CLE_OUVERTS, JSON.stringify(n)) } catch { /* poste sans stockage */ }
     return n
   })
   const entrees = groupes.flatMap((g) => g.entrees)
   const tous = [...entrees, ...bas]
+  const ronds = favoris.map((k) => tous.find((e) => e.k === k)).filter((e): e is EntreeNav => !!e)
   const enBas = onglets.map((k) => tous.find((e) => e.k === k)).filter((e): e is EntreeNav => !!e)
   const autres = tous.filter((e) => !onglets.includes(e.k))
   const plusActif = autres.some((e) => e.actif)
@@ -96,18 +128,29 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
         </div>
         <div className="crm-nav-cherche">{recherche}</div>
       </div>
+      {ronds.length > 0 && <div className="crm-nav-favs">{ronds.map((e) => <Rond key={e.k} e={e} />)}</div>}
+      {actions.length > 0 && (
+        <div className="crm-nav-actions">
+          {actions.map((a) => (
+            <button key={a.k} type="button" onClick={a.onClick} title={a.titre || a.label} className="crm-nav-act">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{a.icone}</svg>
+              {a.label}
+            </button>
+          ))}
+        </div>
+      )}
       <nav className="crm-nav-liste">
         {groupes.map((g) => {
           const actif = g.entrees.some((e) => e.actif)
-          const ouvert = actif || !replies.includes(g.k)
+          const ouvert = actif || ouverts.includes(g.k)
           const somme = g.entrees.reduce((n, e) => n + (e.badge || 0), 0)
           return (
             <div key={g.k} className="crm-nav-groupe">
               <button type="button" className="crm-nav-gtitre" onClick={() => basculer(g.k)} aria-expanded={ouvert}
                 title={actif ? 'L’écran affiché est dans ce menu' : ouvert ? 'Replier' : 'Déplier'}>
                 <span>{g.titre}</span>
-                {!ouvert && somme > 0 && <span className="crm-nav-badge">{somme > 99 ? '99+' : somme}</span>}
-                <span className="crm-nav-gfl" aria-hidden>{ouvert ? '▾' : '▸'}</span>
+                {!ouvert && somme > 0 && <span className="crm-nav-compte">{somme > 99 ? '99+' : somme}</span>}
+                <span className="crm-nav-gfl" aria-hidden>{ouvert ? '⌄' : '›'}</span>
               </button>
               {ouvert && g.entrees.map((e) => <Entree key={e.k} e={e} />)}
             </div>
@@ -119,11 +162,11 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
       <div className="crm-nav-pied">
         <span style={{ width: 30, height: 30, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
         <span style={{ flex: 1, minWidth: 0 }} className="crm-nav-qui">
-          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#1D1D1F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
-          {utilisateur.email && <span style={{ display: 'block', fontSize: 11, color: '#86868B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
+          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+          {utilisateur.email && <span style={{ display: 'block', fontSize: 11, color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
         </span>
         <button type="button" onClick={onDeconnexion} title="Déconnexion" aria-label="Déconnexion"
-          style={{ flex: '0 0 auto', border: 'none', background: 'transparent', color: '#86868B', cursor: 'pointer', padding: 4, display: 'inline-flex' }}>
+          style={{ flex: '0 0 auto', border: 'none', background: 'transparent', color: '#7A736A', cursor: 'pointer', padding: 4, display: 'inline-flex' }}>
           <Icone><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></Icone>
         </button>
       </div>
@@ -167,7 +210,7 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
             <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
-              {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#86868B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
+              {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
             </span>
             <button type="button" onClick={() => { setPlus(false); onDeconnexion() }} className="crm-plus-sortir">Déconnexion</button>
           </div>

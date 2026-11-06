@@ -38,10 +38,10 @@ export default function FrDateTimeInput({ value, onChange, style, inputRef, id, 
         value={text} placeholder="jj/mm/aaaa hh:mm" inputMode="numeric"
         onChange={(e) => { setText(e.target.value); const iso = parse(e.target.value); setBad(false); if (iso) onChange(iso) }}
         onBlur={() => { const iso = parse(text); if (iso) { setBad(false); setText(toFr(iso)) } else if (text.trim() === '') { setBad(false); onChange('') } else setBad(true) }}
-        style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', border: '1px solid ' + (bad ? 'rgba(155,44,44,.55)' : 'rgba(60,60,67,.14)'), background: '#fff', borderRadius: '9px 0 0 9px', padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#1D1D1F', outline: 'none' }} />
+        style={{ flex: 1, minWidth: 0, boxSizing: 'border-box', border: '1px solid ' + (bad ? 'rgba(155,44,44,.55)' : 'rgba(34,34,34,.14)'), background: '#fff', borderRadius: '8px 0 0 9px', padding: '9px 11px', fontSize: '13px', fontFamily: 'inherit', color: '#1C1A17', outline: 'none' }} />
       <button type="button" title="Ouvrir le calendrier" aria-label="Ouvrir le calendrier"
         onClick={() => { const el = nativeRef.current; if (!el) return; try { el.showPicker() } catch { el.focus() } }}
-        style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.14)', borderLeft: 'none', background: '#fff', borderRadius: '0 9px 9px 0', padding: '0 12px', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>📅</button>
+        style={{ flex: '0 0 auto', border: '1px solid rgba(34,34,34,.14)', borderLeft: 'none', background: '#fff', borderRadius: '0 9px 9px 0', padding: '0 12px', cursor: 'pointer', fontSize: '15px', lineHeight: 1 }}>📅</button>
       {/* Sélecteur natif invisible : sert uniquement de calendrier (showPicker). */}
       <input ref={nativeRef} type="datetime-local" value={value} onChange={(e) => onChange(e.target.value)} tabIndex={-1} aria-hidden
         style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 'none', padding: 0 }} />

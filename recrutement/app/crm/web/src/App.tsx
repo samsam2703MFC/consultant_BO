@@ -97,13 +97,13 @@ const ACCENT = '#8D1D2C'
 const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
   candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
   mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
-  contrat: { label: 'Contrat', color: '#6b4420', bg: '#F2F2F7' },
+  contrat: { label: 'Contrat', color: '#6b4420', bg: '#EDE7DE' },
   modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
   // La recherche fouille AUSSI les annotations (publiques et privées), la
   // chatbox, les emplacements, les implantations et les rendez-vous.
   note: { label: 'Note', color: '#1A6629', bg: '#E7F2EA' },
   emplacement: { label: 'Emplac.', color: '#8A6215', bg: '#FBF6EC' },
-  implantation: { label: 'Implant.', color: '#8A6215', bg: '#F2F2F7' },
+  implantation: { label: 'Implant.', color: '#8A6215', bg: '#EDE7DE' },
   rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
 }
 /** Ce qui coche les cases automatiques d'une étape (`casesPour`). */
@@ -3153,8 +3153,8 @@ export default function App() {
                       {/* Langue en tête du profil : elle décide de la langue de TOUT
                           ce qui part vers le candidat — e-mails, SMS, rendez-vous,
                           espace candidat. */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
-                        <span style={{ fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }} title="E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.">Langue du candidat</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 12, padding: '11px 14px', marginBottom: 16 }}>
+                        <span style={{ fontSize: '12px', color: '#5C5852', fontWeight: 600 }} title="E-mails, SMS, rendez-vous et espace candidat partent dans cette langue.">Langue du candidat</span>
                         <ChoixLangue value={w.lang} onChange={(l) => { patchCand((c) => { c.lang = l }); showFlash(true, `${w.name} : tout lui sera désormais envoyé en ${nomLangue(l)}.`) }} />
                       </div>
                       {/* Identité éditable : le renommage re-pointe côté serveur les
@@ -3162,7 +3162,7 @@ export default function App() {
                       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
                         {([['Prénom', 'firstName'], ['Nom', 'lastName']] as const).map(([lab, key]) => (
                           <div key={key} style={{ flex: 1, minWidth: 150 }}>
-                            <label style={{ display: 'block', fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
+                            <label style={{ display: 'block', fontSize: '11px', color: '#7A736A', fontWeight: 600, marginBottom: 4 }}>{lab}</label>
                             <input className="crm-in" defaultValue={(w[key] as string) ?? ''} key={w.name + key}
                               onBlur={async (e) => {
                                 const v = e.target.value.trim()
@@ -3185,15 +3185,15 @@ export default function App() {
                                 setReminders((rs) => rs.map((r) => (r.candidate === ancien ? { ...r, candidate: newName } : r)))
                                 showFlash(true, `Fiche renommée : ${newName} (rendez-vous, rappels, messages et documents suivent).`)
                               }}
-                              style={{ width: '100%', boxSizing: 'border-box', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1D1D1F', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
+                              style={{ width: '100%', boxSizing: 'border-box', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1C1A17', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} />
                           </div>
                         ))}
                       </div>
                       {/* Coordonnées : champs étiquetés sur une grille fixe (même style que
                           Prénom/Nom) — fini le repli hasardeux e-mail/téléphone/CP. */}
                       {(() => {
-                        const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }
-                        const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1D1D1F', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
+                        const coordLbl: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#7A736A', fontWeight: 600, marginBottom: 4 }
+                        const coordIn: React.CSSProperties = { width: '100%', boxSizing: 'border-box', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1C1A17', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }
                         return (
                           <div className="crm-rgrid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
                             <div style={{ gridColumn: '1 / -1' }}>
@@ -3256,8 +3256,8 @@ export default function App() {
                                 (re-cliquer désélectionne), alignés sur leur propre ligne. */}
                             {(() => {
                               const chipStyle = (on: boolean): React.CSSProperties => ({
-                                border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
-                                borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+                                border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#5C5852',
+                                borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
                               })
                               return (
                                 <>
@@ -3286,8 +3286,8 @@ export default function App() {
                       {/* Données du dossier que l'identité ne porte pas (société, comptable, apport, associé,
                           remise du DIP, contrat, prêt, formateurs) : retenues pour le candidat, les MÊMES que
                           Générer et l'assistant franchisé. */}
-                      <DonneesDossier key={w.name} nom={w.name} gender={w.gender} styleLbl={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#86868B', fontWeight: 600, marginBottom: 4 }}
-                        styleIn={{ width: '100%', boxSizing: 'border-box', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1D1D1F', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} accent={ACCENT}
+                      <DonneesDossier key={w.name} nom={w.name} gender={w.gender} styleLbl={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: '11px', color: '#7A736A', fontWeight: 600, marginBottom: 4 }}
+                        styleIn={{ width: '100%', boxSizing: 'border-box', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, fontSize: '13.5px', color: '#1C1A17', outline: 'none', fontFamily: 'inherit', padding: '8px 10px' }} accent={ACCENT}
                         onAppMobile={() => set({ view: 'appmobile', openIdx: null, openCand: null })} />
                       <ApptColorPicker name={w.name} settings={settings} onSettings={setSettings} />
                       {/* Les données du portail (expérience, financement, motivation…)
@@ -3320,7 +3320,7 @@ export default function App() {
                     {zoneOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                   </select>
                   <button className="crm-add" onClick={() => void doPrintSuivi()} title="Imprimer le document de suivi (étapes, annotations, e-mails + annexes PDF)"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 4 }}>
                     <Printer sm />Imprimer le document de suivi
                   </button>
                   {/* Effacement RGPD : administrateur seulement, tout en bas —
@@ -3331,18 +3331,18 @@ export default function App() {
                       {s.stages.some((st) => /\bdip\b/.test(st.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) && (
                         <button onClick={() => setRemiseDip(w.name)}
                           title="Après des essais ou pour reprendre un dossier : retire le contrat et ce qui suit le DIP (documents, valeurs retenues, countdown et son PIN, envois DocuSign notés) et ramène l'étape. Rien n'est envoyé au candidat."
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
                           ↩ Remettre le dossier au DIP
                         </button>
                       )}
                       <button onClick={() => setRecommencer(w.name)}
                         title="Annule tout le parcours : fil, documents (DIP signé compris), valeurs retenues, countdown et son PIN, rappels, rendez-vous, questionnaires. La fiche garde la personne et repart à l'étape 1. Rien n'est envoyé au candidat."
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 8, marginBottom: 8 }}>
                         ⟲ Recommencer le parcours
                       </button>
                       <button onClick={() => setEffacer({ nom: w.name, email: (w.email || '').trim().toLowerCase() })}
                         title="À la demande de la personne (RGPD) : efface définitivement sa fiche, son fil, ses rendez-vous, ses documents, son countdown (code PIN compris) et ses demandes reçues."
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                         🗑 Effacer ce candidat (RGPD)
                       </button>
                     </div>
@@ -3566,12 +3566,12 @@ export default function App() {
 
   if (jetonImmersion) return <ImmersionForm token={jetonImmersion} />
 
-  if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FFFFFF' }} />
+  if (auth === 'checking') return <div style={{ minHeight: '100vh', background: '#FAF7F2' }} />
   if (auth === 'out') return <LoginGate onDone={(u) => { setUser(u); setAuth('in') }} />
 
   return (
     <>
-      <div className="crm-app" style={{ fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F', background: '#FFFFFF', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
+      <div className="crm-app" style={{ fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', background: '#FAF7F2', minHeight: '100vh', WebkitFontSmoothing: 'antialiased' }}>
         {/* MENU LATÉRAL (refonte « visuel 3 », oct. 2026) — il remplace la barre
             du haut : logo, recherche, écrans, compte. Sous 1000 px, une barre. */}
         <div className="crm-shell">
@@ -3580,17 +3580,17 @@ export default function App() {
             <div style={{ position: 'relative' }}>
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher…" aria-label="Rechercher : candidat, note, e-mail, contrat, emplacement" title="Candidat, note, e-mail, contrat, emplacement — Ctrl+K pour la barre de commande" />
               {search.trim().length >= 2 && (
-                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: 'min(380px, 92vw)', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
+                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: 'min(380px, 92vw)', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
                     {searchResults.length === 0
-                      ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#AEAEB2' }}>Aucun résultat.</div>
+                      ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun résultat.</div>
                       : searchResults.map((res, k) => {
                         const cat = SEARCH_CATS[res.type]
                         return (
                           <button key={k} onClick={() => openResult(res)} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                            <span style={{ flex: '0 0 auto', fontSize: '9.5px', fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', borderRadius: 6, padding: '3px 7px', background: cat.bg, color: cat.color, width: 62, textAlign: 'center' }}>{cat.label}</span>
+                            <span style={{ flex: '0 0 auto', fontSize: '9.5px', fontWeight: 600, letterSpacing: '.03em', textTransform: 'uppercase', borderRadius: 8, padding: '3px 7px', background: cat.bg, color: cat.color, width: 62, textAlign: 'center' }}>{cat.label}</span>
                             <span style={{ minWidth: 0, flex: 1 }}>
-                              <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.title}</span>
-                              {res.sub && <span style={{ display: 'block', fontSize: '11px', color: '#86868B', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.sub}</span>}
+                              <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.title}</span>
+                              {res.sub && <span style={{ display: 'block', fontSize: '11px', color: '#7A736A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.sub}</span>}
                             </span>
                           </button>
                         )
@@ -3601,6 +3601,11 @@ export default function App() {
           )}
           groupes={navGroupes}
           bas={navBas}
+          actions={[
+            { k: 'ajout', label: 'Candidat', titre: 'Encoder un nouveau candidat', onClick: () => setAddOpen(true), icone: <path d="M12 5v14M5 12h14" /> },
+            { k: 'note', label: 'Note', titre: 'Note rapide sur un candidat', onClick: () => setQuickNote(true), icone: <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /> },
+            { k: 'cmd', label: 'Aller à', titre: 'Barre de commande (Ctrl / ⌘ K) : un écran, un candidat, une action', onClick: () => setCmdOpen(true), icone: <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5.2-5.2" /> },
+          ]}
           utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
           onDeconnexion={doLogout}
         />
@@ -3699,7 +3704,7 @@ export default function App() {
           {/* ---- FICHIERS : le Drive des projets (un projet = un emplacement) ---- */}
           {/* ---- DÉVELOPPEMENT : Étude de faisabilité (Scouting recopié du BO) et Agences ---- */}
           {s.view === 'scouting' && (
-            <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: '#86868B' }}>Chargement de l'Étude de faisabilité…</div>}>
+            <Suspense fallback={<div style={{ padding: 24, fontSize: 13, color: '#7A736A' }}>Chargement de l'Étude de faisabilité…</div>}>
               <VueScouting allerReglages={() => allerReglages('donnees')} cible={cibleScouting} />
             </Suspense>
           )}
@@ -3818,7 +3823,7 @@ export default function App() {
             <div style={{ animation: 'crmUp .3s ease' }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                 <button type="button" onClick={() => setVueTableau(false)} title="Revenir à la liste classée et à la fiche dans le volet de droite"
-                  style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>◧ Vue en volets</button>
+                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>◧ Vue en volets</button>
               </div>
               {/* Premier e-mail de contact (maquette B, oct. 2026 : « je ne
                   sais pas qui a reçu le premier et qui ne l'a pas reçu ») :
@@ -3843,11 +3848,11 @@ export default function App() {
                     <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', flex: '0 0 auto' }}>
                       <button type="button" onClick={() => { setPortee('atraiter'); setFiltreMail(true) }}
                         title="La file « À traiter », réduite à ces dossiers. Un dossier en sort quand son e-mail part."
-                        style={{ border: '1px solid rgba(155,44,44,.4)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Voir {total > 1 ? `les ${total}` : 'le dossier'}</button>
+                        style={{ border: '1px solid rgba(155,44,44,.4)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Voir {total > 1 ? `les ${total}` : 'le dossier'}</button>
                       {rien.length > 0 && (
                         <button type="button" onClick={() => setPremierGroupe(rien)}
                           title="L'e-mail « Dossier reçu » de chacun, dans sa langue, avec ses annexes et son questionnaire — vous le lisez avant que rien ne parte."
-                          style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 9, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Envoyer aux {rien.length} — aperçu d'abord</button>
+                          style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Envoyer aux {rien.length} — aperçu d'abord</button>
                       )}
                     </span>
                   </div>
@@ -3885,12 +3890,12 @@ export default function App() {
                           ['arretes', 'Arrêtés', arretes, 'Les parcours arrêtés ou aboutis — ce qu’étaient les Archives. La fiche se rouvre d’un clic.'],
                         ] as const).map(([k, lbl, n, aide]) => (
                           <button key={k} onClick={() => setPortee(k)} title={aide}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'transparent'), background: portee === k ? ACCENT : '#F2F2F7', color: portee === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (portee === k ? ACCENT : 'transparent'), background: portee === k ? ACCENT : '#EDE7DE', color: portee === k ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             {lbl}
                             {/* « À traiter » non vide : son compteur passe à la
                                 couleur d'accent, il doit accrocher l'œil sans
                                 être ouvert. */}
-                            <span style={{ fontSize: '11px', fontWeight: 600, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#fff', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px', minWidth: 22, textAlign: 'center', boxSizing: 'border-box' }}>{n}</span>
+                            <span style={{ fontSize: '11px', fontWeight: 600, background: portee === k ? 'rgba(255,255,255,.22)' : k === 'atraiter' && n > 0 ? ACCENT : '#fff', color: portee === k || (k === 'atraiter' && n > 0) ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px', minWidth: 22, textAlign: 'center', boxSizing: 'border-box' }}>{n}</span>
                           </button>
                         ))}
                       </div>
@@ -3910,20 +3915,20 @@ export default function App() {
                       Rendez-vous, loin des dossiers qu'ils concernent. */}
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginTop: 10, flexWrap: 'wrap' }}>
                     <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Chercher : nom, e-mail, téléphone, note…" aria-label="Chercher dans la liste"
-                      style={{ border: '1px solid rgba(60,60,67,.16)', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontFamily: 'inherit', width: 240, background: '#fff', marginRight: 8 }} />
+                      style={{ border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '5px 12px', fontSize: '12px', fontFamily: 'inherit', width: 240, background: '#fff', marginRight: 8 }} />
                     {/* « À traiter » a son ordre fixe : des boutons de tri
                         qui ne trient rien seraient un piège. L'ordre est dit
                         dans l'info-bulle du filtre « À traiter ». */}
                     {portee === 'atraiter'
                       ? null
                       : <>
-                        <span style={{ fontSize: '11.5px', color: '#86868B', fontWeight: 600 }}>Trier par</span>
+                        <span style={{ fontSize: '11.5px', color: '#7A736A', fontWeight: 600 }}>Trier par</span>
                         {([
                           ['mouvement', 'Immobilité', "Du dossier qui a bougé le plus anciennement au plus récent."],
                           ['rappel', 'Prochain rappel', "Par date de rappel ; les dossiers sans rappel ferment la liste."],
                         ] as const).map(([k, lbl, aide]) => (
                           <button key={k} onClick={() => setTriCle(k)} title={aide}
-                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'transparent'), background: triCle === k ? ACCENT : '#F2F2F7', color: triCle === k ? '#fff' : '#5A5A5F', borderRadius: 9, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
+                            style={{ border: '1px solid ' + (triCle === k ? ACCENT : 'transparent'), background: triCle === k ? ACCENT : '#EDE7DE', color: triCle === k ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{lbl}</button>
                         ))}
                       </>}
                   </div>
@@ -3934,12 +3939,12 @@ export default function App() {
                   {lignes.length > 0 && (
                     <button onClick={() => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU ? (lignes.length ? lieuDe(lignes[0].c).label : 'la sélection') : 'la sélection', fiches: lignes.map((x) => x.c) })}
                       title="E-mail ou SMS à tous les dossiers de la liste affichée — les sans-adresse sont nommés avant l'envoi."
-                      style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                      style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                       ✉ Écrire à ces {lignes.length}
                     </button>
                   )}
                   <button className="crm-cta" onClick={() => setAddOpen(true)}
-                    style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
+                    style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>
                     + Nouveau candidat
                   </button>
                 </div>
@@ -3975,7 +3980,7 @@ export default function App() {
                 const orphelin = lieuFiltre && lieuFiltre !== SANS_LIEU && !par.has(lieuFiltre)
                 return (
                   <div style={{ margin: '-8px 0 16px' }}>
-                    <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 6 }}>Lieu</div>
+                    <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 6 }}>Lieu</div>
                     <div role="group" aria-label="Filtrer par lieu" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
                       {([
                         ['', 'Tous les lieux', ouverts.length, "Tous les dossiers de ce périmètre, quel que soit l'emplacement."],
@@ -3986,13 +3991,13 @@ export default function App() {
                         const on = lieuFiltre === k
                         return (
                           <button key={k || '*'} onClick={() => setLieuFiltre(on && k !== '' ? '' : k)} title={aide} aria-pressed={on}
-                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
                             <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{lbl}</span>
                             {(neufs.get(k) ?? 0) > 0 && (
                               <span title={`${neufs.get(k)} nouveau${neufs.get(k)! > 1 ? 'x' : ''} (encore à la 1re étape, arrivé${neufs.get(k)! > 1 ? 's' : ''} il y a moins de ${NOUVEAU_DOSSIER_JOURS} jours)`}
-                                style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: '#E38A3C', color: '#fff', borderRadius: 6, padding: '1px 6px', boxShadow: on ? '0 0 0 1px rgba(255,255,255,.6)' : undefined }}>+{neufs.get(k)}</span>
+                                style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: '#E38A3C', color: '#fff', borderRadius: 8, padding: '1px 6px', boxShadow: on ? '0 0 0 1px rgba(255,255,255,.6)' : undefined }}>+{neufs.get(k)}</span>
                             )}
-                            <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{n}</span>
+                            <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: '11px', fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{n}</span>
                           </button>
                         )
                       })}
@@ -4001,7 +4006,7 @@ export default function App() {
                 )
               })()}
               {lignes.length === 0 && (
-                <div style={{ fontSize: '13px', color: '#86868B' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'nouveaux' ? '✓ Le premier e-mail est parti à tous les nouveaux.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
+                <div style={{ fontSize: '13px', color: '#7A736A' }}>{cherche.trim() ? `Aucun dossier ne correspond à « ${cherche.trim()} » dans cette liste.` : portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : portee === 'nouveaux' ? '✓ Le premier e-mail est parti à tous les nouveaux.' : portee === 'arretes' ? 'Aucun dossier arrêté.' : 'Aucun parcours en cours.'}</div>
               )}
               {/* Une ligne par candidat, rangées par emplacement dans des
                   sections dépliables (client, oct. 2026 : « comme le A, avec
@@ -4013,11 +4018,11 @@ export default function App() {
                 // Ranger : par emplacement (sections de lieu) ou par étape, tous
                 // magasins confondus — sur la ligne de la liste, à gauche de « Tout déplier ».
                 outils={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontSize: '11.5px', color: '#86868B', fontWeight: 600 }}>Ranger par</span>
-                        <span role="radiogroup" aria-label="Ranger le Parcours par" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2, }}>
+                        <span style={{ fontSize: '11.5px', color: '#7A736A', fontWeight: 600 }}>Ranger par</span>
+                        <span role="radiogroup" aria-label="Ranger le Parcours par" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2, }}>
                           {([['lieu', '📍 Lieu', 'Une section par emplacement — dépliez celui que vous travaillez.'], ['etape', '🪜 Étape', 'Une section par étape du parcours, tous magasins confondus — le lieu reste sous chaque nom.']] as const).map(([k, lbl, aide]) => (
                             <button key={k} type="button" role="radio" aria-checked={rangement === k} onClick={() => setRangement(k)} title={aide}
-                              style={{ border: 'none', borderRadius: 7, padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: rangement === k ? '#fff' : 'transparent', color: rangement === k ? '#1D1D1F' : '#86868B', boxShadow: rangement === k ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>{lbl}</button>
+                              style={{ border: 'none', borderRadius: 7, padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: rangement === k ? '#fff' : 'transparent', color: rangement === k ? '#1C1A17' : '#7A736A', boxShadow: rangement === k ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>{lbl}</button>
                           ))}
                         </span>
                 </span>}
@@ -4096,7 +4101,7 @@ export default function App() {
                   id: o.id, name: oppName(o), lat: o.lat, lng: o.lng,
                   list: enCours.filter(({ c }) => lieuDe(c).k === `o:${o.id}`),
                 }))
-                if (!lieux.length) return <div style={{ fontSize: '13.5px', color: '#AEAEB2', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
+                if (!lieux.length) return <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Aucun emplacement. Ajoutez-en dans « Gérer les emplacements ».</div>
                 return <VueCarte lieux={lieux} phases={phases}
                   onLocaliser={async () => { const r = await geocodeOpportunities(); if (r?.trouves.length) set({ opportunities: await listOpportunities() }); return r }}
                   onVoir={(l) => { setPortee('vivants'); setCherche(''); setLieuFiltre(`o:${l.id}`); set({ view: 'parcours', openIdx: null, openCand: null }) }} />
@@ -4195,14 +4200,14 @@ export default function App() {
               <div className="crm-param-corps">
                 {(() => { const r = RUBRIQUES.find((x) => x.k === settingsTab); return r && (
                   <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontSize: '12px', color: '#86868B' }}>{r.famille} ›</div>
+                    <div style={{ fontSize: '12px', color: '#7A736A' }}>{r.famille} ›</div>
                     <h2 title={r.tip} style={{ fontSize: '22px', fontWeight: 600, letterSpacing: '-.01em', margin: '2px 0 0' }}>{r.label}</h2>
                   </div>
                 ) })()}
                 {settingsTab === 'parcours' && (
-                  <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 10, padding: 3, marginBottom: 16 }}>
+                  <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 10, padding: 3, marginBottom: 16 }}>
                     {([['etapes', 'Étapes, phases & qui fait quoi'], ['regles', 'Motifs d’arrêt & leads sans réponse']] as const).map(([k, lb]) => (
-                      <button key={k} type="button" onClick={() => setParcoursOnglet(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '7px 13px', borderRadius: 8, background: parcoursOnglet === k ? '#fff' : 'transparent', color: parcoursOnglet === k ? ACCENT : '#86868B' }}>{lb}</button>
+                      <button key={k} type="button" onClick={() => setParcoursOnglet(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 600, padding: '7px 13px', borderRadius: 8, background: parcoursOnglet === k ? '#fff' : 'transparent', color: parcoursOnglet === k ? ACCENT : '#7A736A' }}>{lb}</button>
                     ))}
                   </div>
                 )}
@@ -4217,24 +4222,24 @@ export default function App() {
                     const sans = s.stages.map((st, i) => ({ st, i })).filter(({ st }) => !(st.ownerIds ?? []).some((id) => equipe.some((m) => m.id === id)))
                     const puce = (i: number, nom: string) => (
                       <button key={i} type="button" onClick={() => set({ openIdx: i })} title="Ouvrir l'étape"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: '#F2F2F7', borderRadius: 8, padding: '4px 10px', fontSize: '12px', color: '#1D1D1F', cursor: 'pointer', fontFamily: 'inherit' }}>
-                        <span style={{ fontWeight: 600, color: '#86868B', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>{nom}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '4px 10px', fontSize: '12px', color: '#1C1A17', cursor: 'pointer', fontFamily: 'inherit' }}>
+                        <span style={{ fontWeight: 600, color: '#7A736A', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>{nom}
                       </button>
                     )
                     return (
-                      <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '16px 18px', marginBottom: 14 }}>
+                      <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', marginBottom: 14 }}>
                         <div style={{ fontSize: '14.5px', fontWeight: 600, marginBottom: 12 }} title="Chaque étape se confie à un ou plusieurs consultants : engrenage de l'étape → « Qui s'en occupe ».">👤 Qui fait quoi</div>
                         {parMembre.map(({ m, etapes }) => (
-                          <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(60,60,67,.07)' }}>
-                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 600, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#1D1D1F' : '#86868B' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
-                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#86868B', paddingTop: 5 }}>{etapes.length} étape{etapes.length > 1 ? 's' : ''}</span>
+                          <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
+                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 600, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#1C1A17' : '#7A736A' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
+                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#7A736A', paddingTop: 5 }}>{etapes.length} étape{etapes.length > 1 ? 's' : ''}</span>
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{etapes.map(({ st, i }) => puce(i, st.name))}</div>
                           </div>
                         ))}
                         {sans.length > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(60,60,67,.07)' }}>
+                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
                             <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 600, paddingTop: 4, color: '#8A6215' }}>Personne de désigné</span>
-                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#86868B', paddingTop: 5 }}>{sans.length} étape{sans.length > 1 ? 's' : ''}</span>
+                            <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#7A736A', paddingTop: 5 }}>{sans.length} étape{sans.length > 1 ? 's' : ''}</span>
                             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{sans.map(({ st, i }) => puce(i, st.name))}</div>
                           </div>
                         )}
@@ -4247,36 +4252,36 @@ export default function App() {
                          teinte abricot : dans une liste de quatorze étapes, le
                          point de passage doit se trouver sans rien lire. Aucun
                          texte ajouté — le réglage reste dans l'engrenage. */
-                      <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: stg.isBascule ? '#FDFAF6' : '#fff', border: '1px solid ' + (stg.isBascule ? 'rgba(227,138,60,.34)' : 'rgba(60,60,67,.1)'), borderRadius: 16, padding: '18px 20px', boxShadow: 'none', transition: 'border-color .2s,box-shadow .25s' }}>
+                      <div key={i} className="crm-card" style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 18, background: stg.isBascule ? '#FDFAF6' : '#fff', border: '1px solid ' + (stg.isBascule ? 'rgba(227,138,60,.34)' : 'rgba(34,34,34,.1)'), borderRadius: 12, padding: '18px 20px', boxShadow: 'none', transition: 'border-color .2s,box-shadow .25s' }}>
                         {(s.openIdx === i || stg.isBascule) && <span style={{ position: 'absolute', left: 0, top: 14, bottom: 14, width: 3, borderRadius: '0 3px 3px 0', background: s.openIdx === i ? ACCENT : APRICOT }} />}
                         <div title={stg.isBascule ? 'Le contact devient candidat en validant cette étape' : undefined}
-                          style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : stg.isBascule ? APRICOT : '#1D1D1F', color: '#FFFFFF' }}>{i + 1}</div>
+                          style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: '15px', flex: '0 0 auto', letterSpacing: '-.01em', background: s.openIdx === i ? ACCENT : stg.isBascule ? APRICOT : '#1C1A17', color: '#FFFFFF' }}>{i + 1}</div>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>{stg.name}</div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, maxWidth: 340, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.08)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#5A5A5F', minWidth: 0 }}>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, maxWidth: 340, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.08)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#5C5852', minWidth: 0 }}>
                               <MailSm /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{stg.subject}</span>
                             </span>
-                            <span style={stg.docs.length === 0 ? { display: 'inline-flex', alignItems: 'center', gap: 7, borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#AEAEB2' } : { display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F7EFE6', border: '1px solid rgba(107,68,32,.14)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 500, color: '#6b4420' }}>
+                            <span style={stg.docs.length === 0 ? { display: 'inline-flex', alignItems: 'center', gap: 7, borderRadius: 8, padding: '5px 11px', fontSize: '12px', color: '#B8B2A8' } : { display: 'inline-flex', alignItems: 'center', gap: 7, background: '#F7EFE6', border: '1px solid rgba(107,68,32,.14)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 500, color: '#6b4420' }}>
                               <FileSm />{docLabel(stg.docs.length)}
                             </span>
                             {stg.blocking
                               ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 8, padding: '5px 11px', fontSize: '12px', fontWeight: 600, color: ACCENT }}><LockSm />Bloquant</span>
-                              : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 8, padding: '5px 4px', fontSize: '12px', color: '#AEAEB2' }}>Non bloquant</span>}
+                              : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderRadius: 8, padding: '5px 4px', fontSize: '12px', color: '#B8B2A8' }}>Non bloquant</span>}
                             {/* Sur téléphone, la colonne « qui » passe ici. */}
-                            <span className="crm-etape-qui-m" style={{ fontSize: '12px', color: quiEtape(i) ? '#5A5A5F' : '#AEAEB2' }}>👤 {quiEtape(i) || 'Personne'}</span>
+                            <span className="crm-etape-qui-m" style={{ fontSize: '12px', color: quiEtape(i) ? '#5C5852' : '#B8B2A8' }}>👤 {quiEtape(i) || 'Personne'}</span>
                           </div>
                         </div>
                         {/* Qui s'en occupe — colonne de largeur fixe (règle d'interface). */}
                         <div className="crm-etape-qui" title={quiEtape(i) ? `S'en occupe : ${quiEtape(i)}` : "Personne de désigné — engrenage → « Qui s'en occupe »"}
-                          style={{ flex: '0 0 auto', width: 170, fontSize: '12.5px', fontWeight: quiEtape(i) ? 600 : 400, color: quiEtape(i) ? '#1D1D1F' : '#AEAEB2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          style={{ flex: '0 0 auto', width: 170, fontSize: '12.5px', fontWeight: quiEtape(i) ? 600 : 400, color: quiEtape(i) ? '#1C1A17' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           👤 {quiEtape(i) || 'Personne'}
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '0 0 auto' }}>
                           <button onClick={() => moveStage(i, -1)} aria-label="Monter" style={arrowBtn(i === 0)}><ChevUp /></button>
                           <button onClick={() => moveStage(i, 1)} aria-label="Descendre" style={arrowBtn(i === N - 1)}><ChevDown /></button>
                         </div>
-                        <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid transparent', background: '#F2F2F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5A5A5F" /></button>
+                        <button className="crm-gear" onClick={() => set({ openIdx: i })} aria-label="Configurer l'étape" style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, border: '1px solid transparent', background: '#EDE7DE', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all .2s' }}><Gear stroke="#5C5852" /></button>
                         {N > 1 && (
                           <button className="crm-trash" onClick={() => askDeleteStage(i)} aria-label="Supprimer cette étape"
                             title={deleteArm === i ? 'Cliquez à nouveau pour confirmer' : 'Supprimer cette étape'}
@@ -4286,7 +4291,7 @@ export default function App() {
                         )}
                       </div>
                     ))}
-                    <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 16, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
+                    <button className="crm-add" onClick={addStage} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(34,34,34,.2)', background: '#FBF9F5', color: '#7A736A', borderRadius: 12, padding: 16, fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter une étape</button>
                   </div>
                 </div>
               ) : settingsTab === 'outils' ? (
@@ -4300,7 +4305,7 @@ export default function App() {
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />
-                  : <p style={{ fontSize: '13.5px', color: '#86868B' }}>Réservé aux administrateurs.</p>
+                  : <p style={{ fontSize: '13.5px', color: '#7A736A' }}>Réservé aux administrateurs.</p>
               ) : (
                 settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
                   onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
@@ -4326,9 +4331,9 @@ export default function App() {
                   <button key={t.t} onClick={() => setStageTab(i)} title={t.d} style={{
                     flex: '1 1 0', minWidth: 0, textAlign: 'left', border: 'none', cursor: 'pointer', fontFamily: 'inherit',
                     background: 'transparent', padding: '0 0 9px',
-                    borderBottom: '2px solid ' + (actif ? ACCENT : 'rgba(60,60,67,.1)'),
+                    borderBottom: '2px solid ' + (actif ? ACCENT : 'rgba(34,34,34,.1)'),
                   }}>
-                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: actif ? '#1D1D1F' : '#AEAEB2', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i + 1}. {t.t}</div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 600, color: actif ? '#1C1A17' : '#B8B2A8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i + 1}. {t.t}</div>
                   </button>
                 )
               })}
@@ -4345,7 +4350,7 @@ export default function App() {
               {(() => {
                 const ids = cur.ownerIds ?? []
                 const proposes = equipe.filter((m) => m.active || ids.includes(m.id))
-                if (!proposes.length) return <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>{equipe.length ? 'Aucun compte actif.' : 'Liste des consultants en cours de lecture…'} Les comptes se créent dans Paramètres → Consultants (administrateur).</div>
+                if (!proposes.length) return <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>{equipe.length ? 'Aucun compte actif.' : 'Liste des consultants en cours de lecture…'} Les comptes se créent dans Paramètres → Consultants (administrateur).</div>
                 return (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {proposes.map((m) => {
@@ -4353,7 +4358,7 @@ export default function App() {
                       return (
                         <button key={m.id} type="button" aria-pressed={on}
                           onClick={() => patchCur((c) => ({ ownerIds: on ? (c.ownerIds ?? []).filter((x) => x !== m.id) : [...(c.ownerIds ?? []), m.id] }))}
-                          style={{ border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                           {on ? '✓ ' : ''}{m.name}{m.active ? '' : ' (inactif)'}
                         </button>
                       )
@@ -4364,8 +4369,8 @@ export default function App() {
             </section>
             {/* Rétro-agenda : durée indicative de l'étape, reprise sur le parcours
                 du candidat (« Semaine 2-3 », total du voyage). Vide = non annoncée. */}
-            <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 28 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px' }}>
+            <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px' }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F3EFE7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8a6d3b" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /></svg>
                 </span>
@@ -4376,19 +4381,19 @@ export default function App() {
                   value={cur.durationDays ?? ''}
                   onChange={(e) => { const v = parseInt(e.target.value, 10); patchCur({ durationDays: isFinite(v) && v > 0 ? Math.min(365, v) : null }) }}
                   style={{ ...drawerInput, width: 74, textAlign: 'center', flex: '0 0 auto' }} />
-                <span style={{ fontSize: '12.5px', color: '#86868B', flex: '0 0 auto' }}>jours</span>
+                <span style={{ fontSize: '12.5px', color: '#7A736A', flex: '0 0 auto' }}>jours</span>
               </div>
             </section>
-            <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 26 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px' }}>
+            <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 26 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px' }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#F9EEF0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><LockSm big /></span>
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }} title="Le candidat ne peut pas avancer tant que cette étape n'est pas validée.">Étape bloquante</div></div>
-                <button onClick={() => patchCur((c) => ({ blocking: !c.blocking }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.blocking ? ACCENT : '#D8D8DC', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.blocking ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+                <button onClick={() => patchCur((c) => ({ blocking: !c.blocking }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.blocking ? ACCENT : '#E6E0D8', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.blocking ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
               </div>
               {/* Rôle de l'étape dans le parcours. Ces trois réglages sont des
                   DRAPEAUX portés par l'étape : déplacer une étape emmène son
                   rôle avec elle, rien n'est indexé sur un numéro. */}
-              <div style={{ marginTop: 12, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '6px 18px' }}>
+              <div style={{ marginTop: 12, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '6px 18px' }}>
                 {([
                   { key: 'isBascule' as const, titre: 'Le contact devient candidat ici',
                     aide: "Valider cette étape compte la personne comme « candidat » (et non plus simple contact) dans l'Analyse. Une seule étape porte ce rôle — l'activer ailleurs la déplace." },
@@ -4400,7 +4405,7 @@ export default function App() {
                 ]).map(({ key, titre, aide }, k) => {
                   const on = !!cur[key]
                   return (
-                    <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 0', borderTop: k === 0 ? undefined : '1px solid rgba(60,60,67,.07)' }}>
+                    <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 0', borderTop: k === 0 ? undefined : '1px solid rgba(34,34,34,.07)' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '13.5px', fontWeight: 600 }} title={aide}>{titre}</div>
                       </div>
@@ -4417,7 +4422,7 @@ export default function App() {
                           patchCur((c) => ({ [key]: !c[key] }) as Partial<Stage>)
                         }}
                         aria-label="Basculer" aria-pressed={on}
-                        style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? ACCENT : '#D8D8DC', position: 'relative', transition: 'background .2s' }}>
+                        style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? ACCENT : '#E6E0D8', position: 'relative', transition: 'background .2s' }}>
                         <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
                       </button>
                     </div>
@@ -4434,7 +4439,7 @@ export default function App() {
                   const on = c.key === 'notifyEmail' ? cur.notifyEmail !== false : !!cur[c.key]
                   return (
                     <label key={c.key} title={c.aide}
-                      style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F8F8FA' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(60,60,67,.12)'), borderRadius: 12, padding: '12px 14px' }}>
+                      style={{ display: 'flex', gap: 11, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#FBF9F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.22)' : 'rgba(34,34,34,.12)'), borderRadius: 12, padding: '12px 14px' }}>
                       <input type="checkbox" checked={on} onChange={() => patchCur((x) => ({ [c.key]: c.key === 'notifyEmail' ? x.notifyEmail === false : !x[c.key] }) as Partial<Stage>)}
                         style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
                       <span style={{ minWidth: 0 }}>
@@ -4461,7 +4466,7 @@ export default function App() {
                   {(() => {
                     const k = coutSms((cur.smsBody ?? '').trim())
                     return (
-                      <div style={{ fontSize: '11px', color: k.parts > 1 ? '#8A6215' : '#AEAEB2', marginTop: 6 }}>
+                      <div style={{ fontSize: '11px', color: k.parts > 1 ? '#8A6215' : '#B8B2A8', marginTop: 6 }}>
                         {(cur.smsBody ?? '').trim().length}/{k.limite} caractères{k.unicode ? ' (caractère hors alphabet SMS — À, ç, ï, ’… : 70 par SMS)' : ''}{k.parts > 1 ? ` — ${k.parts} SMS facturés` : ''}.
                       </div>
                     )
@@ -4491,12 +4496,12 @@ export default function App() {
               {/* L'étape 1 part TOUTE SEULE à chaque nouvelle demande : personne
                   ne relit l'accusé avant qu'il parte. On le montre tel quel. */}
               {s.openIdx === 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#F2F2F7', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EDE7DE', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
                   <span style={{ flex: '1 1 260px', fontSize: '12.5px', color: '#6b4420', lineHeight: 1.5 }}>
                     Part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram).
                   </span>
                   <button onClick={() => setApercuAccuseOuvert(true)} title="Ce que reçoit le candidat, dans sa langue, annexes comprises"
-                    style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: '#fff', color: ACCENT, borderRadius: 9, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: '#fff', color: ACCENT, borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                     👁 Voir l'e-mail automatique
                   </button>
                 </div>
@@ -4505,14 +4510,14 @@ export default function App() {
                   au bouton « Renvoyer l'e-mail d'étape » de la fiche. On dit
                   simplement qu'il ne part plus tout seul. */}
               {cur.notifyEmail === false && (
-                <div style={{ fontSize: '12.5px', color: '#5A5A5F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.5 }}>
+                <div style={{ fontSize: '12.5px', color: '#5C5852', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '10px 12px', marginBottom: 14, lineHeight: 1.5 }}>
                   Canal e-mail décoché : ce modèle <b>ne part plus automatiquement</b> à la validation.
                 </div>
               )}
-              <label style={{ display: 'block', fontSize: '12px', color: '#86868B', marginBottom: 6 }}>Objet</label>
+              <label style={{ display: 'block', fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>Objet</label>
               <input className="crm-in" value={cur.subject} onChange={(e) => patchCur({ subject: e.target.value })} style={{ ...drawerInput, fontSize: '14px', fontWeight: 600, marginBottom: 14 }} />
-              <label style={{ display: 'block', fontSize: '12px', color: '#86868B', marginBottom: 6 }}>Corps du message</label>
-              <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5A5A5F', resize: 'vertical' }} />
+              <label style={{ display: 'block', fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>Corps du message</label>
+              <textarea className="crm-in" rows={8} value={cur.body} onChange={(e) => patchCur({ body: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', lineHeight: 1.6, color: '#5C5852', resize: 'vertical' }} />
               {/* Faute de frappe attrapée à l'écriture : {prenon} ne se voit
                   qu'à la lecture du message reçu, où il est trop tard. */}
               {(() => {
@@ -4526,12 +4531,12 @@ export default function App() {
                 )
               })()}
               <div style={{ marginTop: 10 }}>
-                <div style={{ fontSize: '11px', color: '#AEAEB2', marginBottom: 6 }}>Variables disponibles</div>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables disponibles</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {STAGE_VARS.map((v) => (
                     <button key={v.key} type="button" title={v.desc}
                       onClick={() => patchCur((c) => ({ body: (c.body ?? '') + `{${v.key}}` }))}
-                      style={{ fontSize: '11px', background: '#F2F2F7', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
+                      style={{ fontSize: '11px', background: '#EDE7DE', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 8, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${v.key}}`}</button>
                   ))}
                 </div>
                 {/* Versions NL / EN du modèle, à relire. Le français reste la
@@ -4551,13 +4556,13 @@ export default function App() {
                   {/* Ces deux cases sont la SEULE façon d'ajouter un lien
                       automatiquement. Rien d'autre ne s'invite dans l'e-mail
                       (dit dans l'info-bulle du titre). */}
-                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }}
                     title="Le seul lien ajouté automatiquement. Tout le reste doit être écrit dans le modèle ({formulaire}…).">Liens joints au message</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     <label title="Le lien mène à la page publique du questionnaire : ni compte ni mot de passe. Placez {formulaire} dans le corps pour choisir son emplacement, sinon il est ajouté en pied de message. Sans effet si l'étape ne porte pas de questionnaire (halte 3)."
-                      style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+                      style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={cur.formButton !== false} onChange={(e) => patchCur({ formButton: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
-                      <span style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }}>
+                      <span style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.5 }}>
                         <b>Lien vers le questionnaire</b>
                       </span>
                     </label>
@@ -4567,7 +4572,7 @@ export default function App() {
                     ne les commande ni ne les montre. Même règle que les liens
                     — ce qui part est coché ici, et nulle part ailleurs. */}
                 <div style={{ marginTop: 14 }}>
-                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}
+                  <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }}
                     title="Trois sources se cumulent. L'aperçu de l'e-mail liste celles qui partiront vraiment, avec leur poids.">Pièces jointes</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {([
@@ -4576,9 +4581,9 @@ export default function App() {
                       ['attachNextPrep', "Préparation de l'étape suivante", "les annexes de l'étape d'après, pour qu'il arrive préparé."],
                     ] as const).map(([cle, titre, aide]) => (
                       <label key={cle} title={aide}
-                        style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
+                        style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.09)', borderRadius: 10, padding: '11px 13px', cursor: 'pointer' }}>
                         <input type="checkbox" checked={cur[cle] !== false} onChange={(e) => patchCur({ [cle]: e.target.checked })} style={{ marginTop: 2, accentColor: ACCENT }} />
-                        <span style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }}>
+                        <span style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.5 }}>
                           <b>{titre}</b>
                         </span>
                       </label>
@@ -4589,39 +4594,39 @@ export default function App() {
             </section>
             </>)}
             {stageTab === 2 && (<>
-            <section style={{ marginBottom: 28, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24 }}>
+            <section style={{ marginBottom: 28, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24 }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
                 <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>} noMargin>Documents à fournir</SectionHead>
-                <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>{docLabel(cur.docs.length)}</span>
+                <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{docLabel(cur.docs.length)}</span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {cur.docs.map((d, di) => (
-                  <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '11px 12px 11px 14px' }}>
-                    <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 9, background: '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
+                  <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 12px 11px 14px' }}>
+                    <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, background: '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <input className="crm-in" value={d.name} onChange={(e) => patchDocs((docs) => { docs[di] = { ...docs[di], name: e.target.value }; return docs })} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'none', borderRadius: 7, fontSize: '14px', fontWeight: 600, color: '#1D1D1F', outline: 'none', padding: '3px 6px', margin: '-3px -6px 3px', transition: 'border-color .2s,background .2s' }} />
+                      <input className="crm-in" value={d.name} onChange={(e) => patchDocs((docs) => { docs[di] = { ...docs[di], name: e.target.value }; return docs })} style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'none', borderRadius: 7, fontSize: '14px', fontWeight: 600, color: '#1C1A17', outline: 'none', padding: '3px 6px', margin: '-3px -6px 3px', transition: 'border-color .2s,background .2s' }} />
                       {d.required
-                        ? <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: false }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', cursor: 'pointer', background: '#F9EEF0', color: ACCENT, borderRadius: 6, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT }} />Obligatoire</button>
-                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', cursor: 'pointer', background: '#F2F2F7', color: '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #AEAEB2' }} />Facultatif</button>}
+                        ? <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: false }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', cursor: 'pointer', background: '#F9EEF0', color: ACCENT, borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600 }}><span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT }} />Obligatoire</button>
+                        : <button onClick={() => patchDocs((docs) => { docs[di] = { ...docs[di], required: true }; return docs })} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', cursor: 'pointer', background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '3px 10px', fontSize: '11.5px', fontWeight: 500 }}><span style={{ width: 6, height: 6, borderRadius: '50%', border: '1.5px solid #B8B2A8' }} />Facultatif</button>}
                     </div>
-                    <button className="crm-trash" onClick={() => patchDocs((docs) => { docs.splice(di, 1); return docs })} aria-label="Supprimer" style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F8F8FA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}><Trash /></button>
+                    <button className="crm-trash" onClick={() => patchDocs((docs) => { docs.splice(di, 1); return docs })} aria-label="Supprimer" style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#FBF9F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background .2s' }}><Trash /></button>
                   </div>
                 ))}
-                {cur.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#AEAEB2', border: '1px dashed rgba(60,60,67,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
-                <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
+                {cur.docs.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(34,34,34,.14)', borderRadius: 12 }}>Aucun document requis à cette étape.</div>}
+                <button className="crm-add" onClick={() => patchDocs((docs) => { docs.push({ name: 'Nouveau document', required: true }); return docs })} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(34,34,34,.2)', background: '#FBF9F5', color: '#7A736A', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer', transition: 'all .2s' }}><Plus />Ajouter un document</button>
               </div>
             </section>
             <StageAnnexes stageIdx={s.openIdx!} files={stageFiles.filter((f) => f.stageIdx === s.openIdx)} onChange={reloadStageFiles} />
             <StageModules stageIdx={s.openIdx!} modules={stageModules.filter((m) => m.stageIdx === s.openIdx)} onChange={reloadStageModules} />
             </>)}
             {stageTab === 3 && (<>
-            <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 28 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
+            <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 28 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', marginBottom: cur.needsAppointment ? 14 : 0 }}>
                 <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#EEF2FA', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3F5B7A" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg>
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: '14.5px', fontWeight: 600 }} title="Cette étape déclenche la prise d'un rendez-vous avec le prospect (entretien, visite…).">Nécessite un rendez-vous</div></div>
-                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#D8D8DC', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+                <button onClick={() => patchCur((c) => ({ needsAppointment: !c.needsAppointment }))} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: cur.needsAppointment ? ACCENT : '#E6E0D8', position: 'relative', transition: 'background .2s' }}><span style={{ position: 'absolute', top: 3, left: cur.needsAppointment ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
               </div>
               {cur.needsAppointment && (
                 <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr', gap: 12 }}>
@@ -4641,7 +4646,7 @@ export default function App() {
                           const r = await saveSettings({ apptLocations: [...existing, { label: '', address: v }] })
                           if (r) { setSettings(r); showFlash(true, `Lieu « ${v} » ajouté aux lieux enregistrés.`) }
                         }}
-                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(60,60,67,.16)', background: '#F2F2F7', color: '#6b4420', fontSize: 20, fontWeight: 600, cursor: 'pointer' }}>+</button>
+                        style={{ flex: '0 0 auto', width: 44, borderRadius: 10, border: '1px solid rgba(34,34,34,.16)', background: '#EDE7DE', color: '#6b4420', fontSize: 20, fontWeight: 600, cursor: 'pointer' }}>+</button>
                     </div>
                     <datalist id="crm-lieux">{(settings?.apptLocations ?? []).map((l) => <option key={locationText(l)} value={locationText(l)} />)}</datalist>
                   </div>
@@ -4662,21 +4667,21 @@ export default function App() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}
                     title="Ce qu'il faut avoir fait à cette étape — affiché sur la fiche du candidat, dans « À cocher ». Les cases auto se cochent toutes seules (e-mail parti, rendez-vous posé, questionnaire rempli…) ; les autres se cochent à la main, avec la date et le nom. Une case requise grise « Valider l'étape » tant qu'elle ne l'est pas.">
                     <SectionHead icon={<><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></>} noMargin>Cases à cocher sur la fiche</SectionHead>
-                    <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>{cases.length ? `${cases.length} case${cases.length > 1 ? 's' : ''}` : 'aucune'}</span>
+                    <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{cases.length ? `${cases.length} case${cases.length > 1 ? 's' : ''}` : 'aucune'}</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {cases.map((x, n) => (
-                      <div key={x.k} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '9px 10px', flexWrap: 'wrap' }}>
+                      <div key={x.k} style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '9px 10px', flexWrap: 'wrap' }}>
                         <input className="crm-in" value={x.label} onChange={(e) => majCases((l) => { l[n] = { ...l[n], label: e.target.value }; return l })}
-                          style={{ flex: '1 1 200px', minWidth: 0, boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.12)', background: '#F8F8FA', borderRadius: 8, fontSize: '13px', fontWeight: 600, color: '#1D1D1F', outline: 'none', padding: '7px 9px', fontFamily: 'inherit' }} />
+                          style={{ flex: '1 1 200px', minWidth: 0, boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.12)', background: '#FBF9F5', borderRadius: 8, fontSize: '13px', fontWeight: 600, color: '#1C1A17', outline: 'none', padding: '7px 9px', fontFamily: 'inherit' }} />
                         <select className="crm-in" value={x.type} onChange={(e) => majCases((l) => { l[n] = { ...l[n], type: e.target.value as Jalon['type'] }; return l })}
                           title={JALON_TYPES.find((y) => y.type === x.type)?.aide}
-                          style={{ flex: '0 0 212px', width: 212, boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.12)', background: '#fff', borderRadius: 8, fontSize: '12px', color: '#5A5A5F', padding: '7px 8px', fontFamily: 'inherit' }}>
+                          style={{ flex: '0 0 212px', width: 212, boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.12)', background: '#fff', borderRadius: 8, fontSize: '12px', color: '#5C5852', padding: '7px 8px', fontFamily: 'inherit' }}>
                           {JALON_TYPES.map((y) => <option key={y.type} value={y.type}>{y.label}{y.auto ? ' (auto)' : ''}</option>)}
                         </select>
                         <button type="button" aria-pressed={!!x.requis} onClick={() => majCases((l) => { l[n] = { ...l[n], requis: !l[n].requis }; return l })}
                           title={x.requis ? 'Requise : « Valider l’étape » attend cette case' : 'Facultative : affichée, ne bloque pas'}
-                          style={{ flex: '0 0 92px', width: 92, border: x.requis ? 'none' : '1px solid rgba(60,60,67,.14)', background: x.requis ? '#F9EEF0' : '#fff', color: x.requis ? ACCENT : '#86868B', borderRadius: 6, padding: '5px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                          style={{ flex: '0 0 92px', width: 92, border: x.requis ? 'none' : '1px solid rgba(34,34,34,.14)', background: x.requis ? '#F9EEF0' : '#fff', color: x.requis ? ACCENT : '#7A736A', borderRadius: 8, padding: '5px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                           {x.requis ? '● Requise' : '○ Facultative'}
                         </button>
                         <span style={{ flex: '0 0 auto', display: 'inline-flex', gap: 2 }}>
@@ -4684,16 +4689,16 @@ export default function App() {
                           <button type="button" aria-label="Descendre" disabled={n === cases.length - 1} onClick={() => majCases((l) => { [l[n + 1], l[n]] = [l[n], l[n + 1]]; return l })} style={arrowBtn(n === cases.length - 1)}><ChevDown /></button>
                         </span>
                         <button type="button" className="crm-trash" aria-label="Retirer la case" onClick={() => majCases((l) => { l.splice(n, 1); return l })}
-                          style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F8F8FA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+                          style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#FBF9F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
                       </div>
                     ))}
-                    {cases.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#AEAEB2', border: '1px dashed rgba(60,60,67,.14)', borderRadius: 12 }}>Aucune case pour cette étape.</div>}
+                    {cases.length === 0 && <div style={{ textAlign: 'center', padding: 14, fontSize: '13px', color: '#B8B2A8', border: '1px dashed rgba(34,34,34,.14)', borderRadius: 12 }}>Aucune case pour cette étape.</div>}
                     <button className="crm-add" onClick={() => majCases((l) => { l.push({ k: nouvelleCle(), label: 'Nouvelle case', type: 'case', requis: false }); return l })}
-                      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}><Plus />Ajouter une case</button>
+                      style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(34,34,34,.2)', background: '#FBF9F5', color: '#7A736A', borderRadius: 12, padding: 12, fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}><Plus />Ajouter une case</button>
                   </div>
                 </section>
-                <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 28 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '16px 18px', flexWrap: 'wrap' }}>
+                <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 28 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', flexWrap: 'wrap' }}>
                     <span style={{ width: 38, height: 38, flex: '0 0 auto', borderRadius: 10, background: '#FBF1DE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18 }}>⏳</span>
                     <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                       <div style={{ fontSize: '13.5px', fontWeight: 600 }}
@@ -4711,7 +4716,7 @@ export default function App() {
                         le Bail s'intercale avant la signature. */}
                     {s.openIdx != null && s.openIdx > 0 && (
                       <div style={{ flex: '1 1 100%', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '12px', color: '#5A5A5F', fontWeight: 600 }}>Compté depuis la validation de</span>
+                        <span style={{ fontSize: '12px', color: '#5C5852', fontWeight: 600 }}>Compté depuis la validation de</span>
                         <select className="crm-in" value={cur.delaiDepuis != null && cur.delaiDepuis < s.openIdx ? String(cur.delaiDepuis) : ''}
                           onChange={(e) => patchCur({ delaiDepuis: e.target.value === '' ? null : Number(e.target.value) })}
                           style={{ ...drawerInput, flex: '1 1 220px', minWidth: 0 }}>
@@ -4730,15 +4735,15 @@ export default function App() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               {stageTab > 0 && (
                 <button className="crm-gear" onClick={() => setStageTab(stageTab - 1)}
-                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
+                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '14px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>‹ Retour</button>
               )}
               <button className="crm-cta" title="Les modifications sont enregistrées automatiquement."
                 onClick={() => { if (stageTab < STAGE_TABS.length - 1) setStageTab(stageTab + 1); else set({ openIdx: null }) }}
-                style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 6, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>
+                style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: 14, fontSize: '14px', fontWeight: 600, cursor: 'pointer', transition: 'filter .2s' }}>
                 {stageTab < STAGE_TABS.length - 1 ? `Suivant · ${STAGE_TABS[stageTab + 1].t} ›` : 'Terminé'}
               </button>
             </div>
-            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#86868B', borderRadius: 6, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Confirmer la suppression ?' : 'Supprimer cette étape'}</button>}
+            {N > 1 && <button className="crm-trash" onClick={deleteStage} style={{ width: '100%', marginTop: 10, background: s.openIdx != null && deleteArm === s.openIdx ? '#9B2C2C' : 'none', border: 'none', color: s.openIdx != null && deleteArm === s.openIdx ? '#fff' : '#7A736A', borderRadius: 8, padding: 10, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, transition: 'background .2s' }}><Trash />{s.openIdx != null && deleteArm === s.openIdx ? 'Confirmer la suppression ?' : 'Supprimer cette étape'}</button>}
           </Drawer>
         )}
 
@@ -4893,7 +4898,7 @@ export default function App() {
       })()}
 
       {/* PRINT DOSSIER */}
-      <div className="crm-print" style={{ fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F' }}>
+      <div className="crm-print" style={{ fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17' }}>
         {cd && (printSuivi
           ? <PrintSuivi cd={cd} stages={s.stages} csidx={csidx} msgs={candMsgs} appt={nextAppointment(candAppts)} annexes={annexDocs} printedBy={user?.name || ''} />
           : <PrintDossier cd={cd} stages={s.stages} csidx={csidx} candClosed={candClosed} />)}
@@ -4904,35 +4909,35 @@ export default function App() {
         /* Au-dessus de la fiche candidat (240) : l'aperçu s'ouvre depuis elle
            — validation d'étape, encodage — et passait derrière, invisible. */
         <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(1440px, 97vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(0,0,0,.3)', boxSizing: 'border-box' }}>
+          <div onClick={dismissStagePreview} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.5)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(1440px, 97vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 12, padding: '24px 24px 20px', boxShadow: '0 20px 60px rgba(0,0,0,.3)', boxSizing: 'border-box' }}>
             {/* Deux colonnes : l'e-mail et ce qu'il emporte à gauche ; à droite
                 ce que le candidat OUVRIRA — pièces jointes et questionnaire,
                 dans sa langue (`Visionneuse`, la même que l'envoi groupé). */}
             <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start', flexWrap: 'wrap' }}>
             <div style={{ flex: '1 1 560px', minWidth: 0, maxWidth: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 6 }}>
-              <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
+              <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>Aperçu · e-mail de l'étape « {stagePreview.stage.name} »</div>
               <div style={{ display: 'inline-flex', gap: 4, flex: '0 0 auto' }}>
                 {!pvEdit && settings?.mailHtml !== false && (['render', 'text'] as const).map((m) => (
-                  <button key={m} onClick={() => setStagePreviewMode(m)} style={{ border: '1px solid ' + (stagePreviewMode === m ? ACCENT : 'transparent'), background: stagePreviewMode === m ? ACCENT : '#F2F2F7', color: stagePreviewMode === m ? '#fff' : '#86868B', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'render' ? 'Rendu' : 'Texte'}</button>
+                  <button key={m} onClick={() => setStagePreviewMode(m)} style={{ border: '1px solid ' + (stagePreviewMode === m ? ACCENT : 'transparent'), background: stagePreviewMode === m ? ACCENT : '#EDE7DE', color: stagePreviewMode === m ? '#fff' : '#7A736A', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{m === 'render' ? 'Rendu' : 'Texte'}</button>
                 ))}
                 {/* Retoucher CET e-mail avant l'envoi (client, oct. 2026 :
                     « pouvoir éditer un mail venant d'un template avant de
                     l'envoyer ») — le modèle de l'étape ne change pas. */}
                 <button onClick={() => setPvEdit((v) => !v)} aria-pressed={pvEdit}
                   title={pvEdit ? "Revenir à l'aperçu de l'e-mail" : "Modifier l'objet et le texte de cet e-mail, pour cet envoi seulement — le modèle de l'étape ne change pas."}
-                  style={{ border: '1px solid ' + (pvEdit ? '#1A6629' : ACCENT), background: pvEdit ? '#1A6629' : '#fff', color: pvEdit ? '#fff' : ACCENT, borderRadius: 6, padding: '3px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                  style={{ border: '1px solid ' + (pvEdit ? '#1A6629' : ACCENT), background: pvEdit ? '#1A6629' : '#fff', color: pvEdit ? '#fff' : ACCENT, borderRadius: 8, padding: '3px 11px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                   {pvEdit ? '✓ Aperçu' : '✎ Modifier'}
                 </button>
               </div>
             </div>
-            <div style={{ fontSize: '13px', color: '#86868B', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#1D1D1F' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
+            <div style={{ fontSize: '13px', color: '#7A736A', marginBottom: 14 }}>À&nbsp;: <b style={{ color: '#1C1A17' }}>{stagePreview.c.name}</b> &lt;{stagePreview.c.email}&gt;</div>
             {/* Langue : on dit dans quelle langue part le message, et si la
                 traduction est relue, automatique, ou impossible (dans ce cas
                 le texte est resté en français — on le dit avant l'envoi). */}
             {stagePreview.lang && stagePreview.lang !== 'fr' && (
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: stagePreview.trad?.ok === false ? '#FBF1F2' : '#EEF3FA', border: '1px solid ' + (stagePreview.trad?.ok === false ? 'rgba(141,29,44,.22)' : 'rgba(46,94,140,.22)'), borderRadius: 12, padding: '10px 13px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.55, color: '#3A3A3C' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 9, background: stagePreview.trad?.ok === false ? '#FBF1F2' : '#EEF3FA', border: '1px solid ' + (stagePreview.trad?.ok === false ? 'rgba(141,29,44,.22)' : 'rgba(46,94,140,.22)'), borderRadius: 12, padding: '10px 13px', marginBottom: 14, fontSize: '12.5px', lineHeight: 1.55, color: '#5C5852' }}>
                 <b style={{ flex: '0 0 auto', color: stagePreview.trad?.ok === false ? ACCENT : '#2E5E8C' }}>{stagePreview.lang.toUpperCase()}</b>
                 <span>
                   {stagePreview.trad?.ok === false
@@ -4953,7 +4958,7 @@ export default function App() {
               return (
                 <div style={{ background: '#FBF1F2', border: '1px solid rgba(141,29,44,.22)', borderRadius: 12, padding: '13px 15px', marginBottom: 14 }}>
                   <div style={{ fontSize: '12.5px', fontWeight: 600, color: ACCENT, marginBottom: 7 }}>{pvModifie ? '⚠ Le modèle avait des trous — vérifiez votre texte' : '⚠ Cet e-mail part avec des trous'}</div>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: '12.5px', lineHeight: 1.65, color: '#3A3A3C' }}>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: '12.5px', lineHeight: 1.65, color: '#5C5852' }}>
                     {rdv.length > 0 && (
                       <li><b>Aucun rendez-vous planifié</b> pour {firstName(stagePreview.c.name)} : {rdv.map(nom).join(', ').toLowerCase()} {rdv.length > 1 ? 'partiront vides' : 'partira vide'}.</li>
                     )}
@@ -4996,7 +5001,7 @@ export default function App() {
                               },
                             })
                           }}
-                            style={{ display: 'block', marginTop: 7, border: 'none', background: '#1A6629', color: '#fff', borderRadius: 6, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                            style={{ display: 'block', marginTop: 7, border: 'none', background: '#1A6629', color: '#fff', borderRadius: 8, padding: '7px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                             📅 Changer la date et recomposer l'e-mail
                           </button>
                         )}
@@ -5012,22 +5017,22 @@ export default function App() {
             {pvEdit ? (
               <div style={{ border: '1px solid rgba(141,29,44,.4)', borderRadius: 12, overflow: 'hidden' }}>
                 <input aria-label="Objet de l'e-mail" value={stagePreview.subject} onChange={(e) => majPv({ subject: e.target.value })} placeholder="Objet"
-                  style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: '11px 14px', background: '#F8F8FA', border: 'none', borderBottom: '1px solid rgba(60,60,67,.1)', fontSize: '14px', fontWeight: 600, color: '#1D1D1F', fontFamily: 'inherit', outline: 'none' }} />
+                  style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: '11px 14px', background: '#FBF9F5', border: 'none', borderBottom: '1px solid rgba(34,34,34,.1)', fontSize: '14px', fontWeight: 600, color: '#1C1A17', fontFamily: 'inherit', outline: 'none' }} />
                 <textarea aria-label="Texte de l'e-mail" value={stagePreview.body} onChange={(e) => majPv({ body: e.target.value })} autoFocus
                   title="Une ligne « 👉 Libellé : adresse » devient un bouton dans l'e-mail."
-                  style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: '46vh', padding: 14, border: 'none', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3A3C', fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
+                  style={{ display: 'block', width: '100%', boxSizing: 'border-box', minHeight: '46vh', padding: 14, border: 'none', fontSize: '13.5px', lineHeight: 1.6, color: '#5C5852', fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
               </div>
             ) : (
-            <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, overflow: 'hidden' }}>
-              <div style={{ padding: '11px 14px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.1)', fontSize: '14px', fontWeight: 600, color: '#1D1D1F' }}>{stagePreview.subject || <span style={{ color: '#AEAEB2' }}>(sans objet)</span>}</div>
+            <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ padding: '11px 14px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.1)', fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}>{stagePreview.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
               {settings?.mailHtml !== false && stagePreviewMode === 'render'
                 ? <iframe title="aperçu-email" srcDoc={apercuEtroit(applyMailLayout(settings?.mailLayout, textToEmailHtml(stagePreview.body, stagePreview.lang), stagePreview.lang))} sandbox="" style={{ width: '100%', height: '46vh', border: 'none', background: '#fff', display: 'block' }} />
-                : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#3A3A3C', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
+                : <div style={{ padding: '14px', fontSize: '13.5px', lineHeight: 1.6, color: '#5C5852', whiteSpace: 'pre-wrap', maxHeight: '46vh', overflowY: 'auto' }}>{stagePreview.body}</div>}
             </div>
             )}
             {pvModifie && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 7 }}>
-                <span title="Pour cet envoi seulement : le modèle de l'étape ne change pas." style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: '#8A6215', background: '#FBF3E3', borderRadius: 6, padding: '3px 9px' }}>✎ Texte modifié</span>
+                <span title="Pour cet envoi seulement : le modèle de l'étape ne change pas." style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: '#8A6215', background: '#FBF3E3', borderRadius: 8, padding: '3px 9px' }}>✎ Texte modifié</span>
                 <button type="button" onClick={() => stagePreview.orig && majPv({ subject: stagePreview.orig.subject, body: stagePreview.orig.body })}
                   style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit', textDecoration: 'underline' }}>↺ Revenir au texte du modèle</button>
               </div>
@@ -5059,7 +5064,7 @@ export default function App() {
                       part décochée : c'est cet e-mail-ci qui l'annoncera. */}
                   {rdvManquant && (
                     <div style={{ marginBottom: 11, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5A5A5F' }}>Rendez-vous annoncé, pas encore à l'agenda.</span>
+                      <span style={{ flex: '1 1 220px', fontSize: '11.5px', color: '#5C5852' }}>Rendez-vous annoncé, pas encore à l'agenda.</span>
                       <button onClick={() => {
                         if (!garderRetouches()) return
                         const base = rdvPourEtape(p.c, p.stageIdx)
@@ -5074,19 +5079,19 @@ export default function App() {
                         },
                       })
                       }}
-                        style={{ flex: '0 0 auto', border: 'none', background: '#1A6629', color: '#fff', borderRadius: 9, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                        style={{ flex: '0 0 auto', border: 'none', background: '#1A6629', color: '#fff', borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                         📅 Saisir lieu, date et heure
                       </button>
                     </div>
                   )}
                   {champs.map(({ k, r }) => (
                     <div key={k} style={{ marginBottom: 9 }}>
-                      <label style={{ display: 'block', fontSize: '11.5px', color: '#5A5A5F', marginBottom: 4 }}
+                      <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5852', marginBottom: 4 }}
                         title={r.ou === 'candidat' ? 'Enregistré sur la fiche du candidat' : 'Enregistré dans Paramètres → Contacts'}>
-                        {r.label} <span style={{ color: '#AEAEB2', fontFamily: 'ui-monospace,monospace' }}>{`{${k}}`}</span>
+                        {r.label} <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{`{${k}}`}</span>
                       </label>
                       <input type={r.type ?? 'text'} value={v(k)} onChange={(e) => maj(k, e.target.value)}
-                        style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '8px 10px' }} />
+                        style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '8px 10px' }} />
                     </div>
                   ))}
                   {/* Le responsable d'un SITE (client, oct. 2026 : « mettre un
@@ -5107,10 +5112,10 @@ export default function App() {
                     const pret = !!choisi && !!(siteForm.manager ?? '').trim() && (!nouveau || !!(siteForm.label.trim() || siteForm.address.trim()))
                     const jourRdv = appt ? new Date(appt.startsAt.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : ''
                     const champSite = (k: 'label' | 'address' | 'manager' | 'managerPhone' | 'managerEmail', label: string, type = 'text') => (
-                      <label key={k} style={{ flex: '1 1 150px', minWidth: 0, fontSize: '11px', color: '#5A5A5F' }}>
+                      <label key={k} style={{ flex: '1 1 150px', minWidth: 0, fontSize: '11px', color: '#5C5852' }}>
                         {label}
                         <input type={type} value={siteForm[k] ?? ''} onChange={(e) => setSiteForm((f) => ({ ...f, [k]: e.target.value }))}
-                          style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 3, fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 9px' }} />
+                          style={{ display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 3, fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
                       </label>
                     )
                     const appliquerSite = async () => {
@@ -5142,15 +5147,15 @@ export default function App() {
                     }
                     return (
                       <div style={{ borderTop: champs.length || rdvManquant ? '1px solid rgba(26,102,41,.18)' : 'none', paddingTop: champs.length || rdvManquant ? 10 : 0, marginBottom: 9 }}>
-                        <div style={{ fontSize: '11.5px', color: '#5A5A5F', marginBottom: 6, lineHeight: 1.5 }}>
-                          <b>Site du rendez-vous</b> <span style={{ color: '#AEAEB2', fontFamily: 'ui-monospace,monospace' }}>{parLieu.map((k) => `{${k}}`).join(' ')}</span>
+                        <div style={{ fontSize: '11.5px', color: '#5C5852', marginBottom: 6, lineHeight: 1.5 }}>
+                          <b>Site du rendez-vous</b> <span style={{ color: '#B8B2A8', fontFamily: 'ui-monospace,monospace' }}>{parLieu.map((k) => `{${k}}`).join(' ')}</span>
                           {appt && lieuRdv && siteDuRdv(settings, appt) < 0 && <> Le lieu du rendez-vous (« {lieuRdv} ») ne correspond à aucun site de Paramètres → Lieux.</>}
                         </div>
                         <select value={siteSel} onChange={(e) => {
                           const v = e.target.value
                           setSiteSel(v)
                           setSiteForm(v === '' || v === 'nouveau' ? { label: '', address: '' } : { ...lieux[Number(v)] })
-                        }} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(60,60,67,.2)', borderRadius: 8, padding: '8px 10px', background: '#fff' }}>
+                        }} style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', border: '1px solid rgba(34,34,34,.2)', borderRadius: 8, padding: '8px 10px', background: '#fff' }}>
                           <option value="">— Choisir le site du rendez-vous —</option>
                           {lieux.map((l, k) => <option key={k} value={String(k)}>{locationText(l)}{l.manager ? ` · ${l.manager}` : ' · responsable à renseigner'}</option>)}
                           <option value="nouveau">＋ Nouveau site…</option>
@@ -5165,7 +5170,7 @@ export default function App() {
                             </div>
                             {appt && rdvAutreLieu && (
                               <label title="Le candidat n'en est pas prévenu à part : c'est cet e-mail qui l'annonce."
-                                style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: '11.5px', color: '#3A3A3C', marginTop: 8, cursor: 'pointer', lineHeight: 1.45 }}>
+                                style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: '11.5px', color: '#5C5852', marginTop: 8, cursor: 'pointer', lineHeight: 1.45 }}>
                                 <input type="checkbox" checked={siteSurRdv} onChange={(e) => setSiteSurRdv(e.target.checked)} style={{ marginTop: 2, accentColor: '#1A6629' }} />
                                 <span>Mettre ce site sur le rendez-vous du {jourRdv}{lieuRdv ? <> (lieu actuel : « {lieuRdv} »)</> : ''}</span>
                               </label>
@@ -5174,7 +5179,7 @@ export default function App() {
                           </>
                         )}
                         <button type="button" disabled={!pret || completBusy} onClick={() => { void appliquerSite() }}
-                          style={{ marginTop: 10, border: 'none', background: !pret || completBusy ? '#C7C7CC' : '#1A6629', color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: !pret || completBusy ? 'default' : 'pointer', fontFamily: 'inherit' }}
+                          style={{ marginTop: 10, border: 'none', background: !pret || completBusy ? '#B8B2A8' : '#1A6629', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: !pret || completBusy ? 'default' : 'pointer', fontFamily: 'inherit' }}
                           title={!choisi ? 'Choisissez le site' : !pret ? 'Le nom du responsable est nécessaire' : 'Enregistré sur ce site dans Paramètres → Lieux : la prochaine fois, il se remplit tout seul.'}>
                           {completBusy ? 'Enregistrement…' : 'Appliquer et compléter l’e-mail'}
                         </button>
@@ -5214,7 +5219,7 @@ export default function App() {
                           setTimeout(() => { void sendStageEmail({ ...cFrais, ...(surFiche.length ? surFiche.reduce((acc, c) => ({ ...acc, [(c.r as Extract<Remede, { ou: 'candidat' }>).champ]: v(c.k) }), {}) : {}) } as Candidate, p.stage, p.stageIdx, { origine: p.origine, reglages: reglagesNeufs }) }, 350)
                         } catch { setCompletBusy(false); showFlash(false, 'Enregistrement impossible — réessayez.') }
                       }}
-                      style={{ border: 'none', background: (!pretChamps || completBusy) ? '#C7C7CC' : '#1A6629', color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: (!pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                      style={{ border: 'none', background: (!pretChamps || completBusy) ? '#B8B2A8' : '#1A6629', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: (!pretChamps || completBusy) ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                       {completBusy ? 'Enregistrement…' : 'Enregistrer et compléter l\'e-mail'}
                     </button>
                   )}
@@ -5226,8 +5231,8 @@ export default function App() {
                 souvent sous la ligne de flottaison. C'est ici qu'on vérifie
                 QUEL questionnaire part, avant de l'envoyer. */}
             {liensPv && liensPv.length > 0 && (
-              <div style={{ marginTop: 12, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '11px 14px' }}>
-                <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}>Liens de ce message</div>
+              <div style={{ marginTop: 12, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px' }}>
+                <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }}>Liens de ce message</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {liensPv.map((l, i) => (
                     <div key={i}>
@@ -5236,13 +5241,13 @@ export default function App() {
                             liste et le message se lisent ensemble, sans avoir
                             à les comparer de mémoire. */}
                         <span title="Couleur du bouton dans l'e-mail" style={{ width: 9, height: 9, borderRadius: '50%', background: mailLinkColors(l.url).bg, flex: '0 0 auto', alignSelf: 'center' }} />
-                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F' }}>{l.label}</span>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>{l.label}</span>
                         {/* D'où sort ce bouton : une case de l'étape, ou une
                             adresse écrite dans le modèle. C'est la question
                             qu'on se pose en voyant un lien qu'on n'a pas
                             demandé. */}
                         <span title={l.origine === 'écrit dans le modèle' ? 'Adresse tapée dans le corps du message : elle devient un bouton, et aucune case de l’étape ne la commande.' : undefined}
-                          style={{ fontSize: '10.5px', fontWeight: 600, color: l.origine === 'écrit dans le modèle' ? '#8A6215' : l.origine === 'PAS dans le message' ? ACCENT : '#5A5A5F', background: l.origine === 'écrit dans le modèle' ? '#FBF3E3' : l.origine === 'PAS dans le message' ? '#FBF1F2' : '#F2F2F7', borderRadius: 6, padding: '2px 8px' }}>{l.origine}</span>
+                          style={{ fontSize: '10.5px', fontWeight: 600, color: l.origine === 'écrit dans le modèle' ? '#8A6215' : l.origine === 'PAS dans le message' ? ACCENT : '#5C5852', background: l.origine === 'écrit dans le modèle' ? '#FBF3E3' : l.origine === 'PAS dans le message' ? '#FBF1F2' : '#EDE7DE', borderRadius: 8, padding: '2px 8px' }}>{l.origine}</span>
                       </div>
                       <a href={l.url} target="_blank" rel="noreferrer" title="L'adresse exacte que le candidat recevra" style={{ fontSize: '11.5px', color: ACCENT, wordBreak: 'break-all', lineHeight: 1.45, fontFamily: 'ui-monospace,Menlo,monospace' }}>{l.url}</a>
                     </div>
@@ -5266,13 +5271,13 @@ export default function App() {
               const ajoutables = annexesChoix.filter((d) => !dejaJointes.has('doc:' + d.id) && !annexesAjout.some((x) => x.id === d.id))
               const basculer = (k: string) => setAnnexesExclues((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
               return (
-                <div style={{ marginTop: 12, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '11px 14px' }}>
-                  <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}>
+                <div style={{ marginTop: 12, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px' }}>
+                  <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }}>
                     Pièces jointes{a ? ` (${nb})${gardees.length ? ' · ' + ko(total) : ''}` : ''}
                   </div>
-                  {!a && <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Calcul en cours…</div>}
+                  {!a && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Calcul en cours…</div>}
                   {a && a.items.length === 0 && annexesAjout.length === 0 && (
-                    <div style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }} title="Réglage : Paramètres → Recrutement → Parcours → Pièces jointes">Aucune pièce automatique.</div>
+                    <div style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.5 }} title="Réglage : Paramètres → Recrutement → Parcours → Pièces jointes">Aucune pièce automatique.</div>
                   )}
                   {/* Chaque pièce automatique a sa case : décochée, elle ne part
                       pas — c'est le serveur qui applique la sélection, par clé. */}
@@ -5294,17 +5299,17 @@ export default function App() {
                               : <span style={{ flex: '0 0 auto', width: 18 }} />}
                             {/* Lire la pièce AVANT qu'elle parte (client, oct. 2026). */}
                             {f.key ? <VoirPiece on={ongletPv === 'pj:' + f.key} onClick={() => setPvOnglet('pj:' + f.key)} /> : <span style={{ width: 82, flex: '0 0 auto' }} />}
-                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
+                            <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', wordBreak: 'break-word', textDecoration: ok ? 'none' : 'line-through' }}>📄 {f.name}</span>
                             {f.erreur
                               ? <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#9B2C2C' }} title="Le document ne part jamais en HTML : régénérez-le, ou décochez-le pour envoyer le reste">⚠ PDF impossible : {f.erreur}</span>
-                              : <span style={{ fontSize: '11px', color: '#86868B' }}>{ko(f.size)}</span>}
-                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5A5A5F', background: '#F2F2F7', borderRadius: 6, padding: '2px 8px' }}>{source(f.origine)}</span>
+                              : <span style={{ fontSize: '11px', color: '#7A736A' }}>{ko(f.size)}</span>}
+                            <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#5C5852', background: '#EDE7DE', borderRadius: 8, padding: '2px 8px' }}>{source(f.origine)}</span>
                             {/* Annexe réservée à une langue : celle du candidat, ou
                                 la française faute de version dans la sienne — dit,
                                 jamais en silence. */}
                             {f.repli
                               ? <span style={{ fontSize: '11px', fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nomLangue(stagePreview?.lang)}</span>
-                              : f.lang ? <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }}>version {f.lang.toUpperCase()}</span> : null}
+                              : f.lang ? <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '2px 8px' }}>version {f.lang.toUpperCase()}</span> : null}
                           </label>
                         )
                       })}
@@ -5317,8 +5322,8 @@ export default function App() {
                         <div key={d.id} style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                           <button onClick={() => setAnnexesAjout((prev) => prev.filter((x) => x.id !== d.id))} title="Retirer cette pièce" aria-label="Retirer" style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', padding: 0, alignSelf: 'center' }}>✕</button>
                           <VoirPiece on={ongletPv === 'pj:doc:' + d.id} onClick={() => setPvOnglet('pj:doc:' + d.id)} />
-                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', wordBreak: 'break-word' }}>📎 {d.name}</span>
-                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
+                          <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', wordBreak: 'break-word' }}>📎 {d.name}</span>
+                          <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '2px 8px' }}>{d.prospect ? 'document du candidat' : 'bibliothèque'} · ajouté</span>
                         </div>
                       ))}
                     </div>
@@ -5327,7 +5332,7 @@ export default function App() {
                       génériques de la bibliothèque. Dix au plus (limite serveur). */}
                   {a && ajoutables.length > 0 && annexesAjout.length < 10 && (
                     <select value="" onChange={(e) => { const d = ajoutables.find((x) => String(x.id) === e.target.value); if (d) setAnnexesAjout((prev) => [...prev, d]) }}
-                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#1D1D1F', background: '#F2F2F7', border: '1px solid transparent', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
+                      style={{ marginTop: 9, width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '12.5px', color: '#1C1A17', background: '#EDE7DE', border: '1px solid transparent', borderRadius: 10, padding: '8px 10px', cursor: 'pointer' }}>
                       <option value="">＋ Joindre un document…</option>
                       {ajoutables.some((d) => d.prospect) && <optgroup label={`Documents de ${stagePreview.c.name}`}>{ajoutables.filter((d) => d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}{d.stageLabel ? ` — ${d.stageLabel}` : ''}</option>)}</optgroup>}
                       {ajoutables.some((d) => !d.prospect) && <optgroup label="Bibliothèque (documents génériques)">{ajoutables.filter((d) => !d.prospect).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>}
@@ -5338,7 +5343,7 @@ export default function App() {
                   {a && annexesAjout.length < 10 && (
                     <button type="button" onClick={() => setPvImport(true)}
                       title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à cet e-mail."
-                      style={{ marginTop: 8, border: '1px dashed transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Importer un fichier</button>
+                      style={{ marginTop: 8, border: '1px dashed transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Importer un fichier</button>
                   )}
                   {pvImport && (
                     <ImporterPiece langue={langOf(stagePreview.lang ?? stagePreview.c.lang)}
@@ -5376,9 +5381,9 @@ export default function App() {
               // Le SMS qui suivra l'e-mail : case cochée d'office tant qu'aucun
               // e-mail n'est parti, le texte tel qu'il partira (sa langue, son
               // prénom, le vôtre), ou la raison pour laquelle il ne part pas.
-              <div style={{ marginTop: 14, border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, background: '#fff', padding: '10px 13px' }}>
+              <div style={{ marginTop: 14, border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, background: '#fff', padding: '10px 13px' }}>
                 {!pvSms.sms
-                  ? <div style={{ fontSize: '12.5px', color: '#86868B' }}>💬 Composition du SMS…</div>
+                  ? <div style={{ fontSize: '12.5px', color: '#7A736A' }}>💬 Composition du SMS…</div>
                   : pvSms.sms.statut !== 'pret'
                     ? <div style={{ fontSize: '12.5px', color: '#8A5A12' }}>💬 Pas de SMS « je viens de vous envoyer un e-mail » : {raisonSmsPremier(pvSms.sms)}.</div>
                     : (() => {
@@ -5389,12 +5394,12 @@ export default function App() {
                               title="Après l'e-mail : « je viens de vous envoyer un e-mail », dans sa langue, signé de votre prénom. Copie complète au numéro de supervision.">
                               <input type="checkbox" checked={pvSms.coche} onChange={(e) => setPvSms((x) => (x ? { ...x, coche: e.target.checked } : x))} style={{ width: 16, height: 16, margin: 0, accentColor: ACCENT, flex: '0 0 auto' }} />
                               + SMS à {telLisible(pvSms.sms.to ?? '')}
-                              <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 20, borderRadius: 5, fontSize: '11px', fontWeight: 600, background: k.parts > 1 ? '#FBF1DE' : '#E7F2EA', color: k.parts > 1 ? '#8A5A12' : '#1A6629' }}>{k.parts} SMS</span>
+                              <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 64, height: 20, borderRadius: 999, fontSize: '11px', fontWeight: 600, background: k.parts > 1 ? '#FBF1DE' : '#E7F2EA', color: k.parts > 1 ? '#8A5A12' : '#1A6629' }}>{k.parts} SMS</span>
                             </label>
                             {pvSms.coche && (
                               <>
-                                <div style={{ background: '#E9E9EE', borderRadius: 14, padding: '8px 12px', fontSize: '13px', lineHeight: 1.45, color: '#1D1D1F' }}>{pvSms.sms.texte}</div>
-                                {pvSms.sms.copie && <div style={{ fontSize: '11px', color: '#86868B', marginTop: 6 }}>Copie à {telLisible(pvSms.sms.copie)}</div>}
+                                <div style={{ background: '#E6E0D8', borderRadius: 12, padding: '8px 12px', fontSize: '13px', lineHeight: 1.45, color: '#1C1A17' }}>{pvSms.sms.texte}</div>
+                                {pvSms.sms.copie && <div style={{ fontSize: '11px', color: '#7A736A', marginTop: 6 }}>Copie à {telLisible(pvSms.sms.copie)}</div>}
                               </>
                             )}
                           </>
@@ -5415,7 +5420,7 @@ export default function App() {
               {/* L'étape a déjà été validée : « Annuler » laissait croire au contraire. */}
               <button onClick={dismissStagePreview}
                 title={stagePreview.origine === 'encodage' ? "Le dossier est créé : fermer cette fenêtre ne le supprime pas, cela renonce seulement à l'e-mail." : "L'étape est déjà validée : fermer cette fenêtre ne l'annule pas, cela renonce seulement à l'e-mail."}
-                style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
+                style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Passer sans e-mail</button>
               {/* Un trou RÉPARABLE ICI bloque l'envoi : le bloc « Compléter »
                   est juste au-dessus, il n'y a aucune raison d'envoyer troué.
                   Les autres — faute de frappe dans le modèle, option non
@@ -5433,13 +5438,13 @@ export default function App() {
                 if (reparable) {
                   return (
                     <button disabled title="Complétez les données manquantes ci-dessus — elles seront enregistrées, puis l'e-mail sera recomposé."
-                      style={{ border: 'none', background: '#C7C7CC', color: '#fff', borderRadius: 9, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'default', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      style={{ border: 'none', background: '#B8B2A8', color: '#fff', borderRadius: 8, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'default', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <Paperclip />Complétez d'abord
                     </button>
                   )
                 }
                 return (
-                  <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <button onClick={confirmSendStageEmail} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                     <Paperclip />{troue ? 'Envoyer quand même' : pvModifie ? "Envoyer l'e-mail modifié" : "Envoyer l'e-mail"}{pvSms?.nom === stagePreview.c.name && pvSms.coche && pvSms.sms?.statut === 'pret' ? ' + SMS' : ''}
                   </button>
                 )
@@ -5454,25 +5459,25 @@ export default function App() {
       {apercuAccuseOuvert && <ApercuAccuse onClose={() => setApercuAccuseOuvert(false)} />}
       {answersView && (
         <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-          <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(3px)' }} />
+          <div onClick={() => setAnswersView(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.5)', backdropFilter: 'blur(3px)' }} />
           {/* Rendue hors du conteneur .crm-app : la police et la couleur doivent
               être redéclarées ici, comme sur les autres modales flottantes. */}
-          <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(0,0,0,.28)', animation: 'crmUp .22s ease', fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
+          <div style={{ position: 'relative', width: 'min(520px, 96vw)', maxHeight: '86vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '22px 24px 20px', boxShadow: '0 24px 60px rgba(0,0,0,.28)', animation: 'crmUp .22s ease', fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', WebkitFontSmoothing: 'antialiased' }}>
             <button onClick={() => setAnswersView(null)} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, ...closeBtn }}><Close /></button>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }}>Réponses · {answersView.cand}</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }}>Réponses · {answersView.cand}</div>
             <div style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em' }}>{answersView.set.formName}</div>
-            <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 3, marginBottom: 16 }}>Reçues le {frDateTime(answersView.set.submittedAt)}</div>
+            <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 3, marginBottom: 16 }}>Reçues le {frDateTime(answersView.set.submittedAt)}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
               {answersView.set.answers.map((a, i) => {
                 const action = actionAgenda(answersView.cand, a)
                 return (
-                  <div key={i} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '10px 13px', ...(action ? { borderColor: 'rgba(141,29,44,.28)', background: '#FBFBFD' } : {}) }}>
-                    <div style={{ fontSize: '11.5px', color: '#86868B', marginBottom: 3 }}>{a.label}</div>
+                  <div key={i} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '10px 13px', ...(action ? { borderColor: 'rgba(141,29,44,.28)', background: '#FBF9F5' } : {}) }}>
+                    <div style={{ fontSize: '11.5px', color: '#7A736A', marginBottom: 3 }}>{a.label}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                      <div style={{ fontSize: '13.5px', color: '#1D1D1F', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
+                      <div style={{ fontSize: '13.5px', color: '#1C1A17', lineHeight: 1.55, whiteSpace: 'pre-wrap', flex: 1, minWidth: 150 }}>
                         {a.ftype === 'photo' && a.value.trim() !== '' && photoDe(answersView.cand)
-                          ? <img src={photoDe(answersView.cand)!} alt={`Photo de ${answersView.cand}`} style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid rgba(60,60,67,.1)' }} />
-                          : a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#AEAEB2' }}>— sans réponse —</span>}
+                          ? <img src={photoDe(answersView.cand)!} alt={`Photo de ${answersView.cand}`} style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 10, display: 'block', border: '1px solid rgba(34,34,34,.1)' }} />
+                          : a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                       </div>
                       {action}
                     </div>
@@ -5635,17 +5640,17 @@ export default function App() {
           et rien ne semblait se passer. */}
       {cd && s.showClosure && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div onClick={() => set({ showClosure: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.46)', backdropFilter: 'blur(3px)' }} />
-          <div style={{ position: 'relative', width: 'min(460px,96vw)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.26)', animation: 'crmUp .25s ease' }}>
+          <div onClick={() => set({ showClosure: false })} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.46)', backdropFilter: 'blur(3px)' }} />
+          <div style={{ position: 'relative', width: 'min(460px,96vw)', maxHeight: 'calc(100vh - 40px)', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.26)', animation: 'crmUp .25s ease' }}>
             <div style={{ padding: '24px 24px 0' }}>
               <span style={{ width: 44, height: 44, borderRadius: 12, background: '#E7F2EA', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}><CheckCircle big /></span>
               {/* Arrêter, ou le garder autrement : deux issues à la même
                   question (« on ne le fait plus avancer »). Une seule fenêtre. */}
               {closureKind === 'stop' && closureStep === 'why' && (
-                <div role="tablist" style={{ display: 'flex', gap: 4, background: '#F2F2F7', borderRadius: 12, padding: 4, marginBottom: 16 }}>
+                <div role="tablist" style={{ display: 'flex', gap: 4, background: '#EDE7DE', borderRadius: 12, padding: 4, marginBottom: 16 }}>
                   {([['arreter', '■ Arrêter', 'Le dossier rejoint les « Arrêtés » du Parcours, avec son motif.'], ['garder', '↻ Le garder autrement', 'Pas de parcours actif pour l’instant, sans couper le lien.']] as const).map(([k, lbl, aide]) => (
                     <button key={k} role="tab" aria-selected={arretMode === k} onClick={() => setArretMode(k)} title={aide}
-                      style={{ flex: 1, border: 'none', borderRadius: 9, padding: '9px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: arretMode === k ? '#fff' : 'transparent', color: arretMode === k ? (k === 'arreter' ? '#9B2C2C' : ACCENT) : '#86868B', boxShadow: arretMode === k ? '0 1px 3px rgba(60,60,67,.14)' : 'none' }}>
+                      style={{ flex: 1, border: 'none', borderRadius: 8, padding: '9px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: arretMode === k ? '#fff' : 'transparent', color: arretMode === k ? (k === 'arreter' ? '#9B2C2C' : ACCENT) : '#7A736A', boxShadow: arretMode === k ? '0 1px 3px rgba(34,34,34,.14)' : 'none' }}>
                       {lbl}
                     </button>
                   ))}
@@ -5657,9 +5662,9 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', marginBottom: 14 }}>
                   {([['Pourquoi', closureStep === 'why'], ['Prévenir le candidat', closureStep === 'mail']] as const).map(([lbl, on], i) => (
                     <span key={lbl} style={{ display: 'contents' }}>
-                      {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(60,60,67,.14)', margin: '0 9px' }} />}
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: on ? '#1D1D1F' : i === 0 ? '#5A5A5F' : '#AEAEB2' }}>
-                        <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: on ? '#9B2C2C' : i === 0 ? '#E7F2EA' : '#E5E5EA', color: on ? '#fff' : i === 0 ? '#1A6629' : '#86868B' }}>{!on && i === 0 ? '✓' : i + 1}</span>
+                      {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(34,34,34,.14)', margin: '0 9px' }} />}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', color: on ? '#1C1A17' : i === 0 ? '#5C5852' : '#B8B2A8' }}>
+                        <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: on ? '#9B2C2C' : i === 0 ? '#E7F2EA' : '#E6E0D8', color: on ? '#fff' : i === 0 ? '#1A6629' : '#7A736A' }}>{!on && i === 0 ? '✓' : i + 1}</span>
                         {lbl}
                       </span>
                     </span>
@@ -5667,15 +5672,15 @@ export default function App() {
                 </div>
               )}
               <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 6 }}>{closureStep === 'mail' ? 'Prévenir le candidat' : closureKind === 'abouti' ? 'Clôturer — parcours abouti' : arretMode === 'garder' ? 'Le garder autrement' : 'Arrêter le parcours'}</div>
-              <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#86868B', marginBottom: 18 }}>
+              <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#7A736A', marginBottom: 18 }}>
                 {closureKind === 'stop' && arretMode === 'garder'
-                  ? <>Le parcours de <b style={{ color: '#1D1D1F', fontWeight: 600 }}>{cd.name}</b> reste ouvert à l'étape « {mStage!.name} », sans avancer.</>
-                  : <>Le parcours de <b style={{ color: '#1D1D1F', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ».</>}
+                  ? <>Le parcours de <b style={{ color: '#1C1A17', fontWeight: 600 }}>{cd.name}</b> reste ouvert à l'étape « {mStage!.name} », sans avancer.</>
+                  : <>Le parcours de <b style={{ color: '#1C1A17', fontWeight: 600 }}>{cd.name}</b> sera {closureKind === 'abouti' ? 'clôturé' : 'arrêté'} à l'étape « {mStage!.name} ».</>}
               </div>
               <div style={{ display: closureStep === 'why' ? undefined : 'none' }}>
               {(closureKind === 'abouti' || arretMode === 'arreter') ? (
                 <>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#86868B', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
+                  <label style={{ display: 'block', fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>{closureKind === 'abouti' ? 'Motif *' : "Motif d'arrêt *"}</label>
                   <select className="crm-in" value={s.closureReason} onChange={(e) => set({ closureReason: e.target.value })} style={{ ...drawerInput, fontSize: '13.5px', marginBottom: 14, appearance: 'auto' }}>
                     <option value="">— Choisir un motif —</option>
                     {(settings?.closureReasons?.length ? settings.closureReasons : CLOSURE_REASONS).map((r) => <option key={r} value={r}>{r}</option>)}
@@ -5683,28 +5688,28 @@ export default function App() {
                 </>
               ) : (
                 <div style={{ marginBottom: 14 }}>
-                  <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 6 }}>Que devient ce dossier ? *</div>
+                  <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>Que devient ce dossier ? *</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                     {[...STATUTS_GARDER, ...(cd.leadStatus ? [{ value: GARDER_AUCUN, hint: `Retire « ${cd.leadStatus} » : le parcours continue normalement.` }] : [])].map((r) => {
                       const on = garderStatut === r.value
                       return (
-                        <label key={r.value} title={r.hint} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#F8F8FA' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.28)' : 'rgba(60,60,67,.12)'), borderRadius: 11, padding: '9px 12px' }}>
+                        <label key={r.value} title={r.hint} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', background: on ? '#FBF9F5' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.28)' : 'rgba(34,34,34,.12)'), borderRadius: 11, padding: '9px 12px' }}>
                           <input type="radio" name="garder-statut" checked={on} onChange={() => setGarderStatut(r.value)} style={{ marginTop: 3, accentColor: ACCENT }} />
                           <span style={{ minWidth: 0 }}>
-                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>{r.value === GARDER_AUCUN ? 'Aucun statut' : r.value}{r.value === cd.leadStatus ? <span style={{ fontWeight: 500, color: '#86868B' }}> · actuel</span> : null}</span>
+                            <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>{r.value === GARDER_AUCUN ? 'Aucun statut' : r.value}{r.value === cd.leadStatus ? <span style={{ fontWeight: 500, color: '#7A736A' }}> · actuel</span> : null}</span>
                           </span>
                         </label>
                       )
                     })}
                   </div>
-                  <label style={{ display: 'block', fontSize: '12px', color: '#86868B', margin: '12px 0 6px' }}>Reprendre contact le <span style={{ color: '#AEAEB2' }}>· facultatif, pose un rappel</span></label>
+                  <label style={{ display: 'block', fontSize: '12px', color: '#7A736A', margin: '12px 0 6px' }}>Reprendre contact le <span style={{ color: '#B8B2A8' }}>· facultatif, pose un rappel</span></label>
                   <input type="datetime-local" className="crm-in" value={garderQuand} onChange={(e) => setGarderQuand(e.target.value)} style={{ ...drawerInput, fontSize: '13.5px' }} />
                 </div>
               )}
               {/* Même assistant ✨ que la zone d'annotations : corrige et met en
                   forme la note de clôture avant l'arrêt du parcours. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <label style={{ fontSize: '12px', color: '#86868B' }}>{closureKind === 'stop' && arretMode === 'garder' ? "Ce qu'il faut retenir" : 'Note de clôture'}</label>
+                <label style={{ fontSize: '12px', color: '#7A736A' }}>{closureKind === 'stop' && arretMode === 'garder' ? "Ce qu'il faut retenir" : 'Note de clôture'}</label>
                 <button
                   disabled={notePolishing || !s.closureNote.trim()}
                   onClick={async () => {
@@ -5716,7 +5721,7 @@ export default function App() {
                     else showFlash(false, r.error?.startsWith('ai_not_configured') ? 'IA non configurée — renseignez la clé dans les Paramètres.' : 'Correction indisponible pour le moment — réessayez.')
                   }}
                   title="Corriger l'orthographe et mettre en forme la note (IA)"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 'auto', flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: notePolishing || !s.closureNote.trim() ? 'default' : 'pointer', fontFamily: 'inherit', opacity: notePolishing || !s.closureNote.trim() ? .5 : 1 }}>
                   ✨ {notePolishing ? 'Correction…' : 'Corriger'}
                 </button>
               </div>
@@ -5724,8 +5729,8 @@ export default function App() {
               </div>
               {cd.email && closureKind === 'stop' && arretMode === 'arreter' && (
                 <div style={{ display: closureStep === 'mail' ? undefined : 'none' }}>
-                  <div style={{ fontSize: '12.5px', color: '#86868B', lineHeight: 1.55, marginBottom: 12 }}>
-                    Motif retenu : <b style={{ color: '#1D1D1F' }}>{s.closureReason || '—'}</b>
+                  <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.55, marginBottom: 12 }}>
+                    Motif retenu : <b style={{ color: '#1C1A17' }}>{s.closureReason || '—'}</b>
                   </div>
                   {/* Ce bandeau dit la langue RÉELLE du texte ci-dessous — il disait
                       « traduit » même quand la traduction avait échoué. */}
@@ -5744,7 +5749,7 @@ export default function App() {
                             : `écrivez-lui en ${nomLangue(cd.lang)}.`}
                     </div>
                   ))}
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#1D1D1F', fontWeight: 500, cursor: 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '13px', color: '#1C1A17', fontWeight: 500, cursor: 'pointer' }}>
                     <input type="checkbox" checked={stopMail} onChange={(e) => setStopMail(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                     Envoyer un e-mail d'information au candidat
                   </label>
@@ -5763,21 +5768,21 @@ export default function App() {
               )}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, padding: '18px 24px 22px' }}>
-              <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
+              <button onClick={() => closureStep === 'mail' ? setClosureStep('why') : set({ showClosure: false })} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer' }}>{closureStep === 'mail' ? '‹ Retour' : 'Annuler'}</button>
               {/* Sans e-mail connu, il n'y a rien à préparer : on confirme
                   directement depuis le premier écran. */}
               {closureKind === 'stop' && arretMode === 'garder'
-                ? <button className="crm-cta" onClick={() => void confirmGarder()} disabled={!garderStatut} style={{ flex: 1, background: garderStatut ? ACCENT : '#C7C7CC', color: '#fff', border: 'none', borderRadius: 6, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: garderStatut ? 'pointer' : 'default' }}>{garderQuand ? 'Enregistrer et poser le rappel' : 'Enregistrer'}</button>
+                ? <button className="crm-cta" onClick={() => void confirmGarder()} disabled={!garderStatut} style={{ flex: 1, background: garderStatut ? ACCENT : '#B8B2A8', color: '#fff', border: 'none', borderRadius: 8, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: garderStatut ? 'pointer' : 'default' }}>{garderQuand ? 'Enregistrer et poser le rappel' : 'Enregistrer'}</button>
                 : closureStep === 'why' && cd.email && closureKind === 'stop'
                 // Deux issues dès le premier écran (client, oct. 2026 : « la
                 // possibilité d'arrêter le parcours en n'envoyant pas de
                 // mail ») : arrêter tout de suite, sans rien envoyer, ou
                 // préparer l'e-mail au candidat.
                 ? <>
-                    <button onClick={() => void confirmClosure({ sansMail: true })} disabled={!s.closureReason.trim()} title="Le dossier est arrêté avec son motif et sa note ; le candidat ne reçoit rien." style={{ flex: '1 1 auto', border: '1px solid ' + (s.closureReason.trim() ? 'rgba(155,44,44,.45)' : 'transparent'), background: '#F2F2F7', color: s.closureReason.trim() ? '#9B2C2C' : '#AEAEB2', borderRadius: 9, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>Arrêter sans e-mail</button>
-                    <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: '1 1 auto', background: s.closureReason.trim() ? '#1D1D1F' : '#C7C7CC', color: '#fff', border: 'none', borderRadius: 9, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>E-mail au candidat →</button>
+                    <button onClick={() => void confirmClosure({ sansMail: true })} disabled={!s.closureReason.trim()} title="Le dossier est arrêté avec son motif et sa note ; le candidat ne reçoit rien." style={{ flex: '1 1 auto', border: '1px solid ' + (s.closureReason.trim() ? 'rgba(155,44,44,.45)' : 'transparent'), background: '#EDE7DE', color: s.closureReason.trim() ? '#9B2C2C' : '#B8B2A8', borderRadius: 8, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>Arrêter sans e-mail</button>
+                    <button className="crm-cta" onClick={() => { suggestStopTemplate(s.closureReason); setClosureStep('mail') }} disabled={!s.closureReason.trim()} style={{ flex: '1 1 auto', background: s.closureReason.trim() ? '#1C1A17' : '#B8B2A8', color: '#fff', border: 'none', borderRadius: 8, padding: '12px 16px', fontSize: '13.5px', fontWeight: 600, cursor: s.closureReason.trim() ? 'pointer' : 'default', whiteSpace: 'nowrap' }}>E-mail au candidat →</button>
                   </>
-                : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={() => void confirmClosure()} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#C7C7CC', color: '#fff', border: 'none', borderRadius: 6, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans e-mail"}</button> })()}
+                : (() => { const bloque = !s.closureReason.trim() || (closureKind === 'stop' && stopMail && !!cd.email && (stopEnFrancais || stopTrad === 'encours')); return <button className="crm-cta" onClick={() => void confirmClosure()} disabled={bloque} title={stopEnFrancais ? `Le texte est encore en français : réécrivez-le en ${nomLangue(cd.lang)}` : undefined} style={{ flex: 1, background: !bloque ? (closureKind === 'abouti' ? '#1A6629' : '#9B2C2C') : '#B8B2A8', color: '#fff', border: 'none', borderRadius: 8, padding: 12, fontSize: '13.5px', fontWeight: 600, cursor: !bloque ? 'pointer' : 'default', transition: 'filter .2s' }}>{closureKind === 'abouti' ? 'Clôturer le dossier' : stopMail && cd.email ? "Arrêter & envoyer l'e-mail" : "Arrêter sans e-mail"}</button> })()}
             </div>
           </div>
         </div>
@@ -5863,18 +5868,18 @@ export default function App() {
       {bascule && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div onClick={() => setBascule(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(2px)' }} />
-          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FFFFFF', borderRadius: 18, padding: '26px 26px 22px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', textAlign: 'center' }}>
+          <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FFFFFF', borderRadius: 12, padding: '26px 26px 22px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', textAlign: 'center' }}>
             <div style={{ width: 46, height: 46, borderRadius: '50%', background: '#E7F2EA', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
               <CheckCircle big />
             </div>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 6 }}>Contact → Candidat</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 6 }}>Contact → Candidat</div>
             <div style={{ fontSize: '20px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 8 }}>{bascule.name} devient candidat</div>
-            <p style={{ fontSize: '13px', color: '#5A5A5F', lineHeight: 1.6, margin: '0 0 18px' }}>
+            <p style={{ fontSize: '13px', color: '#5C5852', lineHeight: 1.6, margin: '0 0 18px' }}>
               Parcours guidé à partir de « {bascule.stage} ».
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
-              <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'parcours' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
+              <button onClick={() => setBascule(null)} style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Rester ici</button>
+              <button className="crm-cta" onClick={() => { setBascule(null); set({ view: 'parcours' }) }} style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir le parcours →</button>
             </div>
           </div>
         </div>
@@ -5895,7 +5900,7 @@ export default function App() {
           <button onClick={reloadAfterConflict} style={{ marginTop: 10, background: '#fff', color: '#3A1417', border: 0, borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer' }}>Recharger l'état du serveur</button>
         </div>
       ) : saveErr && (
-        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." className="crm-flash" style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 9, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,.28)' }}>
+        <div title="Vérifiez votre connexion — vos dernières modifications ne sont pas sauvegardées." className="crm-flash" style={{ position: 'fixed', right: 20, bottom: 20, zIndex: 280, display: 'inline-flex', alignItems: 'center', gap: 8, background: '#3A1417', color: '#fff', borderRadius: 8, padding: '9px 15px', fontSize: '12.5px', fontWeight: 600, boxShadow: '0 8px 24px rgba(0,0,0,.28)' }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#E38A3C', flex: '0 0 auto' }} />
           Non enregistré
         </div>
@@ -5926,26 +5931,26 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
   const stg = stages[csidx]
   const fmtD = (v?: string | null) => { if (!v) return ''; const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(v); return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` · ${m[4]}h${m[5]}` : ''}` : v }
   const emails = msgs.filter((m) => m.channel === 'email').slice().reverse()
-  const ruby = '#8D1D2C', mut = '#86868B', faint = '#AEAEB2', rule = '1px solid rgba(60,60,67,.14)'
+  const ruby = '#8D1D2C', mut = '#7A736A', faint = '#B8B2A8', rule = '1px solid rgba(34,34,34,.14)'
   const h2: React.CSSProperties = { fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.18em', color: ruby, borderBottom: rule, paddingBottom: 6, margin: '26px 0 12px' }
-  const badge = (priv: boolean): React.CSSProperties => ({ display: 'inline-block', fontSize: '9px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', borderRadius: 6, padding: '1px 8px', color: priv ? ruby : '#1A6629', border: '1px solid ' + (priv ? 'rgba(141,29,44,.35)' : 'rgba(26,102,41,.35)') })
+  const badge = (priv: boolean): React.CSSProperties => ({ display: 'inline-block', fontSize: '9px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', borderRadius: 8, padding: '1px 8px', color: priv ? ruby : '#1A6629', border: '1px solid ' + (priv ? 'rgba(141,29,44,.35)' : 'rgba(26,102,41,.35)') })
   const now = new Date(); const pp = (n: number) => String(n).padStart(2, '0')
   return (
-    <div className="crm-print crm-sv" style={{ fontSize: '13px', lineHeight: 1.55, color: '#1D1D1F' }}>
+    <div className="crm-print crm-sv" style={{ fontSize: '13px', lineHeight: 1.55, color: '#1C1A17' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '3px solid ' + ruby, paddingBottom: 14, marginBottom: 18 }}>
         {/* Logo officiel (demande client) — le même que le CRM et les e-mails. */}
         <img src="img/logo.png" alt="L'Atelier By" style={{ width: 150, height: 'auto', display: 'block' }} />
         <div style={{ textAlign: 'right', fontSize: '10.5px', color: mut, lineHeight: 1.6 }}>Document interne — recrutement franchise<br />Imprimé le {pp(now.getDate())}/{pp(now.getMonth() + 1)}/{now.getFullYear()} à {pp(now.getHours())}h{pp(now.getMinutes())}{printedBy ? ` par ${printedBy}` : ''}</div>
       </div>
       <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.01em', marginBottom: 4 }}>Document de suivi — {cd.name}</div>
-      <div style={{ fontSize: '13px', color: mut, marginBottom: 18 }}>Étape actuelle : <b style={{ color: '#1D1D1F' }}>{csidx + 1}/{stages.length} · {stg.name}</b>{cd.zone ? <> · {cd.zone}</> : null}</div>
-      <div className="sv-item" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px 16px', background: '#F7F7F9', border: rule, borderRadius: 10, padding: '12px 16px', marginBottom: 8 }}>
+      <div style={{ fontSize: '13px', color: mut, marginBottom: 18 }}>Étape actuelle : <b style={{ color: '#1C1A17' }}>{csidx + 1}/{stages.length} · {stg.name}</b>{cd.zone ? <> · {cd.zone}</> : null}</div>
+      <div className="sv-item" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: '8px 16px', background: '#FBF9F5', border: rule, borderRadius: 10, padding: '12px 16px', marginBottom: 8 }}>
         {([['Téléphone', cd.phone || '—'], ['E-mail', cd.email || '—'], ['Localisation', cd.zone || '—'], ['Encodé le', fmtD(cd.createdAt) || '—']] as const).map(([k, v]) => (
           <div key={k}><div style={{ fontSize: '9px', textTransform: 'uppercase', letterSpacing: '.14em', color: mut }}>{k}</div><div style={{ fontWeight: 500 }}>{v}</div></div>
         ))}
       </div>
       <div className="sv-h" style={h2}>1. Étape actuelle &amp; documents</div>
-      <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderLeft: '4px solid ' + ruby, borderRadius: 9, padding: '12px 16px', marginBottom: 10 }}>
+      <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderLeft: '4px solid ' + ruby, borderRadius: 8, padding: '12px 16px', marginBottom: 10 }}>
         <span style={{ width: 34, height: 34, borderRadius: '50%', background: ruby, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600, flex: '0 0 auto' }}>{csidx + 1}</span>
         <div>
           <div style={{ fontSize: '16px', fontWeight: 600 }}>{stg.name}</div>
@@ -5954,26 +5959,26 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
       </div>
       {stg.docs.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucun document requis à cette étape.</div>}
       {stg.docs.map((d, i) => { const ds = cd.docState[csidx + '|' + d.name]; const ok = !!(ds && ds.received); return (
-        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(60,60,67,.14)', fontSize: '12.5px' }}>
+        <div key={i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(34,34,34,.14)', fontSize: '12.5px' }}>
           <span style={{ color: ok ? '#1A6629' : ruby, fontWeight: 600 }}>{ok ? '✓' : '✕'}</span>
-          <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && stg.blocking ? ruby : mut, border: '1px solid ' + (d.required && stg.blocking ? 'rgba(141,29,44,.4)' : 'rgba(60,60,67,.18)'), borderRadius: 6, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && stg.blocking ? 700 : 400 }}>{d.required ? (stg.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
+          <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && stg.blocking ? ruby : mut, border: '1px solid ' + (d.required && stg.blocking ? 'rgba(141,29,44,.4)' : 'rgba(34,34,34,.18)'), borderRadius: 8, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && stg.blocking ? 700 : 400 }}>{d.required ? (stg.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
           <span style={{ color: mut, fontSize: '11px' }}>{ok ? ds.file : 'manquant'}</span>
         </div>
       ) })}
       {/* Étape SUIVANTE : nom, caractère bloquant et documents à prévoir. */}
       {csidx + 1 < stages.length && (() => { const nxt = stages[csidx + 1]; return (
         <>
-          <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderRadius: 9, padding: '10px 16px', margin: '14px 0 8px', background: '#F7F7F9' }}>
-            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#ECECF0', color: '#5A5A5F', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600, flex: '0 0 auto' }}>{csidx + 2}</span>
+          <div className="sv-item" style={{ display: 'flex', alignItems: 'center', gap: 14, border: rule, borderRadius: 8, padding: '10px 16px', margin: '14px 0 8px', background: '#FBF9F5' }}>
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#E6E0D8', color: '#5C5852', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', fontWeight: 600, flex: '0 0 auto' }}>{csidx + 2}</span>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 600 }}>Étape suivante : {nxt.name} {nxt.blocking && <span style={{ fontSize: '9px', color: ruby, border: '1px solid rgba(141,29,44,.4)', borderRadius: 6, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: 600, verticalAlign: '2px' }}>étape bloquante</span>}</div>
+              <div style={{ fontSize: '14px', fontWeight: 600 }}>Étape suivante : {nxt.name} {nxt.blocking && <span style={{ fontSize: '9px', color: ruby, border: '1px solid rgba(141,29,44,.4)', borderRadius: 8, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: 600, verticalAlign: '2px' }}>étape bloquante</span>}</div>
               <div style={{ fontSize: '11px', color: mut }}>{nxt.needsAppointment ? 'Rendez-vous requis · ' : ''}{nxt.docs.length ? `${nxt.docs.length} document(s) à prévoir` : 'aucun document à prévoir'}</div>
             </div>
           </div>
           {nxt.docs.map((d, i) => { const ds = cd.docState[(csidx + 1) + '|' + d.name]; const ok = !!(ds && ds.received); return (
-            <div key={'n' + i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(60,60,67,.14)', fontSize: '12.5px' }}>
+            <div key={'n' + i} style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(34,34,34,.14)', fontSize: '12.5px' }}>
               <span style={{ color: ok ? '#1A6629' : faint, fontWeight: 600 }}>{ok ? '✓' : '○'}</span>
-              <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && nxt.blocking ? ruby : mut, border: '1px solid ' + (d.required && nxt.blocking ? 'rgba(141,29,44,.4)' : 'rgba(60,60,67,.18)'), borderRadius: 6, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && nxt.blocking ? 700 : 400 }}>{d.required ? (nxt.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
+              <span style={{ flex: 1 }}>{d.name} <span style={{ fontSize: '9px', color: d.required && nxt.blocking ? ruby : mut, border: '1px solid ' + (d.required && nxt.blocking ? 'rgba(141,29,44,.4)' : 'rgba(34,34,34,.18)'), borderRadius: 8, padding: '0 7px', textTransform: 'uppercase', letterSpacing: '.06em', fontWeight: d.required && nxt.blocking ? 700 : 400 }}>{d.required ? (nxt.blocking ? 'requis · bloquant' : 'requis') : 'facultatif'}</span></span>
               <span style={{ color: mut, fontSize: '11px' }}>{ok ? ds.file : 'à prévoir'}</span>
             </div>
           ) })}
@@ -5982,9 +5987,9 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
       <div className="sv-h" style={h2}>2. Fil des annotations (publiques &amp; privées)</div>
       {cd.notes.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucune annotation.</div>}
       {cd.notes.map((n, i) => (
-        <div key={i} className="sv-item" style={{ border: rule, borderRadius: 9, padding: '10px 14px', marginBottom: 8 }}>
+        <div key={i} className="sv-item" style={{ border: rule, borderRadius: 8, padding: '10px 14px', marginBottom: 8 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, fontSize: '11px', color: mut, flexWrap: 'wrap' }}>
-            <b style={{ color: '#1D1D1F', fontSize: '12.5px' }}>{n.author}</b><span style={{ color: faint }}>{n.date}</span>
+            <b style={{ color: '#1C1A17', fontSize: '12.5px' }}>{n.author}</b><span style={{ color: faint }}>{n.date}</span>
             <span style={badge(n.private)}>{n.private ? '🔒 Privée' : '👁 Publique'}</span>
             {n.stageIdx != null && stages[n.stageIdx] && <span style={{ marginLeft: 'auto', fontSize: '9.5px', textTransform: 'uppercase', letterSpacing: '.1em' }}>Étape {n.stageIdx + 1} · {stages[n.stageIdx].name}</span>}
           </div>
@@ -5995,16 +6000,16 @@ function PrintSuivi({ cd, stages, csidx, msgs, appt, annexes, printedBy }: {
       {emails.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucun e-mail échangé.</div>}
       {/* Liste compacte (demande client) : objet + jour et heure d'envoi, sans le corps. */}
       {emails.map((m, i) => (
-        <div key={i} className="sv-item" style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(60,60,67,.14)', fontSize: '12.5px' }}>
+        <div key={i} className="sv-item" style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(34,34,34,.14)', fontSize: '12.5px' }}>
           <span style={{ fontSize: '9px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: m.direction === 'sortant' ? ruby : '#1A6629', flex: '0 0 44px' }}>{m.direction === 'sortant' ? 'Envoyé' : 'Reçu'}</span>
-          <b style={{ flex: 1, color: '#1D1D1F' }}>{m.subject || '(sans objet)'}</b>
+          <b style={{ flex: 1, color: '#1C1A17' }}>{m.subject || '(sans objet)'}</b>
           <span style={{ color: mut, fontSize: '11px', flex: '0 0 auto' }}>{fmtD(m.createdAt)}</span>
         </div>
       ))}
       <div className="sv-h" style={h2}>4. Documents annexes du dossier</div>
       {annexes.length === 0 && <div style={{ fontSize: '12px', color: faint }}>Aucune annexe.</div>}
       {annexes.map((d) => (
-        <div key={d.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(60,60,67,.14)', fontSize: '12.5px' }}>
+        <div key={d.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderBottom: '1px dotted rgba(34,34,34,.14)', fontSize: '12.5px' }}>
           <span>📎 {d.name}</span>
           <span style={{ marginLeft: 'auto', color: mut, fontSize: '11px' }}>{d.stageLabel ? d.stageLabel + ' · ' : ''}{fmtD(d.createdAt)}</span>
         </div>
@@ -6022,13 +6027,13 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
   const N = stages.length
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, borderBottom: '2px solid #1D1D1F', paddingBottom: 16, marginBottom: 24 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 20, borderBottom: '2px solid #1C1A17', paddingBottom: 16, marginBottom: 24 }}>
         <div>
-          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }}>L'Atelier By · Dossier candidat</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }}>L'Atelier By · Dossier candidat</div>
           <div style={{ fontSize: '26px', letterSpacing: '-.01em' }}>{cd.name}</div>
-          <div style={{ fontSize: '13px', color: '#5A5A5F', marginTop: 4 }}>{cd.zone || PENDING_ZONE} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
+          <div style={{ fontSize: '13px', color: '#5C5852', marginTop: 4 }}>{cd.zone || PENDING_ZONE} · Étape {csidx + 1}/{N} — {stages[csidx].name}</div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '12px', color: '#86868B' }}>Édité le {today()}</div>
+        <div style={{ textAlign: 'right', fontSize: '12px', color: '#7A736A' }}>Édité le {today()}</div>
       </div>
       {candClosed && (() => {
         const ok = isSuccessClosure(cd.closureReason)
@@ -6036,7 +6041,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         return (
         <div style={{ border: `1px solid ${ok ? 'rgba(26,102,41,.3)' : 'rgba(155,44,44,.3)'}`, borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
           <div style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: ok ? '#1A6629' : '#9B2C2C', marginBottom: 6 }}>{ok ? 'Dossier clôturé' : 'Parcours arrêté'} · {cd.closedDate}{cd.closureReason ? ' — ' + cd.closureReason : ''}</div>
-          <div style={{ fontSize: '12px', color: '#5A5A5F', marginBottom: cd.closureNote ? 6 : 0 }}>{stopName ? `Arrêté à l'étape « ${stopName} »` : ''}{cd.closedBy ? ` · par ${cd.closedBy}` : ''}</div>
+          <div style={{ fontSize: '12px', color: '#5C5852', marginBottom: cd.closureNote ? 6 : 0 }}>{stopName ? `Arrêté à l'étape « ${stopName} »` : ''}{cd.closedBy ? ` · par ${cd.closedBy}` : ''}</div>
           {cd.closureNote && <div style={{ fontSize: '13px', lineHeight: 1.55, color: '#3F5B4C' }}>{cd.closureNote}</div>}
         </div>
         )
@@ -6055,17 +6060,17 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         if (general.length) groups.push({ title: 'Notes générales', notes: general })
         ;[...byStage.keys()].sort((a, b) => a - b).forEach((si) => groups.push({ title: `Étape ${si + 1} — ${stages[si].name}`, notes: byStage.get(si)! }))
         return (
-          <div style={{ pageBreakInside: 'avoid', border: '1px solid rgba(60,60,67,.15)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
-            <div style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5A5A5F', marginBottom: 10 }}>Annotations du dossier</div>
+          <div style={{ pageBreakInside: 'avoid', border: '1px solid rgba(34,34,34,.15)', borderRadius: 10, padding: '14px 16px', marginBottom: 24 }}>
+            <div style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: '#5C5852', marginBottom: 10 }}>Annotations du dossier</div>
             {groups.map((g, gi) => (
               <div key={gi} style={{ marginTop: gi ? 12 : 0 }}>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: '#8D1D2C', marginBottom: 4 }}>{g.title}</div>
                 {g.notes.map((n, ni) => (
-                  <div key={ni} style={{ padding: '6px 0', borderTop: ni ? '1px dotted rgba(60,60,67,.12)' : 'none' }}>
-                    <div style={{ fontSize: '11.5px', color: '#86868B', marginBottom: 2 }}>
+                  <div key={ni} style={{ padding: '6px 0', borderTop: ni ? '1px dotted rgba(34,34,34,.12)' : 'none' }}>
+                    <div style={{ fontSize: '11.5px', color: '#7A736A', marginBottom: 2 }}>
                       {n.author}{n.date ? ' · ' + n.date : ''}{n.private ? ' · privée (interne)' : ''}{n.starred ? ' · ★ épinglée' : ''}
                     </div>
-                    <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#3A3A3C' }}>{n.text}</div>
+                    <div style={{ fontSize: '13px', lineHeight: 1.5, color: '#5C5852' }}>{n.text}</div>
                   </div>
                 ))}
               </div>
@@ -6077,7 +6082,7 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         const done = i < csidx || candClosed
         const current = i === csidx && !candClosed
         const statusText = done ? 'Terminée' : current ? 'En cours' : 'À venir'
-        const stColor = done ? '#1A6629' : current ? '#8D1D2C' : '#AEAEB2'
+        const stColor = done ? '#1A6629' : current ? '#8D1D2C' : '#B8B2A8'
         const docs = stg.docs.map((d) => {
           const ds = cd.docState[i + '|' + d.name]; const received = !!(ds && ds.received)
           return { name: d.name, required: d.required, received, fileName: received ? ds.file : '', statusLabel: received ? 'Joint' : d.required ? 'Manquant' : 'Non fourni' }
@@ -6086,33 +6091,33 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
         return (
           <div key={i}>
             <div style={{ pageBreakInside: 'avoid', marginBottom: 22 }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, borderBottom: '1px solid rgba(60,60,67,.15)', paddingBottom: 8, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, borderBottom: '1px solid rgba(34,34,34,.15)', paddingBottom: 8, marginBottom: 12 }}>
                 <span style={{ fontSize: '16px', fontWeight: 600 }}>Étape {i + 1} — {stg.name}</span>
                 <span style={{ flex: 1 }} />
                 <span style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: stColor }}>{statusText}</span>
               </div>
-              <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 4 }}>E-mail type — objet</div>
+              <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 4 }}>E-mail type — objet</div>
               <div style={{ fontSize: '13.5px', fontWeight: 600, marginBottom: 12 }}>{stg.subject}</div>
               {stg.docs.length > 0 && (
                 <>
-                  <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 6 }}>Documents</div>
+                  <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 6 }}>Documents</div>
                   {docs.map((d, di) => (
-                    <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px dotted rgba(60,60,67,.14)' }}>
-                      <span style={{ fontSize: '13px', fontWeight: 600, flex: 1 }}>{d.name} <span style={{ fontWeight: 400, color: '#86868B' }}>· {d.required ? 'Requis' : 'Facultatif'}</span></span>
-                      {d.received && <span style={{ fontSize: '12px', color: '#5A5A5F' }}>{d.fileName}</span>}
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: d.received ? '#1A6629' : '#8D1D2C', border: '1px solid ' + (d.received ? 'rgba(26,102,41,.3)' : 'rgba(141,29,44,.3)'), borderRadius: 6, padding: '2px 9px' }}>{d.statusLabel}</span>
+                    <div key={di} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '1px dotted rgba(34,34,34,.14)' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 600, flex: 1 }}>{d.name} <span style={{ fontWeight: 400, color: '#7A736A' }}>· {d.required ? 'Requis' : 'Facultatif'}</span></span>
+                      {d.received && <span style={{ fontSize: '12px', color: '#5C5852' }}>{d.fileName}</span>}
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: d.received ? '#1A6629' : '#8D1D2C', border: '1px solid ' + (d.received ? 'rgba(26,102,41,.3)' : 'rgba(141,29,44,.3)'), borderRadius: 8, padding: '2px 9px' }}>{d.statusLabel}</span>
                     </div>
                   ))}
                 </>
               )}
             </div>
             {attached.map((a, ai) => (
-              <div key={ai} style={{ pageBreakBefore: 'always', border: '1.5px solid #1D1D1F', borderRadius: 12, minHeight: '220mm', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 40 }}>
-                <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 18 }}>Pièce jointe — Étape {i + 1} · {stg.name}</div>
+              <div key={ai} style={{ pageBreakBefore: 'always', border: '1.5px solid #1C1A17', borderRadius: 12, minHeight: '220mm', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 40 }}>
+                <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 18 }}>Pièce jointe — Étape {i + 1} · {stg.name}</div>
                 <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#8D1D2C" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: 18 }}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>
                 <div style={{ fontSize: '22px', letterSpacing: '-.01em', marginBottom: 8 }}>{a.name}</div>
-                <div style={{ fontSize: '14px', color: '#5A5A5F' }}>{a.fileName}</div>
-                <div style={{ fontSize: '12px', color: '#AEAEB2', marginTop: 24 }}>Le document PDF est inséré ici dans le dossier relié.</div>
+                <div style={{ fontSize: '14px', color: '#5C5852' }}>{a.fileName}</div>
+                <div style={{ fontSize: '12px', color: '#B8B2A8', marginTop: 24 }}>Le document PDF est inséré ici dans le dossier relié.</div>
               </div>
             ))}
           </div>
@@ -6126,10 +6131,10 @@ function PrintDossier({ cd, stages, csidx, candClosed }: { cd: Candidate; stages
 /** Les deux vues de l'onglet Emplacements : qui vise quoi · gérer les lieux. */
 function VuesLieux({ vue, onVue }: { vue: 'locations' | 'emplacements'; onVue: (v: 'locations' | 'emplacements') => void }) {
   return (
-    <div role="tablist" style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 6, padding: 4, marginBottom: 18 }}>
+    <div role="tablist" style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 8, padding: 4, marginBottom: 18 }}>
       {([['locations', 'Carte des emplacements'], ['emplacements', 'Gérer les emplacements']] as const).map(([k, lbl]) => (
         <button key={k} role="tab" aria-selected={vue === k} onClick={() => onVue(k)}
-          style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, borderRadius: 6, padding: '7px 16px', background: vue === k ? '#fff' : 'transparent', color: vue === k ? '#1D1D1F' : '#86868B', boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+          style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, borderRadius: 8, padding: '7px 16px', background: vue === k ? '#fff' : 'transparent', color: vue === k ? '#1C1A17' : '#7A736A', boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
           {lbl}
         </button>
       ))}
@@ -6137,7 +6142,7 @@ function VuesLieux({ vue, onVue }: { vue: 'locations' | 'emplacements'; onVue: (
   )
 }
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '0 0 10px' }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '0 0 10px' }
 const h1: React.CSSProperties = { fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }
 
 /** Un dossier sans rappel et immobile depuis ce délai est tenu pour dormant. */
@@ -6153,7 +6158,7 @@ const JOURS_DORMANT = 30
  *  de sa colonne — les badges restent alignés d'une ligne à l'autre. */
 const BADGE_LIGNE: React.CSSProperties = {
   display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: 20, boxSizing: 'border-box',
-  borderRadius: 5, fontSize: '10.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
+  borderRadius: 999, fontSize: '10.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
 }
 
 const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string }> = {
@@ -6169,7 +6174,7 @@ const MOTIF_BADGE: Record<MotifATraiter, { label: string; bg: string; fg: string
   rien_recu: { label: 'Rien reçu', bg: '#FBEEEF', fg: '#9B2C2C' },
   rappel: { label: 'Rappel échu', bg: '#FBF1E4', fg: '#8A5A12' },
   bloque: { label: 'Bloqué', bg: '#EFEDF6', fg: '#4B3F7A' },
-  sans_email: { label: 'Sans e-mail', bg: '#F2F2F7', fg: '#5A5A5F' },
+  sans_email: { label: 'Sans e-mail', bg: '#EDE7DE', fg: '#5C5852' },
 }
 
 /**
@@ -6201,14 +6206,14 @@ function ouLigne(c: Candidate, stages: Stage[]): string {
   if (j <= 1) return `${nom} · depuis aujourd'hui`
   return `${nom} · ${j} jours sans mouvement`
 }
-const sectionLabel: React.CSSProperties = { fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }
-const overlay: React.CSSProperties = { position: 'absolute', inset: 0, background: 'rgba(60,60,67,.34)', backdropFilter: 'blur(2px)' }
+const sectionLabel: React.CSSProperties = { fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }
+const overlay: React.CSSProperties = { position: 'absolute', inset: 0, background: 'rgba(34,34,34,.34)', backdropFilter: 'blur(2px)' }
 const drawerPanel: React.CSSProperties = { position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(1020px,94vw)', background: '#FFFFFF', boxShadow: '-16px 0 40px rgba(0,0,0,.14)', overflowY: 'auto', animation: 'crmSlide .28s ease' }
-const drawerHead: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.94)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(60,60,67,.08)', padding: '20px 24px', display: 'flex', justifyContent: 'space-between', gap: 14 }
-const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 8 }
-const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1D1D1F', outline: 'none', transition: 'border-color .2s' }
-const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 9, border: '1px solid transparent', background: '#F2F2F7', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
-const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 6, border: '1px solid transparent', background: '#F2F2F7', cursor: dis ? 'default' : 'pointer', color: dis ? '#D1D1D6' : '#86868B', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
+const drawerHead: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 2, background: 'rgba(252,251,248,.94)', backdropFilter: 'blur(10px)', borderBottom: '1px solid rgba(34,34,34,.08)', padding: '20px 24px', display: 'flex', justifyContent: 'space-between', gap: 14 }
+const drawerLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 8 }
+const drawerInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', background: '#fff', borderRadius: 10, padding: '11px 13px', color: '#1C1A17', outline: 'none', transition: 'border-color .2s' }
+const closeBtn: React.CSSProperties = { width: 34, height: 34, flex: '0 0 auto', borderRadius: 8, border: '1px solid transparent', background: '#EDE7DE', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }
+const arrowBtn = (dis: boolean): React.CSSProperties => ({ width: 26, height: 18, borderRadius: 8, border: '1px solid transparent', background: '#EDE7DE', cursor: dis ? 'default' : 'pointer', color: dis ? '#E6E0D8' : '#7A736A', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 })
 
 const APRICOT = '#E38A3C'
 /* ---- champ de saisie avec recherche (combobox) ----------------------------
@@ -6247,7 +6252,7 @@ function SearchPicker({ value, onChange, options, placeholder, emptyLabel, free 
   return (
     <div ref={box} style={{ position: 'relative' }}>
       <div style={{ position: 'relative' }}>
-        <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#86868B', pointerEvents: 'none' }}>🔎</span>
+        <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#7A736A', pointerEvents: 'none' }}>🔎</span>
         <input
           value={open ? q : value}
           onFocus={() => { setOpen(true); setQ('') }}
@@ -6261,18 +6266,18 @@ function SearchPicker({ value, onChange, options, placeholder, emptyLabel, free 
         />
         {value && (
           <button onClick={() => { onChange(''); setQ(''); setOpen(false) }} aria-label="Effacer"
-            style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#86868B', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
+            style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#7A736A', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
         )}
       </div>
       {open && (
-        <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', maxHeight: 210, overflowY: 'auto', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
+        <div style={{ position: 'absolute', zIndex: 5, left: 0, right: 0, top: 'calc(100% + 4px)', maxHeight: 210, overflowY: 'auto', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
           {shown.length === 0
-            ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#AEAEB2' }}>{emptyLabel ?? 'Aucun résultat'}</div>
+            ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>{emptyLabel ?? 'Aucun résultat'}</div>
             : shown.map((o) => (
               <button key={o.value || '__none'} onMouseDown={(e) => { e.preventDefault(); pick(o) }} className="crm-menuitem"
                 style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                <span style={{ display: 'block', fontSize: '13.5px', color: '#1D1D1F', fontWeight: o.value ? 600 : 400 }}>{o.label}</span>
-                {o.hint && <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 1 }}>{o.hint}</span>}
+                <span style={{ display: 'block', fontSize: '13.5px', color: '#1C1A17', fontWeight: o.value ? 600 : 400 }}>{o.label}</span>
+                {o.hint && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 1 }}>{o.hint}</span>}
               </button>
             ))}
         </div>
@@ -6312,8 +6317,8 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
       .filter((m) => matchesTerms([m.prospect ?? '', m.subject ?? '', m.body, (m.tags ?? []).join(' ')].join(' '), q))
       .slice(0, 8)
   }, [notes, find])
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 5 }
-  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '11px 12px' }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 5 }
+  const inp: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '11px 12px' }
   const save = async () => {
     if (busy || !body.trim()) return
     setBusy(true)
@@ -6330,50 +6335,50 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(2px)' }} />
-      <div className="crm-sheet" style={{ position: 'relative', width: 'min(560px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: '18px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(0,0,0,.3)', animation: 'crmUp .22s ease' }}>
-        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(60,60,67,.14)', margin: '0 auto 14px' }} />
+      <div className="crm-sheet" style={{ position: 'relative', width: 'min(560px, 100vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: '12px 18px 0 0', padding: '18px 18px 22px', boxShadow: '0 -12px 40px rgba(0,0,0,.3)', animation: 'crmUp .22s ease' }}>
+        <div style={{ width: 40, height: 4, borderRadius: 4, background: 'rgba(34,34,34,.14)', margin: '0 auto 14px' }} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div style={{ fontSize: '17px', fontWeight: 600, color: '#1D1D1F' }}>✏ Note rapide</div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+          <div style={{ fontSize: '17px', fontWeight: 600, color: '#1C1A17' }}>✏ Note rapide</div>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {/* Retrouver une note déjà consignée — sans quitter la modale. */}
           <div>
             <div style={{ position: 'relative' }}>
-              <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#86868B', pointerEvents: 'none' }}>🔎</span>
+              <span aria-hidden="true" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#7A736A', pointerEvents: 'none' }}>🔎</span>
               <input value={find} onChange={(e) => { setFind(e.target.value); setOpenNote(null) }}
                 placeholder="Rechercher une note existante (candidat, lieu, contenu…)"
                 style={{ ...inp, background: '#fff', paddingLeft: 32, paddingRight: find ? 34 : 12 }} />
               {find && (
                 <button onClick={() => { setFind(''); setOpenNote(null) }} aria-label="Effacer la recherche"
-                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#86868B', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
+                  style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)', border: 'none', background: 'none', color: '#7A736A', fontSize: '15px', cursor: 'pointer', padding: '4px 7px', fontFamily: 'inherit' }}>✕</button>
               )}
             </div>
             {find.trim() && (
-              <div style={{ marginTop: 6, border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, background: '#fff', maxHeight: 240, overflowY: 'auto' }}>
+              <div style={{ marginTop: 6, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, background: '#fff', maxHeight: 240, overflowY: 'auto' }}>
                 {notes === null
-                  ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#AEAEB2' }}>Recherche…</div>
+                  ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Recherche…</div>
                   : found.length === 0
-                    ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#AEAEB2' }}>Aucune note ne correspond.</div>
+                    ? <div style={{ padding: '11px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucune note ne correspond.</div>
                     : found.map((m) => (
                       <button key={m.id} onClick={() => setOpenNote(openNote === m.id ? null : m.id)} className="crm-menuitem"
-                        style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', borderBottom: '1px solid rgba(60,60,67,.06)', padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                        <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>{m.subject || 'Note'}</span>
-                        <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', marginTop: 1 }}>
+                        style={{ display: 'block', width: '100%', textAlign: 'left', border: 'none', background: 'none', borderBottom: '1px solid rgba(34,34,34,.06)', padding: '9px 12px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                        <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>{m.subject || 'Note'}</span>
+                        <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 1 }}>
                           {[m.prospect || 'Sans candidat', m.createdAt?.slice(0, 10), m.createdBy].filter(Boolean).join(' · ')}
                         </span>
-                        <span style={{ display: 'block', fontSize: '12.5px', color: '#5A5A5F', marginTop: 4, lineHeight: 1.45, ...(openNote === m.id ? { whiteSpace: 'pre-wrap' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }) }}>{m.body}</span>
+                        <span style={{ display: 'block', fontSize: '12.5px', color: '#5C5852', marginTop: 4, lineHeight: 1.45, ...(openNote === m.id ? { whiteSpace: 'pre-wrap' } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }) }}>{m.body}</span>
                       </button>
                     ))}
               </div>
             )}
           </div>
-          <div style={{ height: 1, background: 'rgba(60,60,67,.1)' }} />
+          <div style={{ height: 1, background: 'rgba(34,34,34,.1)' }} />
           <div>
             <label style={lbl}>Type</label>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {NOTE_TYPES.map((t) => (
-                <button key={t} onClick={() => setType(t)} style={{ border: '1px solid ' + (type === t ? ACCENT : 'rgba(60,60,67,.16)'), background: type === t ? '#F9EEF0' : '#fff', color: type === t ? ACCENT : '#5A5A5F', borderRadius: 9, padding: '8px 13px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>
+                <button key={t} onClick={() => setType(t)} style={{ border: '1px solid ' + (type === t ? ACCENT : 'rgba(34,34,34,.16)'), background: type === t ? '#F9EEF0' : '#fff', color: type === t ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 13px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{t}</button>
               ))}
             </div>
           </div>
@@ -6397,15 +6402,15 @@ function QuickNoteModal({ candidates, locations, defaultProspect, onClose, onSav
           <div>
             <label style={lbl}>Visibilité</label>
             <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={() => setPriv(false)} style={{ flex: 1, border: '1px solid ' + (!priv ? ACCENT : 'rgba(60,60,67,.16)'), background: !priv ? '#F9EEF0' : '#fff', color: !priv ? ACCENT : '#5A5A5F', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🌐 Public (équipe)</button>
-              <button onClick={() => setPriv(true)} style={{ flex: 1, border: '1px solid ' + (priv ? ACCENT : 'rgba(60,60,67,.16)'), background: priv ? '#F9EEF0' : '#fff', color: priv ? ACCENT : '#5A5A5F', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🔒 Privé (étiquette)</button>
+              <button onClick={() => setPriv(false)} style={{ flex: 1, border: '1px solid ' + (!priv ? ACCENT : 'rgba(34,34,34,.16)'), background: !priv ? '#F9EEF0' : '#fff', color: !priv ? ACCENT : '#5C5852', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🌐 Public (équipe)</button>
+              <button onClick={() => setPriv(true)} style={{ flex: 1, border: '1px solid ' + (priv ? ACCENT : 'rgba(34,34,34,.16)'), background: priv ? '#F9EEF0' : '#fff', color: priv ? ACCENT : '#5C5852', borderRadius: 10, padding: '10px 0', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🔒 Privé (étiquette)</button>
             </div>
           </div>
           <div>
             <label style={lbl}>Note</label>
             <textarea autoFocus rows={4} style={{ ...inp, resize: 'vertical', lineHeight: 1.5 }} value={body} onChange={(e) => setBody(e.target.value)} placeholder="ex. Appel avec le candidat : très motivé, relancer la banque avant vendredi…" />
           </div>
-          <button onClick={save} disabled={busy || !body.trim()} title="Consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat." style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
+          <button onClick={save} disabled={busy || !body.trim()} title="Consignée dans la Messagerie (étiquette « Note ») et dans le fil d'activité du candidat." style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '14px 0', fontSize: '14.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !body.trim()) ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer la note'}</button>
         </div>
       </div>
     </div>
@@ -6559,21 +6564,21 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
       <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 18, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
+      <div style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '90vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '22px 22px 24px', boxShadow: '0 24px 60px rgba(0,0,0,.34)', animation: 'crmUp .22s ease', fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', WebkitFontSmoothing: 'antialiased' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#1D1D1F' }}>{completer ? 'Compléter la fiche' : 'Nouveau candidat'}</div>
-            {lead && <div style={{ fontSize: '12px', color: '#86868B', marginTop: 2 }}>Lead {lead.plateforme}{lead.form ? ` — formulaire « ${lead.form} »` : ''}</div>}
+            <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em', color: '#1C1A17' }}>{completer ? 'Compléter la fiche' : 'Nouveau candidat'}</div>
+            {lead && <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2 }}>Lead {lead.plateforme}{lead.form ? ` — formulaire « ${lead.form} »` : ''}</div>}
           </div>
-          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
+          <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit' }}>✕</button>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 18px' }}>
           {(['Qui', 'Où', 'Et après'] as const).map((t, i) => (
             <span key={t} style={{ display: 'contents' }}>
-              {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(60,60,67,.14)', margin: '0 9px' }} />}
+              {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(34,34,34,.14)', margin: '0 9px' }} />}
               <button onClick={() => i < step && setStep(i as 0 | 1 | 2)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1D1D1F' : i < step ? '#5A5A5F' : '#AEAEB2' }}>
-                <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E5E5EA', color: i === step ? '#fff' : i < step ? '#1A6629' : '#86868B' }}>{i < step ? '✓' : i + 1}</span>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1C1A17' : i < step ? '#5C5852' : '#B8B2A8' }}>
+                <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E6E0D8', color: i === step ? '#fff' : i < step ? '#1A6629' : '#7A736A' }}>{i < step ? '✓' : i + 1}</span>
                 {t}
               </button>
             </span>
@@ -6582,10 +6587,10 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {/* Ce que la personne a répondu : la source des champs à vérifier. */}
           {lead && step < 2 && (
-            <details key={step} open={step === 0} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '10px 13px' }}>
-              <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F' }}>Ses réponses au formulaire {lead.plateforme}</summary>
+            <details key={step} open={step === 0} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '10px 13px' }}>
+              <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>Ses réponses au formulaire {lead.plateforme}</summary>
               <div style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8, fontSize: '12.5px', lineHeight: 1.5 }}>
-                {meta === null ? <span style={{ color: '#86868B' }}>Lecture chez Meta…</span>
+                {meta === null ? <span style={{ color: '#7A736A' }}>Lecture chez Meta…</span>
                   : meta.ok && meta.reponses?.length ? (
                     <GrilleReponses reponses={meta.reponses} />
                   ) : lead.notes.length ? (
@@ -6595,11 +6600,11 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
                         const nl = lireNoteLead(n.text)
                         return nl && nl.reponses.length
                           ? <div key={i} style={{ marginBottom: 6 }}><GrilleReponses reponses={nl.reponses} /></div>
-                          : <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#1D1D1F', marginBottom: 6 }}>{n.text}</div>
+                          : <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#1C1A17', marginBottom: 6 }}>{n.text}</div>
                       })}
-                      {!meta.ok && meta.error && <div style={{ fontSize: '11px', color: '#AEAEB2' }}>Relues sur la fiche — Meta : {meta.error}</div>}
+                      {!meta.ok && meta.error && <div style={{ fontSize: '11px', color: '#B8B2A8' }}>Relues sur la fiche — Meta : {meta.error}</div>}
                     </>
-                  ) : <span style={{ color: '#86868B' }}>Aucune réponse lisible{!meta.ok && meta.error ? ` — Meta : ${meta.error}` : ''}.</span>}
+                  ) : <span style={{ color: '#7A736A' }}>Aucune réponse lisible{!meta.ok && meta.error ? ` — Meta : ${meta.error}` : ''}.</span>}
               </div>
             </details>
           )}
@@ -6624,8 +6629,8 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
           {/* Profil : mêmes badges que la fiche candidat (re-cliquer désélectionne). */}
           {(() => {
             const chipStyle = (on: boolean): React.CSSProperties => ({
-              border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#5A5A5F',
-              borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
+              border: '1px solid ' + (on ? ACCENT : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#5C5852',
+              borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto',
             })
             return (
               <div style={{ display: step === 0 ? 'flex' : 'none', gap: 12, flexWrap: 'wrap' }}>
@@ -6655,7 +6660,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
               la main, quand on sait quoi en faire. */}
           <div style={{ display: step === 2 ? undefined : 'none' }}>
             <div style={{ fontSize: '15px', fontWeight: 600, marginBottom: 3 }}>Et maintenant ?</div>
-            <div style={{ fontSize: '12px', color: '#86868B', lineHeight: 1.55 }}>
+            <div style={{ fontSize: '12px', color: '#7A736A', lineHeight: 1.55 }}>
               {[firstName, lastName].filter(Boolean).join(' ') || 'Ce candidat'}{email ? ` · ${email}` : ''} · {zone || 'localisation en attente'}{completer ? '' : ` · étape 1 « ${firstStage} »`}
             </div>
             {!completer && !email && (
@@ -6674,7 +6679,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
                 <option value="">— Aucune campagne —</option>
                 {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}{c.platform ? ` · ${c.platform}` : ''}</option>)}
               </select>
-              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Recrutement → Campagnes.</div>}
+              {campaigns.length === 0 && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 5 }}>Aucune campagne — créez-en dans Paramètres → Recrutement → Campagnes.</div>}
             </div>
           </div>
           {/* Localisation souhaitée. Facultative : elle se décide souvent à
@@ -6687,7 +6692,7 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
               <option value="">— En attente (à décider à l'appel) —</option>
               {zones.map((z) => <option key={z} value={z}>{z}</option>)}
             </select>
-            {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 5 }}>Aucun emplacement actif — créez-en dans l'écran Emplacements.</div>}
+            {zones.length === 0 && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 5 }}>Aucun emplacement actif — créez-en dans l'écran Emplacements.</div>}
             {/* Une suggestion se prend d'un clic, jamais d'office. */}
             {suggestions.length > 0 && !suggestions.includes(zone) && (
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '11.5px', color: '#9A5B00' }}>
@@ -6705,8 +6710,8 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
           </div>
           {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 500 }}>⚠ {err}</div>}
           {(() => {
-            const ghost: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
-            const cta = (on: boolean): React.CSSProperties => ({ flex: 1, border: 'none', background: on ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 9, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: on ? 'pointer' : 'default', fontFamily: 'inherit' })
+            const ghost: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '12px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }
+            const cta = (on: boolean): React.CSSProperties => ({ flex: 1, border: 'none', background: on ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '13px 18px', fontSize: '14px', fontWeight: 600, cursor: on ? 'pointer' : 'default', fontFamily: 'inherit' })
             // L'e-mail proposé à l'encodage est celui de la 1re ÉTAPE, jamais
             // celui de la priorité : le modèle de priorité (« le dossier à
             // compléter ») suppose un appel déjà passé, et partait ici en
@@ -6743,15 +6748,15 @@ function AddCandidateModal({ campaigns, stages, zones, onClose, onCreated, lead,
 
 function Tab({ active, onClick, icon, children, notify, count }: { active: boolean; onClick: () => void; icon: React.ReactNode; children: React.ReactNode; notify?: boolean; count?: number }) {
   const badge = !active && !!count && count > 0
-  const color = active ? ACCENT : badge ? ACCENT : notify ? APRICOT : '#86868B'
-  return <button className="crm-tab" data-active={active || undefined} onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 9, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(60,60,67,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
+  const color = active ? ACCENT : badge ? ACCENT : notify ? APRICOT : '#7A736A'
+  return <button className="crm-tab" data-active={active || undefined} onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: active ? '#fff' : 'transparent', cursor: 'pointer', font: 'inherit', fontSize: '13px', fontWeight: 600, padding: '8px 15px', borderRadius: 8, whiteSpace: 'nowrap', color, boxShadow: active ? '0 1px 3px rgba(34,34,34,.12)' : 'none', transition: 'color .2s,background .2s,box-shadow .2s' }}>
     <span style={{ position: 'relative', display: 'inline-flex' }}>
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
-      {notify && !active && !badge && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #F2F2F7' }} />}
+      {notify && !active && !badge && <span style={{ position: 'absolute', top: -3, right: -4, width: 8, height: 8, borderRadius: '50%', background: APRICOT, border: '1.5px solid #EDE7DE' }} />}
       {badge && (
         <span
           title={count === 1 ? '1 nouveau candidat' : `${count} nouveaux candidats`}
-          style={{ position: 'absolute', top: -7, right: -9, minWidth: 17, height: 17, padding: '0 4px', boxSizing: 'border-box', borderRadius: 6, background: ACCENT, color: '#fff', fontSize: '10.5px', fontWeight: 600, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #F2F2F7' }}
+          style={{ position: 'absolute', top: -7, right: -9, minWidth: 17, height: 17, padding: '0 4px', boxSizing: 'border-box', borderRadius: 8, background: ACCENT, color: '#fff', fontSize: '10.5px', fontWeight: 600, lineHeight: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px solid #EDE7DE' }}
         >{count > 99 ? '99+' : count}</span>
       )}
     </span>
@@ -6772,17 +6777,17 @@ function CandidateFormAnswers({ email }: { email: string }) {
       <SectionHead icon={<><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" /><rect x="9" y="3" width="6" height="4" rx="1" /><path d="M9 12h6M9 16h4" /></>}>Réponses aux questionnaires</SectionHead>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {sets.map((s) => (
-          <div key={s.formId} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '13px 15px' }}>
+          <div key={s.formId} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '13px 15px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-              <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F' }}>{s.formName}</span>
-              <span style={{ fontSize: '11.5px', color: '#86868B' }}>répondu le {frDateTime(s.submittedAt)}</span>
+              <span style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17' }}>{s.formName}</span>
+              <span style={{ fontSize: '11.5px', color: '#7A736A' }}>répondu le {frDateTime(s.submittedAt)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {s.answers.map((a, i) => (
                 <div key={i}>
-                  <div style={{ fontSize: '11.5px', color: '#86868B', marginBottom: 2 }}>{a.label}</div>
-                  <div style={{ fontSize: '13px', color: '#1D1D1F', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
-                    {a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#AEAEB2' }}>— sans réponse —</span>}
+                  <div style={{ fontSize: '11.5px', color: '#7A736A', marginBottom: 2 }}>{a.label}</div>
+                  <div style={{ fontSize: '13px', color: '#1C1A17', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>
+                    {a.value.trim() !== '' ? reponseLisible(a) : <span style={{ color: '#B8B2A8' }}>— sans réponse —</span>}
                   </div>
                 </div>
               ))}
@@ -6799,7 +6804,7 @@ function CandidateFormAnswers({ email }: { email: string }) {
 function VoirPiece({ on, onClick }: { on: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick() }} title="L'afficher à droite, telle qu'elle partira"
-      style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: on ? '#fff' : ACCENT, background: on ? ACCENT : '#fff', borderRadius: 6, padding: '2px 0', fontSize: '11.5px', fontWeight: 600, alignSelf: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>
+      style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', border: '1px solid rgba(141,29,44,.3)', color: on ? '#fff' : ACCENT, background: on ? ACCENT : '#fff', borderRadius: 8, padding: '2px 0', fontSize: '11.5px', fontWeight: 600, alignSelf: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>
       👁 Voir
     </button>
   )
@@ -6813,7 +6818,7 @@ const GCAL_COLORS: { id: number; hex: string; name: string }[] = [
   { id: 1, hex: '#7986CB', name: 'Lavande' }, { id: 2, hex: '#33B679', name: 'Sauge' },
   { id: 3, hex: '#8E24AA', name: 'Raisin' }, { id: 4, hex: '#E67C73', name: 'Flamant' },
   { id: 5, hex: '#F6BF26', name: 'Banane' }, { id: 6, hex: '#F4511E', name: 'Mandarine' },
-  { id: 7, hex: '#039BE5', name: 'Paon' }, { id: 8, hex: '#616161', name: 'Graphite' },
+  { id: 7, hex: '#039BE5', name: 'Paon' }, { id: 8, hex: '#5C5852', name: 'Graphite' },
   { id: 9, hex: '#3F51B5', name: 'Myrtille' }, { id: 10, hex: '#0B8043', name: 'Basilic' },
   { id: 11, hex: '#D50000', name: 'Tomate' },
 ]
@@ -6827,13 +6832,13 @@ function ApptColorPicker({ name, settings, onSettings }: { name: string; setting
   }
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap', marginBottom: 16 }}>
-      <span style={{ fontSize: '12px', color: '#86868B', fontWeight: 500, marginRight: 3 }}>Couleur agenda</span>
+      <span style={{ fontSize: '12px', color: '#7A736A', fontWeight: 500, marginRight: 3 }}>Couleur agenda</span>
       {GCAL_COLORS.map((c) => (
         <button key={c.id} title={c.name} onClick={() => pick(c.id)} aria-label={c.name}
-          style={{ width: 22, height: 22, borderRadius: '50%', background: c.hex, border: current === c.id ? '2.5px solid #1D1D1F' : '2px solid #fff', boxShadow: '0 0 0 1px rgba(60,60,67,.15)', cursor: 'pointer', padding: 0, flex: '0 0 auto' }} />
+          style={{ width: 22, height: 22, borderRadius: '50%', background: c.hex, border: current === c.id ? '2.5px solid #1C1A17' : '2px solid #fff', boxShadow: '0 0 0 1px rgba(34,34,34,.15)', cursor: 'pointer', padding: 0, flex: '0 0 auto' }} />
       ))}
       <button onClick={() => pick(null)} title="Couleur automatique (par défaut)"
-        style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#1D1D1F' : '#86868B', background: current == null ? '#F2F2F7' : 'none', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
+        style={{ fontSize: '11px', fontWeight: 600, color: current == null ? '#1C1A17' : '#7A736A', background: current == null ? '#EDE7DE' : 'none', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '3px 11px', cursor: 'pointer' }}>Auto</button>
     </div>
   )
 }
@@ -6965,38 +6970,38 @@ function StageAnnexes({ stageIdx, files, onChange }: { stageIdx: number; files: 
     onChange()
   }
   return (
-    <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 28 }}>
+    <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 28 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}
         title="Joints automatiquement à l'e-mail de cette étape. Ceux de l'étape suivante partent aussi, en « préparation ».">
         <SectionHead icon={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M9 15h6M9 18h4" /></>} noMargin>Annexes PDF de l'étape</SectionHead>
-        <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>{files.length} fichier{files.length > 1 ? 's' : ''}</span>
+        <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{files.length} fichier{files.length > 1 ? 's' : ''}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {files.map((f) => (
           // Sur téléphone, la langue et la corbeille passent sous le nom (wrap) :
           // le nom reste lisible, les colonnes restent alignées entre elles.
-          <div key={f.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 11, background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
-            <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#F2F2F7', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
-            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
+          <div key={f.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 11, background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 11, padding: '9px 10px 9px 13px' }}>
+            <span style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, background: '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><FileSm stroke="#6b4420" big /></span>
+            <a href={f.fileUrl} target="_blank" rel="noreferrer" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '13.5px', fontWeight: 600, color: '#1C1A17', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</a>
             {/* Colonne de largeur fixe : la langue reste alignée d'une ligne à l'autre. */}
             <select aria-label={`Langue de ${f.name}`} title="Candidats qui reçoivent cette annexe" disabled={busy} value={f.lang || ''} onChange={(e) => void changerLangue(f.id, f.name, e.target.value)}
-              style={{ width: 150, flex: '0 0 auto', marginLeft: 'auto', fontFamily: 'inherit', fontSize: '12px', color: f.lang ? '#1A6629' : '#5A5A5F', fontWeight: f.lang ? 600 : 400, background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '5px 6px' }}>
+              style={{ width: 150, flex: '0 0 auto', marginLeft: 'auto', fontFamily: 'inherit', fontSize: '12px', color: f.lang ? '#1A6629' : '#5C5852', fontWeight: f.lang ? 600 : 400, background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '5px 6px' }}>
               {LANGUES_ANNEXE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
-            <button className="crm-trash" disabled={busy} onClick={() => remove(f.id, f.name)} aria-label={`Supprimer ${f.name}`} title="Retirer cette annexe" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#F8F8FA', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
+            <button className="crm-trash" disabled={busy} onClick={() => remove(f.id, f.name)} aria-label={`Supprimer ${f.name}`} title="Retirer cette annexe" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: 'none', background: '#FBF9F5', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash /></button>
           </div>
         ))}
-        {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#AEAEB2', border: '1px dashed rgba(60,60,67,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
+        {files.length === 0 && <div style={{ textAlign: 'center', padding: 12, fontSize: '12.5px', color: '#B8B2A8', border: '1px dashed rgba(34,34,34,.14)', borderRadius: 12 }}>Aucune annexe pour cette étape.</div>}
         {/* Label personnalisé du document + upload (ex. « Étude de marché » ➡ + Upload PDF). */}
         <div style={{ display: 'flex', gap: 8, alignItems: 'stretch', flexWrap: 'wrap' }}>
           <input className="crm-in" value={docLabel} onChange={(e) => setDocLabel(e.target.value)} placeholder="Nom du document (ex. Étude de marché)"
-            style={{ flex: '1 1 220px', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 12, padding: '11px 13px' }} />
+            style={{ flex: '1 1 220px', minWidth: 0, boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 12, padding: '11px 13px' }} />
           <select aria-label="Langue du document à ajouter" value={docLang} onChange={(e) => setDocLang(e.target.value)} disabled={busy}
             title="« Toutes les langues » part à chaque candidat ; une annexe réservée (ex. la présentation en néerlandais) ne part qu'aux candidats de cette langue — e-mails d'étape, accusé automatique et espace candidat. Sans version dans sa langue, le candidat reçoit la version française, et l'aperçu de l'e-mail le dit."
-            style={{ flex: '0 0 auto', width: 170, fontFamily: 'inherit', fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 12, padding: '0 10px' }}>
+            style={{ flex: '0 0 auto', width: 170, fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 12, padding: '0 10px' }}>
             {LANGUES_ANNEXE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-          <label className="crm-add" title="Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max." style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(60,60,67,.2)', background: '#F8F8FA', color: '#86868B', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
+          <label className="crm-add" title="Sans nom, le nom du fichier est utilisé. PDF/JPG/PNG/DOCX, 25 Mo max." style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, border: '1px dashed rgba(34,34,34,.2)', background: '#FBF9F5', color: '#7A736A', borderRadius: 12, padding: '11px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1, whiteSpace: 'nowrap', flex: '0 0 auto' }}>
             <Plus />{busy ? 'Envoi…' : 'Upload PDF'}
             <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.docx" onChange={onPick} disabled={busy} style={{ display: 'none' }} />
           </label>
@@ -7058,7 +7063,7 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
   }
 
   return (
-    <section style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 24, marginBottom: 28 }}>
+    <section style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 24, marginBottom: 28 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
         {/* Un seul type proposé : le questionnaire. « Documents » faisait
             double emploi avec la liste juste au-dessus, et les autres ne
@@ -7071,19 +7076,19 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
           const loading = busy === k.value
           const hasPanel = on && !!m
           const row = (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(60,60,67,.12)'), borderBottom: hasPanel ? 'none' : undefined, borderRadius: hasPanel ? '12px 12px 0 0' : 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, background: on ? '#F9EEF0' : '#fff', border: '1px solid ' + (on ? 'rgba(141,29,44,.25)' : 'rgba(34,34,34,.12)'), borderBottom: hasPanel ? 'none' : undefined, borderRadius: hasPanel ? '12px 12px 0 0' : 12, padding: '11px 13px', transition: 'background .15s,border-color .15s' }}>
               <label title={k.value === 'questionnaire' ? `${k.hint} — visible dans l'espace candidat dès que l'étape est atteinte.` : k.hint}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: loading ? 'default' : 'pointer' }}>
                 <input type="checkbox" checked={on} disabled={loading} onChange={() => toggle(k.value)}
                   style={{ width: 17, height: 17, flex: '0 0 auto', accentColor: ACCENT, cursor: loading ? 'default' : 'pointer' }} />
                 <span style={{ fontSize: 18, flex: '0 0 auto' }}>{k.icon}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: on ? '#1D1D1F' : '#5A5A5F' }}>{k.label}</span>
+                  <span style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: on ? '#1C1A17' : '#5C5852' }}>{k.label}</span>
                 </span>
               </label>
               {on && m && (
                 <button onClick={() => toggleRequired(m)} disabled={loading} title="Rendre ce module obligatoire pour l'étape"
-                  style={{ flex: '0 0 auto', border: '1px solid ' + (m.required ? ACCENT : 'transparent'), background: m.required ? ACCENT : '#F2F2F7', color: m.required ? '#fff' : '#86868B', borderRadius: 6, padding: '5px 12px', fontSize: '11px', fontWeight: 600, cursor: loading ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                  style={{ flex: '0 0 auto', border: '1px solid ' + (m.required ? ACCENT : 'transparent'), background: m.required ? ACCENT : '#EDE7DE', color: m.required ? '#fff' : '#7A736A', borderRadius: 8, padding: '5px 12px', fontSize: '11px', fontWeight: 600, cursor: loading ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                   {m.required ? 'REQUIS' : 'Facultatif'}
                 </button>
               )}
@@ -7097,10 +7102,10 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
               <div key="mod-cfg" style={{ padding: '11px 13px 13px 42px', background: '#F9EEF0', border: '1px solid rgba(141,29,44,.25)', borderTop: '1px dashed rgba(141,29,44,.3)', borderRadius: '0 0 12px 12px', display: 'flex', flexDirection: 'column', gap: 9 }}>
                 {k.value === 'questionnaire' && (<>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5A5A5F', fontWeight: 600, marginBottom: 6 }}>Formulaire posé au candidat</label>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5852', fontWeight: 600, marginBottom: 6 }}>Formulaire posé au candidat</label>
                     <select value={picked} disabled={loading}
                       onChange={(e) => pickForm(m, Number(e.target.value))}
-                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', fontWeight: picked ? 600 : 400, color: picked ? '#1D1D1F' : '#86868B', background: '#fff', border: '1px solid ' + (picked ? 'rgba(60,60,67,.14)' : 'rgba(141,29,44,.4)'), borderRadius: 9, padding: '9px 11px', cursor: 'pointer' }}>
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', fontWeight: picked ? 600 : 400, color: picked ? '#1C1A17' : '#7A736A', background: '#fff', border: '1px solid ' + (picked ? 'rgba(34,34,34,.14)' : 'rgba(141,29,44,.4)'), borderRadius: 8, padding: '9px 11px', cursor: 'pointer' }}>
                       <option value={0}>Choisir un formulaire…</option>
                       {forms.map((f) => <option key={f.id} value={f.id}>{f.name} — {f.fields.length} question{f.fields.length > 1 ? 's' : ''}</option>)}
                     </select>
@@ -7116,16 +7121,16 @@ function StageModules({ stageIdx, modules, onChange }: { stageIdx: number; modul
                     Enregistrés à la sortie du champ, pas à chaque frappe. */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 9 }} className="crm-contacts-grid">
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5A5A5F', fontWeight: 600, marginBottom: 6 }}>Titre affiché au candidat</label>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5852', fontWeight: 600, marginBottom: 6 }}>Titre affiché au candidat</label>
                     <input key={'t' + m.id + m.title} defaultValue={m.title} disabled={loading}
                       onBlur={(e) => { const v = e.target.value.trim(); if (v !== '' && v !== m.title) void saveStageModule(m.id, { title: v }).then((ok) => { if (ok) onChange(); else setErr('Échec de la mise à jour. Réessayez.') }) }}
-                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '9px 11px' }} />
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '9px 11px' }} />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5A5A5F', fontWeight: 600, marginBottom: 6 }}>Sous-titre <span style={{ fontWeight: 400, color: '#AEAEB2' }}>(consigne, facultatif)</span></label>
+                    <label style={{ display: 'block', fontSize: '11.5px', color: '#5C5852', fontWeight: 600, marginBottom: 6 }}>Sous-titre <span style={{ fontWeight: 400, color: '#B8B2A8' }}>(consigne, facultatif)</span></label>
                     <input key={'s' + m.id + m.subtitle} defaultValue={m.subtitle} disabled={loading} placeholder="Ex. À compléter avant notre premier échange"
                       onBlur={(e) => { const v = e.target.value.trim(); if (v !== m.subtitle) void saveStageModule(m.id, { subtitle: v }).then((ok) => { if (ok) onChange(); else setErr('Échec de la mise à jour. Réessayez.') }) }}
-                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '9px 11px' }} />
+                      style={{ width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '9px 11px' }} />
                   </div>
                 </div>
               </div>
@@ -7145,7 +7150,7 @@ function Drawer({ onClose, title, eyebrowText, children }: { onClose: () => void
       <div style={drawerPanel}>
         <div style={{ ...drawerHead, alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 6 }}>{eyebrowText}</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 6 }}>{eyebrowText}</div>
             <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.01em' }}>{title}</div>
           </div>
           <button onClick={onClose} aria-label="Fermer" style={closeBtn}><Close /></button>
@@ -7238,23 +7243,23 @@ function PremierMailBadge({ c }: { c: Candidate }) {
       return <span title={pm.ancienne ? `Jamais à cette adresse : le dernier e-mail est parti à l'ancienne (${pm.ancienne}) le ${jjmm(pm.at ?? '')}.` : importeEnSilence(c) ? "Jamais envoyé : importé de Facebook en silence, sans accusé." : "Aucun e-mail ne lui est jamais parti."}
         style={{ ...BADGE_LIGNE, background: '#fff', color: ACCENT, border: '1px solid #E5C9C9' }}>✉ Jamais</span>
     default:
-      return <span title="Pas d'adresse e-mail sur la fiche : à appeler pour la demander." style={{ ...BADGE_LIGNE, background: '#F2F2F7', color: '#86868B' }}>Sans adresse</span>
+      return <span title="Pas d'adresse e-mail sur la fiche : à appeler pour la demander." style={{ ...BADGE_LIGNE, background: '#EDE7DE', color: '#7A736A' }}>Sans adresse</span>
   }
 }
 
 /* icons */
 const sv = (c: React.ReactNode, p: any = {}) => <svg width={p.w || 16} height={p.w || 16} viewBox="0 0 24 24" fill="none" stroke={p.s || 'currentColor'} strokeWidth={p.sw || 1.7} strokeLinecap="round" strokeLinejoin="round" style={p.style}>{c}</svg>
 const Gear = ({ stroke = 'currentColor' }: { stroke?: string }) => sv(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></>, { w: 17, s: stroke, sw: 1.6 })
-const Pin = ({ sm }: { sm?: boolean }) => sv(<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>, { w: sm ? 11 : 15, s: sm ? '#AEAEB2' : 'currentColor', sw: 1.8, style: { flex: '0 0 auto' } })
+const Pin = ({ sm }: { sm?: boolean }) => sv(<><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></>, { w: sm ? 11 : 15, s: sm ? '#B8B2A8' : 'currentColor', sw: 1.8, style: { flex: '0 0 auto' } })
 const ChevUp = () => sv(<path d="m18 15-6-6-6 6" />, { w: 14, sw: 2 })
 const ChevDown = () => sv(<path d="m6 9 6 6 6-6" />, { w: 14, sw: 2 })
-const MailSm = () => sv(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, { w: 13, s: '#86868B' })
-const PhoneSm = () => sv(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />, { w: 12, s: '#86868B', style: { flex: '0 0 auto' } })
+const MailSm = () => sv(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>, { w: 13, s: '#7A736A' })
+const PhoneSm = () => sv(<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />, { w: 12, s: '#7A736A', style: { flex: '0 0 auto' } })
 const FileSm = ({ stroke = 'currentColor', big }: { stroke?: string; big?: boolean }) => sv(<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></>, { w: big ? 15 : 13, s: stroke })
 const LockSm = ({ big }: { big?: boolean }) => sv(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>, { w: big ? 18 : 12, s: ACCENT, sw: big ? 1.7 : 1.9 })
 const Plus = () => sv(<path d="M12 5v14M5 12h14" />, { w: 16, sw: 1.9 })
-const Trash = () => sv(<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />, { w: 15, s: '#86868B' })
-const Close = () => sv(<path d="M18 6 6 18M6 6l12 12" />, { w: 16, s: '#5A5A5F', sw: 1.8 })
+const Trash = () => sv(<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />, { w: 15, s: '#7A736A' })
+const Close = () => sv(<path d="M18 6 6 18M6 6l12 12" />, { w: 16, s: '#5C5852', sw: 1.8 })
 const Printer = ({ sm }: { sm?: boolean }) => sv(<><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></>, { w: sm ? 14 : 16 })
 const CheckCircle = ({ stroke = '#1A6629', white, big }: { stroke?: string; white?: boolean; big?: boolean }) => sv(<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" /></>, { w: big ? 22 : 16, s: white ? '#fff' : stroke, sw: white ? 2 : 1.9 })
 const Paperclip = () => sv(<path d="M21.44 11.05 12.25 20.24a5 5 0 0 1-7.07-7.07l9.19-9.19a3 3 0 0 1 4.24 4.24l-9.2 9.19a1 1 0 0 1-1.41-1.41l8.49-8.49" />, { w: 13, s: '#fff', sw: 1.9 })

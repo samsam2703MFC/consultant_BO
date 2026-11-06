@@ -1284,7 +1284,7 @@ export class Scouting {
       const col = !r ? R_COL.none : r >= 4.5 ? R_COL.high : r >= 3.5 ? R_COL.mid : R_COL.low;
       // Une enseigne de chaîne porte un liseré noir : on la reconnaît de loin,
       // quelle que soit sa note.
-      return L.circleMarker([b.lat, b.lng], { renderer: this.vecR, radius: ch ? 6 : 5, color: ch ? '#1D1D1F' : '#fff', weight: ch ? 2.2 : 1, fillColor: col, fillOpacity: .95 })
+      return L.circleMarker([b.lat, b.lng], { renderer: this.vecR, radius: ch ? 6 : 5, color: ch ? '#1C1A17' : '#fff', weight: ch ? 2.2 : 1, fillColor: col, fillOpacity: .95 })
         .bindPopup(this.shopPopup(b));
     };
     if (!s.layers.cluster || z >= 12){
@@ -2612,7 +2612,7 @@ export class Scouting {
       });
       mags.forEach(m => {
         const p = P([+m.lat, +m.lng]);
-        cx.fillStyle = '#1D1D1F'; cx.fillRect(p[0] - 6, p[1] - 6, 12, 12);
+        cx.fillStyle = '#1C1A17'; cx.fillRect(p[0] - 6, p[1] - 6, 12, 12);
         cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.strokeRect(p[0] - 6, p[1] - 6, 12, 12);
       });
       pts.forEach(l => {
@@ -2769,7 +2769,7 @@ export class Scouting {
     if (!this.planPret(d)) return;
     const w = window.open('', '_blank');
     if (!w){ this.notify('Fenêtre bloquée par le navigateur — autorise les fenêtres surgissantes pour imprimer le plan.'); return; }
-    try { w.document.write('<p style="font-family:Helvetica,Arial,sans-serif;color:#86868B;padding:24px">' + (d.lang === 'nl' ? 'Plan wordt voorbereid…' : 'Préparation du plan…') + '</p>'); } catch (e) { /* fenêtre fermée */ }
+    try { w.document.write('<p style="font-family:Helvetica,Arial,sans-serif;color:#7A736A;padding:24px">' + (d.lang === 'nl' ? 'Plan wordt voorbereid…' : 'Préparation du plan…') + '</p>'); } catch (e) { /* fenêtre fermée */ }
     d.carte = this.state.planImg || '';
     d.cartes = await this.cartesProvinces(code ? [code] : d.provinces.map(p => p.code));
     const logo = new URL('assets/img/logo.png', document.baseURI).href;
@@ -3413,7 +3413,7 @@ export class Scouting {
         cx.beginPath(); cx.arc(p[0], p[1], 4.5, 0, 6.2832);
         cx.fillStyle = !r ? R_COL.none : r >= 4.5 ? R_COL.high : r >= 3.5 ? R_COL.mid : R_COL.low; cx.fill();
         cx.lineWidth = 1.2; cx.strokeStyle = '#fff'; cx.stroke();
-        if (this.estChaine(b)){ cx.beginPath(); cx.arc(p[0], p[1], 7.5, 0, 6.2832); cx.lineWidth = 1.6; cx.strokeStyle = '#1D1D1F'; cx.stroke(); }
+        if (this.estChaine(b)){ cx.beginPath(); cx.arc(p[0], p[1], 7.5, 0, 6.2832); cx.lineWidth = 1.6; cx.strokeStyle = '#1C1A17'; cx.stroke(); }
       });
       trace(pts);
       if (g){
@@ -3942,7 +3942,7 @@ export class Scouting {
         const p = map.latLngToContainerPoint([x.lat, x.lng]);
         cx.beginPath(); cx.arc(p.x, p.y, r, 0, 6.2832);
         cx.fillStyle = 'rgba(141,29,44,.75)'; cx.fill();
-        if (this.estChaine(x)){ cx.lineWidth = 1.4; cx.strokeStyle = '#1D1D1F'; cx.stroke(); }
+        if (this.estChaine(x)){ cx.lineWidth = 1.4; cx.strokeStyle = '#1C1A17'; cx.stroke(); }
       });
     }
   }
@@ -5258,7 +5258,7 @@ export class Scouting {
         { color: R_COL.mid, label: 'Note 3,5 – 4,5' },
         { color: R_COL.low, label: 'Note inférieure à 3,5' },
         { color: R_COL.none, label: 'Note non renseignée' },
-        { color: '#fff', border: '#1D1D1F', label: 'Enseigne de chaîne — liseré noir' },
+        { color: '#fff', border: '#1C1A17', label: 'Enseigne de chaîne — liseré noir' },
         { color: 'rgba(141,29,44,.35)', label: 'Zone d\'exclusion — concurrence forte' },
         { color: '#1b5e20', label: 'Zone prioritaire — score élevé' },
         { color: '#FAC775', label: 'Zone candidate retenue' },

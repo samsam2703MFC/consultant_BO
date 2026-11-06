@@ -41,12 +41,12 @@ export type DemandeGeneration = { code: string; cand: string; etape: string; ave
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A4520F'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const btn = (plein: boolean, actif = true): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 9, padding: '9px 15px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#1D1D1F' })
-const input: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, fontSize: 13, color: '#1D1D1F', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '7px 10px' }
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const btn = (plein: boolean, actif = true): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 8, padding: '9px 15px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17' })
+const input: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, fontSize: 13, color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px' }
 const surtitre: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }
 const carte: React.CSSProperties = { border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
 
@@ -85,11 +85,11 @@ type LigneFrise =
   | { t: 'barre' }
   | { t: 'fin'; date: Date | null }
 const TONS: Record<Ton, { point: string; pointBord: string; carte: string; bord: string; texte: string; icone: string; fond: string; etat: string }> = {
-  f: { point: VERT, pointBord: VERT, carte: '#fff', bord: '#E5E5EA', texte: '#1D1D1F', icone: VERT, fond: '#E7F2EA', etat: VERT },
-  c: { point: ACCENT, pointBord: ACCENT, carte: '#fff', bord: 'rgba(141,29,44,.35)', texte: '#1D1D1F', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
-  a: { point: AMBRE, pointBord: AMBRE, carte: '#fff', bord: 'rgba(164,82,15,.35)', texte: '#1D1D1F', icone: AMBRE, fond: '#FBF1DE', etat: '#8A5A12' },
-  s: { point: '#fff', pointBord: ACCENT, carte: 'transparent', bord: 'rgba(141,29,44,.5)', texte: '#1D1D1F', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
-  v: { point: '#fff', pointBord: '#C7C7CC', carte: 'transparent', bord: '#E5E5EA', texte: SEC, icone: '#8E8E93', fond: '#F2F2F7', etat: SEC },
+  f: { point: VERT, pointBord: VERT, carte: '#fff', bord: '#E6E0D8', texte: '#1C1A17', icone: VERT, fond: '#E7F2EA', etat: VERT },
+  c: { point: ACCENT, pointBord: ACCENT, carte: '#fff', bord: 'rgba(141,29,44,.35)', texte: '#1C1A17', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
+  a: { point: AMBRE, pointBord: AMBRE, carte: '#fff', bord: 'rgba(164,82,15,.35)', texte: '#1C1A17', icone: AMBRE, fond: '#FBF1DE', etat: '#8A5A12' },
+  s: { point: '#fff', pointBord: ACCENT, carte: 'transparent', bord: 'rgba(141,29,44,.5)', texte: '#1C1A17', icone: ACCENT, fond: '#F9EEF0', etat: ACCENT },
+  v: { point: '#fff', pointBord: '#B8B2A8', carte: 'transparent', bord: '#E6E0D8', texte: SEC, icone: '#7A736A', fond: '#EDE7DE', etat: SEC },
 }
 const I_DOC = 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6'
 const I_PILE = 'M8 2h10a2 2 0 0 1 2 2v12M4 6h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z'
@@ -426,11 +426,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     return (
       <li key={n}>
         <button type="button" onClick={() => c && setEtape(n)} disabled={!c} className="crm-af-pas" aria-current={actif ? 'step' : undefined}
-          style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 10, border: 'none', background: actif ? '#EDEDF2' : 'transparent', borderRadius: 9, padding: '9px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
+          style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 10, border: 'none', background: actif ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '9px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
           <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
-            background: fait ? '#E7F2EA' : actif ? ACCENT : '#F2F2F7', color: fait ? VERT : actif ? '#fff' : SEC }}>{fait ? '✓' : n + 1}</span>
+            background: fait ? '#E7F2EA' : actif ? ACCENT : '#EDE7DE', color: fait ? VERT : actif ? '#fff' : SEC }}>{fait ? '✓' : n + 1}</span>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 600 : 500, color: '#1D1D1F' }}>{ETAPES[n]}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 600 : 500, color: '#1C1A17' }}>{ETAPES[n]}</span>
             <span className="crm-af-sous" style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{sousEtape(n)}</span>
           </span>
         </button>
@@ -546,7 +546,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Et ensuite : les trois prochains documents après l'étape en cours.
   const ensuite = frise.filter((l): l is Extract<LigneFrise, { t: 'doc' }> => l.t === 'doc' && l.n > cur && l.ton !== 'f' && l.ton !== 's').slice(0, 3)
   const ligneFrise = (l: LigneFrise, k: number, avant: boolean, montrerDate = true) => {
-    const trait = avant ? '#B9DCC2' : '#E5E5EA'
+    const trait = avant ? '#B9DCC2' : '#E6E0D8'
     const date = !montrerDate ? '' : l.t === 'auj' ? jm(auj) : (l.t === 'etape' || l.t === 'doc' || l.t === 'fin') && l.date ? jm(l.date) : ''
     const col = (contenu: React.ReactNode, axe: React.ReactNode, onClick?: () => void, actif = false) => {
       const corps = (<>
@@ -558,18 +558,18 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column' }}>{contenu}</span>
       </>)
       return onClick
-        ? <li key={k}><button type="button" onClick={onClick} aria-current={actif ? 'step' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 8, border: 'none', background: actif ? '#EDEDF2' : 'transparent', borderRadius: 8, padding: '0 6px 0 0', cursor: 'pointer', fontFamily: FONT, textAlign: 'left', color: '#1D1D1F' }}>{corps}</button></li>
+        ? <li key={k}><button type="button" onClick={onClick} aria-current={actif ? 'step' : undefined} style={{ width: '100%', display: 'flex', alignItems: 'stretch', gap: 8, border: 'none', background: actif ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '0 6px 0 0', cursor: 'pointer', fontFamily: FONT, textAlign: 'left', color: '#1C1A17' }}>{corps}</button></li>
         : <li key={k} style={{ display: 'flex', alignItems: 'stretch', gap: 8, paddingRight: 6 }}>{corps}</li>
     }
     switch (l.t) {
       case 'mois': return col(<span style={{ fontSize: 10.5, letterSpacing: '.1em', color: MUT, fontWeight: 600, padding: '10px 0 3px' }}>{l.titre}</span>, null)
       case 'auj': return col(
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-          <span style={{ background: ACCENT, color: '#fff', borderRadius: 5, fontSize: 11, fontWeight: 600, padding: '2px 7px' }}>Aujourd’hui</span>
+          <span style={{ background: ACCENT, color: '#fff', borderRadius: 999, fontSize: 11, fontWeight: 600, padding: '2px 7px' }}>Aujourd’hui</span>
           <span style={{ flex: 1, height: 2, background: 'rgba(141,29,44,.4)' }} />
         </span>, null)
       case 'etape': {
-        const s = l.ton === 'f' ? { bg: '#E7F2EA', fg: VERT, bord: '#E7F2EA' } : l.ton === 'c' ? { bg: ACCENT, fg: '#fff', bord: ACCENT } : { bg: '#fff', fg: SEC, bord: '#D1D1D6' }
+        const s = l.ton === 'f' ? { bg: '#E7F2EA', fg: VERT, bord: '#E7F2EA' } : l.ton === 'c' ? { bg: ACCENT, fg: '#fff', bord: ACCENT } : { bg: '#fff', fg: SEC, bord: '#E6E0D8' }
         return col(
           <span style={{ padding: '7px 0 4px' }}>
             <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600 }}>{ETAPES[l.n]}</span>
@@ -584,7 +584,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '3px 7px', margin: '2px 0', borderRadius: 7, fontSize: 12, background: s.carte, border: `1px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.bord}` }}>
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={s.icone} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d={l.icone} /></svg>
             <span style={{ flex: '1 1 auto', minWidth: 0, color: s.texte, lineHeight: 1.3 }}>{l.nom}</span>
-            <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, fontSize: 10.5, fontWeight: 600, padding: '2px 0', background: s.fond, color: s.etat, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.etat}</span>
+            <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, fontSize: 10.5, fontWeight: 600, padding: '2px 0', background: s.fond, color: s.etat, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.etat}</span>
           </span>,
           <span aria-hidden="true" style={{ position: 'relative', marginTop: 10, width: 9, height: 9, borderRadius: '50%', boxSizing: 'border-box', background: s.point, border: `1.5px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.pointBord}` }} />,
           () => setEtape(l.n))
@@ -594,7 +594,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         const ec = remise ? Math.max(0, Math.min(total, ecart(remise, auj))) : 0
         return col(
           <span style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 0 6px' }}>
-            <span style={{ height: 7, borderRadius: 4, background: '#F2F2F7', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${(ec / total) * 100}%`, background: delaiPasse ? VERT : AMBRE, opacity: .6 }} /></span>
+            <span style={{ height: 7, borderRadius: 4, background: '#EDE7DE', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${(ec / total) * 100}%`, background: delaiPasse ? VERT : AMBRE, opacity: .6 }} /></span>
             <span style={{ fontSize: 11, color: delaiPasse ? VERT : AMBRE, fontWeight: 500 }}>{ec} / {total} jours · signature possible {delaiPasse ? 'depuis' : ''} le {jm(fin)}</span>
           </span>, null)
       }
@@ -606,7 +606,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: ACCENT }}>Ouverture{cdn ? ` de ${cdn.nom}` : ''}</span>
             <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{ouv ? `${ouv.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${j !== null && j > 0 ? ` · J-${j}` : ''}` : 'date posée au countdown'}</span>
           </span>,
-          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: 6, background: ouv ? ACCENT : '#F2F2F7', color: ouv ? '#fff' : SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: 8, background: ouv ? ACCENT : '#EDE7DE', color: ouv ? '#fff' : SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4" /></svg>
           </span>,
           () => setEtape(5))
@@ -623,7 +623,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   )
   const interrupteur = (oui: boolean, cle: 'pacte_pret' | 'associe_contrat', libelle: string) => (
     <button type="button" role="switch" aria-checked={oui} aria-label={libelle} onClick={() => void basculer(cle, oui)} disabled={!!busyInter}
-      style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyInter ? 'default' : 'pointer', background: oui ? ACCENT : '#D8D8DC', position: 'relative', opacity: busyInter === cle ? .6 : 1 }}>
+      style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: busyInter ? 'default' : 'pointer', background: oui ? ACCENT : '#E6E0D8', position: 'relative', opacity: busyInter === cle ? .6 : 1 }}>
       <span style={{ position: 'absolute', top: 3, left: oui ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
     </button>
   )
@@ -631,7 +631,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Zone sensible (client, 31 oct. 2026 : « ici je dois avoir annuler le parcours et effacer le
   // candidat, et toutes les données qui vont avec ») : en bas de la frise ; au téléphone, en bas
   // de l'étape (la frise y est masquée). Irréversible : à l'écart du chemin, en dernier.
-  const btnZs: React.CSSProperties = { border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 9, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }
+  const btnZs: React.CSSProperties = { border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }
   const zoneSensible = (cls: string) => (c && (onRecommencer || onEffacer) ? (
     <div className={cls} style={{ marginTop: 'auto', borderTop: '1px solid rgba(155,44,44,.18)', padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
       <span style={{ fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 600 }}>Zone sensible</span>
@@ -647,7 +647,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         <span style={surtitre}>Et ensuite</span>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
           {ensuite.map((x, k) => (
-            <button key={k} type="button" onClick={() => setEtape(x.n)} style={{ textAlign: 'left', border: 'none', background: '#F8F8FA', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: FONT, color: '#1D1D1F' }}>
+            <button key={k} type="button" onClick={() => setEtape(x.n)} style={{ textAlign: 'left', border: 'none', background: '#FBF9F5', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: FONT, color: '#1C1A17' }}>
               <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{x.date ? `Le ${jm(x.date)}` : ETAPES[x.n]}</span>
               <span style={{ display: 'block', fontSize: 12.5, fontWeight: 500 }}>{x.nom}</span>
             </button>
@@ -667,27 +667,27 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 230, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
-      <div className="crm-modal-card crm-af" style={{ position: 'relative', width: 'min(1240px, 96vw)', height: 'min(860px, 92vh)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT, color: '#1D1D1F', overflow: 'hidden' }}>
+      <div className="crm-modal-card crm-af" style={{ position: 'relative', width: 'min(1240px, 96vw)', height: 'min(860px, 92vh)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT, color: '#1C1A17', overflow: 'hidden' }}>
         <header className="crm-af-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', borderBottom: `1px solid ${LIGNE}`, flexWrap: 'wrap' }}>
-          <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#F2F2F7', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
+          <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 220px', minWidth: 0 }}>
             <span style={{ fontSize: 17, fontWeight: 600 }} title="Le DIP, le contrat, la signature, puis le countdown d’ouverture et l’app du franchisé">{c ? c.name : 'Assistant franchisé'}</span>
             <span style={{ fontSize: 12.5, color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c ? `Dossier candidat franchisé${cdn ? ` · ${cdn.nom}` : c.zone ? ` · ${c.zone}` : ''}` : 'DIP → contrat → countdown'}</span>
           </span>
-          {c?.zone && <span style={{ borderRadius: 5, background: '#F2F2F7', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
-          {f && <span style={{ borderRadius: 5, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
-          {estSigne && <span style={{ borderRadius: 5, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
-          {(() => { const o = deIso(cdn?.ouverture); const j = o ? ecart(auj, o) : null; return j !== null && j >= 0 ? <span style={{ borderRadius: 5, background: '#F9EEF0', color: ACCENT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={`Ouverture le ${court(o)}`}>Ouverture J-{j}</span> : null })()}
+          {c?.zone && <span style={{ borderRadius: 999, background: '#EDE7DE', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
+          {f && <span style={{ borderRadius: 999, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
+          {estSigne && <span style={{ borderRadius: 999, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
+          {(() => { const o = deIso(cdn?.ouverture); const j = o ? ecart(auj, o) : null; return j !== null && j >= 0 ? <span style={{ borderRadius: 999, background: '#F9EEF0', color: ACCENT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={`Ouverture le ${court(o)}`}>Ouverture J-{j}</span> : null })()}
           <select value={nom} onChange={(e) => { setNom(e.target.value); setEtape(null); setMsg(''); setEtatSaisie('') }} aria-label="Candidat"
             style={{ ...input, appearance: 'auto', width: c ? 190 : 300, maxWidth: '100%' }}>
             <option value="">Choisir un candidat</option>
             {ouverts.map(({ c: x }) => <option key={x.name} value={x.name}>{x.name}{x.zone ? ` · ${x.zone}` : ''} — étape {clamp(x.stageIdx, N) + 1}/{N}</option>)}
           </select>
-          <button type="button" onClick={onClose} aria-label="Fermer l’assistant" style={{ width: 32, height: 32, border: 'none', borderRadius: 6, background: '#F2F2F7', cursor: 'pointer', fontSize: 14 }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fermer l’assistant" style={{ width: 32, height: 32, border: 'none', borderRadius: 8, background: '#EDE7DE', cursor: 'pointer', fontSize: 14 }}>✕</button>
         </header>
 
         <div className="crm-af-corps" style={{ display: 'flex', flex: '1 1 auto', minHeight: 0 }}>
-          <div ref={friseRef} className="crm-af-frise" style={{ width: 360, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+          <div ref={friseRef} className="crm-af-frise" style={{ width: 360, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBF9F5', borderRight: `1px solid ${LIGNE}`, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
             {!c && <ol aria-label="Étapes du dossier" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', display: 'flex', flexDirection: 'column', gap: 2 }}>{ETAPES.map((_, n) => pas(n))}</ol>}
             {c && (<>
               <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '12px 14px 8px', borderBottom: `1px solid ${LIGNE}` }}>
@@ -713,7 +713,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               {zoneSensible('crm-af-zs-frise')}
             </>)}
           </div>
-          <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBFBFD', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
+          <ol ref={rail} aria-label="Étapes du dossier" className="crm-af-rail" style={{ listStyle: 'none', margin: 0, padding: '16px 12px', width: 250, flex: '0 0 auto', boxSizing: 'border-box', background: '#FBF9F5', borderRight: `1px solid ${LIGNE}`, display: 'flex', flexDirection: 'column', gap: 2, overflowY: 'auto' }}>
             {ETAPES.map((_, n) => pas(n))}
           </ol>
 
@@ -731,12 +731,12 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     title={x.src === 'Cockpit' ? 'Boutiques actives du Cockpit' : onConditions ? (x.val ? 'Modifier dans Légal → Contrats → Conditions du contrat' : 'À fixer dans Légal → Contrats → Conditions du contrat') : undefined}
                     style={{ display: 'flex', gap: 10, alignItems: 'baseline', width: '100%', textAlign: 'left', padding: '7px 12px', border: 'none', borderTop: n ? `1px solid ${LIGNE}` : 'none', background: '#fff', fontSize: 12.5, fontFamily: FONT, cursor: onConditions && x.src !== 'Cockpit' ? 'pointer' : 'default' }}>
                     <span style={{ flex: '1 1 auto', minWidth: 0, color: SEC }}>{x.label}</span>
-                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1D1D1F' : ACCENT, fontWeight: x.val ? 400 : 600 }}>{x.val || 'À fixer →'}</span>
+                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1C1A17' : ACCENT, fontWeight: x.val ? 400 : 600 }}>{x.val || 'À fixer →'}</span>
                     <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à fixer' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
                   </button>
                 ))}
               </div>
-              {verrou && <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 9, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>}
+              {verrou && <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>}
               {pied(<button type="button" disabled={!dip || !!verrou} style={btn(true, !!dip && !verrou)} title={verrou ? texteVerrouDip(verrou) : dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
                 onClick={() => { if (!verrou) onGenerer({ code: 'dip', cand: c.name, etape: etapeDip }) }}>
                 {verrou ? '🔒 DIP remis' : `${docs.dip ? 'Régénérer' : 'Générer'} le DIP${nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →`}</button>)}
@@ -761,7 +761,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le dossier entier en un PDF plat (DIP et annexes) : c'est lui qu'on charge dans DocuSign">PDF du DIP pour DocuSign</div>
                   {dossierDip
-                    ? <div style={{ fontSize: 13, color: '#1D1D1F' }}>DIP + {dossierDip.annexes.length} annexes · {court(deIso(dossierDip.principal.createdAt))}</div>
+                    ? <div style={{ fontSize: 13, color: '#1C1A17' }}>DIP + {dossierDip.annexes.length} annexes · {court(deIso(dossierDip.principal.createdAt))}</div>
                     : <div style={{ fontSize: 13, color: AMBRE }}>Le DIP n’est pas encore généré (étape 1)</div>}
                   {!pcs['dip-docusign'] && remise && <div style={{ fontSize: 12, color: AMBRE, marginTop: 3 }}>Signature DocuSign au plus tard le {court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}</div>}
                   <button type="button" disabled={!dossierDip || depot?.cle === 'pdf'} onClick={() => void pdfDip()} style={{ ...btn(true, !!dossierDip && depot?.cle !== 'pdf'), marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
@@ -786,8 +786,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                       <span style={{ fontWeight: 600, color: delaiPasse ? VERT : AMBRE }}>{delaiPasse ? '✓ délai écoulé' : `J-${ecart(auj, fin)}`}</span>
                       <span>Fin le {court(fin)}</span>
                     </div>
-                    <div style={{ height: 10, background: '#F2F2F7', borderRadius: 5, overflow: 'hidden' }}>
-                      <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 5 }} />
+                    <div style={{ height: 10, background: '#EDE7DE', borderRadius: 999, overflow: 'hidden' }}>
+                      <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 999 }} />
                     </div>
                     <div style={{ fontSize: 12, color: MUT, marginTop: 8 }} title="Article X.27 du Code de droit économique : un mois au moins entre la remise du DIP et la conclusion du contrat">{ecoules} / {total} jours</div>
                   </div>
@@ -807,10 +807,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 13, fontWeight: 500 }} title="L’en-tête et l’article 20 du contrat changent selon que la société est en formation ou déjà constituée">La société du franchisé</span>
-                  <div role="radiogroup" aria-label="La société du franchisé" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2 }}>
+                  <div role="radiogroup" aria-label="La société du franchisé" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
                     {(['en formation', 'constituée'] as const).map((s) => (
                       <button key={s} type="button" role="radio" aria-checked={statut === s} onClick={() => { if (statut !== s) void retenir({ franchise_statut: s }, `Société ${s}`) }}
-                        style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 13, fontFamily: FONT, cursor: 'pointer', background: statut === s ? '#fff' : 'transparent', fontWeight: statut === s ? 500 : 400, color: '#1D1D1F' }}>
+                        style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 13, fontFamily: FONT, cursor: 'pointer', background: statut === s ? '#fff' : 'transparent', fontWeight: statut === s ? 500 : 400, color: '#1C1A17' }}>
                         {s === 'en formation' ? 'En formation' : 'Constituée'}</button>
                     ))}
                   </div>
@@ -938,17 +938,17 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   <div style={{ ...carte, display: 'flex', flexDirection: 'column', gap: 10 }}>
                     <span style={surtitre}>3 · Envoyer l’accès au franchisé</span>
                     <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: mailOk ? 'pointer' : 'default', color: mailOk ? '#1D1D1F' : MUT }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: mailOk ? 'pointer' : 'default', color: mailOk ? '#1C1A17' : MUT }}>
                         <input type="checkbox" checked={parMail && mailOk} disabled={!mailOk} onChange={(e) => setParMail(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
                         E-mail · {proj?.envoi?.email || c.email || 'pas d’adresse sur la fiche'}
                       </label>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: smsOk ? 'pointer' : 'default', color: smsOk ? '#1D1D1F' : MUT }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: smsOk ? 'pointer' : 'default', color: smsOk ? '#1C1A17' : MUT }}>
                         <input type="checkbox" checked={parSms && smsOk} disabled={!smsOk} onChange={(e) => setParSms(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
                         SMS · {tel ? (smsOk ? tel : `${tel} (fixe)`) : 'pas de numéro sur la fiche'}
                       </label>
                     </div>
                     {proj?.envoi && (parMail || parSms) && (
-                      <div style={{ background: '#F8F8FA', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ background: '#FBF9F5', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {parSms && smsOk && <span><b style={{ fontWeight: 600 }}>SMS</b> · {proj.envoi.sms}</span>}
                         {parMail && mailOk && <span><b style={{ fontWeight: 600 }}>E-mail</b> · {proj.envoi.objet}</span>}
                       </div>
@@ -964,9 +964,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                         return (
                           <div key={p.id} className="crm-af-point" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', borderTop: k ? `1px solid ${LIGNE}` : 'none', fontSize: 13 }}>
                             <span style={{ width: 52, flex: '0 0 auto', color: SEC }}>{jm(d)}</span>
-                            <span style={{ width: 56, flex: '0 0 auto', fontWeight: 600, color: d && d < auj ? '#9B2C2C' : '#1D1D1F' }}>{d && ouv ? `J-${ecart(d, ouv)}` : ''}</span>
+                            <span style={{ width: 56, flex: '0 0 auto', fontWeight: 600, color: d && d < auj ? '#9B2C2C' : '#1C1A17' }}>{d && ouv ? `J-${ecart(d, ouv)}` : ''}</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0 }}>{p.titre}</span>
-                            <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, background: '#F2F2F7', fontSize: 11.5, padding: '3px 0' }}>{RESP[p.resp]}</span>
+                            <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, background: '#EDE7DE', fontSize: 11.5, padding: '3px 0' }}>{RESP[p.resp]}</span>
                           </div>
                         )
                       })}

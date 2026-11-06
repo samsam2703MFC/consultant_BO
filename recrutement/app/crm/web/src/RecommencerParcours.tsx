@@ -15,9 +15,9 @@ import { recommencerParcours, simulerRecommencer, type Recommencer as Bilan } fr
 
 const ACCENT = '#8D1D2C'
 const RUBY = '#9B2C2C'
-const MUT = '#86868B'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const LIGNE = 'rgba(34,34,34,.1)'
 
 export default function RecommencerParcours({ nom, onClose, onFait }: {
   nom: string
@@ -62,16 +62,16 @@ export default function RecommencerParcours({ nom, onClose, onFait }: {
   }
   const fermerBtn = (onClick: () => void, plein = false) => (
     <button onClick={onClick} style={plein
-      ? { border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 18px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
-      : { border: '1px solid transparent', background: '#F2F2F7', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+      ? { border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }
+      : { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
   )
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 262, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: FONT }}>
       <div onClick={() => { if (!busy) { if (fait) onFait(fait); else onClose() } }} style={{ position: 'absolute', inset: 0, background: 'rgba(28,24,20,.45)' }} />
-      <div role="dialog" aria-modal="true" aria-label="Recommencer le parcours" style={{ position: 'relative', width: 'min(600px, 100%)', maxHeight: '90vh', overflowY: 'auto', background: '#F8F8FA', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.25)', padding: '20px 22px' }}>
+      <div role="dialog" aria-modal="true" aria-label="Recommencer le parcours" style={{ position: 'relative', width: 'min(600px, 100%)', maxHeight: '90vh', overflowY: 'auto', background: '#FBF9F5', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.25)', padding: '20px 22px' }}>
         <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Zone sensible · administrateur</div>
-        <h2 style={{ fontSize: '20px', fontWeight: 600, margin: '4px 0 12px', color: '#1D1D1F' }}>{fait ? `${nom} : parcours recommencé` : `Recommencer le parcours de ${nom}`}</h2>
+        <h2 style={{ fontSize: '20px', fontWeight: 600, margin: '4px 0 12px', color: '#1C1A17' }}>{fait ? `${nom} : parcours recommencé` : `Recommencer le parcours de ${nom}`}</h2>
 
         {!b ? (
           <div style={{ fontSize: '13px', color: MUT, padding: '12px 0' }}>Inventaire de ce qui sera effacé…</div>
@@ -84,24 +84,24 @@ export default function RecommencerParcours({ nom, onClose, onFait }: {
             <div key={m} style={{ background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '9px 12px', fontSize: '12.5px', color: RUBY, lineHeight: 1.5, marginBottom: 10 }}>⛔ {m}</div>
           ))}
           <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 10, background: '#fff', overflow: 'hidden', marginBottom: 10 }}>
-            <div style={{ padding: '8px 12px', fontSize: '12.5px', color: '#3A3A3C' }}>
+            <div style={{ padding: '8px 12px', fontSize: '12.5px', color: '#5C5852' }}>
               Étape : <b>{(b.etape ?? 0) + 1} · {b.nomEtape}</b>{b.closed ? ' (parcours arrêté)' : ''} → <b style={{ color: ACCENT }}>1 · {b.etape1}</b>{b.closed ? ', rouvert' : ''}
             </div>
             {lignes.map(([titre, n]) => (
               <div key={titre} style={{ borderTop: `1px solid ${LIGNE}`, padding: '7px 12px', display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }}>{titre}</span>
-                <span style={{ flex: '0 0 auto', width: 54, textAlign: 'right', fontSize: '12.5px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#1D1D1F' }}>{n}</span>
+                <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1C1A17' }}>{titre}</span>
+                <span style={{ flex: '0 0 auto', width: 54, textAlign: 'right', fontSize: '12.5px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
               </div>
             ))}
             <div style={{ borderTop: `1px solid ${LIGNE}`, padding: '7px 12px', display: 'flex', alignItems: 'baseline', gap: 10 }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1D1D1F' }} title="Étape, dates de validation, cases cochées, formule, statut, arrêt">Avancement du parcours</span>
-              <span style={{ flex: '0 0 auto', width: 96, textAlign: 'right', fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', whiteSpace: 'nowrap' }}>remis à zéro</span>
+              <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: '#1C1A17' }} title="Étape, dates de validation, cases cochées, formule, statut, arrêt">Avancement du parcours</span>
+              <span style={{ flex: '0 0 auto', width: 96, textAlign: 'right', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', whiteSpace: 'nowrap' }}>remis à zéro</span>
             </div>
           </div>
           {b.restent.length > 0 && (
             <>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#3A3A3C', margin: '2px 0 4px' }}>Restent</div>
-              <ul style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: '12px', color: '#5A5A5F', lineHeight: 1.6 }}>{b.restent.map((m) => <li key={m}>{m}</li>)}</ul>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#5C5852', margin: '2px 0 4px' }}>Restent</div>
+              <ul style={{ margin: '0 0 12px', paddingLeft: 18, fontSize: '12px', color: '#5C5852', lineHeight: 1.6 }}>{b.restent.map((m) => <li key={m}>{m}</li>)}</ul>
             </>
           )}
           {fait ? (
@@ -109,15 +109,15 @@ export default function RecommencerParcours({ nom, onClose, onFait }: {
           ) : bloque ? (
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>{fermerBtn(onClose)}</div>
           ) : (<>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
+            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
             <input value={saisie} onChange={(e) => setSaisie(e.target.value)} disabled={busy} autoFocus placeholder={nom}
               onKeyDown={(e) => { if (e.key === 'Enter') void lancer() }}
-              style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.18)', borderRadius: 10, padding: '9px 11px', fontSize: '14px', fontFamily: 'inherit', background: '#fff' }} />
+              style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.18)', borderRadius: 10, padding: '9px 11px', fontSize: '14px', fontFamily: 'inherit', background: '#fff' }} />
             {erreur && <div style={{ fontSize: '12.5px', color: RUBY, marginTop: 8 }}>{erreur}</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
-              <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#F2F2F7', borderRadius: 9, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+              <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
               <button onClick={() => void lancer()} disabled={!possible} title={total ? `${total} élément${total > 1 ? 's' : ''} effacé${total > 1 ? 's' : ''}` : undefined}
-                style={{ border: 'none', background: possible ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 9, padding: '8px 16px', fontWeight: 600, cursor: possible ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                style={{ border: 'none', background: possible ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 8, padding: '8px 16px', fontWeight: 600, cursor: possible ? 'pointer' : 'default', fontFamily: 'inherit' }}>
                 {busy ? 'Effacement…' : 'Tout effacer et recommencer'}
               </button>
             </div>

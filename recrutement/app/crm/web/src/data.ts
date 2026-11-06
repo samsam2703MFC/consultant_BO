@@ -379,7 +379,7 @@ export type Zone = { name: string; type: string; kind: 'available' | 'shop' | 't
 // Localisation d'un candidat qui n'a pas encore d'emplacement attribué.
 export const PENDING_ZONE = 'En attente'
 
-export const AV = ['#8D1D2C', '#1D1D1F', '#7A2E4A', '#6b4420', '#3F5B4C']
+export const AV = ['#8D1D2C', '#1C1A17', '#7A2E4A', '#6b4420', '#3F5B4C']
 
 export const STAGES: Stage[] = [
   { name: 'Dossier reçu', blocking: false, subject: 'Votre projet de boulangerie L’Atelier by…',
@@ -458,7 +458,7 @@ export const phaseColor = (v: unknown): string => {
   // #abc → #aabbcc : les sélecteurs de couleur des navigateurs rendent parfois
   // la forme courte, la refuser afficherait du gris sans raison.
   if (/^#[0-9a-f]{3}$/i.test(c)) return ('#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toLowerCase()
-  return '#86868B'
+  return '#7A736A'
 }
 
 /** Noir ou blanc sur la bande, selon ce qui se lit. */
@@ -467,7 +467,7 @@ export const phaseInk = (bg: string): string => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
   // Luminance relative (WCAG) : le vert pèse plus que le bleu à l'œil.
   const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.42 ? '#1D1D1F' : '#fff'
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) > 0.42 ? '#1C1A17' : '#fff'
 }
 
 /**

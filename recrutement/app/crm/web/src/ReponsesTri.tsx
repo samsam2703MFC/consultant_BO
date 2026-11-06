@@ -19,9 +19,9 @@ import { arriveeDossier, celluleCsv, clamp, formuleDe, FORMULES, type Candidate,
 import { DEMARCHE as DEM, INVESTIR as INV, MOTIVATION as MOT } from './noteLead'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const PALE = '#AEAEB2'
-const LIGNE = 'rgba(60,60,67,.09)'
+const MUT = '#7A736A'
+const PALE = '#B8B2A8'
+const LIGNE = 'rgba(34,34,34,.09)'
 const VERT = '#1A6629'
 const BLEU = '#2E5E8C'
 const AMBRE = '#8A5A12'
@@ -33,7 +33,7 @@ export type Tri = 'appeler' | 'f3' | 'recontacter' | 'newsletter' | 'qualifier'
 export const TRIS: Record<Tri, [string, string, string]> = {
   appeler: ['📞 À appeler', '#E7F2EA', VERT], f3: ['Formule 3 probable', '#FBF1DE', AMBRE],
   recontacter: ['⏰ À recontacter', '#E8F0F8', BLEU], newsletter: ['✉ Newsletter', '#EFEAF7', VIOLET],
-  qualifier: ['? À qualifier', '#F2F2F7', MUT],
+  qualifier: ['? À qualifier', '#EDE7DE', MUT],
 }
 const ORDRE_TRI: Tri[] = ['appeler', 'f3', 'recontacter', 'newsletter', 'qualifier']
 const RANG: Record<string, string[]> = {
@@ -41,7 +41,7 @@ const RANG: Record<string, string[]> = {
   m: ['creer', 'local', 'concept', 'decouvrir', ''], fonds: ['70+', '40-70', '10-40', '0-10', 'ad', ''],
 }
 const STATUT_COUL: Record<string, [string, string]> = {
-  'Newsletter': ['#EFEAF7', VIOLET], 'À recontacter': ['#E8F0F8', BLEU], 'Mauvais moment': ['#FBF1DE', AMBRE], 'Profil à revoir': ['#F2F2F7', MUT],
+  'Newsletter': ['#EFEAF7', VIOLET], 'À recontacter': ['#E8F0F8', BLEU], 'Mauvais moment': ['#FBF1DE', AMBRE], 'Profil à revoir': ['#EDE7DE', MUT],
 }
 
 /** Fonds propres déclarés (options FRANÇAISES du questionnaire) → code. */
@@ -171,26 +171,26 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
   }
 
   const col = (w: number): React.CSSProperties => ({ width: w, flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
-  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1D1D1F' : 'rgba(60,60,67,.16)'}`, background: on ? '#1D1D1F' : '#fff', color: on ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
-  const champ: React.CSSProperties = { border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#1D1D1F' }
+  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
+  const champ: React.CSSProperties = { border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
   const action = (fond: string, plein = true): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${fond}`, background: plein ? fond : '#fff', color: plein ? '#fff' : fond, borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 600, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' })
   // `cls` : la place de la cellule dans la carte du téléphone (`.crm-rt-*`, styles.css).
   const badge = (txt: string, fond: string, fg: string, w: number, titre?: string, onClick?: () => void, cls?: string) => (
     <span className={cls} style={col(w)}>
       <button type="button" disabled={!onClick} onClick={onClick} title={titre}
-        style={{ display: 'inline-block', width: w, height: 20, lineHeight: '20px', border: 'none', borderRadius: 5, background: fond, color: fg, fontSize: 10.5, fontWeight: 600, padding: '0 5px', fontFamily: 'inherit', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}>{txt}</button>
+        style={{ display: 'inline-block', width: w, height: 20, lineHeight: '20px', border: 'none', borderRadius: 999, background: fond, color: fg, fontSize: 10.5, fontWeight: 600, padding: '0 5px', fontFamily: 'inherit', cursor: onClick ? 'pointer' : 'default', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center' }}>{txt}</button>
     </span>
   )
   const reponse = (l: Ligne, k: 'd' | 'i' | 'm', table: Record<string, [string, string, string]>, w: number) => {
     const v = l.r?.[k] ?? ''
-    if (!v) return <span className="crm-rt-rep crm-rt-vide" style={{ ...col(w), textAlign: 'center', color: '#D1D1D6' }}>—</span>
+    if (!v) return <span className="crm-rt-rep crm-rt-vide" style={{ ...col(w), textAlign: 'center', color: '#E6E0D8' }}>—</span>
     const [t, f, g] = table[v]
     const b = l.r?.brut[k]
     return badge(t, f, g, w, b ? `${b[0]}\n« ${b[1]} »\n(un clic : seulement cette réponse)` : undefined, () => filtrer(k, v), 'crm-rt-rep')
   }
   const entete = (k: Tris, label: string, w: number | null, titre?: string) => (
     <button type="button" onClick={() => trierPar(k)} title={titre} className={k === 'nom' || k === 'tri' ? undefined : 'crm-rt-x'}
-      style={{ ...(w ? col(w) : { flex: '1 1 auto', minWidth: 150 }), border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: ordre.k === k ? '#1D1D1F' : PALE, cursor: 'pointer' }}>
+      style={{ ...(w ? col(w) : { flex: '1 1 auto', minWidth: 150 }), border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: ordre.k === k ? '#1C1A17' : PALE, cursor: 'pointer' }}>
       {label}{ordre.k === k ? (ordre.asc ? ' ▴' : ' ▾') : ''}
     </button>
   )
@@ -207,11 +207,11 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-        <span style={{ fontSize: 13, color: MUT }}><b style={{ color: '#1D1D1F' }}>{lignes.length}</b> {arretes ? 'fiches' : 'dossiers ouverts'} · <b style={{ color: '#1D1D1F' }}>{repondu}</b> ont répondu</span>
+        <span style={{ fontSize: 13, color: MUT }}><b style={{ color: '#1C1A17' }}>{lignes.length}</b> {arretes ? 'fiches' : 'dossiers ouverts'} · <b style={{ color: '#1C1A17' }}>{repondu}</b> ont répondu</span>
         <button type="button" onClick={() => setAide((a) => !a)} aria-expanded={aide} title="Comment le tri est calculé"
-          style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid rgba(60,60,67,.2)', background: aide ? '#1D1D1F' : '#fff', color: aide ? '#fff' : MUT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>?</button>
+          style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid rgba(34,34,34,.2)', background: aide ? '#1C1A17' : '#fff', color: aide ? '#fff' : MUT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>?</button>
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#5A5A5F', cursor: 'pointer' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: '#5C5852', cursor: 'pointer' }}>
             <input type="checkbox" checked={arretes} onChange={(e) => { setArretes(e.target.checked); setSel(new Set()) }} style={{ accentColor: ACCENT }} />Avec les dossiers arrêtés
           </label>
           <select value={lieu} onChange={(e) => { setLieu(e.target.value); setSel(new Set()) }} aria-label="Lieu" style={{ ...champ, maxWidth: 220 }}>
@@ -219,12 +219,12 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
             {lieux.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Nom, e-mail, lieu…" style={{ ...champ, width: 200 }} />
-          <button type="button" onClick={exporter} disabled={!affichees.length} style={{ ...action('#5A5A5F', false), borderColor: 'rgba(60,60,67,.16)' }} title="La liste affichée, pour Excel">⬇ Exporter ({affichees.length})</button>
+          <button type="button" onClick={exporter} disabled={!affichees.length} style={{ ...action('#5C5852', false), borderColor: 'rgba(34,34,34,.16)' }} title="La liste affichée, pour Excel">⬇ Exporter ({affichees.length})</button>
         </span>
       </div>
 
       {aide && (
-        <div style={{ fontSize: 12.5, color: '#3A3A3C', background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px', marginBottom: 12, lineHeight: 1.6 }}>
+        <div style={{ fontSize: 12.5, color: '#5C5852', background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '12px 14px', marginBottom: 12, lineHeight: 1.6 }}>
           <b>Tri proposé</b> — déduit des réponses, dans cet ordre : <b>? À qualifier</b> aucune réponse · <b>Formule 3 probable</b> veut échanger ou démarre, mais « pas tout de suite » ou « non » à investir — ou 0–10 k€ de fonds propres sans être propriétaire · <b>📞 À appeler</b> questionnaire rempli, ou veut échanger / démarre, prêt ou « oui, conditions d’abord », sans venir seulement découvrir · <b>⏰ À recontacter</b> en réflexion, ouvert à investir · <b>✉ Newsletter</b> pas de projet, vient découvrir le concept, ou « non ».<br />
           <b>Formule</b> — celle posée sur la fiche ; sinon, en pointillés, celle que désignent ses fonds propres (≥ 40 k€ → 1 · 10–40 k€ ou propriétaire → 2 · 0–10 k€ → 3). Un clic sur une réponse ne garde que les leads qui l’ont donnée ; un clic sur un titre de colonne trie.
         </div>
@@ -247,7 +247,7 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
       </div>
 
       {coches.length > 0 && (
-        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F5F5F7', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
+        <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#FBF9F5', border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '8px 12px', marginBottom: 10, fontSize: 12.5 }}>
           <b>{coches.length} sélectionné{coches.length > 1 ? 's' : ''}</b>
           <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ fontSize: 12, color: MUT, fontWeight: 600 }}>Formule</span>
@@ -291,33 +291,33 @@ export default function ReponsesTri({ candidates, N, lieuLabel, onOuvrir, onForm
             const st = (c.leadStatus ?? '').trim()
             const [tt, tf, tg] = TRIS[l.tri]
             return (
-              <div key={l.idx} className="crm-rt-ligne" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: on ? '#F8F8FA' : 'transparent' }}>
+              <div key={l.idx} className="crm-rt-ligne" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 13, background: on ? '#FBF9F5' : 'transparent' }}>
                 <span style={col(20)}><input type="checkbox" checked={on} aria-label={`Sélectionner ${c.name}`} style={{ accentColor: ACCENT }}
                   onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.idx)) n.delete(l.idx); else n.add(l.idx); return n })} /></span>
                 <button type="button" onClick={() => onOuvrir(l.idx)} title={`Ouvrir la fiche${l.r?.form ? ` — formulaire « ${l.r.form} »` : ''}`} className="crm-rt-nom"
-                  style={{ flex: '1 1 auto', minWidth: 150, border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: c.closed ? MUT : '#1D1D1F', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</button>
-                <span className="crm-rt-lieu" style={{ ...col(130), fontSize: 12.5, color: '#5A5A5F' }} title={lieuLabel(c)}>{lieuLabel(c)}</span>
-                <span className="crm-rt-info" style={{ ...col(46), fontSize: 11.5, fontWeight: 600, color: c.closed ? PALE : '#5A5A5F' }} title={c.closed ? `Arrêté${c.closureReason ? ` — ${c.closureReason}` : ''}` : undefined}>{c.closed ? 'arrêté' : `${clamp(c.stageIdx, N) + 1}/${N}`}</span>
+                  style={{ flex: '1 1 auto', minWidth: 150, border: 'none', background: 'none', padding: 0, textAlign: 'left', fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: c.closed ? MUT : '#1C1A17', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</button>
+                <span className="crm-rt-lieu" style={{ ...col(130), fontSize: 12.5, color: '#5C5852' }} title={lieuLabel(c)}>{lieuLabel(c)}</span>
+                <span className="crm-rt-info" style={{ ...col(46), fontSize: 11.5, fontWeight: 600, color: c.closed ? PALE : '#5C5852' }} title={c.closed ? `Arrêté${c.closureReason ? ` — ${c.closureReason}` : ''}` : undefined}>{c.closed ? 'arrêté' : `${clamp(c.stageIdx, N) + 1}/${N}`}</span>
                 <span className="crm-rt-info" style={{ ...col(52), fontSize: 12, color: MUT }}>{l.arrivee ? new Date(l.arrivee).toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit' }) : ''}</span>
                 {reponse(l, 'd', DEM, 128)}
                 {reponse(l, 'i', INV, 146)}
                 {reponse(l, 'm', MOT, 136)}
                 {fc
-                  ? badge(FONDS_COURT[fc], '#fff', '#1D1D1F', 82, `Fonds propres : ${l.r?.fonds}${l.r?.echeance ? `\nÉchéance : ${l.r.echeance}` : ''}${l.r?.activite ? `\nActivité principale : ${l.r.activite}` : ''}\n(un clic : seulement cette réponse)`, () => filtrer('fonds', fc), 'crm-rt-rep')
-                  : <span className="crm-rt-rep crm-rt-vide" style={{ ...col(82), textAlign: 'center', color: '#D1D1D6' }}>—</span>}
-                <span className={'crm-rt-rep' + (l.r?.proprio ? '' : ' crm-rt-vide')} style={{ ...col(56), fontSize: 12, color: l.r?.proprio ? '#3A3A3C' : '#D1D1D6' }}>
-                  {l.r?.proprio ? <button type="button" onClick={() => filtrer('proprio', l.r!.proprio!)} title="Un clic : seulement cette réponse" style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 12, color: '#3A3A3C', cursor: 'pointer' }}>{/^je préfère/i.test(l.r.proprio) ? '—' : l.r.proprio}</button> : '—'}
+                  ? badge(FONDS_COURT[fc], '#fff', '#1C1A17', 82, `Fonds propres : ${l.r?.fonds}${l.r?.echeance ? `\nÉchéance : ${l.r.echeance}` : ''}${l.r?.activite ? `\nActivité principale : ${l.r.activite}` : ''}\n(un clic : seulement cette réponse)`, () => filtrer('fonds', fc), 'crm-rt-rep')
+                  : <span className="crm-rt-rep crm-rt-vide" style={{ ...col(82), textAlign: 'center', color: '#E6E0D8' }}>—</span>}
+                <span className={'crm-rt-rep' + (l.r?.proprio ? '' : ' crm-rt-vide')} style={{ ...col(56), fontSize: 12, color: l.r?.proprio ? '#5C5852' : '#E6E0D8' }}>
+                  {l.r?.proprio ? <button type="button" onClick={() => filtrer('proprio', l.r!.proprio!)} title="Un clic : seulement cette réponse" style={{ border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 12, color: '#5C5852', cursor: 'pointer' }}>{/^je préfère/i.test(l.r.proprio) ? '—' : l.r.proprio}</button> : '—'}
                 </span>
                 {badge(tt, tf, tg, 134, undefined, () => { setTriVue(l.tri); setSel(new Set()) }, 'crm-rt-tri')}
                 <span className={'crm-rt-form' + (posee || l.sugg ? '' : ' crm-rt-vide')} style={col(40)}>
                   {posee
-                    ? <span title={`Formule ${posee.n} · « ${posee.titre} » (posée sur la fiche)`} style={{ display: 'inline-block', width: 34, height: 20, lineHeight: '20px', textAlign: 'center', borderRadius: 5, background: posee.fond, color: posee.couleur, fontSize: 10.5, fontWeight: 600 }}>F{posee.n}</span>
+                    ? <span title={`Formule ${posee.n} · « ${posee.titre} » (posée sur la fiche)`} style={{ display: 'inline-block', width: 34, height: 20, lineHeight: '20px', textAlign: 'center', borderRadius: 999, background: posee.fond, color: posee.couleur, fontSize: 10.5, fontWeight: 600 }}>F{posee.n}</span>
                     : l.sugg
-                      ? <span title={`Formule ${l.sugg} suggérée d'après ses fonds propres — pas encore posée`} style={{ display: 'inline-block', width: 34, height: 20, lineHeight: '18px', textAlign: 'center', borderRadius: 5, border: `1px dashed ${formuleDe(l.sugg)!.couleur}`, color: formuleDe(l.sugg)!.couleur, fontSize: 10.5, fontWeight: 600, boxSizing: 'border-box' }}>F{l.sugg}?</span>
+                      ? <span title={`Formule ${l.sugg} suggérée d'après ses fonds propres — pas encore posée`} style={{ display: 'inline-block', width: 34, height: 20, lineHeight: '18px', textAlign: 'center', borderRadius: 999, border: `1px dashed ${formuleDe(l.sugg)!.couleur}`, color: formuleDe(l.sugg)!.couleur, fontSize: 10.5, fontWeight: 600, boxSizing: 'border-box' }}>F{l.sugg}?</span>
                       : null}
                 </span>
                 <span className={'crm-rt-info' + (st ? '' : ' crm-rt-vide')} style={col(108)}>
-                  {st && <span title="Statut « Le garder autrement » de la fiche" style={{ display: 'inline-block', width: 104, height: 20, lineHeight: '20px', textAlign: 'center', borderRadius: 5, background: STATUT_COUL[st]?.[0] ?? '#F2F2F7', color: STATUT_COUL[st]?.[1] ?? MUT, fontSize: 10.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st}</span>}
+                  {st && <span title="Statut « Le garder autrement » de la fiche" style={{ display: 'inline-block', width: 104, height: 20, lineHeight: '20px', textAlign: 'center', borderRadius: 999, background: STATUT_COUL[st]?.[0] ?? '#EDE7DE', color: STATUT_COUL[st]?.[1] ?? MUT, fontSize: 10.5, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{st}</span>}
                 </span>
               </div>
             )

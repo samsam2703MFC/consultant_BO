@@ -16,10 +16,10 @@ import { PRES_MAX_PAR_VUE, premierePagePdf, VUES_PHOTO, type VuePhoto } from './
 import RecadrerPhoto from './RecadrerPhoto'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
-const btn: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
+const btn: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
 const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
 const estImage = (f: FichierProjet) => /^image\//.test(f.mime) && !f.manquant
 
@@ -85,7 +85,7 @@ export default function DocumentsEmplacement({ oppId }: { oppId: number }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {preplans.map((f, i) => (
           <div key={f.ref} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px' }}>
-            <span style={{ width: 64, flex: '0 0 auto', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 5, padding: '3px 0', background: i === 0 ? '#E3F1E6' : '#F2F2F7', color: i === 0 ? '#1A6629' : MUT }}>{i === 0 ? '★ Dernier' : court(f.at)}</span>
+            <span style={{ width: 64, flex: '0 0 auto', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 999, padding: '3px 0', background: i === 0 ? '#E3F1E6' : '#EDE7DE', color: i === 0 ? '#1A6629' : MUT }}>{i === 0 ? '★ Dernier' : court(f.at)}</span>
             <a href={urlFichierProjet(oppId, f.ref)} target="_blank" rel="noopener noreferrer" style={{ flex: '1 1 auto', minWidth: 0, color: ACCENT, fontWeight: 600, textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={`Ouvrir — déposé le ${court(f.at)}${f.par ? ' par ' + f.par : ''}`}>📐 {f.nom}</a>
             <span style={{ width: 64, flex: '0 0 auto', fontSize: '11.5px', color: MUT }}>{court(f.at)}</span>
             <button type="button" onClick={() => void poserVue(f.ref, '')} title="Ne plus le compter comme pré-plan (il reste dans 📁 Fichiers → Plans d’implantation)"
@@ -121,7 +121,7 @@ function LigneVue({ oppId, vue, libelle, photos, libres, occupe, onDeposer, onRe
       <span style={{ display: 'flex', gap: 6, flex: '1 1 auto', minWidth: 0, flexWrap: 'wrap' }}>
         {photos.map((f, i) => (
           <span key={f.ref} style={{ position: 'relative', width: 72, height: 54, flex: '0 0 auto' }} title={`${f.nom}${i >= PRES_MAX_PAR_VUE ? ' — pas dans le DIP (deux par vue)' : ''}`}>
-            <img src={urlFichierProjet(oppId, f.ref)} alt={f.nom} style={{ width: 72, height: 54, objectFit: 'cover', borderRadius: 5, display: 'block', opacity: i >= PRES_MAX_PAR_VUE ? 0.4 : 1, border: '1px solid rgba(60,60,67,.12)' }} />
+            <img src={urlFichierProjet(oppId, f.ref)} alt={f.nom} style={{ width: 72, height: 54, objectFit: 'cover', borderRadius: 999, display: 'block', opacity: i >= PRES_MAX_PAR_VUE ? 0.4 : 1, border: '1px solid rgba(34,34,34,.12)' }} />
             <button type="button" onClick={() => onRetirer(f.ref)} aria-label={`Retirer « ${f.nom} » de la présentation`} title="Retirer de la présentation (la photo reste dans 📁 Fichiers → Photos)"
               style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, border: 'none', borderRadius: '50%', background: 'rgba(0,0,0,.55)', color: '#fff', fontSize: '10px', lineHeight: '18px', padding: 0, cursor: 'pointer' }}>✕</button>
           </span>

@@ -27,9 +27,9 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A4520F'
 const ROUGE = '#9B2C2C'
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
 const LIGNES: CdnLigne[] = ['A', 'D', 'F', 'C']
 const NOM_LIGNE: Record<CdnLigne, string> = { A: 'Aménagement', D: 'Administration', F: 'Formations', C: 'Communication' }
 const COUL_LIGNE: Record<CdnLigne, string> = { A: '#2E5E8C', D: '#8A5A12', F: '#3F5B4C', C: '#7A2E4A' }
@@ -39,7 +39,7 @@ type Etat = 'done' | 'doing' | 'todo' | 'late' | 'undated'
 const ETAT: Record<Etat, { l: string; bg: string; fg: string; bord?: string }> = {
   done: { l: 'Fait', bg: '#E7F2EA', fg: VERT },
   doing: { l: 'En cours', bg: '#F9EEF0', fg: ACCENT },
-  todo: { l: 'À faire', bg: '#F2F2F7', fg: SEC },
+  todo: { l: 'À faire', bg: '#EDE7DE', fg: SEC },
   late: { l: 'En retard', bg: '#FDF5F5', fg: ROUGE, bord: ROUGE },
   undated: { l: 'À dater', bg: '#FBF1DE', fg: '#8A5A12' },
 }
@@ -59,13 +59,13 @@ function etatDe(p: CdnPoint, auj: string): Etat {
 }
 const taille = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1024))} Ko`)
 
-const sel: React.CSSProperties = { width: '100%', height: 28, border: '1px solid transparent', borderRadius: 6, background: 'transparent', fontSize: 12.5, fontFamily: 'inherit', color: '#1D1D1F', padding: '0 4px' }
-const inp: React.CSSProperties = { width: '100%', height: 28, border: '1px solid transparent', borderRadius: 6, background: 'transparent', fontSize: 13, fontFamily: 'inherit', color: '#1D1D1F', padding: '0 7px', boxSizing: 'border-box' }
-const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const sel: React.CSSProperties = { width: '100%', height: 28, border: '1px solid transparent', borderRadius: 8, background: 'transparent', fontSize: 12.5, fontFamily: 'inherit', color: '#1C1A17', padding: '0 4px' }
+const inp: React.CSSProperties = { width: '100%', height: 28, border: '1px solid transparent', borderRadius: 8, background: 'transparent', fontSize: 13, fontFamily: 'inherit', color: '#1C1A17', padding: '0 7px', boxSizing: 'border-box' }
+const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const btnP: React.CSSProperties = { ...btnG, background: ACCENT, color: '#fff' }
-const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#1D1D1F', borderRadius: 6, padding: '4px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' })
+const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' })
 const badgeLigne = (l: CdnLigne, w = 120) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, width: w, flex: '0 0 auto', height: 20, padding: '0 7px', borderRadius: 5, background: '#F2F2F7', color: SEC, fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box' }}>
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, width: w, flex: '0 0 auto', height: 20, padding: '0 7px', borderRadius: 999, background: '#EDE7DE', color: SEC, fontSize: 11, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', boxSizing: 'border-box' }}>
     <span style={{ width: 7, height: 7, borderRadius: 2, background: COUL_LIGNE[l], flex: '0 0 auto' }} />{NOM_LIGNE[l]}
   </span>
 )
@@ -210,8 +210,8 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
     const nP = (p?.pieces[String(x.id)] ?? []).length
     return (
       <div key={x.id} className="crm-cdn-ligne" draggable={ranger === 'ligne'} onDragStart={() => { tire.current = x.id }} onDragOver={(ev) => ev.preventDefault()} onDrop={() => void deposer(x.id)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', borderTop: `1px solid ${LIGNE}`, background: detail === x.id ? '#EDEDF2' : '#fff' }}>
-        <span style={{ width: 18, flex: '0 0 auto', color: '#C7C7CC', cursor: ranger === 'ligne' ? 'grab' : 'default', textAlign: 'center' }} title={ranger === 'ligne' ? 'Glisser pour réordonner' : undefined}>{ranger === 'ligne' ? '⋮⋮' : ''}</span>
+        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', borderTop: `1px solid ${LIGNE}`, background: detail === x.id ? '#F6EDEE' : '#fff' }}>
+        <span style={{ width: 18, flex: '0 0 auto', color: '#B8B2A8', cursor: ranger === 'ligne' ? 'grab' : 'default', textAlign: 'center' }} title={ranger === 'ligne' ? 'Glisser pour réordonner' : undefined}>{ranger === 'ligne' ? '⋮⋮' : ''}</span>
         <span style={{ width: 30, flex: '0 0 auto', fontSize: 12, color: MUT }}>{x.n}</span>
         <input data-titre={x.id} style={{ ...inp, flex: '1 1 auto', minWidth: 160, fontWeight: 500 }} defaultValue={x.titre} placeholder="Nouveau point" key={'t' + x.id + x.titre}
           onBlur={(ev) => { if (ev.target.value !== x.titre) void majPoint(x.id, { titre: ev.target.value }) }} />
@@ -236,18 +236,18 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
         <span style={{ width: 92, flex: '0 0 auto' }}>
           <select value={x.statut} onChange={(ev) => void majPoint(x.id, { statut: ev.target.value as CdnStatut })}
             title={e === 'late' ? 'Date passée, point pas fait' : e === 'undated' ? 'Aucune date' : x.faitPar ? `Fait par ${x.faitPar} le ${new Date(String(x.faitLe).replace(' ', 'T')).toLocaleDateString('fr-BE')}` : undefined}
-            style={{ width: '100%', height: 22, borderRadius: 5, border: `1px solid ${st.bord ?? 'transparent'}`, background: st.bg, color: st.fg, fontSize: 11.5, fontWeight: 500, textAlign: 'center', fontFamily: 'inherit', appearance: 'none', cursor: 'pointer' }}>
+            style={{ width: '100%', height: 22, borderRadius: 999, border: `1px solid ${st.bord ?? 'transparent'}`, background: st.bg, color: st.fg, fontSize: 11.5, fontWeight: 500, textAlign: 'center', fontFamily: 'inherit', appearance: 'none', cursor: 'pointer' }}>
             <option value="todo">{e === 'late' || e === 'undated' ? st.l : 'À faire'}</option>
             <option value="doing">En cours</option>
             <option value="done">Fait</option>
           </select>
         </span>
-        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: 12, color: nP ? '#1D1D1F' : '#C7C7CC' }}>{nP || '—'}</span>
+        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: 12, color: nP ? '#1C1A17' : '#B8B2A8' }}>{nP || '—'}</span>
         <span style={{ width: 56, flex: '0 0 auto', display: 'flex', gap: 2 }}>
           <button type="button" onClick={() => setDetail(detail === x.id ? null : x.id)} title="Détail : description, sous-tâches, liens, annexes"
-            style={{ width: 26, height: 24, border: 'none', borderRadius: 6, background: detail === x.id ? ACCENT : '#F2F2F7', color: detail === x.id ? '#fff' : SEC, cursor: 'pointer' }}>›</button>
+            style={{ width: 26, height: 24, border: 'none', borderRadius: 8, background: detail === x.id ? ACCENT : '#EDE7DE', color: detail === x.id ? '#fff' : SEC, cursor: 'pointer' }}>›</button>
           <button type="button" onClick={() => void retirer(x.id, x.titre)} title="Retirer le point"
-            style={{ width: 26, height: 24, border: 'none', borderRadius: 6, background: 'transparent', color: MUT, cursor: 'pointer' }}>✕</button>
+            style={{ width: 26, height: 24, border: 'none', borderRadius: 8, background: 'transparent', color: MUT, cursor: 'pointer' }}>✕</button>
         </span>
       </div>
     )
@@ -257,8 +257,8 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
     const nP = (modele?.pieces[String(x.id)] ?? []).length
     return (
       <div key={x.id} className="crm-cdn-ligne" draggable onDragStart={() => { tire.current = x.id }} onDragOver={(ev) => ev.preventDefault()} onDrop={() => void deposer(x.id)}
-        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', borderTop: `1px solid ${LIGNE}`, background: detail === x.id ? '#EDEDF2' : '#fff' }}>
-        <span style={{ width: 18, flex: '0 0 auto', color: '#C7C7CC', cursor: 'grab', textAlign: 'center' }} title="Glisser pour réordonner">⋮⋮</span>
+        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 10px', borderTop: `1px solid ${LIGNE}`, background: detail === x.id ? '#F6EDEE' : '#fff' }}>
+        <span style={{ width: 18, flex: '0 0 auto', color: '#B8B2A8', cursor: 'grab', textAlign: 'center' }} title="Glisser pour réordonner">⋮⋮</span>
         <span style={{ width: 30, flex: '0 0 auto', fontSize: 12, color: MUT }}>{x.n}</span>
         <input data-titre={x.id} style={{ ...inp, flex: '1 1 auto', minWidth: 160, fontWeight: 500 }} defaultValue={x.titre} placeholder="Nouveau point" key={'m' + x.id + x.titre}
           onBlur={(ev) => { if (ev.target.value !== x.titre) void majModele(x.id, { titre: ev.target.value }) }} />
@@ -278,12 +278,12 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
             {(Object.keys(RESP) as CdnResp[]).map((r) => <option key={r} value={r}>{RESP[r]}</option>)}
           </select>
         </span>
-        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: 12, color: nP ? '#1D1D1F' : '#C7C7CC' }}>{nP || '—'}</span>
+        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: 12, color: nP ? '#1C1A17' : '#B8B2A8' }}>{nP || '—'}</span>
         <span style={{ width: 56, flex: '0 0 auto', display: 'flex', gap: 2 }}>
           <button type="button" onClick={() => setDetail(detail === x.id ? null : x.id)} title="Détail : description, sous-tâches, liens, annexes"
-            style={{ width: 26, height: 24, border: 'none', borderRadius: 6, background: detail === x.id ? ACCENT : '#F2F2F7', color: detail === x.id ? '#fff' : SEC, cursor: 'pointer' }}>›</button>
+            style={{ width: 26, height: 24, border: 'none', borderRadius: 8, background: detail === x.id ? ACCENT : '#EDE7DE', color: detail === x.id ? '#fff' : SEC, cursor: 'pointer' }}>›</button>
           <button type="button" onClick={() => void retirer(x.id, x.titre)} title="Retirer du modèle"
-            style={{ width: 26, height: 24, border: 'none', borderRadius: 6, background: 'transparent', color: MUT, cursor: 'pointer' }}>✕</button>
+            style={{ width: 26, height: 24, border: 'none', borderRadius: 8, background: 'transparent', color: MUT, cursor: 'pointer' }}>✕</button>
         </span>
       </div>
     )
@@ -296,7 +296,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
         const de = l.filter((x) => x.ligne === lg)
         return (
           <div key={lg}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: '#FBFBFD', borderTop: `1px solid ${LIGNE}` }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>
               <button type="button" onClick={() => setOuverts((o) => ({ ...o, [lg]: !o[lg] }))} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit' }}>
                 <span style={{ color: MUT, transform: ouverts[lg] ? 'rotate(90deg)' : 'none', display: 'inline-block', width: 10 }}>›</span>{badgeLigne(lg, 132)}
               </button>
@@ -315,7 +315,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
       return tries.map((x) => {
         const d = (x.type === 'J' ? ouv : datesDe(x)[0]) ?? ''
         const k = d ? d.slice(0, 7) : 'x'
-        const sep = k !== mois ? (mois = k, <div key={'m' + k} style={{ padding: '6px 10px', background: '#FBFBFD', borderTop: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT }}>
+        const sep = k !== mois ? (mois = k, <div key={'m' + k} style={{ padding: '6px 10px', background: '#FBF9F5', borderTop: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT }}>
           {d ? new Date(d + 'T12:00:00').toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' }) : 'À dater'}</div>) : null
         return <div key={'g' + x.id}>{sep}{lignePoint(x)}</div>
       })
@@ -328,12 +328,12 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
       const ouvert = filtre !== 'tous' || ouverts[lg]
       return (
         <div key={lg}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: '#FBFBFD', borderTop: `1px solid ${LIGNE}`, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', background: '#FBF9F5', borderTop: `1px solid ${LIGNE}`, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => setOuverts((o) => ({ ...o, [lg]: !o[lg] }))} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'inherit' }}>
               <span style={{ color: MUT, transform: ouvert ? 'rotate(90deg)' : 'none', display: 'inline-block', width: 10 }}>›</span>{badgeLigne(lg, 132)}
             </button>
             <span style={{ width: 92, fontSize: 12, color: SEC }}>{faits} / {tous.length} faits</span>
-            <span style={{ width: 96, height: 4, borderRadius: 2, background: '#F2F2F7', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.round(100 * faits / Math.max(1, tous.length))}%`, background: VERT }} /></span>
+            <span style={{ width: 96, height: 4, borderRadius: 2, background: '#EDE7DE', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.round(100 * faits / Math.max(1, tous.length))}%`, background: VERT }} /></span>
             <span style={{ flex: 1 }} />
             <button type="button" style={{ ...btnG, padding: '3px 9px', fontSize: 12 }} onClick={() => void ajouter(lg)}>＋ Point</button>
           </div>
@@ -349,7 +349,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   return (
     <div className="crm-cdn" style={{ display: 'grid', gridTemplateColumns: '260px minmax(0, 1fr)', gap: 18, alignItems: 'start' }}>
       {/* ---- Projets ---- */}
-      <aside className="crm-cdn-liste" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }}>
+      <aside className="crm-cdn-liste" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '14px 14px 8px' }}>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }} title="Le compte à rebours de chaque ouverture : l'équipe règle les points ici, le franchisé les suit dans son app">Countdown</h1>
           <span style={{ fontSize: 13, color: MUT }}>{liste?.filter((x) => !x.archive).length ?? ''}</span>
@@ -361,21 +361,21 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
           const j = x.ouverture ? jours(auj, x.ouverture) : null
           return (
             <button key={x.id} type="button" onClick={() => choisir(x.id)}
-              style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 52px', gap: '4px 8px', alignItems: 'center', width: '100%', padding: '10px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: selId === x.id ? '#EDEDF2' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', opacity: x.archive ? .55 : 1 }}>
+              style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 52px', gap: '4px 8px', alignItems: 'center', width: '100%', padding: '10px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: selId === x.id ? '#F6EDEE' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit', opacity: x.archive ? .55 : 1 }}>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.nom}</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.prospect} · {x.faits} / {x.total}</span>
               </span>
-              <span style={{ width: 52, height: 20, borderRadius: 5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, background: x.retard ? '#FDF5F5' : j == null ? '#FBF1DE' : '#F9EEF0', color: x.retard ? ROUGE : j == null ? '#8A5A12' : ACCENT }}
+              <span style={{ width: 52, height: 20, borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, background: x.retard ? '#FDF5F5' : j == null ? '#FBF1DE' : '#F9EEF0', color: x.retard ? ROUGE : j == null ? '#8A5A12' : ACCENT }}
                 title={x.retard ? `${x.retard} point(s) en retard` : j == null ? "Date d'ouverture à poser" : undefined}>{j == null ? '?' : j >= 0 ? `J-${j}` : `J+${-j}`}</span>
-              <span style={{ gridColumn: '1 / -1', height: 4, borderRadius: 2, background: '#F2F2F7', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pct}%`, background: VERT }} /></span>
+              <span style={{ gridColumn: '1 / -1', height: 4, borderRadius: 2, background: '#EDE7DE', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${pct}%`, background: VERT }} /></span>
             </button>
           )
         })}
         {liste && !liste.length && <div style={{ padding: '4px 14px 12px', fontSize: 12.5, color: MUT }}>Aucun countdown.</div>}
         {signesSans.length > 0 && (
           <>
-            <div style={{ padding: '7px 14px 5px', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBFBFD', borderTop: `1px solid ${LIGNE}` }}>Signés sans countdown · {signesSans.length}</div>
+            <div style={{ padding: '7px 14px 5px', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>Signés sans countdown · {signesSans.length}</div>
             {signesSans.map((cand) => (
               <div key={cand.name} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderTop: `1px solid ${LIGNE}`, fontSize: 12.5 }}>
                 <span style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{cand.name}</span>
@@ -384,9 +384,9 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
             ))}
           </>
         )}
-        <div style={{ padding: '7px 14px 5px', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBFBFD', borderTop: `1px solid ${LIGNE}` }}>Modèle</div>
+        <div style={{ padding: '7px 14px 5px', fontSize: 10, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>Modèle</div>
         <button type="button" onClick={() => choisir(0)}
-          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '10px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: estModele ? '#EDEDF2' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '10px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: estModele ? '#F6EDEE' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
           title="Les points de départ de chaque nouveau countdown (repris du fichier Sombreffe)">
           <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>Modèle par défaut</span>
           <span style={{ fontSize: 11.5, color: MUT }}>{nbModele} points</span>
@@ -430,20 +430,20 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
               <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}>
                 <div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>Ouverture</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-                  <input type="date" value={ouv ?? ''} aria-label="Date d'ouverture" style={{ ...inp, width: 136, border: `1px solid ${ouv ? 'rgba(60,60,67,.14)' : AMBRE}` }}
+                  <input type="date" value={ouv ?? ''} aria-label="Date d'ouverture" style={{ ...inp, width: 136, border: `1px solid ${ouv ? 'rgba(34,34,34,.14)' : AMBRE}` }}
                     onChange={(ev) => void majCountdown(p.projet.id, { ouverture: ev.target.value || null }).then((r) => { if (r.d) { setP(r.d); void relireListe() } else onFlash(false, r.erreur) })} />
-                  <span style={{ width: 52, height: 20, borderRadius: 5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, background: '#F9EEF0', color: ACCENT }}>{ouv ? jLabel(auj, ouv) : '?'}</span>
+                  <span style={{ width: 52, height: 20, borderRadius: 999, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, background: '#F9EEF0', color: ACCENT }}>{ouv ? jLabel(auj, ouv) : '?'}</span>
                 </div>
               </div>
               <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}>
                 <div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>Avancement</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 9 }}>
-                  <span style={{ width: 120, height: 6, borderRadius: 3, background: '#F2F2F7', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.round(100 * c.done / Math.max(1, c.total))}%`, background: VERT }} /></span>
+                  <span style={{ width: 120, height: 6, borderRadius: 3, background: '#EDE7DE', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.round(100 * c.done / Math.max(1, c.total))}%`, background: VERT }} /></span>
                   <span style={{ fontSize: 14, fontWeight: 600 }}>{c.done} / {c.total}</span>
                 </div>
               </div>
-              <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}><div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>En retard</div><div style={{ fontSize: 18, fontWeight: 600, color: c.late ? ROUGE : '#C7C7CC', marginTop: 3 }}>{c.late}</div></div>
-              <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}><div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>À dater</div><div style={{ fontSize: 18, fontWeight: 600, color: c.undated ? '#8A5A12' : '#C7C7CC', marginTop: 3 }}>{c.undated}</div></div>
+              <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}><div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>En retard</div><div style={{ fontSize: 18, fontWeight: 600, color: c.late ? ROUGE : '#B8B2A8', marginTop: 3 }}>{c.late}</div></div>
+              <div style={{ padding: '10px 14px', borderRight: `1px solid ${LIGNE}` }}><div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>À dater</div><div style={{ fontSize: 18, fontWeight: 600, color: c.undated ? '#8A5A12' : '#B8B2A8', marginTop: 3 }}>{c.undated}</div></div>
               <div style={{ padding: '10px 14px', flex: '1 1 220px', minWidth: 0 }}><div style={{ fontSize: 11, color: MUT, fontWeight: 500 }}>Prochain point</div>
                 <div style={{ fontSize: 13, fontWeight: 500, marginTop: 6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{prochain ? `${court(prochain.d)} · ${prochain.x.titre}` : '—'}</div></div>
             </div>
@@ -461,7 +461,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
         )}
         {(p || (estModele && modele)) && (
           <div style={{ display: 'grid', gridTemplateColumns: ptDetail ? 'minmax(0, 1fr) 340px' : 'minmax(0, 1fr)', gap: 14, alignItems: 'start' }} className="crm-cdn-corps">
-            <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden', minWidth: 0 }}>
+            <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden', minWidth: 0 }}>
               <div style={{ overflowX: 'auto' }}>
                 <div style={{ minWidth: estModele ? 760 : 940 }}>
                   {enTete}
@@ -521,17 +521,17 @@ function DetailPoint({ point, modele, pieces, events, onClose, onMaj, onPieces, 
     if (!r.ok) { onFlash(false, `Annexe non jointe : ${r.erreur}`); return }
     onPieces()
   }
-  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit', color: '#1D1D1F', background: '#fff' }
+  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit', color: '#1C1A17', background: '#fff' }
   const titre: React.CSSProperties = { fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '14px 0 6px' }
   return (
-    <aside className="crm-cdn-detail" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: 14, position: 'sticky', top: 12, maxHeight: 'calc(100vh - 40px)', overflowY: 'auto' }}>
+    <aside className="crm-cdn-detail" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: 14, position: 'sticky', top: 12, maxHeight: 'calc(100vh - 40px)', overflowY: 'auto' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ marginBottom: 6 }}>{badgeLigne(point.ligne)}</div>
           <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.3 }}>{point.titre || 'Nouveau point'}</div>
           {!modele && (point as CdnPoint).faitPar && <div style={{ fontSize: 12, color: VERT, marginTop: 4 }}>✓ Fait par {(point as CdnPoint).faitPar} le {new Date(String((point as CdnPoint).faitLe).replace(' ', 'T')).toLocaleDateString('fr-BE')}</div>}
         </div>
-        <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 28, height: 28, border: 'none', borderRadius: 7, background: '#F2F2F7', cursor: 'pointer' }}>✕</button>
+        <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 28, height: 28, border: 'none', borderRadius: 7, background: '#EDE7DE', cursor: 'pointer' }}>✕</button>
       </div>
       <div style={titre}>Description</div>
       <textarea rows={4} style={{ ...champ, resize: 'vertical' }} value={desc} onChange={(e) => setDesc(e.target.value)} onBlur={() => { if (desc !== point.description) void onMaj({ description: desc }) }} placeholder="Ce qu'il faut faire, auprès de qui…" />
@@ -543,7 +543,7 @@ function DetailPoint({ point, modele, pieces, events, onClose, onMaj, onPieces, 
           {!modele && <input type="checkbox" checked={!!s.ok} style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2 }}
             onChange={() => enregistrerSous(sous.map((x, j) => (j === i ? { ...x, ok: !x.ok, par: !x.ok ? 'Équipe' : undefined } : x)))} title={s.ok && s.par ? `${s.par}${s.le ? ' · ' + new Date(s.le.replace(' ', 'T')).toLocaleDateString('fr-BE') : ''}` : undefined} />}
           <div style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
-            <div style={{ textDecoration: s.ok ? 'line-through' : 'none', color: s.ok ? MUT : '#1D1D1F' }}>{s.t}</div>
+            <div style={{ textDecoration: s.ok ? 'line-through' : 'none', color: s.ok ? MUT : '#1C1A17' }}>{s.t}</div>
             {s.info && <div style={{ fontSize: 11.5, color: MUT }}>{s.info}</div>}
           </div>
           <button type="button" onClick={() => enregistrerSous(sous.filter((_, j) => j !== i))} title="Retirer" style={{ border: 'none', background: 'none', color: MUT, cursor: 'pointer' }}>✕</button>
@@ -569,7 +569,7 @@ function DetailPoint({ point, modele, pieces, events, onClose, onMaj, onPieces, 
       <div style={titre}>Annexes</div>
       {pieces.map((f) => (
         <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: `1px solid ${LIGNE}`, fontSize: 13 }}>
-          <a href={urlCdnPiece(f.id)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, color: '#1D1D1F', textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title="Ouvrir">📄 {f.nom}</a>
+          <a href={urlCdnPiece(f.id)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, color: '#1C1A17', textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title="Ouvrir">📄 {f.nom}</a>
           <span style={{ width: 54, flex: '0 0 auto', fontSize: 11.5, color: MUT, textAlign: 'right' }}>{taille(f.taille)}</span>
           {f.modele && !modele
             ? <span style={{ width: 52, flex: '0 0 auto', fontSize: 10.5, color: MUT, textAlign: 'right' }} title="Annexe du modèle : elle se retire dans le modèle">modèle</span>
@@ -627,10 +627,10 @@ function EnvoiLien({ p, onClose, onFait, onFlash }: { p: CdnProjet; onClose: () 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)' }} />
-      <div className="crm-modal-card" style={{ position: 'relative', width: 'min(520px, 96vw)', background: '#fff', borderRadius: 16, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', maxHeight: '92vh', overflowY: 'auto' }}>
+      <div className="crm-modal-card" style={{ position: 'relative', width: 'min(520px, 96vw)', background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', maxHeight: '92vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
           <div style={{ flex: 1, fontSize: 17, fontWeight: 600 }} title="Une seule adresse pour tous les franchisés : c'est le code PIN qui ouvre ce dossier">L'app de {p.projet.prospect}</div>
-          <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 30, height: 30, border: 'none', borderRadius: 8, background: '#F2F2F7', cursor: 'pointer' }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 30, height: 30, border: 'none', borderRadius: 8, background: '#EDE7DE', cursor: 'pointer' }}>✕</button>
         </div>
         <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
           <div style={{ ...ligne, borderTop: 'none' }}>
@@ -650,7 +650,7 @@ function EnvoiLien({ p, onClose, onFait, onFlash }: { p: CdnProjet; onClose: () 
           <input type="checkbox" checked={parMail} onChange={(e) => setParMail(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />Par e-mail
         </label>
         {parMail && <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="L'e-mail de sa fiche"
-          style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, padding: '9px 12px', fontSize: 14, fontFamily: 'inherit', marginBottom: 8 }} />}
+          style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, padding: '9px 12px', fontSize: 14, fontFamily: 'inherit', marginBottom: 8 }} />}
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
           <input type="checkbox" checked={parSms} onChange={(e) => setParSms(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />Par SMS (mobile de sa fiche)
         </label>

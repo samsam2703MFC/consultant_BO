@@ -37,25 +37,25 @@ import VariablesAnnexe, { ANNEXE_VARS } from './VariablesAnnexe'
 import { associeDe, civiliteDe, naissanceDe, nationaliteDe, personne2De, situationDe } from './etatCivil'
 import { CLES_DOSSIER } from './DonneesDossier'
 
-const MUT = '#86868B'
-const SEC = '#5A5A5F'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const SEC = '#5C5852'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#A4520F'
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, overflow: 'hidden' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }
 const titreBloc: React.CSSProperties = { padding: '10px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, display: 'flex', alignItems: 'center', gap: 8 }
-const tete: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, background: '#FBFBFD' }
+const tete: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5' }
 const ligne: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderTop: `1px solid ${LIGNE}`, fontSize: 12.5 }
-const choix: React.CSSProperties = { width: '100%', appearance: 'auto', border: '1px solid transparent', background: '#F2F2F7', borderRadius: 6, padding: '6px 8px', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', color: '#1D1D1F' }
+const choix: React.CSSProperties = { width: '100%', appearance: 'auto', border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '6px 8px', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', color: '#1C1A17' }
 const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
-const STATUTS: Record<string, { l: string; c: string }> = { brouillon: { l: 'Brouillon', c: MUT }, genere: { l: 'Généré', c: '#1D1D1F' }, envoye: { l: 'Envoyé', c: '#2457A6' }, signe: { l: '✓ Signé', c: VERT } }
+const STATUTS: Record<string, { l: string; c: string }> = { brouillon: { l: 'Brouillon', c: MUT }, genere: { l: 'Généré', c: '#1C1A17' }, envoye: { l: 'Envoyé', c: '#2457A6' }, signe: { l: '✓ Signé', c: VERT } }
 const CONDITIONS = new Set(GROUPES.flatMap((g) => g.cles))
 
 /** Libellé d'une source automatique (« candidate.name » → « Nom complet »). */
 const LIB_SOURCE = new Map(DOC_REGISTRY.flatMap((c) => c.items.map((i) => [i.source, i.label] as const)))
-const badge = (t: string, bg: string, fg: string, w = 64, titre?: string) => <span title={titre} style={{ width: w, flex: '0 0 auto', textAlign: 'center', fontSize: 10.5, fontWeight: 600, borderRadius: 5, padding: '3px 0', background: bg, color: fg, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
+const badge = (t: string, bg: string, fg: string, w = 64, titre?: string) => <span title={titre} style={{ width: w, flex: '0 0 auto', textAlign: 'center', fontSize: 10.5, fontWeight: 600, borderRadius: 999, padding: '3px 0', background: bg, color: fg, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span>
 const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const VUE_CLE = 'atelierby.crm.registreVue'
 
@@ -65,11 +65,11 @@ const FICHE_ETAT = new Set(['civilite', 'naissance', 'adresse_domicile', 'nation
 function sourceDe(key: string, source: string): { l: string; bg: string; fg: string; titre: string } {
   if (key === 'reseau_points_vente' || key === 'reseau_franchises') return { l: 'Cockpit', bg: '#E3F1E6', fg: VERT, titre: 'Boutiques actives du Cockpit' }
   if (key === 'territoire' || key === 'ca_maturite') return { l: 'Emplacement', bg: '#E3F1E6', fg: VERT, titre: key === 'territoire' ? 'La zone de chalandise de l’emplacement' : 'Le CA du dossier d’implantation ou de l’emplacement' }
-  if (source === 'system.today') return { l: 'Date du jour', bg: '#F2F2F7', fg: SEC, titre: 'Posée à la génération, modifiable' }
+  if (source === 'system.today') return { l: 'Date du jour', bg: '#EDE7DE', fg: SEC, titre: 'Posée à la génération, modifiable' }
   if (source !== 'manual' || FICHE_ETAT.has(key)) return { l: 'Fiche', bg: '#EAF0FB', fg: '#2457A6', titre: key === 'civilite' ? 'Le sexe de la fiche' : FICHE_ETAT.has(key) ? 'Onglet Profil de la fiche du candidat' : (LIB_SOURCE.get(source) ?? source) }
   if (CONDITIONS.has(key)) return { l: 'Conditions', bg: '#F6E8EA', fg: ACCENT, titre: 'Contrats → Conditions du contrat (réseau, adaptées par lieu)' }
   if (CLES_DOSSIER.has(key)) return { l: 'Fiche', bg: '#EAF0FB', fg: '#2457A6', titre: 'Fiche → Profil → « Dossier DIP et contrat » (aussi dans l’assistant franchisé et Générer)' }
-  return { l: 'À la génération', bg: '#F2F2F7', fg: SEC, titre: 'Saisi dans la fenêtre Générer, retenu pour le candidat' }
+  return { l: 'À la génération', bg: '#EDE7DE', fg: SEC, titre: 'Saisi dans la fenêtre Générer, retenu pour le candidat' }
 }
 /** Groupes du tableau des données (dans l'ordre). */
 const GROUPES_DONNEES: [string, RegExp][] = [
@@ -214,11 +214,11 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
   }
 
   if (!dip && !contrat) {
-    if (templatesLus === 'lecture') return <div style={{ fontSize: 13, color: '#86868B' }}>Lecture des modèles…</div>
+    if (templatesLus === 'lecture') return <div style={{ fontSize: 13, color: '#7A736A' }}>Lecture des modèles…</div>
     if (templatesLus === 'echec') return (
       <div style={{ fontSize: 13, color: '#9B2C2C', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         ⚠ Les modèles de documents n’ont pas pu être lus (le serveur n’a pas répondu).
-        {onRelireModeles && <button type="button" onClick={onRelireModeles} style={{ border: 0, background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '5px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>↻ Réessayer</button>}
+        {onRelireModeles && <button type="button" onClick={onRelireModeles} style={{ border: 0, background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>↻ Réessayer</button>}
       </div>)
     return <div style={{ fontSize: 13, color: '#9B2C2C' }}>⚠ Les modèles du DIP et du contrat de franchise sont introuvables — Paramètres → Documents → Modèles.</div>
   }
@@ -227,10 +227,10 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
   return (
     <div style={{ display: 'grid', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div role="group" aria-label="Présentation" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 9, padding: 3, gap: 2 }}>
+        <div role="group" aria-label="Présentation" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
           {([['chaine', '⇅ Chaîne des contrats'], ['donnees', '▦ Données']] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={vue === k} onClick={() => setVue(k)}
-              style={{ border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: vue === k ? '#fff' : 'transparent', fontWeight: 500, color: vue === k ? '#1D1D1F' : SEC, boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
+              style={{ border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: vue === k ? '#fff' : 'transparent', fontWeight: 500, color: vue === k ? '#1C1A17' : SEC, boxShadow: vue === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
           ))}
         </div>
         <span style={{ flex: 1 }} />
@@ -238,7 +238,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
       </div>
 
       {/* Le dossier : il éteint les maillons dont la condition n'est pas remplie, et donne ses valeurs au tableau. */}
-      <div className="crm-ch-dossier" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: '#F8F8FA', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '9px 14px' }}>
+      <div className="crm-ch-dossier" style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', background: '#FBF9F5', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '9px 14px' }}>
         <span style={{ fontSize: 13, fontWeight: 600 }} title="Les contrats dont la condition n’est pas remplie pour ce dossier s’éteignent ; un vrai candidat donne ses valeurs retenues (assistant franchisé, Générer)">Dossier</span>
         <select value={dossierNom} onChange={(e) => setDossierNom(e.target.value)} aria-label="Dossier" style={{ ...choix, width: 'auto', minWidth: 220, background: '#fff', border: `1px solid ${LIGNE}` }}>
           <option value="">Dossier simulé</option>
@@ -269,7 +269,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
               {brouillon && <button type="button" style={{ ...bouton, padding: '8px 14px', fontSize: 13 }} onClick={() => { setBrouillon(null); setMsg('') }}>Annuler</button>}
               <button type="button" disabled={!brouillon || busy} onClick={() => void enregistrer()}
                 title="Enregistre l’ordre, les déclencheurs, les conditions et relie chaque modèle à l’étape de son déclencheur"
-                style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: !brouillon || busy ? 'default' : 'pointer', opacity: !brouillon || busy ? 0.5 : 1 }}>
+                style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, fontFamily: 'inherit', cursor: !brouillon || busy ? 'default' : 'pointer', opacity: !brouillon || busy ? 0.5 : 1 }}>
                 {busy ? 'Enregistrement…' : 'Enregistrer la chaîne'}
               </button>
             </div>
@@ -285,9 +285,9 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
               </div>
               {annexes.map((a) => {
                 const pieces = a.annexes?.length ?? 0
-                const contenu = a.code === 'dip-annexe-7' ? badge('Le contrat', '#F2F2F7', '#1D1D1F', 170)
+                const contenu = a.code === 'dip-annexe-7' ? badge('Le contrat', '#EDE7DE', '#1C1A17', 170)
                   : a.pieceExigee ? (pieces ? badge(`📎 ${pieces} pièce${pieces > 1 ? 's' : ''}`, '#E3F1E6', VERT, 170) : badge('⚠ fichier à déposer', '#FBEBD9', AMBRE, 170))
-                  : a.jointEtude ? badge(a.etude === 'pre' ? 'texte + pré-étude' : 'texte + étude de marché', '#EAF0FB', '#2457A6', 170) : badge('texte', '#F2F2F7', SEC, 170)
+                  : a.jointEtude ? badge(a.etude === 'pre' ? 'texte + pré-étude' : 'texte + étude de marché', '#EAF0FB', '#2457A6', 170) : badge('texte', '#EDE7DE', SEC, 170)
                 const regs = docsRegistre.filter((x) => x.annexe === a.code)
                 return (
                   <div key={a.id} className="crm-ml-ligne" style={ligne}>
@@ -300,9 +300,9 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
                       const cles = av.champs.filter((c) => !c.cle.endsWith('.nl'))
                       const ok = cles.filter((c) => (termes?.reseau?.[c.cle] ?? '').trim()).length
                       return <button type="button" onClick={() => setAnnexeVars(av.code)} title="Les données de l’annexe (les mêmes pour chaque DIP), lues dans le certificat déposé"
-                        style={{ width: 120, border: 'none', borderRadius: 5, padding: '3px 6px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : { background: '#E3F1E6', color: VERT }) }}>⚙ {ok}/{cles.length} variables</button>
+                        style={{ width: 120, border: 'none', borderRadius: 999, padding: '3px 6px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : { background: '#E3F1E6', color: VERT }) }}>⚙ {ok}/{cles.length} variables</button>
                     })()}</span>
-                    <span className="crm-ml-c" style={{ width: 240, flex: '0 0 auto', fontSize: 11.5, color: regs.length ? '#1D1D1F' : '#C7C7CC' }}>
+                    <span className="crm-ml-c" style={{ width: 240, flex: '0 0 auto', fontSize: 11.5, color: regs.length ? '#1C1A17' : '#B8B2A8' }}>
                       {regs.length ? regs.map((x) => `${x.nom}${x.jointAuDip ? ' 📎' : ' (fichier à déposer)'}`).join(' · ') : '—'}
                     </span>
                   </div>
@@ -350,7 +350,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     {d.prospect ? <button type="button" onClick={() => onOuvrir(d.prospect ?? '')} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }} title="Ouvrir sa fiche">{d.prospect}</button> : <span style={{ color: MUT }}>—</span>}
                   </span>
-                  {badge(nomCourt(t?.code ?? '', t), t?.code === 'dip' ? '#F2F2F7' : '#F6E8EA', t?.code === 'dip' ? '#1D1D1F' : ACCENT, 92, t?.name)}
+                  {badge(nomCourt(t?.code ?? '', t), t?.code === 'dip' ? '#EDE7DE' : '#F6E8EA', t?.code === 'dip' ? '#1C1A17' : ACCENT, 92, t?.name)}
                   <span className="crm-ml-c" style={{ width: 150, flex: '0 0 auto', fontSize: 11.5, color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.stageLabel || '—'}</span>
                   <span className="crm-ml-c" style={{ width: 76, flex: '0 0 auto', fontSize: 11.5, fontWeight: 600, color: st.c }}>{st.l}</span>
                   <span className="crm-ml-c" style={{ width: 76, flex: '0 0 auto', fontSize: 11.5 }}>{court(d.createdAt)}</span>
@@ -370,7 +370,7 @@ export default function ModelesLegaux({ templates, templatesLus = 'ok', onRelire
 }
 
 const Interrupteur = ({ oui }: { oui: boolean }) => (
-  <span aria-hidden="true" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 14, background: oui ? VERT : '#E5E5EA', position: 'relative', transition: 'background .15s' }}>
+  <span aria-hidden="true" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 12, background: oui ? VERT : '#E6E0D8', position: 'relative', transition: 'background .15s' }}>
     <span style={{ position: 'absolute', top: 3, left: oui ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.2)', transition: 'left .15s' }} />
   </span>
 )
@@ -485,10 +485,10 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
             : plusTot ? `Son étape vient avant celle de « ${nomMaillon(plusTot.code, parCode(plusTot.code))} »`
             : m.dec === 'etape' && idxEtape(m.etape) < 0 ? 'Étape à choisir' : ''
           const gen = docsDossier && t ? docsDossier.filter((d) => d.templateId === t.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] : undefined
-          const etat = !ok ? badge('Pas pour ce dossier', '#F2F2F7', MUT, 118, 'Sa condition n’est pas remplie pour ce dossier')
+          const etat = !ok ? badge('Pas pour ce dossier', '#EDE7DE', MUT, 118, 'Sa condition n’est pas remplie pour ce dossier')
             : alerte ? badge('⚠ ordre', '#FBEBD9', AMBRE, 118, alerte)
             : gen ? badge(`✓ ${court(gen.createdAt)}`, '#E3F1E6', VERT, 118, `Généré le ${court(gen.createdAt)}${gen.createdBy ? ' par ' + gen.createdBy : ''}`)
-            : m.dec === 'demande' && !m.oblig ? badge('À la demande', '#F2F2F7', SEC, 118)
+            : m.dec === 'demande' && !m.oblig ? badge('À la demande', '#EDE7DE', SEC, 118)
             : m.oblig ? badge('À générer', '#F6E8EA', ACCENT, 118) : badge('Si besoin', '#E3F1E6', VERT, 118)
           const l = lien(m)
           const ouvert = ouverts.has(m.code)
@@ -499,7 +499,7 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
             <div key={m.code}>
               {i > 0 && (
                 <div aria-hidden="true" style={{ display: 'flex', alignItems: 'stretch', gap: 10, padding: '0 0 0 46px', minHeight: 24, fontSize: 12, color: l.delai ? ACCENT : MUT, fontWeight: l.delai ? 500 : 400, opacity: glisseIci ? 0 : 1 }}>
-                  <span style={{ width: 2, borderRadius: 1, background: l.delai ? ACCENT : '#E5E5EA', marginLeft: 11 }} />
+                  <span style={{ width: 2, borderRadius: 1, background: l.delai ? ACCENT : '#E6E0D8', marginLeft: 11 }} />
                   <span style={{ alignSelf: 'center' }}>{l.t}</span>
                 </div>
               )}
@@ -508,8 +508,8 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
                 <div className="crm-ch-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <button type="button" onPointerDown={(e) => commencer(e, m.code)} aria-label={`Déplacer « ${nomMaillon(m.code, t)} » (glisser, ou flèches haut et bas)`} title="Glisser pour changer l’ordre"
                     onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); deplacer(m.code, e.key === 'ArrowUp' ? -1 : 1) } }}
-                    style={{ width: 22, height: 30, flex: '0 0 auto', border: 'none', background: 'none', color: MUT, borderRadius: 5, cursor: glisseIci ? 'grabbing' : 'grab', fontSize: 15, letterSpacing: -2, touchAction: 'none', padding: 0 }}>⋮⋮</button>
-                  <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', background: ok ? ACCENT : '#C7C7CC', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{i + 1}</span>
+                    style={{ width: 22, height: 30, flex: '0 0 auto', border: 'none', background: 'none', color: MUT, borderRadius: 999, cursor: glisseIci ? 'grabbing' : 'grab', fontSize: 15, letterSpacing: -2, touchAction: 'none', padding: 0 }}>⋮⋮</button>
+                  <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', background: ok ? ACCENT : '#B8B2A8', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{i + 1}</span>
                   <span className="crm-ch-nom" style={{ flex: '1 1 auto', minWidth: 0, opacity: ok ? 1 : 0.45 }}>
                     <span style={{ fontSize: 14, fontWeight: 600 }}>{nomMaillon(m.code, t)}</span>
                     {!t && <span style={{ fontSize: 11.5, color: '#9B2C2C', marginLeft: 6 }}>⚠ modèle introuvable</span>}
@@ -545,7 +545,7 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
                   </span>
                   {etat}
                   <button type="button" onClick={() => basculer(m.code)} aria-expanded={ouvert} aria-label="Détail"
-                    style={{ width: 28, height: 28, flex: '0 0 auto', border: 'none', background: '#F2F2F7', borderRadius: 6, color: SEC, cursor: 'pointer', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</button>
+                    style={{ width: 28, height: 28, flex: '0 0 auto', border: 'none', background: '#EDE7DE', borderRadius: 8, color: SEC, cursor: 'pointer', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>›</button>
                 </div>
                 {ouvert && (
                   <div className="crm-ch-detail" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${LIGNE}`, fontSize: 12.5 }}>
@@ -607,7 +607,7 @@ function Chaine({ chaine, templates, stages, simu, docsDossier, nVars, nCommunes
 }
 const carteMaillon: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '10px 14px' }
 const surtitre: React.CSSProperties = { fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, marginBottom: 4 }
-const etiq: React.CSSProperties = { background: '#F2F2F7', borderRadius: 5, padding: '2px 7px', fontSize: 12, fontWeight: 500 }
+const etiq: React.CSSProperties = { background: '#EDE7DE', borderRadius: 999, padding: '2px 7px', fontSize: 12, fontWeight: 500 }
 
 /* ================= les données : une ligne par variable, une colonne par maillon ================= */
 function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVise }: {
@@ -633,17 +633,17 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
         : k === 'situation_matrimoniale' ? situationDe(cand, 'fr')
           : k === 'deuxieme_personne' || /_2$/.test(k) ? personne2De(cand, k, 'fr') : ''
   const valeur = (v: typeof variables[number]): { t: string; o: string; c: string } => {
-    if (deLaFiche(v.key)) return { t: deLaFiche(v.key), o: 'fiche', c: '#1D1D1F' }
-    if (cand && (vals[v.key] ?? '').trim()) return { t: vals[v.key], o: 'ce candidat', c: '#1D1D1F' }
-    if (cand && v.key === 'associe' && associeDe(cand, 'fr')) return { t: associeDe(cand, 'fr'), o: 'fiche', c: '#1D1D1F' }
-    if (cand && duCand[v.source]) return { t: duCand[v.source], o: 'fiche', c: '#1D1D1F' }
+    if (deLaFiche(v.key)) return { t: deLaFiche(v.key), o: 'fiche', c: '#1C1A17' }
+    if (cand && (vals[v.key] ?? '').trim()) return { t: vals[v.key], o: 'ce candidat', c: '#1C1A17' }
+    if (cand && v.key === 'associe' && associeDe(cand, 'fr')) return { t: associeDe(cand, 'fr'), o: 'fiche', c: '#1C1A17' }
+    if (cand && duCand[v.source]) return { t: duCand[v.source], o: 'fiche', c: '#1C1A17' }
     if (CONDITIONS.has(v.key)) {
-      if ((reseau[v.key] ?? '').trim()) return { t: reseau[v.key], o: 'réseau', c: '#1D1D1F' }
-      if (v.defaut) return { t: v.defaut, o: 'défaut', c: '#1D1D1F' }
+      if ((reseau[v.key] ?? '').trim()) return { t: reseau[v.key], o: 'réseau', c: '#1C1A17' }
+      if (v.defaut) return { t: v.defaut, o: 'défaut', c: '#1C1A17' }
       return { t: 'non fixée', o: '', c: AMBRE }
     }
     if (v.source !== 'manual') return { t: LIB_SOURCE.get(v.source) ?? v.source, o: '', c: SEC }
-    if (v.defaut && !/^\[|^_+$|^…+$/.test(v.defaut)) return { t: v.defaut, o: 'défaut', c: '#1D1D1F' }
+    if (v.defaut && !/^\[|^_+$|^…+$/.test(v.defaut)) return { t: v.defaut, o: 'défaut', c: '#1C1A17' }
     return { t: 'à saisir', o: '', c: MUT }
   }
   const n = { tout: variables.length, commune: variables.filter((v) => v.dans.size > 1).length, propre: variables.filter((v) => v.dans.size === 1).length }
@@ -654,8 +654,8 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
         {([['tout', 'Toutes'], ['commune', 'Communes'], ['propre', 'Propres à un contrat']] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setFiltre(k)}
             title={k === 'commune' ? 'Citées par au moins deux contrats : une seule valeur pour tous' : k === 'propre' ? 'Citées par un seul contrat' : undefined}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: 6, padding: '6px 10px', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: filtre === k ? ACCENT : '#F2F2F7', color: filtre === k ? '#fff' : '#1D1D1F' }}>
-            {l}<span style={{ fontSize: 11, borderRadius: 5, padding: '0 6px', minWidth: 22, textAlign: 'center', background: filtre === k ? 'rgba(255,255,255,.22)' : '#fff', color: filtre === k ? '#fff' : SEC }}>{n[k]}</span>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: filtre === k ? ACCENT : '#EDE7DE', color: filtre === k ? '#fff' : '#1C1A17' }}>
+            {l}<span style={{ fontSize: 11, borderRadius: 999, padding: '0 6px', minWidth: 22, textAlign: 'center', background: filtre === k ? 'rgba(255,255,255,.22)' : '#fff', color: filtre === k ? '#fff' : SEC }}>{n[k]}</span>
           </button>
         ))}
         {vise && <button type="button" onClick={() => setVise('')} style={{ ...bouton, background: '#F6E8EA', color: ACCENT }}>Seulement « {nomMaillon(vise, templates.find((t) => t.code === vise))} » ✕</button>}
@@ -671,7 +671,7 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
             <span style={{ width: 240, flex: '0 0 auto' }}>{cand ? `Valeur — ${cand.name}` : 'Valeur'}</span>
             {chaine.map((m) => (
               <button key={m.code} type="button" onClick={() => setVise(vise === m.code ? '' : m.code)} title={`${nomMaillon(m.code, templates.find((t) => t.code === m.code))} — un clic : seulement ses données`}
-                style={{ width: COL, flex: '0 0 auto', border: 'none', borderRadius: 5, padding: '3px 0', background: vise === m.code ? '#F6E8EA' : 'transparent', color: vise === m.code ? ACCENT : MUT, fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ width: COL, flex: '0 0 auto', border: 'none', borderRadius: 999, padding: '3px 0', background: vise === m.code ? '#F6E8EA' : 'transparent', color: vise === m.code ? ACCENT : MUT, fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', cursor: 'pointer', fontFamily: 'inherit' }}>
                 {nomCourt(m.code, templates.find((t) => t.code === m.code))}
               </button>
             ))}
@@ -679,7 +679,7 @@ function Donnees({ chaine, templates, variables, reseau, cand, vals, vise, setVi
           </div>
           {ordreG.filter((g) => parGroupe.has(g)).map((g) => (
             <div key={g}>
-              <div style={{ padding: '10px 14px 4px', fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, background: '#FBFBFD', borderTop: `1px solid ${LIGNE}` }}>{g} · {parGroupe.get(g)!.length}</div>
+              <div style={{ padding: '10px 14px 4px', fontSize: 11, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>{g} · {parGroupe.get(g)!.length}</div>
               {parGroupe.get(g)!.map((v) => {
                 const src = sourceDe(v.key, v.source)
                 const val = valeur(v)
@@ -753,13 +753,13 @@ function Apercu({ modele, variables, reseau, layout, onClose, onImprimer }: {
   const html = useMemo(() => applyLayout(layout, rendreModele(modele, variables, reseau, false, lang), aNl ? lang : 'fr'), [modele, variables, reseau, layout, lang, aNl])
   return (
     <div className="crm-plein-fond" onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 250, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, width: 'min(920px, 100%)', height: 'min(92vh, 1100px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 'min(920px, 100%)', height: 'min(92vh, 1100px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: `1px solid ${LIGNE}` }}>
           <span style={{ fontSize: 14, fontWeight: 600, flex: 1, minWidth: 0 }} title="Valeurs du réseau et défauts posés ; les données du candidat restent surlignées">Aperçu — {modele.name}</span>
-          <div role="group" aria-label="Langue" title={aNl ? 'Version française ou néerlandaise' : 'Pas de version néerlandaise'} style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+          <div role="group" aria-label="Langue" title={aNl ? 'Version française ou néerlandaise' : 'Pas de version néerlandaise'} style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2 }}>
             {(['fr', 'nl'] as const).map((l) => (
               <button key={l} type="button" aria-pressed={lang === l} disabled={l === 'nl' && !aNl} onClick={() => setLang(l)}
-                style={{ border: 'none', borderRadius: 5, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: l === 'nl' && !aNl ? 'default' : 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1D1D1F' : '#86868B', opacity: l === 'nl' && !aNl ? 0.45 : 1 }}>{l.toUpperCase()}</button>
+                style={{ border: 'none', borderRadius: 999, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: l === 'nl' && !aNl ? 'default' : 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1C1A17' : '#7A736A', opacity: l === 'nl' && !aNl ? 0.45 : 1 }}>{l.toUpperCase()}</button>
             ))}
           </div>
           <button type="button" onClick={() => onImprimer(lang)} style={bouton} title="Tel qu’il s’imprime : sauts de page, n° de page, paraphe">🖨 Imprimer en PDF</button>

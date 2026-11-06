@@ -18,10 +18,10 @@ import { getImmersionInvite, submitImmersion, type ImmersionInvite } from './api
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
-const INK = '#1D1D1F'
-const MUT = '#86868B'
-const BD = 'rgba(60,60,67,.1)'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const INK = '#1C1A17'
+const MUT = '#7A736A'
+const BD = 'rgba(34,34,34,.1)'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 const QUESTIONS: { titre: string; aide: string }[] = [
   { titre: 'Tenue du rythme et présence physique', aide: "A-t-il tenu la journée du début à la fin, sans décrocher, sans écourter, sans multiplier les pauses ?" },
@@ -37,16 +37,16 @@ const teinteNote = (n: number) =>
 
 const lectureDuScore = (s: number) =>
   s >= 40 ? { c: VERT, t: "Profil solide. Enchaîner rapidement sur le rendez-vous avec le conjoint." }
-    : s >= 30 ? { c: '#5A5A5F', t: "GO possible, mais avec un point identifié à creuser. La justification écrite devient déterminante." }
+    : s >= 30 ? { c: '#5C5852', t: "GO possible, mais avec un point identifié à creuser. La justification écrite devient déterminante." }
       : s >= 20 ? { c: AMBRE, t: "Doute sérieux. Un GO à ce niveau doit être argumenté par écrit et validé par le responsable recrutement." }
         : { c: '#9B2C2C', t: "NO GO. On ne prolonge pas un dossier pour ne pas décevoir quelqu'un." }
 
 const champ: React.CSSProperties = {
-  border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '10px 12px',
+  border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
   fontSize: '13.5px', fontFamily: FONT, background: '#fff', color: INK, width: '100%', boxSizing: 'border-box',
 }
 const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 6 }
-const carte: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 16, padding: '18px 20px', marginBottom: 14 }
+const carte: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 12, padding: '18px 20px', marginBottom: 14 }
 
 function Ecran({ children }: { children: React.ReactNode }) {
   return (
@@ -149,7 +149,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
   return (
     <Ecran>
-      <p style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: '0 0 4px' }}>
+      <p style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 4px' }}>
         L'Atelier By — parcours candidat franchisé
       </p>
       <h1 style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 6px' }}>Évaluation de la journée d'immersion</h1>
@@ -185,7 +185,7 @@ export function ImmersionForm({ token }: { token: string }) {
           <span style={{ fontSize: '13px', fontWeight: 600 }}>Barème</span>
           <span style={{ fontSize: '12px', color: MUT }}>
             <b style={{ color: '#9B2C2C' }}>1–3</b> insuffisant · <b style={{ color: AMBRE }}>4–5</b> fragile ·{' '}
-            <b style={{ color: '#5A5A5F' }}>6–7</b> correct · <b style={{ color: VERT }}>8–10</b> solide
+            <b style={{ color: '#5C5852' }}>6–7</b> correct · <b style={{ color: VERT }}>8–10</b> solide
           </span>
         </div>
 
@@ -200,9 +200,9 @@ export function ImmersionForm({ token }: { token: string }) {
                   <button key={n} type="button" aria-pressed={on}
                     onClick={() => { setErr(''); setNotes((l) => l.map((v, li) => (li === i ? n : v))) }}
                     style={{
-                      width: 36, height: 36, borderRadius: 9, cursor: 'pointer', fontFamily: FONT,
-                      border: '1px solid ' + (on ? ACCENT : 'rgba(60,60,67,.16)'),
-                      background: on ? ACCENT : teinteNote(n), color: on ? '#fff' : '#5A5A5F',
+                      width: 36, height: 36, borderRadius: 8, cursor: 'pointer', fontFamily: FONT,
+                      border: '1px solid ' + (on ? ACCENT : 'rgba(34,34,34,.16)'),
+                      background: on ? ACCENT : teinteNote(n), color: on ? '#fff' : '#5C5852',
                       fontSize: '12.5px', fontWeight: on ? 700 : 600,
                     }}>{n}</button>
                 )
@@ -211,7 +211,7 @@ export function ImmersionForm({ token }: { token: string }) {
           </div>
         ))}
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', background: '#F8F8FA', border: '1px solid ' + BD, borderRadius: 14, padding: '15px 18px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', background: '#FBF9F5', border: '1px solid ' + BD, borderRadius: 12, padding: '15px 18px' }}>
           <div>
             <div style={lb}>Total — calculé</div>
             <div style={{ fontSize: '12.5px', color: MUT, marginTop: 4 }}>
@@ -220,13 +220,13 @@ export function ImmersionForm({ token }: { token: string }) {
           </div>
           {lect && (
             <div style={{ flex: 1, minWidth: 200, maxWidth: 360 }}>
-              <div style={{ height: 8, borderRadius: 6, background: '#EFECE6', overflow: 'hidden' }}>
-                <i style={{ display: 'block', height: '100%', borderRadius: 6, width: `${((total ?? 0) / 50) * 100}%`, background: lect.c }} />
+              <div style={{ height: 8, borderRadius: 8, background: '#EFECE6', overflow: 'hidden' }}>
+                <i style={{ display: 'block', height: '100%', borderRadius: 8, width: `${((total ?? 0) / 50) * 100}%`, background: lect.c }} />
               </div>
               <div style={{ fontSize: '11.5px', color: lect.c, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{lect.t}</div>
             </div>
           )}
-          <div style={{ fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: lect?.c ?? '#C7C7CC' }}>
+          <div style={{ fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: lect?.c ?? '#B8B2A8' }}>
             {total ?? '—'}<span style={{ fontSize: '16px', color: MUT, fontWeight: 400 }}>/50</span>
           </div>
         </div>
@@ -241,7 +241,7 @@ export function ImmersionForm({ token }: { token: string }) {
               <button key={k} type="button" onClick={() => corrige(setDecision)(k)} aria-pressed={on}
                 style={{
                   flex: 1, borderRadius: 12, padding: '14px', textAlign: 'center', cursor: 'pointer', fontFamily: FONT,
-                  border: '2px solid ' + (on ? col : 'rgba(60,60,67,.14)'),
+                  border: '2px solid ' + (on ? col : 'rgba(34,34,34,.14)'),
                   background: on ? bg : '#fff', color: on ? col : MUT, fontSize: '15px', fontWeight: 600,
                 }}>{txt}</button>
             )
@@ -285,7 +285,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
       <button type="button" onClick={envoyer} disabled={envoi}
         style={{
-          width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 9,
+          width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8,
           padding: '15px', fontSize: '15px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer',
           fontFamily: FONT, opacity: envoi ? 0.6 : 1,
         }}>{envoi ? 'Enregistrement…' : "Enregistrer l'évaluation"}</button>

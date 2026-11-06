@@ -6,21 +6,21 @@
 :root {
   --color-primary: #8D1D2C;
   --color-primary-hover: #6d1622;
-  --color-text: #1D1D1F;
-  --color-text-primary: #1D1D1F;
-  --color-text-secondary: #5A5A5F;
-  --color-text-muted: #86868B;
+  --color-text: #1C1A17;
+  --color-text-primary: #1C1A17;
+  --color-text-secondary: #5C5852;
+  --color-text-muted: #7A736A;
   --color-surface: #FFFFFF;
   --color-bg: #FFFFFF;
   --color-background: #FFFFFF;
-  --color-background-secondary: #F2F2F7;
-  --color-border-secondary: rgba(60, 60, 67, .29);
-  --color-border-tertiary: #E5E5EA;
+  --color-background-secondary: #EDE7DE;
+  --color-border-secondary: rgba(34,34,34, .29);
+  --color-border-tertiary: #E6E0D8;
   --color-collection-border: #C17A2A;
   --color-on-abricot: #6B4420;
   --pkg-abricot: #E8913A;
-  --font-ui: 'Inter', -apple-system, system-ui, sans-serif;
-  --font-display: 'Inter', -apple-system, system-ui, sans-serif;
+  --font-ui: 'Gotham UI', -apple-system, system-ui, sans-serif;
+  --font-display: 'Gotham UI', -apple-system, system-ui, sans-serif;
 }
 
 /* L'écran occupe toute la hauteur sous le menu : la carte s'y étend. */
@@ -32,11 +32,11 @@
 .sc-root { font-family: var(--font-ui); color: var(--color-text); }
 .sc-root .btn-primary { background: var(--color-primary); color: #fff; border: none; border-radius: 9px; padding: 9px 14px;
   font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
-.sc-root .btn-secondary { background: #F2F2F7; border: 0.5px solid transparent; color: #1D1D1F; border-radius: 9px; padding: 9px 14px;
+.sc-root .btn-secondary { background: #EDE7DE; border: 0.5px solid transparent; color: #1C1A17; border-radius: 9px; padding: 9px 14px;
   font-family: var(--font-ui); font-size: 13px; font-weight: 500; cursor: pointer; line-height: 1.2; }
 .sc-root .btn-primary:disabled, .sc-root .btn-secondary:disabled { opacity: .5; cursor: default; }
-.sc-root .t-section-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.25; color: #1D1D1F; letter-spacing: -0.01em; }
-.sc-root .t-admin-label { font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #5A5A5F; }
+.sc-root .t-section-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; line-height: 1.25; color: #1C1A17; letter-spacing: -0.01em; }
+.sc-root .t-admin-label { font-family: var(--font-ui); font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: #5C5852; }
 .sc-root .icon-circle { width: 18px; height: 18px; border-radius: 50%; border: 0.5px solid var(--color-border-secondary); background: transparent;
-  color: #5A5A5F; display: inline-flex; align-items: center; justify-content: center; }
-.sc-root input, .sc-root select, .sc-root textarea { color: #1D1D1F; }
+  color: #5C5852; display: inline-flex; align-items: center; justify-content: center; }
+.sc-root input, .sc-root select, .sc-root textarea { color: #1C1A17; }

@@ -159,11 +159,11 @@ function Bars({ data, color = ACCENT, height = 120, labelWidth = 130 }: { data: 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
       {data.map((d, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ flex: `0 0 ${labelWidth}px`, fontSize: '12px', color: '#5A5A5F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
-          <div style={{ flex: 1, height: 9, borderRadius: 6, background: '#F2F2F7', overflow: 'hidden' }}>
+          <span style={{ flex: `0 0 ${labelWidth}px`, fontSize: '12px', color: '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+          <div style={{ flex: 1, height: 9, borderRadius: 8, background: '#EDE7DE', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: (d.value / max * 100) + '%', background: color, transition: 'width .35s ease' }} />
           </div>
-          <span style={{ flex: '0 0 34px', textAlign: 'right', fontSize: '12px', fontWeight: 600, color: '#1D1D1F' }}>{d.value}</span>
+          <span style={{ flex: '0 0 34px', textAlign: 'right', fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>{d.value}</span>
         </div>
       ))}
     </div>
@@ -175,9 +175,9 @@ function MonthCols({ data, color = ACCENT }: { data: MonthPoint[]; color?: strin
     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6, height: 130, padding: '4px 2px 0' }}>
       {data.map((d, i) => (
         <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0 }} title={`${d.label} : ${d.value}`}>
-          <span style={{ fontSize: '10.5px', fontWeight: 600, color: d.value ? '#1D1D1F' : '#C9C3B8' }}>{d.value || ''}</span>
-          <div style={{ width: '100%', maxWidth: 26, height: Math.max(3, d.value / max * 92), borderRadius: 5, background: d.value ? color : '#F2F2F7' }} />
-          <span style={{ fontSize: '9.5px', color: '#86868B', whiteSpace: 'nowrap' }}>{d.label}</span>
+          <span style={{ fontSize: '10.5px', fontWeight: 600, color: d.value ? '#1C1A17' : '#C9C3B8' }}>{d.value || ''}</span>
+          <div style={{ width: '100%', maxWidth: 26, height: Math.max(3, d.value / max * 92), borderRadius: 999, background: d.value ? color : '#EDE7DE' }} />
+          <span style={{ fontSize: '9.5px', color: '#7A736A', whiteSpace: 'nowrap' }}>{d.label}</span>
         </div>
       ))}
     </div>
@@ -190,12 +190,12 @@ function DeltaChip({ d, invert = false }: { d: Delta; invert?: boolean }) {
   const diff = d.now - d.prev
   const up = diff > 0
   const good = invert ? !up : up
-  const col = diff === 0 ? '#86868B' : good ? GREEN : RUBY
-  const bg = diff === 0 ? '#F2F2F7' : good ? '#E7F2EA' : '#FBEEEF'
+  const col = diff === 0 ? '#7A736A' : good ? GREEN : RUBY
+  const bg = diff === 0 ? '#EDE7DE' : good ? '#E7F2EA' : '#FBEEEF'
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 600, color: col, background: bg, borderRadius: 6, padding: '2px 9px' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 600, color: col, background: bg, borderRadius: 8, padding: '2px 9px' }}>
       {diff === 0 ? '=' : up ? '▲' : '▼'} {diff === 0 ? 'stable' : `${diff > 0 ? '+' : ''}${diff}`}
-      <span style={{ fontWeight: 500, color: '#86868B' }}>vs période préc.</span>
+      <span style={{ fontWeight: 500, color: '#7A736A' }}>vs période préc.</span>
     </span>
   )
 }
@@ -209,7 +209,7 @@ export function HomeTileGrid({ stats, ready, periodDays, onOpen }: {
     return (
       <div className="crm-tiles crm-tiles-6">
         {TILE_ORDER.map((k) => (
-          <div key={k} style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px', minHeight: 148 }}>
+          <div key={k} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px', minHeight: 148 }}>
             <div className="crm-skel" style={{ width: 130, height: 12, marginBottom: 14 }} />
             <div className="crm-skel" style={{ width: 90, height: 30, marginBottom: 12 }} />
             <div className="crm-skel" style={{ width: '80%', height: 10 }} />
@@ -224,20 +224,20 @@ export function HomeTileGrid({ stats, ready, periodDays, onOpen }: {
         const s = t[k]
         return (
           <button key={k} className="crm-tile" onClick={() => onOpen(k)} aria-label={`${s.title} — voir le détail`}
-            style={{ textAlign: 'left', background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px', cursor: 'pointer', fontFamily: 'inherit', boxShadow: 'none', minHeight: 148, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            style={{ textAlign: 'left', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px', cursor: 'pointer', fontFamily: 'inherit', boxShadow: 'none', minHeight: 148, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-              <span style={{ width: 30, height: 30, borderRadius: 9, background: s.iconBg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flex: '0 0 auto' }}>{s.icon}</span>
-              <span style={{ fontSize: '12px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>{s.title}</span>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#AEAEB2" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 'auto', flex: '0 0 auto' }}><path d="m9 18 6-6-6-6" /></svg>
+              <span style={{ width: 30, height: 30, borderRadius: 8, background: s.iconBg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, flex: '0 0 auto' }}>{s.icon}</span>
+              <span style={{ fontSize: '12px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>{s.title}</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: 'auto', flex: '0 0 auto' }}><path d="m9 18 6-6-6-6" /></svg>
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div>
-                <div style={{ fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: s.tone ?? '#1D1D1F', lineHeight: 1.1 }}>{s.value}</div>
+                <div style={{ fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: s.tone ?? '#1C1A17', lineHeight: 1.1 }}>{s.value}</div>
                 <div style={{ marginTop: 6 }}><DeltaChip d={s.delta} invert={s.deltaInvert} /></div>
               </div>
               {s.spark && <Spark points={s.spark} color={s.tone ?? ACCENT} />}
             </div>
-            <div style={{ fontSize: '12px', color: '#86868B', lineHeight: 1.5, marginTop: 'auto' }}>{s.context}</div>
+            <div style={{ fontSize: '12px', color: '#7A736A', lineHeight: 1.5, marginTop: 'auto' }}>{s.context}</div>
           </button>
         )
       })}
@@ -290,10 +290,10 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
   const idxOf = (c: Candidate) => candidates.indexOf(c)
   const head = tileSummaries(m, periodDays)[tile]
 
-  const section: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px', boxShadow: 'none' }
-  const h3: React.CSSProperties = { fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F', margin: '0 0 12px' }
-  const th: React.CSSProperties = { textAlign: 'left', fontSize: '11px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, padding: '6px 10px', borderBottom: '1px solid rgba(60,60,67,.1)' }
-  const td: React.CSSProperties = { fontSize: '12.5px', color: '#3A3A3C', padding: '7px 10px', borderBottom: '1px solid rgba(60,60,67,.06)' }
+  const section: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px', boxShadow: 'none' }
+  const h3: React.CSSProperties = { fontSize: '13.5px', fontWeight: 600, color: '#1C1A17', margin: '0 0 12px' }
+  const th: React.CSSProperties = { textAlign: 'left', fontSize: '11px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, padding: '6px 10px', borderBottom: '1px solid rgba(34,34,34,.1)' }
+  const td: React.CSSProperties = { fontSize: '12.5px', color: '#5C5852', padding: '7px 10px', borderBottom: '1px solid rgba(34,34,34,.06)' }
 
   const DEFS: Record<TileKey, { def: string; calc: string }> = {
     pipeline: { def: 'Nombre de candidats dont le parcours est en cours (non clôturés), avec le rythme des arrivées.', calc: 'Actifs = candidats non clôturés (filtres localisation/campagne appliqués). Arrivées = candidats créés dans la période, comparés à la période précédente de même durée.' },
@@ -308,7 +308,7 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
   return (
     <div style={{ animation: 'crmUp .25s ease' }}>
       {/* Retour : bouton visible en haut à gauche + le retour navigateur fait pareil. */}
-      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
+      <button onClick={onBack} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 16 }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         Retour à l'Analyse
       </button>
@@ -317,9 +317,9 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
         <span style={{ width: 38, height: 38, borderRadius: 11, background: head.iconBg, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 19 }}>{head.icon}</span>
         <div>
           <h1 title={`${d.def}\n${d.calc}`} style={{ fontSize: '24px', fontWeight: 400, letterSpacing: '-.02em', margin: 0 }}>{head.title}</h1>
-          <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 2 }}>{head.context}</div>
+          <div style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 2 }}>{head.context}</div>
         </div>
-        <div style={{ marginLeft: 'auto', fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: head.tone ?? '#1D1D1F' }}>{head.value}</div>
+        <div style={{ marginLeft: 'auto', fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: head.tone ?? '#1C1A17' }}>{head.value}</div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 16 }}>
@@ -385,7 +385,7 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
                 <thead><tr><th style={th}>Campagne</th><th style={th}>Budget</th><th style={th}>Candidats</th><th style={th}>Coût / lead</th><th style={th}>Convertis</th></tr></thead>
                 <tbody>{[...m.perCampaign].sort((a, b) => b.count - a.count).map((r) => (
                   <tr key={r.campaign.id}>
-                    <td style={{ ...td, fontWeight: 600 }}>{r.campaign.name}{r.campaign.platform ? <span style={{ color: '#86868B', fontWeight: 400 }}> · {r.campaign.platform}</span> : ''}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{r.campaign.name}{r.campaign.platform ? <span style={{ color: '#7A736A', fontWeight: 400 }}> · {r.campaign.platform}</span> : ''}</td>
                     <td style={td}>{eur(r.campaign.spend)}</td><td style={td}>{r.count}</td>
                     <td style={{ ...td, fontWeight: 600 }}>{r.costPerLead == null ? '—' : eur(r.costPerLead)}</td><td style={td}>{r.converted}</td>
                   </tr>
@@ -411,14 +411,14 @@ export function TileDetail({ tile, stats, periodDays, onBack, onOpenCandidate, c
 
 function KV({ k, v }: { k: string; v: string }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 2px', borderBottom: '1px solid rgba(60,60,67,.06)' }}>
-      <span style={{ fontSize: '12.5px', color: '#5A5A5F' }}>{k}</span>
-      <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F' }}>{v}</span>
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '7px 2px', borderBottom: '1px solid rgba(34,34,34,.06)' }}>
+      <span style={{ fontSize: '12.5px', color: '#5C5852' }}>{k}</span>
+      <span style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>{v}</span>
     </div>
   )
 }
 function EmptyNote() {
-  return <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '14px 4px', textAlign: 'center' }}>Aucune donnée sur la période sélectionnée.</div>
+  return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '14px 4px', textAlign: 'center' }}>Aucune donnée sur la période sélectionnée.</div>
 }
 
 /* ---- routage par hash : #analyse/<tuile> ---------------------------------- */

@@ -193,7 +193,7 @@ export function BlocPersonne2({ valeur, onChange, styleLbl, styleIn, accent }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ ...styleLbl, margin: 0, flex: 1 }} title="Une seconde personne présente la candidature avec le candidat : reprise dans le DIP, l'accusé de réception et le paraphe de chaque document">Deuxième personne (co-candidat)</span>
         <button type="button" role="switch" aria-checked={on} aria-label="Deuxième personne" onClick={() => maj({ actif: !on })}
-          style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? accent : '#D8D8DC', position: 'relative', transition: 'background .2s' }}>
+          style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: on ? accent : '#E6E0D8', position: 'relative', transition: 'background .2s' }}>
           <span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
         </button>
       </div>

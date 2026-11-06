@@ -81,7 +81,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   const manquants = lignes ? lignes.filter((l, k) => textes[k].fr.trim() && l.origine === 'aucune').length : 0
   const pastille = (o: LigneTraduction['origine']) => {
     const m = { manuel: ['✓ relue', '#E7F2EA', '#1A6629'], ia: ['automatique', '#EEF3FA', BLEU], aucune: ['pas encore traduite', '#FBF6EC', '#8A6215'] }[o]
-    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: m[1], color: m[2], borderRadius: 6, padding: '3px 8px' }}>{m[0]}</span>
+    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: m[1], color: m[2], borderRadius: 8, padding: '3px 8px' }}>{m[0]}</span>
   }
 
   return (
@@ -89,49 +89,49 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
       <button type="button" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
         <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: BLEU, fontWeight: 600 }}>🌐 Traductions</span>
-        <span style={{ flex: 1, fontSize: '11.5px', color: '#86868B' }}>{intro ?? 'NL · EN'}</span>
-        <span style={{ color: '#AEAEB2', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+        <span style={{ flex: 1, fontSize: '11.5px', color: '#7A736A' }}>{intro ?? 'NL · EN'}</span>
+        <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </button>
       {ouvert && (
         <div style={{ padding: '0 14px 14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-            <div role="tablist" style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 6, padding: 3 }}>
+            <div role="tablist" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3 }}>
               {(['nl', 'en'] as const).map((l) => (
                 <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
-                  style={{ border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1D1D1F' : '#86868B' }}>
+                  style={{ border: 'none', borderRadius: 8, padding: '5px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1C1A17' : '#7A736A' }}>
                   {l === 'nl' ? 'NL · Néerlandais' : 'EN · Anglais'}
                 </button>
               ))}
             </div>
             {manquants > 0 && (
               <button type="button" onClick={() => void generer('tout')} disabled={busy !== null}
-                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 6, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 ✨ {busy === 'tout' ? 'Traduction…' : `Traduire les ${manquants} texte${manquants > 1 ? 's' : ''} manquant${manquants > 1 ? 's' : ''}`}
               </button>
             )}
           </div>
           {msg && <div style={{ fontSize: '12px', color: msg.ok ? '#1A6629' : ACCENT, marginBottom: 8 }}>{msg.t}</div>}
-          {!lignes ? <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Chargement…</div> : textes.map((t, i) => {
+          {!lignes ? <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Chargement…</div> : textes.map((t, i) => {
             if (!t.fr.trim()) return null
             const l = lignes[i]
             const val = brouillons[i] ?? l?.txt ?? ''
             const modifie = brouillons[i] !== undefined && brouillons[i] !== (l?.txt ?? '')
             return (
-              <div key={i} style={{ borderTop: '1px solid rgba(60,60,67,.08)', padding: '10px 0' }}>
+              <div key={i} style={{ borderTop: '1px solid rgba(34,34,34,.08)', padding: '10px 0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: '12px', fontWeight: 600, color: '#1D1D1F' }}>{t.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>{t.label}</span>
                   {pastille(l?.origine ?? 'aucune')}
                 </div>
-                <div style={{ fontSize: '11.5px', color: '#86868B', whiteSpace: 'pre-wrap', maxHeight: 70, overflow: 'hidden', marginBottom: 6, borderLeft: '2px solid #ECECF0', paddingLeft: 8 }}>{t.fr}</div>
+                <div style={{ fontSize: '11.5px', color: '#7A736A', whiteSpace: 'pre-wrap', maxHeight: 70, overflow: 'hidden', marginBottom: 6, borderLeft: '2px solid #E6E0D8', paddingLeft: 8 }}>{t.fr}</div>
                 <textarea className="crm-in" rows={t.lignes ?? 2} value={val} placeholder={l?.origine === 'aucune' ? 'Pas encore traduit — « ✨ Traduire », ou écrivez la traduction vous-même.' : ''}
                   title="Gardez les {variables} et les liens tels quels"
                   onChange={(e) => setBrouillons((b) => ({ ...b, [i]: e.target.value }))}
-                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '8px 10px', fontSize: '13px', lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical', background: '#fff' }} />
+                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '8px 10px', fontSize: '13px', lineHeight: 1.5, fontFamily: 'inherit', resize: 'vertical', background: '#fff' }} />
                 {/* SMS : ce que coûte la traduction, comme sous le français. */}
                 {t.sms && val.trim() && (() => {
                   const k = coutSms(val), kFr = coutSms(t.fr)
                   return (
-                    <div style={{ fontSize: '11px', color: k.parts > kFr.parts ? '#8A6215' : '#AEAEB2', marginTop: 4 }}>
+                    <div style={{ fontSize: '11px', color: k.parts > kFr.parts ? '#8A6215' : '#B8B2A8', marginTop: 4 }}>
                       {val.length} caractères · {k.parts} SMS{k.unicode ? ' (caractère hors alphabet SMS — À, ç, ï, ’… : 70 par SMS)' : ''}
                       {k.parts > kFr.parts ? ` — le français tient en ${kFr.parts}` : ''}
                     </div>
@@ -145,7 +145,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
                     <button type="button" onClick={() => void relue(i)} disabled={busy !== null} style={btn('#1A6629', true)}>{modifie ? 'Enregistrer la correction' : '✓ Marquer comme relue'}</button>
                   )}
                   {l && l.origine !== 'aucune' && (
-                    <button type="button" onClick={() => void oublier(i)} disabled={busy !== null} title="Effacer cette traduction : la suivante sera regénérée automatiquement." style={btn('#86868B', false)}>Effacer</button>
+                    <button type="button" onClick={() => void oublier(i)} disabled={busy !== null} title="Effacer cette traduction : la suivante sera regénérée automatiquement." style={btn('#7A736A', false)}>Effacer</button>
                   )}
                 </div>
               </div>
@@ -158,6 +158,6 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
 }
 
 const btn = (c: string, plein: boolean): React.CSSProperties => ({
-  border: plein ? 'none' : '1px solid rgba(60,60,67,.16)', background: plein ? c : '#fff', color: plein ? '#fff' : c,
-  borderRadius: 6, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  border: plein ? 'none' : '1px solid rgba(34,34,34,.16)', background: plein ? c : '#fff', color: plein ? '#fff' : c,
+  borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
 })

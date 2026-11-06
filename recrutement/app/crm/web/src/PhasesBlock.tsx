@@ -19,14 +19,14 @@ import { saveSettings, type AiSettings } from './api'
 
 const ACCENT = '#8D1D2C'
 /** Palette proposée : les teintes maison d'abord, puis de quoi distinguer. */
-const PALETTE = ['#8d1d2c', '#e38a3c', '#1a6629', '#2f5d7c', '#6c5cc4', '#86868B', '#a75f16', '#4b3f7a']
+const PALETTE = ['#8d1d2c', '#e38a3c', '#1a6629', '#2f5d7c', '#6c5cc4', '#7A736A', '#a75f16', '#4b3f7a']
 
 const input: React.CSSProperties = {
-  border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '9px 12px',
-  fontSize: '13.5px', fontFamily: 'inherit', color: '#1D1D1F', background: '#fff', minWidth: 0,
+  border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 12px',
+  fontSize: '13.5px', fontFamily: 'inherit', color: '#1C1A17', background: '#fff', minWidth: 0,
 }
 const btn: React.CSSProperties = {
-  border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6,
+  border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
   padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px', fontSize: '13px' }
@@ -102,7 +102,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
   }
 
   return (
-    <div className="crm-card" style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '20px 22px', marginBottom: 18 }}>
+    <div className="crm-card" style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '20px 22px', marginBottom: 18 }}>
       <h3 style={{ margin: '0 0 16px', fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>🎨 Phases du parcours</h3>
 
       {/* L'aperçu AVANT les réglages : on voit ce qu'on fabrique pendant qu'on
@@ -113,7 +113,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
             {apercu.map((ph, k) => {
               const fin = (k + 1 < apercu.length ? apercu[k + 1].start : N) - 1
               return (
-                <div key={k} style={{ flex: fin - ph.start + 1, minWidth: 0, height: 20, borderRadius: 6, background: ph.color, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+                <div key={k} style={{ flex: fin - ph.start + 1, minWidth: 0, height: 20, borderRadius: 8, background: ph.color, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
                   <span style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', color: phaseInk(ph.color), padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ph.name}</span>
                 </div>
               )
@@ -121,14 +121,14 @@ export function PhasesBlock({ stages, settings, onSaved }: {
           </div>
           <div style={{ display: 'flex', gap: 3 }}>
             {Array.from({ length: N }, (_, i) => (
-              <div key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '9.5px', color: '#AEAEB2', fontWeight: 600 }}>{i + 1}</div>
+              <div key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '9.5px', color: '#B8B2A8', fontWeight: 600 }}>{i + 1}</div>
             ))}
           </div>
         </div>
       )}
 
       {rows.length === 0 && (
-        <p style={{ fontSize: '12.5px', color: '#AEAEB2', margin: '0 0 12px' }}>
+        <p style={{ fontSize: '12.5px', color: '#B8B2A8', margin: '0 0 12px' }}>
           Aucune phase.
         </p>
       )}
@@ -141,16 +141,16 @@ export function PhasesBlock({ stages, settings, onSaved }: {
                 teintes de la marque sans les retaper. */}
             <input type="color" value={phaseColor(r.color)} onChange={(e) => patch(i, { color: e.target.value })}
               title="Couleur de la phase"
-              style={{ width: 40, height: 38, padding: 2, border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, background: '#fff', cursor: 'pointer', flex: '0 0 auto' }} />
+              style={{ width: 40, height: 38, padding: 2, border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, background: '#fff', cursor: 'pointer', flex: '0 0 auto' }} />
             <div style={{ display: 'flex', gap: 4, flex: '0 0 auto' }}>
               {PALETTE.map((c) => (
                 <button key={c} onClick={() => patch(i, { color: c })} title={c}
-                  style={{ width: 18, height: 18, borderRadius: '50%', background: c, cursor: 'pointer', border: phaseColor(r.color) === c ? '2px solid #1D1D1F' : '1px solid rgba(60,60,67,.18)', padding: 0 }} />
+                  style={{ width: 18, height: 18, borderRadius: '50%', background: c, cursor: 'pointer', border: phaseColor(r.color) === c ? '2px solid #1C1A17' : '1px solid rgba(34,34,34,.18)', padding: 0 }} />
               ))}
             </div>
             <input style={{ ...input, flex: 1, minWidth: 150 }} value={r.name} maxLength={60}
               onChange={(e) => patch(i, { name: e.target.value })} placeholder="Nom de la phase — ex. Précontrat" />
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5A5A5F', flex: '0 0 auto' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5852', flex: '0 0 auto' }}>
               {/* La première phase commence forcément à l'étape 1 : la laisser
                   réglable créerait des étapes orphelines en tête de parcours. */}
               Débute à
@@ -180,7 +180,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
         {rows.length > 0 && <button style={btn} onClick={() => { setMsg(null); setRows([]) }} title="Les lignes de candidats s'afficheront sans bande">Retirer les phases</button>}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <span style={{ fontSize: '12.5px', color: msg ? (msg.ok ? '#1A6629' : '#8D1D2C') : 'transparent' }}>{msg ? (msg.ok ? '✓ ' : '⚠ ') + msg.text : '.'}</span>
         <button style={{ ...primary, opacity: saving || bloque ? 0.45 : 1, cursor: bloque ? 'not-allowed' : 'pointer' }} disabled={saving} onClick={save}
           title={bloque ? "Corrigez le point signalé : une phase serait perdue à l'enregistrement." : undefined}>{saving ? '…' : 'Enregistrer les phases'}</button>

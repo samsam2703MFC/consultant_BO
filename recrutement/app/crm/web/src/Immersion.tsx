@@ -17,18 +17,18 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
 const VIOLET = '#4B3F7A'
-const MUT = '#86868B'
-const BD = 'rgba(60,60,67,.1)'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const MUT = '#7A736A'
+const BD = 'rgba(34,34,34,.1)'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
-  border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6,
+  border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
   padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 16px', fontSize: '12.5px' }
 const champ: React.CSSProperties = {
-  border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '9px 11px',
-  fontSize: '13px', fontFamily: FONT, background: '#fff', color: '#1D1D1F', width: '100%', boxSizing: 'border-box',
+  border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 11px',
+  fontSize: '13px', fontFamily: FONT, background: '#fff', color: '#1C1A17', width: '100%', boxSizing: 'border-box',
 }
 const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 5 }
 
@@ -54,7 +54,7 @@ function VerdictJour({ d }: { d: ImmersionDay }) {
   if (d.decision === 'NOGO') return <span style={{ ...pill, background: '#FBEEEF', color: '#9B2C2C' }}>⛔ NO GO</span>
   return <span style={{ ...pill, background: '#EFEDF6', color: VIOLET }}>⚖ Avis divergents</span>
 }
-const pill: React.CSSProperties = { borderRadius: 6, padding: '4px 11px', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { borderRadius: 8, padding: '4px 11px', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }
 
 /** Une évaluation : rendue (on la déplie) ou en attente (on relance). */
 function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t: string) => void }) {
@@ -72,7 +72,7 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
           </div>
           <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>
             {rendu
-              ? <>{e.arrivee} → {e.depart}{duree(e.arrivee, e.depart) ? <span style={{ color: '#C7C7CC' }}> ({duree(e.arrivee, e.depart)})</span> : null}</>
+              ? <>{e.arrivee} → {e.depart}{duree(e.arrivee, e.depart) ? <span style={{ color: '#B8B2A8' }}> ({duree(e.arrivee, e.depart)})</span> : null}</>
               : <>Lien envoyé à {e.hostEmail}{e.sentAt ? ' · ' + e.sentAt.slice(0, 10) : ''}</>}
           </div>
         </div>
@@ -105,8 +105,8 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
           <div style={{ fontSize: '11.5px', color: teinte, fontWeight: 600, marginBottom: 10 }}>{e.lecture.texte}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
             {['Rythme et présence', 'Contact client', 'Engagement', 'Questions et curiosité', 'Lucidité et projection'].map((q, i) => (
-              <span key={q} title={q} style={{ border: '1px solid ' + BD, borderRadius: 9, padding: '5px 9px', fontSize: '11px', color: '#5A5A5F' }}>
-                {q} <b style={{ color: '#1D1D1F' }}>{e.notes[i] ?? '—'}</b>
+              <span key={q} title={q} style={{ border: '1px solid ' + BD, borderRadius: 8, padding: '5px 9px', fontSize: '11px', color: '#5C5852' }}>
+                {q} <b style={{ color: '#1C1A17' }}>{e.notes[i] ?? '—'}</b>
               </span>
             ))}
           </div>
@@ -115,7 +115,7 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
             .map(([t, v]) => (
               <div key={t as string} style={{ marginBottom: 9 }}>
                 <div style={lb}>{t}</div>
-                <div style={{ fontSize: '12.5px', lineHeight: 1.6, color: '#5A5A5F', whiteSpace: 'pre-wrap' }}>{v}</div>
+                <div style={{ fontSize: '12.5px', lineHeight: 1.6, color: '#5C5852', whiteSpace: 'pre-wrap' }}>{v}</div>
               </div>
             ))}
         </div>
@@ -174,7 +174,7 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
       </div>
 
       {ouvrir && (
-        <div style={{ border: '1px solid rgba(141,29,44,.25)', borderRadius: 14, padding: '16px 18px', background: '#FBFBFD', marginBottom: 14 }}>
+        <div style={{ border: '1px solid rgba(141,29,44,.25)', borderRadius: 12, padding: '16px 18px', background: '#FBF9F5', marginBottom: 14 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
             <div>
               <label style={lb}>Date de l'immersion *</label>
@@ -217,13 +217,13 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
       )}
 
       {days.map((d) => (
-        <div key={d.id} style={{ border: '1px solid ' + BD, borderRadius: 14, padding: '14px 16px', marginBottom: 12, background: '#FFFFFF' }}>
+        <div key={d.id} style={{ border: '1px solid ' + BD, borderRadius: 12, padding: '14px 16px', marginBottom: 12, background: '#FFFFFF' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 11 }}>
             <VerdictJour d={d} />
             <span style={{ fontSize: '14px', fontWeight: 600 }}>{frDate(d.date)}</span>
             {d.spot ? <span style={{ fontSize: '12.5px', color: MUT }}>· {d.spot}</span> : null}
             {d.scoreMoyen !== null && d.evals.length > 1 && (
-              <span style={{ fontSize: '12px', color: MUT }}>· moyenne <b style={{ color: '#1D1D1F' }}>{d.scoreMoyen}</b>/50</span>
+              <span style={{ fontSize: '12px', color: MUT }}>· moyenne <b style={{ color: '#1C1A17' }}>{d.scoreMoyen}</b>/50</span>
             )}
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
               {d.evals.every((e) => !e.submittedAt) && (

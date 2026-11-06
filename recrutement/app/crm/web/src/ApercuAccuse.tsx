@@ -16,7 +16,7 @@ import { apercuEtroit } from './docmerge'
  * ouvrables. Rien n'est envoyé ni écrit.
  */
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
+const MUT = '#7A736A'
 const LANGUES = [['fr', 'Français'], ['nl', 'Néerlandais'], ['en', 'Anglais']] as const
 type Lg = typeof LANGUES[number][0]
 
@@ -49,22 +49,22 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
   )
 
   return createPortal(
-    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Inter',-apple-system,system-ui,sans-serif", color: '#1D1D1F', WebkitFontSmoothing: 'antialiased' }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(0,0,0,.28)' }}>
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17', WebkitFontSmoothing: 'antialiased' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.5)', backdropFilter: 'blur(3px)' }} />
+      <div style={{ position: 'relative', width: 'min(720px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, padding: '20px 22px 18px', boxShadow: '0 24px 60px rgba(0,0,0,.28)' }}>
         <button onClick={onClose} aria-label="Fermer" style={{ position: 'absolute', top: 12, right: 14, width: 32, height: 32, borderRadius: '50%', border: 'none', background: 'transparent', color: MUT, fontSize: 22, lineHeight: 1, cursor: 'pointer' }}>×</button>
         <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 4 }}>Aperçu · e-mail automatique « Dossier reçu »</div>
         <div style={{ fontSize: '18px', fontWeight: 600, marginBottom: 4 }}>Ce que reçoit un nouveau candidat</div>
         <div title="Part tout seul à chaque nouvelle demande (page franchise, Facebook / Instagram), dans la langue du candidat. Modèle enregistré : une modification de l'instant met quelques secondes à s'y voir."
           style={{ fontSize: '12px', color: MUT, lineHeight: 1.5, marginBottom: 12 }}>
-          Exemple : <b style={{ color: '#5A5A5F' }}>{d?.exemple?.nom ?? 'Marie Dupont'}</b> — rien n'est envoyé.
+          Exemple : <b style={{ color: '#5C5852' }}>{d?.exemple?.nom ?? 'Marie Dupont'}</b> — rien n'est envoyé.
         </div>
 
         {/* La langue du candidat : chacune se relit à part. */}
         <div style={{ display: 'flex', gap: 6, marginBottom: 12, flexWrap: 'wrap' }}>
           {LANGUES.map(([k, nom]) => (
             <button key={k} onClick={() => setLang(k)} aria-pressed={lang === k}
-              style={{ width: 150, flex: '0 0 auto', border: '1px solid ' + (lang === k ? ACCENT : 'transparent'), background: lang === k ? ACCENT : '#F2F2F7', color: lang === k ? '#fff' : '#5A5A5F', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ width: 150, flex: '0 0 auto', border: '1px solid ' + (lang === k ? ACCENT : 'transparent'), background: lang === k ? ACCENT : '#EDE7DE', color: lang === k ? '#fff' : '#5C5852', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {k.toUpperCase()} · {nom}
             </button>
           ))}
@@ -80,14 +80,14 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
             {(d.manque ?? []).length > 0 && alerte(<>Ne partirai{(d.manque ?? []).length > 1 ? 'en' : ''}t pas : {(d.manque ?? []).join(', ')}.</>, true)}
 
             <div title="Lien du questionnaire montré en exemple : le vrai, personnel, est créé pour chaque candidat à l'envoi."
-              style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid rgba(60,60,67,.1)', background: '#F8F8FA' }}>
+              style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderBottom: '1px solid rgba(34,34,34,.1)', background: '#FBF9F5' }}>
                 <span style={{ fontSize: '11px', color: MUT, flex: '0 0 auto' }}>Objet</span>
-                <span style={{ fontSize: '13.5px', fontWeight: 600, flex: 1, minWidth: 0 }}>{d.subject || <span style={{ color: '#AEAEB2' }}>(sans objet)</span>}</span>
-                <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(60,60,67,.14)', borderRadius: 6, overflow: 'hidden' }}>
+                <span style={{ fontSize: '13.5px', fontWeight: 600, flex: 1, minWidth: 0 }}>{d.subject || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</span>
+                <span style={{ display: 'inline-flex', flex: '0 0 auto', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, overflow: 'hidden' }}>
                   {([[true, 'Rendu'], [false, 'Texte']] as const).map(([v, l]) => (
                     <button key={l} onClick={() => setRendu(v)} disabled={v && !d.html}
-                      style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5A5A5F', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+                      style={{ border: 'none', background: rendu === v ? ACCENT : '#fff', color: rendu === v ? '#fff' : '#5C5852', padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
                   ))}
                 </span>
               </div>
@@ -98,25 +98,25 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
 
             {/* Les pièces qui partent, chacune ouvrable : c'est la question
                 qu'on se pose avant qu'un e-mail parte tout seul. */}
-            <div style={{ marginTop: 12, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '11px 14px' }}>
+            <div style={{ marginTop: 12, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '11px 14px' }}>
               <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 8 }}>
                 Pièces jointes ({(d.annexes ?? []).length})
               </div>
               {(d.annexes ?? []).length === 0 && (
-                <div title="Onglet Attendus de cette étape → « Annexes PDF de l'étape »." style={{ fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.5 }}>Aucune annexe.</div>
+                <div title="Onglet Attendus de cette étape → « Annexes PDF de l'étape »." style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.5 }}>Aucune annexe.</div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {(d.annexes ?? []).map((a, i) => (
                   <div key={a.key || i} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                     {a.key
                       ? <a href={urlPiece(a.key)} target="_blank" rel="noreferrer"
-                          style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', textDecoration: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, background: '#fff', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 600 }}>👁 Ouvrir</a>
+                          style={{ width: 82, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', textDecoration: 'none', border: '1px solid rgba(141,29,44,.3)', color: ACCENT, background: '#fff', borderRadius: 8, padding: '3px 0', fontSize: '11.5px', fontWeight: 600 }}>👁 Ouvrir</a>
                       : <span style={{ width: 82, flex: '0 0 auto' }} />}
                     <span style={{ fontSize: '12.5px', fontWeight: 600, wordBreak: 'break-word' }}>📄 {a.name}</span>
                     <span style={{ fontSize: '11px', color: MUT }}>{ko(a.size)}</span>
                     {a.repli
                       ? <span style={{ fontSize: '11px', fontWeight: 600, color: '#B4690E' }}>version française — pas de version en {nomLangue}</span>
-                      : a.lang ? <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 6, padding: '2px 8px' }}>version {a.lang.toUpperCase()}</span> : null}
+                      : a.lang ? <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '2px 8px' }}>version {a.lang.toUpperCase()}</span> : null}
                   </div>
                 ))}
               </div>
@@ -124,7 +124,7 @@ export default function ApercuAccuse({ onClose }: { onClose: () => void }) {
           </>
         )}
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-          <button onClick={onClose} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+          <button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 20px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
         </div>
       </div>
     </div>,

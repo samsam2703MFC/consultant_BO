@@ -25,7 +25,7 @@ import { BandeauLangue, langOf } from './langue'
 import { clamp, isAbandoned, type Candidate, type Stage } from './data'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 
 /** Ce que la modale rend à l'application quand la relecture lui revient. */
@@ -35,10 +35,10 @@ export type ComposeChoice =
   | { kind: 'document'; candidate: string; documentId: number }
 
 const input: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1D1D1F',
-  background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '10px 12px',
+  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
+  background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
 
 export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent, smsPret = true, onActiverAnnexes }: {
   open: boolean
@@ -122,11 +122,11 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
 
   const Choice = ({ icon, bg, title, sub, badge, on, dim }: { icon: string; bg?: string; title: string; sub?: React.ReactNode; badge?: React.ReactNode; on: () => void; dim?: boolean }) => (
     <button onClick={dim ? undefined : on} disabled={dim} className={dim ? undefined : 'crm-card'}
-      style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: '12px 13px', marginBottom: 8, cursor: dim ? 'default' : 'pointer', fontFamily: FONT, opacity: dim ? .55 : 1, transition: 'border-color .2s,box-shadow .25s' }}>
-      <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', background: bg ?? '#F2F2F7' }}>{icon}</span>
+      style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '12px 13px', marginBottom: 8, cursor: dim ? 'default' : 'pointer', fontFamily: FONT, opacity: dim ? .55 : 1, transition: 'border-color .2s,box-shadow .25s' }}>
+      <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', background: bg ?? '#EDE7DE' }}>{icon}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: '13px', fontWeight: 600 }}>{title}</span>
-        {sub && <span style={{ display: 'block', fontSize: '11.5px', color: '#86868B', lineHeight: 1.5, marginTop: 2 }}>{sub}</span>}
+        {sub && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', lineHeight: 1.5, marginTop: 2 }}>{sub}</span>}
       </span>
       {badge}
     </button>
@@ -136,20 +136,20 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
     /* 250 : « Écrire… » s'ouvre aussi par Ctrl+K pendant qu'une fiche (240) est
        ouverte ; à égalité, la fiche peinte après la recouvrait. */
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.46)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: 'min(620px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.26)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#1D1D1F' }}>
+      <div onClick={onClose} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.46)', backdropFilter: 'blur(3px)' }} />
+      <div style={{ position: 'relative', width: 'min(620px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.26)', animation: 'crmUp .22s ease', fontFamily: FONT, color: '#1C1A17' }}>
         <div style={{ padding: '20px 22px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em' }}>{step === 0 ? 'Écrire à…' : step === 1 ? `Écrire à ${who}` : mode === 'sms' ? `SMS à ${who}` : 'Message libre'}</div>
-            <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>✕</button>
+            <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 34, height: 34, cursor: 'pointer', fontFamily: 'inherit', flex: '0 0 auto' }}>✕</button>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', margin: '14px 0 16px' }}>
             {(['À qui', 'Quel message', 'Relecture & envoi'] as const).map((t, i) => (
               <span key={t} style={{ display: 'contents' }}>
-                {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(60,60,67,.14)', margin: '0 9px' }} />}
+                {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(34,34,34,.14)', margin: '0 9px' }} />}
                 <button onClick={() => i < step && setStep(i as 0 | 1)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1D1D1F' : i < step ? '#5A5A5F' : '#AEAEB2' }}>
-                  <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E5E5EA', color: i === step ? '#fff' : i < step ? '#1A6629' : '#86868B' }}>{i < step ? '✓' : i + 1}</span>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1C1A17' : i < step ? '#5C5852' : '#B8B2A8' }}>
+                  <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E6E0D8', color: i === step ? '#fff' : i < step ? '#1A6629' : '#7A736A' }}>{i < step ? '✓' : i + 1}</span>
                   {t}
                 </button>
               </span>
@@ -162,15 +162,15 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
           {step === 0 && (
             <>
               <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un nom, un e-mail, une localisation…" style={{ ...input, marginBottom: 12 }} />
-              {hits.length === 0 && <div style={{ fontSize: '13px', color: '#AEAEB2', padding: '18px 0', textAlign: 'center' }}>Aucun candidat pour « {q} ».</div>}
+              {hits.length === 0 && <div style={{ fontSize: '13px', color: '#B8B2A8', padding: '18px 0', textAlign: 'center' }}>Aucun candidat pour « {q} ».</div>}
               {hits.map((c) => (
                 <button key={c.name} className="crm-card" onClick={() => { setWho(c.name); setStep(1) }}
-                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#F2F2F7', border: '1px solid transparent', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
+                  style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#EDE7DE', border: '1px solid transparent', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
-                    <span style={{ display: 'block', fontSize: '11.5px', color: c.email ? '#86868B' : '#9B2C2C' }}>{c.email || "pas d'e-mail — à renseigner dans sa fiche"}</span>
+                    <span style={{ display: 'block', fontSize: '11.5px', color: c.email ? '#7A736A' : '#9B2C2C' }}>{c.email || "pas d'e-mail — à renseigner dans sa fiche"}</span>
                   </span>
-                  <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#86868B' }}>{c.zone}</span>
+                  <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A' }}>{c.zone}</span>
                 </button>
               ))}
             </>
@@ -208,7 +208,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
 
           {step === 2 && cand && mode === 'email' && (
             <>
-              <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 12 }}>À : <b style={{ color: '#1D1D1F' }}>{cand.email || '—'}</b></div>
+              <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 12 }}>À : <b style={{ color: '#1C1A17' }}>{cand.email || '—'}</b></div>
               <div style={{ marginBottom: 12 }}>
                 <label style={lbl}>Objet</label>
                 <BandeauLangue lang={cand.lang} nom={cand.name} textes={[subject, body]} onTraduit={([a, b]) => { setSubject(a); setBody(b) }} />
@@ -220,17 +220,17 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               </div>
               <div style={{ marginBottom: 14 }}>
                 <label style={lbl}>Pièces jointes{docIds.length ? ` (${docIds.length})` : ''}</label>
-                {joignables.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Aucun document disponible.</div>}
+                {joignables.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucun document disponible.</div>}
                 {/* Cochées = jointes. Les documents du candidat d'abord, les génériques ensuite. */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
                   {[...joignables.filter((d) => d.prospect), ...joignables.filter((d) => !d.prospect)].map((d) => {
                     const on = docIds.includes(d.id)
                     const plein = !on && docIds.length >= 10
                     return (
-                      <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', color: plein ? '#AEAEB2' : '#1D1D1F', cursor: plein ? 'default' : 'pointer' }}>
+                      <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', color: plein ? '#B8B2A8' : '#1C1A17', cursor: plein ? 'default' : 'pointer' }}>
                         <input type="checkbox" checked={on} disabled={plein} onChange={(e) => setDocIds((prev) => e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id))} style={{ accentColor: ACCENT }} />
-                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}{d.stageLabel ? <span style={{ color: '#86868B' }}> — {d.stageLabel}</span> : null}</span>
-                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5A5A5F', background: d.prospect ? '#E7F2EA' : '#F2F2F7', borderRadius: 6, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
+                        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}{d.stageLabel ? <span style={{ color: '#7A736A' }}> — {d.stageLabel}</span> : null}</span>
+                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5C5852', background: d.prospect ? '#E7F2EA' : '#EDE7DE', borderRadius: 8, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
                       </label>
                     )
                   })}
@@ -239,7 +239,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 {docIds.length < 10 && (
                   <button type="button" onClick={() => setImporter(true)}
                     title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à ce message."
-                    style={{ marginTop: 8, border: '1px dashed transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
+                    style={{ marginTop: 8, border: '1px dashed transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
                 )}
               </div>
               {importer && (
@@ -261,10 +261,10 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
             {step === 2 && mode === 'email' && (
               <button className="crm-cta" onClick={sendFree} disabled={busy || !cand?.email || !subject.trim() || !body.trim()}
-                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#C7C7CC' : ACCENT, color: '#fff', borderRadius: 9, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#B8B2A8' : ACCENT, color: '#fff', borderRadius: 8, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                 {busy ? 'Envoi…' : 'Envoyer'}
               </button>
             )}

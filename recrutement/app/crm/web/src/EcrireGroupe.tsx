@@ -24,7 +24,7 @@ import { aSigne, type Candidate } from './data'
  */
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 /** Clé d'un destinataire dans la liste à cocher : son adresse, à défaut son nom. */
 const cleDest = (c: Candidate) => (c.email ?? '').trim().toLowerCase() || 'n:' + c.name
 
@@ -199,14 +199,14 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
   }
 
   const champ: React.CSSProperties = {
-    width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10,
-    padding: '10px 12px', fontSize: '13.5px', fontFamily: 'inherit', color: '#1D1D1F', background: '#fff',
+    width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10,
+    padding: '10px 12px', fontSize: '13.5px', fontFamily: 'inherit', color: '#1C1A17', background: '#fff',
   }
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#86868B', margin: '14px 0 6px' }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#7A736A', margin: '14px 0 6px' }
   const onglet = (on: boolean): React.CSSProperties => ({
     border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600,
-    padding: '7px 16px', borderRadius: 9, background: on ? '#fff' : 'transparent',
-    color: on ? ACCENT : '#86868B', boxShadow: on ? '0 1px 3px rgba(60,60,67,.12)' : 'none',
+    padding: '7px 16px', borderRadius: 8, background: on ? '#fff' : 'transparent',
+    color: on ? ACCENT : '#7A736A', boxShadow: on ? '0 1px 3px rgba(34,34,34,.12)' : 'none',
   })
 
   /* Fichiers du projet : ceux qui restent cochés. Un plan ne part qu'aux
@@ -219,18 +219,18 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={() => !envoi && onClose()} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.5)', backdropFilter: 'blur(3px)' }} />
-      <div style={{ position: 'relative', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: '22px 24px 20px', boxShadow: '0 20px 60px rgba(0,0,0,.3)', fontFamily: FONT, color: '#1D1D1F' }}>
+      <div onClick={() => !envoi && onClose()} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.5)', backdropFilter: 'blur(3px)' }} />
+      <div style={{ position: 'relative', width: 'min(680px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 12, padding: '22px 24px 20px', boxShadow: '0 20px 60px rgba(0,0,0,.3)', fontFamily: FONT, color: '#1C1A17' }}>
 
-        <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }}>Informer un groupe</div>
+        <div style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }}>Informer un groupe</div>
         <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 4 }}>
           À {vises.length} candidat{vises.length > 1 ? 's' : ''} · {titre}
         </div>
-        <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 14, lineHeight: 1.6 }}>
+        <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 14, lineHeight: 1.6 }}>
           <b>{avecMail.length}</b> ont une adresse e-mail · <b>{avecTel.length}</b> ont un mobile.
         </div>
 
-        <div style={{ display: 'inline-flex', gap: 4, background: '#F2F2F7', borderRadius: 11, padding: 3, marginBottom: 4 }}>
+        <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 11, padding: 3, marginBottom: 4 }}>
           <button onClick={() => { setCanal('email'); setModeleId('') }} style={onglet(canal === 'email')}>✉ E-mail ({avecMail.length})</button>
           <button onClick={() => { setCanal('sms'); setModeleId('') }} style={onglet(canal === 'sms')}>💬 SMS ({avecTel.length})</button>
         </div>
@@ -245,14 +245,14 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           const tous = (on: boolean) => setCoches((xs) => { const n = new Set(xs); for (const c of montres) { if (on) n.add(cleDest(c)); else n.delete(cleDest(c)) } return n })
           const col: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
           const pastille = (t: string, fond: string, fg: string): React.ReactNode => (
-            <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: fond, color: fg, borderRadius: 6, padding: '2px 0' }}>{t}</span>
+            <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: fond, color: fg, borderRadius: 8, padding: '2px 0' }}>{t}</span>
           )
           const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }
           return (
-            <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, marginTop: 12, overflow: 'hidden' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)' }}>
+            <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, marginTop: 12, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
                 <span style={{ fontSize: '12.5px', fontWeight: 600 }}>Destinataires</span>
-                <span style={{ fontSize: '12px', color: '#86868B' }}><b style={{ color: '#1D1D1F' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {destinataires.length}</span>
+                <span style={{ fontSize: '12px', color: '#7A736A' }}><b style={{ color: '#1C1A17' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {destinataires.length}</span>
                 <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
                   <button type="button" style={lien} onClick={() => tous(true)}>Tout cocher</button>
                   <button type="button" style={lien} onClick={() => tous(false)}>Tout décocher</button>
@@ -261,7 +261,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
               {liste.length > 8 && (
                 <div style={{ padding: '8px 12px 0' }}>
                   <input value={chercheDest} onChange={(e) => setChercheDest(e.target.value)} placeholder="🔍 Chercher un nom, une adresse, un numéro…"
-                    style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit' }} />
+                    style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px', fontSize: '12.5px', fontFamily: 'inherit' }} />
                 </div>
               )}
               <div style={{ maxHeight: 232, overflowY: 'auto', padding: '4px 0' }}>
@@ -271,16 +271,16 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                   return (
                     <label key={cleDest(c)} title={c.closed ? 'Dossier arrêté : décoché d’office' : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
                       <input type="checkbox" checked={on} onChange={() => basculer(c)} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
-                      <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '13px', fontWeight: 600, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
-                      <span title={contact(c) || undefined} style={{ ...col, width: 200, fontSize: '12px', color: joignable ? '#5A5A5F' : '#AEAEB2' }}>{contact(c) || (canal === 'email' ? 'pas d’adresse e-mail' : 'pas de mobile')}</span>
+                      <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '13px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                      <span title={contact(c) || undefined} style={{ ...col, width: 200, fontSize: '12px', color: joignable ? '#5C5852' : '#B8B2A8' }}>{contact(c) || (canal === 'email' ? 'pas d’adresse e-mail' : 'pas de mobile')}</span>
                       <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 600, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
-                      {c.closed ? pastille('arrêté', '#F2F2F7', '#86868B')
+                      {c.closed ? pastille('arrêté', '#EDE7DE', '#7A736A')
                         : !joignable ? pastille(canal === 'email' ? 'sans e-mail' : 'sans mobile', '#FBF6EC', '#8A6215')
                         : <span style={{ ...col, width: 92 }} />}
                     </label>
                   )
                 })}
-                {montres.length === 0 && <div style={{ padding: '10px 12px', fontSize: '12px', color: '#AEAEB2' }}>Personne ne correspond à « {chercheDest} ».</div>}
+                {montres.length === 0 && <div style={{ padding: '10px 12px', fontSize: '12px', color: '#B8B2A8' }}>Personne ne correspond à « {chercheDest} ».</div>}
               </div>
             </div>
           )
@@ -317,11 +317,11 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           </select>
           {modeleId !== '' && (
             <button onClick={supprimerModele} title="Supprimer ce modèle"
-              style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#9B2C2C', borderRadius: 9, padding: '9px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Supprimer</button>
+              style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#9B2C2C', borderRadius: 8, padding: '9px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Supprimer</button>
           )}
         </div>
         {modelesDuCanal.length === 0 && (
-          <div style={{ fontSize: '11px', color: '#AEAEB2', marginTop: 6 }}>Aucun modèle {canal === 'email' ? 'd’e-mail' : 'de SMS'} enregistré.</div>
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6 }}>Aucun modèle {canal === 'email' ? 'd’e-mail' : 'de SMS'} enregistré.</div>
         )}
 
         {canal === 'email' ? (
@@ -340,12 +340,12 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             <textarea ref={smsRef} value={texteSms} onChange={(e) => setTexteSms(e.target.value)} rows={5}
               style={{ ...champ, lineHeight: 1.6, resize: 'vertical' }}
               placeholder={'Bonjour {prenom}, seance d\'info L\'Atelier By a {lieu} le 18/09 a 19h.'} />
-            <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 6 }}>
+            <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 6 }}>
               {texteSms.length} caractère{texteSms.length > 1 ? 's' : ''} · <b>{sms.parts || 0} SMS</b> par destinataire
               {cible.length > 0 && <> · <b>{sms.parts * cible.length} SMS</b> au total</>}
             </div>
             {sms.unicode && (
-              <div style={{ borderLeft: '3px solid #E38A3C', background: '#F8F8FA', padding: '9px 13px', fontSize: '11.5px', lineHeight: 1.55, color: '#5A5A5F', marginTop: 8 }}>
+              <div style={{ borderLeft: '3px solid #E38A3C', background: '#FBF9F5', padding: '9px 13px', fontSize: '11.5px', lineHeight: 1.55, color: '#5C5852', marginTop: 8 }}>
                 <b>Un caractère hors alphabet SMS a été détecté (À, ç, ï, ’…).</b> La limite passe de 160 à {sms.limite} caractères par SMS — le coût double souvent.
               </div>
             )}
@@ -354,14 +354,14 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
         {/* Variables : cliquables, insérées au curseur. */}
         <div style={{ marginTop: 10 }}>
-          <div title="Insérée au curseur" style={{ fontSize: '11px', color: '#AEAEB2', marginBottom: 6 }}>Variables</div>
+          <div title="Insérée au curseur" style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 6 }}>Variables</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(canal === 'email'
               ? [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['email', 'Son adresse e-mail'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['ville', 'Ville de l’emplacement (« Hannut »)'], ['formulaire', 'Lien vers le questionnaire choisi ci-dessous — propre à chaque destinataire']]
               : [['prenom', 'Prénom du candidat'], ['nom', 'Nom complet'], ['lieu', 'Emplacement visé, tel qu’il est sur sa fiche'], ['ville', 'Ville de l’emplacement (« Hannut »)']]
             ).map(([k, aide]) => (
               <button key={k} type="button" title={aide} onClick={() => inserer(`{${k}}`)}
-                style={{ fontSize: '11px', background: '#F2F2F7', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${k}}`}</button>
+                style={{ fontSize: '11px', background: '#EDE7DE', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 8, padding: '3px 8px', cursor: 'pointer', fontFamily: 'ui-monospace,Menlo,monospace' }}>{`{${k}}`}</button>
             ))}
           </div>
         </div>
@@ -374,7 +374,7 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
         {pieces && canal === 'email' && (
           <>
             <label style={lbl}>Fichiers du projet <span style={{ color: ACCENT, fontWeight: 600 }}>· {piecesJointes.length} joint{piecesJointes.length > 1 ? 's' : ''}</span></label>
-            <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '4px 10px' }}>
+            <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '4px 10px' }}>
               {pieces.fichiers.map((f) => {
                 const on = piecesChoisies.has(f.ref)
                 const lock = verrouille(f)
@@ -382,19 +382,19 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                   : nSignes === 0 ? { t: '🔒 personne n’a signé', bg: '#FBEEEF', fg: '#9B2C2C' }
                   : { t: `🔒 aux ${nSignes} signé${nSignes > 1 ? 's' : ''}`, bg: '#FBF1DE', fg: '#8A5A12' }
                 return (
-                  <label key={f.ref} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(60,60,67,.06)', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
+                  <label key={f.ref} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(34,34,34,.06)', cursor: 'pointer', opacity: on ? 1 : 0.55 }}>
                     <input type="checkbox" checked={on} onChange={() => setPiecesChoisies((xs) => { const n = new Set(xs); if (n.has(f.ref)) n.delete(f.ref); else n.add(f.ref); return n })}
                       style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }} />
-                    <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.nom}><b>{f.nom}</b> <span style={{ color: '#86868B' }}>· {f.taille >= 1048576 ? `${(f.taille / 1048576).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(f.taille / 1024))} Ko`}</span></span>
+                    <span style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.nom}><b>{f.nom}</b> <span style={{ color: '#7A736A' }}>· {f.taille >= 1048576 ? `${(f.taille / 1048576).toFixed(1).replace('.', ',')} Mo` : `${Math.max(1, Math.round(f.taille / 1024))} Ko`}</span></span>
                     <a href={urlFichierProjet(pieces.opp, f.ref)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}
                       style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: 600, color: ACCENT, textDecoration: 'none' }}>👁 Ouvrir</a>
-                    <span style={{ flex: '0 0 auto', width: 150, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: etat.bg, color: etat.fg, borderRadius: 5, padding: '3px 0' }}>{etat.t}</span>
+                    <span style={{ flex: '0 0 auto', width: 150, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: etat.bg, color: etat.fg, borderRadius: 999, padding: '3px 0' }}>{etat.t}</span>
                   </label>
                 )
               })}
             </div>
             {piecesJointes.some(verrouille) && (
-              <div style={{ fontSize: '11.5px', color: '#5A5A5F', marginTop: 6, lineHeight: 1.5 }}>
+              <div style={{ fontSize: '11.5px', color: '#5C5852', marginTop: 6, lineHeight: 1.5 }}>
                 🔒 Plans et fichiers « après signature » : seulement aux candidats qui ont signé ; les autres reçoivent le message sans eux.
               </div>
             )}
@@ -421,9 +421,9 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
             <label style={lbl}>
               Joindre un document {docsChoisis.length > 0 && <span style={{ color: ACCENT, fontWeight: 600 }}>· {docsChoisis.length} sur 5</span>}
             </label>
-            {docs.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Aucun document disponible (onglet Documents).</div>}
+            {docs.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Aucun document disponible (onglet Documents).</div>}
             {docs.length > 0 && (
-              <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ maxHeight: 150, overflowY: 'auto', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {docs.map((d) => {
                   const on = docsChoisis.includes(d.id)
                   const plein = !on && docsChoisis.length >= 5
@@ -432,8 +432,8 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
                       <input type="checkbox" checked={on} disabled={plein}
                         onChange={() => setDocsChoisis((xs) => on ? xs.filter((x) => x !== d.id) : [...xs, d.id])}
                         style={{ marginTop: 2, accentColor: ACCENT }} />
-                      <span style={{ fontSize: '12.5px', color: '#3A3A3C', lineHeight: 1.45 }}>
-                        {d.name}{d.prospect && <span style={{ color: '#86868B' }}> · {d.prospect}</span>}
+                      <span style={{ fontSize: '12.5px', color: '#5C5852', lineHeight: 1.45 }}>
+                        {d.name}{d.prospect && <span style={{ color: '#7A736A' }}> · {d.prospect}</span>}
                       </span>
                     </label>
                   )
@@ -448,13 +448,13 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
 
             <div style={{ marginTop: 12 }}>
               <button onClick={() => setApercu((a) => !a)}
-                style={{ border: '1px solid ' + (apercu ? ACCENT : 'transparent'), background: apercu ? ACCENT : '#F2F2F7', color: apercu ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ border: '1px solid ' + (apercu ? ACCENT : 'transparent'), background: apercu ? ACCENT : '#EDE7DE', color: apercu ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {apercu ? "Masquer l'aperçu" : "Voir l'aperçu"}
               </button>
             </div>
             {apercu && (
-              <div style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, overflow: 'hidden', marginTop: 12 }}>
-                <div style={{ padding: '11px 14px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.1)', fontSize: '14px', fontWeight: 600 }}>{sujet.trim() || <span style={{ color: '#AEAEB2' }}>(sans objet)</span>}</div>
+              <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, overflow: 'hidden', marginTop: 12 }}>
+                <div style={{ padding: '11px 14px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.1)', fontSize: '14px', fontWeight: 600 }}>{sujet.trim() || <span style={{ color: '#B8B2A8' }}>(sans objet)</span>}</div>
                 <iframe title="aperçu-lettre" sandbox=""
                   srcDoc={apercuEtroit(applyMailLayout(settings?.mailLayout, textToEmailHtml(corps.replace(/\{prenom\}/g, 'Marie').replace(/\{nom\}/g, 'Marie Dupont').replace(/\{lieu\}/g, titre).replace(/\{ville\}/g, titre.split(/\s+[—–-]\s+/)[0]))))}
                   style={{ width: '100%', height: '38vh', border: 'none', background: '#fff', display: 'block' }} />
@@ -463,16 +463,16 @@ export default function EcrireGroupe({ destinataires, titre, settings, user, onC
           </>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, flexWrap: 'wrap', borderTop: '1px solid #ECECF0', paddingTop: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 18, flexWrap: 'wrap', borderTop: '1px solid #E6E0D8', paddingTop: 14 }}>
           <button onClick={enregistrerModele}
-            style={{ border: '1px solid rgba(141,29,44,.3)', background: 'none', color: ACCENT, borderRadius: 9, padding: '9px 15px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>☆ Enregistrer comme modèle</button>
-          <button disabled={envoi} onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            style={{ border: '1px solid rgba(141,29,44,.3)', background: 'none', color: ACCENT, borderRadius: 8, padding: '9px 15px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>☆ Enregistrer comme modèle</button>
+          <button disabled={envoi} onClick={onClose} style={{ marginLeft: 'auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 20px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
           <button disabled={envoi || !pret || cible.length === 0} onClick={envoyer}
-            style={{ border: 'none', background: envoi || !pret || cible.length === 0 ? '#D8D2C8' : ACCENT, color: '#fff', borderRadius: 9, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+            style={{ border: 'none', background: envoi || !pret || cible.length === 0 ? '#D8D2C8' : ACCENT, color: '#fff', borderRadius: 8, padding: '11px 22px', fontSize: '13.5px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer', fontFamily: 'inherit' }}>
             {envoi ? 'Envoi en cours…' : canal === 'email' ? `Envoyer à ${cible.length}` : `Envoyer ${cible.length} SMS`}
           </button>
         </div>
-        <div style={{ fontSize: '10.5px', color: '#AEAEB2', textAlign: 'right', marginTop: 8 }}>Envoyé par {user || 'vous'}</div>
+        <div style={{ fontSize: '10.5px', color: '#B8B2A8', textAlign: 'right', marginTop: 8 }}>Envoyé par {user || 'vous'}</div>
       </div>
     </div>
   )

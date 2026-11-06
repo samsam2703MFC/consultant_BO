@@ -12,8 +12,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const MUT = '#7A736A'
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 export type FormatPhoto = '3:2' | '4:3' | '1:1' | '3:4' | 'libre'
 const FORMATS: { k: FormatPhoto; r: number; l: string }[] = [
   { k: '3:2', r: 3 / 2, l: 'Paysage 3:2' },
@@ -100,18 +100,18 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
   // Rendue dans <body> : ouverte depuis la fiche d'un emplacement, elle passerait sous les calques de sa carte (Leaflet).
   return createPortal(
     <div className="crm-plein-fond" onClick={onAnnuler} style={{ position: 'fixed', inset: 0, zIndex, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: FONT }}>
-      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, padding: 18, width: W + 36, maxWidth: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 18, width: W + 36, maxWidth: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Recadrer — {titre}</span>
             <span style={{ display: 'block', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{position ? `${position} · ` : ''}{fichier.name} · {mo(fichier.size)}{img ? ` · ${iw} × ${ih} px` : ''}</span>
           </span>
-          <button type="button" onClick={onAnnuler} aria-label="Fermer" style={{ width: 28, height: 28, border: 'none', borderRadius: 6, background: '#F2F2F7', cursor: 'pointer' }}>✕</button>
+          <button type="button" onClick={onAnnuler} aria-label="Fermer" style={{ width: 28, height: 28, border: 'none', borderRadius: 8, background: '#EDE7DE', cursor: 'pointer' }}>✕</button>
         </div>
         <div role="group" aria-label="Format" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {FORMATS.map((f) => (
             <button key={f.k} type="button" aria-pressed={format === f.k} onClick={() => changerFormat(f.k)}
-              style={{ border: 'none', borderRadius: 6, padding: '6px 10px', fontSize: 12.5, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', background: format === f.k ? ACCENT : '#F2F2F7', color: format === f.k ? '#fff' : '#1D1D1F' }}>{f.l}</button>
+              style={{ border: 'none', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', background: format === f.k ? ACCENT : '#EDE7DE', color: format === f.k ? '#fff' : '#1C1A17' }}>{f.l}</button>
           ))}
         </div>
         <div title="Glisser pour cadrer · molette ou curseur pour zoomer"
@@ -119,7 +119,7 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
           onPointerMove={(e) => { const g = glisse.current; if (!g) return; setDx(g.dx + e.clientX - g.x); setDy(g.dy + e.clientY - g.y) }}
           onPointerUp={() => { glisse.current = null }} onPointerCancel={() => { glisse.current = null }}
           onWheel={(e) => { if (!img) return; setZoom((z) => Math.max(1, Math.min(Z_MAX, z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)))) }}
-          style={{ position: 'relative', width: W, height: H, maxWidth: '100%', overflow: 'hidden', borderRadius: 6, background: '#F2F2F7', alignSelf: 'center', cursor: img ? 'grab' : 'default', touchAction: 'none', userSelect: 'none' }}>
+          style={{ position: 'relative', width: W, height: H, maxWidth: '100%', overflow: 'hidden', borderRadius: 8, background: '#EDE7DE', alignSelf: 'center', cursor: img ? 'grab' : 'default', touchAction: 'none', userSelect: 'none' }}>
           {img && <img src={url} alt="" draggable={false} style={{ position: 'absolute', left: gauche, top: haut, width: dw, height: dh, maxWidth: 'none', pointerEvents: 'none' }} />}
           {!img && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12.5, color: erreur ? '#9B2C2C' : MUT, padding: 12, textAlign: 'center' }}>{erreur || 'Lecture de la photo…'}</div>}
           {img && <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', backgroundImage: 'linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px)', backgroundSize: `${W / 3}px ${H / 3}px`, backgroundPosition: '-1px -1px' }} />}
@@ -131,9 +131,9 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
         </label>
         {erreur && img && <div style={{ fontSize: 12, color: '#9B2C2C' }}>⚠ {erreur}</div>}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onAnnuler} style={{ border: 'none', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 16px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>
+          <button type="button" onClick={onAnnuler} style={{ border: 'none', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>
           <button type="button" onClick={() => void valider()} disabled={!img || occupe}
-            style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: !img || occupe ? 'default' : 'pointer', opacity: !img || occupe ? 0.5 : 1 }}>
+            style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: !img || occupe ? 'default' : 'pointer', opacity: !img || occupe ? 0.5 : 1 }}>
             {occupe ? 'Recadrage…' : 'Recadrer et ajouter'}
           </button>
         </div>

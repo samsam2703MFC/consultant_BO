@@ -41,35 +41,35 @@ import { estNoteLead, GrilleReponses } from './noteLead'
 export type LieuActif = { id: number; label: string; city: string; spot: string }
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px', marginBottom: 18 }
-const titre: React.CSSProperties = { fontSize: '15.5px', fontWeight: 600, color: '#1D1D1F', margin: 0 }
-const sousTitre: React.CSSProperties = { fontSize: '12.5px', color: '#86868B', margin: '3px 0 0', lineHeight: 1.55 }
-const groupe: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }
-const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px', marginBottom: 18 }
+const titre: React.CSSProperties = { fontSize: '15.5px', fontWeight: 600, color: '#1C1A17', margin: 0 }
+const sousTitre: React.CSSProperties = { fontSize: '12.5px', color: '#7A736A', margin: '3px 0 0', lineHeight: 1.55 }
+const groupe: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }
-const mini: React.CSSProperties = { border: 'none', background: '#F2F2F7', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', color: '#5A5A5F' }
-const sel: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, flex: '0 0 auto', padding: '6px 8px', fontSize: '12.5px' }
+const mini: React.CSSProperties = { border: 'none', background: '#EDE7DE', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px', color: '#5C5852' }
+const sel: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, flex: '0 0 auto', padding: '6px 8px', fontSize: '12.5px' }
 /** Pastille de largeur fixe : toujours rendue, même vide, pour que les
  *  colonnes restent alignées d'une ligne à l'autre (règle d'interface). */
-const pill = (w: number, bg: string, fg: string): React.CSSProperties => ({ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: bg, color: fg, borderRadius: 6, padding: '3px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
-const vide = (w: number): React.CSSProperties => ({ flex: '0 0 auto', width: w, textAlign: 'center', color: '#D1D1D6', fontSize: '12px' })
+const pill = (w: number, bg: string, fg: string): React.CSSProperties => ({ flex: '0 0 auto', width: w, boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: bg, color: fg, borderRadius: 8, padding: '3px 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+const vide = (w: number): React.CSSProperties => ({ flex: '0 0 auto', width: w, textAlign: 'center', color: '#E6E0D8', fontSize: '12px' })
 
 /** Statut d'un lead au journal (table crm_fl_meta_leads de l'API franchise). */
 const META_STATUT: Record<string, [string, string, string]> = {
   ok: ['✓ fiche créée', '#E7F2EA', '#1A6629'],
-  existant: ['déjà suivi', '#F2F2F7', '#5A5A5F'],
+  existant: ['déjà suivi', '#EDE7DE', '#5C5852'],
   erreur: ['erreur', '#FBEEEF', '#9B2C2C'],
   // Terminal : pas d'adresse valide, donc pas de fiche, et jamais retenté.
   // L'équipe a reçu le numéro par e-mail ; il est aussi rappelé ici.
   sans_email: ['sans e-mail', '#FBEEEF', '#9B2C2C'],
   // Effacé à la demande de la personne (RGPD) : la ligne reste, vidée, pour
   // que le rattrapage ne la réimporte pas.
-  efface: ['effacé (RGPD)', '#F2F2F7', '#86868B'],
+  efface: ['effacé (RGPD)', '#EDE7DE', '#7A736A'],
   // Formulaire non validé (« Formulaires à valider ») : pas de fiche ; le lead
   // attend, réponses gardées, et devient une fiche à la validation.
   attente: ['en attente', '#FFF4E0', '#9A5B00'],
@@ -150,7 +150,7 @@ const STATUT_PILL: Record<Statut, [string, string, string, string]> = {
   langue: ['à valider', '#FFF4E0', '#9A5B00', 'Déclaré en anglais chez Meta : choisissez la langue sur la ligne.'],
   nouveau: ['à valider', '#FFF4E0', '#9A5B00', "Pas validé : ses leads ne deviennent pas des candidats — ils attendent au journal (« en attente ») jusqu'à sa validation."],
   perdu: ['à valider', '#FFF4E0', '#9A5B00', "Son emplacement n'est plus actif : choisissez-en un autre (ou « aucun ») puis validez."],
-  modifie: ['modifié', '#F2F2F7', '#5A5A5F', 'Retouché depuis la dernière validation : pas encore enregistré.'],
+  modifie: ['modifié', '#EDE7DE', '#5C5852', 'Retouché depuis la dernière validation : pas encore enregistré.'],
   valide: ['✓ validé', '#E7F2EA', '#1A6629', 'Enregistré : ses prochains leads prennent ce réglage.'],
 }
 
@@ -583,10 +583,10 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     const [txt, bg, fg, aide] = STATUT_PILL[st]
     const suggere = ref[f.id] == null && f.suggestion && c.oppId === f.suggestion.oppId
     return (
-      <div key={f.id} className="crm-frow" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid rgba(60,60,67,.05)', fontSize: '12px', opacity: arch ? 0.72 : 1 }}>
+      <div key={f.id} className="crm-frow" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderBottom: '1px solid rgba(34,34,34,.05)', fontSize: '12px', opacity: arch ? 0.72 : 1 }}>
         <span className="crm-frow-nom" style={{ flex: '1 1 200px', minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 600, color: arch ? '#86868B' : '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.name}>{f.name || `Formulaire ${f.id}`}</span>
-          <span style={{ display: 'block', color: '#AEAEB2', fontSize: '11px' }}>n° {f.id}{arch ? ` · ${f.status === 'DELETED' ? 'supprimé' : 'archivé'} chez Meta` : ''}</span>
+          <span style={{ display: 'block', fontWeight: 600, color: arch ? '#7A736A' : '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={f.name}>{f.name || `Formulaire ${f.id}`}</span>
+          <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px' }}>n° {f.id}{arch ? ` · ${f.status === 'DELETED' ? 'supprimé' : 'archivé'} chez Meta` : ''}</span>
           {/* Langue laissée à Meta alors que Meta dit « anglais » : le cas des
               formulaires français déclarés en_US. */}
           {st === 'langue' && <span style={{ display: 'block', color: '#B4690E', fontSize: '11.5px', lineHeight: 1.4 }}>Déclaré en anglais chez Meta — langue à choisir.</span>}
@@ -596,7 +596,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {suggere && <span style={{ display: 'block', color: '#9A5B00', fontSize: '11.5px', lineHeight: 1.4 }}>Emplacement suggéré d'après le nom : {f.suggestion!.label} — à confirmer.</span>}
         </span>
         {/* Colonnes de largeur fixe : locale Meta, langue, emplacement, statut, action. */}
-        <span title="Langue déclarée chez Meta" style={pill(56, '#F2F2F7', '#86868B')}>{f.locale || '—'}</span>
+        <span title="Langue déclarée chez Meta" style={pill(56, '#EDE7DE', '#7A736A')}>{f.locale || '—'}</span>
         <select aria-label={`Langue du formulaire ${f.name}`} style={{ ...sel, width: 176 }} value={c.lang} onChange={(e) => changer(f.id, { lang: e.target.value as MetaFormCfg['lang'] })}>
           <option value="">Langue de Meta ({f.metaLang})</option>
           {META_LANGUES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -636,17 +636,17 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <GrilleReponses reponses={l.reponses} />
           {notes.length > 0 && (
             <details style={{ marginTop: 6, fontSize: '12px' }}>
-              <summary style={{ cursor: 'pointer', color: '#86868B' }}>Note posée sur sa fiche à l'arrivée</summary>
-              {notes.map((n, i) => <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#5A5A5F', lineHeight: 1.5, marginTop: 6 }}>{n.text}</div>)}
+              <summary style={{ cursor: 'pointer', color: '#7A736A' }}>Note posée sur sa fiche à l'arrivée</summary>
+              {notes.map((n, i) => <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#5C5852', lineHeight: 1.5, marginTop: 6 }}>{n.text}</div>)}
             </details>
           )}
         </>
       )
     } else if (notes.length) {
       corps = notes.map((n, i) => (
-        <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12.5px', color: '#1D1D1F', lineHeight: 1.55, background: '#fff', border: '1px solid rgba(60,60,67,.08)', borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
+        <div key={i} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: '12.5px', color: '#1C1A17', lineHeight: 1.55, background: '#fff', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
           {n.text}
-          {n.date ? <span style={{ display: 'block', color: '#AEAEB2', fontSize: '11px', marginTop: 4 }}>{n.date}</span> : null}
+          {n.date ? <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px', marginTop: 4 }}>{n.date}</span> : null}
         </div>
       ))
     } else {
@@ -656,14 +656,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? 'Pas encore de fiche : relu au prochain rattrapage.'
         : l.status === 'attente' ? 'Pas de fiche : son formulaire n’est pas validé.'
         : 'Aucune fiche pour cette adresse.'
-      corps = <div style={{ fontSize: '12.5px', color: '#86868B', lineHeight: 1.5 }}>{pourquoi}</div>
+      corps = <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.5 }}>{pourquoi}</div>
     }
     // À droite : ce que porte la fiche, et le formulaire « Nouveau candidat »
     // pour le compléter — ou, sans fiche (lead sans e-mail), pour la créer.
     const ligne = (icone: string, valeur: string, manque: string) => (
       <div style={{ display: 'flex', gap: 8, fontSize: '12.5px', lineHeight: 1.6, minWidth: 0 }}>
         <span style={{ flex: '0 0 auto', width: 18, textAlign: 'center' }}>{icone}</span>
-        {valeur ? <span style={{ color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{valeur}</span>
+        {valeur ? <span style={{ color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{valeur}</span>
           : <span style={{ color: '#9A5B00', fontWeight: 600 }}>{manque}</span>}
       </div>
     )
@@ -700,7 +700,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
       )
     }
     return (
-      <div className="crm-lrow-detail" style={{ display: 'flex', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', padding: '4px 12px 16px 106px', background: '#F8F8FA' }}>
+      <div className="crm-lrow-detail" style={{ display: 'flex', alignItems: 'flex-start', gap: 18, flexWrap: 'wrap', padding: '4px 12px 16px 106px', background: '#FBF9F5' }}>
         <div style={{ flex: '1 1 320px', minWidth: 0 }}>
           {/* Pourquoi pas de fiche (sans e-mail, erreur de lecture) : dit ici,
               pas sur la ligne, où il noyait le tableau. */}
@@ -730,11 +730,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <h1 style={h1}>Leads Facebook / Instagram</h1>
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(60,60,67,.09)', margin: '0 0 18px' }}>
+      <div style={{ display: 'flex', gap: 26, borderBottom: '1px solid rgba(34,34,34,.09)', margin: '0 0 18px' }}>
         {([['journal', 'Leads reçus'], ['tri', 'Réponses & tri']] as const).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setOnglet(k)}
             style={{ border: 'none', background: 'none', padding: '0 0 10px', fontSize: '13.5px', fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer',
-              color: onglet === k ? '#1D1D1F' : '#86868B', boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>{label}</button>
+              color: onglet === k ? '#1C1A17' : '#7A736A', boxShadow: onglet === k ? `inset 0 -2px 0 ${ACCENT}` : 'none' }}>{label}</button>
         ))}
       </div>
       {onglet === 'tri' ? <ReponsesTri candidates={candidates} {...tri} /> : <>
@@ -762,7 +762,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           </div>
         )}
         {(settings.metaLastSync || !cronArrete) && (
-          <div style={{ color: '#AEAEB2', fontSize: '11.5px' }}>
+          <div style={{ color: '#B8B2A8', fontSize: '11.5px' }}>
             {[settings.metaLastSync ? `dernier rattrapage : ${quand(settings.metaLastSync)}` : '', !cronArrete ? `cron : ${quand(cronDernier)}` : ''].filter(Boolean).join(' · ')}
           </div>
         )}
@@ -774,11 +774,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <button type="button" aria-expanded={formsOuverts} onClick={() => setFormsOuverts((o) => !o)}
             title="Chaque lead prend la langue et l'emplacement de son formulaire ; sa réponse à « Quel emplacement ? » l'emporte toujours. Rien n'est retenu avant « Valider »."
             style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-            <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#86868B', fontSize: '12px', transform: formsOuverts ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+            <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#7A736A', fontSize: '12px', transform: formsOuverts ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
             <h2 style={{ ...titre, flex: '1 1 auto', minWidth: 0 }}>Formulaires à valider</h2>
             {(() => {
               if (erreurForms) return <span style={pill(120, '#FBEAEA', '#9B2C2C')}>lecture impossible</span>
-              if (!data || !lignes) return <span style={pill(120, '#F2F2F7', '#86868B')}>lecture…</span>
+              if (!data || !lignes) return <span style={pill(120, '#EDE7DE', '#7A736A')}>lecture…</span>
               const n = lignes.aValider.length
               return n > 0
                 ? <span style={pill(120, STATUT_PILL.nouveau[1], STATUT_PILL.nouveau[2])}>{n} à valider</span>
@@ -803,14 +803,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           </div>
           {erreurForms && <div style={{ fontSize: '12.5px', color: '#9B2C2C', lineHeight: 1.5, marginTop: 10 }}>Lecture impossible : {erreurForms}</div>}
           {avisForms && !erreurForms && <div style={{ fontSize: '12px', color: '#B4690E', lineHeight: 1.5, marginTop: 10 }}>⚠ {avisForms}</div>}
-          {!data && !erreurForms && <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 10 }}>Lecture des formulaires chez Meta…</div>}
+          {!data && !erreurForms && <div style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 10 }}>Lecture des formulaires chez Meta…</div>}
           {langueAChoisir > 0 && (
             <div style={{ fontSize: '12px', color: '#B4690E', lineHeight: 1.5, marginTop: 10 }}>
               {langueAChoisir} {pl(langueAChoisir, 'formulaire déclaré', 'formulaires déclarés')} en anglais chez Meta : langue à choisir sur {pl(langueAChoisir, 'sa ligne', 'leur ligne')} (hors « Tout valider »).
             </div>
           )}
           {msgForms && <div style={{ fontSize: '12.5px', fontWeight: 500, color: msgForms.ok ? '#1A6629' : '#9B2C2C', marginTop: 10 }}>{msgForms.ok ? '✓ ' : '⚠ '}{msgForms.text}</div>}
-          {transforme && <div style={{ fontSize: '12.5px', color: '#5A5A5F', marginTop: 6 }}>{transforme}</div>}
+          {transforme && <div style={{ fontSize: '12.5px', color: '#5C5852', marginTop: 6 }}>{transforme}</div>}
           {bilanAttente && !transforme && (
             <div style={{ fontSize: '12.5px', color: bilanAttente.ok && !bilanAttente.error ? (bilanAttente.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55, marginTop: 6 }}>
               {bilanAttente.ok
@@ -818,12 +818,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 : <>Fiches non créées : {bilanAttente.error} — le serveur réessaie toutes les 5 minutes.</>}
             </div>
           )}
-          {data && lignes && (data.forms.length === 0 ? <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 10 }}>Aucun formulaire sur la Page pour l'instant.</div> : (
+          {data && lignes && (data.forms.length === 0 ? <div style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 10 }}>Aucun formulaire sur la Page pour l'instant.</div> : (
             <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
               {lignes.aValider.length > 0 && (
                 <div>
                   <div style={{ ...groupe, marginBottom: 6 }}>À valider · {lignes.aValider.length}</div>
-                  <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.aValider.map(ligneFormulaire)}</div>
+                  <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.aValider.map(ligneFormulaire)}</div>
                 </div>
               )}
               {lignes.aValider.length === 0 && lignes.valides.length > 0 && (
@@ -834,7 +834,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               {lignes.valides.length > 0 && (
                 <details>
                   <summary style={{ ...groupe, cursor: 'pointer', marginBottom: 6 }}>Validés · {lignes.valides.length}</summary>
-                  <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.valides.map(ligneFormulaire)}</div>
+                  <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.valides.map(ligneFormulaire)}</div>
                 </details>
               )}
               {lignes.archives.length > 0 && (
@@ -843,7 +843,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                     Archivés ou supprimés chez Meta · {lignes.archives.length}
                     {(() => { const n = lignes.archives.filter(aValiderEnregistre).length; return n ? <span title="Ils ne reçoivent plus de leads." style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}> — {n} à valider, hors « Tout valider »</span> : null })()}
                   </summary>
-                  <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.archives.map(ligneFormulaire)}</div>
+                  <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, overflow: 'hidden' }}>{lignes.archives.map(ligneFormulaire)}</div>
                 </details>
               )}
             </div>
@@ -858,11 +858,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button type="button" aria-expanded={recupOuvert} onClick={() => setRecupOuvert((o) => !o)}
               style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 auto', minWidth: 0, border: 'none', background: 'none', padding: 0, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-              <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#86868B', fontSize: '12px', transform: recupOuvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+              <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#7A736A', fontSize: '12px', transform: recupOuvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
               <h2 style={{ ...titre, flex: '1 1 auto', minWidth: 0 }}>Récupérer tous mes leads chez Meta</h2>
               {(() => {
                 // Ce que le dernier passage a rapporté, lisible section fermée.
-                if (importe) return <span style={pill(150, '#F2F2F7', '#86868B')}>lecture chez Meta…</span>
+                if (importe) return <span style={pill(150, '#EDE7DE', '#7A736A')}>lecture chez Meta…</span>
                 if (!bilanImport) return null
                 if (!bilanImport.ok) return <span style={pill(150, '#FBEAEA', '#9B2C2C')}>échec</span>
                 const n = nouveauxImport(bilanImport)
@@ -881,12 +881,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             <label title={prevenir
               ? "Chaque nouvelle fiche reçoit l'accusé de réception et l'équipe est prévenue, comme pour un lead en direct."
               : "Décoché : aucun e-mail (ni accusé au candidat, ni alerte à l'équipe) ; fiches datées du jour où la personne a rempli le formulaire."}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5A5A5F' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '12.5px', color: '#5C5852' }}>
               <input type="checkbox" checked={prevenir} onChange={(e) => setPrevenir(e.target.checked)} />
               Envoyer l'accusé et prévenir l'équipe
             </label>
           </div>
-          {importe && <div style={{ marginTop: 10, fontSize: '12.5px', color: '#5A5A5F' }}>{importe}</div>}
+          {importe && <div style={{ marginTop: 10, fontSize: '12.5px', color: '#5C5852' }}>{importe}</div>}
           {bilanImport && !importe && (
             <div style={{ marginTop: 10, fontSize: '12.5px', color: bilanImport.ok && !bilanImport.error ? (bilanImport.restants ? '#B4690E' : '#1A6629') : '#9B2C2C', lineHeight: 1.55 }}>
               {bilanImport.ok
@@ -896,8 +896,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           )}
           {/* Au-delà de 90 jours, Meta ne rend plus les leads par son API :
               seul un fichier téléchargé chez Meta (à l'époque) les contient. */}
-          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(60,60,67,.08)' }}>
-            <div style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F' }}>Leads de plus de 90 jours <span style={{ fontWeight: 400, color: '#86868B', fontSize: '12px' }}>· fichier CSV téléchargé chez Meta</span></div>
+          <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.08)' }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>Leads de plus de 90 jours <span style={{ fontWeight: 400, color: '#7A736A', fontSize: '12px' }}>· fichier CSV téléchargé chez Meta</span></div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
               <input type="file" accept=".csv,.tsv,.txt,text/csv"
                 title="Meta ne les rend plus par son API. Gestionnaire de publicités → formulaire → Télécharger, ou Espace Prospects → Télécharger (CSV)."
@@ -908,7 +908,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 </button>
               )}
             </div>
-            {fichier && !bilanFichier && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 6 }}>« {fichier.nom} » : {fichier.lignes.length} lead{fichier.lignes.length > 1 ? 's' : ''}, {fichier.colonnes.length} colonnes ({fichier.colonnes.filter((c) => !/^(id|created_time|ad_id|adset_id|campaign_id|form_id|is_organic)$/i.test(c)).slice(0, 6).join(', ')}…).</div>}
+            {fichier && !bilanFichier && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 6 }}>« {fichier.nom} » : {fichier.lignes.length} lead{fichier.lignes.length > 1 ? 's' : ''}, {fichier.colonnes.length} colonnes ({fichier.colonnes.filter((c) => !/^(id|created_time|ad_id|adset_id|campaign_id|form_id|is_organic)$/i.test(c)).slice(0, 6).join(', ')}…).</div>}
             {erreurFichier && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 6 }}>⚠ {erreurFichier}</div>}
             {bilanFichier && (
               <div style={{ marginTop: 8, fontSize: '12.5px', color: bilanFichier.ok ? '#1A6629' : '#9B2C2C', lineHeight: 1.55 }}>
@@ -945,23 +945,23 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {diag && <button type="button" style={mini} onClick={() => setDiag(null)}>Fermer le diagnostic</button>}
         </div>
         {diag && (
-          <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
+          <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: '12.5px', lineHeight: 1.55 }}>
             {!diag.ok ? <div style={{ color: '#9B2C2C' }}>Diagnostic impossible : {diag.error}</div> : <>
               {(diag.constats ?? []).map((c, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
                   <span style={{ flex: '0 0 auto', width: 18 }}>{c.niveau === 'ok' ? '✅' : c.niveau === 'alerte' ? '⚠' : '❌'}</span>
-                  <span><b>{c.titre}</b> — <span style={{ color: c.niveau === 'erreur' ? '#9B2C2C' : '#5A5A5F' }}>{c.detail}</span></span>
+                  <span><b>{c.titre}</b> — <span style={{ color: c.niveau === 'erreur' ? '#9B2C2C' : '#5C5852' }}>{c.detail}</span></span>
                 </div>
               ))}
               {(diag.leads ?? []).length > 0 && (
-                <div style={{ marginTop: 8, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 8 }}>
+                <div style={{ marginTop: 8, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 8 }}>
                   <div style={{ ...groupe, marginBottom: 6 }}>Leads sans e-mail ou en erreur, relus chez Meta à l'instant</div>
                   {(diag.leads ?? []).map((l) => (
-                    <div key={l.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderTop: '1px solid rgba(60,60,67,.05)' }}>
+                    <div key={l.id} style={{ display: 'flex', gap: 8, padding: '5px 0', borderTop: '1px solid rgba(34,34,34,.05)' }}>
                       <span style={{ flex: '0 0 auto', width: 18 }}>{l.niveau === 'ok' ? '✅' : l.niveau === 'alerte' ? '⚠' : '❌'}</span>
                       <span style={{ minWidth: 0 }}>
-                        <b>{l.nom || `lead ${l.id}`}</b>{l.formulaire ? <span style={{ color: '#86868B' }}> · « {l.formulaire} »</span> : null}
-                        <span style={{ display: 'block', color: l.niveau === 'erreur' ? '#9B2C2C' : '#5A5A5F' }}>{l.cause}</span>
+                        <b>{l.nom || `lead ${l.id}`}</b>{l.formulaire ? <span style={{ color: '#7A736A' }}> · « {l.formulaire} »</span> : null}
+                        <span style={{ display: 'block', color: l.niveau === 'erreur' ? '#9B2C2C' : '#5C5852' }}>{l.cause}</span>
                       </span>
                     </div>
                   ))}
@@ -980,14 +980,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 <span style={{ flex: '1 1 260px', color: '#9A5B00' }}>
                   <b>{sansReponses} {pl(sansReponses, 'lead', 'leads')} à relire chez Meta</b> : e-mail pas encore trouvé ou réponses pas encore gardées.
                 </span>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: '#5A5A5F', fontSize: '12px' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer', color: '#5C5852', fontSize: '12px' }}>
                   <input type="checkbox" checked={accuseRelu} onChange={(e) => setAccuseRelu(e.target.checked)} />
                   Envoyer l'accusé aux fiches créées
                 </label>
                 <button type="button" style={{ ...primary, padding: '7px 15px', fontSize: '12.5px' }} title="Le serveur le fait aussi seul, une fois par heure." onClick={() => void recuperer()}>↻ Récupérer e-mails et réponses</button>
               </div>
             )}
-            {relit && <div style={{ color: '#5A5A5F' }}>{relit}</div>}
+            {relit && <div style={{ color: '#5C5852' }}>{relit}</div>}
             {bilanRelu && !relit && (
               <div style={{ color: bilanRelu.ok ? '#1A6629' : '#9B2C2C', marginTop: sansReponses > 0 ? 6 : 0 }}>
                 {bilanRelu.ok ? <>
@@ -1012,19 +1012,19 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
             ['erreurs', 'Erreurs', nErreurs, 'Retentés au prochain rattrapage ; la raison est sur la ligne.'],
           ] as const).filter(([k, , n]) => k !== 'attente' || n > 0 || filtre === 'attente').map(([k, lbl, n, aide]) => (
             <button key={k} onClick={() => setFiltre(k)} title={aide}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'transparent'), background: filtre === k ? ACCENT : '#F2F2F7', color: filtre === k ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: '1px solid ' + (filtre === k ? ACCENT : 'transparent'), background: filtre === k ? ACCENT : '#EDE7DE', color: filtre === k ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
               {lbl}
-              <span style={{ fontSize: '11px', fontWeight: 600, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#F2F2F7', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#86868B', borderRadius: 6, padding: '1px 7px' }}>{n}</span>
+              <span style={{ fontSize: '11px', fontWeight: 600, background: filtre === k ? 'rgba(255,255,255,.22)' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#FFF4E0' : k !== 'tous' && n > 0 ? '#FBEEEF' : '#EDE7DE', color: filtre === k ? '#fff' : (k === 'rattacher' || k === 'attente') && n > 0 ? '#9A5B00' : k !== 'tous' && n > 0 ? '#9B2C2C' : '#7A736A', borderRadius: 8, padding: '1px 7px' }}>{n}</span>
             </button>
           ))}
         </div>
-        {journal === null ? <div style={{ fontSize: '12.5px', color: '#86868B' }}>Chargement…</div>
-          : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#86868B' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : filtre === 'rattacher' ? '✓ Tous les leads ont un emplacement.' : 'Aucun lead dans ce filtre.'}</div>
+        {journal === null ? <div style={{ fontSize: '12.5px', color: '#7A736A' }}>Chargement…</div>
+          : affiches.length === 0 ? <div style={{ fontSize: '12.5px', color: '#7A736A' }}>{filtre === 'tous' ? "Aucun lead reçu pour l'instant." : filtre === 'rattacher' ? '✓ Tous les leads ont un emplacement.' : 'Aucun lead dans ce filtre.'}</div>
           : (
-            <div style={{ border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, overflow: 'hidden' }}>
+            <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, overflow: 'hidden' }}>
               {/* En-tête des colonnes — les mêmes que le tableau monday.com du
                   client : nom complet, téléphone, mail, code postal. */}
-              <div className="crm-lrow crm-lrow-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', fontSize: '10.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)' }}>
+              <div className="crm-lrow crm-lrow-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', fontSize: '10.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
                 <span style={{ flex: '0 0 auto', width: 84 }}>Rempli le</span>
                 <span className="crm-lrow-qui" style={{ flex: '1 1 0', minWidth: 0 }}>Nom complet</span>
                 <span className="crm-lrow-cols" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
@@ -1039,12 +1039,12 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
               {groupes.map((g) => (
                 <div key={g.cle}>
                   {/* Un groupe par campagne (à défaut, par formulaire). */}
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '12px 12px 6px', borderBottom: '1px solid rgba(60,60,67,.06)', background: '#fff' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '12px 12px 6px', borderBottom: '1px solid rgba(34,34,34,.06)', background: '#fff' }}>
                     <span style={{ fontSize: '14px', fontWeight: 600, color: ACCENT }}>{g.titre}</span>
-                    <span style={{ fontSize: '12px', color: '#86868B' }}>{g.leads.length} lead{g.leads.length > 1 ? 's' : ''}</span>
+                    <span style={{ fontSize: '12px', color: '#7A736A' }}>{g.leads.length} lead{g.leads.length > 1 ? 's' : ''}</span>
                   </div>
                   {g.leads.map((l) => {
-                const st = META_STATUT[l.status] ?? [l.status, '#F2F2F7', '#5A5A5F']
+                const st = META_STATUT[l.status] ?? [l.status, '#EDE7DE', '#5C5852']
                 const sansEmail = l.status === 'sans_email'
                 // La fiche dans l'état du CRM (à jour dès qu'on rattache) ; à
                 // défaut, celle que le serveur a trouvée (fiche toute neuve).
@@ -1064,37 +1064,37 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                 const vie = lieuDeVie(tableCp, cp, c?.localite)
                 const cel: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
                 return (
-                  <div key={l.id} style={{ borderBottom: '1px solid rgba(60,60,67,.05)' }}>
+                  <div key={l.id} style={{ borderBottom: '1px solid rgba(34,34,34,.05)' }}>
                   <div className="crm-lrow" role="button" tabIndex={0} aria-expanded={ouvert}
                     title={ouvert ? 'Replier' : 'Voir toutes ses réponses et sa fiche'}
                     onClick={basculer}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer() } }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', fontSize: '12.5px', cursor: 'pointer', background: ouvert ? '#F8F8FA' : '#fff' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = '#F8F8FA' }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', fontSize: '12.5px', cursor: 'pointer', background: ouvert ? '#FBF9F5' : '#fff' }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = '#FBF9F5' }}
                     onMouseLeave={(e) => { if (!ouvert) e.currentTarget.style.background = '#fff' }}>
                     <span title={[l.createdTime ? `Rempli le ${quand(l.createdTime)}` : '', `reçu le ${quand(l.receivedAt)}`].filter(Boolean).join(' · ')}
-                      style={{ flex: '0 0 auto', width: 84, whiteSpace: 'nowrap', color: '#86868B', fontSize: '12px', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
+                      style={{ flex: '0 0 auto', width: 84, whiteSpace: 'nowrap', color: '#7A736A', fontSize: '12px', fontVariantNumeric: 'tabular-nums' }}>{quand(l.createdTime || l.receivedAt)}</span>
                     <span className="crm-lrow-qui" style={{ flex: '1 1 0', minWidth: 0 }}>
-                      <span style={{ display: 'block', fontWeight: 600, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name || c?.name || mail || tel || `lead ${l.id}`}</span>
-                      <span style={{ display: 'block', color: '#86868B', fontSize: '11.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <span style={{ display: 'block', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name || c?.name || mail || tel || `lead ${l.id}`}</span>
+                      <span style={{ display: 'block', color: '#7A736A', fontSize: '11.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {[plateforme, l.form ? `« ${l.form} »` : '', l.via === 'rattrapage' ? 'récupéré au rattrapage' : l.via === 'fichier' ? 'importé d’un fichier Meta' : ''].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {/* Colonnes de largeur fixe, rendues même vides (règle
                         d'interface) : les lignes restent alignées. */}
                     <span className="crm-lrow-cols" style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '0 0 auto' }}>
-                      <span style={{ ...cel, width: COL.tel, color: tel ? '#1D1D1F' : '#D1D1D6', fontVariantNumeric: 'tabular-nums', fontWeight: sansEmail && tel ? 700 : 400 }}>
+                      <span style={{ ...cel, width: COL.tel, color: tel ? '#1C1A17' : '#E6E0D8', fontVariantNumeric: 'tabular-nums', fontWeight: sansEmail && tel ? 700 : 400 }}>
                         {tel ? <a href={`tel:${tel}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>{tel}</a> : '—'}
                       </span>
-                      <span title={mail || undefined} style={{ ...cel, width: COL.mail, color: mail ? '#2E5E8C' : sansEmail ? '#9B2C2C' : '#D1D1D6' }}>
+                      <span title={mail || undefined} style={{ ...cel, width: COL.mail, color: mail ? '#2E5E8C' : sansEmail ? '#9B2C2C' : '#E6E0D8' }}>
                         {mail ? <a href={`mailto:${mail}`} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none' }}>{mail}</a> : sansEmail ? 'sans e-mail' : '—'}
                       </span>
                       <span title={[cp, vie.localite, vie.commune ? `(commune de ${vie.commune})` : '', vie.province].filter(Boolean).join(' · ') || undefined}
-                        style={{ ...cel, width: COL.cp, color: cp || vie.localite ? '#1D1D1F' : '#D1D1D6' }}>
+                        style={{ ...cel, width: COL.cp, color: cp || vie.localite ? '#1C1A17' : '#E6E0D8' }}>
                         <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {cp ? <span style={{ fontVariantNumeric: 'tabular-nums' }}>{cp}</span> : null}{cp && vie.localite ? ' ' : ''}{vie.localite}{!cp && !vie.localite ? '—' : ''}
                         </span>
-                        {vie.province ? <span style={{ display: 'block', fontSize: '11px', color: '#86868B', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vie.province}</span> : null}
+                        {vie.province ? <span style={{ display: 'block', fontSize: '11px', color: '#7A736A', overflow: 'hidden', textOverflow: 'ellipsis' }}>{vie.province}</span> : null}
                       </span>
                       {/* Emplacement de la fiche — « À rattacher » dans la même
                           colonne fixe, pour que les lignes restent alignées. */}
@@ -1102,14 +1102,14 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
                         ? <span title={libelle ? `Fiche : « ${libelle} », sans emplacement relié — à rattacher` : 'Fiche sans emplacement — à rattacher'} style={pill(COL.lieu, '#FFF4E0', '#9A5B00')}>À rattacher</span>
                         : (
                           <span title={fiche ? `Fiche : ${fiche.name}${fiche.closed ? ' (dossier arrêté)' : ''}` : 'Aucune fiche pour cette adresse'}
-                            style={{ ...cel, width: COL.lieu, color: !fiche ? '#D1D1D6' : fiche.closed ? '#86868B' : '#1D1D1F', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
+                            style={{ ...cel, width: COL.lieu, color: !fiche ? '#E6E0D8' : fiche.closed ? '#7A736A' : '#1C1A17', fontWeight: fiche && !fiche.closed ? 600 : 400 }}>
                             {fiche ? <>📍 {libelle || PENDING_ZONE}{fiche.closed ? <span style={{ fontWeight: 400 }}> · arrêté</span> : null}</> : '—'}
                           </span>
                         )}
                     </span>
                     {/* Statut dans SA colonne de largeur fixe (règle d'interface). */}
                     <span className="crm-lrow-statut" style={pill(104, st[1], st[2])}>{st[0]}</span>
-                    <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#AEAEB2', fontSize: '11px', transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
+                    <span aria-hidden style={{ flex: '0 0 auto', width: 14, color: '#B8B2A8', fontSize: '11px', transform: ouvert ? 'rotate(90deg)' : undefined, transition: 'transform .15s' }}>▸</span>
                   </div>
                   {ouvert && detailLead(l, c)}
                   </div>

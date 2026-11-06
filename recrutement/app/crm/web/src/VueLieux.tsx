@@ -18,8 +18,8 @@ import { BadgeEtape, initialesDe, type LigneCand } from './VueCandidats'
 import { BadgeLangue } from './langueLieu'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ROUGE = '#9B2C2C'
 const VERT = '#1A6629'
 
@@ -85,7 +85,7 @@ export function VueLieux(p: {
             </span>
           </div>
           <input value={p.cherche} onChange={(e) => p.onCherche(e.target.value)} placeholder="🔍 Un lieu, un candidat…" aria-label="Chercher un lieu"
-            style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.16)', borderRadius: 9, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#F8F8FA' }} />
+            style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#FBF9F5' }} />
         </div>
         <div className="crm-vliste-corps">
           {liste.length === 0 && <div style={{ padding: 18, fontSize: '12.5px', color: MUT }}>Aucun lieu ne correspond.</div>}
@@ -155,11 +155,11 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
   }
   if (!o && !L.sansLieu) gestes.push({ texte: <>« {L.label} » n'est pas un emplacement du CRM : le <b>créer</b></>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
 
-  const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 14, padding: '14px 16px' }
+  const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
   const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '0 0 8px' }
   const ligne: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }
   const tuile = (n: React.ReactNode, l: string, rouge = false) => (
-    <div style={{ ...carte, padding: '11px 14px' }}><div style={{ fontSize: 22, fontWeight: 600, color: rouge ? ROUGE : '#1D1D1F', lineHeight: 1.15 }}>{n}</div><div style={{ fontSize: '11.5px', color: MUT, fontWeight: 600 }}>{l}</div></div>
+    <div style={{ ...carte, padding: '11px 14px' }}><div style={{ fontSize: 22, fontWeight: 600, color: rouge ? ROUGE : '#1C1A17', lineHeight: 1.15 }}>{n}</div><div style={{ fontSize: '11.5px', color: MUT, fontWeight: 600 }}>{l}</div></div>
   )
   const coche = (ok: boolean, texte: React.ReactNode) => (
     <div style={ligne}><span style={{ width: 14, flex: '0 0 auto', fontWeight: 600, color: ok ? VERT : ROUGE }}>{ok ? '✓' : '✗'}</span><span style={{ flex: 1 }}>{texte}</span></div>
@@ -196,7 +196,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
             <div key={k} style={{ ...ligne, borderTop: k ? ligne.borderTop : 'none' }}>
               <span style={{ width: 18, flex: '0 0 auto', fontWeight: 600, color: g.urgent ? ROUGE : MUT }}>{k + 1}</span>
               <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>{g.texte}</span>
-              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 6, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
+              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
             </div>
           ))}
           {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres</div>}
@@ -211,7 +211,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
               const col = p.phases.length ? (p.phases.filter((ph) => ph.start <= i).pop()?.color ?? ACCENT) : ACCENT
               return (
                 <button key={l.idx} type="button" onClick={() => p.onOuvrirCandidat(l.idx)}
-                  style={{ ...ligne, border: 'none', borderTop: k ? `1px solid ${LIGNE}` : 'none', width: '100%', background: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#1D1D1F' }}>
+                  style={{ ...ligne, border: 'none', borderTop: k ? `1px solid ${LIGNE}` : 'none', width: '100%', background: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#1C1A17' }}>
                   <span style={{ width: 26, height: 26, borderRadius: '50%', background: col, color: phaseInk(col), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 600, flex: '0 0 auto' }}>{initialesDe(l.c.name)}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</b>
@@ -248,6 +248,6 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
 }
 
 const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
-const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 600, background: '#9B2C2C', color: '#fff', borderRadius: 6, padding: '1px 5px', boxSizing: 'border-box' }
+const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
+const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 600, background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '1px 5px', boxSizing: 'border-box' }
 export type { MotifATraiter }

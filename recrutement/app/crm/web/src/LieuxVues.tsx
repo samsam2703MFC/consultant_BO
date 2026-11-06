@@ -26,9 +26,9 @@ import { chargerContours, contoursCharges, bordZone, type Contour } from './cont
 import { useTableCp } from './cpBelgique'
 
 const ACCENT = '#8D1D2C'
-const INK = '#1D1D1F'
-const MUT = '#86868B'
-const LIGNE = 'rgba(60,60,67,.1)'
+const INK = '#1C1A17'
+const MUT = '#7A736A'
+const LIGNE = 'rgba(34,34,34,.1)'
 
 /** Un emplacement et ses parcours EN COURS (même règle que le Parcours). */
 export type Lieu = {
@@ -169,7 +169,7 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
       if (!liste.length) continue
       const isole = sel === l.id
       const actif = sel == null || isole
-      const col = actif ? ACCENT : '#8E8E93'
+      const col = actif ? ACCENT : '#7A736A'
       const resume = `Zone « ${l.name} » · ${nCp(liste.length)}${z.exclusif ? ' · territoire exclusif' : ''}`
       for (const c of liste) {
         const info = table?.get(c.cp)
@@ -193,11 +193,11 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
     for (const l of visibles) {
       const n = ouverts(l).length
       const tete = enTete(l)
-      const col = tete ? (phaseDe(tete.c.stageIdx, phases)?.color ?? ACCENT) : '#AEAEB2'
+      const col = tete ? (phaseDe(tete.c.stageIdx, phases)?.color ?? ACCENT) : '#B8B2A8'
       const t = 30 + Math.min(n, 8) * 3
       const icon = L.divIcon({
         className: '', iconSize: [t, t], iconAnchor: [t / 2, t / 2],
-        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:700 13px Inter,system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer">${n}</div>`,
+        html: `<div style="width:${t}px;height:${t}px;border-radius:50%;background:${col};color:${phaseInk(col)};display:flex;align-items:center;justify-content:center;font:600 13px 'Gotham UI',system-ui,sans-serif;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer">${n}</div>`,
       })
       // Lieu filtré : son nom reste affiché ; sinon au survol.
       L.marker([Number(l.lat), Number(l.lng)], { icon })
@@ -224,9 +224,9 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
             <button key={b.id ?? '*'} type="button" aria-pressed={on} disabled={b.horsCarte}
               onClick={() => setSel(on && b.id != null ? null : b.id)}
               title={b.horsCarte ? `${b.nom} — pas encore sur la carte (code postal à compléter dans « Gérer les emplacements »)` : b.id == null ? 'Voir tous les emplacements' : `Voir ${b.nom} sur la carte`}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : b.horsCarte ? '#C7C7CC' : 'transparent'), background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : b.horsCarte ? '#AEAEB2' : '#3A3A3C', borderRadius: 9, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : b.horsCarte ? '#B8B2A8' : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : b.horsCarte ? '#B8B2A8' : '#5C5852', borderRadius: 8, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.nom}</span>
-              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{b.n}</span>
+              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{b.n}</span>
             </button>
           )
         })}
@@ -246,15 +246,15 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
             {avecZone.length > 0 && (
               <button type="button" aria-pressed={voirZones} onClick={basculerZones}
                 title={voirZones ? 'Masquer les zones de chalandise' : 'Afficher les zones de chalandise (Gérer les emplacements → Éditer)'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: voirZones ? ACCENT : '#F2F2F7', color: voirZones ? '#fff' : '#1D1D1F', borderRadius: 9, padding: '6px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: voirZones ? ACCENT : '#EDE7DE', color: voirZones ? '#fff' : '#1C1A17', borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 🗺 Zones de chalandise
-                <span style={{ minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: voirZones ? 'rgba(255,255,255,.22)' : '#fff', color: voirZones ? '#fff' : '#86868B', borderRadius: 6, padding: '1px 6px' }}>{avecZone.length}</span>
+                <span style={{ minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: voirZones ? 'rgba(255,255,255,.22)' : '#fff', color: voirZones ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{avecZone.length}</span>
               </button>
             )}
           </div>
         )
       })()}
-      <div style={{ borderRadius: 16, overflow: 'hidden', border: `1px solid ${LIGNE}`, position: 'relative' }}>
+      <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${LIGNE}`, position: 'relative' }}>
         <div ref={ref} style={{ height: 600, width: '100%' }} />
         <div style={{ position: 'absolute', left: 12, bottom: 12, right: 12, zIndex: 500, display: 'flex', justifyContent: 'flex-start', pointerEvents: 'none' }}>
           <div style={{ background: 'rgba(255,255,255,.94)', borderRadius: 10, padding: '7px 10px', fontSize: 11.5, color: MUT, lineHeight: 1.5 }}>

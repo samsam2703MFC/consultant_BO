@@ -15,7 +15,7 @@ import { coutSms } from './EcrireGroupe'
 import { e164, smsMobile } from './PremierMailGroupe'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
+const MUT = '#7A736A'
 const AMBRE = '#8A5A12'
 
 export default function RenvoiQuestionnaire({ cand, formId, nom, smsPret, mailPret, onClose, onFlash, onFait }: {
@@ -94,19 +94,19 @@ export default function RenvoiQuestionnaire({ cand, formId, nom, smsPret, mailPr
     if (ok) onClose()
   }
 
-  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: '#1D1D1F', background: '#fff' }
+  const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', color: '#1C1A17', background: '#fff' }
   const titre: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }
   const rien = (!parMail || !!raisonMail) && (!parSms || !!raisonSms)
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 255, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)' }} />
-      <div className="crm-modal-card" style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 16, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
+      <div className="crm-modal-card" style={{ position: 'relative', width: 'min(600px, 96vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 14 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 600 }}>Renvoyer « {nom} »</div>
             <div style={{ fontSize: 12.5, color: MUT, marginTop: 2 }}>{cand.name}{lang !== 'fr' ? ` · lit le ${nomLangue(lang)}` : ''}</div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 30, height: 30, border: 'none', borderRadius: 8, background: '#F2F2F7', cursor: 'pointer' }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" style={{ width: 30, height: 30, border: 'none', borderRadius: 8, background: '#EDE7DE', cursor: 'pointer' }}>✕</button>
         </div>
         {!pret && <div style={{ fontSize: 13, color: MUT, padding: '12px 0' }}>Préparation du lien…</div>}
         {pret && (
@@ -146,10 +146,10 @@ export default function RenvoiQuestionnaire({ cand, formId, nom, smsPret, mailPr
             )}
 
             <div style={{ display: 'flex', gap: 8, marginTop: 18 }}>
-              <button type="button" onClick={onClose} style={{ border: '0.5px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 16px', fontSize: 13.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+              <button type="button" onClick={onClose} style={{ border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 16px', fontSize: 13.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
               <button type="button" disabled={busy || rien || !lien} onClick={() => void envoyer()}
                 title={rien ? 'Cochez l’e-mail ou le SMS' : !lien ? 'Lien du questionnaire non créé' : undefined}
-                style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 9, padding: '11px 16px', fontSize: 13.5, fontWeight: 600, cursor: busy || rien || !lien ? 'not-allowed' : 'pointer', opacity: busy || rien || !lien ? .5 : 1, fontFamily: 'inherit' }}>
+                style={{ flex: 1, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '11px 16px', fontSize: 13.5, fontWeight: 600, cursor: busy || rien || !lien ? 'not-allowed' : 'pointer', opacity: busy || rien || !lien ? .5 : 1, fontFamily: 'inherit' }}>
                 {busy ? 'Envoi…' : `Renvoyer${parMail && !raisonMail && parSms && !raisonSms ? ' par e-mail + SMS' : parMail && !raisonMail ? ' par e-mail' : parSms && !raisonSms ? ' par SMS' : ''}`}
               </button>
             </div>

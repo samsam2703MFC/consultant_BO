@@ -13,16 +13,16 @@ import DocTemplatesTab from './DocSettings'
 import type { ProspectLite } from './Documents'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
-const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
 function Dot({ on }: { on: boolean }) {
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#AEAEB2' }}>
-    <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? '#1A6629' : '#D1D1D6' }} />{on ? 'Configuré' : 'Non configuré'}
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#B8B2A8' }}>
+    <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? '#1A6629' : '#E6E0D8' }} />{on ? 'Configuré' : 'Non configuré'}
   </span>
 }
 
@@ -52,24 +52,24 @@ function Section({ icon, title, status, children, defaultOpen, help }: {
     if (n) onAncre?.(id); else if (ancre === id) onAncre?.(null)
   }
   return (
-    <div ref={boite} id={'reglage-' + id} className="crm-section" style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, overflow: 'hidden', scrollMarginTop: 16 }}>
+    <div ref={boite} id={'reglage-' + id} className="crm-section" style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', scrollMarginTop: 16 }}>
       <div role="button" tabIndex={0} title={`Lien direct : #/…/${id}`} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
         style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#1D1D1F' }}>{title}</span>
+            <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#1C1A17' }}>{title}</span>
             {help && (
               <button onClick={(e) => { e.stopPropagation(); setShowHelp((v) => !v) }} title="À quoi sert ce réglage ?" aria-label="Aide"
-                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'transparent'), background: showHelp ? ACCENT : '#F2F2F7', color: showHelp ? '#fff' : '#86868B', cursor: 'pointer', fontSize: '11px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'transparent'), background: showHelp ? ACCENT : '#EDE7DE', color: showHelp ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '11px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
             )}
             {status}
           </span>
         </span>
-        <span style={{ fontSize: 14, color: '#86868B', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+        <span style={{ fontSize: 14, color: '#7A736A', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </div>
       {help && showHelp && <div style={{ padding: '0 20px 14px' }}><InfoNote>{help}</InfoNote></div>}
-      {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(60,60,67,.07)' }}>{children}</div>}
+      {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(34,34,34,.07)' }}>{children}</div>}
     </div>
   )
 }
@@ -82,8 +82,8 @@ function Saved({ msg }: { msg: { ok: boolean; text: string } | null }) {
 /** Note explicative — icône ⓘ. Pour le contexte / la marche à suivre. */
 function InfoNote({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', gap: 9, fontSize: '11.5px', color: '#86868B', lineHeight: 1.5, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.08)', borderRadius: 10, padding: '9px 12px' }}>
-      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #AEAEB2', color: '#86868B', fontSize: 10, fontWeight: 600, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
+    <div style={{ display: 'flex', gap: 9, fontSize: '11.5px', color: '#7A736A', lineHeight: 1.5, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '9px 12px' }}>
+      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #B8B2A8', color: '#7A736A', fontSize: 10, fontWeight: 600, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
       <span>{children}</span>
     </div>
   )
@@ -107,7 +107,7 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
         </div>
       )}
       {href && (
-        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 9, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
+        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
       )}
     </div>
   )
@@ -217,11 +217,11 @@ const LC_TEAM: LandingTeamGroup[] = [
     { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
   ] },
 ]
-const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', margin: '18px 0 10px', paddingTop: 14, borderTop: '1px solid rgba(60,60,67,.08)' }
-const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }
-const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#86868B', margin: '0 0 10px', lineHeight: 1.5 }
-const lcRow: React.CSSProperties = { border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
-const lcMini: React.CSSProperties = { border: 'none', background: '#F2F2F7', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }
+const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', margin: '18px 0 10px', paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.08)' }
+const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
+const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#7A736A', margin: '0 0 10px', lineHeight: 1.5 }
+const lcRow: React.CSSProperties = { border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
+const lcMini: React.CSSProperties = { border: 'none', background: '#EDE7DE', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }
 
 function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiSettings) => void }) {
   const [offer, setOffer] = useState<LandingOfferItem[]>(settings.landingOffer ?? LC_OFFER)
@@ -260,12 +260,12 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
     <Section icon="🖋" title="Contenus de la landing (offre, chiffres, équipe)" status={<Dot on={configured} />}
       help={<>Ces trois sections de la <b>page franchise</b> se gèrent ici, en FR et NL — aucun code, aucune migration. « Rétablir » recharge le contenu d'origine du site (il faut ensuite <b>Enregistrer</b>). Vider une liste masque la section correspondante sur la page. La carte <b>mise en avant</b> (rubis, sur 2 colonnes) est celle cochée « accent » ; le <b>dernier</b> chiffre clé est affiché en rubis ; l'avatar est le texte du rond (2-3 lettres — « net » affiche l'icône réseau).</>}>
 
-      <div style={lcHead}>Ce que nous offrons <span style={{ color: '#AEAEB2', fontWeight: 400 }}>{offer.length}/9</span></div>
+      <div style={lcHead}>Ce que nous offrons <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{offer.length}/9</span></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {offer.map((c, i) => (
           <div key={i} style={lcRow}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <span style={{ fontSize: '11px', color: '#AEAEB2', width: 16, textAlign: 'right' }}>{i + 1}</span>
+              <span style={{ fontSize: '11px', color: '#B8B2A8', width: 16, textAlign: 'right' }}>{i + 1}</span>
               <input style={{ ...input, flex: 1 }} value={c.t} onChange={(e) => patchOffer(i, { t: e.target.value })} placeholder="Titre (FR)" />
               <input style={{ ...input, flex: 1 }} value={c.tNl ?? ''} onChange={(e) => patchOffer(i, { tNl: e.target.value })} placeholder="Titel (NL)" />
               <label title="Grande carte rubis, étiquette au-dessus du titre" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -293,7 +293,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
         <button style={btn} onClick={() => setOffer(LC_OFFER)}>Rétablir</button>
       </div>
 
-      <div style={lcHead}>Chiffres clés <span style={{ color: '#AEAEB2', fontWeight: 400 }}>{nums.items.length}/6</span></div>
+      <div style={lcHead}>Chiffres clés <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{nums.items.length}/6</span></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {nums.items.map((n, i) => (
           <div key={i} style={{ ...lcRow, flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -316,10 +316,10 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
         <button style={btn} onClick={() => setNums(LC_NUMBERS)}>Rétablir</button>
       </div>
 
-      <div style={lcHead}>Notre équipe <span style={{ color: '#AEAEB2', fontWeight: 400 }}>{team.length} groupe{team.length > 1 ? 's' : ''}/3</span></div>
+      <div style={lcHead}>Notre équipe <span style={{ color: '#B8B2A8', fontWeight: 400 }}>{team.length} groupe{team.length > 1 ? 's' : ''}/3</span></div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {team.map((g, gi) => (
-          <div key={gi} style={{ ...lcRow, background: '#F8F8FA' }}>
+          <div key={gi} style={{ ...lcRow, background: '#FBF9F5' }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input style={{ ...input, flex: 1, fontWeight: 600 }} value={g.label} onChange={(e) => patchGroup(gi, { label: e.target.value })} placeholder="Nom du groupe (FR)" />
               <input style={{ ...input, flex: 1 }} value={g.labelNl ?? ''} onChange={(e) => patchGroup(gi, { labelNl: e.target.value })} placeholder="Groepsnaam (NL)" />
@@ -329,7 +329,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
             </div>
             {g.members.map((m, mi) => (
               <div key={mi} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto', background: '#EFE1D2', color: ACCENT, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(60,60,67,.12)' }}>
+                <span style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto', background: '#EFE1D2', color: ACCENT, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(34,34,34,.12)' }}>
                   {m.photo ? <img src={m.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (m.avatar || '·')}
                 </span>
                 <label style={{ ...lcMini, cursor: 'pointer', opacity: photoBusy === `${gi}-${mi}` ? 0.5 : 1 }} title="Téléverser une photo (jpg/png/webp) — affichée en rond sur la page">
@@ -358,7 +358,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
         <button style={btn} onClick={() => setTeam(LC_TEAM)}>Rétablir</button>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les contenus'}</button>
       </div>
@@ -436,7 +436,7 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
         l'encodage. Tout signe de vie arrête la mécanique : réponse, questionnaire rempli, rendez-vous, rappel posé,
         étape franchie. Un dossier clôturé n'est pas supprimé — il rejoint « Arrêtés » dans le Parcours et se rouvre d'un clic.</>}>
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13.5px', color: '#1D1D1F', cursor: 'pointer', marginBottom: 14 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13.5px', color: '#1C1A17', cursor: 'pointer', marginBottom: 14 }}>
         <input type="checkbox" checked={on} onChange={(e) => { setMsg(null); setOn(e.target.checked) }} style={{ width: 16, height: 16, accentColor: ACCENT }} />
         <b>Activer</b>
       </label>
@@ -460,20 +460,20 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
         </div>
       </div>
 
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13px', color: '#5A5A5F', cursor: 'pointer', marginTop: 12, opacity: on ? 1 : 0.5 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '13px', color: '#5C5852', cursor: 'pointer', marginTop: 12, opacity: on ? 1 : 0.5 }}>
         <input type="checkbox" checked={notify} disabled={!on} onChange={(e) => setNotify(e.target.checked)} style={{ width: 15, height: 15, accentColor: ACCENT }} />
         Prévenir le responsable recrutement des clôtures automatiques
       </label>
 
-      <div style={{ marginTop: 16, paddingTop: 13, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ marginTop: 16, paddingTop: 13, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <button style={btn} disabled={chargeApercu} title="Simulation : n'envoie rien, ne clôture rien"
           onClick={async () => { setChargeApercu(true); setApercu(await apercuLeadsSansReponse()); setChargeApercu(false) }}>
           {chargeApercu ? '…' : "Voir qui serait touché"}
         </button>
         {apercu && (
-          <div style={{ marginTop: 11, fontSize: '12.5px', color: '#5A5A5F', lineHeight: 1.6 }}>
+          <div style={{ marginTop: 11, fontSize: '12.5px', color: '#5C5852', lineHeight: 1.6 }}>
             {apercu.candidats.length === 0
-              ? <span style={{ color: '#86868B' }}>Personne pour l'instant — aucun lead n'atteint les délais.</span>
+              ? <span style={{ color: '#7A736A' }}>Personne pour l'instant — aucun lead n'atteint les délais.</span>
               : (
                 <>
                   <b>{apercu.relances} relance{apercu.relances > 1 ? 's' : ''}</b> et <b>{apercu.clotures} clôture{apercu.clotures > 1 ? 's' : ''}</b> au prochain passage :
@@ -490,7 +490,7 @@ function LeadSilenceBlock({ settings, onSaved }: { settings: AiSettings; onSaved
         )}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
       </div>
@@ -528,7 +528,7 @@ function ClosureReasonsBlock({ settings, onSaved }: { settings: AiSettings; onSa
         <button style={btn} disabled={rows.length >= 40} onClick={() => setRows((l) => [...l, ''])}>+ Ajouter un motif</button>
         <button style={btn} onClick={() => setRows([...CLOSURE_REASONS])}>Réinitialiser par défaut</button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les motifs'}</button>
       </div>
@@ -632,7 +632,7 @@ function CampaignsBlock() {
       return { text: `→ ${lieu}`, bg: '#E7F2EA', fg: '#1A6629', title: `Les leads de cette campagne rejoignent ${lieu}. Ceux déjà reçus « En attente » le rejoignent à l'enregistrement qui relie ce magasin — sauf si leur réponse (ou leur ville) désigne un autre lieu : ils sont alors nommés, à trancher.` }
     }
     if (actifs.length === 0) return { text: 'aucun magasin : leads « En attente »', bg: '#FBF1E2', fg: '#8F5A12', title: "Ajoutez un magasin à la campagne : ses leads le rejoindront, ceux déjà reçus aussi — sauf si leur réponse (ou leur ville) désigne un autre lieu." }
-    return { text: `${actifs.length} magasins : la réponse ou la ville tranche`, bg: '#F2F2F7', fg: '#5A5A5F', title: 'Plusieurs magasins : un lead ne rejoint un emplacement que si sa réponse (ou sa ville) en désigne un seul.' }
+    return { text: `${actifs.length} magasins : la réponse ou la ville tranche`, bg: '#EDE7DE', fg: '#5C5852', title: 'Plusieurs magasins : un lead ne rejoint un emplacement que si sa réponse (ou sa ville) en désigne un seul.' }
   }
   return (
     <Section icon="🎯" title="Campagnes" status={<Dot on={rows.length > 0} />}
@@ -655,16 +655,16 @@ function CampaignsBlock() {
               <button style={{ ...lcMini, color: ACCENT }} onClick={() => removeRow(i)} title="Supprimer la campagne">✕</button>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '11px', color: '#86868B', fontWeight: 600 }}>Du</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }}>Du</label>
               <input style={{ ...input, width: 150 }} type="date" value={c.startDate || ''} onChange={(e) => patch(i, { startDate: e.target.value })} />
-              <label style={{ fontSize: '11px', color: '#86868B', fontWeight: 600 }}>au</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }}>au</label>
               <input style={{ ...input, width: 150 }} type="date" value={c.endDate || ''} onChange={(e) => patch(i, { endDate: e.target.value })} />
-              <label style={{ fontSize: '11px', color: '#86868B', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
               <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.spend) ? c.spend : 0} onChange={(e) => patch(i, { spend: Math.max(0, Number(e.target.value) || 0) })} />
-              <span style={{ fontSize: '12px', color: '#86868B' }}>€</span>
-              <label style={{ fontSize: '11px', color: '#86868B', fontWeight: 600, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
+              <span style={{ fontSize: '12px', color: '#7A736A' }}>€</span>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
               {(c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])).map((eid) => (
-                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 6, padding: '4px 6px 4px 11px' }}>
+                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 8, padding: '4px 6px 4px 11px' }}>
                   {opps.find((o) => o.id === eid)?.label ?? '#' + eid}
                   <button onClick={() => patch(i, { emplacementIds: (c.emplacementIds ?? []).filter((x) => x !== eid) })} aria-label="Retirer"
                     style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}>×</button>
@@ -682,14 +682,14 @@ function CampaignsBlock() {
             {/* Campagne Facebook / Instagram : son ID relie ses leads à CETTE
                 campagne, donc à son emplacement. */}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '11px', color: '#86868B', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.">ID campagne Facebook</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.">ID campagne Facebook</label>
               <input style={{ ...input, width: 210, fontVariantNumeric: 'tabular-nums' }} inputMode="numeric" value={c.metaCampaignId ?? ''}
                 onChange={(e) => patch(i, { metaCampaignId: e.target.value })} placeholder="ex. 120210000000000000" />
               {/* Destination des leads dans SA colonne de largeur fixe (règle d'interface). */}
               <span style={{ flex: '0 0 auto', width: 330, display: 'flex' }}>
                 {(c.metaCampaignId ?? '').trim() !== '' && oppsLus && (() => {
                   const d = destination(c)
-                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 6, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
+                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 8, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
                 })()}
               </span>
             </div>
@@ -709,9 +709,9 @@ function CampaignsBlock() {
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
         <button style={btn} disabled={rows.length >= 60} onClick={addRow}>+ Ajouter une campagne</button>
-        {rows.length > 0 && <span style={{ fontSize: '12px', color: '#86868B' }}>Budget total : <b style={{ color: '#1D1D1F' }}>{eurTot}</b></span>}
+        {rows.length > 0 && <span style={{ fontSize: '12px', color: '#7A736A' }}>Budget total : <b style={{ color: '#1C1A17' }}>{eurTot}</b></span>}
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <Saved msg={msg} />
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer les campagnes'}</button>
       </div>
@@ -762,16 +762,16 @@ function SitePhotosBlock() {
     <Section icon="🖼" title="Carrousel photos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
       help={<>Chaque ligne est une diapositive du carrousel de la page franchise, stockée en base (<code>crm_fl_photos</code>) — rien n'est codé en dur. <b>Téléversez une photo</b> pour un plein cadre, ou gardez un visuel détouré (src <code>img/…</code> + fond + largeur). Décochez pour retirer du site sans supprimer ; les flèches changent l'ordre d'affichage.</>}>
       {!ready && (
-        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5A5A5F' }}>
+        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5852' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-photos.sql</code> dans phpMyAdmin pour activer la gestion du carrousel.
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         {rows.map((r, i) => (
-          <div key={r.id} style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
+          <div key={r.id} style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
               <div style={{ width: 86, flex: '0 0 auto' }}>
-                <div style={{ width: 86, height: 64, borderRadius: 8, background: r.tint || '#F1E3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '1px solid rgba(60,60,67,.1)' }}>
+                <div style={{ width: 86, height: 64, borderRadius: 8, background: r.tint || '#F1E3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', border: '1px solid rgba(34,34,34,.1)' }}>
                   <img src={thumb(r.src)} alt="" style={/^(https?:)?\//.test(r.src) ? { width: '100%', height: '100%', objectFit: 'cover' } : { width: '62%' }} />
                 </div>
                 <label style={{ ...btn, display: 'block', textAlign: 'center', marginTop: 6, fontSize: '11px', padding: '5px 6px' }}>
@@ -801,7 +801,7 @@ function SitePhotosBlock() {
             </div>
           </div>
         ))}
-        {ready && rows.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2' }}>Aucune diapositive — ajoutez-en une.</div>}
+        {ready && rows.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune diapositive — ajoutez-en une.</div>}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
         <Saved msg={msg} />
@@ -856,15 +856,15 @@ function SiteVideosBlock() {
     <Section icon="🎬" title="Carrousel vidéos (page franchise)" status={<Dot on={ready && rows.some((r) => r.active)} />}
       help={<>Chaque ligne est une vidéo du carrousel de la page franchise, stockée en base (<code>crm_fl_videos</code>). Collez un lien <b>YouTube</b> (toutes formes : watch, youtu.be, Shorts, live…), <b>Vimeo</b>, <b>Google Drive</b>, <b>Dailymotion</b>, <b>Dropbox</b> ou un fichier <b>.mp4</b> — la vidéo se lit dans un <b>lecteur intégré</b> à la page, au clic (l'habillage interne dépend du fournisseur ; YouTube donne le rendu le plus propre). Cochez <b>« Format portrait (9:16) »</b> pour une vidéo verticale. Un champ vide affiche la carte « Bientôt ». Le carrousel garde toujours <b>entre 1 et 5</b> vidéos.</>}>
       {!ready && (
-        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5A5A5F' }}>
+        <div style={{ marginTop: 10, background: '#F9EEF0', border: '1px solid rgba(141,29,44,.16)', borderRadius: 10, padding: '10px 12px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5852' }}>
           <b style={{ color: ACCENT }}>Migration à passer.</b> Importez <code>app/db/landing-videos.sql</code> dans phpMyAdmin pour activer la gestion des vidéos.
         </div>
       )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         {rows.map((r, i) => (
-          <div key={r.id} style={{ border: '1px solid rgba(60,60,67,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
+          <div key={r.id} style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: 12, background: '#fff', opacity: r.active ? 1 : 0.55 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-              <div style={{ width: 104, height: 64, flex: '0 0 auto', borderRadius: 8, background: ytThumb(r.url) ? `#000 center/cover no-repeat url("${ytThumb(r.url)}")` : 'linear-gradient(135deg,#3a2f2b,#1f1a18)', border: '1px solid rgba(60,60,67,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div style={{ width: 104, height: 64, flex: '0 0 auto', borderRadius: 8, background: ytThumb(r.url) ? `#000 center/cover no-repeat url("${ytThumb(r.url)}")` : 'linear-gradient(135deg,#3a2f2b,#1f1a18)', border: '1px solid rgba(34,34,34,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'rgba(255,255,255,.92)', color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span>
               </div>
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -901,7 +901,7 @@ function SiteVideosBlock() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
         <Saved msg={msg} />
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>{rows.length}/5</span>
+          <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>{rows.length}/5</span>
           <button style={{ ...btn, opacity: !ready || rows.length >= 5 ? 0.5 : 1 }} disabled={!ready || rows.length >= 5} onClick={add}>+ Ajouter une vidéo</button>
         </span>
       </div>
@@ -1053,7 +1053,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           textes={[{ label: 'SMS du premier e-mail', fr: body.trim(), lignes: 3, sms: true }]} />
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1D1D1F', cursor: 'pointer', flex: '1 1 320px' }}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', flex: '1 1 320px' }}
           title="Un nouveau lead (page franchise, Facebook / Instagram) reçoit l'accusé automatique, puis ce SMS — seulement de 8 h à 21 h, heure de Bruxelles. La nuit, rien ne part : il attend dans « ✦ Nouveaux ».">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} style={{ accentColor: '#8D1D2C' }} />
           Accusé automatique d'un nouveau lead : SMS de 8 h à 21 h
@@ -1064,7 +1064,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
         </div>
       </div>
       <div style={{ marginBottom: 12 }}>
-        <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#AEAEB2' }}>— supervision</span></label>
+        <label style={label}>Copie de chaque SMS <span style={{ fontWeight: 400, color: '#B8B2A8' }}>— supervision</span></label>
         <input style={input} value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="+32470000000" autoComplete="off"
           title="Chaque SMS envoyé à un candidat est répété à ce numéro, précédé du nom et du numéro du destinataire." />
         <div style={lcHint}>Facturée comme un second SMS · vide = aucune copie.</div>
@@ -1084,7 +1084,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           réponse — il faut un numéro « 2-way » activé par SMSAPI, puis
           l'adresse ci-dessous collée dans leur panneau (Callback « 2Way SMS »). */}
       <div style={{ border: '1px solid rgba(46,94,140,.22)', background: '#F6F9FD', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1D1D1F', cursor: 'pointer', marginBottom: 8 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', marginBottom: 8 }}>
           <input type="checkbox" checked={reponses} onChange={(e) => setReponses(e.target.checked)} style={{ accentColor: '#2E5E8C' }} />
           💬 Recevoir les réponses des candidats
         </label>
@@ -1107,7 +1107,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
               : <div style={{ ...lcHint, marginTop: 0 }}>Pas encore connue : ouvrez le CRM par son adresse https (pas en local).</div>}
           </div>
         </div>
-        <div style={{ fontSize: '12px', fontWeight: 600, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#86868B' }}>
+        <div style={{ fontSize: '12px', fontWeight: 600, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#7A736A' }}>
           {settings.smsReponseDernier ? `● Dernière réponse reçue le ${new Date(settings.smsReponseDernier.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}` : '○ Aucune réponse reçue pour l’instant.'}
           {reponses && !reponseFrom.trim() && <span style={{ color: '#9B2C2C' }}> — indiquez le numéro 2-way : sans lui, les SMS partent encore sous « {from || 'AtelierBy'} ».</span>}
         </div>
@@ -1217,7 +1217,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
               const liste = bcc.split(/[,;\s]+/).map((a) => a.trim()).filter(Boolean)
               const on = liste.some((a) => a.toLowerCase() === EQUIPE)
               return (
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: '12.5px', fontWeight: 600, color: on ? '#1D1D1F' : '#86868B', cursor: 'pointer' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: '12.5px', fontWeight: 600, color: on ? '#1C1A17' : '#7A736A', cursor: 'pointer' }}>
                   <input type="checkbox" checked={on} style={{ margin: 0, accentColor: ACCENT, cursor: 'pointer' }}
                     onChange={() => setBcc((on ? liste.filter((a) => a.toLowerCase() !== EQUIPE) : [...liste, EQUIPE]).join(', '))} />
                   Mettre <code style={{ fontFamily: 'ui-monospace,monospace' }}>{EQUIPE}</code> en copie cachée de tous les envois
@@ -1229,13 +1229,13 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
           </div>
         </div>
 
-        <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 12 }}>
+        <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Recevoir les réponses (IMAP)</div>
-              {settings.imapAvailable === false && <div style={{ fontSize: '11.5px', color: '#86868B', marginTop: 2 }}>Indisponible : extension IMAP absente du serveur.</div>}
+              {settings.imapAvailable === false && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>Indisponible : extension IMAP absente du serveur.</div>}
             </div>
-            <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#D8D8DC', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+            <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#E6E0D8', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
           </div>
           {imapEnabled && (
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10, marginTop: 12 }}>
@@ -1246,7 +1246,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
           )}
         </div>
 
-        <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 12 }}>
+        <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 12 }}>
           <label style={label}>Tester l'envoi</label>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input style={{ ...input, flex: '1 1 200px' }} type="email" value={testTo} onChange={(e) => { setTestTouched(true); setTestTo(e.target.value) }} placeholder="destinataire du test" />
@@ -1292,9 +1292,9 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
       help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1D1D1F' }}>Notifications à l'arrivée d'un e-mail</div>
+          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17' }}>Notifications à l'arrivée d'un e-mail</div>
         </div>
-        <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#D8D8DC', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
+        <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#E6E0D8', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
       </div>
       {!secure && (
         <div style={{ marginTop: 12 }}>
@@ -1375,7 +1375,7 @@ function TfbuddyBlock() {
     <Section icon="🎓" title="TF Buddy — référentiel de formation" status={etat ? <Dot on={etat.ok} /> : undefined}
       help={<>L’<b>annexe 9 du DIP</b> (programme de formation et compétences à acquérir) reprend à la génération les <b>compétences</b> et les <b>évaluations de validation</b> tenues dans TF Buddy (Franchise Buddy). Connexion par le <b>compte consultant du BO consultant</b> (BO consultant → Mon compte) : rien à saisir ici. Lecture seule, gardée 6 h ; sans réponse, l’annexe garde la liste de son modèle.</>}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-        {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture de TF Buddy…</span>}
+        {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture de TF Buddy…</span>}
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void relire()}>{busy ? 'Lecture…' : '↻ Relire TF Buddy'}</button>
       </div>
     </Section>
@@ -1415,7 +1415,7 @@ function MetaAdsBlock() {
       help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés dans la base (table crm_keys) et jamais renvoyés à l’écran. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' }}>
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void reprendre()} title="Une fois : ensuite le CRM ne lit plus rien chez Social & Ads">⇄ Reprendre les clés de Social & Ads</button>
-        {r?.reprisSocial && <span style={{ fontSize: '12.5px', color: '#5A5A5F' }}>reprises le {r.reprisSocial.slice(8, 10)}/{r.reprisSocial.slice(5, 7)}/{r.reprisSocial.slice(0, 4)}</span>}
+        {r?.reprisSocial && <span style={{ fontSize: '12.5px', color: '#5C5852' }}>reprises le {r.reprisSocial.slice(8, 10)}/{r.reprisSocial.slice(5, 7)}/{r.reprisSocial.slice(0, 4)}</span>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <div><label style={label}>ID de l’application</label><input style={input} value={f.appId} onChange={(e) => setF({ ...f, appId: e.target.value })} /></div>
@@ -1441,7 +1441,7 @@ function MetaAdsBlock() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 14 }}>
         <Saved msg={msg} />
         <span style={{ display: 'flex', gap: 8 }}>
-          <button style={{ ...primary, background: '#F2F2F7', color: '#1D1D1F', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void verifier()}>Vérifier chez Meta</button>
+          <button style={{ ...primary, background: '#EDE7DE', color: '#1C1A17', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void verifier()}>Vérifier chez Meta</button>
           <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void enregistrer()}>Enregistrer</button>
         </span>
       </div>
@@ -1456,20 +1456,20 @@ function ClesBlock() {
   return (
     <Section icon="🔐" title="Clés d’intégration" status={r ? <Dot on={r.cles.every((c) => c.lisible)} /> : undefined}
       help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, DocuSign…) et les secrets internes sont rangés dans la base, table <b>crm_keys</b> (une ligne par clé, avec sa valeur) : la sauvegarde de la base les emporte. À l’écran, seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Intégrations.</>}>
-      {r === undefined ? <div style={{ fontSize: '12.5px', color: '#86868B', marginTop: 12 }}>Lecture…</div> : !r ? <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 12 }}>Lecture impossible.</div> : (
+      {r === undefined ? <div style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 12 }}>Lecture…</div> : !r ? <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 12 }}>Lecture impossible.</div> : (
         <div style={{ marginTop: 12 }}>
           {!!r.reprise?.illisibles?.length && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ Clés chiffrées par la première version, illisibles : {r.reprise.illisibles.join(', ')} — ressaisissez-les dans leur bloc.</div>}
           {r.reprise?.erreur && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ {r.reprise.erreur}</div>}
           {r.cles.map((c) => (
-            <div key={c.nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 0', borderTop: '1px solid rgba(60,60,67,.07)', fontSize: '13px' }}>
-              <span style={{ width: 200, flex: '0 0 auto', color: '#5A5A5F' }}>{c.integration}</span>
+            <div key={c.nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 0', borderTop: '1px solid rgba(34,34,34,.07)', fontSize: '13px' }}>
+              <span style={{ width: 200, flex: '0 0 auto', color: '#5C5852' }}>{c.integration}</span>
               <code style={{ flex: 1, minWidth: 0, fontSize: '12.5px' }}>{c.nom}</code>
               <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right' }}>{c.indice}</span>
-              <span style={{ width: 96, flex: '0 0 auto', textAlign: 'right', color: '#86868B', fontSize: '12px' }}>{c.le.slice(8, 10)}/{c.le.slice(5, 7)}/{c.le.slice(0, 4)}</span>
+              <span style={{ width: 96, flex: '0 0 auto', textAlign: 'right', color: '#7A736A', fontSize: '12px' }}>{c.le.slice(8, 10)}/{c.le.slice(5, 7)}/{c.le.slice(0, 4)}</span>
               <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right', fontSize: '12px', color: c.lisible ? '#1A6629' : '#9B2C2C' }}>{c.lisible ? '✓ lisible' : '⚠ illisible'}</span>
             </div>
           ))}
-          {!r.cles.length && <div style={{ fontSize: '12.5px', color: '#86868B' }}>Aucune clé pour l’instant.</div>}
+          {!r.cles.length && <div style={{ fontSize: '12.5px', color: '#7A736A' }}>Aucune clé pour l’instant.</div>}
         </div>
       )}
     </Section>
@@ -1499,11 +1499,11 @@ function ScoutingBlock() {
       help={<>Le module Scouting du BO consultant, <b>recopié dans le CRM</b> (Développement → Étude de faisabilité) : mêmes données (zones retenues, notes, hypothèses, cache OpenStreetMap partagés). La <b>clé Google Places</b> sert aux notes et avis des concurrents ; sans clé propre au CRM, c’est celle du BO consultant qui est reprise — enregistrez-la ici pour que le CRM n’en dépende plus.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
         <input value={cle} onChange={(e) => setCle(e.target.value)} placeholder={r?.source === 'crm' ? 'Nouvelle clé Google (remplace)' : 'Clé Google Places du CRM'} autoComplete="off"
-          style={{ flex: '1 1 260px', minWidth: 0, border: '1px solid rgba(60,60,67,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
+          style={{ flex: '1 1 260px', minWidth: 0, border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         <button style={{ ...primary, opacity: busy || !cle.trim() ? 0.6 : 1 }} disabled={busy || !cle.trim()} onClick={() => void ecrire(cle.trim())}>Enregistrer</button>
-        {r?.source === 'crm' && <button style={{ ...primary, background: '#F2F2F7', color: '#1D1D1F' }} disabled={busy} onClick={() => void ecrire('')}>Retirer la clé du CRM</button>}
+        {r?.source === 'crm' && <button style={{ ...primary, background: '#EDE7DE', color: '#1C1A17' }} disabled={busy} onClick={() => void ecrire('')}>Retirer la clé du CRM</button>}
       </div>
-      <div style={{ marginTop: 10 }}>{msg ? <Saved msg={msg} /> : etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#86868B' }}>Lecture…</span>}</div>
+      <div style={{ marginTop: 10 }}>{msg ? <Saved msg={msg} /> : etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture…</span>}</div>
     </Section>
   )
 }
@@ -1560,10 +1560,10 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
             value={settings.gcalServiceEmail}
           />
         )}
-        <div style={{ borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 12 }}>
+        <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 12 }}>
           <label style={label}>Clé Google Maps — autocomplétion d'adresses (Places)</label>
           <input style={input} value={mapsKey} onChange={(e) => setMapsKey(e.target.value)} placeholder="AIza…" autoComplete="off" />
-          <div style={{ fontSize: '11px', color: '#AEAEB2', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » : activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation ; restreignez-la par référent.</div>
+          <div style={{ fontSize: '11px', color: '#B8B2A8', marginTop: 6, lineHeight: 1.5 }}>Clé « navigateur » : activez <b>Places API</b> + <b>Maps JavaScript API</b> + la facturation ; restreignez-la par référent.</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <Saved msg={msg} />
@@ -1580,7 +1580,7 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
                 {accessible.map((c) => (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
                       <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '10.5px', color: '#7A7488', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.id} · {c.accessRole}</div>
                     </div>
                     <button onClick={() => setCal(c.id)} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Utiliser</button>
@@ -1634,12 +1634,12 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {list.map((l, i) => (
-            <div key={i} style={{ background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '9px 12px' }}>
+            <div key={i} style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '9px 12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1D1D1F', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
-                  <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#86868B' : '#AEAEB2', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
+                  {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
+                  <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#7A736A' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
                 </span>
                 <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
               </div>
@@ -1653,14 +1653,14 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
               </div>
             </div>
           ))}
-          {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#AEAEB2', textAlign: 'center', padding: '10px', border: '1px dashed rgba(60,60,67,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
+          {list.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8', textAlign: 'center', padding: '10px', border: '1px dashed rgba(34,34,34,.14)', borderRadius: 10 }}>Aucun lieu enregistré.</div>}
         </div>
         {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].some((s) => !existingLabels.includes(s)) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', color: '#86868B', marginRight: 2 }}>Pré-remplir un nom :</span>
+            <span style={{ fontSize: '11px', color: '#7A736A', marginRight: 2 }}>Pré-remplir un nom :</span>
             {['Centrale', 'Magasin Pilote (Maison Mère)', 'Franchisé'].filter((s) => !existingLabels.includes(s)).map((s) => (
               <button key={s} onClick={() => suggest(s)}
-                style={{ fontSize: '11.5px', background: '#F2F2F7', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 6, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
+                style={{ fontSize: '11.5px', background: '#EDE7DE', color: '#6b4420', border: '1px solid rgba(107,68,32,.15)', borderRadius: 8, padding: '4px 11px', cursor: 'pointer', fontFamily: FONT }}>{s}</button>
             ))}
           </div>
         )}
@@ -1714,12 +1714,12 @@ function LienEmplacementsBlock() {
       <div style={{ padding: '4px 20px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button onClick={simuler} disabled={enCours}
-            style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+            style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
             {enCours ? '…' : 'Voir ce qui serait fait'}
           </button>
           {aFaire > 0 && (
             <button onClick={appliquer} disabled={enCours}
-              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
               Rattacher les {aFaire} fiche{aFaire > 1 ? 's' : ''} certaine{aFaire > 1 ? 's' : ''}
             </button>
           )}
@@ -1729,9 +1729,9 @@ function LienEmplacementsBlock() {
           <>
             <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', fontSize: '12.5px' }}>
               <span><b>{rap.lies.length}</b> à rattacher</span>
-              <span style={{ color: rap.ambigus.length ? '#8A6215' : '#86868B' }}><b>{rap.ambigus.length}</b> ambiguë{rap.ambigus.length > 1 ? 's' : ''}</span>
-              <span style={{ color: rap.orphelins.length ? '#8D1D2C' : '#86868B' }}><b>{rap.orphelins.length}</b> sans emplacement</span>
-              <span style={{ color: '#86868B' }}><b>{rap.deja}</b> déjà rattachée{rap.deja > 1 ? 's' : ''}</span>
+              <span style={{ color: rap.ambigus.length ? '#8A6215' : '#7A736A' }}><b>{rap.ambigus.length}</b> ambiguë{rap.ambigus.length > 1 ? 's' : ''}</span>
+              <span style={{ color: rap.orphelins.length ? '#8D1D2C' : '#7A736A' }}><b>{rap.orphelins.length}</b> sans emplacement</span>
+              <span style={{ color: '#7A736A' }}><b>{rap.deja}</b> déjà rattachée{rap.deja > 1 ? 's' : ''}</span>
             </div>
 
             {/* Ce qui demande une décision passe AVANT ce qui est acquis : une
@@ -1749,7 +1749,7 @@ function LienEmplacementsBlock() {
                 lignes={rap.lies.map((l) => ({ id: l.id, gauche: l.nom, zone: l.zone, droite: `${l.emplacement}  ·  ${l.regle}` }))} />
             )}
             {rap.lies.length === 0 && reste === 0 && (
-              <div style={{ fontSize: '12.5px', color: '#86868B' }}>Tout est déjà rattaché — rien à faire.</div>
+              <div style={{ fontSize: '12.5px', color: '#7A736A' }}>Tout est déjà rattaché — rien à faire.</div>
             )}
           </>
         )}
@@ -1768,11 +1768,11 @@ function ListeLiens({ titre, ton, lignes }: {
       <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: ton, fontWeight: 600, marginBottom: 7 }}>
         {titre} · {lignes.length}
       </div>
-      <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10 }}>
+      <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10 }}>
         {lignes.map((l, i) => (
-          <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: '12.5px', borderTop: i === 0 ? 'none' : '1px solid rgba(60,60,67,.07)' }}>
+          <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: '12.5px', borderTop: i === 0 ? 'none' : '1px solid rgba(34,34,34,.07)' }}>
             <span style={{ flex: '0 0 190px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.gauche}</span>
-            <span style={{ flex: '0 0 180px', color: '#86868B', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>« {l.zone} »</span>
+            <span style={{ flex: '0 0 180px', color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>« {l.zone} »</span>
             <span style={{ flex: 1, minWidth: 0, color: ton, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.droite}</span>
           </div>
         ))}
@@ -1802,22 +1802,22 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
       help={<>Séparez le <b>design</b> du <b>contenu</b> : l'habillage (logo, polices, marges, en-tête/pied) se règle ici <b>une seule fois</b>. Placez <code>{'{{contenu}}'}</code> là où le texte de vos modèles doit s'insérer. Vos modèles ne contiennent alors que le <b>texte + les variables</b> ; l'aperçu et le PDF appliquent automatiquement cette mise en page. Champ vide = mise en page par défaut L'Atelier By.</>}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <div>
-          <label style={label}>Gabarit HTML/CSS — <code style={{ background: '#F2F2F7', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte</label>
+          <label style={label}>Gabarit HTML/CSS — <code style={{ background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte</label>
           <textarea style={{ ...input, minHeight: 190, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_DOC_LAYOUT} />
         </div>
         <div>
-          <div style={{ fontSize: '11px', color: '#86868B', marginBottom: 6 }}>Aperçu (avec un contenu d'exemple) :</div>
-          <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, background: '#fff' }} />
+          <div style={{ fontSize: '11px', color: '#7A736A', marginBottom: 6 }}>Aperçu (avec un contenu d'exemple) :</div>
+          <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, background: '#fff' }} />
         </div>
-        <div style={{ background: '#F7F7F9', border: '1px solid rgba(60,60,67,.1)', borderRadius: 12, padding: '13px 15px' }}>
-          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F', marginBottom: 10 }} title="S'applique au PDF / à l'impression">Sauts de page automatiques</div>
+        <div style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '13px 15px' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 10 }} title="S'applique au PDF / à l'impression">Sauts de page automatiques</div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 8 }}>
             <input type="checkbox" checked={brkCh} onChange={(e) => setBrkCh(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
-            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#86868B' }}>(titre de niveau 2 — H2)</span></span>
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#7A736A' }}>(titre de niveau 2 — H2)</span></span>
           </label>
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer' }}>
             <input type="checkbox" checked={brkSub} onChange={(e) => setBrkSub(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
-            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>sous-chapitre</b> <span style={{ color: '#86868B' }}>(titre de niveau 3 — H3)</span></span>
+            <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>sous-chapitre</b> <span style={{ color: '#7A736A' }}>(titre de niveau 3 — H3)</span></span>
           </label>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -1852,19 +1852,19 @@ function MailLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved:
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
           <button type="button" onClick={() => setHtmlOn((v) => !v)} aria-label="Basculer l'habillage HTML"
-            style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: htmlOn ? ACCENT : '#D8D8DC', position: 'relative' }}>
+            style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: htmlOn ? ACCENT : '#E6E0D8', position: 'relative' }}>
             <span style={{ position: 'absolute', top: 3, left: htmlOn ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} />
           </button>
           <span style={{ fontSize: '13.5px' }}>Envoyer les e-mails <b>habillés en HTML</b> (sinon : texte brut)</span>
         </label>
         <div style={{ opacity: htmlOn ? 1 : 0.5, pointerEvents: htmlOn ? 'auto' : 'none', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
-            <label style={label}>Gabarit HTML e-mail — <code style={{ background: '#F2F2F7', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte, <code style={{ background: '#F2F2F7', borderRadius: 4, padding: '1px 5px' }}>{'{{logo}}'}</code> pour le logo</label>
+            <label style={label}>Gabarit HTML e-mail — <code style={{ background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>{'{{contenu}}'}</code> pour le texte, <code style={{ background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>{'{{logo}}'}</code> pour le logo</label>
             <textarea style={{ ...input, minHeight: 180, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px', lineHeight: 1.5, resize: 'vertical' }} value={html} onChange={(e) => setHtml(e.target.value)} placeholder={DEFAULT_MAIL_LAYOUT} />
           </div>
           <div>
-            <div style={{ fontSize: '11px', color: '#86868B', marginBottom: 6 }}>Aperçu (tel que le candidat le reçoit) :</div>
-            <iframe title="aperçu-mail" srcDoc={preview} sandbox="" style={{ width: '100%', height: 320, border: '1px solid rgba(60,60,67,.14)', borderRadius: 10, background: '#fff' }} />
+            <div style={{ fontSize: '11px', color: '#7A736A', marginBottom: 6 }}>Aperçu (tel que le candidat le reçoit) :</div>
+            <iframe title="aperçu-mail" srcDoc={preview} sandbox="" style={{ width: '100%', height: 320, border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, background: '#fff' }} />
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
@@ -1903,7 +1903,7 @@ function AiBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: AiS
           <div><label style={label}>Modèle</label><input style={input} value={model} onChange={(e) => setModel(e.target.value)} placeholder="claude-opus-5" /></div>
         </div>
         <div>
-          <label style={label}>Prompt du bouton « ✨ Corriger » des annotations <span style={{ color: '#AEAEB2', fontWeight: 400 }}>(vide = prompt par défaut)</span></label>
+          <label style={label}>Prompt du bouton « ✨ Corriger » des annotations <span style={{ color: '#B8B2A8', fontWeight: 400 }}>(vide = prompt par défaut)</span></label>
           <textarea style={{ ...input, minHeight: 96, resize: 'vertical', lineHeight: 1.5 }} value={polish} onChange={(e) => setPolish(e.target.value)}
             placeholder="Corrige l'orthographe et met en forme…" />
         </div>
@@ -2115,9 +2115,9 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
     <Section icon="📣" title="Formulaires Facebook / Instagram"
       status={<Dot on={!!settings.metaConfigured} />}
       help={<>Le lead arrive en quelques secondes : fiche CRM à l'étape 1, compte espace candidat, accusé de réception <b>dans la langue de son formulaire</b>, notification à l'équipe, rattachement à l'<b>emplacement de son formulaire</b> (validé dans l'onglet <b>Leads</b>) et à sa <b>campagne</b> (créée dans « Campagnes » si elle n'existe pas — renseignez-y son coût pour le coût par lead). Les réponses aux questions du formulaire rejoignent le fil de la fiche. Un lead n'est jamais créé deux fois ; un candidat déjà suivi reçoit une note, pas une seconde fiche. Ici, la connexion seulement ; les leads reçus, les formulaires à valider et l'import de l'historique sont dans l'onglet Leads.</>}>
-      <details style={{ background: '#F8F8FA', border: '1px solid rgba(60,60,67,.08)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
-        <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, color: '#1D1D1F' }}>À faire une fois, chez Meta</summary>
-        <ol style={{ fontSize: '12px', color: '#5A5A5F', lineHeight: 1.65, margin: '8px 0 0', paddingLeft: 20 }}>
+      <details style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
+        <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>À faire une fois, chez Meta</summary>
+        <ol style={{ fontSize: '12px', color: '#5C5852', lineHeight: 1.65, margin: '8px 0 0', paddingLeft: 20 }}>
           <li><b>Business Suite</b> : Page Facebook et compte publicitaire dans le même portefeuille business, en <b>contrôle total</b> (Instagram passe par la Page liée).</li>
           <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code>. Paramètres de l'app → Général : <b>ID</b> et <b>clé secrète</b> ; URL de politique de confidentialité, catégorie, icône ; puis <b>Publier</b> l'app (en mode développement, seuls les leads des administrateurs arrivent).</li>
           <li>Business Suite → Paramètres → <b>Utilisateurs système</b> : un utilisateur système (rôle Employé), à qui vous attribuez l'app, la Page et le compte publicitaire ; puis « Générer un jeton » : votre app, expiration <b>Jamais</b>, permissions <code>leads_retrieval</code>, <code>pages_manage_metadata</code>, <code>pages_manage_ads</code>, <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>ads_management</code>. Collez ce jeton ici : le CRM en tire lui-même le jeton de la Page.</li>
@@ -2151,7 +2151,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
               : 'Saisie à la main · vide = adresse détectée.')}
         {champ('Jeton de vérification',
           <div style={{ display: 'flex', gap: 6 }}>
-            <input style={{ ...input, color: '#86868B' }} value={settings.metaVerifyToken ?? ''} readOnly />
+            <input style={{ ...input, color: '#7A736A' }} value={settings.metaVerifyToken ?? ''} readOnly />
             <button type="button" style={btn} onClick={() => copier(settings.metaVerifyToken ?? '')}>Copier</button>
           </div>,
           'À recopier seulement pour un webhook réglé à la main.')}
@@ -2172,7 +2172,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '12.5px', marginBottom: 10 }}>
           {partage.socialAppId && partage.socialAppId !== (settings.metaAppId ?? '') && (
             <>
-              <span style={{ color: '#5A5A5F' }}>Social & Ads utilise une autre application Meta ({partage.socialAppId})</span>
+              <span style={{ color: '#5C5852' }}>Social & Ads utilise une autre application Meta ({partage.socialAppId})</span>
               <button type="button" style={btn} disabled={connexion} onClick={() => void reprise(false)}
                 title="Son application, sa clé secrète et le jeton de son utilisateur système deviennent ceux du CRM, puis « Connecter et tester » : une seule application pour les deux. L'actuelle est gardée.">
                 ⇄ Reprendre la connexion de Social & Ads
@@ -2180,7 +2180,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             </>
           )}
           {partage.avant && (
-            <button type="button" style={{ ...btn, color: '#5A5A5F' }} disabled={connexion} onClick={() => void reprise(true)}
+            <button type="button" style={{ ...btn, color: '#5C5852' }} disabled={connexion} onClick={() => void reprise(true)}
               title={`Gardée le ${jjmmaa(partage.avant.at)}${partage.avant.par ? ` par ${partage.avant.par}` : ''}.`}>
               ↩ Revenir à l'application précédente{partage.avant.appId ? ` (${partage.avant.appId})` : ''}
             </button>
@@ -2195,7 +2195,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
               </div>
             : <div style={{ color: '#9A5B00', fontWeight: 600 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
           {partage.relaisSocial && (
-            <div style={{ color: partage.relaisDernier && !partage.relaisDernier.ok ? '#9B2C2C' : '#5A5A5F' }} title={`Une application Meta n'a qu'une adresse de webhook : l'API franchise reçoit tout et relaie à Social & Ads (${partage.relaisSocial}) ce qui le concerne.`}>
+            <div style={{ color: partage.relaisDernier && !partage.relaisDernier.ok ? '#9B2C2C' : '#5C5852' }} title={`Une application Meta n'a qu'une adresse de webhook : l'API franchise reçoit tout et relaie à Social & Ads (${partage.relaisSocial}) ce qui le concerne.`}>
               {partage.relaisDernier
                 ? (partage.relaisDernier.ok ? `Webhooks relayés à Social & Ads · dernier le ${jjmmaa(partage.relaisDernier.at)}` : `⚠ Dernier relais à Social & Ads refusé le ${jjmmaa(partage.relaisDernier.at)} : ${partage.relaisDernier.erreur}`)
                 : 'Webhooks relayés à Social & Ads · aucun pour l’instant'}
@@ -2203,7 +2203,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
           )}
         </div>
       )}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid rgba(60,60,67,.08)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={() => void save()}>{saving ? '…' : 'Enregistrer'}</button>
         <button style={btn} disabled={connexion} onClick={() => void connecter()}>{connexion ? 'Connexion…' : '🔌 Connecter et tester'}</button>
         {/* Les leads eux-mêmes (liste, formulaires à valider, import) ont leur
@@ -2217,7 +2217,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             <div key={e.titre} style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: '12.5px' }}>
               <span style={{ flex: '0 0 auto', width: 22, color: e.ok ? '#1A6629' : '#9B2C2C', fontWeight: 600 }}>{e.ok ? '✓' : '✕'}</span>
               <span style={{ flex: '0 0 auto', width: 190, fontWeight: 600 }}>{e.titre}</span>
-              <span style={{ flex: 1, minWidth: 0, color: e.ok ? '#5A5A5F' : '#9B2C2C', lineHeight: 1.5 }}>{e.detail}</span>
+              <span style={{ flex: 1, minWidth: 0, color: e.ok ? '#5C5852' : '#9B2C2C', lineHeight: 1.5 }}>{e.detail}</span>
             </div>
           ))}
         </div>

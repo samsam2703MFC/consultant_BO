@@ -20,7 +20,7 @@ const PERIODS: { key: string; label: string; days: number | null }[] = [
   { key: '90', label: '90 derniers jours', days: 90 },
   { key: '365', label: '12 derniers mois', days: 365 },
 ]
-const fsel: React.CSSProperties = { fontFamily: "'Inter',-apple-system,system-ui,sans-serif", fontSize: '12.5px', color: '#3A3A3C', background: '#fff', border: '1px solid rgba(60,60,67,.14)', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', maxWidth: 200 }
+const fsel: React.CSSProperties = { fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", fontSize: '12.5px', color: '#5C5852', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer', maxWidth: 200 }
 
 /**
  * Les six indicateurs du recrutement (tuiles cliquables + vue détaillée), en
@@ -54,7 +54,7 @@ export function Indicateurs({ candidates, stages, campaigns = [], ready = true, 
       <section style={{ marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
           <div>
-            <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '0 0 10px' }}>Pilotage</p>
+            <p style={{ fontSize: '11px', letterSpacing: '.22em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '0 0 10px' }}>Pilotage</p>
             <h1 style={{ fontWeight: 400, fontSize: '32px', lineHeight: 1.1, letterSpacing: '-.02em', margin: 0 }}>Analyse</h1>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

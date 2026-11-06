@@ -64,7 +64,7 @@ export default function FrDateInput({ value, onChange, style, className, max, id
         style={{ ...style, flex: 1, minWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0, ...(bad ? { borderColor: 'rgba(155,44,44,.55)' } : {}) }} />
       <button type="button" title="Ouvrir le calendrier" aria-label="Ouvrir le calendrier"
         onClick={() => { const el = nativeRef.current; if (!el) return; try { el.showPicker() } catch { el.focus() } }}
-        style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.14)', borderLeft: 'none', background: '#fff', borderRadius: '0 9px 9px 0', padding: '0 11px', cursor: 'pointer', fontSize: '14px', lineHeight: 1 }}>📅</button>
+        style={{ flex: '0 0 auto', border: '1px solid rgba(34,34,34,.14)', borderLeft: 'none', background: '#fff', borderRadius: '0 9px 9px 0', padding: '0 11px', cursor: 'pointer', fontSize: '14px', lineHeight: 1 }}>📅</button>
       {/* Sélecteur natif invisible : seulement le calendrier (showPicker). */}
       <input ref={nativeRef} type="date" value={value || ''} max={max} onChange={(e) => onChange(e.target.value)} tabIndex={-1} aria-hidden
         style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none', border: 'none', padding: 0 }} />

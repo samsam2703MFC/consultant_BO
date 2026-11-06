@@ -21,7 +21,7 @@ import { annexeDepuisDocument, importerDocument } from './api'
 import type { Lang } from './langue'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 export type PieceImportee = { id: number; name: string }
 export type ResultatImport = {
@@ -34,10 +34,10 @@ export type ResultatImport = {
 }
 
 const champ: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1D1D1F',
-  background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '9px 11px',
+  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
+  background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 11px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp'
 const sansExt = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, '')
 
@@ -107,15 +107,15 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
   }
 
   const bouton = (actif: boolean): React.CSSProperties => ({
-    border: 'none', background: actif ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 9, padding: '11px 18px',
+    border: 'none', background: actif ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '11px 18px',
     fontSize: '13px', fontWeight: 600, cursor: actif ? 'pointer' : 'default', fontFamily: FONT,
   })
-  const fantome: React.CSSProperties = { border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+  const fantome: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div onClick={() => terminer(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(60,60,67,.4)', backdropFilter: 'blur(2px)' }} />
-      <div role="dialog" aria-label="Importer un fichier" style={{ position: 'relative', width: 'min(480px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 16, boxShadow: '0 24px 60px rgba(0,0,0,.28)', padding: '20px 22px', fontFamily: FONT, color: '#1D1D1F', boxSizing: 'border-box' }}>
+      <div onClick={() => terminer(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.4)', backdropFilter: 'blur(2px)' }} />
+      <div role="dialog" aria-label="Importer un fichier" style={{ position: 'relative', width: 'min(480px,96vw)', maxHeight: '88vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.28)', padding: '20px 22px', fontFamily: FONT, color: '#1C1A17', boxSizing: 'border-box' }}>
         {!importe ? (
           <>
             <div style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', marginBottom: 14 }}

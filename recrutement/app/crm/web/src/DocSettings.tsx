@@ -10,15 +10,15 @@ import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { aussiSeul } from './GenererDossier'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }
-const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 9, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const mini: React.CSSProperties = { background: '#F2F2F7', border: '1px solid transparent', color: '#1D1D1F', borderRadius: 6, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, boxShadow: 'none' }
-const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 6, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
+const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const mini: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: 'none' }
+const badge = (bg: string, fg: string, extra?: React.CSSProperties): React.CSSProperties => ({ display: 'inline-block', fontSize: '10px', fontWeight: 600, borderRadius: 8, padding: '2px 9px', background: bg, color: fg, whiteSpace: 'nowrap', ...extra })
 
 /** Liens d'étape effectifs d'un modèle (retombe sur l'ancien champ 1-étape). */
 export const tplStageLinks = (t: Partial<DocTemplate>): TplStageLink[] =>
@@ -124,8 +124,8 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
   }
 
   const icoBtn = (title: string, onClick: () => void, dim?: boolean): React.CSSProperties => ({
-    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid transparent', background: '#F2F2F7',
-    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#1D1D1F',
+    width: 30, height: 30, flex: '0 0 auto', borderRadius: 8, border: '1px solid transparent', background: '#EDE7DE',
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', color: '#1C1A17',
     cursor: 'pointer', fontFamily: FONT, opacity: dim ? 0.55 : 1,
   })
 
@@ -160,14 +160,14 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
         <button onClick={() => setEditing({ name: '', code: '', format: 'pdf', active: true, body: '<h1>Titre du document</h1>\n<p>Bonjour {{prenom}},</p>\n', variables: [], stages: [] })} style={primary}>＋ Nouveau modèle</button>
       </div>
       {pdfMsg && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#F8F8FA', border: '1px solid rgba(60,60,67,.1)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12.5px', color: '#5A5A5F' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '9px 12px', marginBottom: 14, fontSize: '12.5px', color: '#5C5852' }}>
           <span style={{ flex: 1 }}>{pdfMsg}</span>
           <button onClick={() => setPdfMsg('')} style={mini} aria-label="Masquer">✕</button>
         </div>
       )}
 
-      <div style={{ border: '1px solid rgba(60,60,67,.08)', borderRadius: 12, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#F8F8FA', borderBottom: '1px solid rgba(60,60,67,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600 }}>
+      <div style={{ border: '1px solid rgba(34,34,34,.08)', borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>
           <span style={{ flex: 1, minWidth: 0 }}>Modèle</span>
           <span style={{ width: 250, flex: '0 0 auto' }}>Étapes reliées</span>
           <span style={{ width: 52, flex: '0 0 auto' }}>Format</span>
@@ -175,7 +175,7 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           <span style={{ width: 78, flex: '0 0 auto' }}>Mis à jour</span>
           <span style={{ width: 140, flex: '0 0 auto' }} />
         </div>
-        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#AEAEB2', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
+        {filtered.length === 0 && <div style={{ padding: '24px 18px', textAlign: 'center', color: '#B8B2A8', fontSize: '13px' }}>Aucun modèle{q || stageF ? ' ne correspond à la recherche' : ''}.</div>}
         {filtered.map(({ t, sous: annexe }, i) => {
           const links = tplStageLinks(t)
           const archived = t.active === false
@@ -184,11 +184,11 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
           const parent = !annexe && t.annexeDe ? templates.find((p) => p.id === t.annexeDe) : undefined
           const nPj = t.annexes?.length ?? 0
           return (
-            <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(60,60,67,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBFBFD' : '#fff' }}>
-              {annexe && <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
+            <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 16px 8px 30px' : '11px 16px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', opacity: archived ? 0.55 : 1, background: annexe ? '#FBF9F5' : '#fff' }}>
+              {annexe && <span style={{ ...badge('#EDE7DE', '#5C5852'), width: 64, flex: '0 0 auto', textAlign: 'center', boxSizing: 'border-box' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: annexe ? '13px' : '13.5px', fontWeight: annexe ? 500 : 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name || '(sans nom)'}</div>
-                <div style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
+                <div style={{ fontSize: '11px', color: '#B8B2A8', fontFamily: 'ui-monospace,monospace', marginTop: 1 }}>
                   {t.code || slugify(t.name)} · {nVars} variable{nVars > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}{(t.bodyNl ?? '').trim() ? ' · FR + NL' : ''}
                   {parent && <span style={{ fontFamily: FONT }}> · aussi annexe {t.annexeNo ?? '?'} du {parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}</span>}
                   {nPj > 0 && ` · 📎 ${nPj}`}
@@ -197,12 +197,12 @@ export default function DocTemplatesTab({ settings, stageNames, candidates, user
                 </div>
               </div>
               <div style={{ width: 250, flex: '0 0 auto', display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                {links.length === 0 && <span style={{ fontSize: '11.5px', color: '#AEAEB2' }}>aucune</span>}
-                {links.map((l, j) => <span key={j} style={badge('#F2F2F7', '#5A5A5F')} title={`${l.required ? 'obligatoire' : 'facultatif'} · ${trigLabel(l.trigger)}`}>{l.stageLabel}</span>)}
+                {links.length === 0 && <span style={{ fontSize: '11.5px', color: '#B8B2A8' }}>aucune</span>}
+                {links.map((l, j) => <span key={j} style={badge('#EDE7DE', '#5C5852')} title={`${l.required ? 'obligatoire' : 'facultatif'} · ${trigLabel(l.trigger)}`}>{l.stageLabel}</span>)}
               </div>
-              <div style={{ width: 52, flex: '0 0 auto' }}><span style={badge((t.format ?? 'pdf') === 'pdf' ? '#EFEDF6' : '#F2F2F7', (t.format ?? 'pdf') === 'pdf' ? '#4B3F7A' : '#5A5A5F')}>{(t.format ?? 'pdf').toUpperCase()}</span></div>
-              <div style={{ width: 62, flex: '0 0 auto' }}><span style={badge(archived ? '#F2F2F7' : '#E7F2EA', archived ? '#86868B' : '#1A6629')}>{archived ? 'Archivé' : 'Actif'}</span></div>
-              <div style={{ width: 78, flex: '0 0 auto', fontSize: '11.5px', color: '#86868B' }}>{fmtDate(t.updatedAt)}</div>
+              <div style={{ width: 52, flex: '0 0 auto' }}><span style={badge((t.format ?? 'pdf') === 'pdf' ? '#EFEDF6' : '#EDE7DE', (t.format ?? 'pdf') === 'pdf' ? '#4B3F7A' : '#5C5852')}>{(t.format ?? 'pdf').toUpperCase()}</span></div>
+              <div style={{ width: 62, flex: '0 0 auto' }}><span style={badge(archived ? '#EDE7DE' : '#E7F2EA', archived ? '#7A736A' : '#1A6629')}>{archived ? 'Archivé' : 'Actif'}</span></div>
+              <div style={{ width: 78, flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A' }}>{fmtDate(t.updatedAt)}</div>
               <div style={{ width: 140, flex: '0 0 auto', display: 'flex', gap: 5, justifyContent: 'flex-end' }}>
                 <button title="Éditer" onClick={() => setEditing({ ...t, stages: links })} style={icoBtn('Éditer', () => {})}>✎</button>
                 <button title="Dupliquer" onClick={() => duplicate(t)} style={icoBtn('Dupliquer', () => {}, busyId === t.id)}>⧉</button>
@@ -303,8 +303,8 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
   const st = (s: 'reconnue' | 'custom' | 'inconnue') =>
     s === 'reconnue' ? badge('#E7F2EA', '#1A6629') : s === 'custom' ? badge('#EFEDF6', '#4B3F7A') : badge('#F9EEF0', ACCENT, { border: '1px solid rgba(141,29,44,.3)' })
 
-  const vrow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px dotted rgba(60,60,67,.12)', fontSize: '12px' }
-  const vkey: React.CSSProperties = { fontFamily: 'ui-monospace,monospace', fontSize: '11.5px', color: '#1D1D1F', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
+  const vrow: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '7px 0', borderBottom: '1px dotted rgba(34,34,34,.12)', fontSize: '12px' }
+  const vkey: React.CSSProperties = { fontFamily: 'ui-monospace,monospace', fontSize: '11.5px', color: '#1C1A17', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }
   const seclbl: React.CSSProperties = { fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600, margin: '0 0 10px' }
 
   return (
@@ -337,7 +337,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
           <label style={label} title="Le document apparaît dans le panneau de ces étapes">Étapes reliées</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             {links.map((l, i) => (
-              <span key={i} style={{ ...badge('#F2F2F7', '#5A5A5F', { padding: '5px 11px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 6 }) }}>
+              <span key={i} style={{ ...badge('#EDE7DE', '#5C5852', { padding: '5px 11px', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 6 }) }}>
                 {l.stageLabel} · <b>{l.required ? 'obligatoire' : 'facultatif'}</b> · {trigLabel(l.trigger)}
                 <button title="Obligatoire / facultatif" onClick={() => set({ stages: links.map((x, j) => j === i ? { ...x, required: !x.required } : x) })} style={{ ...mini, padding: '1px 7px', fontSize: '10px' }}>{l.required ? '→ facultatif' : '→ obligatoire'}</button>
                 <button title="Changer le déclencheur" onClick={() => set({ stages: links.map((x, j) => j === i ? { ...x, trigger: x.trigger === 'manuel' ? 'entree_etape' : 'manuel' } : x) })} style={{ ...mini, padding: '1px 7px', fontSize: '10px' }}>↻</button>
@@ -368,10 +368,10 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 10px' }}>
             <p style={{ ...seclbl, margin: 0 }}>2 · Éditeur HTML</p>
             <div role="group" aria-label="Langue du texte" title="Le texte français et sa version néerlandaise (même squelette, mêmes variables) : un candidat néerlandophone reçoit la NL"
-              style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+              style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2 }}>
               {(['fr', 'nl'] as const).map((l) => (
                 <button key={l} type="button" aria-pressed={langEd === l} onClick={() => setLangEd(l)}
-                  style={{ border: 'none', borderRadius: 5, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langEd === l ? '#fff' : 'transparent', color: langEd === l ? '#1D1D1F' : '#86868B', boxShadow: langEd === l ? '0 1px 2px rgba(60,60,67,.14)' : 'none' }}>
+                  style={{ border: 'none', borderRadius: 999, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langEd === l ? '#fff' : 'transparent', color: langEd === l ? '#1C1A17' : '#7A736A', boxShadow: langEd === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
                   {l.toUpperCase()}{l === 'nl' && !bodyNl.trim() ? ' ·' : ''}
                 </button>
               ))}
@@ -385,7 +385,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
             toolbar={
               <>
                 <input ref={importRef} type="file" accept=".html,.htm,text/html" onChange={onImport} style={{ display: 'none' }} />
-                <button onClick={() => importRef.current?.click()} style={{ border: 'none', background: 'none', color: '#AEAEB2', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>⬆ Importer un .html</button>
+                <button onClick={() => importRef.current?.click()} style={{ border: 'none', background: 'none', color: '#B8B2A8', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>⬆ Importer un .html</button>
               </>
             } />
         </div>
@@ -399,12 +399,12 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
               {unknown.length > 0 && <span style={st('inconnue')}>{unknown.length} inconnue{unknown.length > 1 ? 's' : ''}</span>}
               {unknown.length > 1 && <button onClick={() => setVars([...declared, ...unknown.map((u) => ({ key: u.key, label: u.key, source: 'manual', required: false }))])} style={mini}>Tout déclarer</button>}
             </div>
-            {rows.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2' }}>Aucune variable <code>{'{{…}}'}</code> dans le corps pour l'instant.</div>}
+            {rows.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8' }}>Aucune variable <code>{'{{…}}'}</code> dans le corps pour l'instant.</div>}
             {rows.map((r) => (
               <div key={r.key} style={vrow}>
                 <span style={st(r.status)}>{r.status}</span>
                 <span style={vkey}>{`{{${r.key}}}`}</span>
-                <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>
+                <span style={{ fontSize: '10px', color: '#B8B2A8', flex: '0 0 auto' }}>
                   ×{r.n}{REGISTRY_BY_KEY[r.key] ? ' · ' + REGISTRY_BY_KEY[r.key].label : declaredKeys.has(r.key) ? ' · ' + (declared.find((v) => v.key === r.key)?.label || '') : ''}
                 </span>
                 {r.status === 'inconnue' && <button onClick={() => declare(r.key)} style={mini}>Déclarer</button>}
@@ -412,7 +412,7 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
             ))}
             {unused.map((v) => (
               <div key={'u' + v.key} style={{ ...vrow, opacity: 0.6 }}>
-                <span style={badge('#F2F2F7', '#86868B')}>non utilisée</span>
+                <span style={badge('#EDE7DE', '#7A736A')}>non utilisée</span>
                 <span style={vkey}>{`{{${v.key}}}`}</span>
                 <button onClick={() => cleanup(v.key)} style={mini}>Nettoyer</button>
               </div>
@@ -424,11 +424,11 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 4 }}>Registre système — insérer au curseur</div>
             {DOC_REGISTRY.map((g) => (
               <div key={g.cat}>
-                <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, margin: '12px 0 4px' }}>{g.cat}</div>
+                <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '12px 0 4px' }}>{g.cat}</div>
                 {g.items.map((it) => (
                   <div key={it.key} style={vrow}>
                     <span style={vkey}>{`{{${it.key}}}`}</span>
-                    <span style={{ fontSize: '10px', color: '#AEAEB2', flex: '0 0 auto' }}>{it.label}</span>
+                    <span style={{ fontSize: '10px', color: '#B8B2A8', flex: '0 0 auto' }}>{it.label}</span>
                     <button onClick={() => insertAtCursor(it.key)} style={mini}>Insérer</button>
                   </div>
                 ))}
@@ -438,14 +438,14 @@ function TemplateEditorV2({ value, stageNames, candidates, user, layout, tous, o
 
           <div style={{ ...card, padding: '14px 16px' }}>
             <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: 6 }}>Variables personnalisées du document</div>
-            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#AEAEB2', marginBottom: 6 }}>Aucune.</div>}
+            {declared.length === 0 && <div style={{ fontSize: '12px', color: '#B8B2A8', marginBottom: 6 }}>Aucune.</div>}
             {declared.map((v, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto auto', gap: 6, alignItems: 'center', marginBottom: 6 }}>
                 <input value={v.key} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, key: e.target.value.trim() } : x))} placeholder="clé" style={{ ...input, padding: '6px 9px', fontSize: '11.5px', fontFamily: 'ui-monospace,monospace' }} />
                 <input value={v.label} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, label: e.target.value } : x))} placeholder="libellé (aide à la saisie)" style={{ ...input, padding: '6px 9px', fontSize: '11.5px' }} />
-                <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#F2F2F7' : '#F8F8FA' }} />
-                <input value={v.defaultValueNl ?? ''} lang="nl" onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValueNl: e.target.value } : x))} placeholder="défaut NL" title="Valeur par défaut dans la version néerlandaise du document. Vide = la valeur française." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValueNl ?? '') !== '' ? '#F2F2F7' : '#F8F8FA' }} />
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5A5A5F' }} title="Bloque la génération tant que la valeur n'est pas remplie">
+                <input value={v.defaultValue ?? ''} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValue: e.target.value } : x))} placeholder="valeur par défaut" title="Valeur appliquée à la génération (ajustable par candidat dans le panneau d'étape). Vide = à saisir." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValue ?? '') !== '' ? '#EDE7DE' : '#FBF9F5' }} />
+                <input value={v.defaultValueNl ?? ''} lang="nl" onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, defaultValueNl: e.target.value } : x))} placeholder="défaut NL" title="Valeur par défaut dans la version néerlandaise du document. Vide = la valeur française." style={{ ...input, padding: '6px 9px', fontSize: '11.5px', background: (v.defaultValueNl ?? '') !== '' ? '#EDE7DE' : '#FBF9F5' }} />
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', color: '#5C5852' }} title="Bloque la génération tant que la valeur n'est pas remplie">
                   <input type="checkbox" checked={v.required} onChange={(e) => setVars(declared.map((x, j) => j === i ? { ...x, required: e.target.checked } : x))} />oblig.
                 </label>
                 <button onClick={() => cleanup(v.key)} title="Retirer" style={{ ...mini, color: ACCENT }}>✕</button>
@@ -506,7 +506,7 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
           <div style={{ width: 90 }}><label style={label}>N°</label>
             <input type="number" min={0} max={99} style={input} value={t.annexeNo ?? 1} onChange={(e) => { const n = parseInt(e.target.value, 10); set({ annexeNo: Math.max(0, Math.min(99, Number.isNaN(n) ? 1 : n)) }) }} /></div>
         )}
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1D1D1F', padding: '9px 0' }} title="Sans fichier joint, la génération le signale">
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', color: '#1C1A17', padding: '9px 0' }} title="Sans fichier joint, la génération le signale">
           <input type="checkbox" checked={!!t.pieceExigee} onChange={(e) => set({ pieceExigee: e.target.checked })} /> Exige une pièce jointe
         </label>
         <div style={{ width: 230 }} title="L'étude de l'emplacement rattaché au candidat (Emplacements → Éditer → Études de marché) qui part avec ce document"><label style={label}>Joint l’étude de marché</label>
@@ -520,9 +520,9 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {sesAnnexes.map((a) => (
               <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px' }}>
-                <span style={{ ...badge('#F2F2F7', '#5A5A5F'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>{a.code === 'dip-page-garde' ? 'Garde' : `Annexe ${a.annexeNo ?? '?'}`}</span>
+                <span style={{ ...badge('#EDE7DE', '#5C5852'), width: 64, textAlign: 'center', boxSizing: 'border-box', flex: '0 0 auto' }}>{a.code === 'dip-page-garde' ? 'Garde' : `Annexe ${a.annexeNo ?? '?'}`}</span>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</span>
-                <span style={{ width: 150, flex: '0 0 auto', fontSize: '11.5px', color: a.pieceExigee && !(a.annexes?.length) ? '#8A6215' : '#86868B', fontWeight: a.pieceExigee && !(a.annexes?.length) ? 600 : 400 }}>
+                <span style={{ width: 150, flex: '0 0 auto', fontSize: '11.5px', color: a.pieceExigee && !(a.annexes?.length) ? '#8A6215' : '#7A736A', fontWeight: a.pieceExigee && !(a.annexes?.length) ? 600 : 400 }}>
                   {a.jointEtude ? (a.etude === 'pre' ? 'pré-étude de l’emplacement' : a.etude === 'cert' ? 'étude certifiée' : 'étude de l’emplacement') : (a.annexes?.length ? `📎 ${a.annexes.length} pièce${a.annexes.length > 1 ? 's' : ''}` : (a.pieceExigee ? '⚠ fichier à déposer' : 'texte'))}
                 </span>
               </div>
@@ -532,11 +532,11 @@ function AnnexesModele({ t, set, tous }: { t: Partial<DocTemplate>; set: (p: Par
       )}
       <div style={{ marginTop: 14 }}>
         <label style={label} title="Elles partent avec chaque document généré depuis ce modèle (e-mail d'étape)">Pièces jointes du modèle</label>
-        {!t.id && <div style={{ fontSize: '12px', color: '#86868B' }}>Enregistrez le modèle pour y joindre des fichiers.</div>}
+        {!t.id && <div style={{ fontSize: '12px', color: '#7A736A' }}>Enregistrez le modèle pour y joindre des fichiers.</div>}
         {t.id && (
           <>
             {files.map((f) => (
-              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(60,60,67,.12)', fontSize: '12.5px' }}>
+              <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px dotted rgba(34,34,34,.12)', fontSize: '12.5px' }}>
                 <span>📄</span>
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</span>
                 <a href={urlPiece('tf:' + f.id)} target="_blank" rel="noreferrer" style={{ ...mini, textDecoration: 'none', width: 64, textAlign: 'center', flex: '0 0 auto', whiteSpace: 'nowrap', boxSizing: 'border-box' }}>👁 Voir</a>
@@ -580,21 +580,21 @@ function CodeEditor({ value, onChange, taRef, toolbar }: {
   }
   const mono: React.CSSProperties = { fontFamily: "ui-monospace,'Cascadia Code',SFMono-Regular,Menlo,monospace", fontSize: '12px', lineHeight: 1.6, tabSize: 2 as unknown as number }
   return (
-    <div className="crm-code" style={{ background: '#1D1D1F', borderRadius: 12, overflow: 'hidden' }}>
+    <div className="crm-code" style={{ background: '#1C1A17', borderRadius: 12, overflow: 'hidden' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#2E2C29', padding: '8px 12px' }}>
-        <span style={{ fontSize: '11px', color: '#AEAEB2', fontFamily: FONT }}>contenu_html · {lineCount.toLocaleString('fr-BE')} ligne{lineCount > 1 ? 's' : ''}{big ? ' · document volumineux : coloration désactivée' : ''}</span>
+        <span style={{ fontSize: '11px', color: '#B8B2A8', fontFamily: FONT }}>contenu_html · {lineCount.toLocaleString('fr-BE')} ligne{lineCount > 1 ? 's' : ''}{big ? ' · document volumineux : coloration désactivée' : ''}</span>
         <span style={{ flex: 1 }} />
         {toolbar}
       </div>
       <div style={{ display: 'flex', height: 480 }}>
-        <pre ref={gutRef} aria-hidden style={{ ...mono, margin: 0, padding: '10px 10px 10px 0', width: 46, flex: '0 0 auto', textAlign: 'right', color: '#6b675f', background: '#1D1D1F', overflow: 'hidden', userSelect: 'none' }}>{gutter}</pre>
+        <pre ref={gutRef} aria-hidden style={{ ...mono, margin: 0, padding: '10px 10px 10px 0', width: 46, flex: '0 0 auto', textAlign: 'right', color: '#6b675f', background: '#1C1A17', overflow: 'hidden', userSelect: 'none' }}>{gutter}</pre>
         <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
           {!big && (
             <pre ref={preRef} aria-hidden dangerouslySetInnerHTML={{ __html: (highlighted ?? '') + '\n' }}
-              style={{ ...mono, margin: 0, padding: '10px 14px', position: 'absolute', inset: 0, overflow: 'hidden', color: '#E5E5EA', whiteSpace: 'pre', pointerEvents: 'none' }} />
+              style={{ ...mono, margin: 0, padding: '10px 14px', position: 'absolute', inset: 0, overflow: 'hidden', color: '#E6E0D8', whiteSpace: 'pre', pointerEvents: 'none' }} />
           )}
           <textarea ref={taRef as React.RefObject<HTMLTextAreaElement>} value={value} onChange={(e) => onChange(e.target.value)} onScroll={sync} spellCheck={false}
-            style={{ ...mono, position: 'absolute', inset: 0, width: '100%', height: '100%', boxSizing: 'border-box', padding: '10px 14px', border: 'none', outline: 'none', resize: 'none', background: 'transparent', color: big ? '#E5E5EA' : 'transparent', caretColor: '#E5E5EA', whiteSpace: 'pre', overflow: 'auto' }} />
+            style={{ ...mono, position: 'absolute', inset: 0, width: '100%', height: '100%', boxSizing: 'border-box', padding: '10px 14px', border: 'none', outline: 'none', resize: 'none', background: 'transparent', color: big ? '#E6E0D8' : 'transparent', caretColor: '#E6E0D8', whiteSpace: 'pre', overflow: 'auto' }} />
         </div>
       </div>
     </div>
@@ -633,14 +633,14 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
-      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 92vw)', height: 'min(860px, 90vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', border: '1px solid rgba(60,60,67,.1)', borderRadius: 18, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 92vw)', height: 'min(860px, 90vh)', display: 'flex', flexDirection: 'column', background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
           <div style={{ fontSize: '16px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Prévisualiser — {template.name}</div>
           <div role="group" aria-label="Langue" title={(template.bodyNl ?? '').trim() ? 'Version française ou néerlandaise' : 'Pas de version néerlandaise : le français s’affiche'}
-            style={{ display: 'inline-flex', background: '#F2F2F7', borderRadius: 7, padding: 3, gap: 2 }}>
+            style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2 }}>
             {(['fr', 'nl'] as const).map((l) => (
               <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}
-                style={{ border: 'none', borderRadius: 5, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1D1D1F' : '#86868B' }}>{l.toUpperCase()}</button>
+                style={{ border: 'none', borderRadius: 999, padding: '5px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1C1A17' : '#7A736A' }}>{l.toUpperCase()}</button>
             ))}
           </div>
           <select value={candIdx} onChange={(e) => setCandIdx(parseInt(e.target.value, 10))} style={{ ...input, width: 'auto', padding: '7px 10px', fontSize: '12.5px', appearance: 'auto' }}>

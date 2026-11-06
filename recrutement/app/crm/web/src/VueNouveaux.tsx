@@ -14,8 +14,8 @@ import { arriveeDossier, ilYa, importeEnSilence, quandMs, type GroupeNouveau } f
 import { OR } from './VueCandidats'
 
 const ACCENT = '#8D1D2C'
-const MUT = '#86868B'
-const LIGNE = 'rgba(60,60,67,.1)'
+const MUT = '#7A736A'
+const LIGNE = 'rgba(34,34,34,.1)'
 const ROUGE = '#9B2C2C'
 const MAX = 12
 
@@ -34,8 +34,8 @@ export function VueNouveaux(p: {
   const de = (g: GroupeNouveau) => p.dossiers.filter((d) => d.groupe === g)
   const interesses = de('interesse'), envoyer = de('envoyer'), revenus = de('revenu'), sansAdresse = de('adresse')
   const silence = envoyer.filter((d) => importeEnSilence(d.c)).length
-  const carte = (bord: string): React.CSSProperties => ({ background: '#fff', border: `1px solid ${bord}`, borderRadius: 14, padding: '13px 15px' })
-  const bouton = (plein: boolean, col = ACCENT): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${col}`, background: plein ? col : '#fff', color: plein ? '#fff' : col, borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
+  const carte = (bord: string): React.CSSProperties => ({ background: '#fff', border: `1px solid ${bord}`, borderRadius: 12, padding: '13px 15px' })
+  const bouton = (plein: boolean, col = ACCENT): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${col}`, background: plein ? col : '#fff', color: plein ? '#fff' : col, borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
   // Une ligne par dossier : le nom, ce qu'il faut savoir pour le geste, « Ouvrir » (colonnes fixes).
   const lignes = (l: DossierNouveau[], info: (c: Candidate) => string) => (
     <div style={{ margin: '8px 0 10px' }}>
@@ -46,7 +46,7 @@ export function VueNouveaux(p: {
             <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={info(d.c)}>{info(d.c) || ' '}</span>
           </span>
           <span style={{ flex: '0 0 auto', width: 26, textAlign: 'center' }}>{d.c.lang && d.c.lang !== 'fr' && <span style={{ fontSize: '9.5px', fontWeight: 600, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 4, padding: '1px 4px' }}>{d.c.lang.toUpperCase()}</span>}</span>
-          <button type="button" onClick={() => p.onOuvrir(d.idx)} style={{ flex: '0 0 auto', width: 64, border: `1px solid ${LIGNE}`, background: '#F8F8FA', borderRadius: 6, padding: '3px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1D1D1F' }}>Ouvrir</button>
+          <button type="button" onClick={() => p.onOuvrir(d.idx)} style={{ flex: '0 0 auto', width: 64, border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 8, padding: '3px 0', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>Ouvrir</button>
         </div>
       ))}
       {l.length > MAX && <div style={{ fontSize: '12px', color: MUT, paddingTop: 4 }}>+ {l.length - MAX} autres</div>}
@@ -90,7 +90,7 @@ export function VueNouveaux(p: {
         )}
         {sansAdresse.length > 0 && (
           <div style={carte(LIGNE)}>
-            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#3A3A3C' }}>{sansAdresse.length} sans adresse e-mail</div>
+            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#5C5852' }}>{sansAdresse.length} sans adresse e-mail</div>
             {lignes(sansAdresse, (c) => [c.phone ? `📞 ${c.phone}` : 'pas de téléphone non plus', arrive(c)].filter(Boolean).join(' · '))}
             <button type="button" onClick={() => p.onOuvrir(sansAdresse[0].idx)} style={bouton(false)}>Ouvrir le premier</button>
           </div>

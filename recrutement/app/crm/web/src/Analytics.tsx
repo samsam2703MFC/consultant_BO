@@ -6,20 +6,20 @@ import ImmersionSection from './ImmersionStats'
 import CoutOuverture from './CoutOuverture'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 // Palette des graphiques (validée daltonisme + contraste) : une teinte par
 // graphique, l'emphase rubis ne montre que l'information clé.
 const DATA_HUE = '#A02D3E'    // rubis données
 const DATA_PALE = '#E4CBCF'   // en retrait (l'emphase est ailleurs)
 const DATA_GRAY = '#D8D2C7'   // « non renseigné » / hors catégorie
-const DATA_TRACK = '#F2F2F7'  // rail des barres
+const DATA_TRACK = '#EDE7DE'  // rail des barres
 const DATA_RED = '#9B2C2C'    // abandons
 const DATA_GOLD = '#C9973B'   // 2e série (jauge Hommes/Femmes)
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 16, padding: '18px 20px' }
-const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1D1D1F', margin: '0 0 14px' }
+const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px' }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 14px' }
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 
 // Les dates de clôture sont stockées au format français long (« 3 août 2026 »).
@@ -197,7 +197,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         {(() => {
           const hot = m.byStage.reduce<{ label: string; value: number } | null>((b, s) => (s.value > 0 && (!b || s.value > b.value) ? s : b), null)
           return hot ? (
-            <p style={{ fontSize: '11.5px', color: '#86868B', margin: '14px 0 0', lineHeight: 1.5 }}>
+            <p style={{ fontSize: '11.5px', color: '#7A736A', margin: '14px 0 0', lineHeight: 1.5 }}>
               <b style={{ color: DATA_HUE }}>{hot.value} candidat{hot.value > 1 ? 's' : ''} en « {hot.label} »</b>
               {m.active > 0 ? ` — ${Math.round((hot.value / m.active) * 100)} % des candidats en cours.` : '.'}
             </p>
@@ -211,20 +211,20 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
           {(() => {
             const { h, f, nr } = m.byGender
             const tot = h + f + nr
-            if (tot === 0) return <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }}>Aucun candidat.</div>
+            if (tot === 0) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Aucun candidat.</div>
             const pc = (n: number) => Math.round((n / tot) * 100)
             return (
               <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', color: '#3A3A3C', marginBottom: 7 }}>
-                  <span><b style={{ fontSize: '15px', color: '#1D1D1F' }}>{h}</b> Hommes · {pc(h)} %</span>
-                  <span>{pc(f)} % · Femmes <b style={{ fontSize: '15px', color: '#1D1D1F' }}>{f}</b></span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: '12.5px', color: '#5C5852', marginBottom: 7 }}>
+                  <span><b style={{ fontSize: '15px', color: '#1C1A17' }}>{h}</b> Hommes · {pc(h)} %</span>
+                  <span>{pc(f)} % · Femmes <b style={{ fontSize: '15px', color: '#1C1A17' }}>{f}</b></span>
                 </div>
-                <div style={{ display: 'flex', height: 18, gap: 2, borderRadius: 6, overflow: 'hidden', marginBottom: 6 }}>
+                <div style={{ display: 'flex', height: 18, gap: 2, borderRadius: 8, overflow: 'hidden', marginBottom: 6 }}>
                   {h > 0 && <div style={{ width: `${(h / tot) * 100}%`, background: DATA_HUE }} />}
                   {f > 0 && <div style={{ width: `${(f / tot) * 100}%`, background: DATA_GOLD }} />}
                   {nr > 0 && <div style={{ width: `${(nr / tot) * 100}%`, background: DATA_GRAY }} />}
                 </div>
-                {nr > 0 && <div style={{ fontSize: '11px', color: '#AEAEB2', marginBottom: 18 }}>{nr} fiche{nr > 1 ? 's' : ''} sans profil renseigné (gris)</div>}
+                {nr > 0 && <div style={{ fontSize: '11px', color: '#B8B2A8', marginBottom: 18 }}>{nr} fiche{nr > 1 ? 's' : ''} sans profil renseigné (gris)</div>}
               </>
             )
           })()}
@@ -232,7 +232,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
           {(() => {
             const hot = m.byAge.filter((a) => !a.gray).reduce<{ label: string; value: number } | null>((b, s) => (s.value > 0 && (!b || s.value > b.value) ? s : b), null)
             return hot && m.total > 0 ? (
-              <p style={{ fontSize: '11.5px', color: '#86868B', margin: '14px 0 0', lineHeight: 1.5 }}>
+              <p style={{ fontSize: '11.5px', color: '#7A736A', margin: '14px 0 0', lineHeight: 1.5 }}>
                 Le cœur du recrutement : <b style={{ color: DATA_HUE }}>{hot.label} ans</b> ({Math.round((hot.value / m.total) * 100)} % des candidats).
               </p>
             ) : null
@@ -261,7 +261,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={card}>
         <h3 style={cardTitle}>Abandons par étape</h3>
         <Cols data={m.abandonsByStage} color={DATA_RED} pale="#E8CFCF" empty="Aucun abandon enregistré." />
-        {worstStage && <p style={{ fontSize: '11.5px', color: '#86868B', margin: '14px 0 0', lineHeight: 1.5 }}>Étape la plus à risque : <b style={{ color: DATA_RED }}>{worstStage.label}</b> ({worstStage.value} arrêt{worstStage.value > 1 ? 's' : ''} sur {m.abandons}).</p>}
+        {worstStage && <p style={{ fontSize: '11.5px', color: '#7A736A', margin: '14px 0 0', lineHeight: 1.5 }}>Étape la plus à risque : <b style={{ color: DATA_RED }}>{worstStage.label}</b> ({worstStage.value} arrêt{worstStage.value > 1 ? 's' : ''} sur {m.abandons}).</p>}
       </div>
 
       {/* Coûts de recrutement */}
@@ -289,25 +289,25 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         <div style={{ ...card, marginTop: 16 }}>
           <h3 style={cardTitle} title="Coût de chaque campagne réparti à parts égales entre ses magasins, rapporté aux candidats de chaque emplacement">Campagnes par emplacement</h3>
           {adByZone.rows.length === 0 ? (
-            <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne n'a de magasin.</div>
+            <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne n'a de magasin.</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 18px', alignItems: 'baseline' }}>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600 }}>Emplacement</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, textAlign: 'right' }}>Dépense</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, textAlign: 'right' }}>Candidats</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600, textAlign: 'right' }}>Coût pub / candidat</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Emplacement</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Dépense</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Candidats</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Coût pub / candidat</span>
               {adByZone.rows.map((r) => (
                 <Fragment key={r.zone}>
-                  <span style={{ fontSize: '13px', color: '#3A3A3C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.zone}</span>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F', textAlign: 'right' }}>{eur(r.amount)}</span>
-                  <span style={{ fontSize: '13px', color: '#3A3A3C', textAlign: 'right' }}>{r.cand}</span>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: r.per !== null ? ACCENT : '#AEAEB2', textAlign: 'right' }}>{r.per !== null ? eur(r.per) : '—'}</span>
+                  <span style={{ fontSize: '13px', color: '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.zone}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', textAlign: 'right' }}>{eur(r.amount)}</span>
+                  <span style={{ fontSize: '13px', color: '#5C5852', textAlign: 'right' }}>{r.cand}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 600, color: r.per !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.per !== null ? eur(r.per) : '—'}</span>
                 </Fragment>
               ))}
             </div>
           )}
           {adByZone.untargeted > 0 && (
-            <p style={{ fontSize: '11.5px', color: '#86868B', margin: '12px 0 0' }}>+ {eur(adByZone.untargeted)} de campagnes sans magasin (non répartis).</p>
+            <p style={{ fontSize: '11.5px', color: '#7A736A', margin: '12px 0 0' }}>+ {eur(adByZone.untargeted)} de campagnes sans magasin (non répartis).</p>
           )}
         </div>
       )}
@@ -341,7 +341,7 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
       <div style={{ ...card, marginTop: 16 }}>
         <h3 style={cardTitle} title="Coût / lead = dépense de la campagne ÷ candidats rattachés. Conversion = candidats aboutis (boutique ouverte) ou marqués « Converti ».">Performance par campagne</h3>
         {mk.perCampaign.length === 0 ? (
-          <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne.</div>
+          <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne.</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto auto', gap: '8px 16px', alignItems: 'baseline' }}>
             <span style={hcell}>Campagne</span>
@@ -351,10 +351,10 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             <span style={{ ...hcell, textAlign: 'right' }}>Conversion</span>
             {mk.perCampaign.map((r) => (
               <Fragment key={r.id}>
-                <span style={{ fontSize: '13px', color: '#3A3A3C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.platform ? <span style={{ color: '#AEAEB2' }}> · {r.platform}</span> : null}</span>
-                <span style={{ fontSize: '13px', color: '#3A3A3C', textAlign: 'right' }}>{r.leads}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1D1D1F', textAlign: 'right' }}>{eur(r.spend)}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: r.costPerLead !== null ? ACCENT : '#AEAEB2', textAlign: 'right' }}>{r.costPerLead !== null ? eur(r.costPerLead) : '—'}</span>
+                <span style={{ fontSize: '13px', color: '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.platform ? <span style={{ color: '#B8B2A8' }}> · {r.platform}</span> : null}</span>
+                <span style={{ fontSize: '13px', color: '#5C5852', textAlign: 'right' }}>{r.leads}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', textAlign: 'right' }}>{eur(r.spend)}</span>
+                <span style={{ fontSize: '13px', fontWeight: 600, color: r.costPerLead !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.costPerLead !== null ? eur(r.costPerLead) : '—'}</span>
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#1A6629', textAlign: 'right' }}>{r.leads ? r.convRate + ' %' : '—'}</span>
               </Fragment>
             ))}
@@ -376,14 +376,14 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   )
 }
 
-const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#AEAEB2', fontWeight: 600 }
+const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }
 
 function Stat({ label, value, accent, small, sub, subColor }: { label: string; value: number | string; accent?: string; small?: boolean; sub?: string; subColor?: string }) {
   return (
-    <div style={{ background: '#fff', border: '1px solid rgba(60,60,67,.1)', borderRadius: 14, padding: '15px 17px' }}>
-      <div style={{ fontSize: '11.5px', color: '#86868B', fontWeight: 500, marginBottom: 6 }}>{label}</div>
-      <div style={{ fontSize: small ? '20px' : '28px', fontWeight: 400, letterSpacing: '-.02em', color: accent ?? '#1D1D1F' }}>{value}</div>
-      {sub && <div style={{ fontSize: '11px', fontWeight: 600, marginTop: 4, color: subColor ?? '#86868B' }}>{sub}</div>}
+    <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '15px 17px' }}>
+      <div style={{ fontSize: '11.5px', color: '#7A736A', fontWeight: 500, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: small ? '20px' : '28px', fontWeight: 400, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
+      {sub && <div style={{ fontSize: '11px', fontWeight: 600, marginTop: 4, color: subColor ?? '#7A736A' }}>{sub}</div>}
     </div>
   )
 }
@@ -396,20 +396,20 @@ function Bars({ data, color = DATA_HUE, money, pct, grayLabels, empty }: {
   const max = Math.max(1, ...data.map((d) => d.value))
   const total = data.reduce((s, d) => s + d.value, 0)
   const shown = data.filter((d) => d.value > 0 || !money)
-  if (shown.length === 0 || shown.every((d) => d.value === 0)) return <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
+  if (shown.length === 0 || shown.every((d) => d.value === 0)) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
       {shown.map((d, i) => {
         const gray = grayLabels?.includes(d.label)
         return (
           <div key={d.label + i} style={{ display: 'grid', gridTemplateColumns: 'minmax(110px, 185px) 1fr auto', gap: 12, alignItems: 'center' }}>
-            <span title={d.label} style={{ fontSize: '12.5px', color: gray ? '#86868B' : '#3A3A3C', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
+            <span title={d.label} style={{ fontSize: '12.5px', color: gray ? '#7A736A' : '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.label}</span>
             <div style={{ height: 14, borderRadius: '0 4px 4px 0', background: DATA_TRACK, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${d.value > 0 ? Math.max(2, (d.value / max) * 100) : 0}%`, borderRadius: '0 4px 4px 0', background: gray ? DATA_GRAY : color, transition: 'width .35s ease' }} />
             </div>
-            <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.value === 0 ? '#AEAEB2' : '#1D1D1F', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.value === 0 ? '#B8B2A8' : '#1C1A17', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>
               {money ? eur(d.value) : d.value}
-              {pct && total > 0 && !money && <span style={{ fontWeight: 400, color: '#86868B', marginLeft: 6 }}>{Math.round((d.value / total) * 100)} %</span>}
+              {pct && total > 0 && !money && <span style={{ fontWeight: 400, color: '#7A736A', marginLeft: 6 }}>{Math.round((d.value / total) * 100)} %</span>}
             </span>
           </div>
         )
@@ -424,7 +424,7 @@ function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }:
   data: { label: string; value: number; gray?: boolean }[]; color?: string; pale?: string; height?: number; empty?: string
 }) {
   const max = Math.max(...data.map((d) => d.value), 0)
-  if (max === 0) return <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
+  if (max === 0) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
   const step = max <= 4 ? 1 : Math.ceil(max / 3)
   const top = Math.ceil(max / step) * step
   const ticks: number[] = []
@@ -434,21 +434,21 @@ function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }:
     <div style={{ paddingLeft: 26 }}>
       <div style={{ position: 'relative', height, borderBottom: '1px solid #E4DED4' }}>
         {ticks.map((t) => (
-          <div key={t} style={{ position: 'absolute', left: 0, right: 0, bottom: (t / top) * plot, height: 1, background: t === 0 ? 'transparent' : '#ECECF0' }}>
-            <span style={{ position: 'absolute', right: '100%', paddingRight: 8, top: -6, fontSize: '11px', color: '#AEAEB2', fontVariantNumeric: 'tabular-nums' }}>{t}</span>
+          <div key={t} style={{ position: 'absolute', left: 0, right: 0, bottom: (t / top) * plot, height: 1, background: t === 0 ? 'transparent' : '#E6E0D8' }}>
+            <span style={{ position: 'absolute', right: '100%', paddingRight: 8, top: -6, fontSize: '11px', color: '#B8B2A8', fontVariantNumeric: 'tabular-nums' }}>{t}</span>
           </div>
         ))}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 16, padding: '0 8px' }}>
           {data.map((d, i) => (
             <div key={d.label + i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.gray ? '#86868B' : d.value === max ? color : d.value === 0 ? '#AEAEB2' : '#1D1D1F' }}>{d.value}</span>
+              <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.gray ? '#7A736A' : d.value === max ? color : d.value === 0 ? '#B8B2A8' : '#1C1A17' }}>{d.value}</span>
               <div style={{ width: '100%', maxWidth: 40, height: Math.max(d.value === 0 ? 2 : 3, Math.round((d.value / top) * plot)), borderRadius: '4px 4px 0 0', background: d.gray ? DATA_GRAY : d.value === max ? color : pale }} />
             </div>
           ))}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 16, padding: '8px 8px 0' }}>
-        {data.map((d, i) => <span key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '11px', color: '#86868B', lineHeight: 1.3 }}>{d.label}</span>)}
+        {data.map((d, i) => <span key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '11px', color: '#7A736A', lineHeight: 1.3 }}>{d.label}</span>)}
       </div>
     </div>
   )
@@ -456,7 +456,7 @@ function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }:
 
 /** Courbe mensuelle : trait 2px, aire légère, point terminal, axe 0..max propre. */
 function LineChart({ data, color = DATA_RED, height = 150 }: { data: { label: string; value: number }[]; color?: string; height?: number }) {
-  if (data.length < 2) return <div style={{ fontSize: '12.5px', color: '#AEAEB2', padding: '6px 0' }}>Pas encore d'historique daté.</div>
+  if (data.length < 2) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>Pas encore d'historique daté.</div>
   const W = 340, H = height, padL = 34, padR = 14, padT = 12, padB = 8
   const max = Math.max(...data.map((d) => d.value), 1)
   const step = max <= 4 ? 1 : Math.ceil(max / 3)
@@ -472,8 +472,8 @@ function LineChart({ data, color = DATA_RED, height = 150 }: { data: { label: st
       <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#E4DED4' : '#ECECF0'} strokeWidth={1} />
-            <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#AEAEB2">{t}</text>
+            <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#E4DED4' : '#E6E0D8'} strokeWidth={1} />
+            <text x={padL - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill="#B8B2A8">{t}</text>
           </g>
         ))}
         <polygon points={`${pts} ${x(data.length - 1)},${y(0)} ${x(0)},${y(0)}`} fill={color} opacity={0.08} />
@@ -481,7 +481,7 @@ function LineChart({ data, color = DATA_RED, height = 150 }: { data: { label: st
         <circle cx={x(data.length - 1)} cy={y(last.value)} r={5} fill={color} stroke="#fff" strokeWidth={2} />
       </svg>
       <div style={{ display: 'flex', justifyContent: 'space-between', padding: `4px ${padR}px 0 ${padL}px` }}>
-        {data.map((d, i) => <span key={i} style={{ fontSize: '11px', color: '#86868B' }}>{d.label}</span>)}
+        {data.map((d, i) => <span key={i} style={{ fontSize: '11px', color: '#7A736A' }}>{d.label}</span>)}
       </div>
     </div>
   )
@@ -503,12 +503,12 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
   }
   const field = (label: string, hint: string, v: string, set: (x: string) => void) => (
     <div>
-      <label style={{ display: 'block', fontSize: '12px', color: '#5A5A5F', fontWeight: 500, marginBottom: 6 }}>{label}</label>
+      <label style={{ display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }}>{label}</label>
       <div style={{ position: 'relative' }}>
-        <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} placeholder="0" style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1D1D1F', background: '#F8F8FA', border: '1px solid rgba(60,60,67,.12)', borderRadius: 10, padding: '10px 28px 10px 12px' }} />
-        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#AEAEB2' }}>€</span>
+        <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} placeholder="0" style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 28px 10px 12px' }} />
+        <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#B8B2A8' }}>€</span>
       </div>
-      <div style={{ fontSize: '10.5px', color: '#AEAEB2', marginTop: 4 }}>{hint}</div>
+      <div style={{ fontSize: '10.5px', color: '#B8B2A8', marginTop: 4 }}>{hint}</div>
     </div>
   )
   return (
@@ -521,7 +521,7 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
         {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 9, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
+        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
       </div>
     </div>
   )

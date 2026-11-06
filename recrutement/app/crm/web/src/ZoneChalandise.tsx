@@ -14,7 +14,7 @@ import type { ZoneCp, ZoneLieu, ZoneOrigine } from './api'
 
 const ACCENT = '#8D1D2C'
 const VIOLET = '#4B3C8C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const RAYONS = [5, 8, 10, 15]
 
 export const km = (a: [number, number], b: [number, number]) => {
@@ -36,15 +36,15 @@ const ORIGINES: Record<ZoneOrigine, { txt: string; bg: string; fg: string }> = {
   forme: { txt: '⬠ Forme', bg: '#EFEAF8', fg: VIOLET },
   commune: { txt: '🏘 Commune', bg: '#E8F0FB', fg: '#2F5597' },
   province: { txt: '🗺 Province', bg: '#E8F0FB', fg: '#2F5597' },
-  manuel: { txt: '✎ Ajouté', bg: '#F2F2F7', fg: '#5A5A5F' },
+  manuel: { txt: '✎ Ajouté', bg: '#EDE7DE', fg: '#5C5852' },
 }
 
 const btn = (on = false): React.CSSProperties => ({
-  border: '1px solid transparent', background: on ? ACCENT : '#F2F2F7', color: on ? '#fff' : '#1D1D1F', borderRadius: 6,
+  border: '1px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8,
   padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap',
 })
 const primaire: React.CSSProperties = { ...btn(true) }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'block', width: w, flex: '0 0 auto', textAlign: 'center', borderRadius: 5, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: bg, color: fg, boxSizing: 'border-box' })
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'block', width: w, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: bg, color: fg, boxSizing: 'border-box' })
 
 export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autres, onChange }: {
   /** Nom court du lieu (« Tubize »). */
@@ -142,9 +142,9 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
       if (!proche(c)) continue
       const pris = ailleurs.get(c.cp)
       const style: L.PathOptions = dansZone.has(c.cp) ? { color: '#fff', weight: 1.2, fillColor: ACCENT, fillOpacity: 0.36 }
-        : pris ? { color: '#fff', weight: 1, fillColor: '#8E8E93', fillOpacity: 0.28 }
+        : pris ? { color: '#fff', weight: 1, fillColor: '#7A736A', fillOpacity: 0.28 }
         : enApercu.has(c.cp) ? { color: VIOLET, weight: 1, dashArray: '3 3', fillColor: '#7B68C8', fillOpacity: 0.26 }
-        : { color: '#9a9aa0', weight: 0.5, fillColor: '#fff', fillOpacity: 0.01 }
+        : { color: '#7A736A', weight: 0.5, fillColor: '#fff', fillOpacity: 0.01 }
       const lay = L.geoJSON(c.feature, { style })
       const i = table?.get(c.cp)
       lay.bindTooltip(`${c.cp}${i ? ' ' + i.commune : ''}${dansZone.has(c.cp) ? ' — dans la zone · clic pour retirer' : pris ? ` — zone « ${pris} »` : ' — clic pour ajouter'}`, { sticky: true })
@@ -192,15 +192,15 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
   const aAjouter = nouveaux(apercu)
 
   return (
-    <div className="crm-zone" style={{ border: '1px solid #E5E5EA', borderRadius: 14, padding: '16px 16px 14px', fontFamily: FONT }}>
+    <div className="crm-zone" style={{ border: '1px solid #E6E0D8', borderRadius: 12, padding: '16px 16px 14px', fontFamily: FONT }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
         <span style={{ fontSize: '15px', fontWeight: 600 }} title="Les codes postaux réservés à cet emplacement. Un code postal n'appartient qu'à une seule zone : il est refusé s'il est déjà dans celle d'un autre emplacement.">Zone de chalandise</span>
-        <span style={badge(cps.length ? '#F6E7E9' : '#F2F2F7', cps.length ? ACCENT : '#86868B', 200)}>{cps.length ? `${cps.length} ${cps.length > 1 ? 'codes postaux' : 'code postal'} · ${communes} commune${communes > 1 ? 's' : ''}` : 'Aucun code postal'}</span>
+        <span style={badge(cps.length ? '#F6E7E9' : '#EDE7DE', cps.length ? ACCENT : '#7A736A', 200)}>{cps.length ? `${cps.length} ${cps.length > 1 ? 'codes postaux' : 'code postal'} · ${communes} commune${communes > 1 ? 's' : ''}` : 'Aucun code postal'}</span>
         <span style={{ flex: 1 }} />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '12.5px', color: '#5A5A5F', cursor: 'pointer' }} title="Aucun autre emplacement ne peut proposer ces codes postaux.">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '12.5px', color: '#5C5852', cursor: 'pointer' }} title="Aucun autre emplacement ne peut proposer ces codes postaux.">
           Territoire exclusif
           <input type="checkbox" checked={exclusif} onChange={(e) => onChange(cps, e.target.checked)} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
-          <span style={{ width: 46, height: 27, borderRadius: 14, background: exclusif ? '#34C759' : '#D1D1D6', position: 'relative', flex: '0 0 auto', transition: 'background .15s' }}>
+          <span style={{ width: 46, height: 27, borderRadius: 12, background: exclusif ? '#34C759' : '#E6E0D8', position: 'relative', flex: '0 0 auto', transition: 'background .15s' }}>
             <span style={{ position: 'absolute', top: 2, left: exclusif ? 21 : 2, width: 23, height: 23, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)', transition: 'left .15s' }} />
           </span>
         </label>
@@ -211,7 +211,7 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
         <button style={btn(outil === 'forme')} onClick={() => choisir('forme')}>⬠ Forme libre</button>
         <button style={btn(outil === 'recherche')} onClick={() => choisir('recherche')}>🏘 Commune · province</button>
         {outil === 'cercle' && lieu && (<>
-          <span style={{ width: 1, height: 22, background: '#E5E5EA', margin: '0 4px' }} />
+          <span style={{ width: 1, height: 22, background: '#E6E0D8', margin: '0 4px' }} />
           {RAYONS.map((r) => <button key={r} style={{ ...btn(r === rayon), width: 54, padding: '7px 0' }} onClick={() => setRayon(r)}>{r} km</button>)}
           <span style={{ flex: 1 }} />
           <button style={{ ...primaire, opacity: aAjouter.length ? 1 : 0.5 }} disabled={!aAjouter.length} onClick={() => ajouter(duCercle, 'cercle')}>
@@ -224,18 +224,18 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
       {outil === 'recherche' && (
         <div style={{ position: 'relative', marginBottom: 10 }}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Commune, province ou code postal"
-            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', border: '1px solid rgba(60,60,67,.14)', borderRadius: 8, padding: '9px 11px', background: '#fff' }} />
+            style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '9px 11px', background: '#fff' }} />
           {suggestions.length > 0 && (
-            <div style={{ position: 'absolute', zIndex: 1100, left: 0, right: 0, top: 42, background: '#fff', border: '1px solid #E5E5EA', borderRadius: 10, boxShadow: '0 14px 30px -12px rgba(0,0,0,.3)', padding: 5 }}>
+            <div style={{ position: 'absolute', zIndex: 1100, left: 0, right: 0, top: 42, background: '#fff', border: '1px solid #E6E0D8', borderRadius: 10, boxShadow: '0 14px 30px -12px rgba(0,0,0,.3)', padding: 5 }}>
               {suggestions.map((s, i) => {
                 const libres = nouveaux(s.cps).length, deja = s.cps.filter((cp) => dansZone.has(cp)).length, pris = s.cps.length - libres - deja
                 return (
                   <button key={i} onClick={() => { ajouter(s.cps, s.origine); setQ('') }} disabled={!libres}
-                    className="crm-zone-sug" style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 8px', border: 'none', borderRadius: 7, background: 'transparent', fontFamily: FONT, fontSize: '12.5px', textAlign: 'left', cursor: libres ? 'pointer' : 'default', color: '#1D1D1F' }}>
-                    <span style={badge(s.genre === 'Province' ? '#EAF0FB' : '#F2F2F7', s.genre === 'Province' ? '#2F5597' : '#5A5A5F', 74)}>{s.genre}</span>
+                    className="crm-zone-sug" style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 8px', border: 'none', borderRadius: 7, background: 'transparent', fontFamily: FONT, fontSize: '12.5px', textAlign: 'left', cursor: libres ? 'pointer' : 'default', color: '#1C1A17' }}>
+                    <span style={badge(s.genre === 'Province' ? '#EAF0FB' : '#EDE7DE', s.genre === 'Province' ? '#2F5597' : '#5C5852', 74)}>{s.genre}</span>
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.nom}</span>
-                    <span style={{ width: 54, flex: '0 0 auto', textAlign: 'right', color: '#5A5A5F', fontWeight: 600 }}>{s.cps.length} CP</span>
-                    <span style={{ width: 170, flex: '0 0 auto', fontSize: '11.5px', color: libres ? '#1A6629' : '#86868B', fontWeight: libres ? 600 : 400 }}>
+                    <span style={{ width: 54, flex: '0 0 auto', textAlign: 'right', color: '#5C5852', fontWeight: 600 }}>{s.cps.length} CP</span>
+                    <span style={{ width: 170, flex: '0 0 auto', fontSize: '11.5px', color: libres ? '#1A6629' : '#7A736A', fontWeight: libres ? 600 : 400 }}>
                       {libres ? `＋ ${libres} libre${libres > 1 ? 's' : ''}` : deja ? '✓ déjà dans la zone' : ''}{pris ? ` · ${pris} ailleurs` : ''}
                     </span>
                   </button>
@@ -247,13 +247,13 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
       )}
 
       <div style={{ position: 'relative' }}>
-        <div ref={boite} className="crm-zone-carte" style={{ height: 420, borderRadius: 10, border: '1px solid #E5E5EA', background: '#EEF0F2', cursor: outil === 'forme' && !fermee ? 'crosshair' : undefined }} />
-        {!geo && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12.5px', color: geoKo ? '#9B2C2C' : '#86868B', pointerEvents: 'none', zIndex: 500 }}>{geoKo ? '⚠ Les contours des codes postaux n’ont pas pu être chargés — rechargez la page.' : 'Chargement des codes postaux…'}</div>}
+        <div ref={boite} className="crm-zone-carte" style={{ height: 420, borderRadius: 10, border: '1px solid #E6E0D8', background: '#EDE7DE', cursor: outil === 'forme' && !fermee ? 'crosshair' : undefined }} />
+        {!geo && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12.5px', color: geoKo ? '#9B2C2C' : '#7A736A', pointerEvents: 'none', zIndex: 500 }}>{geoKo ? '⚠ Les contours des codes postaux n’ont pas pu être chargés — rechargez la page.' : 'Chargement des codes postaux…'}</div>}
         {outil === 'forme' && (
-          <div style={{ position: 'absolute', zIndex: 500, left: 12, right: 12, bottom: 12, background: '#fff', border: '1px solid #E5E5EA', borderRadius: 10, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 6px 18px -8px rgba(0,0,0,.3)' }}>
+          <div style={{ position: 'absolute', zIndex: 500, left: 12, right: 12, bottom: 12, background: '#fff', border: '1px solid #E6E0D8', borderRadius: 10, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 10, boxShadow: '0 6px 18px -8px rgba(0,0,0,.3)' }}>
             {!fermee
-              ? <span style={{ flex: 1, fontSize: '12.5px', color: '#5A5A5F' }} title="Un clic pose un sommet ; un double-clic ferme la forme.">{forme.length ? `${forme.length} sommet${forme.length > 1 ? 's' : ''}` : 'Forme libre'}</span>
-              : <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b>Forme : {aAjouter.length} {aAjouter.length > 1 ? 'codes postaux' : 'code postal'}</b> <span style={{ color: '#5A5A5F' }}>{aAjouter.map((cp) => `${cp} ${table?.get(cp)?.commune ?? ''}`).join(' · ')}</span></span>}
+              ? <span style={{ flex: 1, fontSize: '12.5px', color: '#5C5852' }} title="Un clic pose un sommet ; un double-clic ferme la forme.">{forme.length ? `${forme.length} sommet${forme.length > 1 ? 's' : ''}` : 'Forme libre'}</span>
+              : <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><b>Forme : {aAjouter.length} {aAjouter.length > 1 ? 'codes postaux' : 'code postal'}</b> <span style={{ color: '#5C5852' }}>{aAjouter.map((cp) => `${cp} ${table?.get(cp)?.commune ?? ''}`).join(' · ')}</span></span>}
             {forme.length > 0 && <button style={btn()} onClick={() => { setForme([]); setFermee(false) }}>Effacer la forme</button>}
             {!fermee && forme.length >= 3 && <button style={btn()} onClick={() => setFermee(true)}>Fermer la forme</button>}
             {fermee && <button style={{ ...primaire, opacity: aAjouter.length ? 1 : 0.5 }} disabled={!aAjouter.length} onClick={() => { ajouter(deLaForme, 'forme'); setForme([]); setFermee(false) }}>Ajouter les {aAjouter.length}</button>}
@@ -262,15 +262,15 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
       </div>
 
       {refus.length > 0 && (
-        <div style={{ marginTop: 10, background: '#FFF6E5', border: '1px solid #F2DDB0', color: '#8A5300', borderRadius: 9, padding: '8px 12px', fontSize: '12px' }}>
+        <div style={{ marginTop: 10, background: '#FFF6E5', border: '1px solid #F2DDB0', color: '#8A5300', borderRadius: 8, padding: '8px 12px', fontSize: '12px' }}>
           ⚠ <b>{refus.length} code{refus.length > 1 ? 's' : ''} non ajouté{refus.length > 1 ? 's' : ''}</b> — déjà dans une autre zone :{' '}
           {[...new Set(refus.map((r) => r.lieu))].map((l) => `« ${l} » (${refus.filter((r) => r.lieu === l).map((r) => r.cp).join(' · ')})`).join(', ')}
         </div>
       )}
 
       {cps.length > 0 && (
-        <div style={{ marginTop: 12, border: '1px solid #E5E5EA', borderRadius: 10, overflow: 'hidden', maxHeight: 300, overflowY: 'auto' }}>
-          <div className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#F8F8FA', color: '#86868B', fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', position: 'sticky', top: 0 }}>
+        <div style={{ marginTop: 12, border: '1px solid #E6E0D8', borderRadius: 10, overflow: 'hidden', maxHeight: 300, overflowY: 'auto' }}>
+          <div className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#FBF9F5', color: '#7A736A', fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', position: 'sticky', top: 0 }}>
             <span style={{ width: 44, flex: '0 0 auto' }}>CP</span>
             <span style={{ flex: 1, minWidth: 0 }}>Commune · localités</span>
             <span className="crm-zone-pr" style={{ width: 130, flex: '0 0 auto' }}>Province</span>
@@ -282,13 +282,13 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
             const i = table?.get(c.cp), p = parCp.get(c.cp), o = ORIGINES[c.origine] ?? ORIGINES.manuel
             const locs = i && (i.localites.length > 1 || i.localites[0] !== i.commune) ? i.localites.slice(0, 3).join(', ') : ''
             return (
-              <div key={c.cp} className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderTop: '1px solid #F0F0F3', fontSize: '12.5px' }}>
+              <div key={c.cp} className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', borderTop: '1px solid #EDE7DE', fontSize: '12.5px' }}>
                 <span style={{ width: 44, flex: '0 0 auto', fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '12px' }}>{c.cp}</span>
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i?.commune ?? '—'}{locs && <span style={{ color: '#86868B' }}> · {locs}</span>}</span>
-                <span className="crm-zone-pr" style={{ width: 130, flex: '0 0 auto', color: '#5A5A5F' }}>{i?.province ?? ''}</span>
+                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i?.commune ?? '—'}{locs && <span style={{ color: '#7A736A' }}> · {locs}</span>}</span>
+                <span className="crm-zone-pr" style={{ width: 130, flex: '0 0 auto', color: '#5C5852' }}>{i?.province ?? ''}</span>
                 <span className="crm-zone-or" style={badge(o.bg, o.fg, 92)}>{o.txt}</span>
-                {lieu && <span style={{ width: 56, flex: '0 0 auto', textAlign: 'right', color: '#5A5A5F' }}>{p ? `${km(lieu, [p.lat, p.lng]).toFixed(1).replace('.', ',')} km` : ''}</span>}
-                <button onClick={() => retirer(c.cp)} title="Retirer de la zone" style={{ width: 18, flex: '0 0 auto', border: 'none', background: 'none', color: '#86868B', cursor: 'pointer', padding: 0, fontSize: '13px' }}>✕</button>
+                {lieu && <span style={{ width: 56, flex: '0 0 auto', textAlign: 'right', color: '#5C5852' }}>{p ? `${km(lieu, [p.lat, p.lng]).toFixed(1).replace('.', ',')} km` : ''}</span>}
+                <button onClick={() => retirer(c.cp)} title="Retirer de la zone" style={{ width: 18, flex: '0 0 auto', border: 'none', background: 'none', color: '#7A736A', cursor: 'pointer', padding: 0, fontSize: '13px' }}>✕</button>
               </div>
             )
           })}

@@ -408,22 +408,22 @@ export function renderRight(c, x){
    côté serveur, le PDF reprend les mêmes données. Les styles vivent ici pour
    suivre la page partout où elle va. */
 export const DOSS_CSS = `
-.sc-doss{font-family:var(--font-ui,Helvetica,Arial,sans-serif);color:#1D1D1F;background:#fff;width:210mm;max-width:100%;margin:0 auto;padding:14mm 16mm 16mm;box-sizing:border-box;box-shadow:0 4px 24px rgba(0,0,0,.13);font-size:12px;line-height:1.4}
+.sc-doss{font-family:var(--font-ui,Helvetica,Arial,sans-serif);color:#1C1A17;background:#fff;width:210mm;max-width:100%;margin:0 auto;padding:14mm 16mm 16mm;box-sizing:border-box;box-shadow:0 4px 24px rgba(0,0,0,.13);font-size:12px;line-height:1.4}
 .sc-doss .hd{display:flex;align-items:flex-start;gap:12px;border-bottom:2px solid #8D1D2C;padding-bottom:10px}
 .sc-doss .hd img{height:30px;display:block}
 .sc-doss .hd .t{flex:1;min-width:0}
 .sc-doss .hd .t b{display:block;font-family:var(--font-display,Georgia,"DejaVu Serif",serif);font-size:21px;line-height:1.15;font-weight:400;margin-top:4px}
-.sc-doss .hd .t span{display:block;font-size:11.5px;color:#86868B;margin-top:2px}
+.sc-doss .hd .t span{display:block;font-size:11.5px;color:#7A736A;margin-top:2px}
 .sc-doss .hd .t em{display:block;font-style:normal;font-size:12px;color:#2d7a3e;font-weight:600;margin-top:3px}
 .sc-doss .hd .sc{text-align:right;flex:0 0 auto;padding-top:6px}
 .sc-doss .hd .sc b{display:block;font-family:var(--font-display,Georgia,"DejaVu Serif",serif);font-size:32px;line-height:1;color:#2d7a3e;font-weight:400}
-.sc-doss .hd .sc span{font-size:9.5px;color:#86868B;letter-spacing:.08em;text-transform:uppercase}
+.sc-doss .hd .sc span{font-size:9.5px;color:#7A736A;letter-spacing:.08em;text-transform:uppercase}
 /* le dossier : la marque en haut avec la date d'édition, le titre en dessous — comme le PDF */
 .sc-doss .hd.hdd{display:block;border-bottom:0;padding-bottom:0}
 .sc-doss .hdd .hd1{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2px solid #8D1D2C;padding-bottom:10px}
 .sc-doss .hdd .hd1 img{height:36px;display:block}
 .sc-doss .hdd .hd1 .marque{font-family:var(--font-display,Georgia,"DejaVu Serif",serif);font-size:18px;font-weight:400}
-.sc-doss .hdd .hd1 .ed{font-size:11px;color:#86868B;text-align:right;line-height:1.55}
+.sc-doss .hdd .hd1 .ed{font-size:11px;color:#7A736A;text-align:right;line-height:1.55}
 .sc-doss .hdd .hd2{display:flex;align-items:flex-start;gap:16px;margin-top:8px}
 .sc-doss .hdd .hd2 .t b{font-size:27px;margin-top:6px;letter-spacing:-.01em}
 .sc-doss .hdd .hd2 .t span{margin-top:4px}
@@ -433,19 +433,19 @@ export const DOSS_CSS = `
 .sc-doss h3{font-family:var(--font-display,Georgia,"DejaVu Serif",serif);font-weight:400;font-size:15px;margin:18px 0 8px;padding-bottom:4px;border-bottom:1.4px solid #8D1D2C}
 .sc-doss .verdict{border-radius:8px;padding:10px 12px;margin:14px 0 0}
 .sc-doss .verdict b{display:block;font-size:12.5px;margin-bottom:2px}
-.sc-doss .verdict span{font-size:11px;color:#86868B;line-height:1.5}
-.sc-doss .carte{width:100%;height:auto;display:block;border:1px solid #E5E5EA;border-radius:6px}
-.sc-doss .attente{height:200px;display:flex;align-items:center;justify-content:center;border:1px dashed #D1D1D6;border-radius:6px;color:#86868B;font-size:12px}
-.sc-doss .legende{font-size:10.5px;color:#86868B;margin-top:5px;line-height:1.5}
+.sc-doss .verdict span{font-size:11px;color:#7A736A;line-height:1.5}
+.sc-doss .carte{width:100%;height:auto;display:block;border:1px solid #E6E0D8;border-radius:6px}
+.sc-doss .attente{height:200px;display:flex;align-items:center;justify-content:center;border:1px dashed #E6E0D8;border-radius:6px;color:#7A736A;font-size:12px}
+.sc-doss .legende{font-size:10.5px;color:#7A736A;margin-top:5px;line-height:1.5}
 .sc-doss .q{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
-.sc-doss .q>div{border:1px solid #E5E5EA;border-radius:8px;background:#FBFBFD;padding:8px 10px}
-.sc-doss .q .k{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#86868B;min-height:24px}
+.sc-doss .q>div{border:1px solid #E6E0D8;border-radius:8px;background:#FBF9F5;padding:8px 10px}
+.sc-doss .q .k{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#7A736A;min-height:24px}
 .sc-doss .q .v{font-family:var(--font-display,Georgia,"DejaVu Serif",serif);font-size:19px;line-height:1.1;margin-top:3px}
-.sc-doss .q .s{font-size:10px;color:#86868B;margin-top:2px}
+.sc-doss .q .s{font-size:10px;color:#7A736A;margin-top:2px}
 .sc-doss table{width:100%;border-collapse:collapse;font-size:11.5px}
-.sc-doss th{text-align:right;font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:#86868B;font-weight:400;padding:5px 6px;border-bottom:1px solid #1D1D1F}
-.sc-doss td{text-align:right;padding:5px 6px;border-bottom:.5px solid #E5E5EA;vertical-align:top;font-variant-numeric:tabular-nums}
-.sc-doss .l{text-align:left}.sc-doss .mut{color:#86868B}.sc-doss .acc{color:#8D1D2C}.sc-doss .ok{color:#2d7a3e}.sc-doss td.n{white-space:nowrap}
+.sc-doss th{text-align:right;font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:#7A736A;font-weight:400;padding:5px 6px;border-bottom:1px solid #1C1A17}
+.sc-doss td{text-align:right;padding:5px 6px;border-bottom:.5px solid #E6E0D8;vertical-align:top;font-variant-numeric:tabular-nums}
+.sc-doss .l{text-align:left}.sc-doss .mut{color:#7A736A}.sc-doss .acc{color:#8D1D2C}.sc-doss .ok{color:#2d7a3e}.sc-doss td.n{white-space:nowrap}
 .sc-doss td.com{min-width:124px}
 .sc-doss table.garde th.v5,.sc-doss table.garde td.v5{background:rgba(27,94,32,.10)}
 .sc-doss table.garde th.v10,.sc-doss table.garde td.v10{background:rgba(139,195,74,.16)}
@@ -453,23 +453,23 @@ export const DOSS_CSS = `
 .sc-doss table.garde tr.kv td b{font-weight:600}
 .sc-doss table.rampe{margin-top:12px}
 .sc-doss .attente.ligne{height:auto;padding:9px 12px;justify-content:flex-start;margin-bottom:8px}
-.sc-doss .ccard{border:0.5px solid #E5E5EA;border-radius:8px;margin:0 0 10px;background:#fff;overflow:hidden}
+.sc-doss .ccard{border:0.5px solid #E6E0D8;border-radius:8px;margin:0 0 10px;background:#fff;overflow:hidden}
 .sc-doss .note + .ccard{margin-top:14px}
 .sc-doss .ccard.fort{border-color:rgba(141,29,44,.45)}
-.sc-doss .chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 12px;background:#FBFBFD;font-size:12px}
-.sc-doss .chead .num{color:#86868B;font-variant-numeric:tabular-nums}
+.sc-doss .chead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 12px;background:#FBF9F5;font-size:12px}
+.sc-doss .chead .num{color:#7A736A;font-variant-numeric:tabular-nums}
 .sc-doss .chead b{font-size:13px}
 .sc-doss .chead .chiffres{margin-left:auto;display:flex;gap:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sc-doss .cbody{display:flex;gap:12px;padding:10px 12px}
-.sc-doss .gcard{display:flex;gap:12px;border:0.5px solid #E5E5EA;border-radius:8px;padding:10px 12px;margin-bottom:10px;background:#fff}
+.sc-doss .gcard{display:flex;gap:12px;border:0.5px solid #E6E0D8;border-radius:8px;padding:10px 12px;margin-bottom:10px;background:#fff}
 .sc-doss .gphoto{flex:0 0 150px}.sc-doss .gphoto img{width:150px;height:auto;display:block;border-radius:5px}
-.sc-doss .gcred{font-size:9px;color:#86868B;margin-top:3px}
+.sc-doss .gcred{font-size:9px;color:#7A736A;margin-top:3px}
 .sc-doss .gtxt{flex:1;min-width:0}.sc-doss .gnom{font-size:13px;font-weight:600}.sc-doss .gnote{color:#2d7a3e}
-.sc-doss .gadr{font-size:11px;color:#86868B;margin:2px 0 6px}
+.sc-doss .gadr{font-size:11px;color:#7A736A;margin:2px 0 6px}
 .sc-doss .gavis{font-size:11.5px;line-height:1.5;margin-top:4px}
 .sc-doss .motfin{border:1.5px solid #8D1D2C;border-radius:8px;padding:14px 16px;margin-top:18px;font-family:Georgia,"DejaVu Serif",serif;font-size:13.5px;line-height:1.6}
 .sc-doss .motfin .k{font-family:var(--font-ui,Helvetica,Arial,sans-serif);font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:#8D1D2C;margin-bottom:6px}
-.sc-doss .hl{display:inline-block;padding:3px 8px;border-radius:6px;font-weight:600;background:#F2F2F7}
+.sc-doss .hl{display:inline-block;padding:3px 8px;border-radius:6px;font-weight:600;background:#EDE7DE}
 .sc-doss .hl.pos{background:rgba(27,94,32,.12);color:#1b5e20}
 .sc-doss .hl.neg{background:rgba(141,29,44,.12);color:#8D1D2C}
 .sc-doss .motfin table.mini{margin:10px 0 0;font-family:var(--font-ui,Helvetica,Arial,sans-serif);font-size:11.5px}
@@ -479,22 +479,22 @@ export const DOSS_CSS = `
 .sc-doss table.plan th,.sc-doss table.plan td{padding:5px 4px}
 .sc-doss table.reseau td{vertical-align:middle;white-space:nowrap}
 .sc-doss table.reseau tr.p td{border-bottom:0;padding-bottom:1px}
-.sc-doss table.reseau tr.p td[rowspan]{border-bottom:.5px solid #E5E5EA}
+.sc-doss table.reseau tr.p td[rowspan]{border-bottom:.5px solid #E6E0D8}
 .sc-doss table.reseau tr.r td{padding-top:1px}
 .sc-doss table.reseau td.mut{font-size:10px;letter-spacing:.04em;text-transform:uppercase}
 .sc-doss table.plan th{white-space:normal;hyphens:manual}
-.sc-doss tr.tot td{font-weight:600;border-top:1px solid #1D1D1F;border-bottom:0;background:#FBFBFD}
-.sc-doss .ch{display:inline-block;font-size:9.5px;font-weight:600;border-radius:9px;padding:1px 7px;background:#F2F2F7;color:#1D1D1F;margin-left:5px;white-space:nowrap}
-.sc-doss .note{border:1px solid #E5E5EA;border-radius:8px;background:#FBFBFD;padding:9px 11px;font-size:10.5px;color:#86868B;line-height:1.6;margin-top:10px}
-.sc-doss .note b{color:#1D1D1F}
+.sc-doss tr.tot td{font-weight:600;border-top:1px solid #1C1A17;border-bottom:0;background:#FBF9F5}
+.sc-doss .ch{display:inline-block;font-size:9.5px;font-weight:600;border-radius:9px;padding:1px 7px;background:#EDE7DE;color:#1C1A17;margin-left:5px;white-space:nowrap}
+.sc-doss .note{border:1px solid #E6E0D8;border-radius:8px;background:#FBF9F5;padding:9px 11px;font-size:10.5px;color:#7A736A;line-height:1.6;margin-top:10px}
+.sc-doss .note b{color:#1C1A17}
 .sc-doss .hyp{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
-.sc-doss .hyp div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:.5px solid #E5E5EA;font-size:11px}
-.sc-doss .hyp div span{color:#86868B}
+.sc-doss .hyp div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:.5px solid #E6E0D8;font-size:11px}
+.sc-doss .hyp div span{color:#7A736A}
 /* le plan d'expansion : une feuille par province */
 .sc-doss + .sc-doss{margin-top:18px}
 .sc-doss .hd .t small{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:#8D1D2C;font-weight:600}
 .sc-doss .duo{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
-.sc-doss .k2{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#86868B;margin:2px 0 6px}
+.sc-doss .k2{font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:#7A736A;margin:2px 0 6px}
 .sc-doss table.notes td{vertical-align:middle}
 .sc-doss table.notes td:nth-child(n+3){white-space:nowrap}
 .sc-doss table.plan{font-size:11px}
@@ -502,8 +502,8 @@ export const DOSS_CSS = `
 .sc-doss td.bar{width:30%}
 .sc-doss td.bar i{display:block;height:7px;border-radius:4px;background:#d8cfc3}
 .sc-doss td.bar i.s{background:#e6dfd5}.sc-doss td.bar i.c{background:#c17a2a}.sc-doss td.bar i.f{background:#8D1D2C}
-.sc-doss .tag{display:inline-block;font-size:9px;font-weight:600;border-radius:8px;padding:0 6px;background:#F2F2F7;color:#5f574f;margin-left:6px;vertical-align:1px}
-.sc-doss .lien{border:0;background:none;padding:0;font:inherit;font-weight:600;color:#1D1D1F;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:#d8cfc3;text-underline-offset:3px}
+.sc-doss .tag{display:inline-block;font-size:9px;font-weight:600;border-radius:8px;padding:0 6px;background:#EDE7DE;color:#5f574f;margin-left:6px;vertical-align:1px}
+.sc-doss .lien{border:0;background:none;padding:0;font:inherit;font-weight:600;color:#1C1A17;cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:#d8cfc3;text-underline-offset:3px}
 .sc-doss .lien:hover{color:#8D1D2C;text-decoration-color:#8D1D2C}
 `;
 export const DOSS_PRINT = `
@@ -618,7 +618,7 @@ export function dossierPage(d, esc, logo){
         <td class="n"${sp}><b>${esc(r[7])}</b></td><td class="n"${sp}><span class="hl${r[10] ? ' ' + r[10] : ''}">${esc(r[8])}</span></td><td class="n mut"${sp}>${esc(r[9])}</td></tr>${reel ? `
         <tr class="r"><td class="l mut">${tr('réel', 'werkelijk')}</td>${[2, 4, 6].map(k => `<td class="n"><b>${esc(r[k])}</b></td>`).join('')}</tr>` : ''}`; }).join('')}
     </table>
-    ${d.reseauNote ? `<div class="legende" style="color:#1D1D1F">${esc(d.reseauNote)}</div>` : ''}
+    ${d.reseauNote ? `<div class="legende" style="color:#1C1A17">${esc(d.reseauNote)}</div>` : ''}
     <div class="legende">${tr('Tout est TTC. Le prévu (le plan) : le CA annuel prévu réaliste saisi dans « Magasins du réseau », sinon celui de l’étude de marché — divisé par 52 pour la semaine, par 12 pour le mois. Le réel : les ventes TTC du P&L mensuel du panel, complétées par les ventes caisse (montants bruts après remises) pour les mois sans P&L — moyenne des mois clos disponibles (douze au plus), ramenée à la semaine, et projetée sur douze mois pour l’année. La cible de l’année : le palier de la phase (70, 80, 90 ou 100 % du plan). Réel / cible, en évidence, est l’écart qui compte ; réel / plan dit le chemin qui reste.',
       'Alles incl. btw. Het geplande (het plan): de realistische geplande jaaromzet ingevoerd in “Magasins du réseau”, anders die van de marktstudie — gedeeld door 52 voor de week, door 12 voor de maand. Het werkelijke: de omzet incl. btw uit de maandelijkse P&L van het panel, aangevuld met de kassaverkopen (brutobedragen na kortingen) voor de maanden zonder P&L — gemiddelde van de beschikbare afgesloten maanden (maximaal twaalf), herleid naar de week en geëxtrapoleerd naar twaalf maanden voor het jaar. Het jaardoel: de trede van de fase (70, 80, 90 of 100% van het plan). Werkelijk / doel, uitgelicht, is het verschil dat telt; werkelijk / plan toont de weg die nog rest.')}</div>
     ${d.notes.map(n => `<div class="note">${esc(n)}</div>`).join('')}
@@ -671,7 +671,7 @@ function renderDossier(c, x){
   const { esc } = x;
   const d = c.dossier;
   return `
-  <div style="position:absolute;inset:0;z-index:1200;background:#F2F2F7;display:flex;flex-direction:column">
+  <div style="position:absolute;inset:0;z-index:1200;background:#EDE7DE;display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--color-surface);border-bottom:0.5px solid var(--color-border-tertiary);flex:0 0 auto">
       <div class="t-section-title" style="font-size:16px">Dossier d'implantation</div>
       <div style="font-size:11px;color:var(--color-text-muted);flex:1">${esc(d.commune)} · ${esc(d.zone)} · ${d.etude ? 'la fiche et l’étude de marché locale, mises en page' : d.etudeAttente && !/indisponible|niet beschikbaar/.test(d.etudeAttente) ? 'étude locale en cours…' : 'les chiffres de la fiche, mis en page'}</div>
@@ -816,7 +816,7 @@ const PLAN_UI_CSS = `
 .sc-plan-tabs button.on{color:var(--color-primary);border-bottom-color:var(--color-primary)}
 .sc-plan-tabs button.on span{background:rgba(141,29,44,.1);color:var(--color-primary)}
 .sc-plan-tabs button.vide{opacity:.6}
-.sc-pr-fond{position:absolute;inset:0;z-index:30;background:rgba(60,60,67,.38);display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto;animation:fadeIn 140ms ease}
+.sc-pr-fond{position:absolute;inset:0;z-index:30;background:rgba(34,34,34,.38);display:flex;align-items:flex-start;justify-content:center;padding:48px 16px;overflow:auto;animation:fadeIn 140ms ease}
 .sc-pr{background:var(--color-surface);border-radius:14px;width:100%;max-width:680px;box-shadow:0 18px 50px rgba(0,0,0,.28);overflow:hidden}
 .sc-pr .hd{display:flex;align-items:flex-start;gap:14px;padding:16px 20px 12px;border-bottom:0.5px solid var(--color-border-tertiary)}
 .sc-pr .hd > div{flex:1}
@@ -913,7 +913,7 @@ function renderPlan(c, x){
   const d = c.plan, ps = d.provSel, btn = 'padding:7px 12px;font-size:12px;white-space:nowrap';
   const att = d.enCours ? ';opacity:.6' : '';
   return `
-  <div style="position:absolute;inset:0;z-index:1200;background:#F2F2F7;display:flex;flex-direction:column">
+  <div style="position:absolute;inset:0;z-index:1200;background:#EDE7DE;display:flex;flex-direction:column">
     <style>${PLAN_UI_CSS}</style>
     <div style="position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--color-surface);border-bottom:0.5px solid var(--color-border-tertiary);flex:0 0 auto;flex-wrap:wrap">
       <div class="t-section-title" style="font-size:16px">Plan d'expansion</div>
@@ -1179,7 +1179,7 @@ export function renderModal(c, x){
   </button>`;
 
   const modal = c.reseau ? `
-  <div style="position:fixed;inset:0;z-index:900;background:rgba(60,60,67,.45);display:flex;align-items:center;justify-content:center;padding:32px;animation:fadeIn 140ms ease">
+  <div style="position:fixed;inset:0;z-index:900;background:rgba(34,34,34,.45);display:flex;align-items:center;justify-content:center;padding:32px;animation:fadeIn 140ms ease">
     <div style="background:var(--color-surface);border-radius:14px;width:100%;max-width:1100px;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.28)">
       <div style="display:flex;align-items:baseline;gap:14px;padding:16px 20px;border-bottom:0.5px solid var(--color-border-tertiary)">
         <div class="t-section-title" style="font-size:18px">Magasins du réseau — points de comparaison</div>
@@ -1198,7 +1198,7 @@ export function renderModal(c, x){
 
   const wizard = renderWizard(c, x);
 
-  const toast = c.toast ? `<div style="position:fixed;bottom:24px;right:24px;z-index:1300;background:#1D1D1F;color:#fff;border-radius:10px;padding:12px 18px;font-size:13px;box-shadow:0 10px 30px rgba(60,60,67,0.3);animation:toastIn 200ms ease;max-width:420px">${esc(c.toast)}</div>` : '';
+  const toast = c.toast ? `<div style="position:fixed;bottom:24px;right:24px;z-index:1300;background:#1C1A17;color:#fff;border-radius:10px;padding:12px 18px;font-size:13px;box-shadow:0 10px 30px rgba(34,34,34,0.3);animation:toastIn 200ms ease;max-width:420px">${esc(c.toast)}</div>` : '';
   return modal + wizard + toast;
 }
 

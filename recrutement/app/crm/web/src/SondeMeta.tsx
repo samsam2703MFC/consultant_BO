@@ -35,33 +35,33 @@ export default function SondeMeta() {
   if (rate && !s) return <div style={{ fontSize: '12px', color: '#9B2C2C', marginBottom: 12 }}>Sonde Meta illisible — <button type="button" onClick={() => void sonder()} style={lienBtn}>réessayer</button>.</div>
   if (!s || s.etat === 'non_configure') return null
   const ok = s.etat === 'ok'
-  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#F2F2F7', color: plein ? '#fff' : '#5A5A5F', borderRadius: 6, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: 'inherit' })
 
   const tableau = detail && (
-    <div style={{ marginTop: 12, borderTop: '1px solid rgba(60,60,67,.08)', paddingTop: 10 }}>
+    <div style={{ marginTop: 12, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 10 }}>
       {/* Un maillon par ligne, colonnes fixes : maillon · résultat · code · ce que Meta dit. */}
       {(s.etapes ?? []).map((e, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '5px 0', fontSize: '12px', borderBottom: '1px solid rgba(60,60,67,.05)' }}>
-          <span style={{ flex: '0 0 auto', width: 170, fontWeight: 600, color: '#1D1D1F' }}>{e.titre}</span>
-          <span style={{ flex: '0 0 auto', width: 64, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 6, padding: '2px 0', background: e.ok ? '#E7F2EA' : '#FBEEEF', color: e.ok ? '#1A6629' : '#9B2C2C' }}>{e.ok ? 'OK' : 'refusé'}</span>
-          <span style={{ flex: '0 0 auto', width: 92, color: '#86868B', fontVariantNumeric: 'tabular-nums' }}>{e.ok ? `HTTP ${e.http}` : `${e.code ? `code ${e.code}` : `HTTP ${e.http}`}${e.error_subcode ? `/${e.error_subcode}` : ''}`}</span>
-          <span style={{ flex: '1 1 0', minWidth: 0, color: e.ok ? '#5A5A5F' : '#1D1D1F', overflowWrap: 'anywhere' }}>
+        <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '5px 0', fontSize: '12px', borderBottom: '1px solid rgba(34,34,34,.05)' }}>
+          <span style={{ flex: '0 0 auto', width: 170, fontWeight: 600, color: '#1C1A17' }}>{e.titre}</span>
+          <span style={{ flex: '0 0 auto', width: 64, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 8, padding: '2px 0', background: e.ok ? '#E7F2EA' : '#FBEEEF', color: e.ok ? '#1A6629' : '#9B2C2C' }}>{e.ok ? 'OK' : 'refusé'}</span>
+          <span style={{ flex: '0 0 auto', width: 92, color: '#7A736A', fontVariantNumeric: 'tabular-nums' }}>{e.ok ? `HTTP ${e.http}` : `${e.code ? `code ${e.code}` : `HTTP ${e.http}`}${e.error_subcode ? `/${e.error_subcode}` : ''}`}</span>
+          <span style={{ flex: '1 1 0', minWidth: 0, color: e.ok ? '#5C5852' : '#1C1A17', overflowWrap: 'anywhere' }}>
             {e.ok
               ? [e.nom ? `« ${e.nom} »` : '', e.nombre != null ? `${e.nombre} formulaire(s) lu(s)` : '', e.jeton ? `jeton ${e.jeton.type || '?'}, ${e.jeton.expire ? `expire le ${e.jeton.expire}` : "n'expire pas"}` : ''].filter(Boolean).join(' · ') || 'répond'
               : [e.error_user_title, e.error_user_msg, e.message, e.jeton?.erreur, e.reseau ? `injoignable : ${e.reseau}` : ''].filter(Boolean).join(' — ')}
-            {e.fbtrace_id && <span style={{ display: 'block', color: '#AEAEB2', fontSize: '11px' }}>référence Meta (support) : {e.fbtrace_id}</span>}
-            {e.entetes?.['x-app-usage'] && <span style={{ display: 'block', color: '#AEAEB2', fontSize: '11px' }}>usage annoncé : {e.entetes['x-app-usage']}</span>}
+            {e.fbtrace_id && <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px' }}>référence Meta (support) : {e.fbtrace_id}</span>}
+            {e.entetes?.['x-app-usage'] && <span style={{ display: 'block', color: '#B8B2A8', fontSize: '11px' }}>usage annoncé : {e.entetes['x-app-usage']}</span>}
           </span>
         </div>
       ))}
       {(s.historique ?? []).length > 0 && (
         <div style={{ marginTop: 10 }}>
-          <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }}>Historique des changements</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }}>Historique des changements</div>
           {(s.historique ?? []).slice(0, 10).map((h, i) => (
             <div key={i} style={{ display: 'flex', gap: 10, fontSize: '12px', padding: '3px 0' }}>
-              <span style={{ flex: '0 0 auto', width: 110, color: '#86868B', fontVariantNumeric: 'tabular-nums' }}>{date(h.at)}</span>
+              <span style={{ flex: '0 0 auto', width: 110, color: '#7A736A', fontVariantNumeric: 'tabular-nums' }}>{date(h.at)}</span>
               <span style={{ flex: '0 0 auto', width: 200, fontWeight: 600, color: h.etat === 'ok' ? '#1A6629' : '#9B2C2C' }}>{h.etat === 'ok' ? '✓ ' : '⛔ '}{LIBELLE[h.etat] ?? h.etat}</span>
-              <span style={{ flex: '1 1 0', minWidth: 0, color: '#5A5A5F' }}>{(h.meta ?? []).join(' · ')}</span>
+              <span style={{ flex: '1 1 0', minWidth: 0, color: '#5C5852' }}>{(h.meta ?? []).join(' · ')}</span>
             </div>
           ))}
         </div>
@@ -79,16 +79,16 @@ export default function SondeMeta() {
   )
   return (
     // Au téléphone, la raison et le remède se déplient avec le détail (`.crm-sonde-long`) : le bandeau occupait tout le premier écran.
-    <div className={'crm-sonde' + (detail ? ' crm-sonde-ouvert' : '')} style={{ marginBottom: 18, border: '1px solid rgba(155,44,44,.35)', background: '#FDF6F6', borderRadius: 14, padding: '14px 16px' }}>
+    <div className={'crm-sonde' + (detail ? ' crm-sonde-ouvert' : '')} style={{ marginBottom: 18, border: '1px solid rgba(155,44,44,.35)', background: '#FDF6F6', borderRadius: 12, padding: '14px 16px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: '14.5px', fontWeight: 600, color: '#9B2C2C' }}>⛔ Sonde Meta : {LIBELLE[s.etat] ?? s.etat}</span>
-        <span style={{ fontSize: '12px', color: '#86868B' }}>depuis le {date(s.depuis)} · dernière vérification le {date(s.at)}</span>
+        <span style={{ fontSize: '12px', color: '#7A736A' }}>depuis le {date(s.depuis)} · dernière vérification le {date(s.at)}</span>
       </div>
-      <div className="crm-sonde-long" style={{ fontSize: '13px', color: '#1D1D1F', marginTop: 8, lineHeight: 1.55 }}>{s.raison}</div>
+      <div className="crm-sonde-long" style={{ fontSize: '13px', color: '#1C1A17', marginTop: 8, lineHeight: 1.55 }}>{s.raison}</div>
       {(s.meta ?? []).length > 0 && (
-        <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#5A5A5F', marginTop: 6, lineHeight: 1.55 }}>Ce que Meta répond, mot pour mot : <b>« {(s.meta ?? []).join(' » · « ')} »</b> — sans autre motif : Meta ne le donne que sur son tableau de bord.</div>
+        <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#5C5852', marginTop: 6, lineHeight: 1.55 }}>Ce que Meta répond, mot pour mot : <b>« {(s.meta ?? []).join(' » · « ')} »</b> — sans autre motif : Meta ne le donne que sur son tableau de bord.</div>
       )}
-      {s.conseil && <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#1D1D1F', marginTop: 8, lineHeight: 1.6, background: '#fff', border: '1px solid rgba(60,60,67,.08)', borderRadius: 10, padding: '9px 12px' }}><b>Que faire : </b>{avecLiens(s.conseil)}</div>}
+      {s.conseil && <div className="crm-sonde-long" style={{ fontSize: '12.5px', color: '#1C1A17', marginTop: 8, lineHeight: 1.6, background: '#fff', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '9px 12px' }}><b>Que faire : </b>{avecLiens(s.conseil)}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10, alignItems: 'center' }}>
         <button type="button" disabled={busy} onClick={() => void sonder()} title="Vérifiée chaque heure ; l'équipe reçoit un e-mail à chaque changement d'état." style={btn(true)}>{busy ? 'Vérification…' : '↻ Sonder maintenant'}</button>
         {s.lien && <a href={s.lien} target="_blank" rel="noreferrer" style={{ ...btn(false), textDecoration: 'none' }}>Ouvrir l'application chez Meta ↗</a>}

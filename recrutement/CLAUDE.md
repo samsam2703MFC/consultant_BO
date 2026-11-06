@@ -8,33 +8,49 @@
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
   fraîcheur, pastilles micro-modules, badge d'étape x/y) dans `app/crm/web/src/App.tsx`.
-- **Aucune pilule : tous les badges sont des rectangles aux coins arrondis**
-  (client, oct. 2026 : « tous les badges doivent être rectangulaires avec coin
-  arrondi ») — badges, pastilles, compteurs, puces d'action (« 📞 Appel »,
-  « 💬 SMS »…), boutons, filtres, bandes de phase : `borderRadius` 5–6 px pour
-  les petits, 9 px pour les boutons hauts (≥ 30 px) ; JAMAIS `999`. Restent
-  ronds : les points d'état (8 px), les croix de fermeture carrées, les
-  avatars, les pastilles numérotées du rail et les interrupteurs (46 × 27).
-- **Style A « Apple clair »** (client, oct. 2026 : « unifier le design, un rien
-  plus minimaliste, type Apple » ; quatre styles proposés, **A retenu**, « utilise
-  le logo de la marque ») : police **Inter** variable (OFL, `src/fonts/Inter-*.woff2`,
-  hébergée — plus Gotham à l'écran ; Gotham reste pour le dossier
-  d'implantation imprimé, `DossierImpl.tsx`, et les e-mails, `docmerge.ts`, qui
-  n'ont PAS changé) ; neutres FROIDS : encre `#1D1D1F`, secondaire `#5A5A5F`,
-  discret `#86868B`, filets `#E5E5EA` / `rgba(60,60,67,.x)`, puces et fonds
-  `#F2F2F7`, panneaux `#F8F8FA` / `#FBFBFD`, page blanche — plus de beiges
-  (`#F1ECE4`, `#8A847C`, `#232220`…) ; graisses 400 · 500 · 600 (plus de 700+
-  à l'écran) ; cartes à filet fin SANS ombre (les fenêtres gardent la leur) ;
-  **boutons secondaires et puces de filtre GRIS CLAIR** (client : « oui,
-  boutons gris clair comme la maquette ») : fond `#F2F2F7`, filet
-  `transparent` (la place reste : rien ne bouge), texte `#1D1D1F` ; puce
-  choisie en bordeaux plein ; un compteur DANS une puce grise est blanc ;
-  les champs de saisie et les cartes cliquables restent blancs à filet ;
-  le bordeaux `#8D1D2C` pour les actions, l'étape en cours et les pastilles ;
-  couleurs d'état inchangées. **Menu clair** `#F5F5F7` avec le LOGO
-  (`img/logo.png`, `.crm-nav-logo`), entrée choisie en gris `#E3E3E8` (icône
-  bordeaux), « Nouveaux » doré sur fond clair ; ligne choisie de la liste en
-  gris `#EDEDF2`. Ne pas réintroduire de beige ni de menu sombre.
+- **Design system du module Marketing — TOUT le CRM** (client, 6 nov. 2026 : document « Design system L'Atelier
+  By — adapter les pages incorporées au module Marketing » + « tout le CRM au Marketing » ; il REMPLACE le style A
+  « Apple clair » d'octobre 2026 — Inter, gris froids, menu #F5F5F7, « aucune pilule » — ne pas y revenir) :
+  · **Police Gotham, deux fichiers** (`styles.css`, famille `'Gotham UI'`) : 400 = `Gotham_Regular.otf` (trait
+  APPUYÉ, le plus fort), 500 = `Gotham_Medium.otf` (PLUS LÉGER que le 400 malgré son nom) ; 600/700 = le 500
+  épaissi par le navigateur. Ne pas « remettre d'ordre » dans les graisses. La famille `'Gotham'` (sept graisses)
+  reste celle des documents imprimés et des e-mails (`DossierImpl.tsx`, `docmerge.ts`) : on n'y touche pas.
+  · **Jetons** (`:root` de `styles.css`) : encre `#1c1a17` · `--muted-2` `#5c5852` (ce sur quoi on clique) ·
+  `--muted` `#7a736a` (ce qui explique) · `--faint` `#B8B2A8` (ce qui range) · fond de page PAPIER `#faf7f2` ·
+  en-tête de tableau / panneaux `#FBF9F5` · puce / piste `#EDE7DE` · TOUS les filets `#e6e0d8` · séparations
+  `rgba(34,34,34,.06)` · bordeaux `#8D1D2C` (action principale, sélection, focus) · danger `#b3261e` · vert
+  `#3f7a52` · or `#B0792A` / `#F6E7CE` / `#7A5207` · arrêt `#A32014`. Gris CHAUDS, jamais bleutés. Les écrans
+  écrivent encore leurs couleurs en ligne : elles ont été converties UNE fois (`#1D1D1F` → `#1C1A17`,
+  `#5A5A5F`/`#3A3A3C` → `#5C5852`, `#86868B` → `#7A736A`, `#AEAEB2`/`#C7C7CC` → `#B8B2A8`, `#E5E5EA`… →
+  `#E6E0D8`, `#F2F2F7` → `#EDE7DE`, `#F8F8FA`/`#FBFBFD`/`#F5F5F7` → `#FBF9F5`, `#EDEDF2` → `#F6EDEE`,
+  `rgba(60,60,67,x)` → `rgba(34,34,34,x)`) ; une nouvelle couleur s'écrit avec ces jetons, jamais un gris froid.
+  · **Rayons** : 4 étiquette d'avertissement · 7 onglet de sélecteur · **8 boutons, champs, filtres** · 9 entrées
+  du rail · 10 pastilles de choix, cartouches · **12 cartes, blocs, fenêtres** · **999 pastilles d'état et
+  badges** (les badges des listes sont des PILULES, dans leur colonne de largeur fixe — la règle des colonnes
+  tient). Jamais 14 px et plus. Restent ronds : avatars, ronds du rail, points d'état.
+  · **Boutons** : l'action principale en bordeaux plein (UNE par écran) ; les autres BLANCS à filet `#e6e0d8` qui
+  fonce au survol (`#5c5852`). Les boutons du CRM dessinés en gris clair (fond `#EDE7DE`) le deviennent par une
+  règle de `styles.css` (sélecteur sur leur style en ligne) — un nouveau bouton secondaire s'écrit directement
+  blanc à filet. Filtre choisi = bordeaux plein. Focus clavier : contour bordeaux 2 px partout.
+  · Cartes blanches à filet SANS ombre sur le fond papier ; titres d'écran (`h1`) en 400.
+  · **Mode incorporé** : ouvert par le Marketing dans un cadre avec `?embed=1` (`main.tsx`, classe `is-embedded`),
+  le CRM masque son rail et sa barre d'onglets ; les liens internes ne changent que le `#…`, `embed=1` reste.
+  · Hors du système, et c'est voulu : les aperçus de ce qui part ou s'imprime (e-mails, questionnaire public,
+  cartes et pages du DIP, annexe 6 — `docmerge.ts`, `presentation.ts`, `carteZone.ts`, `reseau.ts`,
+  `ApercuQuestionnaire.tsx`, `DossierImpl.tsx`) et les applications à part (countdown, tablette, formation),
+  qui ont leur charte crème.
+  · Écarts encore ouverts : les fenêtres (modales) gardent leur ombre ; les tailles de texte du CRM ne sont pas
+  toutes ramenées à l'échelle du Marketing ; pas de barre supérieure commune (chaque écran porte son titre).
+- **Rail A** (client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
+  trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de 246 px ;
+  logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
+  en RONDS de 44 px, trois par ligne, nom dessous et pastille (prop `favoris` : Candidats · Nouveaux (or) ·
+  Messages · Leads · Agenda · Lieux ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
+  (prop `actions` : « ＋ Candidat » = Nouveau candidat, « Note » = note rapide, « Aller à » = barre de commande) ;
+  puis les menus, REPLIÉS d'office (celui de l'écran affiché ouvert, choix du poste `atelierby.crm.navOuverts`),
+  libellé en capitales 10 px ; entrées accolées 13 px en 500, l'active teintée de bordeaux en 400 ; compteur =
+  un nombre bordeaux à droite, sans pastille pleine. Paramètres, Aide, puis le compte en cartouche. Tablette :
+  ronds et actions masqués (la ligne qui défile) ; téléphone : la barre d'onglets du bas, inchangée.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
   pour la consulter : ses pièces… — retirer tous ces genres de textes pour
   affiner l'UX, dans tout le CRM ») : plus de phrases « mode d'emploi »
@@ -52,8 +68,8 @@
 - **Aucun emoji ni icône en couleur** (client, 31 oct. 2026 : « éviter les
   icônes et emojis en couleur, garder un style épuré type Apple ») : les emojis
   du CRM sont dessinés AU TRAIT, dans la couleur du texte, par **Noto Emoji**
-  (OFL, `src/fonts/NotoEmoji-*.woff2`) rangée DANS la famille `'Inter'` par
-  `unicode-range` (`styles.css`) — toute pile qui commence par `'Inter'` en
+  (OFL, `src/fonts/NotoEmoji-*.woff2`) rangée DANS la famille `'Gotham UI'` par
+  `unicode-range` (`styles.css`) — toute pile qui commence par `'Gotham UI'` en
   profite, rien à changer ailleurs. Deux morceaux : `NotoEmoji-crm` (ceux du
   code + quelques courants, ~85 Ko, chargé d'office) et `NotoEmoji-autres`
   (chargé seulement quand un texte saisi en contient) ; les flèches restent au

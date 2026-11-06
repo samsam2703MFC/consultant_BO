@@ -18,12 +18,12 @@ import { coutSms } from './EcrireGroupe'
 import type { Candidate } from './data'
 
 const ACCENT = '#8D1D2C'
-const FONT = "'Inter',-apple-system,system-ui,sans-serif"
+const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const input: React.CSSProperties = {
-  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1D1D1F',
-  background: '#fff', border: '1px solid rgba(60,60,67,.16)', borderRadius: 10, padding: '10px 12px',
+  width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
+  background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#86868B', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
 
 const echapRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** « Hannut — Place Henri Hallet » → « Hannut » (variable {ville}, même règle que `lieu_ville` côté serveur). */
@@ -121,7 +121,7 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
 
   return (
     <div style={{ fontFamily: FONT }}>
-      {!compact && <div style={{ fontSize: '12px', color: '#86868B', marginBottom: 12 }}>À : <b style={{ color: '#1D1D1F' }}>{tel || '—'}</b></div>}
+      {!compact && <div style={{ fontSize: '12px', color: '#7A736A', marginBottom: 12 }}>À : <b style={{ color: '#1C1A17' }}>{tel || '—'}</b></div>}
       <BandeauLangue lang={cand.lang} nom={cand.name} genre="sms" textes={[sms]} onTraduit={([a]) => setSms(a)} />
       <div style={{ marginBottom: compact ? 8 : 12 }}>
         {!compact && <label style={lbl}>Modèle</label>}
@@ -133,10 +133,10 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
           </select>
           {modeleId > 0 && (
             <button type="button" onClick={() => void retirerModele()} title="Retirer ce modèle de la liste"
-              style={{ flex: '0 0 auto', border: '1px solid rgba(60,60,67,.16)', background: '#fff', color: '#86868B', borderRadius: 10, width: compact ? 34 : 40, height: compact ? 34 : 40, cursor: 'pointer', fontFamily: FONT }}>🗑</button>
+              style={{ flex: '0 0 auto', border: '1px solid rgba(34,34,34,.16)', background: '#fff', color: '#7A736A', borderRadius: 10, width: compact ? 34 : 40, height: compact ? 34 : 40, cursor: 'pointer', fontFamily: FONT }}>🗑</button>
           )}
         </div>
-        {!compact && modelesSms.length === 0 && <div style={{ fontSize: '11.5px', color: '#AEAEB2', marginTop: 5 }}>Aucun modèle encore.</div>}
+        {!compact && modelesSms.length === 0 && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 5 }}>Aucun modèle encore.</div>}
       </div>
       <div style={{ marginBottom: 6 }}>
         {!compact && <label style={lbl}>Message</label>}
@@ -146,25 +146,25 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
           placeholder={compact ? `Votre réponse à ${cand.name.split(' ')[0]}…` : `Bonjour ${cand.name.split(' ')[0]}, …`}
           style={{ ...input, lineHeight: 1.55, resize: 'vertical', ...(compact ? { padding: '8px 10px', fontSize: '13px' } : {}) }} />
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: '11.5px', color: cout.parts > 1 ? '#8A6215' : '#86868B', marginBottom: compact ? 8 : 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: '11.5px', color: cout.parts > 1 ? '#8A6215' : '#7A736A', marginBottom: compact ? 8 : 12 }}>
         <span>{sms.length} caractère{sms.length > 1 ? 's' : ''} · {cout.parts} SMS{cout.unicode ? ` (accents : ${cout.limite} caractères par SMS)` : ''}</span>
       </div>
       {nouveau && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#F2F2F7', borderRadius: 10, padding: compact ? '6px 9px' : '9px 11px', marginBottom: compact ? 8 : 14, fontSize: '12.5px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', background: '#EDE7DE', borderRadius: 10, padding: compact ? '6px 9px' : '9px 11px', marginBottom: compact ? 8 : 14, fontSize: '12.5px' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer', flex: '0 0 auto' }}>
             <input type="checkbox" checked={garder} onChange={(e) => setGarder(e.target.checked)} style={{ accentColor: ACCENT }} />
             Ajouter à mes modèles
           </label>
           {garder && <input value={nomModele} onChange={(e) => setNomModele(e.target.value)} placeholder={nomAuto(generique)} aria-label="Nom du modèle"
             style={{ ...input, flex: '1 1 200px', padding: '6px 10px', fontSize: '12.5px' }} />}
-          {garder && !compact && generique !== sms.trim() && <span style={{ flexBasis: '100%', fontSize: '11.5px', color: '#86868B' }}>Enregistré pour tous : « {generique.length > 90 ? generique.slice(0, 88) + '…' : generique} »</span>}
+          {garder && !compact && generique !== sms.trim() && <span style={{ flexBasis: '100%', fontSize: '11.5px', color: '#7A736A' }}>Enregistré pour tous : « {generique.length > 90 ? generique.slice(0, 88) + '…' : generique} »</span>}
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: compact ? 'flex-end' : undefined }}>
-        {retour && <button type="button" onClick={retour} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 9, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
-        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid transparent', background: '#F2F2F7', color: '#1D1D1F', borderRadius: 6, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
+        {retour && <button type="button" onClick={retour} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
         <button className="crm-cta" onClick={() => void envoyer()} disabled={!pret}
-          style={{ flex: compact ? '0 0 auto' : 1, border: 'none', background: pret ? ACCENT : '#C7C7CC', color: '#fff', borderRadius: 6, padding: compact ? '7px 16px' : '12px 18px', fontSize: compact ? '12.5px' : '13.5px', fontWeight: 600, cursor: pret ? 'pointer' : 'default', fontFamily: FONT }}>
+          style={{ flex: compact ? '0 0 auto' : 1, border: 'none', background: pret ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: compact ? '7px 16px' : '12px 18px', fontSize: compact ? '12.5px' : '13.5px', fontWeight: 600, cursor: pret ? 'pointer' : 'default', fontFamily: FONT }}>
           {busy ? 'Envoi…' : `${compact ? 'Envoyer' : 'Envoyer le SMS'}${cout.parts > 1 ? ` (${cout.parts} SMS)` : ''}`}
         </button>
       </div>
