@@ -24,6 +24,13 @@ declare(strict_types=1);
  *   signature de fin. Routes publiques `/mo/*` (jeton de l'appareil).
  * - Reprise des procédures du panel TF Buddy (7 en production) en brouillon, par le
  *   Cockpit (`/formation/referentiel`, `/formation/procedure?id=`), à la demande.
+ *
+ * LOT 6 DE LA FUSION « Manuel du réseau » (06/11/2026) : l'édition a quitté le CRM. Le Cockpit (consultant_BO ›
+ * Formation › Manuel du réseau) est l'éditeur unique ; l'écran du CRM lit son référentiel (mo_referentiel) et la
+ * tablette du magasin est la sienne (lot 5). Les routes d'écriture de l'ancien éditeur (procédures, publier, retirer,
+ * dupliquer, photos, chapitres, reprise TF Buddy) et de la gestion des tablettes (magasins, PIN, appareils) répondent
+ * 410 « s'édite désormais dans le Cockpit (Manuel du réseau) » (mo_retire) ; les lectures restent. Les tables
+ * crm_mo_* et les fonctions qui les écrivaient restent (sauvegarde ; le Cockpit en a repris le contenu une fois).
  */
 
 const MO_PARTIES = ['preouverture' => 'Pré-ouverture', 'ouverture' => 'Ouverture', 'operationnel' => 'Opérationnel', 'formation' => 'Formation continue'];
@@ -233,6 +240,20 @@ function mo_formations(?string &$err = null): array
         ];
     }
     return $out;
+}
+
+/**
+ * Lot 6 : une route d'écriture dont l'édition a quitté le CRM. Rend le refus (HTTP 410 Gone) : ce qui s'édite, où
+ * (« Manuel du réseau › … »), et l'adresse du Cockpit qui y mène (`cockpit`, vide quand le Cockpit n'est pas connu).
+ * Rien n'est lu ni écrit. Aussi pour les réglages des guides (lib/guides.php, lib/formation.php : ajouter '_code').
+ */
+function mo_retire(string $objet, string $ou, string $ancre): array
+{
+    http_response_code(410);
+    $base = '';
+    try { $base = mo_guide_base(); } catch (Throwable $e) { /* adresse du Cockpit inconnue : le message suffit */ }
+    return ['error' => 'deplace', 'message' => $objet . ' : s’édite désormais dans le Cockpit (Manuel du réseau' . ($ou !== '' ? ' › ' . $ou : '') . ').',
+        'cockpit' => $base !== '' && $base !== '/formation/' ? $base . $ancre : ''];
 }
 
 /** Le guide de formation (fiche du Cockpit) : son adresse de base. */
@@ -872,50 +893,26 @@ function mo_app_route(string $method, string $path): ?array
 function manuel_route(string $method, string $path, array $user): ?array
 {
     mo_schema();
-    $par = (string) ($user['name'] ?? '') ?: 'CRM';
-    $rendre = static function (array $r): array { if (isset($r['code'])) http_response_code((int) $r['code']); unset($r['code']); return $r; };
     if ($method === 'GET' && $path === '/manuel') return mo_vue();
-    // Le Manuel du réseau : le référentiel lu dans le Cockpit (l'écran ne lit plus que lui ; les routes d'édition ci-dessous restent).
+    // Le Manuel du réseau : le référentiel lu dans le Cockpit (l'écran ne lit plus que lui).
     if ($method === 'GET' && $path === '/manuel/referentiel') return mo_referentiel(($_GET['frais'] ?? '') === '1');
-    if ($method === 'POST' && $path === '/manuel/procedures') {
-        mo_semer();
-        $b = body();
-        $code = mo_code_libre();
-        $partie = isset(MO_PARTIES[(string) ($b['partie'] ?? '')]) ? (string) $b['partie'] : 'operationnel';
-        $chap = is_numeric($b['chapitreId'] ?? null) && (int) $b['chapitreId'] > 0 ? (int) $b['chapitreId'] : null;
-        db()->prepare("INSERT INTO crm_mo_procedures (code, titre, partie, chapitre_id, etapes, formations, maj_le, maj_par) VALUES (?,?,?,?, '[]', '[]', NOW(), ?)")
-            ->execute([$code, mo_txt($b['titre'] ?? 'Nouvelle procédure', 190), $partie, $chap, $par]);
-        return ['ok' => true, 'procedure' => mo_proc_out(mo_proc_lire((int) db()->lastInsertId()), mo_noms_chapitres())];
+    // Lot 6 : les écritures de l'ancien éditeur et de la gestion des tablettes répondent 410 (édition dans le Cockpit).
+    if ($method !== 'GET') {
+        $retire = match (true) {
+            $path === '/manuel/procedures', preg_match('#^/manuel/procedures/\d+(/(publier|retirer|dupliquer))?$#', $path) === 1,
+            $path === '/manuel/medias' => ['Manuel opératoire', 'Standards', '#/sop'],
+            $path === '/manuel/import-tfbuddy' => ['Reprise des procédures du panel', 'Classeur', '#/rfclasseur'],
+            $path === '/manuel/chapitres', preg_match('#^/manuel/chapitres/\d+$#', $path) === 1 => ['Classement du manuel', 'Classeur', '#/rfclasseur'],
+            $path === '/manuel/magasins', preg_match('#^/manuel/magasins/\d+(/pin)?$#', $path) === 1,
+            preg_match('#^/manuel/acces/\d+$#', $path) === 1 => ['Tablettes des magasins', 'Tablettes', '#/tablettes'],
+            default => null,
+        };
+        if ($retire !== null) return mo_retire($retire[0], $retire[1], $retire[2]);
     }
-    if (preg_match('#^/manuel/procedures/(\d+)$#', $path, $m)) {
-        $id = (int) $m[1];
-        if ($method === 'GET') { $r = mo_proc_lire($id); if (!$r) out(['error' => 'introuvable'], 404); return ['procedure' => mo_proc_out($r, mo_noms_chapitres())]; }
-        if ($method === 'PUT') return $rendre(mo_proc_maj($id, body(), $par));
-        if ($method === 'DELETE') {
-            $r = mo_proc_lire($id);
-            if (!$r) out(['error' => 'introuvable'], 404);
-            db()->prepare('DELETE FROM crm_mo_procedures WHERE id = ?')->execute([$id]);
-            db()->prepare('DELETE FROM crm_mo_medias WHERE procedure_id = ?')->execute([$id]);
-            audit_log('manuel_supprimer', 'manuel', (string) $r['code']);
-            return ['ok' => true];
-        }
-    }
-    if ($method === 'POST' && preg_match('#^/manuel/procedures/(\d+)/publier$#', $path, $m)) return $rendre(mo_publier((int) $m[1], $par));
-    if ($method === 'POST' && preg_match('#^/manuel/procedures/(\d+)/retirer$#', $path, $m)) {
-        db()->prepare('UPDATE crm_mo_procedures SET publie = NULL WHERE id = ?')->execute([(int) $m[1]]);
+    if ($method === 'GET' && preg_match('#^/manuel/procedures/(\d+)$#', $path, $m)) {
         $r = mo_proc_lire((int) $m[1]);
         if (!$r) out(['error' => 'introuvable'], 404);
-        audit_log('manuel_retirer', 'manuel', (string) $r['code']);
-        return ['ok' => true, 'procedure' => mo_proc_out($r, mo_noms_chapitres())];
-    }
-    if ($method === 'POST' && preg_match('#^/manuel/procedures/(\d+)/dupliquer$#', $path, $m)) {
-        $r = mo_proc_lire((int) $m[1]);
-        if (!$r) out(['error' => 'introuvable'], 404);
-        $code = mo_code_libre();
-        db()->prepare('INSERT INTO crm_mo_procedures (code, titre, partie, chapitre_id, objectif, qui, postes, moment, heure, duree, signe_par, etapes, formations, competence, maj_le, maj_par)
-            SELECT ?, CONCAT(titre, \' (copie)\'), partie, chapitre_id, objectif, qui, postes, moment, heure, duree, signe_par, etapes, formations, competence, NOW(), ? FROM crm_mo_procedures WHERE id = ?')
-            ->execute([$code, $par, (int) $m[1]]);
-        return ['ok' => true, 'procedure' => mo_proc_out(mo_proc_lire((int) db()->lastInsertId()), mo_noms_chapitres())];
+        return ['procedure' => mo_proc_out($r, mo_noms_chapitres())];
     }
     // Aperçu tablette depuis le CRM : le BROUILLON sous la forme que lit la tablette.
     if ($method === 'GET' && preg_match('#^/manuel/procedures/(\d+)/apercu$#', $path, $m)) {
@@ -925,43 +922,8 @@ function manuel_route(string $method, string $path, array $user): ?array
         return ['procedure' => ['id' => (int) $r['id']] + mo_instantane($r, mo_noms_chapitres()), 'formations' => (object) mo_formations($err), 'guide' => mo_guide_base(),
             'parties' => MO_PARTIES, 'postes' => MO_POSTES, 'moments' => MO_MOMENTS];
     }
-    if ($method === 'POST' && $path === '/manuel/medias') {
-        $b = body();
-        return $rendre(mo_media_deposer((int) ($b['procedureId'] ?? 0), (string) ($b['data'] ?? ''), (string) ($b['nom'] ?? ''), $par));
-    }
     if ($method === 'GET' && preg_match('#^/manuel/medias/(\d+)$#', $path, $m)) mo_media_servir((int) $m[1]);
-    if ($method === 'POST' && $path === '/manuel/import-tfbuddy') return $rendre(mo_import_tfbuddy($par));
-    // Chapitres
-    if ($method === 'POST' && $path === '/manuel/chapitres') {
-        $b = body();
-        $nom = mo_txt($b['nom'] ?? '', 160);
-        if ($nom === '') out(['error' => 'nom', 'message' => 'Nommez le chapitre.'], 422);
-        $partie = isset(MO_PARTIES[(string) ($b['partie'] ?? '')]) ? (string) $b['partie'] : 'operationnel';
-        $pos = (int) db()->query('SELECT COALESCE(MAX(position), 0) + 1 FROM crm_mo_chapitres')->fetchColumn();
-        db()->prepare("INSERT INTO crm_mo_chapitres (partie, nom, description, formations, position, maj_le) VALUES (?,?, '', '[]', ?, NOW())")->execute([$partie, $nom, $pos]);
-        return ['ok' => true, 'id' => (int) db()->lastInsertId()];
-    }
-    if (preg_match('#^/manuel/chapitres/(\d+)$#', $path, $m)) {
-        $id = (int) $m[1];
-        if ($method === 'PUT') {
-            $b = body(); $set = []; $v = [];
-            if (array_key_exists('nom', $b)) { $n = mo_txt($b['nom'], 160); if ($n === '') out(['error' => 'nom'], 422); $set[] = 'nom = ?'; $v[] = $n; }
-            if (array_key_exists('partie', $b) && isset(MO_PARTIES[(string) $b['partie']])) { $set[] = 'partie = ?'; $v[] = (string) $b['partie']; }
-            if (array_key_exists('description', $b)) { $set[] = 'description = ?'; $v[] = mo_txt($b['description'], 1000); }
-            if (array_key_exists('formations', $b)) { $set[] = 'formations = ?'; $v[] = json_encode(array_values(array_unique(array_filter(array_map('mo_code_fo', (array) $b['formations']))))); }
-            if (array_key_exists('position', $b) && is_numeric($b['position'])) { $set[] = 'position = ?'; $v[] = (int) $b['position']; }
-            if ($set) { $v[] = $id; db()->prepare('UPDATE crm_mo_chapitres SET ' . implode(', ', $set) . ', maj_le = NOW() WHERE id = ?')->execute($v); }
-            return ['ok' => true];
-        }
-        if ($method === 'DELETE') {
-            $st = db()->prepare('SELECT COUNT(*) FROM crm_mo_procedures WHERE chapitre_id = ?');
-            $st->execute([$id]);
-            if ((int) $st->fetchColumn() > 0) out(['error' => 'non_vide', 'message' => 'Ce chapitre contient encore des procédures : déplacez-les d’abord.'], 409);
-            db()->prepare('DELETE FROM crm_mo_chapitres WHERE id = ?')->execute([$id]);
-            return ['ok' => true];
-        }
-    }
-    // Magasins (tablettes) et leur PIN
+    // Les boutiques du Cockpit (lecture ; la gestion des tablettes est dans le Cockpit depuis le lot 5)
     if ($method === 'GET' && $path === '/manuel/boutiques') {
         require_once __DIR__ . '/newsletters.php';
         $err = null;
@@ -973,33 +935,6 @@ function manuel_route(string $method, string $path, array $user): ?array
             $l[] = ['id' => (int) $s['id'], 'nom' => (string) ($s['name'] ?? $s['nom'] ?? ('Boutique ' . $s['id'])), 'statut' => (string) ($s['status'] ?? $s['statut'] ?? '')];
         }
         return ['boutiques' => $l, 'erreur' => $err ?? ''];
-    }
-    if ($method === 'POST' && $path === '/manuel/magasins') {
-        $b = body();
-        $nom = mo_txt($b['nom'] ?? '', 120);
-        if ($nom === '') out(['error' => 'nom', 'message' => 'Nommez le magasin.'], 422);
-        db()->prepare('INSERT INTO crm_mo_magasins (nom, store_id, cree_par) VALUES (?,?,?)')->execute([$nom, is_numeric($b['storeId'] ?? null) ? (int) $b['storeId'] : null, $par]);
-        $id = (int) db()->lastInsertId();
-        mo_pin_neuf($id);
-        audit_log('manuel_magasin', 'manuel', $nom);
-        return ['ok' => true, 'magasins' => mo_magasins()];
-    }
-    if (preg_match('#^/manuel/magasins/(\d+)$#', $path, $m) && $method === 'PUT') {
-        $b = body(); $set = []; $v = [];
-        if (array_key_exists('nom', $b)) { $n = mo_txt($b['nom'], 120); if ($n === '') out(['error' => 'nom'], 422); $set[] = 'nom = ?'; $v[] = $n; }
-        if (array_key_exists('archive', $b)) { $set[] = 'archive = ?'; $v[] = !empty($b['archive']) ? 1 : 0; }
-        if ($set) { $v[] = (int) $m[1]; db()->prepare('UPDATE crm_mo_magasins SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($v); }
-        if (!empty($b['archive'])) db()->prepare('UPDATE crm_mo_acces SET revoque = 1 WHERE magasin_id = ?')->execute([(int) $m[1]]);
-        return ['ok' => true, 'magasins' => mo_magasins()];
-    }
-    if ($method === 'POST' && preg_match('#^/manuel/magasins/(\d+)/pin$#', $path, $m)) {
-        mo_pin_neuf((int) $m[1]);
-        audit_log('manuel_pin', 'manuel', (string) $m[1]);
-        return ['ok' => true, 'magasins' => mo_magasins()];
-    }
-    if ($method === 'DELETE' && preg_match('#^/manuel/acces/(\d+)$#', $path, $m)) {
-        db()->prepare('UPDATE crm_mo_acces SET revoque = 1 WHERE id = ?')->execute([(int) $m[1]]);
-        return ['ok' => true, 'magasins' => mo_magasins()];
     }
     return null;
 }

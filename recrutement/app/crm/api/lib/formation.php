@@ -226,7 +226,11 @@ function fmt_blocs_cockpit(array $blocs): array
     return $out;
 }
 
-/** Enregistre la phase et le caractère bloquant de compétences (clé absente = inchangée ; valeur du référentiel = réglage retiré). */
+/**
+ * Enregistre la phase et le caractère bloquant de compétences (clé absente = inchangée ; valeur du référentiel = réglage
+ * retiré). Plus appelée depuis le lot 6 (PUT /formation/referentiel répond 410 : l'édition est dans le Cockpit) ; gardée
+ * avec le réglage `formation_referentiel`, qui reste le repli.
+ */
 function fmt_reglages_ecrire(array $items): array
 {
     $base = [];
@@ -976,23 +980,12 @@ function formation_route(string $method, string $path, array $user): ?array
     // Le référentiel des compétences : phase et niveau visé de chacune (onglet « Compétences »),
     // lu aussi par la génération du Guide (tableau de suivi et fiches de validation).
     if ($method === 'GET' && $path === '/formation/referentiel') return fmt_referentiel();
+    // Lot 6 : les compétences (phase, bloquante, pôles, critères…), les heures des blocs, les noms des 5 pôles et le repère
+    // s'éditent dans le Cockpit ; les écrire ici répond 410. Les réglages formation_referentiel, formation_blocs_heures,
+    // formation_poles et formation_repere restent en base (repli quand le Cockpit n'a jamais rendu les guides).
     if ($method === 'PUT' && $path === '/formation/referentiel') {
-        $bd = body();
-        $r = fmt_reglages_ecrire((array) ($bd['items'] ?? []));
-        if (is_array($bd['nomsPoles'] ?? null)) {
-            $np = [];
-            foreach (FMT_POLES_DEFAUT as $i => $d) $np[] = ['fr' => mb_substr(trim((string) ($bd['nomsPoles'][$i]['fr'] ?? '')), 0, 60), 'nl' => mb_substr(trim((string) ($bd['nomsPoles'][$i]['nl'] ?? '')), 0, 60)];
-            setting_put('formation_poles', json_encode($np, JSON_UNESCAPED_UNICODE));
-        }
-        if (array_key_exists('repere', $bd)) setting_put('formation_repere', (string) max(0, min(FMT_NOTE_MAX, (float) $bd['repere'])));
-        if (is_array($bd['heuresBlocs'] ?? null)) {
-            $h = json_decode((string) (setting('formation_blocs_heures') ?? ''), true) ?: [];
-            foreach ($bd['heuresBlocs'] as $n => $v) if (isset(FMT_HEURES_DEFAUT[(int) $n])) { if ($v === null || $v === '') unset($h[(int) $n]); else $h[(int) $n] = max(0, min(999, (float) str_replace(',', '.', (string) $v))); }
-            setting_put('formation_blocs_heures', json_encode((object) $h));
-            fmt_blocs(true);
-        }
-        audit_log('formation_referentiel', 'formation', 'referentiel', ['n' => $r['n']]);
-        return fmt_referentiel();
+        require_once __DIR__ . '/manuel.php';
+        return mo_retire('Formations et compétences', 'Formations et compétences', '#/rfform') + ['_code' => 410];
     }
     $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
     $prospect = mb_substr(trim((string) ($b['prospect'] ?? ($_GET['prospect'] ?? ''))), 0, 190);

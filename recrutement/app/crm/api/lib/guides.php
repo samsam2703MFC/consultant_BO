@@ -14,8 +14,8 @@
  *
  * Depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026), les sections et points du Guide pré-ouverture
  * s'éditent dans le Cockpit › Formation (Manuel du réseau › Pré-ouverture) : gd_guide() les y lit ; le réglage local
- * et GD_SECTIONS_DEFAUT ne servent plus qu'en repli (Cockpit jamais lu). PUT|DELETE /guides/preouverture restent en
- * place, plus appelés par l'écran.
+ * et GD_SECTIONS_DEFAUT ne servent plus qu'en repli (Cockpit jamais lu). Depuis le lot 6, PUT|DELETE
+ * /guides/preouverture répondent 410 « s'édite désormais dans le Cockpit (Manuel du réseau) » (mo_retire).
  */
 
 require_once __DIR__ . '/formation.php';
@@ -662,18 +662,13 @@ function guides_route(string $method, string $path, array $user): ?array
         $p = mb_substr(trim((string) ($_GET['prospect'] ?? '')), 0, 190);
         return gd_html($p, ($_GET['lang'] ?? '') === 'nl' ? 'nl' : 'fr');
     }
+    // Lot 6 : le Guide pré-ouverture s'édite dans le Cockpit ; l'écrire ou le remettre au défaut ici répond 410.
+    // Le réglage `guide_preouverture` reste en base (repli quand le Cockpit n'a jamais rendu le guide).
+    if (($method === 'PUT' || $method === 'DELETE') && $path === '/guides/preouverture') {
+        require_once __DIR__ . '/manuel.php';
+        return mo_retire('Guide pré-ouverture', 'Pré-ouverture', '#/rfpre') + ['_code' => 410];
+    }
     $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
-    if ($method === 'PUT' && $path === '/guides/preouverture') {
-        $s = gd_nettoyer((array) ($b['sections'] ?? []));
-        if (!$s) return ['error' => 'vide', '_code' => 422];
-        setting_put('guide_preouverture', json_encode(['sections' => $s], JSON_UNESCAPED_UNICODE));
-        audit_log('guide_preouverture', 'guide', 'preouverture', ['sections' => count($s)]);
-        return ['ok' => true, 'guide' => $s];
-    }
-    if ($method === 'DELETE' && $path === '/guides/preouverture') {
-        db()->prepare("DELETE FROM crm_settings WHERE skey = 'guide_preouverture'")->execute();
-        return ['ok' => true, 'guide' => gd_defaut()];
-    }
     if ($method === 'POST' && $path === '/guides/countdown') return gd_cdn_ajouter(array_map('strval', (array) ($b['cles'] ?? [])), $qui);
     if ($method === 'PUT' && $path === '/guides/regles') {
         $r = gd_regles();

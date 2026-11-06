@@ -4980,10 +4980,9 @@
   « Modifier dans le Cockpit ↗ »). Bandeau ambre quand la copie est périmée ; « À compléter dans le Cockpit » = les
   `manques` calculés par le Cockpit.
 - **L'ancien éditeur du CRM a quitté l'écran** (procédures, chapitres, publier, aperçu, reprise TF Buddy) : ses
-  procédures sont reprises dans le Cockpit (route d'import côté Cockpit). Ses routes serveur (`/manuel/procedures*`,
-  `/manuel/chapitres*`, `/manuel/import-tfbuddy`…) et les tables `crm_mo_*` RESTENT en place, plus appelées par
-  l'écran. L'onglet **« Tablettes »** est en LECTURE depuis le lot 5 (voir « Tablette du magasin : dans le Cockpit »
-  ci-dessous).
+  procédures sont reprises dans le Cockpit (route d'import côté Cockpit). Depuis le lot 6, ses routes d'écriture
+  répondent **410** (voir « Lot 6 » ci-dessous) ; les tables `crm_mo_*` RESTENT en base. L'onglet **« Tablettes »** est
+  en LECTURE depuis le lot 5 (voir « Tablette du magasin : dans le Cockpit » ci-dessous).
 - **Guides → Formations et compétences** : colonne FIXE « Standards » (120 px, avant « Réussi si… ») — pour chaque
   point de code `C-…` (`formation_blocs.php`), les standards du référentiel qui le citent (ou que la compétence cite),
   deux codes au plus en liens vers le Cockpit (titre au survol) puis « + N autres » ; « aucun standard » en ambre ;
@@ -5011,15 +5010,15 @@
   `cockpitFormation` + `#/rfpre`, `#/rfform/<n>/<id>`), bandeau ambre quand c'est une copie périmée ou le repli local,
   avec « ↻ Relire le Cockpit » (`/manuel/referentiel?frais=1` puis l'écran). Sous 1500 px « Imprimer pour un dossier »
   et la fiche de la compétence passent sous la colonne de gauche (`.crm-gd-pre`, `.crm-gd-fmt`, `styles.css`).
-  · Les routes d'écriture du CRM (`PUT|DELETE /guides/preouverture`, `PUT /formation/referentiel`) RESTENT en place,
-  plus appelées par l'écran ; elles n'écrivent que le repli local.
+  · Les routes d'écriture du CRM (`PUT|DELETE /guides/preouverture`, `PUT /formation/referentiel`) répondent **410**
+  depuis le lot 6 (voir « Lot 6 ») ; le repli local (réglages) reste en base, en lecture.
   · Vérifié en local (06/11/2026) : sorties du CRM identiques avant/après (`/guides`, `/formation/referentiel`,
   `/guides/html` FR/NL, application du formateur), guides générés identiques (HTML et texte des PDF), une
   modification dans le Cockpit visible dans le CRM après relecture, Cockpit coupé : copie périmée puis repli local.
 - **Reste au CRM** : ce qui est propre à un dossier (dates, formateurs désignés, validations, signatures, attestation,
   countdown, pack de signature, équipe, renouvellements faits).
 - **Fait aussi** : la tablette du magasin est celle du Cockpit (lot 5, voir « Tablette du magasin : dans le Cockpit »).
-- **Viendra** (plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : retrait des doublons (lot 6).
+- **Fait aussi** : le retrait des doublons (lot 6, voir « Lot 6 : retrait des doublons » ci-dessous).
 
 ## Tablette du magasin : dans le Cockpit (lot 5 de la fusion, 06/11/2026)
 
@@ -5037,8 +5036,40 @@
 - Onglet **« Tablettes »** de `VueManuel.tsx` : en LECTURE — l'adresse de la tablette (`tablette` de `GET /manuel`),
   « Gérer dans le Cockpit ↗ » (`guide` + `#/tablettes`) et, s'il y en a, les magasins qu'avait le CRM (nom, boutique,
   état, appareils encore ouverts ici ; jamais le PIN : il a pu changer dans le Cockpit). Les routes de gestion
-  `/manuel/magasins*` et `crm_mo_*` restent en place, plus appelées par l'écran.
-- Mise en ligne : le Cockpit AVANT le CRM.
+  `/manuel/magasins*` répondent **410** depuis le lot 6 ; les tables `crm_mo_*` restent en base.
+- Mise en ligne : le Cockpit AVANT le CRM. Côté Cockpit, la gestion des tablettes exige depuis le lot 6 un **code de
+  gestion** (secret `TABLETTES_CODE` du Cockpit ; `consultant_BO/docs/DEPLOIEMENT.md`) : « Gérer dans le Cockpit ↗ »
+  mène à un écran qui le demande.
+
+## Lot 6 : retrait des doublons (06/11/2026)
+
+- Dernière passe de la fusion « Manuel du réseau » (`consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : le Cockpit
+  est l'éditeur unique ; le CRM ne garde que les lectures et ce qui est propre à un dossier candidat.
+- **Routes d'écriture que l'écran n'appelle plus → 410** (`mo_retire`, `lib/manuel.php` : `{error: 'deplace', message:
+  « <objet> : s’édite désormais dans le Cockpit (Manuel du réseau › <écran>). », cockpit: <adresse du module Formation
+  + ancre>}`, rien n'est lu ni écrit) :
+  · éditeur du Manuel opératoire — `POST /manuel/procedures`, `PUT|DELETE /manuel/procedures/{id}`,
+  `POST /manuel/procedures/{id}/publier|retirer|dupliquer`, `POST /manuel/medias` (→ « Standards », `#/sop`),
+  `POST|PUT|DELETE /manuel/chapitres[/{id}]` (→ « Classeur »), `POST /manuel/import-tfbuddy` (→ « Classeur » : la
+  reprise des procédures du panel est désormais `POST /formation/ref/importer-panel` du Cockpit) ;
+  · gestion des tablettes du lot 5 — `POST /manuel/magasins`, `PUT /manuel/magasins/{id}`,
+  `POST /manuel/magasins/{id}/pin`, `DELETE /manuel/acces/{id}` (→ « Tablettes ») ;
+  · réglages des guides — `PUT|DELETE /guides/preouverture` (réglage `guide_preouverture`, → « Pré-ouverture ») et
+  `PUT /formation/referentiel` (`formation_referentiel`, `formation_blocs_heures`, `formation_poles`,
+  `formation_repere`, → « Formations et compétences »).
+- **Les lectures restent** : `GET /manuel`, `/manuel/referentiel`, `/manuel/procedures/{id}`, `…/apercu`,
+  `/manuel/medias/{id}`, `/manuel/boutiques`, `GET /guides*`, `GET /formation/referentiel` (et tout ce qui les lit :
+  écran Guides, guides générés, application des formateurs, attestation). Les routes `/mo/*` de l'ancienne tablette
+  sont inchangées (lot 5). Les tables `crm_mo_*` et les réglages restent en base (sauvegarde, repli, reprise) ; les
+  fonctions de `lib/` qui les écrivaient restent aussi (plus appelées).
+- **Code d'écran retiré** : `ReglagePoles` (`VueAppMobile.tsx`) et les fonctions d'écriture d'`api.ts` (procédures,
+  chapitres, photos, reprise TF Buddy, magasins, PIN, appareils, `ecrireReferentielFormation`,
+  `ecrireGuidePreouverture`, `retablirGuidePreouverture`) avec leurs types (`MoEditable`, `FmtItemEdit`) — `tsc -b`
+  sans erreur.
+- **Côté Cockpit, même lot** : l'écran « Manuel en ligne » (`/formation/#/manuel`) est retiré (ses procédures du panel
+  se reprennent en standards brouillons, ses adresses mènent au Classeur ; la fiche d'une formation
+  `#/manuel/formation/FO-xx`, cible des anciens liens « Guide › », reste) et la gestion des tablettes exige un code de
+  gestion.
 
 ## Manuel opératoire et tablette du magasin (Exploitation, 4 nov. 2026)
 
