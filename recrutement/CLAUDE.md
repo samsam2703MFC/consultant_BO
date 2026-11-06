@@ -889,6 +889,9 @@
   postaux du rayon, chaque contact **joignable** ou **inactif** (colonne FIXE de 150 px : « contacté le jj/mm
   · <lieu> » — écrit il y a moins de 90 jours, `prospecte_le` ou `crm_expansion_agences` —, « sans e-mail »,
   « ne reçoit pas ») ; les joignables sont cochés d'office, un inactif ne se coche pas.
+  **Liste filtrée** (client, 6 nov. 2026 : « la liste est trop longue ») : chaque agence a UN état — Joignables · À créer
+  · Sans e-mail · Déjà écrites · Toutes —, puces avec compteur (d'office Joignables, sinon À créer), recherche (agence,
+  ville, e-mail), 25 lignes à la fois (« Voir 25 de plus » · « Tout voir »).
   3. **E-mail + brochure** : le mail type des Agences dans la LANGUE DU LIEU (`lang` forcé, `mail` retouché
   pour ce lieu seulement, gardé dans `crm_expansions.mail` ; `{ville}` d'office remplacé par `{lieu}` = la
   commune), brochure PDF de cette langue, SMS après l'e-mail (mobiles), « 👁 Aperçu », envoi par lots de 5
