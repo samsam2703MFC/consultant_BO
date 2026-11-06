@@ -946,7 +946,17 @@
   `relance` (texte `RELANCE` FR/NL, `{date}` = premier envoi, brochure, SMS facultatif ; `crm_expansion_agences.relance_le`,
   la date du premier envoi est GARDÉE ; étiquette « Relance »). Routes : `GET /expansions/retours`, `GET
   /expansions/{id}/retours`, `POST …/retours/classer|bien|repondre`, `POST /expansions/{id}/biens/{bid}` ; drapeau
-  `expansion_retours_v`. Pastille du rail « Assistant expansion » = biens à valider (tous lieux).
+  `expansion_retours_v`.
+  **Sous-menu « Retours agences »** (client, 6 nov. 2026 : « les retours dans un sous-menu, en tableau » — maquette
+  validée « c'est parfait, tu peux tout coder ») : vue `retours`, `#/retours-agences`, rail DÉVELOPPEMENT juste après
+  Assistant expansion, barre de commande ; pastille = réponses à traiter + biens à valider (tous lieux). `VueRetours.tsx`
+  = LE tableau (l'étape 5 de l'assistant l'affiche filtré sur son lieu, prop `lieu`, plus l'onglet « Publicité &
+  candidats » — l'ancien Suivi) : tuiles, onglets Réponses · Biens à valider · Par lieu, filtre « Tous les lieux » et
+  recherche. Réponses = tableau à colonnes FIXES (point non lu · reçu · agence · lieu + langue · objet et extrait · bien lu
+  · état) ; un clic OUVRE la ligne sur place (le texte, les champs du bien, les boutons). Biens = tableau (bien · agence ·
+  lieu · m² · loyer · parking · distance · « 🔎 Étudier » · statut · « ✓ Valider → emplacement » · 📅 · ✗). Par lieu =
+  le tableau d'analyse, un clic filtre les réponses du lieu, « ↻ Relancer les N » ouvre la relance. Lecture unique
+  `GET /expansions/retours/tout` (`exp_retours_tout` : réponses et biens de tous les lieux, chiffres par lieu).
 - **Serveur** `lib/expansion.php` (`expansion_route`, routes `/expansions*` et `/meta-ads*`) : tables
   `crm_expansions` (point, rayon, langue, `opp_id`, `mail`, `pub`, `meta` = ids Meta en JSON, statut, erreur,
   `campaign_id`), `crm_expansion_agences` (qui a été écrit, quand), `crm_meta_resultat` (par jour : dépense,

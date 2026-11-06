@@ -3340,6 +3340,10 @@ export type ExpRelance = { contactId: number; agenceId: number; agence: string; 
 export type ExpRetours = { stats: ExpRetoursStats | null; mails: ExpRetourMail[]; biens: ExpBien[]; relance: ExpRelance[]; lieux: { id: number; nom: string }[]; relanceJours: number }
 export type ExpRetoursLieu = ExpRetoursStats & { id: number; nom: string; cp: string; lang: string }
 export const retoursExpansion = (id: number) => agJson<ExpRetours>(`/expansions/${id}/retours`)
+export type ExpRetourTout = ExpRetourMail & { expansionId: number; lieu: string; lang: string }
+export type ExpBienTout = ExpBien & { expansionId: number; lieu: string }
+export type ExpRetoursTout = { mails: ExpRetourTout[]; biens: ExpBienTout[]; lieux: ExpRetoursLieu[]; relanceJours: number; tousLieux: { id: number; nom: string }[] }
+export const retoursTout = () => agJson<ExpRetoursTout>('/expansions/retours/tout')
 export const retoursLieux = () => agJson<{ lieux: ExpRetoursLieu[]; relanceJours: number }>('/expansions/retours')
 export const classerRetour = (id: number, p: { msgId: number; etat?: '' | 'rien' | 'repondu'; expansionId?: number; lu?: boolean }) =>
   agJson<{ ok: boolean }>(`/expansions/${id}/retours/classer`, 'POST', p)

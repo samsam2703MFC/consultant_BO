@@ -651,10 +651,11 @@ function expansion_route(string $method, string $path, array $user): ?array
         'defaut' => ['rayon' => EXP_RAYON_DEFAUT, 'budgetJour' => EXP_BUDGET_JOUR, 'jours' => EXP_JOURS, 'inactifJours' => EXP_INACTIF_JOURS]];
     if ($path === '/expansions' && $method === 'POST') return exp_creer($b, $qui);
     // 5. Retours : la boîte des réponses d'agences, les biens à valider, la relance (lib/expansion_retours.php)
-    if ($path === '/expansions/retours' || preg_match('#^/expansions/\d+/(retours|biens)(/|$)#', $path)) {
+    if ($path === '/expansions/retours' || $path === '/expansions/retours/tout' || preg_match('#^/expansions/\d+/(retours|biens)(/|$)#', $path)) {
         require_once __DIR__ . '/agences.php';
         ag_schema(); exp_retours_schema();
         if ($path === '/expansions/retours' && $method === 'GET') return exp_retours_lieux();
+        if ($path === '/expansions/retours/tout' && $method === 'GET') return exp_retours_tout();
         if (preg_match('#^/expansions/(\d+)/retours(?:/([a-z]+))?$#', $path, $r)) {
             $x = (int) $r[1]; $act = $r[2] ?? '';
             if ($act === '' && $method === 'GET') return exp_retours($x);

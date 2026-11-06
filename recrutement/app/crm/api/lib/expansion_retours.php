@@ -356,3 +356,41 @@ function exp_agence_relance(int $expId, int $contactId): void
     exp_retours_schema();
     db()->prepare('UPDATE crm_expansion_agences SET relance_le = NOW() WHERE expansion_id = ? AND contact_id = ?')->execute([$expId, $contactId]);
 }
+
+/**
+ * GET /expansions/retours/tout — le sous-menu « Retours agences » (client, 6 nov. 2026 : « les retours dans un
+ * sous-menu, en tableau » ; maquette validée) : toutes les réponses et tous les biens des lieux, en une lecture.
+ */
+function exp_retours_tout(): array
+{
+    $tous = exp_retours_tous();
+    $noms = [];
+    foreach (db()->query('SELECT id, nom, lang FROM crm_expansions')->fetchAll(PDO::FETCH_ASSOC) as $e) $noms[(int) $e['id']] = ['nom' => (string) $e['nom'], 'lang' => (string) $e['lang']];
+    $mails = [];
+    if ($tous) {
+        $st = db()->prepare("SELECT m.id, m.from_addr, m.subject, m.body, m.read_at, m.created_at, r.etat, a.nom agence, a.id agence_id, a.ville, b.id bien_id
+            FROM crm_messages m LEFT JOIN crm_expansion_retours r ON r.msg_id = m.id LEFT JOIN crm_agence_biens b ON b.msg_id = m.id
+            LEFT JOIN crm_agences a ON a.id = ? WHERE m.id = ?");
+        foreach ($tous as $mid => $t) {
+            if (!isset($noms[$t['expansion']])) continue;
+            $st->execute([$t['agence'], $mid]);
+            $r = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$r) continue;
+            $mails[] = ['id' => (int) $r['id'], 'expansionId' => $t['expansion'], 'lieu' => $noms[$t['expansion']]['nom'], 'lang' => $noms[$t['expansion']]['lang'],
+                'agenceId' => (int) $r['agence_id'], 'agence' => (string) $r['agence'], 'villeAgence' => (string) ($r['ville'] ?? ''),
+                'de' => (string) ($r['from_addr'] ?? ''), 'objet' => (string) ($r['subject'] ?? ''), 'texte' => mb_substr((string) ($r['body'] ?? ''), 0, 20000),
+                'lu' => $r['read_at'] !== null, 'le' => (string) $r['created_at'], 'etat' => $r['bien_id'] ? 'bien' : (string) ($r['etat'] ?? ''),
+                'bienId' => $r['bien_id'] ? (int) $r['bien_id'] : null];
+        }
+        usort($mails, fn ($a, $b) => strcmp($b['le'], $a['le']));
+    }
+    $biens = array_map(fn ($r) => ag_bien_json($r) + ['agence' => (string) $r['agence'], 'villeAgence' => (string) ($r['ville_agence'] ?? ''),
+        'parking' => (string) ($r['parking'] ?? ''), 'dispo' => (string) ($r['dispo'] ?? ''), 'motif' => (string) ($r['motif'] ?? ''),
+        'expansionId' => (int) $r['expansion_id'], 'lieu' => $noms[(int) $r['expansion_id']]['nom'] ?? ''],
+        db()->query("SELECT b.*, a.nom agence, a.ville ville_agence FROM crm_agence_biens b JOIN crm_agences a ON a.id = b.agence_id WHERE b.expansion_id IS NOT NULL
+            ORDER BY FIELD(b.statut, 'propose', 'a_etudier', 'visite', 'retenu', 'refuse'), b.updated_at DESC")->fetchAll(PDO::FETCH_ASSOC));
+    $lieux = exp_retours_lieux();
+    return ['mails' => $mails, 'biens' => $biens, 'lieux' => $lieux['lieux'], 'relanceJours' => EXP_RELANCE_JOURS,
+        'tousLieux' => array_map(fn ($id, $x) => ['id' => $id, 'nom' => $x['nom']], array_keys($noms), $noms)];
+}
+

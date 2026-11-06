@@ -60,6 +60,7 @@ import ConditionsContrat from './ConditionsContrat'
 import VueAppMobile from './VueAppMobile'
 import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
 import VueExpansion, { type PointExpansion } from './VueExpansion'
+import VueRetours from './VueRetours'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import VueContrats from './VueContrats'
 import VueFranchises from './VueFranchises'
@@ -103,7 +104,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion' | 'retours'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = Rubrique
@@ -801,9 +802,9 @@ export default function App() {
   }, [user, s.candidates])
 
   useEffect(() => { if (user) void lireLegalDocs().then((r) => { if (r.d) setLegalRenouveler(r.d.aRenouveler) }) }, [user])
-  // Assistant expansion → 5. Retours : la pastille du rail = les biens proposés par les agences, à valider
+  // Développement → Retours agences : la pastille du rail = réponses d'agences à traiter + biens à valider
   const [expAValider, setExpAValider] = useState(0)
-  const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider, 0)) }) }
+  const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider + l.nonTraitees, 0)) }) }
   useEffect(() => { if (user) lireExpAValider() }, [user])
   useEffect(() => { if (user) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }) }, [user])
 
@@ -3106,9 +3107,12 @@ export default function App() {
       { k: 'scouting', label: 'Étude de faisabilité', actif: s.view === 'scouting', onClick: () => aller('scouting'),
         titre: 'Scouting : où ouvrir, pour combien — ménages, concurrence, CA estimé, dossier d’implantation PDF',
         icone: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></> },
-      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'), badge: expAValider,
+      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'),
         titre: 'Un point du plan d’expansion → les agences immobilières du rayon (e-mail + brochure dans la langue du lieu) → une publicité Meta avec formulaire → le suivi',
         icone: <><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4z" /><path d="M18 15l.8 2 2 .7-2 .8L18 21l-.8-2.5-2-.8 2-.7z" /></> },
+      { k: 'retours', label: 'Retours agences', actif: s.view === 'retours', onClick: () => aller('retours'), badge: expAValider,
+        titre: 'Les réponses des agences écrites par l’Assistant expansion, par lieu : biens à valider → emplacement, refus, relance',
+        icone: <><path d="M4 4h16v12H5.2L4 17.2z" /><path d="m9 10-2-2 2-2" /><path d="M7 8h6a3 3 0 0 1 3 3" /></> },
       { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
         titre: 'Agences immobilières et promoteurs : contacts, biens proposés, e-mails, newsletter des nouvelles localisations',
         icone: <><path d="M3 21h18" /><path d="M5 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16" /><path d="M15 9h3a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3" /></> },
@@ -3770,6 +3774,10 @@ export default function App() {
               onEtudier={etudierPoint} onAValider={setExpAValider}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }}
               onReglages={() => { setReglagesAncre({ tab: 'meta', a: 'publicites-meta' }); allerReglages('meta') }} />
+          )}
+          {s.view === 'retours' && (
+            <VueRetours onFlash={showFlash} onEtudier={etudierPoint} mapsKey={settings?.mapsApiKey ?? ''} onCompte={setExpAValider}
+              onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
           )}
           {s.view === 'agences' && (
             <VueAgences mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onNewsletter={() => aller('newsletters')}
@@ -5720,6 +5728,7 @@ export default function App() {
             case 'goto-analyse': set({ view: 'analyse', openIdx: null, openCand: null }); break
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
             case 'goto-expansion': set({ view: 'expansion', openIdx: null, openCand: null }); break
+            case 'goto-retours': set({ view: 'retours', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
@@ -7327,6 +7336,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   appmobile: 1320,
   guides: 1640,
   expansion: 1600,
+  retours: 1600,
   franchises: 1640,
   contrats: 1320,
   marque: 1460,
