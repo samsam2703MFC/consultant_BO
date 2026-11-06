@@ -4982,8 +4982,8 @@
 - **L'ancien éditeur du CRM a quitté l'écran** (procédures, chapitres, publier, aperçu, reprise TF Buddy) : ses
   procédures sont reprises dans le Cockpit (route d'import côté Cockpit). Ses routes serveur (`/manuel/procedures*`,
   `/manuel/chapitres*`, `/manuel/import-tfbuddy`…) et les tables `crm_mo_*` RESTENT en place, plus appelées par
-  l'écran. L'onglet **« Tablettes »** (magasins, PIN, appareils) est inchangé (`GET /manuel`), comme la tablette
-  `/manuel/` et ses routes `/mo/*`.
+  l'écran. L'onglet **« Tablettes »** est en LECTURE depuis le lot 5 (voir « Tablette du magasin : dans le Cockpit »
+  ci-dessous).
 - **Guides → Formations et compétences** : colonne FIXE « Standards » (120 px, avant « Réussi si… ») — pour chaque
   point de code `C-…` (`formation_blocs.php`), les standards du référentiel qui le citent (ou que la compétence cite),
   deux codes au plus en liens vers le Cockpit (titre au survol) puis « + N autres » ; « aucun standard » en ambre ;
@@ -4993,15 +4993,34 @@
 - **Reste au CRM** : ce qui est propre à un dossier (dates, formateurs désignés, validations, signatures, attestation,
   countdown), et pour l'instant les sections et points du Guide pré-ouverture et les critères « Réussi si… », phases,
   bloquantes, pôles, renouvellements des compétences (réglage `formation_referentiel`).
-- **Viendra** (lots suivants du plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : UNE tablette
-  par magasin (PIN du magasin + PIN de l'employé, pas à pas des standards avec lu, quiz, vu faire) ; les points de
+- **Viendra** (lots suivants du plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : les points de
   pré-ouverture et les critères des compétences édités dans le Cockpit puis lus ici ; Guide pré-ouverture, Guide des
   formations et annexes du DIP générés depuis le référentiel ; retrait des doublons.
 
+## Tablette du magasin : dans le Cockpit (lot 5 de la fusion, 06/11/2026)
+
+- Client : UNE SEULE tablette par magasin, celle du Cockpit (`consultant_BO`, `public/formation/sop/tablette.html`,
+  `src/tablettes.php`) : le **PIN du magasin** ouvre l'appareil (session gardée), puis le **PIN de l'employé** signe ;
+  « Ma journée », pas à pas des standards, lu · quiz · vu faire. Tablettes, PIN et appareils se gèrent dans le Cockpit
+  › Formation › Manuel du réseau › **Tablettes** (`#/tablettes`). Les magasins de `crm_mo_magasins` y sont REPRIS par
+  le Cockpit (même base), avec leur boutique et le **même PIN** quand il est libre (sinon un PIN neuf, dit là-bas).
+- **`/crm/manuel/`** (l'ancienne application, `src/manuel/AppManuel.tsx`) = une page « La tablette du magasin a
+  déménagé » (FR + NL) et « Ouvrir la nouvelle tablette » : `GET /mo/demenage` (publique, `mo_demenage`) rend
+  l'adresse (`mo_tablette_cockpit()` = `mo_guide_base()` + `sop/tablette.html`) et, si l'appareil a encore sa session
+  du CRM (jeton `atelierby.manuel.jeton` ou cookie `mo_app`), son magasin → lien `?shop=<store_id>` (magasin
+  pré-choisi à l'écran du PIN). Plus aucune session ici : `POST /mo/connexion` répond **410** (`demenage` + adresse) ;
+  les autres routes `/mo/*` restent pour les appareils encore ouverts.
+- Onglet **« Tablettes »** de `VueManuel.tsx` : en LECTURE — l'adresse de la tablette (`tablette` de `GET /manuel`),
+  « Gérer dans le Cockpit ↗ » (`guide` + `#/tablettes`) et, s'il y en a, les magasins qu'avait le CRM (nom, boutique,
+  état, appareils encore ouverts ici ; jamais le PIN : il a pu changer dans le Cockpit). Les routes de gestion
+  `/manuel/magasins*` et `crm_mo_*` restent en place, plus appelées par l'écran.
+- Mise en ligne : le Cockpit AVANT le CRM.
+
 ## Manuel opératoire et tablette du magasin (Exploitation, 4 nov. 2026)
 
-- **Depuis le 06/11/2026, l'écran est le « Manuel du réseau » en lecture** (section précédente) : ce qui suit décrit
-  l'éditeur d'avant (ses routes et ses tables restent) et la tablette du magasin (inchangée).
+- **Depuis le 06/11/2026, l'écran est le « Manuel du réseau » en lecture** (section « Manuel du réseau lu depuis le
+  Cockpit ») et la tablette a déménagé dans le Cockpit (section précédente) : ce qui suit décrit l'éditeur et la
+  tablette d'avant (leurs routes et leurs tables restent).
 
 - Client : « rajouter dans le CRM le module Manuel opératoire qui reprend les SOP opérationnelles,
   dans le rail avec édition ; l'output sera sur une application tablette ; renvoyer du manuel vers
