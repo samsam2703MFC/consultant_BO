@@ -3017,7 +3017,7 @@ export type CdnLien = { l: string; u: string }
 export type CdnPiece = { id: number; nom: string; mime: string; taille: number; le: string; modele: boolean }
 export type CdnPoint = {
   id: number; n: number; ligne: CdnLigne; titre: string; type: CdnType; date: string | null; manuelle: boolean
-  jAvant: number | null; rec: string[] | null; resp: CdnResp; statut: CdnStatut; faitLe: string | null; faitPar: string | null
+  jAvant: number | null; rec: string[] | null; resp: CdnResp; respNom: string; statut: CdnStatut; faitLe: string | null; faitPar: string | null
   note: string; description: string; sous: CdnSous[]; liens: CdnLien[]; modeleId: number | null
 }
 export type CdnModelePoint = { id: number; n: number; ligne: CdnLigne; titre: string; type: CdnType; jAvant: number | null; recJ: number[]; resp: CdnResp; note: string; description: string; sous: CdnSous[]; liens: CdnLien[] }
@@ -3045,7 +3045,7 @@ export const creerCountdown = (prospect: string) => agJson<{ ok: boolean; id: nu
 /** Assistant « Créer l'application » : le countdown avec toutes ses données (lieu, nom, date, consultant, langue, PIN montré). */
 export type NouvelleApp = { prospect: string; oppId: number | null; nom: string; ouverture: string; consultant: string; contactEmail: string; contactTel: string; lang: 'fr' | 'nl' | 'en'; pin: string
   /** Points du modèle (clé = son id) : ✓ déjà fait / ✗ pas nécessaire, avec une note. */
-  etats: Record<number, { e: 'v' | 'x'; n: string }> }
+  etats: Record<number, { e?: 'v' | 'x'; n?: string; r?: CdnResp; c?: string }> }
 export const creerApplication = (b: NouvelleApp) => agJson<{ ok: boolean; id: number; deja?: boolean; pin?: string; lien?: string; faits?: number; retires?: number }>('/countdown/projets', 'POST', b)
 export const pinLibre = () => agJson<{ pin: string; lien: string; appUrl: string }>('/countdown/pin-libre')
 export const apercuAcces = (p: { prospect: string; nom: string; consultant: string; lang: string; pin: string }) =>

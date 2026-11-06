@@ -28,9 +28,11 @@ const COUL: Record<string, string> = { A: '#78554B', D: '#8A847C', F: '#C08A57',
 type Sous = { t: string; info: string; ok?: boolean; par?: string; le?: string }
 type Point = {
   id: number; n: number; ligne: string; titre: string; type: 'T' | 'R' | 'J'; date: string | null; rec: string[] | null
-  resp: string; statut: 'todo' | 'doing' | 'done'; faitLe: string | null; faitPar: string | null
+  resp: string; respNom?: string; statut: 'todo' | 'doing' | 'done'; faitLe: string | null; faitPar: string | null
   note: string; description: string; sous: Sous[]; liens: { l: string; u: string }[]
 }
+/** « L'Atelier By · Pierre » : le responsable, avec son consultant quand il est nommé. */
+const respDe = (p: Point, lang: Lang) => (RESP[p.resp]?.[lang] ?? '') + (p.respNom && p.resp !== 'franchise' ? ' · ' + p.respNom : '')
 type Piece = { id: number; nom: string; mime: string; taille: number; q: string }
 type Vue = {
   projet: { id: number; nom: string; ouverture: string | null }
@@ -327,7 +329,7 @@ function Frise({ vue, lang, onOuvrir }: { vue: Vue; lang: Lang; onOuvrir: (id: n
           {!jalon && (
             <span className="fi-m">
               <span className="phb" style={{ ['--c' as string]: COUL[p.ligne] }}>{LIGNES[p.ligne]?.[lang] ?? p.ligne}</span>
-              <span className="fi-r">{RESP[p.resp]?.[lang] ?? ''}{p.type === 'R' ? ' · ' + TYPES.R[lang] : ''}</span>
+              <span className="fi-r">{respDe(p, lang)}{p.type === 'R' ? ' · ' + TYPES.R[lang] : ''}</span>
               <span className={'stb st-' + et}>{t(LIB_ETAT[et], lang)}</span>
             </span>
           )}
@@ -470,7 +472,7 @@ function Agenda({ vue, lang, onOuvrir }: { vue: Vue; lang: Lang; onOuvrir: (id: 
               return (
                 <button key={p.id} type="button" className="ag-it" onClick={() => onOuvrir(p.id)}>
                   <span className={'ag-ic' + (p.type === 'R' ? ' rdv' : p.type === 'J' ? ' jalon' : '')}><Ico d={p.type === 'R' ? I.rdv : p.type === 'J' ? I.flag : I.task} /></span>
-                  <span style={{ minWidth: 0 }}><span className="ag-t">{p.titre}</span><span className="ag-m">{LIGNES[p.ligne]?.[lang]} · {RESP[p.resp]?.[lang]}</span></span>
+                  <span style={{ minWidth: 0 }}><span className="ag-t">{p.titre}</span><span className="ag-m">{LIGNES[p.ligne]?.[lang]} · {respDe(p, lang)}</span></span>
                   <span className={'stb st-' + e}>{t(LIB_ETAT[e], lang)}</span>
                 </button>
               )
@@ -513,7 +515,7 @@ function Detail({ p, vue, lang, onRetour, onMaj }: { p: Point; vue: Vue; lang: L
           <dt>{ds.length > 1 ? t('dates', lang) : t('date', lang)}</dt>
           <dd>{ds.length ? ds.map((d) => dateDe(d).toLocaleDateString(loc, { weekday: 'short', day: 'numeric', month: 'long' })).join(' · ') : t('aDaterL', lang)}
             {ouv && ds.length === 1 && ds[0] !== ouv ? <span style={{ color: 'var(--ink3)' }}> · J-{joursEntre(ds[0], ouv)}</span> : null}</dd>
-          <dt>{t('responsable', lang)}</dt><dd>{RESP[p.resp]?.[lang]}</dd>
+          <dt>{t('responsable', lang)}</dt><dd>{respDe(p, lang)}</dd>
           <dt>{t('statut', lang)}</dt><dd>{t(LIB_ETAT[e], lang)}{p.statut === 'done' && p.faitPar ? ` · ${t('faitLe', lang, { d: faitLe, qui: p.faitPar })}` : ''}</dd>
           {p.note && <><dt>{t('note', lang)}</dt><dd>{p.note}</dd></>}
         </dl>

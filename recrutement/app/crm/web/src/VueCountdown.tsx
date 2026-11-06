@@ -18,8 +18,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ajouterCdnModele, ajouterCdnPoint, creerCountdown, deconnecterAppareil, deposerCdnPiece, envoyerAccesApp, lireCdnModele, lireCountdown, lireCountdowns,
   majCdnModele, majCdnPoint, majCountdown, nouveauPinApp, ordreCdnModele, ordreCdnPoints, retirerCdnModele, retirerCdnPiece, retirerCdnPoint,
-  urlCdnPiece,
-  type CdnLigne, type CdnLien, type CdnModelePoint, type CdnPiece, type CdnPoint, type CdnProjet, type CdnProjetLigne, type CdnResp, type CdnSous, type CdnStatut, type CdnType,
+  listEquipe, urlCdnPiece,
+  type CdnLigne, type CdnLien, type CdnModelePoint, type CdnPiece, type CdnPoint, type CdnProjet, type CdnProjetLigne, type CdnResp, type CdnSous, type CdnStatut, type CdnType, type Membre,
 } from './api'
 import { aSigne, type Candidate, type Stage } from './data'
 
@@ -96,6 +96,8 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   const [detail, setDetail] = useState<number | null>(null)
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState('')
+  const [equipe, setEquipe] = useState<Membre[]>([])
+  useEffect(() => { void listEquipe().then((e) => setEquipe(e.filter((m) => m.active))) }, [])
   const auj = aujIso()
   const estModele = selId === 0
   // le sous-menu des Paramètres (Countdowns des franchisés · Modèle par défaut) change le projet affiché
@@ -203,7 +205,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
       <span style={{ width: 112, flex: '0 0 auto' }}>Type</span>
       <span style={{ width: 140, flex: '0 0 auto' }}>{estModele ? 'Jours avant' : 'Date'}</span>
       {!estModele && <span style={{ width: 52, flex: '0 0 auto' }} title="Jours avant l'ouverture">J-</span>}
-      <span style={{ width: 108, flex: '0 0 auto' }}>Responsable</span>
+      <span style={{ width: estModele ? 108 : 150, flex: '0 0 auto' }}>Responsable</span>
       {!estModele && <span style={{ width: 92, flex: '0 0 auto' }}>Statut</span>}
       <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center' }} title="Annexes">📎</span>
       <span style={{ width: 56, flex: '0 0 auto' }} />
@@ -234,9 +236,18 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
             style={{ border: 'none', background: 'none', color: MUT, cursor: 'pointer', padding: 0, fontSize: 12 }}>↺</button>}
         </span>
         <span style={{ width: 52, flex: '0 0 auto', fontSize: 12, color: SEC }}>{x.rec?.length ? `×${x.rec.length}` : jLabel(x.type === 'J' ? ouv : x.date, ouv)}</span>
-        <span style={{ width: 108, flex: '0 0 auto' }}>
-          <select style={sel} value={x.resp} onChange={(ev) => void majPoint(x.id, { resp: ev.target.value as CdnResp })}>
-            {(Object.keys(RESP) as CdnResp[]).map((r) => <option key={r} value={r}>{RESP[r]}</option>)}
+        <span style={{ width: 150, flex: '0 0 auto' }}>
+          {/* Qui fait l'action ; pour L'Atelier By ou Ensemble, le consultant (vide = celui du dossier). */}
+          <select style={sel} value={`${x.resp}|${x.resp === 'franchise' ? '' : x.respNom}`} title={x.resp !== 'franchise' && !x.respNom && p?.projet.consultant ? `Consultant du dossier : ${p.projet.consultant}` : undefined}
+            onChange={(ev) => { const [r, n] = ev.target.value.split('|'); void majPoint(x.id, { resp: r as CdnResp, respNom: n }) }}>
+            <option value="franchise|">{RESP.franchise}</option>
+            {(['atelier', 'ensemble'] as CdnResp[]).map((r) => (
+              <optgroup key={r} label={RESP[r]}>
+                <option value={`${r}|`} title="Le consultant du dossier">{RESP[r]}</option>
+                {equipe.filter((m) => m.name !== p?.projet.consultant).map((m) => <option key={m.id} value={`${r}|${m.name}`}>{RESP[r]} · {m.name}</option>)}
+                {x.resp === r && x.respNom && !equipe.some((m) => m.name === x.respNom) && <option value={`${r}|${x.respNom}`}>{RESP[r]} · {x.respNom}</option>}
+              </optgroup>
+            ))}
           </select>
         </span>
         <span style={{ width: 92, flex: '0 0 auto' }}>

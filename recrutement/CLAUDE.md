@@ -5423,7 +5423,16 @@
   {id du point du modèle: {e: 'v'|'x', n}} → ✓ = `statut` done (fait le, par, la note visible dans l'app), ✗ = **`statut`
   'na'** (« Pas nécessaire », `CDN_STATUTS`) : le point reste dans le countdown du CRM (grisé, remis à faire depuis la liste
   de statut) mais il est HORS de l'app (`cdn_projet_out` $app), des rappels et retards (`cdn_passe`), des chiffres et tâches
-  (`cdn_projets`) et du rétro-planning du Guide pré-ouverture (`gd_html`) ; l'app ne peut pas poser 'na'. `crm_cdn_projets.lang`, `contact_email`, `contact_tel`
+  (`cdn_projets`) et du rétro-planning du Guide pré-ouverture (`gd_html`) ; l'app ne peut pas poser 'na'.
+  **Qui fait l'action, point par point** (client, 6 nov. 2026 : « même si c'est déjà décidé, pouvoir choisir avec une drop
+  list qui fait l'action, et si c'est un consultant, une drop list des consultants ») : colonne « Qui » de l'étape 2 = liste
+  Franchisé · L'Atelier By · Ensemble (celui du modèle d'office, en bordeaux quand il est changé) et, pour L'Atelier By /
+  Ensemble, dessous la liste des consultants actifs (d'office = le consultant du dossier, en gris). `etats` porte aussi
+  `r` (resp) et `c` (consultant) ; colonne **`crm_cdn_points.resp_nom`** (`cdn_schema_v` = 4 ; NULL = le consultant du
+  dossier, qui suit donc un changement de consultant), `respNom` dans `cdn_point_out`, `PUT /countdown/points/{id}`
+  {resp, respNom} (Franchisé efface le nom ; journal « a confié à … »). Écran Countdown : colonne Responsable de 150 px =
+  une liste « Franchisé · L'Atelier By · L'Atelier By · <consultant> · Ensemble · Ensemble · <consultant> ». App du
+  franchisé et e-mail « en retard » : « L'Atelier By · Pierre » (`cdn_resp_libelle`, `respDe`). `crm_cdn_projets.lang`, `contact_email`, `contact_tel`
   (`cdn_schema_v` = 3) : langue de l'app et contact affiché (sinon la langue de la fiche, l'adresse du compte du consultant).
   Message d'accès (`cdn_textes`, FR / NL / EN, `cdn_vars_acces`) : rétro-planning ET formation, lien DIRECT, PIN, signé du
   consultant ({moi}, SMS {moip}).

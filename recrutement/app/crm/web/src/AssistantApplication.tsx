@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom'
 import qrcode from 'qrcode-generator'
 import {
   apercuAcces, creerApplication, envoyerAccesApp, envoyerLienFormation, lireCdnModele, lireOpportunites, listEquipe, pinLibre, poserFormateur,
-  type CdnModelePoint, type FmtCandidat, type FmtSuivi, type Membre, type Opportunity,
+  type CdnModelePoint, type CdnResp, type FmtCandidat, type FmtSuivi, type Membre, type Opportunity,
 } from './api'
 import type { Candidate } from './data'
 import { coutSms } from './EcrireGroupe'
@@ -68,6 +68,8 @@ async function qrPng(url: string): Promise<string> {
   return c.toDataURL('image/png')
 }
 
+type EtatPoint = { e: '' | 'v' | 'x'; n: string; r?: CdnResp; c?: string }
+const selQui: React.CSSProperties = { ...champ, padding: '2px 6px', fontSize: 12, height: 24, display: 'block' }
 type Fini = { id: number; pin: string; lien: string; lignes: { ok: boolean; t: string }[] }
 
 export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi, onClose, onFait, onFlash }: {
@@ -86,7 +88,7 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
   const [modele, setModele] = useState<CdnModelePoint[] | null>(null)
   const [lignes, setLignes] = useState<Record<string, string>>({})
   // Les points de CE dossier : ✓ déjà fait / ✗ pas nécessaire, avec une note (clé = id du point du modèle).
-  const [etats, setEtats] = useState<Record<number, { e: '' | 'v' | 'x'; n: string }>>({})
+  const [etats, setEtats] = useState<Record<number, EtatPoint>>({})
   const [filtreP, setFiltreP] = useState<'tous' | 'afaire' | 'v' | 'x'>('tous')
   const [chercheP, setChercheP] = useState('')
   // 1. Le dossier
@@ -153,8 +155,11 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
       .map((p) => ({ p, j: p.jAvant === null ? null : Number(p.jAvant), d: ouverture && p.jAvant !== null ? plus(ouverture, Number(p.jAvant)) : '' }))
       .sort((a, b) => (a.j ?? 9999) - (b.j ?? 9999))
   }, [modele, ouverture])
-  const ETAT0 = { e: '' as '' | 'v' | 'x', n: '' }
+  const ETAT0: EtatPoint = { e: '', n: '' }
   const etatDe = (id: number) => etats[id] ?? ETAT0
+  // Qui s'en occupe : celui du modèle tant qu'on n'a rien choisi ; c = le consultant (vide = celui du dossier).
+  const respDe = (p: CdnModelePoint) => etatDe(p.id).r ?? p.resp
+  const changes = (m: CdnModelePoint) => { const s = etatDe(m.id); return !!s.e || (s.r !== undefined && s.r !== m.resp) || !!(s.c ?? '').trim() }
   const nV = tousPoints.filter((x) => etatDe(x.p.id).e === 'v').length
   const nX = tousPoints.filter((x) => etatDe(x.p.id).e === 'x').length
   const nAF = tousPoints.length - nV - nX
@@ -178,7 +183,8 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
     setOccupe(true)
     const lignes: Fini['lignes'] = []
     const r = await creerApplication({ prospect: cand.nom, oppId, nom: nom.trim(), ouverture, consultant, contactEmail: cEmail.trim(), contactTel: cTel.trim(), lang, pin,
-      etats: Object.fromEntries(Object.entries(etats).filter(([, v]) => v.e).map(([k, v]) => [k, { e: v.e as 'v' | 'x', n: v.n.trim() }])) })
+      etats: Object.fromEntries((modele ?? []).filter(changes).map((m) => { const v = etatDe(m.id); const r = respDe(m)
+        return [m.id, { ...(v.e ? { e: v.e, n: v.n.trim() } : {}), r, c: r === 'franchise' ? '' : (v.c ?? '').trim() }] })) })
     if (!r.d?.ok) { setOccupe(false); onFlash(false, `Création impossible : ${r.erreur}`); return }
     const id = r.d.id
     const pinFinal = r.d.pin || pin
@@ -373,7 +379,7 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
       {passes > 0 && <div style={{ color: OR_F, fontSize: 12.5, marginBottom: 8 }}>⚠ {passes} point{passes > 1 ? 's' : ''} à faire tombe{passes > 1 ? 'nt' : ''} avant aujourd’hui : ✓ si c’est déjà fait, ✗ s’il n’est pas nécessaire.</div>}
       {!modele ? <div style={{ color: MUT }}>Lecture du modèle…</div> : (
         <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: `1px solid ${LIGNE}` }}>
-          <colgroup><col style={{ width: 54 }} /><col style={{ width: 54 }} /><col /><col style={{ width: 88 }} /><col style={{ width: 142 }} /><col style={{ width: 220 }} /></colgroup>
+          <colgroup><col style={{ width: 56 }} /><col style={{ width: 50 }} /><col /><col style={{ width: 150 }} /><col style={{ width: 136 }} /><col style={{ width: 170 }} /></colgroup>
           <thead><tr><th style={th}>Date</th><th style={th}>J-</th><th style={th}>Point</th><th style={th}>Qui</th><th style={th}>État</th><th style={th} title="✓ : visible par le candidat dans son app · ✗ : pour l’équipe">Note</th></tr></thead>
           <tbody>
             {Object.keys(lignes).length ? Object.keys(lignes).map((lg) => {
@@ -384,7 +390,7 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
                 return (filtreP === 'tous' || (filtreP === 'afaire' && !e) || filtreP === e) && (!q || x.p.titre.toLowerCase().includes(q))
               })
               if (!deLigne.length || !vus.length) return null
-              const tout = (e: '' | 'v' | 'x') => setEtats((m) => { const o = { ...m }; for (const x of deLigne) o[x.p.id] = { e, n: o[x.p.id]?.n ?? '' }; return o })
+              const tout = (e: '' | 'v' | 'x') => setEtats((m) => { const o = { ...m }; for (const x of deLigne) o[x.p.id] = { ...(o[x.p.id] ?? ETAT0), e }; return o })
               return [
                 <tr key={'l' + lg}><td colSpan={4} style={{ ...td, background: PAN, color: SEC, fontSize: 12 }}>{lignes[lg]} · {deLigne.length} points</td>
                   <td colSpan={2} style={{ ...td, background: PAN, textAlign: 'right', fontSize: 12 }}>
@@ -393,14 +399,28 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
                     ))}</td></tr>,
                 ...vus.map(({ p, d, j }) => {
                   const st = etatDe(p.id)
-                  const poser = (e: '' | 'v' | 'x') => setEtats((m) => ({ ...m, [p.id]: { e: st.e === e ? '' : e, n: st.n } }))
+                  const poser = (e: '' | 'v' | 'x') => setEtats((m) => ({ ...m, [p.id]: { ...st, e: st.e === e ? '' : e } }))
+                  const r = respDe(p)
+                  const poserQui = (o: Partial<EtatPoint>) => setEtats((m) => ({ ...m, [p.id]: { ...st, ...o } }))
                   const gris = st.e === 'x'
                   return (
                     <tr key={p.id}>
                       <td style={{ ...td, color: gris ? '#B8B2A8' : undefined }}>{d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—'}</td>
                       <td style={{ ...td, color: gris ? '#B8B2A8' : d && d < auj && !st.e ? OR_F : undefined }}>{j === null ? '—' : libJ(j)}</td>
                       <td style={{ ...td, color: gris ? '#B8B2A8' : st.e === 'v' ? SEC : undefined, textDecoration: gris ? 'line-through' : undefined }} title={p.titre}>{p.titre}</td>
-                      <td style={{ ...td, color: gris ? '#B8B2A8' : undefined }}>{RESP[p.resp] ?? ''}</td>
+                      <td style={{ ...td, textOverflow: 'clip', padding: '4px 6px' }}>
+                        <select value={r} disabled={gris} onChange={(e) => poserQui({ r: e.target.value as CdnResp, ...(e.target.value === 'franchise' ? { c: '' } : {}) })}
+                          title={r !== p.resp ? `Modèle : ${RESP[p.resp]}` : 'Qui fait l’action'} style={{ ...selQui, color: gris ? '#B8B2A8' : r !== p.resp ? ACCENT : '#1C1A17' }}>
+                          {(Object.keys(RESP) as CdnResp[]).map((k) => <option key={k} value={k}>{RESP[k]}</option>)}
+                        </select>
+                        {r !== 'franchise' && (
+                          <select value={st.c ?? ''} disabled={gris} onChange={(e) => poserQui({ c: e.target.value })} title="Le consultant qui s’en occupe" style={{ ...selQui, marginTop: 3, color: gris ? '#B8B2A8' : st.c ? '#1C1A17' : MUT }}>
+                            <option value="" title="Le consultant du dossier">{consultant || 'Consultant du dossier'}</option>
+                            {equipe.filter((m) => m.name !== consultant).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                            {st.c && !equipe.some((m) => m.name === st.c) && <option value={st.c}>{st.c}</option>}
+                          </select>
+                        )}
+                      </td>
                       <td style={{ ...td, textOverflow: 'clip' }}>
                         <span style={{ display: 'inline-flex', border: `1px solid ${LIGNE}`, borderRadius: 7, overflow: 'hidden' }}>
                           <button onClick={() => poser('v')} title="Déjà fait : coché d’office dans son app, avec la note"

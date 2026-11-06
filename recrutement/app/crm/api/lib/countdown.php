@@ -102,8 +102,10 @@ function cdn_schema(): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    if (setting('cdn_schema_v') === '3') return;
-    if (setting('cdn_schema_v') === '2') { cdn_schema_v3(); return; }
+    $v = setting('cdn_schema_v');
+    if ($v === '4') return;
+    if ($v === '3') { cdn_schema_v4(); return; }
+    if ($v === '2') { cdn_schema_v3(); cdn_schema_v4(); return; }
     $pdo = db();
     $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_modele (
@@ -159,6 +161,7 @@ function cdn_schema(): void
     foreach ($pdo->query('SELECT id FROM crm_cdn_projets WHERE pin IS NULL')->fetchAll(PDO::FETCH_COLUMN) as $pid) cdn_pin_neuf((int) $pid);
     setting_put('cdn_schema_v', '2');
     cdn_schema_v3();
+    cdn_schema_v4();
 }
 
 /** v3 (assistant « Créer l'application », 6 nov. 2026) : langue de l'app et contact affiché, posés sur le dossier. */
@@ -170,6 +173,21 @@ function cdn_schema_v3(): void
         try { $pdo->exec($sql); } catch (Throwable $e) { /* déjà là */ }
     }
     setting_put('cdn_schema_v', '3');
+}
+
+/** v4 (6 nov. 2026) : le consultant qui s'occupe d'un point (« L'Atelier By » ou « Ensemble ») ; vide = le consultant du dossier. */
+function cdn_schema_v4(): void
+{
+    try { db()->exec("ALTER TABLE crm_cdn_points ADD COLUMN resp_nom VARCHAR(160) NULL"); } catch (Throwable $e) { /* déjà là */ }
+    setting_put('cdn_schema_v', '4');
+}
+
+/** « L'Atelier By · Pierre » : le responsable d'un point, avec son consultant quand il est nommé. */
+function cdn_resp_libelle(array $p): string
+{
+    $l = ['franchise' => 'Franchisé', 'atelier' => "L'Atelier By", 'ensemble' => 'Ensemble'][$p['resp']] ?? '';
+    $n = trim((string) ($p['resp_nom'] ?? $p['respNom'] ?? ''));
+    return $n !== '' && $p['resp'] !== 'franchise' ? $l . ' · ' . $n : $l;
 }
 
 /** Un PIN libre, proposé par l'assistant avant la création (réservé seulement à la création : pris entre-temps = un autre). */
@@ -431,11 +449,18 @@ function cdn_projet_creer(string $prospect, string $par, array $o = []): array
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     if (cdn_date_ok($o['ouverture'] ?? null)) cdn_recalculer($id);
     cdn_evt($id, null, $par, 'Countdown créé depuis le modèle');
-    // Points de CE dossier déjà faits (✓, cochés avec leur note) ou pas nécessaires (✗, hors de son app), clé = id du modèle.
+    // Points de CE dossier déjà faits (✓, cochés avec leur note) ou pas nécessaires (✗, hors de son app), clé = id du modèle ;
+    // et qui s'en occupe (r : franchise · atelier · ensemble ; c : le consultant, vide = celui du dossier).
     $faits = 0; $retires = 0;
     if (!empty($o['etats']) && is_array($o['etats'])) {
         $up = $pdo->prepare("UPDATE crm_cdn_points SET statut = ?, note = IF(? = '', note, ?), fait_le = ?, fait_par = ? WHERE projet_id = ? AND modele_id = ?");
+        $upR = $pdo->prepare('UPDATE crm_cdn_points SET resp = ?, resp_nom = ? WHERE projet_id = ? AND modele_id = ?');
         foreach ($o['etats'] as $mid => $e) {
+            if (!is_array($e) || !(int) $mid) continue;
+            if (isset($e['r']) && in_array($e['r'], CDN_RESP, true)) {
+                $c = $e['r'] === 'franchise' ? '' : mb_substr(trim((string) ($e['c'] ?? '')), 0, 160);
+                $upR->execute([$e['r'], $c !== '' ? $c : null, $id, (int) $mid]);
+            }
             $k = (string) ($e['e'] ?? '');
             if (!in_array($k, ['v', 'x'], true) || !(int) $mid) continue;
             $note = mb_substr(trim((string) ($e['n'] ?? '')), 0, 255);
@@ -475,7 +500,7 @@ function cdn_point_out(array $p, ?string $ouverture): array
         'id' => (int) $p['id'], 'n' => (int) $p['n'], 'ligne' => (string) $p['ligne'], 'titre' => (string) $p['titre'],
         'type' => (string) $p['type'], 'date' => $date ?: null, 'manuelle' => (bool) (int) ($p['date_manuelle'] ?? 0),
         'jAvant' => $p['j_avant'] === null ? null : (int) $p['j_avant'], 'rec' => $p['rec_j'] && !(int) ($p['date_manuelle'] ?? 0) ? $rec : null,
-        'resp' => (string) $p['resp'], 'statut' => (string) ($p['statut'] ?? 'todo'), 'faitLe' => $p['fait_le'] ?? null, 'faitPar' => $p['fait_par'] ?? null,
+        'resp' => (string) $p['resp'], 'respNom' => (string) ($p['resp_nom'] ?? ''), 'statut' => (string) ($p['statut'] ?? 'todo'), 'faitLe' => $p['fait_le'] ?? null, 'faitPar' => $p['fait_par'] ?? null,
         'note' => (string) $p['note'], 'description' => (string) ($p['description'] ?? ''), 'sous' => cdn_json($p['sous'] ?? null),
         'liens' => cdn_json($p['liens'] ?? null), 'modeleId' => isset($p['modele_id']) ? (int) $p['modele_id'] : null,
     ];
@@ -612,7 +637,15 @@ function cdn_point_maj(int $id, array $b, string $par, bool $app = false): array
         if (array_key_exists('titre', $b)) $champ('titre', mb_substr(trim((string) $b['titre']), 0, 190));
         if (array_key_exists('ligne', $b) && isset(CDN_LIGNES[$b['ligne']])) $champ('ligne', $b['ligne']);
         if (array_key_exists('type', $b) && in_array($b['type'], CDN_TYPES, true)) $champ('type', $b['type']);
-        if (array_key_exists('resp', $b) && in_array($b['resp'], CDN_RESP, true)) $champ('resp', $b['resp']);
+        if (array_key_exists('resp', $b) && in_array($b['resp'], CDN_RESP, true)) {
+            $champ('resp', $b['resp']);
+            if ($b['resp'] === 'franchise') $champ('resp_nom', null);
+        }
+        if (array_key_exists('respNom', $b) && ($b['resp'] ?? $p['resp']) !== 'franchise') {
+            $n = mb_substr(trim((string) $b['respNom']), 0, 160);
+            $champ('resp_nom', $n !== '' ? $n : null);
+            if ($n !== (string) ($p['resp_nom'] ?? '')) $journal[] = ($n !== '' ? 'a confié à ' . $n . ' « ' : 'a rendu au consultant du dossier « ') . $p['titre'] . ' »';
+        }
         if (array_key_exists('note', $b)) $champ('note', mb_substr(trim((string) $b['note']), 0, 255));
         if (array_key_exists('description', $b)) $champ('description', mb_substr(trim((string) $b['description']), 0, 4000));
         if (array_key_exists('liens', $b)) $champ('liens', json_encode(cdn_liens_propres($b['liens']), JSON_UNESCAPED_UNICODE));
@@ -865,7 +898,7 @@ function cdn_passe(bool $force = false): array
         }
         if ($retards) {
             $bilan['retards'] += count($retards);
-            $lignes = array_map(fn ($p) => '• ' . $p['titre'] . ' — prévu le ' . date('d/m/Y', strtotime((string) max($p['rec'] ?: [$p['date']]))) . ' (' . ['franchise' => 'Franchisé', 'atelier' => "L'Atelier By", 'ensemble' => 'Ensemble'][$p['resp']] . ')', $retards);
+            $lignes = array_map(fn ($p) => '• ' . $p['titre'] . ' — prévu le ' . date('d/m/Y', strtotime((string) max($p['rec'] ?: [$p['date']]))) . ' (' . cdn_resp_libelle($p) . ')', $retards);
             $url = rtrim((string) setting('crm_public_url'), '/');
             $corps = "Countdown « {$pr['nom']} » — " . count($retards) . " point" . (count($retards) > 1 ? 's passent' : ' passe') . " en retard :\n\n" . implode("\n", $lignes)
                 . ($url !== '' ? "\n\nOuvrir le countdown : $url/#/countdown/{$pr['id']}" : '');
