@@ -1670,6 +1670,24 @@
   `#/registre-legal…`, `#/countdown/…` — un effet d'`App.tsx` passe la vue `marque` / `countdown` / contrats+conditions sur
   les Paramètres (l'adresse n'est pas écrite entre-temps : le retour du navigateur ne boucle pas). Contrats ne garde que le
   suivi, avec « Conditions du contrat ↗ » qui mène aux Paramètres.
+- **Paramètre › sous-paramètre, un bloc par page** (client, 6 nov. 2026 : « réorganiser les paramètres, que ce soit
+  lisible — paramètre, sous-paramètre ; audit complet de la logique et de la visibilité ») : toute rubrique qui portait
+  plusieurs blocs a ses sous-menus (`sous` de `FAMILLES`) et la page n'en montre qu'UN, ouvert d'office, sans repli
+  (`SettingsHub` prop `sous`, contexte `seul` de `Section`) — Parcours (Étapes, phases & qui fait quoi · Motifs d'arrêt ·
+  Leads sans réponse) · Rendez-vous (Créneaux proposés · Lieux & responsables de site) · Page franchise (Offre, chiffres &
+  équipe · Carrousel photos · Carrousel vidéos) · Mise en page (Documents · E-mails) · Meta (Formulaires de prospects ·
+  Publicités) · Données du réseau (Cockpit · TF Buddy · Étude de faisabilité) · Contacts & notifications (Contacts ·
+  Notifications). Le sous-menu est dans l'adresse (`#/parametres/meta/publicites` ; `sousDe`, `SOUS_PAR_ANCRE`,
+  `sousCourant` d'App) et les anciennes ancres de blocs y mènent (`#/parametres/integrations/publicites-meta` → Meta ›
+  Publicités, `…/motifs-et-leads-sans-reponse` → Parcours › Motifs d'arrêt). En-tête sur UNE ligne : « Rechercher un
+  réglage » (résultats en liste déroulante, chemin « Famille › Rubrique › Sous-menu » lu dans `parametres.ts` —
+  `cheminDe`, il ne peut plus mentir) et l'état de la configuration (« N à régler · N facultatifs », le détail au clic, la
+  date de compilation dedans) ; « Régler › » et la recherche ouvrent le BON sous-menu (`allerReglages(rubrique, sous)`).
+  Point bordeaux dans le menu sur une rubrique qui a un réglage indispensable manquant (`rubriquesARegler`,
+  `SettingsGuide.tsx` — la même règle que l'état). Countdown dans les Paramètres : la liste des dossiers ne porte plus le
+  « Modèle par défaut » (c'est son sous-menu) et le modèle s'affiche seul, pleine largeur ; « Dossiers · N en cours · N
+  archivés ». Sous 1000 px : une liste déroulante des rubriques (par famille) et la ligne de ses sous-menus
+  (`.crm-param-mob`) — le menu à colonnes prenait un écran entier au téléphone.
 - Les écrans **renvoient** aux Paramètres au lieu d'en garder une copie :
   « ⚙ E-mail » (Messagerie), « ⚙ Google Agenda » (Rendez-vous), « ⚙ IA »
   (Documents) appellent `allerReglages('integrations')` dans `App.tsx`.

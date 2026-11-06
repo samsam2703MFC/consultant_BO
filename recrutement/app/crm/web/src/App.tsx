@@ -43,8 +43,9 @@ import Analytics from './Analytics'
 import Leads, { suggererLieux, type LieuActif } from './Leads'
 import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
 import SettingsHub from './SettingsHub'
-import { FAMILLES, RUBRIQUES, rubriqueDe, type Rubrique } from './parametres'
-import SettingsGuide from './SettingsGuide'
+import { FAMILLES, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
+type OngletParcours = 'etapes' | 'motifs' | 'silence'
+import SettingsGuide, { rubriquesARegler } from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
@@ -593,7 +594,7 @@ export default function App() {
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')))
   // Parcours : « Étapes & phases » ou « Règles » (motifs d'arrêt, leads sans réponse).
-  const [parcoursOnglet, setParcoursOnglet] = useState<'etapes' | 'regles'>(() => (/motif|silence|sans-reponse/.test(routeId('parametres')) ? 'regles' : 'etapes'))
+  const [parcoursOnglet, setParcoursOnglet] = useState<OngletParcours>(() => sousDe('parcours', routeId('parametres')) as OngletParcours)
   /** Paramètres → Référentiel implantation : la partie du sous-menu (#/parametres/referentiel/<partie>). */
   const [refPartie, setRefPartie] = useState<'pnl' | 'financement' | 'catalogue' | 'references'>(() => {
     const id = routeSection('parametres') === 'referentiel' ? routeId('parametres') : ''
@@ -612,13 +613,24 @@ export default function App() {
    *  les écrans y renvoient au lieu d'en garder une copie. */
   /** Paramètres : une rubrique, ou un ancien onglet (« integrations »…) et son bloc — `rubriqueDe` (parametres.ts). */
   const allerReglages = (t: string, ancre = '') => {
-    setSettingsTab(rubriqueDe(t, ancre)); if (/motif|silence|sans-reponse/.test(ancre)) setParcoursOnglet('regles')
+    const rb = rubriqueDe(t, ancre); setSettingsTab(rb)
+    if (rb === 'parcours') setParcoursOnglet(sousDe('parcours', ancre) as OngletParcours)
+    if (SOUS_PAR_ANCRE.has(rb)) setReglagesAncre({ tab: rb, a: sousDe(rb, ancre) })
+    if (rb === 'registre' && ancre) setRegistreOnglet(ancre === 'modeles' || ancre === 'dip-et-contrat' ? 'modeles' : 'docs')
+    if (rb === 'countdown' && ancre === 'modele') setCdnSel(0)
+    if (rb === 'countdown' && ancre === 'projets') setCdnSel((x) => (x === 0 ? null : x))
+    if (rb === 'referentiel' && ancre) setRefPartie((['financement', 'catalogue', 'references'] as const).find((x) => x === ancre) ?? 'pnl')
     set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 })
   }
   /** Écran Leads, en haut de page : on y arrive aussi du bas des Paramètres
    *  (bloc Facebook, sous E-mail et SMS) — sans remonter, on atterrissait au
    *  milieu de la liste au lieu des formulaires à valider. */
   const allerLeads = () => { set({ view: 'leads', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
+  /** Rubriques des Paramètres où il reste quelque chose d'indispensable à régler (point bordeaux dans le menu). */
+  const aReglerParam = useMemo(() => settings ? rubriquesARegler(settings, s.stages) : new Map<string, string>(), [settings, s.stages])
+  /** Le sous-menu affiché d'une rubrique des Paramètres (un seul bloc par page). */
+  const sousCourant = (k: Rubrique): string => k === 'parcours' ? parcoursOnglet : k === 'registre' ? registreOnglet : k === 'referentiel' ? refPartie
+    : k === 'countdown' ? (cdnSel === 0 ? 'modele' : 'projets') : SOUS_PAR_ANCRE.has(k) ? sousDe(k, reglagesAncre.tab === k ? reglagesAncre.a : '') : ''
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
   // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
@@ -2506,7 +2518,8 @@ export default function App() {
       if (settingsTab === 'registre') id = registreOnglet === 'modeles' ? 'dip-et-contrat' : ''
       if (settingsTab === 'countdown') id = cdnSel === 0 ? 'modele' : cdnSel != null ? String(cdnSel) : ''
       if (settingsTab === 'referentiel') id = refPartie === 'pnl' ? '' : refPartie
-      if (settingsTab === 'parcours' && parcoursOnglet === 'regles' && !id) id = 'motifs-et-leads-sans-reponse'
+      if (settingsTab === 'parcours') id = parcoursOnglet === 'etapes' ? '' : parcoursOnglet
+      if (SOUS_PAR_ANCRE.has(settingsTab)) { const k = sousDe(settingsTab, id); id = k === RUBRIQUES.find((x) => x.k === settingsTab)?.sous?.[0].k ? '' : k }
     }
     if (v === 'lieux' && lieuSel) id = lieuSel
     if (v === 'agences' && agenceSel) id = String(agenceSel)
@@ -2574,7 +2587,7 @@ export default function App() {
     if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
     if (v === 'settings') {
       const rb = rubriqueDe(r.section || 'parcours', r.id); setSettingsTab(rb); setReglagesAncre({ tab: rb, a: r.id })
-      if (rb === 'parcours') setParcoursOnglet(/motif|silence|sans-reponse/.test(r.id) ? 'regles' : 'etapes')
+      if (rb === 'parcours') setParcoursOnglet(sousDe('parcours', r.id) as OngletParcours)
       if (rb === 'registre') setRegistreOnglet(r.id === 'dip-et-contrat' ? 'modeles' : 'docs')
       if (rb === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
       if (rb === 'referentiel') setRefPartie((['financement', 'catalogue', 'references'] as const).find((x) => x === r.id) ?? 'pnl')
@@ -4194,19 +4207,15 @@ export default function App() {
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ marginBottom: 20 }}>
-                <p style={eyebrow}>Paramètres</p>
-                <h1 style={h1}>Paramètres</h1>
-              </div>
+              <h1 style={{ ...h1, marginBottom: 14 }}>Paramètres</h1>
               {/* Recherche d'un réglage + état de la configuration : les deux
                   questions qui portent sur l'ensemble des onglets, donc au-dessus. */}
               {settings && (
-                <SettingsGuide settings={settings} stages={s.stages} onGo={(t) => {
+                <SettingsGuide settings={settings} stages={s.stages} onGo={(t, sous) => {
                   // Formulaires Meta, journal et import des leads vivent dans
-                  // l'onglet Leads, plus dans les Paramètres.
+                  // l'écran Leads, plus dans les Paramètres.
                   if (t === 'leads') { allerLeads(); return }
-                  setSettingsTab(rubriqueDe(t))
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                  allerReglages(t, sous ?? '')
                 }} />
               )}
               {/* Les Paramètres en cinq familles (parametres.ts, maquette A) : sous-menu à gauche, la rubrique à droite. */}
@@ -4227,11 +4236,12 @@ export default function App() {
                       </button>
                       {ouverte && items.map((it) => {
                         const on = settingsTab === it.k
-                        const sousActif = it.k === 'parcours' ? parcoursOnglet : it.k === 'registre' ? registreOnglet : it.k === 'referentiel' ? refPartie
-                          : it.k === 'countdown' ? (cdnSel === 0 ? 'modele' : 'projets') : ''
+                        const sousActif = sousCourant(it.k)
                         const pastille = it.k === 'registre' ? legalRenouveler : it.k === 'countdown' ? cdnRetard : 0
+                        const aRegler = aReglerParam.get(it.k)
                         const choisirSous = (k: string) => {
-                          if (it.k === 'parcours') setParcoursOnglet(k as 'etapes' | 'regles')
+                          if (it.k === 'parcours') setParcoursOnglet(k as OngletParcours)
+                          if (SOUS_PAR_ANCRE.has(it.k)) setReglagesAncre({ tab: it.k, a: k })
                           if (it.k === 'registre') setRegistreOnglet(k as OngletRegistre)
                           if (it.k === 'referentiel') setRefPartie(k as 'pnl' | 'financement' | 'catalogue' | 'references')
                           if (it.k === 'countdown') setCdnSel(k === 'modele' ? 0 : (cdnSel === 0 ? null : cdnSel))
@@ -4243,6 +4253,7 @@ export default function App() {
                               onClick={() => { setSettingsTab(it.k); window.scrollTo({ top: 0 }) }}>
                               <span>{it.label}</span>
                               {pastille > 0 && <span className="crm-param-n">{pastille}</span>}
+                              {aRegler && !pastille && <span className="crm-param-dot" title={`À régler : ${aRegler}`} />}
                               {it.sous && <span aria-hidden className="crm-param-chev">{on ? '▾' : '▸'}</span>}
                             </button>
                             {on && it.sous && (
@@ -4262,11 +4273,34 @@ export default function App() {
                   )
                 })}
               </nav>
+              {/* Tablette et téléphone : une liste des rubriques (par famille) et la ligne de ses sous-menus. */}
+              <div className="crm-param-mob">
+                <select aria-label="Rubrique des paramètres" value={settingsTab} onChange={(e) => { setSettingsTab(e.target.value as Rubrique); window.scrollTo({ top: 0 }) }}>
+                  {FAMILLES.map((f) => {
+                    const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
+                    return items.length ? <optgroup key={f.titre} label={f.titre}>{items.map((it) => <option key={it.k} value={it.k}>{it.label}</option>)}</optgroup> : null
+                  })}
+                </select>
+                {(() => {
+                  const it = RUBRIQUES.find((x) => x.k === settingsTab)
+                  if (!it?.sous) return null
+                  const sk = sousCourant(it.k)
+                  return (
+                    <div className="crm-param-sous">
+                      {it.sous.map((x) => (
+                        <button key={x.k} type="button" className={'crm-param-sit' + (sk === x.k ? ' on' : '')} aria-current={sk === x.k ? 'page' : undefined}
+                          ref={(el) => { if (el && sk === x.k && el.offsetParent) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
+                          onClick={() => allerReglages(it.k, x.k)}>{x.label}</button>
+                      ))}
+                    </div>
+                  )
+                })()}
+              </div>
               <div className="crm-param-corps">
                 {(() => {
                   const r = RUBRIQUES.find((x) => x.k === settingsTab)
                   if (!r) return null
-                  const sk = r.k === 'parcours' ? parcoursOnglet : r.k === 'registre' ? registreOnglet : r.k === 'referentiel' ? refPartie : r.k === 'countdown' ? (cdnSel === 0 ? 'modele' : 'projets') : ''
+                  const sk = sousCourant(r.k)
                   const sous = r.sous?.find((x) => x.k === sk)
                   return (
                     <div style={{ marginBottom: 16 }}>
@@ -4382,7 +4416,7 @@ export default function App() {
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#7A736A' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
+                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} sous={sousCourant(settingsTab)} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
                   onConditions={() => setSettingsTab('conditions')}
                   ancre={reglagesAncre.tab === settingsTab ? reglagesAncre.a : ''} onAncre={(a) => setReglagesAncre({ tab: settingsTab, a: a ?? '' })} />
               )}
