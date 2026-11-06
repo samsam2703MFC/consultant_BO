@@ -864,6 +864,21 @@
   colonne fixe, nom, commune · CA k€ · état du lieu ; « Démarrer » crée le lieu depuis la zone (code postal = contour le
   plus proche de son centre, score, CA, `crm_expansions.cand_id` — `expansion_schema_v` 2) ; un lieu de même commune et
   CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». `crm_expansions.cand_id` est un BIGINT (v3, 6 nov. 2026 : l'id d'une zone du Scouting ne tenait pas en INT, « Démarrer » répondait server_error). Aucune zone : « Étude de faisabilité › ».
+  **Potentiel et concurrents sur « Le lieu »** (client, 6 nov. 2026 : « le CA prévu et le score dans un beau tableau, avec
+  la liste des concurrents, avis Google et photos, si pas déjà récupérés » — trois maquettes, **C retenue**) :
+  `GET /expansions/{id}/potentiel` (`exp_potentiel`, LECTURE seule, aucun appel Google) — la zone retenue du Scouting
+  (`ceo_scouting_candidate` du lieu par `cand_id`, sinon la plus proche à 2,5 km) : **CA prévu HT = TTC du modèle ÷ 1,06**
+  (le CA gardé par le Scouting est TTC — le sous-titre disait « HT » à tort, corrigé), TTC dessous, rang parmi les zones
+  retenues, **score** en anneau ; « Ce qui fait le score » = ménages, marché, concurrence (boulangeries fortes : moins =
+  barre pleine), emprise (gardée en fraction, rendue en %), CA au m² — chaque barre = la part de la meilleure zone retenue,
+  rang « 2e/6 » en colonne fixe ; « ⤢ Voir l'étude » (`scoutingUrl`). **Concurrents** = boulangeries et pâtisseries des
+  relevés OpenStreetMap du Scouting (`ceo_scouting_tile`, seuls les secteurs qui touchent le cercle) dans le rayon du lieu,
+  la plus proche d'abord (60 au plus), avec ce que Google en a déjà dit (`ceo_scouting_competitor` : note, avis, extraits,
+  lien, statut, photo — photos des 18 plus proches seulement) : numérotés et cerclés à la couleur de leur note sur la carte
+  (`CarteRayon` prop `pins` : vert ≥ 4,5 · or 4–4,5 · rouge < 4 · gris sans note) et dans la liste (colonnes fixes note ·
+  avis · distance, fermé grisé) ; « Photos des concurrents · Google » en grille. Ceux que l'étude n'a pas lus :
+  « ↻ Lire les avis et photos » → `POST /scouting/concurrents/google` (la route du Scouting, 10 par appel, 40 au plus,
+  fiche gardée 30 jours), grisé sans clé Google. Sans zone retenue : « Aucune étude de potentiel… Étude de faisabilité ↗ ».
   1. **Le lieu** : emplacement « Aucun » · « Rattacher… » (liste) · « ＋ Créer l'emplacement »
   (`NouvelEmplacement` prérempli, type Prospection) — JAMAIS créé d'office ; rayon 5-25 km (agences ET pub) ;
   communes et codes postaux du rayon (centres des contours `contoursCp.ts`, communes bpost) ; langue du lieu
