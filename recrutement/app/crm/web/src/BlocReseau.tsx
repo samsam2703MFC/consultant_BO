@@ -15,7 +15,7 @@ export type ReseauEd = { storeId: string; potentiel: string; clients: string; pr
 
 const SEC = '#5C5852', MUT = '#7A736A', ACCENT = '#8D1D2C', AMBRE = '#8A6215', VERT = '#1A6629'
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '9px 11px' }
-const lab: React.CSSProperties = { display: 'block', fontSize: 12, color: SEC, fontWeight: 500, marginBottom: 5 }
+const lab: React.CSSProperties = { display: 'block', fontSize: 12, color: SEC, fontWeight: 400, marginBottom: 5 }
 const SOURCES_POT: Record<string, string> = { implantation: 'CA plan du dossier d’implantation', emplacement: 'CA prévu de la fiche' }
 const dateFr = (s: string) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '')
 
@@ -87,10 +87,10 @@ export default function BlocReseau(p: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ flex: 1, fontSize: 12, color: SEC, fontWeight: 600 }} title="Développement → Réseau, et l’annexe 6 du DIP">Réseau · annexe 6 du DIP</span>
-        {valide && !v.modifie ? <span style={{ fontSize: 11.5, color: VERT, fontWeight: 600 }} title={`par ${valide.par}`}>✓ Validé le {dateFr(valide.le)}</span>
-          : v.valider ? <span style={{ fontSize: 11.5, color: VERT, fontWeight: 600 }}>✓ Validé à l’enregistrement</span>
-            : <span style={{ fontSize: 11.5, color: AMBRE, fontWeight: 600 }}>À valider</span>}
+        <span style={{ flex: 1, fontSize: 12, color: SEC, fontWeight: 400 }} title="Développement → Réseau, et l’annexe 6 du DIP">Réseau · annexe 6 du DIP</span>
+        {valide && !v.modifie ? <span style={{ fontSize: 11.5, color: VERT, fontWeight: 400 }} title={`par ${valide.par}`}>✓ Validé le {dateFr(valide.le)}</span>
+          : v.valider ? <span style={{ fontSize: 11.5, color: VERT, fontWeight: 400 }}>✓ Validé à l’enregistrement</span>
+            : <span style={{ fontSize: 11.5, color: AMBRE, fontWeight: 400 }}>À valider</span>}
       </div>
       <label>
         <span style={lab}>Boutique du Cockpit</span>
@@ -115,15 +115,15 @@ export default function BlocReseau(p: {
           <span style={{ fontSize: 12.5, color: SEC, flex: 1 }}>{potNum ? keur(potNum) : ''}</span>
           <button type="button" onClick={() => void estimer()} disabled={estCalc || !peutEstimer}
             title={peutEstimer ? `Étude de faisabilité (Scouting) sur ${p.cps.length ? `la zone de chalandise (${p.cps.length} codes postaux)` : 'le rayon autour du lieu'}` : 'Tracez la zone de chalandise ou situez le lieu'}
-            style={{ border: 0, background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', opacity: estCalc || !peutEstimer ? 0.6 : 1 }}>{estCalc ? '…' : '🔎 Estimer (Scouting)'}</button>
+            style={{ border: 0, background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', opacity: estCalc || !peutEstimer ? 0.6 : 1 }}>{estCalc ? '…' : '🔎 Estimer (Scouting)'}</button>
         </span>
       </label>
       {(est || estMsg) && (
         <div style={{ background: '#FBF9F5', borderRadius: 10, padding: '10px 12px', marginTop: -4 }}>
           {!est ? <div style={{ fontSize: 12, color: estMsg.startsWith('⚠') ? '#B42318' : MUT }}>{estMsg}</div> : <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontWeight: 600, fontSize: 13 }} title={`${Math.round(est.caTtc).toLocaleString('fr-BE')} € TTC ; HT = TTC ÷ 1,06`}>Scouting : {keur(est.caHt)} HT / an</span>
-              <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 999, padding: '2px 7px', background: est.bloque ? '#FBE4E2' : est.score >= 55 ? '#E3F1E6' : '#FBEBD9', color: est.bloque ? '#B42318' : est.score >= 55 ? VERT : AMBRE }}>score {est.score}</span>
+              <span style={{ fontWeight: 400, fontSize: 13 }} title={`${Math.round(est.caTtc).toLocaleString('fr-BE')} € TTC ; HT = TTC ÷ 1,06`}>Scouting : {keur(est.caHt)} HT / an</span>
+              <span style={{ fontSize: 11, fontWeight: 400, borderRadius: 6, padding: '2px 7px', background: est.bloque ? '#FBE4E2' : est.score >= 55 ? '#E3F1E6' : '#FBEBD9', color: est.bloque ? '#B42318' : est.score >= 55 ? VERT : AMBRE }}>score {est.score}</span>
               <span style={{ flex: 1 }} />
               <button type="button" onClick={() => maj({ potentiel: String(Math.round(est.caHt / 1000) * 1000) })} style={{ border: 0, background: '#fff', borderRadius: 7, padding: '4px 9px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>↙ Utiliser</button>
             </div>
@@ -137,7 +137,7 @@ export default function BlocReseau(p: {
       )}
       {propose?.potentiel != null && Math.round(propose.potentiel) !== Math.round(potNum ?? -1) && (
         <div style={{ fontSize: 12, color: MUT, marginTop: -6 }}>Proposé : {Math.round(propose.potentiel).toLocaleString('fr-BE')} €{propose.potSource ? ` (${SOURCES_POT[propose.potSource]})` : ''}
-          <button type="button" onClick={() => maj({ potentiel: String(Math.round(propose.potentiel as number)) })} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit', fontWeight: 600 }}>↙ reprendre</button></div>
+          <button type="button" onClick={() => maj({ potentiel: String(Math.round(propose.potentiel as number)) })} style={{ border: 'none', background: 'none', color: ACCENT, padding: 0, marginLeft: 6, cursor: 'pointer', font: 'inherit', fontWeight: 400 }}>↙ reprendre</button></div>
       )}
       <label>
         <span style={lab} title="Estimation : le Cockpit ne connaît pas les clients uniques. Sert au taux de pénétration de la zone (écran Réseau).">Clients uniques par mois (estimation)</span>

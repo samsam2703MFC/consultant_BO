@@ -13,7 +13,7 @@ import { avecLieu } from './data'
 const ACCENT = '#8D1D2C'
 const MUT = '#7A736A'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const bouton = (plein = false): React.CSSProperties => ({ border: '1px solid transparent', borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 600, fontFamily: FONT, cursor: 'pointer', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17', flex: '0 0 auto' })
+const bouton = (plein = false): React.CSSProperties => ({ border: '1px solid transparent', borderRadius: 8, padding: '6px 11px', fontSize: 12, fontWeight: 400, fontFamily: FONT, cursor: 'pointer', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17', flex: '0 0 auto' })
 
 export type DossierGenere = { principal: DocItem; annexes: DocItem[]; tpl: DocTemplate | null; /** n° d'annexe de chaque document (id → n°). */ nos: Record<number, number>
   /** Les annexes placées AVANT le document principal (la page de garde du DIP) : les premières de `annexes`. */
@@ -126,7 +126,7 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
       <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1100px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 20, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ fontSize: 17, fontWeight: 600 }}>{nomDossier(dossier, prospect)} · {prospect}</div>
+            <div style={{ fontSize: 17, fontWeight: 400 }}>{nomDossier(dossier, prospect)} · {prospect}</div>
             <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{[`généré le ${dateCourte(dossier.principal.createdAt)}`, dossier.principal.stageLabel, dossier.principal.createdBy].filter(Boolean).join(' · ')}</div>
           </div>
           <button disabled={!!charge} onClick={() => void pdf(docs.map((d) => d.id), nom, 'tout')} style={{ ...bouton(true), opacity: charge ? .55 : 1 }}
@@ -142,7 +142,7 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8 }}>
             {docs.map((d, i) => (
               <button key={d.id} onClick={() => setOnglet(i)} title={d.name}
-                style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#EDE7DE', color: onglet === i ? '#fff' : '#1C1A17' }}>
+                style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#EDE7DE', color: onglet === i ? '#fff' : '#1C1A17' }}>
                 {titre(d, i)}
               </button>
             ))}
@@ -181,7 +181,7 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
   const montres = tout ? dossiers : dossiers.slice(0, 4)
   return (
     <div>
-      {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 8 }}>{titre}</div>}
+      {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 8 }}>{titre}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {montres.map((d) => {
           const pieces = piecesDossier(d)
@@ -189,7 +189,7 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
             <div key={d.principal.id} style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '9px 12px', background: '#fff', fontSize: 13 }}>
               <span aria-hidden style={{ flex: '0 0 auto' }}>📄</span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontWeight: 600 }}>{nomDossier(d, prospect)}</span>
+                <span style={{ fontWeight: 400 }}>{nomDossier(d, prospect)}</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{[`généré le ${dateCourte(d.principal.createdAt)}`, d.principal.stageLabel].filter(Boolean).join(' · ')}</span>
               </span>
               <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>

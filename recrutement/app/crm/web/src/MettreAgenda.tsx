@@ -20,7 +20,7 @@ const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
   border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
-  padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
+  padding: '7px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff' }
 
@@ -39,7 +39,7 @@ export function MettreAgenda({ dejaPose, onOuvrir, onVoir }: {
   if (dejaPose) {
     return (
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, flex: '0 0 auto' }}>
-        <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#E7F2EA', color: VERT, whiteSpace: 'nowrap' }}>✓ À l'agenda</span>
+        <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, background: '#E7F2EA', color: VERT, whiteSpace: 'nowrap' }}>✓ À l'agenda</span>
         <button style={btn} onClick={onVoir}>Voir dans Rendez-vous →</button>
       </span>
     )

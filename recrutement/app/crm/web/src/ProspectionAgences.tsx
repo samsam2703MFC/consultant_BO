@@ -24,9 +24,9 @@ const LIGNE = 'rgba(34,34,34,.1)'
 const VERT = '#1A6629'
 const AMBRE = '#A0610A'
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const boutonPlein: React.CSSProperties = { ...bouton, background: ACCENT, color: '#fff' }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 999, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 400, borderRadius: 6, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
 const col = (w: number): React.CSSProperties => ({ width: w, flex: '0 0 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
 
 function Fenetre({ titre, onClose, children, large = 1280 }: { titre: string; onClose: () => void; children: React.ReactNode; large?: number }) {
@@ -40,7 +40,7 @@ function Fenetre({ titre, onClose, children, large = 1280 }: { titre: string; on
       <div onClick={(e) => e.stopPropagation()} role="dialog" aria-label={titre}
         style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: large, boxShadow: '0 20px 60px rgba(0,0,0,.18)', display: 'flex', flexDirection: 'column', maxHeight: 'calc(100vh - 56px)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: `1px solid ${LIGNE}` }}>
-          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600 }}>{titre}</h3>
+          <h3 style={{ margin: 0, fontSize: 17, fontWeight: 400 }}>{titre}</h3>
           <button type="button" onClick={onClose} aria-label="Fermer" style={{ marginLeft: 'auto', border: 'none', background: '#EDE7DE', width: 28, height: 28, borderRadius: 8, cursor: 'pointer', fontSize: 14 }}>✕</button>
         </div>
         {children}
@@ -246,7 +246,7 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
 
       <div style={{ overflow: 'auto', flex: '1 1 auto', minHeight: 200 }}>
         <div style={{ minWidth: 1100 }}>
-          <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 18px', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, borderBottom: `1px solid ${LIGNE}`, position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '7px 18px', fontSize: '10.5px', fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, borderBottom: `1px solid ${LIGNE}`, position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
             <span style={col(22)}><input type="checkbox" checked={toutCoche} onChange={() => setCoche(toutCoche ? new Set() : new Set(vue.slice(0, voir).map((p) => p.id)))} aria-label="Tout cocher" /></span>
             <span style={{ flex: '1 1 auto', minWidth: 0 }}>Agence</span>
             <span style={col(170)}>Localité</span>
@@ -262,7 +262,7 @@ export function TrouverAgences({ onClose, onCreees }: { onClose: () => void; onC
                 <div key={p.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 18px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', background: coche.has(p.id) ? '#F6EDEE' : undefined, opacity: p.ecarte ? .55 : 1 }}>
                   <span style={col(22)}><input type="checkbox" checked={coche.has(p.id)} onChange={() => setCoche((s) => { const x = new Set(s); if (x.has(p.id)) x.delete(p.id); else x.add(p.id); return x })} aria-label={p.nom} /></span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.adresse}>{p.nom}</span>
+                    <span style={{ display: 'block', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={p.adresse}>{p.nom}</span>
                     {p.site && <a href={p.site} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: MUT, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</a>}
                   </span>
                   <span style={col(170)} title={p.adresse}>{p.cp} {p.ville}<span style={{ display: 'block', fontSize: '11px', color: MUT }}>{p.province}</span></span>
@@ -393,7 +393,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
     </button>
   )
   const m = modele
-  const lbl: React.CSSProperties = { display: 'block', fontSize: '11px', fontWeight: 600, color: MUT, margin: '10px 0 4px' }
+  const lbl: React.CSSProperties = { display: 'block', fontSize: '11px', fontWeight: 400, color: MUT, margin: '10px 0 4px' }
 
   return (
     <Fenetre titre="✉ Envoi aux agences" onClose={() => { stop.current = true; onClose() }} large={1400}>
@@ -413,7 +413,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
             </select>
             <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Agence, ville, e-mail…" style={{ ...champ, width: 170 }} />
           </div>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 16px', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, borderBottom: `1px solid ${LIGNE}` }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 16px', fontSize: '10.5px', fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, borderBottom: `1px solid ${LIGNE}` }}>
             <span style={col(22)}><input type="checkbox" checked={toutCoche} onChange={() => setCoche((s) => { const x = new Set(s); cochables.forEach((c) => (toutCoche ? x.delete(c.id) : x.add(c.id))); return x })} aria-label="Tout cocher" /></span>
             <span style={{ flex: '1 1 auto', minWidth: 0 }}>Agence</span>
             <span style={col(200)}>E-mail</span>
@@ -430,7 +430,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                     <label key={c.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '5px 16px', borderBottom: `1px solid ${LIGNE}`, fontSize: '12.5px', cursor: x ? 'default' : 'pointer', opacity: x ? .5 : 1, background: coche.has(c.id) ? '#F6EDEE' : undefined }}>
                       <span style={col(22)}><input type="checkbox" disabled={!!x} checked={coche.has(c.id)} onChange={() => setCoche((s) => { const y = new Set(s); if (y.has(c.id)) y.delete(c.id); else y.add(c.id); return y })} /></span>
                       <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.agence}</span>
+                        <span style={{ display: 'block', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.agence}</span>
                         <span style={{ display: 'block', fontSize: '11px', color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[`${c.prenom} ${c.nom}`.trim(), c.agenceVille, c.agenceProvince].filter(Boolean).join(' · ')}</span>
                       </span>
                       <span style={{ ...col(200), color: x ? AMBRE : SEC }}>{x && !c.email ? x : c.email}{x && c.email ? ` · ${x}` : ''}</span>
@@ -462,7 +462,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
               <textarea value={m.mail[onglet].texte} onChange={(e) => majMail('texte', e.target.value)} rows={14} style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
 
               <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 600, opacity: smsPret === false ? .5 : 1 }}
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 400, opacity: smsPret === false ? .5 : 1 }}
                   title="Un SMS part juste après l’e-mail, seulement vers un numéro mobile">
                   <input type="checkbox" checked={sms} disabled={!smsPret} onChange={(e) => setAvecSms(e.target.checked)} /> + SMS « je vous ai envoyé un e-mail »
                 </label>
@@ -482,7 +482,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
 
               <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 600 }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '13px', fontWeight: 400 }}>
                     <input type="checkbox" checked={brochure} onChange={(e) => setBrochure(e.target.checked)} /> Joindre la brochure PDF
                   </label>
                   <span style={{ display: 'inline-flex', gap: 4, marginLeft: 6 }}>
@@ -537,7 +537,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                           <button key={p.ref} type="button" onClick={() => basculerPhoto(p.ref)} title={`${p.nom}${p.ville ? ' · ' + p.ville : ''}${p.vue ? ' · ' + p.vue : ''}`}
                             style={{ position: 'relative', width: 96, height: 64, padding: 0, border: i >= 0 ? '2px solid #8D1D2C' : `1px solid ${LIGNE}`, borderRadius: 8, overflow: 'hidden', cursor: 'pointer', background: '#EDE7DE', flex: '0 0 auto' }}>
                             <img src={urlFichierProjet(p.opp, p.ref)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                            {i >= 0 && <span style={{ position: 'absolute', top: 3, left: 3, background: '#8D1D2C', color: '#fff', borderRadius: 999, fontSize: '10.5px', fontWeight: 600, padding: '0 5px' }}>{i + 1}</span>}
+                            {i >= 0 && <span style={{ position: 'absolute', top: 3, left: 3, background: '#8D1D2C', color: '#fff', borderRadius: 6, fontSize: '10.5px', fontWeight: 400, padding: '0 5px' }}>{i + 1}</span>}
                             <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'rgba(255,255,255,.85)', fontSize: '10px', color: '#1C1A17', padding: '1px 4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'left' }}>{p.ville || 'Réseau'}{p.vue ? ' · ' + p.vue : ''}</span>
                           </button>
                         )
@@ -554,7 +554,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
               {apercu && (
                 <div style={{ marginTop: 12, border: `1px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBF9F5' }}>
                   <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>Aperçu pour {apercu.agence} · {apercu.email || 'sans e-mail'} · {apercu.lang.toUpperCase()}</div>
-                  <div style={{ fontWeight: 600, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
+                  <div style={{ fontWeight: 400, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '12.5px', lineHeight: 1.5 }}>{apercu.texte}</div>
                   {brochure && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {nomBrochureAgences(apercu.lang === 'nl' ? 'nl' : 'fr', modele?.source ?? 'fichier')}</div>}
                   {sms && (

@@ -159,11 +159,11 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
         <div style={{ position: 'sticky', top: 0, background: 'linear-gradient(180deg,#FFFFFF,#FFFFFF 70%,rgba(252,251,248,0))', padding: '20px 22px 14px', zIndex: 2 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
             <div>
-              <div style={{ fontSize: '19px', fontWeight: 600, color: '#1C1A17' }}>Prise en main du CRM</div>
+              <div style={{ fontSize: '19px', fontWeight: 400, color: '#1C1A17' }}>Prise en main du CRM</div>
               <div style={{ fontSize: '13px', color: '#7A736A', marginTop: 3 }}>Cherchez une fonction ou une question — tout le fonctionnement du CRM sur une page.</div>
             </div>
             <div style={{ display: 'flex', gap: 8, flex: '0 0 auto' }}>
-              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
+              <button onClick={print} title="Imprimer / PDF (A4)" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>🖨 Imprimer</button>
               <button onClick={onClose} aria-label="Fermer" style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 999, width: 38, height: 38, cursor: 'pointer', fontSize: '15px', fontFamily: 'inherit' }}>✕</button>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
           {!query && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 11 }}>
               {GUIDE.filter((g) => g.view).map((g) => (
-                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <button key={g.title} onClick={() => go(g.view)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <span>{g.icon}</span>{g.title}
                 </button>
               ))}
@@ -193,18 +193,18 @@ export default function GuideCenter({ onClose, onGo }: { onClose: () => void; on
             <section key={g.title} style={{ marginBottom: 18 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, paddingBottom: 6, borderBottom: '1px solid rgba(34,34,34,.09)' }}>
                 <span style={{ fontSize: '18px' }}>{g.icon}</span>
-                <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17', flex: 1 }}>{g.title}</div>
+                <div style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17', flex: 1 }}>{g.title}</div>
                 {g.view && onGo && (
-                  <button onClick={() => go(g.view)} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 6px' }}>Ouvrir →</button>
+                  <button onClick={() => go(g.view)} style={{ border: 'none', background: 'none', color: ACCENT, fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 6px' }}>Ouvrir →</button>
                 )}
               </div>
               {g.intro && !query && <div style={{ fontSize: '12.5px', color: '#6b4420', marginBottom: 10 }}>{g.intro}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {g.items.map((it) => (
                   <div key={it.q} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.09)', borderRadius: 12, padding: '12px 14px' }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 4 }}>{it.q}</div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 400, color: '#1C1A17', marginBottom: 4 }}>{it.q}</div>
                     <div style={{ fontSize: '13px', color: '#4A4640', lineHeight: 1.55 }}>{it.a}</div>
-                    {it.where && <div style={{ fontSize: '11.5px', color: ACCENT, marginTop: 6, fontWeight: 600 }}>📍 {it.where}</div>}
+                    {it.where && <div style={{ fontSize: '11.5px', color: ACCENT, marginTop: 6, fontWeight: 400 }}>📍 {it.where}</div>}
                   </div>
                 ))}
               </div>

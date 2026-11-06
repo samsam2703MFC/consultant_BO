@@ -45,9 +45,9 @@ const MUT = '#7A736A'
 const SEC = '#5C5852'
 const LIGNE = 'rgba(34,34,34,.1)'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const btn = (plein: boolean, actif = true): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 8, padding: '9px 15px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17' })
+const btn = (plein: boolean, actif = true): React.CSSProperties => ({ border: '0.5px solid transparent', borderRadius: 8, padding: '9px 15px', fontSize: 13, fontWeight: 400, fontFamily: FONT, cursor: actif ? 'pointer' : 'default', opacity: actif ? 1 : .55, background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#1C1A17' })
 const input: React.CSSProperties = { boxSizing: 'border-box', fontFamily: FONT, fontSize: 13, color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px' }
-const surtitre: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, fontWeight: 600 }
+const surtitre: React.CSSProperties = { fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, fontWeight: 400 }
 const carte: React.CSSProperties = { border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
 
 const jourLong = (d: Date) => d.toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -214,7 +214,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       <div style={carte}>
         <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title={aide}>{titre}</div>
         {p
-          ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT, overflowWrap: 'anywhere' }}>✓ <a href={p.url} target="_blank" rel="noreferrer" style={{ color: VERT }}>{p.nom}</a> · {court(deIso(p.le))}</div>
+          ? <div style={{ fontSize: 13, fontWeight: 400, color: VERT, overflowWrap: 'anywhere' }}>✓ <a href={p.url} target="_blank" rel="noreferrer" style={{ color: VERT }}>{p.nom}</a> · {court(deIso(p.le))}</div>
           : <div style={{ fontSize: 13, color: MUT }}>Pas encore déposé</div>}
         <label style={{ ...btn(false, depot?.cle !== cle), display: 'inline-block', marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
           {depot?.cle === cle && !depot.msg ? 'Dépôt…' : p ? '↻ Remplacer' : '⬆ Déposer le fichier'}
@@ -427,10 +427,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       <li key={n}>
         <button type="button" onClick={() => c && setEtape(n)} disabled={!c} className="crm-af-pas" aria-current={actif ? 'step' : undefined}
           style={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 10, border: 'none', background: actif ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '9px 10px', cursor: c ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
-          <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+          <span style={{ width: 24, height: 24, flex: '0 0 auto', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400,
             background: fait ? '#E7F2EA' : actif ? ACCENT : '#EDE7DE', color: fait ? VERT : actif ? '#fff' : SEC }}>{fait ? '✓' : n + 1}</span>
           <span style={{ minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 600 : 500, color: '#1C1A17' }}>{ETAPES[n]}</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: actif ? 400 : 400, color: '#1C1A17' }}>{ETAPES[n]}</span>
             <span className="crm-af-sous" style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{sousEtape(n)}</span>
           </span>
         </button>
@@ -550,7 +550,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     const date = !montrerDate ? '' : l.t === 'auj' ? jm(auj) : (l.t === 'etape' || l.t === 'doc' || l.t === 'fin') && l.date ? jm(l.date) : ''
     const col = (contenu: React.ReactNode, axe: React.ReactNode, onClick?: () => void, actif = false) => {
       const corps = (<>
-        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'right', fontSize: 11, paddingTop: l.t === 'etape' || l.t === 'fin' ? 10 : 7, color: l.t === 'auj' ? ACCENT : MUT, fontWeight: l.t === 'auj' ? 600 : 400, fontVariantNumeric: 'tabular-nums' }}>{date}</span>
+        <span style={{ width: 40, flex: '0 0 auto', textAlign: 'right', fontSize: 11, paddingTop: l.t === 'etape' || l.t === 'fin' ? 10 : 7, color: l.t === 'auj' ? ACCENT : MUT, fontWeight: l.t === 'auj' ? 400 : 400, fontVariantNumeric: 'tabular-nums' }}>{date}</span>
         <span style={{ width: 24, flex: '0 0 auto', position: 'relative', display: 'flex', justifyContent: 'center' }}>
           <span aria-hidden="true" style={{ position: 'absolute', top: 0, bottom: 0, left: 11, width: 2, background: l.t === 'fin' ? 'transparent' : trait }} />
           {axe}
@@ -562,20 +562,20 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         : <li key={k} style={{ display: 'flex', alignItems: 'stretch', gap: 8, paddingRight: 6 }}>{corps}</li>
     }
     switch (l.t) {
-      case 'mois': return col(<span style={{ fontSize: 10.5, letterSpacing: '.1em', color: MUT, fontWeight: 600, padding: '10px 0 3px' }}>{l.titre}</span>, null)
+      case 'mois': return col(<span style={{ fontSize: 10.5, letterSpacing: '.1em', color: MUT, fontWeight: 400, padding: '10px 0 3px' }}>{l.titre}</span>, null)
       case 'auj': return col(
         <span style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-          <span style={{ background: ACCENT, color: '#fff', borderRadius: 999, fontSize: 11, fontWeight: 600, padding: '2px 7px' }}>Aujourd’hui</span>
+          <span style={{ background: ACCENT, color: '#fff', borderRadius: 6, fontSize: 11, fontWeight: 400, padding: '2px 7px' }}>Aujourd’hui</span>
           <span style={{ flex: 1, height: 2, background: 'rgba(141,29,44,.4)' }} />
         </span>, null)
       case 'etape': {
         const s = l.ton === 'f' ? { bg: '#E7F2EA', fg: VERT, bord: '#E7F2EA' } : l.ton === 'c' ? { bg: ACCENT, fg: '#fff', bord: ACCENT } : { bg: '#fff', fg: SEC, bord: '#E6E0D8' }
         return col(
           <span style={{ padding: '7px 0 4px' }}>
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600 }}>{ETAPES[l.n]}</span>
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 400 }}>{ETAPES[l.n]}</span>
             <span style={{ display: 'block', fontSize: 11.5, color: l.ton === 'c' ? ACCENT : MUT }}>{l.sous}</span>
           </span>,
-          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: '50%', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 600, background: s.bg, color: s.fg, border: `1.5px solid ${s.bord}` }}>{l.ton === 'f' ? '✓' : l.n + 1}</span>,
+          <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: '50%', boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 400, background: s.bg, color: s.fg, border: `1.5px solid ${s.bord}` }}>{l.ton === 'f' ? '✓' : l.n + 1}</span>,
           () => setEtape(l.n), vue === l.n)
       }
       case 'doc': {
@@ -584,7 +584,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           <span style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '3px 7px', margin: '2px 0', borderRadius: 7, fontSize: 12, background: s.carte, border: `1px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.bord}` }}>
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={s.icone} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d={l.icone} /></svg>
             <span style={{ flex: '1 1 auto', minWidth: 0, color: s.texte, lineHeight: 1.3 }}>{l.nom}</span>
-            <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, fontSize: 10.5, fontWeight: 600, padding: '2px 0', background: s.fond, color: s.etat, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.etat}</span>
+            <span style={{ width: 74, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, fontSize: 10.5, fontWeight: 400, padding: '2px 0', background: s.fond, color: s.etat, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.etat}</span>
           </span>,
           <span aria-hidden="true" style={{ position: 'relative', marginTop: 10, width: 9, height: 9, borderRadius: '50%', boxSizing: 'border-box', background: s.point, border: `1.5px ${l.ton === 's' ? 'dashed' : 'solid'} ${s.pointBord}` }} />,
           () => setEtape(l.n))
@@ -595,7 +595,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         return col(
           <span style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '2px 0 6px' }}>
             <span style={{ height: 7, borderRadius: 4, background: '#EDE7DE', overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${(ec / total) * 100}%`, background: delaiPasse ? VERT : AMBRE, opacity: .6 }} /></span>
-            <span style={{ fontSize: 11, color: delaiPasse ? VERT : AMBRE, fontWeight: 500 }}>{ec} / {total} jours · signature possible {delaiPasse ? 'depuis' : ''} le {jm(fin)}</span>
+            <span style={{ fontSize: 11, color: delaiPasse ? VERT : AMBRE, fontWeight: 400 }}>{ec} / {total} jours · signature possible {delaiPasse ? 'depuis' : ''} le {jm(fin)}</span>
           </span>, null)
       }
       default: {
@@ -603,7 +603,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
         const j = ouv ? ecart(auj, ouv) : null
         return col(
           <span style={{ padding: '7px 0 4px' }}>
-            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: ACCENT }}>Ouverture{cdn ? ` de ${cdn.nom}` : ''}</span>
+            <span style={{ display: 'block', fontSize: 13.5, fontWeight: 400, color: ACCENT }}>Ouverture{cdn ? ` de ${cdn.nom}` : ''}</span>
             <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{ouv ? `${ouv.toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${j !== null && j > 0 ? ` · J-${j}` : ''}` : 'date posée au countdown'}</span>
           </span>,
           <span aria-hidden="true" style={{ position: 'relative', marginTop: 6, width: 24, height: 24, borderRadius: 8, background: ouv ? ACCENT : '#EDE7DE', color: ouv ? '#fff' : SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -613,11 +613,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       }
     }
   }
-  const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 600, color: ok ? VERT : AMBRE }}>{ok ? '✓ ' : ''}{txt}</div>
+  const etat = (ok: boolean, txt: string) => <div style={{ fontSize: 13, fontWeight: 400, color: ok ? VERT : AMBRE }}>{ok ? '✓ ' : ''}{txt}</div>
   const tete = (n: number, titre: string, sous?: React.ReactNode) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <span style={surtitre}>Étape {n + 1} sur {ETAPES.length}</span>
-      <h2 style={{ margin: 0, fontSize: 21, fontWeight: 600 }}>{titre}</h2>
+      <h2 style={{ margin: 0, fontSize: 21, fontWeight: 400 }}>{titre}</h2>
       {sous}
     </div>
   )
@@ -631,10 +631,10 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // Zone sensible (client, 31 oct. 2026 : « ici je dois avoir annuler le parcours et effacer le
   // candidat, et toutes les données qui vont avec ») : en bas de la frise ; au téléphone, en bas
   // de l'étape (la frise y est masquée). Irréversible : à l'écart du chemin, en dernier.
-  const btnZs: React.CSSProperties = { border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }
+  const btnZs: React.CSSProperties = { border: '1px solid rgba(155,44,44,.35)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 12px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }
   const zoneSensible = (cls: string) => (c && (onRecommencer || onEffacer) ? (
     <div className={cls} style={{ marginTop: 'auto', borderTop: '1px solid rgba(155,44,44,.18)', padding: '12px 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 600 }}>Zone sensible</span>
+      <span style={{ fontSize: 10.5, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9B2C2C', fontWeight: 400 }}>Zone sensible</span>
       {onRecommencer && <button type="button" onClick={() => onRecommencer(c.name)} style={btnZs}
         title="Annule tout le parcours : fil, documents (DIP signé compris), valeurs retenues, countdown et son PIN, rappels, rendez-vous, questionnaires. La fiche garde la personne et repart à l'étape 1. Rien n'est envoyé au candidat.">⟲ Recommencer le parcours — tout effacer</button>}
       {onEffacer && <button type="button" onClick={() => onEffacer(c.name, c.email ?? '')} style={btnZs}
@@ -649,7 +649,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
           {ensuite.map((x, k) => (
             <button key={k} type="button" onClick={() => setEtape(x.n)} style={{ textAlign: 'left', border: 'none', background: '#FBF9F5', borderRadius: 10, padding: '9px 12px', cursor: 'pointer', fontFamily: FONT, color: '#1C1A17' }}>
               <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{x.date ? `Le ${jm(x.date)}` : ETAPES[x.n]}</span>
-              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 500 }}>{x.nom}</span>
+              <span style={{ display: 'block', fontSize: 12.5, fontWeight: 400 }}>{x.nom}</span>
             </button>
           ))}
         </div>
@@ -669,15 +669,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
       <div className="crm-modal-card crm-af" style={{ position: 'relative', width: 'min(1240px, 96vw)', height: 'min(860px, 92vh)', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT, color: '#1C1A17', overflow: 'hidden' }}>
         <header className="crm-af-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', borderBottom: `1px solid ${LIGNE}`, flexWrap: 'wrap' }}>
-          <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
+          <span aria-hidden="true" style={{ width: 40, height: 40, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 400, fontSize: 14 }}>{c ? initiales(c.name) : '·'}</span>
           <span style={{ display: 'flex', flexDirection: 'column', flex: '1 1 220px', minWidth: 0 }}>
-            <span style={{ fontSize: 17, fontWeight: 600 }} title="Le DIP, le contrat, la signature, puis le countdown d’ouverture et l’app du franchisé">{c ? c.name : 'Assistant franchisé'}</span>
+            <span style={{ fontSize: 17, fontWeight: 400 }} title="Le DIP, le contrat, la signature, puis le countdown d’ouverture et l’app du franchisé">{c ? c.name : 'Assistant franchisé'}</span>
             <span style={{ fontSize: 12.5, color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c ? `Dossier candidat franchisé${cdn ? ` · ${cdn.nom}` : c.zone ? ` · ${c.zone}` : ''}` : 'DIP → contrat → countdown'}</span>
           </span>
-          {c?.zone && <span style={{ borderRadius: 999, background: '#EDE7DE', fontSize: 12, fontWeight: 500, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
-          {f && <span style={{ borderRadius: 999, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
-          {estSigne && <span style={{ borderRadius: 999, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
-          {(() => { const o = deIso(cdn?.ouverture); const j = o ? ecart(auj, o) : null; return j !== null && j >= 0 ? <span style={{ borderRadius: 999, background: '#F9EEF0', color: ACCENT, fontSize: 12, fontWeight: 600, padding: '4px 8px' }} title={`Ouverture le ${court(o)}`}>Ouverture J-{j}</span> : null })()}
+          {c?.zone && <span style={{ borderRadius: 6, background: '#EDE7DE', fontSize: 12, fontWeight: 400, padding: '4px 8px', maxWidth: 220, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📍 {c.zone}</span>}
+          {f && <span style={{ borderRadius: 6, background: f.fond, color: f.couleur, fontSize: 12, fontWeight: 400, padding: '4px 8px' }} title={f.titre}>Formule {f.n}</span>}
+          {estSigne && <span style={{ borderRadius: 6, background: '#E7F2EA', color: VERT, fontSize: 12, fontWeight: 400, padding: '4px 8px' }}>✓ Signé{signeLe ? ` le ${jm(signeLe)}` : ''}</span>}
+          {(() => { const o = deIso(cdn?.ouverture); const j = o ? ecart(auj, o) : null; return j !== null && j >= 0 ? <span style={{ borderRadius: 6, background: '#F9EEF0', color: ACCENT, fontSize: 12, fontWeight: 400, padding: '4px 8px' }} title={`Ouverture le ${court(o)}`}>Ouverture J-{j}</span> : null })()}
           <select value={nom} onChange={(e) => { setNom(e.target.value); setEtape(null); setMsg(''); setEtatSaisie('') }} aria-label="Candidat"
             style={{ ...input, appearance: 'auto', width: c ? 190 : 300, maxWidth: '100%' }}>
             <option value="">Choisir un candidat</option>
@@ -731,12 +731,12 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     title={x.src === 'Cockpit' ? 'Boutiques actives du Cockpit' : onConditions ? (x.val ? 'Modifier dans Légal → Contrats → Conditions du contrat' : 'À fixer dans Légal → Contrats → Conditions du contrat') : undefined}
                     style={{ display: 'flex', gap: 10, alignItems: 'baseline', width: '100%', textAlign: 'left', padding: '7px 12px', border: 'none', borderTop: n ? `1px solid ${LIGNE}` : 'none', background: '#fff', fontSize: 12.5, fontFamily: FONT, cursor: onConditions && x.src !== 'Cockpit' ? 'pointer' : 'default' }}>
                     <span style={{ flex: '1 1 auto', minWidth: 0, color: SEC }}>{x.label}</span>
-                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1C1A17' : ACCENT, fontWeight: x.val ? 400 : 600 }}>{x.val || 'À fixer →'}</span>
-                    <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 600, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à fixer' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
+                    <span style={{ width: 340, flex: '0 0 auto', color: x.val ? '#1C1A17' : ACCENT, fontWeight: x.val ? 400 : 400 }}>{x.val || 'À fixer →'}</span>
+                    <span style={{ width: 70, flex: '0 0 auto', fontSize: 11, fontWeight: 400, color: x.src === '📍 lieu' ? ACCENT : x.src === 'à fixer' ? AMBRE : MUT, textAlign: 'right' }}>{x.src}</span>
                   </button>
                 ))}
               </div>
-              {verrou && <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>}
+              {verrou && <div style={{ marginTop: 12, fontSize: 12.5, lineHeight: 1.5, color: '#9B2C2C', fontWeight: 400, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>}
               {pied(<button type="button" disabled={!dip || !!verrou} style={btn(true, !!dip && !verrou)} title={verrou ? texteVerrouDip(verrou) : dip ? '' : 'Modèle « DIP » introuvable (Paramètres → Documents)'}
                 onClick={() => { if (!verrou) onGenerer({ code: 'dip', cand: c.name, etape: etapeDip }) }}>
                 {verrou ? '🔒 DIP remis' : `${docs.dip ? 'Régénérer' : 'Générer'} le DIP${nbAnnexes ? ` et ses ${nbAnnexes} annexes` : ''} →`}</button>)}
@@ -747,7 +747,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Numéro du DIP</div>
-                  <div style={{ fontSize: 14, fontWeight: 600 }}>{!vide(vals.dip_numero) ? vals.dip_numero : <span style={{ color: AMBRE }}>donné à la génération du DIP</span>}</div>
+                  <div style={{ fontSize: 14, fontWeight: 400 }}>{!vide(vals.dip_numero) ? vals.dip_numero : <span style={{ color: AMBRE }}>donné à la génération du DIP</span>}</div>
                 </div>
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Date de l’accusé de réception (annexe 13) : les 31 jours partent d’elle, le contrat la cite (article 28)">Date de remise du DIP</div>
@@ -783,11 +783,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   <div style={carte}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: MUT, marginBottom: 8 }}>
                       <span>Remis le {court(remise)}</span>
-                      <span style={{ fontWeight: 600, color: delaiPasse ? VERT : AMBRE }}>{delaiPasse ? '✓ délai écoulé' : `J-${ecart(auj, fin)}`}</span>
+                      <span style={{ fontWeight: 400, color: delaiPasse ? VERT : AMBRE }}>{delaiPasse ? '✓ délai écoulé' : `J-${ecart(auj, fin)}`}</span>
                       <span>Fin le {court(fin)}</span>
                     </div>
-                    <div style={{ height: 10, background: '#EDE7DE', borderRadius: 999, overflow: 'hidden' }}>
-                      <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 999 }} />
+                    <div style={{ height: 10, background: '#EDE7DE', borderRadius: 6, overflow: 'hidden' }}>
+                      <div style={{ width: `${(ecoules / total) * 100}%`, height: '100%', background: delaiPasse ? VERT : AMBRE, borderRadius: 6 }} />
                     </div>
                     <div style={{ fontSize: 12, color: MUT, marginTop: 8 }} title="Article X.27 du Code de droit économique : un mois au moins entre la remise du DIP et la conclusion du contrat">{ecoules} / {total} jours</div>
                   </div>
@@ -802,15 +802,15 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
               const avec = avecApplic.map((m) => m.code)
               return (<>
                 {tete(3, 'Contrat de franchise', delaiPasse
-                  ? <div style={{ fontSize: 13, color: VERT, fontWeight: 500 }}>✓ {DELAI_DIP_JOURS} jours écoulés depuis le DIP ({jm(fin)})</div>
+                  ? <div style={{ fontSize: 13, color: VERT, fontWeight: 400 }}>✓ {DELAI_DIP_JOURS} jours écoulés depuis le DIP ({jm(fin)})</div>
                   : <div style={{ fontSize: 13, color: ACCENT }}>⚠ {remise ? `Délai de ${DELAI_DIP_JOURS} jours en cours : le contrat ne peut pas être conclu avant le ${jourLong(fin!)}.` : 'La date de remise du DIP n’est pas enregistrée (étape 2).'}</div>)}
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: 13, fontWeight: 500 }} title="L’en-tête et l’article 20 du contrat changent selon que la société est en formation ou déjà constituée">La société du franchisé</span>
+                  <span style={{ fontSize: 13, fontWeight: 400 }} title="L’en-tête et l’article 20 du contrat changent selon que la société est en formation ou déjà constituée">La société du franchisé</span>
                   <div role="radiogroup" aria-label="La société du franchisé" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
                     {(['en formation', 'constituée'] as const).map((s) => (
                       <button key={s} type="button" role="radio" aria-checked={statut === s} onClick={() => { if (statut !== s) void retenir({ franchise_statut: s }, `Société ${s}`) }}
-                        style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 13, fontFamily: FONT, cursor: 'pointer', background: statut === s ? '#fff' : 'transparent', fontWeight: statut === s ? 500 : 400, color: '#1C1A17' }}>
+                        style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 13, fontFamily: FONT, cursor: 'pointer', background: statut === s ? '#fff' : 'transparent', fontWeight: statut === s ? 400 : 400, color: '#1C1A17' }}>
                         {s === 'en formation' ? 'En formation' : 'Constituée'}</button>
                     ))}
                   </div>
@@ -823,7 +823,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <div style={{ ...carte, borderColor: associeOui ? 'rgba(141,29,44,.35)' : LIGNE, display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="Un associé de la société s’engage personnellement aux côtés du franchisé (solidarité, art. 21) : le contrat d’associé est généré avec le contrat">Contrat d’associé</span>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 400 }} title="Un associé de la société s’engage personnellement aux côtés du franchisé (solidarité, art. 21) : le contrat d’associé est généré avec le contrat">Contrat d’associé</span>
                       <span style={{ display: 'block', fontSize: 12.5, color: associeOui ? ACCENT : MUT }}>{associeOui ? 'Oui' : 'Non'}</span>
                       {associeOui && !contratAssocie && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle « Contrat d’associé » introuvable (Paramètres → Documents)</span>}
                     </span>
@@ -835,7 +835,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <div style={{ ...carte, borderColor: pret ? 'rgba(141,29,44,.35)' : LIGNE, display: 'flex', flexDirection: 'column', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                      <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }} title="La marque prête à la société du franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat">Prêt de la marque</span>
+                      <span style={{ display: 'block', fontSize: 13, fontWeight: 400 }} title="La marque prête à la société du franchisé : la convention de prêt et le pacte d’actionnaires sont générés avec le contrat">Prêt de la marque</span>
                       <span style={{ display: 'block', fontSize: 12.5, color: pret ? ACCENT : MUT }}>{pret ? 'Oui · convention de prêt et pacte d’actionnaires' : 'Non'}</span>
                       {pret && (!convention || !pacte) && <span style={{ display: 'block', fontSize: 12, color: ACCENT, marginTop: 2 }}>⚠ Modèle introuvable : {[!convention && 'convention de prêt', !pacte && 'pacte d’actionnaires'].filter(Boolean).join(', ')} (Paramètres → Documents)</span>}
                     </span>
@@ -849,7 +849,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   {liste.map(([n, d, existe], k) => (
                     <div key={n} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderTop: k ? `1px solid ${LIGNE}` : 'none', fontSize: 13 }}>
                       <span style={{ flex: '1 1 auto', minWidth: 0 }}>{n}</span>
-                      <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: 600, color: !existe ? ACCENT : d ? VERT : AMBRE }}>{!existe ? '⚠ modèle absent' : d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
+                      <span style={{ width: 130, flex: '0 0 auto', textAlign: 'right', fontWeight: 400, color: !existe ? ACCENT : d ? VERT : AMBRE }}>{!existe ? '⚠ modèle absent' : d ? `✓ ${dateGen(d)}` : 'à générer'}</span>
                     </div>
                   ))}
                   {autresEtapes.map(({ m, etape }) => {
@@ -858,7 +858,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                       <div key={m.code} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '8px 12px', borderTop: `1px solid ${LIGNE}`, fontSize: 13, color: SEC }}
                         title="Chaîne des contrats (Registre légal) : il se génère à cette étape, depuis la fiche">
                         <span style={{ flex: '1 1 auto', minWidth: 0 }}>{nomMaillon(m.code, templates.find((x) => x.code === m.code))}</span>
-                        <span style={{ width: 200, flex: '0 0 auto', textAlign: 'right', fontWeight: 600, color: d ? VERT : MUT }}>{d ? `✓ ${dateGen(d)}` : `à l’étape « ${etape} »`}</span>
+                        <span style={{ width: 200, flex: '0 0 auto', textAlign: 'right', fontWeight: 400, color: d ? VERT : MUT }}>{d ? `✓ ${dateGen(d)}` : `à l’étape « ${etape} »`}</span>
                       </div>
                     )
                   })}
@@ -878,14 +878,14 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Contrat signé</div>
                   {estSigne
-                    ? <div style={{ fontSize: 13, fontWeight: 600, color: VERT }}>✓ {sigIdx >= 0 ? `« ${stages[sigIdx].name} » validée` : 'Parcours abouti'}{signeLe ? ` le ${court(signeLe)}` : ''}</div>
+                    ? <div style={{ fontSize: 13, fontWeight: 400, color: VERT }}>✓ {sigIdx >= 0 ? `« ${stages[sigIdx].name} » validée` : 'Parcours abouti'}{signeLe ? ` le ${court(signeLe)}` : ''}</div>
                     : <div style={{ fontSize: 13, color: MUT }}>{sigIdx >= 0 ? `Étape « ${stages[sigIdx].name} » à valider` : 'Aucune étape « Signature » dans le parcours'}</div>}
                   {!estSigne && <button type="button" onClick={() => sel && onOuvrir(sel.idx)} style={{ ...btn(false), marginTop: 8, padding: '6px 11px', fontSize: 12 }} title="Une fois le contrat signé, validez l’étape sur la fiche : le countdown d’ouverture se crée">Valider sur la fiche ↗</button>}
                 </div>
               </div>
               <div style={{ ...carte, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 13, fontWeight: 600 }}>Avenants</span>
+                  <span style={{ display: 'block', fontSize: 13, fontWeight: 400 }}>Avenants</span>
                   <span style={{ display: 'block', fontSize: 12.5, color: MUT }}>{docs.avenants ? `${docs.avenants} avenant${docs.avenants > 1 ? 's' : ''} — le dernier le ${dateGen(docs.avenantLe)}` : 'Aucun'}</span>
                 </span>
                 <button type="button" disabled={!aContrat} style={btn(false, aContrat)} title={aContrat ? 'Modifier un ou plusieurs articles du contrat' : 'Pas encore de contrat pour ce candidat'}
@@ -922,11 +922,11 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                         <button type="button" onClick={() => void dater()} disabled={ouverture === (cdn.ouverture ?? '') || !!busyCdn} style={btn(false, ouverture !== (cdn.ouverture ?? '') && !busyCdn)}>{busyCdn === 'dater' ? '…' : 'Enregistrer'}</button>
                       </div>
                       <span style={{ fontSize: 13 }}>{ouv ? `${ecart(auj, ouv) >= 0 ? `J-${ecart(auj, ouv)}` : `ouvert depuis ${-ecart(auj, ouv)} j`} · ${cdn.total - cdn.adater} points datés sur ${cdn.total}` : `${cdn.total} points, datés dès que l’ouverture est posée`}</span>
-                      {cdn.retard > 0 && <span style={{ fontSize: 12.5, color: '#9B2C2C', fontWeight: 600 }}>{cdn.retard} point{cdn.retard > 1 ? 's' : ''} en retard</span>}
+                      {cdn.retard > 0 && <span style={{ fontSize: 12.5, color: '#9B2C2C', fontWeight: 400 }}>{cdn.retard} point{cdn.retard > 1 ? 's' : ''} en retard</span>}
                     </div>
                     <div style={{ ...carte, display: 'flex', flexDirection: 'column', gap: 8 }}>
                       <span style={surtitre} title="Une seule adresse pour tous les franchisés : c’est le code PIN qui ouvre ce dossier">2 · Code PIN du dossier</span>
-                      <span style={{ fontSize: 30, fontWeight: 600, letterSpacing: '.14em', fontVariantNumeric: 'tabular-nums' }}>{pin}</span>
+                      <span style={{ fontSize: 30, fontWeight: 700, letterSpacing: '.14em', fontVariantNumeric: 'tabular-nums' }}>{pin}</span>
                       <span style={{ fontSize: 12.5, color: SEC, wordBreak: 'break-all' }}>{proj?.appUrl ?? '…'} · {proj ? (proj.acces.length ? `${proj.acces.length} appareil${proj.acces.length > 1 ? 's' : ''} connecté${proj.acces.length > 1 ? 's' : ''}` : 'aucun appareil connecté') : ''}</span>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         <button type="button" disabled={!proj?.pin} onClick={() => proj && copier(`${proj.appUrl} · PIN ${proj.pin}`, 'Adresse et PIN copiés')} style={{ ...btn(false, !!proj?.pin), padding: '6px 11px', fontSize: 12.5 }}>⧉ Copier</button>
@@ -949,8 +949,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     </div>
                     {proj?.envoi && (parMail || parSms) && (
                       <div style={{ background: '#FBF9F5', borderRadius: 10, padding: '10px 12px', fontSize: 13, lineHeight: 1.5, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {parSms && smsOk && <span><b style={{ fontWeight: 600 }}>SMS</b> · {proj.envoi.sms}</span>}
-                        {parMail && mailOk && <span><b style={{ fontWeight: 600 }}>E-mail</b> · {proj.envoi.objet}</span>}
+                        {parSms && smsOk && <span><b style={{ fontWeight: 400 }}>SMS</b> · {proj.envoi.sms}</span>}
+                        {parMail && mailOk && <span><b style={{ fontWeight: 400 }}>E-mail</b> · {proj.envoi.objet}</span>}
                       </div>
                     )}
                     {cdn.accesEnvoye && <span style={{ fontSize: 12.5, color: VERT }}>✓ Déjà envoyé le {court(deIso(cdn.accesEnvoye))}</span>}
@@ -964,9 +964,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                         return (
                           <div key={p.id} className="crm-af-point" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', borderTop: k ? `1px solid ${LIGNE}` : 'none', fontSize: 13 }}>
                             <span style={{ width: 52, flex: '0 0 auto', color: SEC }}>{jm(d)}</span>
-                            <span style={{ width: 56, flex: '0 0 auto', fontWeight: 600, color: d && d < auj ? '#9B2C2C' : '#1C1A17' }}>{d && ouv ? `J-${ecart(d, ouv)}` : ''}</span>
+                            <span style={{ width: 56, flex: '0 0 auto', fontWeight: 400, color: d && d < auj ? '#9B2C2C' : '#1C1A17' }}>{d && ouv ? `J-${ecart(d, ouv)}` : ''}</span>
                             <span style={{ flex: '1 1 auto', minWidth: 0 }}>{p.titre}</span>
-                            <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, background: '#EDE7DE', fontSize: 11.5, padding: '3px 0' }}>{RESP[p.resp]}</span>
+                            <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, background: '#EDE7DE', fontSize: 11.5, padding: '3px 0' }}>{RESP[p.resp]}</span>
                           </div>
                         )
                       })}

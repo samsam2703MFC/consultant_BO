@@ -16,10 +16,10 @@ const DATA_TRACK = '#EDE7DE'  // rail des barres
 const DATA_RED = '#9B2C2C'    // abandons
 const DATA_GOLD = '#C9973B'   // 2e série (jauge Hommes/Femmes)
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '18px 20px' }
-const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 14px' }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 400, color: '#1C1A17', margin: '0 0 14px' }
 const eur = (n: number) => new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 0 }).format(Math.round(n)) + ' €'
 
 // Les dates de clôture sont stockées au format français long (« 3 août 2026 »).
@@ -292,16 +292,16 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
             <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }} title="Paramètres → Recrutement → Campagnes">Aucune campagne n'a de magasin.</div>
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: '8px 18px', alignItems: 'baseline' }}>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>Emplacement</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Dépense</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Candidats</span>
-              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'right' }}>Coût pub / candidat</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400 }}>Emplacement</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, textAlign: 'right' }}>Dépense</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, textAlign: 'right' }}>Candidats</span>
+              <span style={{ fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, textAlign: 'right' }}>Coût pub / candidat</span>
               {adByZone.rows.map((r) => (
                 <Fragment key={r.zone}>
                   <span style={{ fontSize: '13px', color: '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.zone}</span>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', textAlign: 'right' }}>{eur(r.amount)}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', textAlign: 'right' }}>{eur(r.amount)}</span>
                   <span style={{ fontSize: '13px', color: '#5C5852', textAlign: 'right' }}>{r.cand}</span>
-                  <span style={{ fontSize: '13px', fontWeight: 600, color: r.per !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.per !== null ? eur(r.per) : '—'}</span>
+                  <span style={{ fontSize: '13px', fontWeight: 400, color: r.per !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.per !== null ? eur(r.per) : '—'}</span>
                 </Fragment>
               ))}
             </div>
@@ -353,9 +353,9 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
               <Fragment key={r.id}>
                 <span style={{ fontSize: '13px', color: '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}{r.platform ? <span style={{ color: '#B8B2A8' }}> · {r.platform}</span> : null}</span>
                 <span style={{ fontSize: '13px', color: '#5C5852', textAlign: 'right' }}>{r.leads}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', textAlign: 'right' }}>{eur(r.spend)}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: r.costPerLead !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.costPerLead !== null ? eur(r.costPerLead) : '—'}</span>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: '#1A6629', textAlign: 'right' }}>{r.leads ? r.convRate + ' %' : '—'}</span>
+                <span style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', textAlign: 'right' }}>{eur(r.spend)}</span>
+                <span style={{ fontSize: '13px', fontWeight: 400, color: r.costPerLead !== null ? ACCENT : '#B8B2A8', textAlign: 'right' }}>{r.costPerLead !== null ? eur(r.costPerLead) : '—'}</span>
+                <span style={{ fontSize: '13px', fontWeight: 400, color: '#1A6629', textAlign: 'right' }}>{r.leads ? r.convRate + ' %' : '—'}</span>
               </Fragment>
             ))}
           </div>
@@ -376,14 +376,14 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   )
 }
 
-const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }
+const hcell: React.CSSProperties = { fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400 }
 
 function Stat({ label, value, accent, small, sub, subColor }: { label: string; value: number | string; accent?: string; small?: boolean; sub?: string; subColor?: string }) {
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '15px 17px' }}>
-      <div style={{ fontSize: '11.5px', color: '#7A736A', fontWeight: 500, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: '11.5px', color: '#7A736A', fontWeight: 400, marginBottom: 6 }}>{label}</div>
       <div style={{ fontSize: small ? '20px' : '28px', fontWeight: 400, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
-      {sub && <div style={{ fontSize: '11px', fontWeight: 600, marginTop: 4, color: subColor ?? '#7A736A' }}>{sub}</div>}
+      {sub && <div style={{ fontSize: '11px', fontWeight: 400, marginTop: 4, color: subColor ?? '#7A736A' }}>{sub}</div>}
     </div>
   )
 }
@@ -407,7 +407,7 @@ function Bars({ data, color = DATA_HUE, money, pct, grayLabels, empty }: {
             <div style={{ height: 14, borderRadius: '0 4px 4px 0', background: DATA_TRACK, overflow: 'hidden' }}>
               <div style={{ height: '100%', width: `${d.value > 0 ? Math.max(2, (d.value / max) * 100) : 0}%`, borderRadius: '0 4px 4px 0', background: gray ? DATA_GRAY : color, transition: 'width .35s ease' }} />
             </div>
-            <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.value === 0 ? '#B8B2A8' : '#1C1A17', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 400, color: d.value === 0 ? '#B8B2A8' : '#1C1A17', fontVariantNumeric: 'tabular-nums', textAlign: 'right', whiteSpace: 'nowrap' }}>
               {money ? eur(d.value) : d.value}
               {pct && total > 0 && !money && <span style={{ fontWeight: 400, color: '#7A736A', marginLeft: 6 }}>{Math.round((d.value / total) * 100)} %</span>}
             </span>
@@ -441,7 +441,7 @@ function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }:
         <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'flex-end', gap: 16, padding: '0 8px' }}>
           {data.map((d, i) => (
             <div key={d.label + i} style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 600, color: d.gray ? '#7A736A' : d.value === max ? color : d.value === 0 ? '#B8B2A8' : '#1C1A17' }}>{d.value}</span>
+              <span style={{ fontSize: '12.5px', fontWeight: 400, color: d.gray ? '#7A736A' : d.value === max ? color : d.value === 0 ? '#B8B2A8' : '#1C1A17' }}>{d.value}</span>
               <div style={{ width: '100%', maxWidth: 40, height: Math.max(d.value === 0 ? 2 : 3, Math.round((d.value / top) * plot)), borderRadius: '4px 4px 0 0', background: d.gray ? DATA_GRAY : d.value === max ? color : pale }} />
             </div>
           ))}
@@ -503,7 +503,7 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
   }
   const field = (label: string, hint: string, v: string, set: (x: string) => void) => (
     <div>
-      <label style={{ display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }}>{label}</label>
+      <label style={{ display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }}>{label}</label>
       <div style={{ position: 'relative' }}>
         <input inputMode="decimal" value={v} onChange={(e) => set(e.target.value)} placeholder="0" style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 28px 10px 12px' }} />
         <span style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', fontSize: '13px', color: '#B8B2A8' }}>€</span>
@@ -520,8 +520,8 @@ function CostEditor({ settings, onSettings }: { settings: AiSettings; onSettings
         {field('Foires & salons', 'Stands, déplacements', fairs, setFairs)}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 12 }}>
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.includes('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        <button onClick={save} disabled={saving} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, opacity: saving ? 0.6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer les coûts'}</button>
       </div>
     </div>
   )

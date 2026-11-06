@@ -28,7 +28,7 @@ const SEC = '#5C5852'
 const LIGNE = 'rgba(34,34,34,.1)'
 const GRIS = '#EDE7DE'
 
-const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: '5px 8px', fontSize: 13, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%' }
 const dateCourte = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
 
@@ -157,7 +157,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
   if (!d) {
     return (
       <div style={{ padding: '24px 4px' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>Application mobile</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }}>Application mobile</h1>
         <p style={{ color: erreur ? ACCENT : MUT, fontSize: 14 }}>
           {erreur ? <>Le suivi de formation n’a pas pu être lu ({erreur}). <button style={btn} onClick={lire}>Réessayer</button></> : 'Lecture…'}
         </p>
@@ -175,7 +175,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
     <div style={{ padding: '8px 4px 40px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
         <div style={{ flex: '1 1 auto' }}>
-          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: '-.01em' }}
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.01em' }}
             title="Chaque candidat a son application (avancement, rapport) ; chaque formateur a UN lien pour tous ses blocs et tous ses candidats : il y valide les compétences, ajoute des photos et signe avec le candidat.">Application mobile</h1>
           <div style={{ color: MUT, fontSize: 13.5 }}>Formation des candidats franchisés · {d.candidats.length} dossier{d.candidats.length > 1 ? 's' : ''}</div>
         </div>
@@ -208,7 +208,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
               <div key={c.nom} style={{ borderBottom: `0.5px solid ${LIGNE}` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px' }}>
                   <div style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <button onClick={() => onOuvrirFiche(c.nom)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer', color: '#1C1A17' }}>{c.nom}</button>
+                    <button onClick={() => onOuvrirFiche(c.nom)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 15, fontWeight: 400, cursor: 'pointer', color: '#1C1A17' }}>{c.nom}</button>
                     <div style={{ fontSize: 12.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[c.zone, c.etapeNom].filter(Boolean).join(' · ')}</div>
                   </div>
                   <span style={{ width: 170, flex: '0 0 auto', display: 'flex', gap: 6 }}>
@@ -280,12 +280,12 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                           </span>
                           <span style={{ width: 210, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6 }}>
                             {b.valideLe ? <>
-                              <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, background: '#E7F1E8', color: VERT, fontSize: 12 }}
+                              <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 6, background: '#E7F1E8', color: VERT, fontSize: 12 }}
                                 title={`${b.acquis} acquis sur ${b.total} · ${b.photos} photo${b.photos > 1 ? 's' : ''} · signé par le formateur et le candidat`}>✓ {dateCourte(b.valideLe)} · {b.acquis}/{b.total}</span>
                               <button style={{ ...btn, padding: '3px 7px', fontSize: 11.5, color: SEC }} onClick={() => rouvrir(c, b.n)}>Rouvrir</button>
                             </> : b.formateur
-                              ? <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, background: GRIS, color: SEC, fontSize: 12 }}>en attente{b.photos ? ` · ${b.photos} photo${b.photos > 1 ? 's' : ''}` : ''}</span>
-                              : <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 999, background: '#F8E9EB', color: ACCENT, fontSize: 12 }}>formateur à désigner</span>}
+                              ? <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 6, background: GRIS, color: SEC, fontSize: 12 }}>en attente{b.photos ? ` · ${b.photos} photo${b.photos > 1 ? 's' : ''}` : ''}</span>
+                              : <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 6, background: '#F8E9EB', color: ACCENT, fontSize: 12 }}>formateur à désigner</span>}
                           </span>
                         </div>
                       )
@@ -302,7 +302,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
       {grand && createPortal(
         <div onClick={() => setGrand(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 22, width: 340, maxWidth: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
-            <div style={{ fontSize: 16, fontWeight: 600 }}>{grand.titre}</div>
+            <div style={{ fontSize: 16, fontWeight: 400 }}>{grand.titre}</div>
             <div style={{ fontSize: 12.5, color: MUT, marginBottom: 12 }}>{grand.sous}</div>
             <div style={{ display: 'flex', justifyContent: 'center' }}><Qr url={grand.url} taille={260} /></div>
             <div style={{ fontSize: 11.5, color: MUT, wordBreak: 'break-all', margin: '10px 0 14px' }}>{grand.url}</div>

@@ -5,8 +5,8 @@ import { ecrireReseauDip, INDICATEURS, lireReseauDip, RESEAU_DIP_CLE, RESEAU_DIP
 const FONT = "'Gotham UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 const ACCENT = '#8D1D2C'
 const cell: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 7, padding: '6px 8px', textAlign: 'center' }
-const tete: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }
-const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 7, padding: '6px 11px', fontSize: '12px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }
+const tete: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }
+const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 7, padding: '6px 11px', fontSize: '12px', fontWeight: 400, fontFamily: FONT, cursor: 'pointer' }
 
 /**
  * « Réseau du DIP » (chapitre I, B et C) : le tableau éditable des entreprises du réseau et des exploitants des trois
@@ -50,11 +50,11 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
   return (
     <div style={{ marginTop: 18, border: '1px solid rgba(34,34,34,.08)', borderRadius: 12, overflow: 'hidden', fontFamily: FONT }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
-        <span style={{ fontSize: '13.5px', fontWeight: 600, flex: 1 }}
+        <span style={{ fontSize: '13.5px', fontWeight: 400, flex: 1 }}
           title="DIP, chapitre I : « B - Liste des entreprises appartenant au réseau » et « C - Nombre d’exploitants… depuis ces trois dernières années ». Les mêmes chiffres en FR et en NL ; les phrases sont écrites dans la langue du DIP.">
           Réseau du DIP — entreprises et exploitants (chapitre I, B et C)
         </span>
-        {!enBase && <span style={{ fontSize: '11px', fontWeight: 600, color: '#A0610A', background: '#FBF1E1', borderRadius: 999, padding: '3px 7px' }}
+        {!enBase && <span style={{ fontSize: '11px', fontWeight: 400, color: '#A0610A', background: '#FBF1E1', borderRadius: 6, padding: '3px 7px' }}
           title="Rien n’est encore enregistré : le DIP garde le texte de son modèle. Les valeurs ci-dessous sont celles du modèle, à corriger.">texte du modèle</span>}
       </div>
 
@@ -79,7 +79,7 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
           <tbody>
             {r.annees.map((a, i) => (
               <tr key={i}>
-                <td><input style={{ ...cell, fontWeight: 600 }} inputMode="numeric" value={a.an} onChange={(e) => majAn(i, { an: chiffres(e.target.value) })} /></td>
+                <td><input style={{ ...cell, fontWeight: 400 }} inputMode="numeric" value={a.an} onChange={(e) => majAn(i, { an: chiffres(e.target.value) })} /></td>
                 {INDICATEURS.map((ind) => (
                   <td key={ind.k}><input style={cell} inputMode="numeric" value={a[ind.k]} placeholder="0" onChange={(e) => majAn(i, { [ind.k]: chiffres(e.target.value) })} /></td>
                 ))}
@@ -93,11 +93,11 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <button onClick={() => void enregistrer()} disabled={busy || !modifie}
-          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: busy || !modifie ? 'default' : 'pointer', opacity: busy || !modifie ? 0.5 : 1 }}>
+          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: '13px', fontWeight: 400, fontFamily: FONT, cursor: busy || !modifie ? 'default' : 'pointer', opacity: busy || !modifie ? 0.5 : 1 }}>
           {busy ? 'Enregistrement…' : 'Enregistrer le tableau'}
         </button>
         {enBase && modifie && <button style={{ ...bouton, padding: '9px 14px' }} onClick={() => setR(enBase)}>Annuler</button>}
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
       </div>
     </div>
   )

@@ -61,14 +61,14 @@ export function StageResendModal({
       <div style={{ position: 'relative', width: 'min(560px, 100%)', maxHeight: '86vh', overflowY: 'auto', background: '#FFFFFF', borderRadius: 12, boxShadow: '0 18px 50px rgba(0,0,0,.28)', color: '#1C1A17' }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '22px 24px 0' }}>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>Renvoyer · {stageName}</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.18em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }}>Renvoyer · {stageName}</div>
             <div style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', marginTop: 5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{candidate}</div>
           </div>
           <button onClick={onClose} aria-label="Fermer" style={{ flex: '0 0 auto', width: 34, height: 34, borderRadius: 8, border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', cursor: 'pointer', fontSize: 16, lineHeight: 1, fontFamily: 'inherit' }}>×</button>
         </div>
 
         <div style={{ padding: '18px 24px 24px' }}>
-          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 10 }}>Par quel canal</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 10 }}>Par quel canal</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {LIGNES.map((l) => {
               const bloque = !dispo(l.k)
@@ -83,7 +83,7 @@ export function StageResendModal({
                     onChange={() => setCoche((c) => ({ ...c, [l.k]: !c[l.k] }))}
                     style={{ width: 16, height: 16, accentColor: ACCENT, marginTop: 2, flex: '0 0 auto' }} />
                   <span style={{ minWidth: 0 }}>
-                    <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{l.icone} {l.nom}</span>
+                    <span style={{ fontSize: '13.5px', fontWeight: 400 }}>{l.icone} {l.nom}</span>
                     {(bloque || l.aide) && (
                       <span style={{ display: 'block', fontSize: '11.5px', color: bloque ? '#9B2C2C' : '#7A736A', lineHeight: 1.5, marginTop: 2 }}>
                         {bloque ? caps[l.k].raison : l.aide}
@@ -113,9 +113,9 @@ export function StageResendModal({
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-            <button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 18px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+            <button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 18px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
             <button onClick={() => onSend(choisis, avecForm)} disabled={choisis.length === 0}
-              style={{ border: 'none', background: choisis.length ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '10px 20px', fontSize: '12.5px', fontWeight: 600, cursor: choisis.length ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: choisis.length ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '10px 20px', fontSize: '12.5px', fontWeight: 400, cursor: choisis.length ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               Envoyer{choisis.length > 1 ? ` (${choisis.length} canaux)` : ''}
             </button>
           </div>

@@ -32,14 +32,14 @@ export const KINDS: { value: OppKind; label: string; bg: string; fg: string }[] 
 ]
 const kindStyle = (k: string): React.CSSProperties => {
   const o = KINDS.find((x) => x.value === k)
-  return { display: 'inline-flex', alignItems: 'center', borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', alignItems: 'center', borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 400, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
 }
 const kindLabel = (k: string) => KINDS.find((x) => x.value === k)?.label ?? k
 
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
 
 export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau }: {
@@ -228,20 +228,20 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5852', cursor: 'pointer' }}>
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Voir les archivés
           </label>
-          <button onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>+ Ajouter un emplacement</button>
+          <button onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>+ Ajouter un emplacement</button>
         </div>
       </div>
 
       <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', boxShadow: 'none' }}>
         {items.some((o) => o.ready === false) && (
           <div style={{ background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.16)', padding: '12px 18px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5852' }}>
-            <b style={{ color: ACCENT, fontWeight: 600 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin (emplacements de la page franchise).
+            <b style={{ color: ACCENT, fontWeight: 400 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin (emplacements de la page franchise).
           </div>
         )}
         {lectureKo && (
           <div style={{ padding: '18px 22px', textAlign: 'center', color: '#9B2C2C', fontSize: '13.5px' }}>
             Les emplacements n'ont pas pu être lus — rien n'est perdu.{' '}
-            <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
+            <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 400, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
           </div>
         )}
         {!lu && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#7A736A', fontSize: '13.5px' }}>Lecture des emplacements…</div>}
@@ -250,7 +250,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
+              <div style={{ fontSize: '14.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
             {/* Langue du lieu : colonne de largeur FIXE (les badges restent alignés d'une ligne à l'autre). */}
@@ -267,7 +267,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                     style={{ position: 'relative', width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: empl ? ACCENT : '#E6E0D8', transition: 'background .15s' }}>
                     <span style={{ position: 'absolute', top: 3, left: empl ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.2)', transition: 'left .15s' }} />
                   </button>
-                  <span style={{ width: 82, flex: '0 0 auto', fontSize: '12px', fontWeight: 600, color: empl ? '#1C1A17' : '#7A736A' }}>{empl ? 'Emplacement' : 'Zone'}</span>
+                  <span style={{ width: 82, flex: '0 0 auto', fontSize: '12px', fontWeight: 400, color: empl ? '#1C1A17' : '#7A736A' }}>{empl ? 'Emplacement' : 'Zone'}</span>
                   {empl && !o.archived && onAssistant
                     ? <button onClick={() => onAssistant(o.id)} title={impl ? 'Remplir le dossier d’implantation, étape par étape (fiche, photos, investissement, exploitation, dossier PDF)' : 'Le dossier d’implantation se crée à l’ouverture'}
                         style={{ ...btn(), padding: '6px 11px', fontSize: '11.5px', whiteSpace: 'nowrap', background: ACCENT, color: '#fff', borderColor: ACCENT }}>Dossier d’implantation ›</button>
@@ -280,7 +280,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                 existe sur chaque ligne, vide s'il n'y a rien à y mettre. */}
             <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
               {o.assignedCandidateId
-                ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
+                ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 400, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
                 : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
             </span>
             <span style={{ width: 104, flex: '0 0 auto' }}>
@@ -290,7 +290,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: o.ready === false ? 'default' : 'pointer', opacity: o.ready === false ? 0.5 : 1, whiteSpace: 'nowrap' }}
                 >
                   <input type="checkbox" checked={!!o.onLanding} disabled={o.ready === false} onChange={() => toggleLanding(o)} style={{ width: 15, height: 15, accentColor: ACCENT, cursor: o.ready === false ? 'default' : 'pointer' }} />
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: o.onLanding ? '#1A6629' : '#7A736A' }}>Sur le site</span>
+                  <span style={{ fontSize: '12px', fontWeight: 400, color: o.onLanding ? '#1A6629' : '#7A736A' }}>Sur le site</span>
                 </label>
               )}
             </span>
@@ -310,7 +310,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
           <div onClick={close} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
           <div style={{ position: 'relative', width: '100%', maxWidth: 1240, background: '#FFFFFF', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 26, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
-              <div style={{ fontSize: '19px', fontWeight: 600 }}>{editing.id ? 'Éditer l’emplacement' : 'Nouvel emplacement'}</div>
+              <div style={{ fontSize: '19px', fontWeight: 400 }}>{editing.id ? 'Éditer l’emplacement' : 'Nouvel emplacement'}</div>
               <button onClick={close} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
             </div>
 
@@ -366,10 +366,10 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                 return (
                   <div style={{ gridColumn: '1 / -1', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '13px 15px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: '#5C5852' }}>🏗 Chiffres du dossier d'implantation <span style={{ color: '#B8B2A8', fontWeight: 400 }}>· {impl.code}</span></span>
+                      <span style={{ fontSize: '12px', fontWeight: 400, color: '#5C5852' }}>🏗 Chiffres du dossier d'implantation <span style={{ color: '#B8B2A8', fontWeight: 400 }}>· {impl.code}</span></span>
                       {onOpenImplantation && (
                         <button onClick={() => onOpenImplantation(impl.id)}
-                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>
+                          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }}>
                           Ouvrir l'implantation →
                         </button>
                       )}
@@ -398,12 +398,12 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                   setEditing((e) => e && { ...e, lat: p.lat, lng: p.lng })
                   setLocMsg({ ok: true, t: `Situé : ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)} — à enregistrer.` })
                 }}
-                style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
+                style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 400, cursor: locBusy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: locBusy ? 0.6 : 1 }}>
                 {locBusy ? 'Localisation…' : '📍 Localiser par le code postal'}
               </button>
-              {locMsg && <span style={{ fontSize: '12px', fontWeight: 500, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
+              {locMsg && <span style={{ fontSize: '12px', fontWeight: 400, color: locMsg.ok ? '#1A6629' : '#9B2C2C' }}>{locMsg.t}</span>}
               {editing.lat != null && editing.lng != null && (
-                <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: ACCENT, fontWeight: 600 }}>Voir sur Google Maps ↗</a>
+                <a href={`https://www.google.com/maps/search/?api=1&query=${editing.lat},${editing.lng}`} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: ACCENT, fontWeight: 400 }}>Voir sur Google Maps ↗</a>
               )}
             </div>
 
@@ -423,10 +423,10 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', margin: '18px 0 0', paddingTop: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                <span style={{ flex: 1, fontSize: '12px', color: '#5C5852', fontWeight: 600 }}>Études de marché (PDF)</span>
+                <span style={{ flex: 1, fontSize: '12px', color: '#5C5852', fontWeight: 400 }}>Études de marché (PDF)</span>
                 <a href={scoutingUrl({ lat: editing.lat, lng: editing.lng, cp: editing.postalCode ?? '', lieu: [editing.city, editing.spot].filter(Boolean).join(' — ') })} target="_blank" rel="noopener noreferrer"
                   title="Ouvre l’Étude de faisabilité (Scouting) sur ce lieu dans un nouvel onglet : « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
-                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
+                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 400, textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <MarketFile title="Pré-étude de marché" tag="Annexe 4 du DIP" url={editing.marketPre} pending={preFile} onPick={setPreFile} onClear={() => clearMarket('pre')} />
@@ -446,13 +446,13 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                   cps={zoneEd.cps} exclusif={zoneEd.exclusif} autres={zones.filter((z) => z.oppId !== editing.id)}
                   onChange={(cps, exclusif) => setZoneEd({ cps, exclusif, modifiee: true })} />
               : <div style={{ border: '1px solid #E6E0D8', borderRadius: 12, padding: 16, fontSize: '12.5px', color: zoneKo ? '#9B2C2C' : '#7A736A' }}>
-                  {zoneKo ? <>⚠ La zone de chalandise n’a pas pu être lue. <button onClick={() => void chargerZone(editing.id)} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Réessayer</button></> : 'Zone de chalandise…'}
+                  {zoneKo ? <>⚠ La zone de chalandise n’a pas pu être lue. <button onClick={() => void chargerZone(editing.id)} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Réessayer</button></> : 'Zone de chalandise…'}
                 </div>}
             </div>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 22 }}>
-              <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: 13, fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-              <button onClick={close} style={{ background: 'none', border: '1px solid rgba(34,34,34,.15)', color: '#5C5852', borderRadius: 8, padding: '13px 22px', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+              <button onClick={save} disabled={busy} style={{ flex: 1, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: 13, fontSize: '14px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+              <button onClick={close} style={{ background: 'none', border: '1px solid rgba(34,34,34,.15)', color: '#5C5852', borderRadius: 8, padding: '13px 22px', fontSize: '14px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
             </div>
           </div>
         </div>
@@ -476,13 +476,13 @@ function MarketFile({ title, tag, url, pending, onPick, onClear }: {
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '10px 12px' }}>
       <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 8, background: '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>📄</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', display: 'flex', alignItems: 'center', gap: 8 }}>{title}
-          {tag && <span style={{ fontSize: 10.5, fontWeight: 500, color: '#5C5852', background: '#EDE7DE', borderRadius: 999, padding: '2px 6px', whiteSpace: 'nowrap' }}>{tag}</span>}</div>
+        <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', display: 'flex', alignItems: 'center', gap: 8 }}>{title}
+          {tag && <span style={{ fontSize: 10.5, fontWeight: 400, color: '#5C5852', background: '#EDE7DE', borderRadius: 6, padding: '2px 6px', whiteSpace: 'nowrap' }}>{tag}</span>}</div>
         <div style={{ fontSize: '11.5px', color: '#7A736A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {pending
             ? `${pending.name} — à enregistrer`
             : url
-              ? <a href={url} target="_blank" rel="noreferrer" style={{ color: '#2E5FA6', fontWeight: 600, textDecoration: 'none' }}>Voir le PDF ↗</a>
+              ? <a href={url} target="_blank" rel="noreferrer" style={{ color: '#2E5FA6', fontWeight: 400, textDecoration: 'none' }}>Voir le PDF ↗</a>
               : 'Aucun fichier'}
         </div>
       </div>
@@ -496,5 +496,5 @@ function MarketFile({ title, tag, url, pending, onPick, onClear }: {
 }
 
 function btn(): React.CSSProperties {
-  return { background: '#fff', border: '1px solid rgba(34,34,34,.14)', color: '#5C5852', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+  return { background: '#fff', border: '1px solid rgba(34,34,34,.14)', color: '#5C5852', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 }

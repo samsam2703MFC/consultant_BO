@@ -67,10 +67,10 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
     width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17',
     background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '12px 14px',
   }
-  const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 8 }
+  const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 8 }
   const linkBtn: React.CSSProperties = { background: 'none', border: 'none', cursor: 'pointer', fontSize: '12.5px', color: '#7A736A', fontFamily: FONT, textDecoration: 'underline', textUnderlineOffset: 3 }
   const card: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 28, boxShadow: 'none' }
-  const cta: React.CSSProperties = { width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '13px', fontSize: '14px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }
+  const cta: React.CSSProperties = { width: '100%', background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '13px', fontSize: '14px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.7 : 1, fontFamily: FONT }
   const errLine = <div style={{ fontSize: '12.5px', color: ACCENT, marginBottom: 16, lineHeight: 1.4 }}>{err}</div>
   const title = mode === 'login' ? 'Connexion' : mode === 'ask' ? 'Mot de passe oublié' : 'Nouveau mot de passe'
 
@@ -79,7 +79,7 @@ export default function LoginGate({ onDone }: { onDone: (user: CrmUser) => void 
       <div style={{ width: '100%', maxWidth: 400 }}>
         <div style={{ textAlign: 'center', marginBottom: 26 }}>
           <img src="img/logo.png" alt="L'Atelier By" style={{ height: 34, marginBottom: 18 }} />
-          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>Espace consultant · CRM</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.2em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }}>Espace consultant · CRM</div>
           <h1 style={{ fontWeight: 400, fontSize: '26px', letterSpacing: '-.02em', margin: '10px 0 0' }}>{title}</h1>
         </div>
 

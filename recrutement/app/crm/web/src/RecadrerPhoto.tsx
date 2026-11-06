@@ -103,7 +103,7 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 18, width: W + 36, maxWidth: '100%', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ display: 'block', fontSize: 15, fontWeight: 600 }}>Recadrer — {titre}</span>
+            <span style={{ display: 'block', fontSize: 15, fontWeight: 400 }}>Recadrer — {titre}</span>
             <span style={{ display: 'block', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{position ? `${position} · ` : ''}{fichier.name} · {mo(fichier.size)}{img ? ` · ${iw} × ${ih} px` : ''}</span>
           </span>
           <button type="button" onClick={onAnnuler} aria-label="Fermer" style={{ width: 28, height: 28, border: 'none', borderRadius: 8, background: '#EDE7DE', cursor: 'pointer' }}>✕</button>
@@ -111,7 +111,7 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
         <div role="group" aria-label="Format" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {FORMATS.map((f) => (
             <button key={f.k} type="button" aria-pressed={format === f.k} onClick={() => changerFormat(f.k)}
-              style={{ border: 'none', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontWeight: 500, fontFamily: FONT, cursor: 'pointer', background: format === f.k ? ACCENT : '#EDE7DE', color: format === f.k ? '#fff' : '#1C1A17' }}>{f.l}</button>
+              style={{ border: 'none', borderRadius: 8, padding: '6px 10px', fontSize: 12.5, fontWeight: 400, fontFamily: FONT, cursor: 'pointer', background: format === f.k ? ACCENT : '#EDE7DE', color: format === f.k ? '#fff' : '#1C1A17' }}>{f.l}</button>
           ))}
         </div>
         <div title="Glisser pour cadrer · molette ou curseur pour zoomer"
@@ -131,9 +131,9 @@ export default function RecadrerPhoto({ fichier, titre, format: formatInitial = 
         </label>
         {erreur && img && <div style={{ fontSize: 12, color: '#9B2C2C' }}>⚠ {erreur}</div>}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-          <button type="button" onClick={onAnnuler} style={{ border: 'none', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 500, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>
+          <button type="button" onClick={onAnnuler} style={{ border: 'none', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 400, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>
           <button type="button" onClick={() => void valider()} disabled={!img || occupe}
-            style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, fontFamily: FONT, cursor: !img || occupe ? 'default' : 'pointer', opacity: !img || occupe ? 0.5 : 1 }}>
+            style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 400, fontFamily: FONT, cursor: !img || occupe ? 'default' : 'pointer', opacity: !img || occupe ? 0.5 : 1 }}>
             {occupe ? 'Recadrage…' : 'Recadrer et ajouter'}
           </button>
         </div>

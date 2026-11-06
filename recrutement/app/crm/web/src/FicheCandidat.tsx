@@ -265,7 +265,7 @@ export function FicheCandidat({
                         ['sans_reponse', '📵 Pas de réponse', 2],
                       ] as const).map(([k, lbl, j]) => (
                         <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
-                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
+                          style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
                       ))}
                       {issue && (
                         <>
@@ -278,21 +278,21 @@ export function FicheCandidat({
                       )}
                       <div style={{ display: 'flex', gap: 6 }}>
                         <button onClick={() => { setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                          style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
                         <button disabled={!issue || busy}
                           onClick={() => { onRappelTraite(issue!, quandSuite || null); setTraiteOuvert(false); setIssue(null); setQuandSuite('') }}
-                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
+                          style={{ flex: 1, border: 'none', background: issue ? '#1A6629' : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: issue && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Enregistrer</button>
                       </div>
                     </div>
                   ) : null
-  const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '0 0 8px' }
-  const ic: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
-  const chip: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: '12px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT }
+  const lb: React.CSSProperties = { fontSize: '10px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, margin: '0 0 8px' }
+  const ic: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, height: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT, flex: '0 0 auto' }
+  const chip: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: '12px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', fontFamily: FONT }
   const champ: React.CSSProperties = { border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '9px 12px', fontSize: '13px', fontFamily: FONT, background: '#fff' }
   const tab = (k: Onglet, titre: string, n?: React.ReactNode): React.ReactNode => (
     <button onClick={() => setOnglet(k)}
       style={{
-        padding: '13px 15px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
+        padding: '13px 15px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT,
         background: 'none', border: 'none', borderBottom: '2px solid ' + (onglet === k ? ACCENT : 'transparent'),
         color: onglet === k ? '#1C1A17' : '#7A736A', marginBottom: -1,
       }}>
@@ -311,23 +311,23 @@ export function FicheCandidat({
               fiche s'ouvrait depuis un emplacement, la recherche ou un lien. */}
           {photo
             ? <AvatarPhoto initiales={initiales} nom={c.name} {...photo} />
-            : <span className="crm-fiche-av" style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 600, flex: '0 0 auto' }}>{initiales}</span>}
+            : <span className="crm-fiche-av" style={{ width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 400, flex: '0 0 auto' }}>{initiales}</span>}
           <div className="crm-fiche-qui" style={{ flex: 1, minWidth: 0 }}>
             <div className="crm-fiche-nomligne" style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
-              <span className="crm-fiche-nom" style={{ fontSize: '18px', fontWeight: 600, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
+              <span className="crm-fiche-nom" style={{ fontSize: '18px', fontWeight: 400, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{c.name}</span>
               {/* Statut du dossier (« gardé autrement », immersion GO…) : il
                   était enregistré mais plus affiché nulle part. */}
               {/* Langue : visible d'emblée, avant d'écrire ou d'appeler. */}
               {c.lang && c.lang !== 'fr' && (
                 <span title={`Langue du candidat : ${c.lang === 'nl' ? 'néerlandais' : 'anglais'} — tout lui est envoyé dans cette langue (réglable dans Profil).`}
-                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.24)', borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', letterSpacing: '.04em' }}>
+                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 400, color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.24)', borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', letterSpacing: '.04em' }}>
                   {c.lang.toUpperCase()}
                 </span>
               )}
               {/* Le lieu souhaité à côté du nom (la carte « Candidat X — Lieu
                   souhaité » de la feuille du client) : on le lit avant d'appeler. */}
               <span title={`Lieu souhaité : ${c.zone || 'à définir'} — se change dans Profil → Emplacement visé`} className="crm-fiche-lieu"
-                style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 600, color: c.zone ? ACCENT : '#7A736A', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(34,34,34,.12)'), borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                style={{ flex: '0 1 auto', minWidth: 0, maxWidth: 340, fontSize: '11.5px', fontWeight: 400, color: c.zone ? ACCENT : '#7A736A', background: c.zone ? '#F9EEF0' : '#F4F1EC', border: '1px solid ' + (c.zone ? 'rgba(141,29,44,.22)' : 'rgba(34,34,34,.12)'), borderRadius: 8, padding: '3px 9px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 📍 Lieu souhaité : {c.zone || 'à définir'}
               </span>
               {/* Langue du lieu visé (FR, NL, FR · NL, DE) — la même que dans Emplacements et Localisations. */}
@@ -336,7 +336,7 @@ export function FicheCandidat({
               <span style={{ flex: '0 0 auto' }}><ChoixFormule valeur={c.formule} onChange={(f) => onFormule?.(f)} desactive={!onFormule} /></span>
               {c.leadStatus && !clos && (
                 <span title="Statut du dossier — se change par « Arrêter le parcours » → « Le garder autrement »."
-                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 8, padding: '3px 10px', whiteSpace: 'nowrap' }}>
+                  style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 400, color: AMBRE, background: '#FBF6EC', border: '1px solid rgba(138,98,21,.22)', borderRadius: 8, padding: '3px 10px', whiteSpace: 'nowrap' }}>
                   {c.leadStatus}
                 </span>
               )}
@@ -362,7 +362,7 @@ export function FicheCandidat({
           <div className="crm-fiche-etape" style={{ flex: '0 0 auto', fontSize: '12.5px', maxWidth: 300, textAlign: 'right' }}>
             {clos
               ? <b style={{ color: abouti ? VERT : ACCENT }}>{abouti ? 'Parcours abouti' : (c.closureReason || 'Parcours arrêté')}</b>
-              : <><b style={{ fontWeight: 600 }}>{etape?.name ?? ''}</b></>}
+              : <><b style={{ fontWeight: 400 }}>{etape?.name ?? ''}</b></>}
             {/* Qui fait cette étape — réglé dans Paramètres → Recrutement → Parcours. */}
             {!clos && qui && (
               <div title="Qui s'occupe de cette étape — Paramètres → Recrutement → Parcours → l'étape → « Qui s'en occupe »"
@@ -380,7 +380,7 @@ export function FicheCandidat({
             <Ligne icone="📞" texte={c.phone || '—'} />
             {/* Son dernier SMS n'est jamais arrivé (accusé de l'opérateur) : le numéro est à vérifier. */}
             {c.smsNonDelivre && (
-              <div title={`Réponse de l'opérateur : ${c.smsNonDelivre.statut}`} style={{ fontSize: '11.5px', fontWeight: 600, color: '#9B2C2C', margin: '0 0 4px 26px' }}>
+              <div title={`Réponse de l'opérateur : ${c.smsNonDelivre.statut}`} style={{ fontSize: '11.5px', fontWeight: 400, color: '#9B2C2C', margin: '0 0 4px 26px' }}>
                 📵 Dernier SMS non reçu · {libelleSmsStatut(c.smsNonDelivre.statut)}
               </div>
             )}
@@ -388,7 +388,7 @@ export function FicheCandidat({
             <Ligne icone="📍" texte={c.zone || 'En attente'} />
             {profil && (
               <button onClick={() => setOnglet('profil')}
-                style={{ border: 'none', background: 'none', padding: '4px 0 0', fontSize: '12px', fontWeight: 600, color: ACCENT, cursor: 'pointer', fontFamily: FONT }}>
+                style={{ border: 'none', background: 'none', padding: '4px 0 0', fontSize: '12px', fontWeight: 400, color: ACCENT, cursor: 'pointer', fontFamily: FONT }}>
                 Modifier le profil ›
               </button>
             )}
@@ -412,7 +412,7 @@ export function FicheCandidat({
                   lisait que l'absence, jamais la présence. */}
               {rappel ? (
                 <>
-                  <b style={{ fontWeight: 600, color: rappelEnRetard ? '#9B2C2C' : '#1A6629' }}>{rappel.quand}</b>
+                  <b style={{ fontWeight: 400, color: rappelEnRetard ? '#9B2C2C' : '#1A6629' }}>{rappel.quand}</b>
                   <div style={{ color: '#5C5852', marginTop: 3, lineHeight: 1.5 }}>{rappel.motif}</div>
                   {/* Refermer un rappel ne disait RIEN de ce qui s'est passé, et
                       ne posait pas la suite : le dossier quittait la file du
@@ -420,7 +420,7 @@ export function FicheCandidat({
                       de l'appel, et on propose aussitôt le rappel suivant. */}
                   {onRappelTraite && !traiteOuvert && (
                     <button onClick={() => setTraiteOuvert(true)} disabled={busy}
-                      style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 12px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 12px', fontSize: '12.5px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                       📞 Traiter l'appel
                     </button>
                   )}
@@ -428,13 +428,13 @@ export function FicheCandidat({
                 </>
               ) : (
                 <>
-              <b style={{ fontWeight: 600 }} title="Sans rappel, ce dossier ne reviendra pas de lui-même.">Rien de prévu</b>
+              <b style={{ fontWeight: 400 }} title="Sans rappel, ce dossier ne reviendra pas de lui-même.">Rien de prévu</b>
               {panneauAppel}
               {/* Poser un rappel fermait la fiche pour ouvrir l'ancienne
                   modale. Deux champs suffisent : quand, et pourquoi. */}
               {traiteOuvert ? null : !rappelOuvert ? (
                 <button onClick={() => setRappelOuvert(true)}
-                  style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                  style={{ width: '100%', marginTop: 9, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
                   + Planifier un rappel
                 </button>
               ) : (
@@ -445,10 +445,10 @@ export function FicheCandidat({
                     style={{ width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px' }} />
                   <div style={{ display: 'flex', gap: 6 }}>
                     <button onClick={() => { setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
-                      style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
+                      style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>
                     <button disabled={!rappelQuand || busy}
                       onClick={() => { onPlanifier(rappelQuand, rappelMotif.trim() || 'À rappeler'); setRappelOuvert(false); setRappelQuand(''); setRappelMotif('') }}
-                      style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
+                      style={{ flex: 1, border: 'none', background: rappelQuand ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: rappelQuand && !busy ? 'pointer' : 'default', fontFamily: FONT }}>Poser le rappel</button>
                   </div>
                 </div>
               )}
@@ -473,12 +473,12 @@ export function FicheCandidat({
                   sur l'étape en cours. */}
               {consultation && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EFEDF6', border: '1px solid rgba(75,63,122,.2)', borderRadius: 10, padding: '10px 13px', marginBottom: 12 }}>
-                  <span style={{ fontSize: '12.5px', color: '#4B3F7A', fontWeight: 600 }}>
+                  <span style={{ fontSize: '12.5px', color: '#4B3F7A', fontWeight: 400 }}>
                     Consultation de l'étape {vueIdx + 1} · {etape?.name} — {vueIdx < ici ? 'déjà franchie' : 'à venir : le candidat reste à l’étape ' + (ici + 1)}.
                   </span>
                   {onVue && (
                     <button onClick={() => onVue(null)}
-                      style={{ marginLeft: 'auto', border: '1px solid rgba(75,63,122,.3)', background: '#fff', color: '#4B3F7A', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                      style={{ marginLeft: 'auto', border: '1px solid rgba(75,63,122,.3)', background: '#fff', color: '#4B3F7A', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
                       Revenir à l'étape en cours
                     </button>
                   )}
@@ -487,7 +487,7 @@ export function FicheCandidat({
                   {onRamener && vueIdx < ici && !c.closed && (
                     <button onClick={() => onRamener(vueIdx)} disabled={busy}
                       title={`Le dossier repasse à l'étape ${vueIdx + 1} ; les étapes suivantes redeviennent à faire. Rien n'est envoyé au candidat.`}
-                      style={{ border: 'none', background: '#4B3F7A', color: '#fff', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                      style={{ border: 'none', background: '#4B3F7A', color: '#fff', borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                       ↩ Ramener le dossier à cette étape
                     </button>
                   )}
@@ -511,7 +511,7 @@ export function FicheCandidat({
                       title={consultation
                         ? `Renvoyer l'e-mail de l'étape ${vueIdx + 1} · ${etape?.name ?? ''} (aperçu avant envoi)`
                         : "Renvoyer l'e-mail de cette étape (aperçu avant envoi)"}
-                      style={consultation ? { ...chip, borderColor: 'rgba(75,63,122,.35)', color: '#4B3F7A', fontWeight: 600 } : chip}>
+                      style={consultation ? { ...chip, borderColor: 'rgba(75,63,122,.35)', color: '#4B3F7A', fontWeight: 400 } : chip}>
                       ↻ Renvoyer l'e-mail{consultation ? ` de l'étape ${vueIdx + 1}` : ''}
                     </button>
                     {/* Un rendez-vous ouvre LA fenêtre complète (type, visio,
@@ -542,7 +542,7 @@ export function FicheCandidat({
                           {([[true, '🔒 Privée'], [false, '👁 Publique']] as const).map(([v, lbl]) => (
                             <button key={String(v)} role="radio" aria-checked={notePrivee === v} onClick={() => setNotePrivee(v)}
                               title={v ? 'Interne à l’équipe — jamais sur un document remis au candidat.' : 'Peut figurer sur le document de suivi imprimé.'}
-                              style={{ border: 'none', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: notePrivee === v ? '#fff' : 'transparent', color: notePrivee === v ? '#1C1A17' : '#7A736A', boxShadow: notePrivee === v ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
+                              style={{ border: 'none', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: notePrivee === v ? '#fff' : 'transparent', color: notePrivee === v ? '#1C1A17' : '#7A736A', boxShadow: notePrivee === v ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
                               {lbl}
                             </button>
                           ))}
@@ -578,11 +578,11 @@ export function FicheCandidat({
                               {/* Accusé de l'opérateur (maquette validée, oct. 2026) : arrivé ou pas sur son téléphone. */}
                               {(() => {
                                 const v = f.sms.sens === 'out' ? smsStatutVue(f.sms.statut, f.sms.statutAt) : null
-                                return v && <> · <span title={v.titre} style={{ display: 'inline-flex', alignItems: 'center', height: 17, borderRadius: 999, padding: '0 6px', fontWeight: 600,
+                                return v && <> · <span title={v.titre} style={{ display: 'inline-flex', alignItems: 'center', height: 17, borderRadius: 6, padding: '0 6px', fontWeight: 400,
                                   background: v.ton === 'ok' ? '#E7F2EA' : v.ton === 'ko' ? '#FBEEEF' : '#EDE7DE', color: v.ton === 'ok' ? '#1A6629' : v.ton === 'ko' ? '#9B2C2C' : '#5C5852' }}>{v.label}</span></>
                               })()}
                               {f.sms.nouveau && <b style={{ color: '#2E5E8C' }}> · nouveau</b>}
-                              {f.sms.sens === 'in' && composeurSms && !smsOuvert && <> · <button onClick={() => setSmsOuvert(true)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: '10.5px', cursor: 'pointer', fontFamily: FONT }}>Répondre</button></>}
+                              {f.sms.sens === 'in' && composeurSms && !smsOuvert && <> · <button onClick={() => setSmsOuvert(true)} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, fontSize: '10.5px', cursor: 'pointer', fontFamily: FONT }}>Répondre</button></>}
                             </div>
                           </div>
                         </div>
@@ -596,7 +596,7 @@ export function FicheCandidat({
                             // Note d'un lead Meta : provenance, badges, réponses au clic (maquette B).
                             ? <CarteLead lead={f.lead} ouvert={!!leadsOuverts[c.name + '\n' + f.title]} onBascule={() => setLeadsOuverts((o) => ({ ...o, [c.name + '\n' + f.title]: !o[c.name + '\n' + f.title] }))} />
                             : <>
-                              <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
+                              <div style={{ fontWeight: 400, overflowWrap: 'anywhere' }}>{f.icon} {f.title}</div>
                               {f.sub ? <div style={{ color: '#7A736A', fontSize: '12.5px', marginTop: 2 }}>{f.sub}</div> : null}
                             </>}
                         </div>
@@ -625,11 +625,11 @@ export function FicheCandidat({
                         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '12px 14px', marginBottom: 8, fontSize: '13px', background: '#fff' }}>
                           <span>📄</span>
                           <span style={{ flex: 1, minWidth: 0 }}>
-                            <span style={{ fontWeight: 600 }}>{d.nom}</span>
+                            <span style={{ fontWeight: 400 }}>{d.nom}</span>
                             {!d.requis && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · facultatif</span>}
                             {d.recu && d.quand && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Reçu · {d.quand}</span>}
                           </span>
-                          <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
+                          <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, flex: '0 0 auto', background: d.recu ? '#E7F2EA' : '#FBF6EC', color: d.recu ? VERT : AMBRE }}>
                             {d.recu ? 'reçu' : 'à recevoir'}
                           </span>
                           {/* Recevoir une pièce se fait ICI. C'était la seule
@@ -637,16 +637,16 @@ export function FicheCandidat({
                               d'empiler une deuxième surface d'action. */}
                           {d.recu
                             ? <button onClick={() => onDoc(d.nom, false)} title="Marquer comme non reçu"
-                                style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Retirer</button>
+                                style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#7A736A', borderRadius: 8, padding: '6px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Retirer</button>
                             : (
                               <span style={{ flex: '0 0 auto', display: 'inline-flex', gap: 6 }}>
                                 <label title="Joindre le fichier reçu"
-                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
                                   📎 Joindre
                                   <input type="file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onDoc(d.nom, true, f.name) }} style={{ display: 'none' }} />
                                 </label>
                                 <button onClick={() => onDoc(d.nom, true)} title="Reçu par un autre canal (courrier, remise en main propre…)"
-                                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✓ Reçu</button>
+                                  style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 11px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>✓ Reçu</button>
                               </span>
                             )}
                         </div>
@@ -672,21 +672,21 @@ export function FicheCandidat({
                         <button onClick={() => !f.attendu && setFormOuvert(ouvert ? null : i)} aria-expanded={ouvert}
                           style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 'none', background: 'none', cursor: !f.attendu && f.detail?.length ? 'pointer' : 'default', fontFamily: FONT, textAlign: 'left' }}>
                           <span>📝</span>
-                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>{f.nom}</span>
+                          <span style={{ flex: 1, minWidth: 0, fontWeight: 400 }}>{f.nom}</span>
                           {f.attendu ? (
                             <>
-                              <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
+                              <span style={{ borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, background: '#FBF6EC', color: AMBRE, flex: '0 0 auto' }}>en attente</span>
                               {f.formId != null && onRenvoyerForm && (
                                 <span onClick={(e) => { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) }} role="button" tabIndex={0}
                                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRenvoyerForm(f.formId!, f.nom) } }}
                                   title="Lui renvoyer le lien du questionnaire par e-mail et par SMS"
-                                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>↻ Renvoyer</span>
+                                  style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>↻ Renvoyer</span>
                               )}
                               {f.formId != null && (
                                 <span onClick={(e) => { e.stopPropagation(); onRemplir(f.formId!) }} role="button" tabIndex={0}
                                   onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onRemplir(f.formId!) } }}
                                   title="Le candidat est au téléphone ? Posez-lui les questions et saisissez ses réponses."
-                                  style={{ flex: '0 0 auto', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>📞 Remplir avec le candidat</span>
+                                  style={{ flex: '0 0 auto', border: '1px solid rgba(141,29,44,.3)', background: '#fff', color: ACCENT, borderRadius: 8, padding: '6px 12px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>📞 Remplir avec le candidat</span>
                               )}
                             </>
                           ) : (
@@ -734,7 +734,7 @@ export function FicheCandidat({
                     clôtures anciennes (et celles de « Retenir ») n'ont leur
                     note QUE sur la fiche, pas dans le fil. */}
                 <span className="crm-fb-msg" style={{ flex: '1 1 0', minWidth: 0, fontSize: '12.5px', color: '#7A736A', lineHeight: 1.45 }}>
-                  <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 600 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
+                  <b style={{ color: abouti ? VERT : ACCENT, fontWeight: 400 }}>{abouti ? 'Dossier clôturé' : 'Parcours arrêté'}</b>
                   {c.closedDate ? ` le ${c.closedDate}` : ''}{c.closureReason ? ` — ${c.closureReason}` : ''}
                   {etapeArret ? <> · à l'étape « {etapeArret} »</> : null}
                   {c.closedBy ? <> · par {c.closedBy}</> : null}
@@ -744,7 +744,7 @@ export function FicheCandidat({
                 </span>
                 {onImprimerDossier && (
                   <button onClick={onImprimerDossier} title="Imprimer le dossier complet (étapes, documents, motif et note de clôture)" className="crm-fb-sec"
-                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '10px 14px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
                     🖨 Imprimer le dossier
                   </button>
                 )}
@@ -752,7 +752,7 @@ export function FicheCandidat({
                     la dernière raison d'en sortir. */}
                 {onRouvrir && (
                   <button onClick={onRouvrir} disabled={busy} className="crm-fb-sec"
-                    style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 10, padding: '10px 16px', fontSize: '13px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ↺ Rouvrir le parcours
                   </button>
                 )}
@@ -766,7 +766,7 @@ export function FicheCandidat({
                 {onRamener && ici > 0 && (
                   <button onClick={() => onRamener(ici - 1)} disabled={busy}
                     title={`Ramener le dossier à l'étape ${ici} · ${stages[ici - 1]?.name ?? ''} — rien n'est envoyé au candidat. Plus loin en arrière : cliquez l'étape sur le rail.`}
-                    className="crm-fb-sec" style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 600, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    className="crm-fb-sec" style={{ flex: '0 0 auto', borderRadius: 10, padding: '12px 14px', fontSize: '13px', fontWeight: 400, background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ↩ <span className="crm-m-long">Étape précédente</span><span className="crm-m-court">Précédente</span>
                   </button>
                 )}
@@ -774,12 +774,12 @@ export function FicheCandidat({
                     clôturer le dossier. Un seul bouton plein, toujours à gauche. */}
                 {suivante ? (
                   <button onClick={onEncore} disabled={busy || !!bloque} title={bloque || undefined} className="crm-fb-valider"
-                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#B8B2A8' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: bloque ? '#B8B2A8' : ACCENT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     ✓ Valider l'étape {ici + 1} → {suivante.name}
                   </button>
                 ) : (
                   <button onClick={onCloturer} disabled={busy || !onCloturer || !!bloque} title={bloque || undefined} className="crm-fb-valider"
-                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: bloque ? '#B8B2A8' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
+                    style={{ border: 'none', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: bloque ? '#B8B2A8' : VERT, color: '#fff', cursor: busy || bloque ? 'default' : 'pointer', fontFamily: FONT }}>
                     🏁 Clôturer — parcours abouti
                   </button>
                 )}
@@ -787,12 +787,12 @@ export function FicheCandidat({
                     aux autres et les prévient. Quand c'est fait, on le dit. */}
                 {retenir && !retenir.deja && (
                   <button onClick={retenir.onRetenir} disabled={busy} title={`Retenir ${c.name} pour ${retenir.lieu} : l'emplacement est fermé aux autres candidats, qui sont prévenus.`}
-                    className="crm-fb-sec" style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: '#fff', border: '1px solid rgba(26,102,41,.35)', color: '#1A6629', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                    className="crm-fb-sec" style={{ borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: '#fff', border: '1px solid rgba(26,102,41,.35)', color: '#1A6629', cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                     ★ Retenir<span className="crm-m-long"> pour {retenir.lieu}</span>
                   </button>
                 )}
                 {retenir && retenir.deja && (
-                  <span style={{ fontSize: '12px', fontWeight: 600, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
+                  <span style={{ fontSize: '12px', fontWeight: 400, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '6px 12px' }}>★ Retenu(e) pour {retenir.lieu}</span>
                 )}
                 <span className="crm-fb-msg" style={{ flex: '1 1 160px', minWidth: 0, fontSize: '12px', lineHeight: 1.4, color: bloque || manquants > 0 ? AMBRE : '#7A736A' }}>
                   {bloque
@@ -803,7 +803,7 @@ export function FicheCandidat({
                 {/* Arrêter : toujours présent, toujours à droite, jamais caché
                     derrière un autre écran. */}
                 <button onClick={onStop} disabled={busy} className="crm-fb-sec"
-                  style={{ marginLeft: 'auto', flex: '0 0 auto', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                  style={{ marginLeft: 'auto', flex: '0 0 auto', borderRadius: 10, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, background: '#fff', border: '1px solid rgba(141,29,44,.32)', color: ACCENT, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                   ⛔ Arrêter<span className="crm-m-long"> le parcours</span>
                 </button>
               </>
@@ -837,7 +837,7 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
   }, [grand])
   const choisir = () => ref.current?.click()
   const vue = url && !rate
-  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+  const btn = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852', borderRadius: 8, padding: '9px 14px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT })
   return (
     <>
       <input ref={ref} type="file" accept="image/*" style={{ display: 'none' }}
@@ -845,7 +845,7 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
       <button type="button" className="crm-fiche-av" onClick={() => (vue ? setGrand(true) : choisir())}
         title={vue ? `Photo de ${nom} — agrandir, remplacer ou retirer` : `Ajouter la photo de ${nom}`}
         aria-label={vue ? `Photo de ${nom}` : `Ajouter la photo de ${nom}`}
-        style={{ position: 'relative', width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 600, flex: '0 0 auto', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, overflow: 'visible' }}>
+        style={{ position: 'relative', width: 40, height: 40, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 400, flex: '0 0 auto', border: 'none', padding: 0, cursor: 'pointer', fontFamily: FONT, overflow: 'visible' }}>
         {vue
           ? <img src={url!} alt="" onError={() => setRate(true)} style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
           : initiales}
@@ -855,7 +855,7 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
         <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 258, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <div onClick={() => setGrand(false)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.6)' }} />
           <div style={{ position: 'relative', width: 'min(460px, 94vw)', background: '#FFFFFF', borderRadius: 12, padding: 16, boxShadow: '0 24px 60px rgba(0,0,0,.34)', fontFamily: FONT, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{nom}</div>
+            <div style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17' }}>{nom}</div>
             <img src={url!} alt={`Photo de ${nom}`} style={{ width: '100%', maxHeight: '62vh', objectFit: 'contain', borderRadius: 12, background: '#EDE7DE' }} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" onClick={choisir} style={btn(true)}>📷 Remplacer</button>
@@ -890,9 +890,9 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
   const auj = () => { const d = new Date(); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
   const ouvrir = (k: string, mode: 'mot' | 'resume' | 'montant') => { setOuvert({ k, mode }); setTexte(''); setJourM(auj()) }
   const fermer = () => { setOuvert(null); setTexte(''); setJourM('') }
-  const btn = (couleur?: string): React.CSSProperties => ({ border: '1px solid ' + (couleur ? couleur + '55' : 'transparent'), background: '#EDE7DE', color: couleur ?? '#5C5852', borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' })
+  const btn = (couleur?: string): React.CSSProperties => ({ border: '1px solid ' + (couleur ? couleur + '55' : 'transparent'), background: '#EDE7DE', color: couleur ?? '#5C5852', borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' })
   const pastille = (txt: string, fond: string, encre: string) => (
-    <span style={{ fontSize: '9px', fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: encre, background: fond, borderRadius: 4, padding: '1px 5px', marginLeft: 5, verticalAlign: 1 }}>{txt}</span>
+    <span style={{ fontSize: '9px', fontWeight: 400, letterSpacing: '.08em', textTransform: 'uppercase', color: encre, background: fond, borderRadius: 4, padding: '1px 5px', marginLeft: 5, verticalAlign: 1 }}>{txt}</span>
   )
   const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '12.5px', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 9px', background: '#fff' }
   const saisie = (x: CaseEtape) => {
@@ -939,13 +939,13 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
   return (
     <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.14)' }}>
-        <span style={{ flex: '0 0 auto', minWidth: 22, height: 20, borderRadius: 999, background: ACCENT, color: '#fff', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{no}</span>
+        <span style={{ flex: '0 0 auto', minWidth: 22, height: 20, borderRadius: 6, background: ACCENT, color: '#fff', fontSize: '11px', fontWeight: 400, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{no}</span>
         <b style={{ flex: 1, minWidth: 0, fontSize: '12.5px', color: ACCENT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={nom}>À cocher — {nom}</b>
-        {cases.length > 0 && <span style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 600, color: faites === cases.length ? VERT : ACCENT }}>{faites} / {cases.length}</span>}
+        {cases.length > 0 && <span style={{ flex: '0 0 auto', fontSize: '11px', fontWeight: 400, color: faites === cases.length ? VERT : ACCENT }}>{faites} / {cases.length}</span>}
       </div>
       {delai && (
         <div style={{ padding: '10px 12px', borderBottom: cases.length ? '1px solid ' + BD : undefined, background: delai.restant != null && delai.restant <= 0 ? '#F4FAF5' : '#FFF8EC' }}>
-          <div style={{ fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>⏳ {delai.regle}</div>
+          <div style={{ fontSize: '12px', fontWeight: 400, color: '#1C1A17' }}>⏳ {delai.regle}</div>
           {delai.restant == null ? (
             <div style={{ fontSize: '11.5px', color: '#9B2C2C', marginTop: 4, lineHeight: 1.45 }}>Date de départ inconnue : à saisir pour valider.</div>
           ) : (
@@ -966,22 +966,22 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
               <button disabled={!jourD} onClick={() => { delai.onDepuis!(jourD); setCorrige(false); setJourD('') }} style={{ ...btn(), border: 'none', background: jourD ? ACCENT : '#B8B2A8', color: '#fff' }}>OK</button>
             </div>
           ) : (
-            <button onClick={() => setCorrige(true)} style={{ border: 'none', background: 'none', padding: 0, marginTop: 5, fontSize: '11px', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>✎ Corriger la date de départ</button>
+            <button onClick={() => setCorrige(true)} style={{ border: 'none', background: 'none', padding: 0, marginTop: 5, fontSize: '11px', color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>✎ Corriger la date de départ</button>
           ))}
         </div>
       )}
       {cases.map((x, n) => (
         <div key={x.k} style={{ display: 'grid', gridTemplateColumns: '18px 1fr auto', gap: 9, padding: '9px 12px', borderTop: n ? '1px solid ' + BD : undefined, alignItems: 'start' }}>
-          <span style={{ width: 18, height: 18, marginTop: 1, borderRadius: 999, boxSizing: 'border-box', border: '1.5px solid ' + (x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#CFC8BE'), background: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#fff', color: '#fff', fontSize: '11px', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span style={{ width: 18, height: 18, marginTop: 1, borderRadius: 999, boxSizing: 'border-box', border: '1.5px solid ' + (x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#CFC8BE'), background: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#fff', color: '#fff', fontSize: '11px', fontWeight: 400, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             {x.fait ? (x.valeur === 'absent' ? '✕' : '✓') : ''}
           </span>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 600, lineHeight: 1.35 }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 400, lineHeight: 1.35 }}>
               {x.label}
               {x.auto && x.fait && pastille('auto', '#E6F0E4', '#4E7A55')}
               {x.requis && !x.fait && pastille('requis', '#F9EEF0', ACCENT)}
             </div>
-            {x.detail && <div style={{ fontSize: '11px', marginTop: 2, lineHeight: 1.4, color: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#7A736A', fontWeight: x.fait ? 600 : 400 }}>{x.detail}</div>}
+            {x.detail && <div style={{ fontSize: '11px', marginTop: 2, lineHeight: 1.4, color: x.fait ? (x.valeur === 'absent' ? '#9B2C2C' : VERT) : '#7A736A', fontWeight: x.fait ? 400 : 400 }}>{x.detail}</div>}
             {x.mot && <div style={{ fontSize: '11.5px', marginTop: 3, color: '#5C5852', fontStyle: 'italic', lineHeight: 1.4, overflowWrap: 'anywhere' }}>« {x.mot.length > 160 ? x.mot.slice(0, 157) + '…' : x.mot} »</div>}
             {actions(x)}
             {saisie(x)}
@@ -1017,20 +1017,20 @@ function BlocModeles({ modeles, onGenerer, busy }: { modeles: ModeleDoc[]; onGen
   if (!modeles.length || !onGenerer) return null
   return (
     <div style={{ marginTop: 18, borderTop: '1px solid ' + BD, paddingTop: 14 }}>
-      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 9 }}>À générer pour ce candidat</div>
+      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 9 }}>À générer pour ce candidat</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {modeles.map((m) => (
           <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '11px 14px', background: '#fff', flexWrap: 'wrap' }}>
             <span>📄</span>
             <span style={{ flex: 1, minWidth: 120 }}>
-              <span style={{ fontWeight: 600, fontSize: '13px' }}>{m.nom}</span>
+              <span style={{ fontWeight: 400, fontSize: '13px' }}>{m.nom}</span>
               {(m.annexes ?? 0) > 0 && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>+ {m.annexes} annexes, générées avec</span>}
               {m.auto && <span style={{ display: 'block', fontSize: '11.5px', color: VERT, marginTop: 2 }}>Joint automatiquement à la validation</span>}
             </span>
             <button disabled={busy} onClick={() => onGenerer(m.id, false)}
-              style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>
+              style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>Générer</button>
             <button disabled={busy} onClick={() => onGenerer(m.id, true)} title="Générer puis envoyer au candidat pour signature"
-              style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>✍ À signer</button>
+              style={{ flex: '0 0 auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 12px', fontSize: '12px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>✍ À signer</button>
           </div>
         ))}
       </div>

@@ -103,9 +103,9 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
   }
 
   const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 12px', fontSize: '13px', fontFamily: 'inherit', color: '#1C1A17', background: '#fff' }
-  const h = (t: string) => <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '16px 0 6px' }}>{t}</div>
+  const h = (t: string) => <div style={{ fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: '16px 0 6px' }}>{t}</div>
   const pill = (on: boolean, txt: string, bg: string, fg: string, onClick: () => void, title: string) => (
-    <button type="button" onClick={onClick} title={title} style={{ border: '1px solid ' + (on ? 'transparent' : 'rgba(34,34,34,.14)'), background: on ? bg : '#fff', color: on ? fg : '#B8B2A8', borderRadius: 8, padding: '3px 10px', fontSize: '10.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{txt}</button>
+    <button type="button" onClick={onClick} title={title} style={{ border: '1px solid ' + (on ? 'transparent' : 'rgba(34,34,34,.14)'), background: on ? bg : '#fff', color: on ? fg : '#B8B2A8', borderRadius: 8, padding: '3px 10px', fontSize: '10.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{txt}</button>
   )
 
   return (
@@ -113,7 +113,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
       <div onClick={() => !busy && onClose()} style={{ position: 'absolute', inset: 0, background: 'rgba(34,34,34,.5)', backdropFilter: 'blur(3px)' }} />
       <div style={{ position: 'relative', width: 'min(760px, 94vw)', maxHeight: '92vh', overflow: 'auto', background: '#fff', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.25)', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 24px 14px', borderBottom: '1px solid #E6E0D8' }}>
-          <div style={{ fontSize: '16px', fontWeight: 600 }}>Retenir <span style={{ color: ACCENT }}>{candidat.name}</span> pour {lieu}</div>
+          <div style={{ fontSize: '16px', fontWeight: 400 }}>Retenir <span style={{ color: ACCENT }}>{candidat.name}</span> pour {lieu}</div>
           <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 3 }}>
             {vivants.length === 0 ? 'Aucun autre candidat en cours sur cet emplacement.' : `${vivants.length} autre${vivants.length > 1 ? 's' : ''} candidat${vivants.length > 1 ? 's' : ''} en cours sur cet emplacement`}{arretes.length ? ` · ${arretes.length} déjà arrêté${arretes.length > 1 ? 's' : ''}` : ''}
           </div>
@@ -131,7 +131,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
               {vivants.map((c) => (
                 <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid #FBF9F5' }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ fontSize: '12.5px', fontWeight: 600, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                    <span style={{ fontSize: '12.5px', fontWeight: 400, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ fontSize: '10.5px', color: '#B8B2A8' }}>étape {c.stageIdx + 1}{c.email ? ` · ${c.email}` : ' · sans e-mail'}</span>
                   </span>
                   <span style={{ width: 118, flex: '0 0 auto', textAlign: 'right' }}>
@@ -171,7 +171,7 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
                       {modeles.map((m) => <option key={m.id} value={String(m.id)}>{m.name}</option>)}
                     </select>
                   </div>
-                  <input value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Objet" style={{ ...champ, fontWeight: 600, marginBottom: 6 }} />
+                  <input value={sujet} onChange={(e) => setSujet(e.target.value)} placeholder="Objet" style={{ ...champ, fontWeight: 400, marginBottom: 6 }} />
                   <textarea value={corps} onChange={(e) => setCorps(e.target.value)} rows={7} title="Variables : {prenom} {lieu} {consultant}" style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
                 </>
               )}
@@ -180,8 +180,8 @@ export default function RetenirCandidat({ candidat, opp, autres, reasons, user, 
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 24px', borderTop: '1px solid #E6E0D8', background: '#FFFFFF', borderRadius: '0 0 18px 18px' }}>
           <span style={{ flex: 1, fontSize: '11.5px', color: '#7A736A' }}>1 emplacement fermé · {aCloturer.length} dossier{aCloturer.length > 1 ? 's' : ''} arrêté{aCloturer.length > 1 ? 's' : ''} · {aPrevenir.length} e-mail{aPrevenir.length > 1 ? 's' : ''}</span>
-          <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
-          <button onClick={() => void retenir()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 20px', fontSize: '12.5px', fontWeight: 600, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'En cours…' : `★ Retenir ${candidat.name}`}</button>
+          <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
+          <button onClick={() => void retenir()} disabled={busy} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 20px', fontSize: '12.5px', fontWeight: 400, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit', opacity: busy ? 0.6 : 1 }}>{busy ? 'En cours…' : `★ Retenir ${candidat.name}`}</button>
         </div>
       </div>
     </div>

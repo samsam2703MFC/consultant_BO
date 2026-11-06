@@ -27,7 +27,7 @@ const input: React.CSSProperties = {
 }
 const btn: React.CSSProperties = {
   border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
-  padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  padding: '7px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit',
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px', fontSize: '13px' }
 
@@ -103,7 +103,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
 
   return (
     <div className="crm-card" style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '20px 22px', marginBottom: 18 }}>
-      <h3 style={{ margin: '0 0 16px', fontSize: '15.5px', fontWeight: 600, letterSpacing: '-.01em' }}>🎨 Phases du parcours</h3>
+      <h3 style={{ margin: '0 0 16px', fontSize: '15.5px', fontWeight: 400, letterSpacing: '-.01em' }}>🎨 Phases du parcours</h3>
 
       {/* L'aperçu AVANT les réglages : on voit ce qu'on fabrique pendant qu'on
           le fabrique, plutôt qu'après avoir enregistré. */}
@@ -114,14 +114,14 @@ export function PhasesBlock({ stages, settings, onSaved }: {
               const fin = (k + 1 < apercu.length ? apercu[k + 1].start : N) - 1
               return (
                 <div key={k} style={{ flex: fin - ph.start + 1, minWidth: 0, height: 20, borderRadius: 8, background: ph.color, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                  <span style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', color: phaseInk(ph.color), padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ph.name}</span>
+                  <span style={{ fontSize: '10px', fontWeight: 400, letterSpacing: '.04em', textTransform: 'uppercase', color: phaseInk(ph.color), padding: '0 8px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ph.name}</span>
                 </div>
               )
             })}
           </div>
           <div style={{ display: 'flex', gap: 3 }}>
             {Array.from({ length: N }, (_, i) => (
-              <div key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '9.5px', color: '#B8B2A8', fontWeight: 600 }}>{i + 1}</div>
+              <div key={i} style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: '9.5px', color: '#B8B2A8', fontWeight: 400 }}>{i + 1}</div>
             ))}
           </div>
         </div>
@@ -167,7 +167,7 @@ export function PhasesBlock({ stages, settings, onSaved }: {
       </div>
 
       {bloque && (
-        <p style={{ fontSize: '12.5px', color: '#8D1D2C', margin: '12px 0 0', fontWeight: 600 }}>
+        <p style={{ fontSize: '12.5px', color: '#8D1D2C', margin: '12px 0 0', fontWeight: 400 }}>
           {perdues.collision.length
             ? `⚠ « ${perdues.collision[0]} » débute à la même étape qu'une autre phase — changez son départ.`
             : '⚠ Une phase est sans nom. Nommez-la ou retirez-la.'}

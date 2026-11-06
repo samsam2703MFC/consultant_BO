@@ -18,7 +18,7 @@ const SEC = '#5C5852'
 const LIGNE = 'rgba(34,34,34,.1)'
 const ACCENT = '#8D1D2C'
 const COLONNES: BienStatut[] = ['propose', 'a_etudier', 'visite', 'retenu']
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 8px', fontSize: 11.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + ' €')
 const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -70,7 +70,7 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }} title="Les locaux proposés par les agences et promoteurs, de la proposition à l’emplacement retenu">Biens proposés</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les locaux proposés par les agences et promoteurs, de la proposition à l’emplacement retenu">Biens proposés</h1>
         <span style={{ fontSize: 13, color: MUT }}>{biens?.length ?? ''}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Adresse, ville, agence…" aria-label="Chercher un bien"
@@ -101,13 +101,13 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
                 onDrop={(e) => { e.preventDefault(); setSurvol(null); const id = Number(e.dataTransfer.getData('text/plain')); if (id) void changer(id, st) }}
                 style={{ background: survol === st ? '#F6EDEE' : '#FBF9F5', borderRadius: 12, padding: 10, minHeight: 120, border: `1px solid ${survol === st ? ACCENT : 'transparent'}` }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 4px 8px' }}>
-                  <span style={{ fontSize: 10.5, fontWeight: 600, borderRadius: 999, padding: '3px 8px', background: s.bg, color: s.fg }}>{s.label}</span>
+                  <span style={{ fontSize: 10.5, fontWeight: 400, borderRadius: 6, padding: '3px 8px', background: s.bg, color: s.fg }}>{s.label}</span>
                   <span style={{ fontSize: 12, color: MUT }}>{l.length}</span>
                 </div>
                 {l.map((b) => (
                   <article key={b.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(b.id)); e.dataTransfer.effectAllowed = 'move' }}
                     style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '10px 11px', marginBottom: 8, cursor: 'grab' }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{b.titre || b.adresse || [b.cp, b.ville].join(' ')}</div>
+                    <div style={{ fontSize: 13, fontWeight: 400, lineHeight: 1.3 }}>{b.titre || b.adresse || [b.cp, b.ville].join(' ')}</div>
                     <div style={{ fontSize: 11.5, color: MUT, marginTop: 2 }}>{[b.titre ? b.adresse : '', [b.cp, b.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, fontSize: 12, color: SEC }}>
                       <span style={{ width: 58, flex: '0 0 auto' }} title="Surface">{b.surface ? `${b.surface} m²` : ''}</span>
@@ -115,12 +115,12 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
                       <button type="button" onClick={() => onAgence(b.agenceId)} title="Ouvrir la fiche de l’agence"
-                        style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', minWidth: 0, flex: '1 1 auto', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>🏢 {b.agence}</button>
+                        style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 11.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', minWidth: 0, flex: '1 1 auto', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>🏢 {b.agence}</button>
                       {b.lien && <a href={b.lien} target="_blank" rel="noopener noreferrer" style={{ ...bouton, textDecoration: 'none' }} title="L’annonce">↗</a>}
                     </div>
                     <div style={{ display: 'flex', gap: 4, marginTop: 8, flexWrap: 'wrap' }}>
                       <button type="button" style={bouton} disabled={occupe === b.id} onClick={() => void etudier(b)} title="Étude de faisabilité sur ce bien">{occupe === b.id ? '…' : '🔎 Étudier'}</button>
-                      {b.oppId ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '4px 6px' }}>📍 Emplacement créé</span>
+                      {b.oppId ? <span style={{ fontSize: 11, fontWeight: 400, color: '#1A6629', background: '#E3F1E6', borderRadius: 6, padding: '4px 6px' }}>📍 Emplacement créé</span>
                         : <button type="button" style={bouton} onClick={() => setEmplacementPour(b)} title="Créer l’emplacement à partir de ce bien">＋ Emplacement</button>}
                       <select className="crm-bn-statut" value={b.statut} onChange={(e) => void changer(b.id, e.target.value as BienStatut)} aria-label="Statut"
                         style={{ marginLeft: 'auto', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '3px 4px', fontSize: 11.5, fontFamily: 'inherit', background: '#fff' }}>

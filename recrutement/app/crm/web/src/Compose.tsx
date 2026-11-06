@@ -38,7 +38,7 @@ const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
   background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 5 }
 
 export default function Compose({ open, candidates, stages, reminders, initial, onClose, onPick, onFlash, onSent, smsPret = true, onActiverAnnexes }: {
   open: boolean
@@ -125,7 +125,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
       style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', gap: 11, alignItems: 'flex-start', background: '#fff', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '12px 13px', marginBottom: 8, cursor: dim ? 'default' : 'pointer', fontFamily: FONT, opacity: dim ? .55 : 1, transition: 'border-color .2s,box-shadow .25s' }}>
       <span style={{ width: 32, height: 32, flex: '0 0 auto', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '15px', background: bg ?? '#EDE7DE' }}>{icon}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: '13px', fontWeight: 600 }}>{title}</span>
+        <span style={{ display: 'block', fontSize: '13px', fontWeight: 400 }}>{title}</span>
         {sub && <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', lineHeight: 1.5, marginTop: 2 }}>{sub}</span>}
       </span>
       {badge}
@@ -148,8 +148,8 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
               <span key={t} style={{ display: 'contents' }}>
                 {i > 0 && <span style={{ flex: 1, height: 1, background: 'rgba(34,34,34,.14)', margin: '0 9px' }} />}
                 <button onClick={() => i < step && setStep(i as 0 | 1)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 600, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1C1A17' : i < step ? '#5C5852' : '#B8B2A8' }}>
-                  <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 600, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E6E0D8', color: i === step ? '#fff' : i < step ? '#1A6629' : '#7A736A' }}>{i < step ? '✓' : i + 1}</span>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 7, border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: '11.5px', fontWeight: 400, whiteSpace: 'nowrap', cursor: i < step ? 'pointer' : 'default', color: i === step ? '#1C1A17' : i < step ? '#5C5852' : '#B8B2A8' }}>
+                  <span style={{ width: 19, height: 19, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10.5px', fontWeight: 400, background: i === step ? ACCENT : i < step ? '#E7F2EA' : '#E6E0D8', color: i === step ? '#fff' : i < step ? '#1A6629' : '#7A736A' }}>{i < step ? '✓' : i + 1}</span>
                   {t}
                 </button>
               </span>
@@ -167,7 +167,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 <button key={c.name} className="crm-card" onClick={() => { setWho(c.name); setStep(1) }}
                   style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, background: '#EDE7DE', border: '1px solid transparent', borderRadius: 12, padding: '10px 13px', marginBottom: 7, cursor: 'pointer', fontFamily: FONT }}>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: c.email ? '#7A736A' : '#9B2C2C' }}>{c.email || "pas d'e-mail — à renseigner dans sa fiche"}</span>
                   </span>
                   <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A' }}>{c.zone}</span>
@@ -230,7 +230,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                       <label key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', color: plein ? '#B8B2A8' : '#1C1A17', cursor: plein ? 'default' : 'pointer' }}>
                         <input type="checkbox" checked={on} disabled={plein} onChange={(e) => setDocIds((prev) => e.target.checked ? [...prev, d.id] : prev.filter((x) => x !== d.id))} style={{ accentColor: ACCENT }} />
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}{d.stageLabel ? <span style={{ color: '#7A736A' }}> — {d.stageLabel}</span> : null}</span>
-                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, color: d.prospect ? '#1A6629' : '#5C5852', background: d.prospect ? '#E7F2EA' : '#EDE7DE', borderRadius: 8, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
+                        <span style={{ flex: '0 0 auto', fontSize: '10.5px', fontWeight: 400, color: d.prospect ? '#1A6629' : '#5C5852', background: d.prospect ? '#E7F2EA' : '#EDE7DE', borderRadius: 8, padding: '2px 8px' }}>{d.prospect ? 'du candidat' : 'générique'}</span>
                       </label>
                     )
                   })}
@@ -239,7 +239,7 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
                 {docIds.length < 10 && (
                   <button type="button" onClick={() => setImporter(true)}
                     title="Le fichier n'est pas dans la liste : il entre dans la bibliothèque des documents (nom en français et en néerlandais), puis il est joint à ce message."
-                    style={{ marginTop: 8, border: '1px dashed transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
+                    style={{ marginTop: 8, border: '1px dashed transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 10, padding: '7px 12px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>＋ Importer un fichier</button>
                 )}
               </div>
               {importer && (
@@ -261,10 +261,10 @@ export default function Compose({ open, candidates, stages, reminders, initial, 
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+            {step > 0 && !(step === 2 && mode === 'sms') && <button onClick={() => setStep((step - 1) as 0 | 1)} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
             {step === 2 && mode === 'email' && (
               <button className="crm-cta" onClick={sendFree} disabled={busy || !cand?.email || !subject.trim() || !body.trim()}
-                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#B8B2A8' : ACCENT, color: '#fff', borderRadius: 8, padding: '12px 18px', fontSize: '13.5px', fontWeight: 600, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
+                style={{ flex: 1, border: 'none', background: busy || !cand?.email || !subject.trim() || !body.trim() ? '#B8B2A8' : ACCENT, color: '#fff', borderRadius: 8, padding: '12px 18px', fontSize: '13.5px', fontWeight: 400, cursor: busy ? 'default' : 'pointer', fontFamily: FONT }}>
                 {busy ? 'Envoi…' : 'Envoyer'}
               </button>
             )}

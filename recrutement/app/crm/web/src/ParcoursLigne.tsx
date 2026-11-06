@@ -90,7 +90,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               position: 'relative', zIndex: 1,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               width: taille, height: taille, borderRadius: '50%', margin: '0 auto',
-              fontSize: libelles ? '10px' : '9px', fontWeight: 600, boxSizing: 'border-box',
+              fontSize: libelles ? '10px' : '9px', fontWeight: 400, boxSizing: 'border-box',
               background: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#fff',
               border: '2px solid ' + (e === 'fait' ? VERT : e === 'ici' ? ACCENT : GRIS),
               color: e === 'reste' ? '#7A736A' : '#fff',
@@ -98,12 +98,12 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
               boxShadow: consulte ? '0 0 0 4px rgba(34,34,34,.22)' : e === 'ici' ? '0 0 0 4px rgba(141,29,44,.14)' : undefined,
             }}>{e === 'fait' ? '✓' : i + 1}</span>
             {dates && !libelles && (
-              <div className="crm-rail-date" style={{ fontSize: '9.5px', fontWeight: 600, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
+              <div className="crm-rail-date" style={{ fontSize: '9.5px', fontWeight: 400, marginTop: 3, height: 12, lineHeight: '12px', whiteSpace: 'nowrap', color: e === 'fait' ? VERT : e === 'ici' ? ACCENT : '#B8B2A8' }}>{dates(i)}</div>
             )}
             {libelles && (
               <div style={{
                 fontSize: '9.5px', lineHeight: 1.3, marginTop: 7, padding: '0 3px',
-                color: e === 'ici' ? '#1C1A17' : '#7A736A', fontWeight: e === 'ici' ? 600 : 400,
+                color: e === 'ici' ? '#1C1A17' : '#7A736A', fontWeight: e === 'ici' ? 400 : 400,
                 overflowWrap: 'anywhere',
               }}>{st.name}</div>
             )}
@@ -149,7 +149,7 @@ export function ParcoursLigne({ c, stages, libelles = false, onEtape, actif, pha
                 opacity: dedans ? 1 : 0.26,
               }} />
               {ecrire && (
-                <span style={{ position: 'relative', fontSize: '9.5px', fontWeight: 600, letterSpacing: '.04em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', padding: '0 6px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
+                <span style={{ position: 'relative', fontSize: '9.5px', fontWeight: 400, letterSpacing: '.04em', textTransform: 'uppercase', color: dedans ? phaseInk(b.ph.color) : '#6B665E', padding: '0 6px', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
               )}
             </div>
           )

@@ -122,7 +122,7 @@ function Grille({ c, stages, phases }: { c: Candidate; stages: Stage[]; phases: 
           const d = e === 'fait' ? jjmm(dateEtape(c, k)) : ''
           return (
             <span key={k} title={`${k + 1}. ${st.name}${e === 'fait' ? (d ? ` — franchie le ${d}` : ' — franchie') : e === 'ici' ? ' — en cours' : e === 'stop' ? ' — parcours arrêté ici' : ''}`}
-              style={{ height: 16, borderRadius: 4, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 600, lineHeight: 1,
+              style={{ height: 16, borderRadius: 4, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 400, lineHeight: 1,
                 background: e === 'fait' ? vertCase : e === 'ici' ? ACCENT : '#fff',
                 border: '1.5px solid ' + (e === 'fait' ? vertCase : e === 'ici' ? ACCENT : e === 'stop' ? '#C9A9A9' : '#DDD6CC'),
                 color: e === 'stop' ? '#9B2C2C' : e === 'reste' ? '#B8B2A8' : '#fff' }}>
@@ -153,14 +153,14 @@ function GrilleTete({ stages, phases }: { stages: Stage[]; phases: Phase[] }) {
         <span style={grille(N)}>
           {blocs.map((b, k) => (
             <span key={b.ph.name + k} title={`${b.ph.name} · étapes ${b.de + 1} à ${b.a}`}
-              style={{ gridColumn: `${b.de + 1} / span ${b.a - b.de}`, height: 14, borderRadius: 4, background: b.ph.color, color: phaseInk(b.ph.color), fontSize: 8.5, fontWeight: 600, letterSpacing: '.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap', padding: '0 3px' }}>
+              style={{ gridColumn: `${b.de + 1} / span ${b.a - b.de}`, height: 14, borderRadius: 4, background: b.ph.color, color: phaseInk(b.ph.color), fontSize: 8.5, fontWeight: 400, letterSpacing: '.05em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap', padding: '0 3px' }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.ph.name}</span>
             </span>
           ))}
         </span>
       )}
       <span style={grille(N)}>
-        {stages.map((st, k) => <span key={k} title={st.name} style={{ textAlign: 'center', fontSize: 9.5, fontWeight: 600, color: MUT }}>{k + 1}</span>)}
+        {stages.map((st, k) => <span key={k} title={st.name} style={{ textAlign: 'center', fontSize: 9.5, fontWeight: 400, color: MUT }}>{k + 1}</span>)}
       </span>
     </span>
   )
@@ -180,7 +180,7 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
     <button type="button" onClick={() => p.onOuvrir(l.idx)} className="crm-pl-row"
       style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', textAlign: 'left', border: 'none', borderTop: `1px solid ${LIGNE}`, background: '#fff', padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
       <span className="crm-pl-nom" style={{ flex: '1 1 180px', minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : INK }}>{c.name}</span>
+        <span style={{ display: 'block', fontSize: 13.5, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : INK }}>{c.name}</span>
         <span style={{ display: 'block', fontSize: 11, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.sousTitre(l)}</span>
       </span>
       {/* Colonne vide : présente (alignement) sauf sous 1000 px, où la ligne se
@@ -189,14 +189,14 @@ function Ligne({ l, p }: { l: LigneParcours; p: Props }) {
         <span key={k} className={b ? undefined : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: w, display: 'inline-flex', justifyContent: 'center' }}>{b}</span>
       ))}
       <span className="crm-pl-etape" style={{ flex: '1 1 190px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-        <span title={`Étape ${i + 1} · ${p.stages[i]?.name ?? ''}`} style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 600, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 0' }}>{i + 1}/{N}</span>
+        <span title={`Étape ${i + 1} · ${p.stages[i]?.name ?? ''}`} style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 400, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 0' }}>{i + 1}/{N}</span>
         <span className="crm-pl-etnom" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
       </span>
       <span className="crm-pl-barre" style={{ flex: '0 0 auto', width: 252 }}>
         <Grille c={c} stages={p.stages} phases={p.phases} />
       </span>
       <span className="crm-pl-imm" title="Jours sans mouvement" style={{ flex: '0 0 auto', width: 56, textAlign: 'right', fontSize: 12, color: j != null && j > 14 && !c.closed ? '#B4690E' : '#5C5852' }}>{c.closed || j == null ? '—' : j <= 1 ? "auj." : `${j} j`}</span>
-      <span className="crm-pl-rappel" title={r ? r.reason : undefined} style={{ flex: '0 0 auto', width: 118, textAlign: 'right', fontSize: 11.5, whiteSpace: 'nowrap', fontWeight: r ? 600 : 400, color: !r ? '#B8B2A8' : retard ? '#9B2C2C' : '#5C5852' }}>
+      <span className="crm-pl-rappel" title={r ? r.reason : undefined} style={{ flex: '0 0 auto', width: 118, textAlign: 'right', fontSize: 11.5, whiteSpace: 'nowrap', fontWeight: r ? 400 : 400, color: !r ? '#B8B2A8' : retard ? '#9B2C2C' : '#5C5852' }}>
         {!du ? 'aucun rappel' : `${retard ? '⏰ ' : ''}${du.toLocaleDateString('fr-BE', { weekday: 'short', day: 'numeric', month: 'short' })} · ${du.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' })}`}
       </span>
     </button>
@@ -209,7 +209,7 @@ export function ListeParcours(p: Props) {
   // badge (section seule) s'ouvre de lui-même.
   const [deplies, setDeplies] = useState<Set<string>>(new Set())
   if (!p.lignes.length) return null
-  const th: React.CSSProperties = { fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 600, flex: '0 0 auto' }
+  const th: React.CSSProperties = { fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, fontWeight: 400, flex: '0 0 auto' }
   const tete = (
     <div className="crm-pl-tete" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 16px', background: '#FBF9F5' }}>
       <span style={{ ...th, flex: '1 1 180px' }}>Candidat</span>
@@ -254,7 +254,7 @@ export function ListeParcours(p: Props) {
           {p.outils ?? <span />}
           {!seul && (
             <button type="button" onClick={() => setDeplies(toutReplie ? new Set(liste.map(([k]) => k)) : new Set())}
-              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
               {toutReplie ? '▾ Tout déplier' : '▴ Tout replier'}
             </button>
           )}
@@ -282,31 +282,31 @@ export function ListeParcours(p: Props) {
                   const col = phaseDe(g.etape, p.phases)?.color ?? ACCENT
                   return (
                     <span style={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 600, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 0' }}>{g.etape + 1}/{N}</span>
-                      <span style={{ minWidth: 0, fontSize: 13.5, fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[g.etape]?.name}</span>
+                      <span style={{ flex: '0 0 auto', width: 46, textAlign: 'center', fontSize: 11, fontWeight: 400, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 0' }}>{g.etape + 1}/{N}</span>
+                      <span style={{ minWidth: 0, fontSize: 13.5, fontWeight: 400, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[g.etape]?.name}</span>
                     </span>
                   )
-                })() : <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 600, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>}
+                })() : <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5, fontWeight: 400, color: INK, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: k === SANS_LIEU ? 'italic' : undefined }}>{g.label}</span>}
                 {/* Colonnes FIXES, vides quand il n'y a rien : les compteurs restent alignés d'un lieu à l'autre. */}
                 <span className={nouveaux ? 'crm-pl-gnouv' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 96, display: 'inline-flex', justifyContent: 'center' }}>
                   {nouveaux > 0 && <span title={`${nouveaux} dossier${nouveaux > 1 ? 's' : ''} nouveau${nouveaux > 1 ? 'x' : ''} dans cette section (encore à la 1re étape, arrivé${nouveaux > 1 ? 's' : ''} il y a moins de 7 jours)`}
-                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: '#E38A3C', color: '#fff', fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap' }}><span className="crm-pl-long">{nouveaux} nouveau{nouveaux > 1 ? 'x' : ''}</span><span className="crm-pl-court">+{nouveaux}</span></span>}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6, background: '#E38A3C', color: '#fff', fontSize: 10.5, fontWeight: 400, whiteSpace: 'nowrap' }}><span className="crm-pl-long">{nouveaux} nouveau{nouveaux > 1 ? 'x' : ''}</span><span className="crm-pl-court">+{nouveaux}</span></span>}
                 </span>
                 <span className={formsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
                   {formsNeufs > 0 && <span title={`${formsNeufs} formulaire${formsNeufs > 1 ? 's' : ''} tout juste rempli${formsNeufs > 1 ? 's' : ''} — rien n'a bougé sur le dossier depuis`}
-                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: '#1A6629', color: '#fff', fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap' }}>📝 {formsNeufs}</span>}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6, background: '#1A6629', color: '#fff', fontSize: 10.5, fontWeight: 400, whiteSpace: 'nowrap' }}>📝 {formsNeufs}</span>}
                 </span>
                 <span className={smsNeufs ? 'crm-pl-gform' : 'crm-pl-vide'} style={{ flex: '0 0 auto', width: 56, display: 'inline-flex', justifyContent: 'center' }}>
                   {smsNeufs > 0 && <span title={`${smsNeufs} réponse${smsNeufs > 1 ? 's' : ''} SMS pas encore lue${smsNeufs > 1 ? 's' : ''}`}
-                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 999, background: '#2E5E8C', color: '#fff', fontSize: 10.5, fontWeight: 600, whiteSpace: 'nowrap' }}>💬 {smsNeufs}</span>}
+                    style={{ width: '100%', height: 20, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: 6, background: '#2E5E8C', color: '#fff', fontSize: 10.5, fontWeight: 400, whiteSpace: 'nowrap' }}>💬 {smsNeufs}</span>}
                 </span>
-                <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 600, background: '#fff', color: INK, borderRadius: 8, padding: '2px 0' }}>{g.lignes.length}</span>
+                <span style={{ flex: '0 0 auto', width: 34, textAlign: 'center', fontSize: 11.5, fontWeight: 400, background: '#fff', color: INK, borderRadius: 8, padding: '2px 0' }}>{g.lignes.length}</span>
                 <span className="crm-pl-gbarre" style={{ flex: '0 0 auto', width: 140 }}><BarrePhases cands={g.lignes.map((l) => l.c)} phases={p.phases} /></span>
                 <span className="crm-pl-gecr" style={{ flex: '0 0 auto', width: 118, textAlign: 'right' }}>
                   {ouvertes.length > 0 && k !== SANS_LIEU && (
                     <button type="button" onClick={(e) => { e.stopPropagation(); p.onEcrire(g.label, ouvertes) }}
                       title={`E-mail ou SMS aux ${ouvertes.length} dossiers ouverts ${parEtape ? 'à l’' : 'de '}${g.label} affichés ici — les sans-adresse sont nommés avant l'envoi.`}
-                      style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ <span className="crm-pl-long">Écrire aux </span>{ouvertes.length}</button>
+                      style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ <span className="crm-pl-long">Écrire aux </span>{ouvertes.length}</button>
                   )}
                 </span>
               </div>

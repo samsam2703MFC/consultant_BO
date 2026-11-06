@@ -83,12 +83,12 @@ export function LeadsParJour({ candidates, jours }: { candidates: Candidate[]; j
   return (
     <section style={{ background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, padding: '18px 20px 14px', marginBottom: 24 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, flexWrap: 'wrap', marginBottom: 10 }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, margin: 0 }} title="Fiches arrivées chaque jour (date de la demande), selon les filtres de l'écran">Leads par jour</h2>
+        <h2 style={{ fontSize: '15px', fontWeight: 400, margin: 0 }} title="Fiches arrivées chaque jour (date de la demande), selon les filtres de l'écran">Leads par jour</h2>
         <span style={{ fontSize: '12px', color: '#7A736A' }}>{jours} derniers jours</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 18, fontSize: '12px', color: '#5C5852' }}>
-          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{total}</b> leads</span>
-          <span><b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{(total / jours).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}</b> / jour</span>
-          {record && record.n > 0 && <span title={lib(record.d)}>record <b style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>{record.n}</b> · {record.d.getDate()} {MOIS[record.d.getMonth()]}</span>}
+          <span><b style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17' }}>{total}</b> leads</span>
+          <span><b style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17' }}>{(total / jours).toLocaleString('fr-BE', { maximumFractionDigits: 1 })}</b> / jour</span>
+          {record && record.n > 0 && <span title={lib(record.d)}>record <b style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17' }}>{record.n}</b> · {record.d.getDate()} {MOIS[record.d.getMonth()]}</span>}
         </span>
       </div>
       <div ref={boite} style={{ position: 'relative' }}>
@@ -120,7 +120,7 @@ export function LeadsParJour({ candidates, jours }: { candidates: Candidate[]; j
           <div style={{ position: 'absolute', top: 0, left: `${((G + survol * larg + larg / 2) / W) * 100}%`, transform: `translateX(${survol > donnees.length * 0.7 ? '-100%' : '8px'})`,
             pointerEvents: 'none', background: '#fff', border: '1px solid #E6E0D8', borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,.08)', padding: '8px 10px', fontSize: '12px', minWidth: 150, whiteSpace: 'nowrap' }}>
             <div style={{ color: '#5C5852', marginBottom: 3 }}>{lib(sv.d)}</div>
-            <div style={{ fontWeight: 600, fontSize: '14px', marginBottom: Object.keys(sv.src).length ? 4 : 0 }}>{sv.n} lead{sv.n > 1 ? 's' : ''}</div>
+            <div style={{ fontWeight: 400, fontSize: '14px', marginBottom: Object.keys(sv.src).length ? 4 : 0 }}>{sv.n} lead{sv.n > 1 ? 's' : ''}</div>
             {Object.entries(sv.src).sort((a, b) => b[1] - a[1]).map(([o, n]) => (
               <div key={o} style={{ display: 'flex', gap: 10, color: '#5C5852' }}><span style={{ flex: 1 }}>{o}</span><span style={{ width: 24, textAlign: 'right', color: '#1C1A17' }}>{n}</span></div>
             ))}

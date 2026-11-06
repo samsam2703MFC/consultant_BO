@@ -224,9 +224,9 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
             <button key={b.id ?? '*'} type="button" aria-pressed={on} disabled={b.horsCarte}
               onClick={() => setSel(on && b.id != null ? null : b.id)}
               title={b.horsCarte ? `${b.nom} — pas encore sur la carte (code postal à compléter dans « Gérer les emplacements »)` : b.id == null ? 'Voir tous les emplacements' : `Voir ${b.nom} sur la carte`}
-              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : b.horsCarte ? '#B8B2A8' : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : b.horsCarte ? '#B8B2A8' : '#5C5852', borderRadius: 8, padding: '6px 9px', fontSize: 12, fontWeight: 600, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, border: `1px ${b.horsCarte ? 'dashed' : 'solid'} ` + (on ? ACCENT : b.horsCarte ? '#B8B2A8' : 'transparent'), background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : b.horsCarte ? '#B8B2A8' : '#5C5852', borderRadius: 8, padding: '6px 9px', fontSize: 12, fontWeight: 400, cursor: b.horsCarte ? 'default' : 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
               <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{b.nom}</span>
-              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{b.n}</span>
+              <span style={{ flex: '0 0 auto', minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 400, background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{b.n}</span>
             </button>
           )
         })}
@@ -240,15 +240,15 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', margin: '-2px 0 12px' }}>
             {l && <span style={{ fontSize: 13, color: MUT }}>{l.name} · {n ? `${n} parcours en cours` : 'aucun parcours en cours'}{z && ` · zone de chalandise : ${nCp(z.cps.length)}${z.exclusif ? ', exclusive' : ''}`}</span>}
             {l && onVoir && n > 0 && <button type="button" onClick={() => onVoir(l)}
-              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voir {n > 1 ? `ces ${n} candidats` : 'ce candidat'} dans le Parcours →</button>}
+              style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Voir {n > 1 ? `ces ${n} candidats` : 'ce candidat'} dans le Parcours →</button>}
             <span style={{ flex: 1 }} />
             {zones === 'ko' && <span style={{ fontSize: 12.5, color: '#9B2C2C' }}>⚠ Les zones de chalandise n'ont pas pu être lues — rechargez la page.</span>}
             {avecZone.length > 0 && (
               <button type="button" aria-pressed={voirZones} onClick={basculerZones}
                 title={voirZones ? 'Masquer les zones de chalandise' : 'Afficher les zones de chalandise (Gérer les emplacements → Éditer)'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: voirZones ? ACCENT : '#EDE7DE', color: voirZones ? '#fff' : '#1C1A17', borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', background: voirZones ? ACCENT : '#EDE7DE', color: voirZones ? '#fff' : '#1C1A17', borderRadius: 8, padding: '6px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
                 🗺 Zones de chalandise
-                <span style={{ minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 600, background: voirZones ? 'rgba(255,255,255,.22)' : '#fff', color: voirZones ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{avecZone.length}</span>
+                <span style={{ minWidth: 22, textAlign: 'center', fontSize: 11, fontWeight: 400, background: voirZones ? 'rgba(255,255,255,.22)' : '#fff', color: voirZones ? '#fff' : '#7A736A', borderRadius: 8, padding: '1px 6px' }}>{avecZone.length}</span>
               </button>
             )}
           </div>
@@ -266,7 +266,7 @@ export function VueCarte({ lieux, phases, onLocaliser, onVoir }: {
               </div>
             )}
             {montrer && geoKo && <div style={{ color: '#9B2C2C' }}>⚠ Les contours des codes postaux n'ont pas pu être chargés — rechargez la page.</div>}
-            {loc?.enCours && <div style={{ color: INK, fontWeight: 600 }}>📍 Localisation des emplacements sur la carte…{loc.trouves ? ` ${loc.trouves} placé${loc.trouves > 1 ? 's' : ''}` : ''}</div>}
+            {loc?.enCours && <div style={{ color: INK, fontWeight: 400 }}>📍 Localisation des emplacements sur la carte…{loc.trouves ? ` ${loc.trouves} placé${loc.trouves > 1 ? 's' : ''}` : ''}</div>}
             {!loc?.enCours && loc?.erreur && <div style={{ color: '#9B2C2C' }}>La localisation automatique n'a pas répondu — réessayez plus tard.</div>}
             {!loc?.enCours && sansGps.length > 0 && <div style={{ color: '#B4690E' }}>Pas sur la carte : {sansGps.map((l) => l.name).join(', ')} — {loc && !loc.erreur ? 'introuvables : ajoutez ou corrigez le code postal' : 'coordonnées manquantes'}.</div>}
           </div>

@@ -45,7 +45,7 @@ const champ: React.CSSProperties = {
   border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
   fontSize: '13.5px', fontFamily: FONT, background: '#fff', color: INK, width: '100%', boxSizing: 'border-box',
 }
-const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 6 }
+const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 6 }
 const carte: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 12, padding: '18px 20px', marginBottom: 14 }
 
 function Ecran({ children }: { children: React.ReactNode }) {
@@ -132,7 +132,7 @@ export function ImmersionForm({ token }: { token: string }) {
       <Ecran>
         <div style={{ ...carte, borderColor: 'rgba(26,102,41,.3)' }}>
           <h1 style={{ fontSize: '19px', fontWeight: 400, margin: '0 0 8px', color: VERT }}>Merci — évaluation enregistrée</h1>
-          {fini && <p style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px' }}>{fini.score}/50 — {fini.texte}</p>}
+          {fini && <p style={{ fontSize: '15px', fontWeight: 400, margin: '0 0 6px' }}>{fini.score}/50 — {fini.texte}</p>}
           <p style={{ fontSize: '13px', color: MUT, lineHeight: 1.6, margin: 0 }}>
             Le responsable recrutement a reçu votre score et votre décision. Vous pouvez fermer cette page — ce lien
             ne peut plus être utilisé.
@@ -149,7 +149,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
   return (
     <Ecran>
-      <p style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 4px' }}>
+      <p style={{ fontSize: '10.5px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: '0 0 4px' }}>
         L'Atelier By — parcours candidat franchisé
       </p>
       <h1 style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 6px' }}>Évaluation de la journée d'immersion</h1>
@@ -182,7 +182,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
       <div style={carte}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-          <span style={{ fontSize: '13px', fontWeight: 600 }}>Barème</span>
+          <span style={{ fontSize: '13px', fontWeight: 400 }}>Barème</span>
           <span style={{ fontSize: '12px', color: MUT }}>
             <b style={{ color: '#9B2C2C' }}>1–3</b> insuffisant · <b style={{ color: AMBRE }}>4–5</b> fragile ·{' '}
             <b style={{ color: '#5C5852' }}>6–7</b> correct · <b style={{ color: VERT }}>8–10</b> solide
@@ -191,7 +191,7 @@ export function ImmersionForm({ token }: { token: string }) {
 
         {QUESTIONS.map((q, i) => (
           <div key={q.titre} style={{ border: '1px solid ' + BD, borderRadius: 12, padding: '13px 15px', marginBottom: 10 }}>
-            <p style={{ fontSize: '14px', fontWeight: 600, margin: '0 0 3px' }}>{i + 1}. {q.titre}</p>
+            <p style={{ fontSize: '14px', fontWeight: 400, margin: '0 0 3px' }}>{i + 1}. {q.titre}</p>
             <p style={{ fontSize: '12px', color: MUT, lineHeight: 1.5, margin: '0 0 11px' }}>{q.aide}</p>
             <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
               {Array.from({ length: 10 }, (_, k) => k + 1).map((n) => {
@@ -203,7 +203,7 @@ export function ImmersionForm({ token }: { token: string }) {
                       width: 36, height: 36, borderRadius: 8, cursor: 'pointer', fontFamily: FONT,
                       border: '1px solid ' + (on ? ACCENT : 'rgba(34,34,34,.16)'),
                       background: on ? ACCENT : teinteNote(n), color: on ? '#fff' : '#5C5852',
-                      fontSize: '12.5px', fontWeight: on ? 700 : 600,
+                      fontSize: '12.5px', fontWeight: on ? 400 : 400,
                     }}>{n}</button>
                 )
               })}
@@ -223,10 +223,10 @@ export function ImmersionForm({ token }: { token: string }) {
               <div style={{ height: 8, borderRadius: 8, background: '#EFECE6', overflow: 'hidden' }}>
                 <i style={{ display: 'block', height: '100%', borderRadius: 8, width: `${((total ?? 0) / 50) * 100}%`, background: lect.c }} />
               </div>
-              <div style={{ fontSize: '11.5px', color: lect.c, fontWeight: 600, marginTop: 6, lineHeight: 1.45 }}>{lect.t}</div>
+              <div style={{ fontSize: '11.5px', color: lect.c, fontWeight: 400, marginTop: 6, lineHeight: 1.45 }}>{lect.t}</div>
             </div>
           )}
-          <div style={{ fontSize: '30px', fontWeight: 600, letterSpacing: '-.02em', color: lect?.c ?? '#B8B2A8' }}>
+          <div style={{ fontSize: '30px', fontWeight: 700, letterSpacing: '-.02em', color: lect?.c ?? '#B8B2A8' }}>
             {total ?? '—'}<span style={{ fontSize: '16px', color: MUT, fontWeight: 400 }}>/50</span>
           </div>
         </div>
@@ -242,7 +242,7 @@ export function ImmersionForm({ token }: { token: string }) {
                 style={{
                   flex: 1, borderRadius: 12, padding: '14px', textAlign: 'center', cursor: 'pointer', fontFamily: FONT,
                   border: '2px solid ' + (on ? col : 'rgba(34,34,34,.14)'),
-                  background: on ? bg : '#fff', color: on ? col : MUT, fontSize: '15px', fontWeight: 600,
+                  background: on ? bg : '#fff', color: on ? col : MUT, fontSize: '15px', fontWeight: 400,
                 }}>{txt}</button>
             )
           })}
@@ -278,7 +278,7 @@ export function ImmersionForm({ token }: { token: string }) {
       </div>
 
       {err && (
-        <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 12, padding: '11px 14px', marginBottom: 12, fontSize: '13px', color: '#9B2C2C', fontWeight: 600 }}>
+        <div style={{ background: '#FBEEEF', border: '1px solid rgba(155,44,44,.25)', borderRadius: 12, padding: '11px 14px', marginBottom: 12, fontSize: '13px', color: '#9B2C2C', fontWeight: 400 }}>
           ⚠ {err}
         </div>
       )}
@@ -286,7 +286,7 @@ export function ImmersionForm({ token }: { token: string }) {
       <button type="button" onClick={envoyer} disabled={envoi}
         style={{
           width: '100%', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8,
-          padding: '15px', fontSize: '15px', fontWeight: 600, cursor: envoi ? 'default' : 'pointer',
+          padding: '15px', fontSize: '15px', fontWeight: 400, cursor: envoi ? 'default' : 'pointer',
           fontFamily: FONT, opacity: envoi ? 0.6 : 1,
         }}>{envoi ? 'Enregistrement…' : "Enregistrer l'évaluation"}</button>
 

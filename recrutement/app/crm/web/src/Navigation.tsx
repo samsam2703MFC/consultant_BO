@@ -19,7 +19,7 @@
  *
  * Rail A (client, 6 nov. 2026 : « réorganiser le rail, les actions les plus
  * utilisées en icônes rondes » — trois maquettes, A retenue — et « tout le CRM
- * au design system du Marketing ») : rail BLANC de 246 px ; en tête, sous le
+ * au design system du Marketing ») : rail BLANC de 280 px ; en tête, sous le
  * logo et la recherche, les écrans les plus ouverts en RONDS (`favoris`, avec
  * leur pastille) et trois actions rapides (`actions`) ; puis les menus REPLIÉS
  * (celui de l'écran affiché ouvert ; choix du poste `atelierby.crm.navOuverts`).
@@ -160,9 +160,9 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
         {bas.map((e) => <Entree key={e.k} e={e} />)}
       </nav>
       <div className="crm-nav-pied">
-        <span style={{ width: 30, height: 30, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
+        <span style={{ width: 30, height: 30, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 400, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
         <span style={{ flex: 1, minWidth: 0 }} className="crm-nav-qui">
-          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+          <span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, color: '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
           {utilisateur.email && <span style={{ display: 'block', fontSize: 11, color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
         </span>
         <button type="button" onClick={onDeconnexion} title="Déconnexion" aria-label="Déconnexion"
@@ -207,9 +207,9 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
             )
           })}
           <div className="crm-plus-pied">
-            <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
+            <span style={{ width: 32, height: 32, borderRadius: '50%', background: ACCENT, color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 400, flex: '0 0 auto' }}>{utilisateur.initiales}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.nom}</span>
               {utilisateur.email && <span style={{ display: 'block', fontSize: 11.5, color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{utilisateur.email}</span>}
             </span>
             <button type="button" onClick={() => { setPlus(false); onDeconnexion() }} className="crm-plus-sortir">Déconnexion</button>

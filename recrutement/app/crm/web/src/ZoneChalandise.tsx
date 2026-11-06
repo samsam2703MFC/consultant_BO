@@ -41,10 +41,10 @@ const ORIGINES: Record<ZoneOrigine, { txt: string; bg: string; fg: string }> = {
 
 const btn = (on = false): React.CSSProperties => ({
   border: '1px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8,
-  padding: '7px 12px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap',
+  padding: '7px 12px', fontSize: '12.5px', fontWeight: 400, fontFamily: FONT, cursor: 'pointer', whiteSpace: 'nowrap',
 })
 const primaire: React.CSSProperties = { ...btn(true) }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'block', width: w, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: bg, color: fg, boxSizing: 'border-box' })
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'block', width: w, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: bg, color: fg, boxSizing: 'border-box' })
 
 export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autres, onChange }: {
   /** Nom court du lieu (« Tubize »). */
@@ -194,7 +194,7 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
   return (
     <div className="crm-zone" style={{ border: '1px solid #E6E0D8', borderRadius: 12, padding: '16px 16px 14px', fontFamily: FONT }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '15px', fontWeight: 600 }} title="Les codes postaux réservés à cet emplacement. Un code postal n'appartient qu'à une seule zone : il est refusé s'il est déjà dans celle d'un autre emplacement.">Zone de chalandise</span>
+        <span style={{ fontSize: '15px', fontWeight: 400 }} title="Les codes postaux réservés à cet emplacement. Un code postal n'appartient qu'à une seule zone : il est refusé s'il est déjà dans celle d'un autre emplacement.">Zone de chalandise</span>
         <span style={badge(cps.length ? '#F6E7E9' : '#EDE7DE', cps.length ? ACCENT : '#7A736A', 200)}>{cps.length ? `${cps.length} ${cps.length > 1 ? 'codes postaux' : 'code postal'} · ${communes} commune${communes > 1 ? 's' : ''}` : 'Aucun code postal'}</span>
         <span style={{ flex: 1 }} />
         <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: '12.5px', color: '#5C5852', cursor: 'pointer' }} title="Aucun autre emplacement ne peut proposer ces codes postaux.">
@@ -234,8 +234,8 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
                     className="crm-zone-sug" style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '7px 8px', border: 'none', borderRadius: 7, background: 'transparent', fontFamily: FONT, fontSize: '12.5px', textAlign: 'left', cursor: libres ? 'pointer' : 'default', color: '#1C1A17' }}>
                     <span style={badge(s.genre === 'Province' ? '#EAF0FB' : '#EDE7DE', s.genre === 'Province' ? '#2F5597' : '#5C5852', 74)}>{s.genre}</span>
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.nom}</span>
-                    <span style={{ width: 54, flex: '0 0 auto', textAlign: 'right', color: '#5C5852', fontWeight: 600 }}>{s.cps.length} CP</span>
-                    <span style={{ width: 170, flex: '0 0 auto', fontSize: '11.5px', color: libres ? '#1A6629' : '#7A736A', fontWeight: libres ? 600 : 400 }}>
+                    <span style={{ width: 54, flex: '0 0 auto', textAlign: 'right', color: '#5C5852', fontWeight: 400 }}>{s.cps.length} CP</span>
+                    <span style={{ width: 170, flex: '0 0 auto', fontSize: '11.5px', color: libres ? '#1A6629' : '#7A736A', fontWeight: libres ? 400 : 400 }}>
                       {libres ? `＋ ${libres} libre${libres > 1 ? 's' : ''}` : deja ? '✓ déjà dans la zone' : ''}{pris ? ` · ${pris} ailleurs` : ''}
                     </span>
                   </button>
@@ -270,7 +270,7 @@ export default function ZoneChalandise({ nom, centre: lieu, cps, exclusif, autre
 
       {cps.length > 0 && (
         <div style={{ marginTop: 12, border: '1px solid #E6E0D8', borderRadius: 10, overflow: 'hidden', maxHeight: 300, overflowY: 'auto' }}>
-          <div className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#FBF9F5', color: '#7A736A', fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.06em', position: 'sticky', top: 0 }}>
+          <div className="crm-zone-tr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#FBF9F5', color: '#7A736A', fontSize: '10.5px', fontWeight: 400, textTransform: 'uppercase', letterSpacing: '.06em', position: 'sticky', top: 0 }}>
             <span style={{ width: 44, flex: '0 0 auto' }}>CP</span>
             <span style={{ flex: 1, minWidth: 0 }}>Commune · localités</span>
             <span className="crm-zone-pr" style={{ width: 130, flex: '0 0 auto' }}>Province</span>

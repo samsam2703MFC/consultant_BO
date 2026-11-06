@@ -41,7 +41,7 @@ export function BadgeLangue({ cp, nom }: { cp?: string | null; nom: string }) {
   const lg = langueDuLieu(aCp ? cp : (langueDuLieu(null, nom) ? null : cpDuNom(table, nom)), nom)
   if (!lg) return null
   return (
-    <span title={lg.titre} style={{ display: 'inline-block', minWidth: 30, textAlign: 'center', boxSizing: 'border-box', borderRadius: 999, padding: '3px 6px', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.03em', whiteSpace: 'nowrap', lineHeight: 1.3,
+    <span title={lg.titre} style={{ display: 'inline-block', minWidth: 30, textAlign: 'center', boxSizing: 'border-box', borderRadius: 6, padding: '3px 6px', fontSize: '10.5px', fontWeight: 400, letterSpacing: '.03em', whiteSpace: 'nowrap', lineHeight: 1.3,
       background: lg.code === 'NL' ? '#EAF1FB' : lg.code === 'FR' ? '#EDE7DE' : '#F4EEF8', color: lg.code === 'NL' ? '#2457A6' : lg.code === 'FR' ? '#1C1A17' : '#5B3A7A' }}>{lg.code}</span>
   )
 }

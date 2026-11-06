@@ -164,7 +164,7 @@ export function GrilleReponses({ reponses }: { reponses: ReponseLead[] }) {
       {reponses.map((r, i) => (
         <div key={i} style={{ display: 'contents' }}>
           <span style={{ color: MUT, overflowWrap: 'anywhere' }}>{r.label}</span>
-          <span className="crm-lead-r" style={{ color: '#1C1A17', fontWeight: 600, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{valeurMeta(r.valeur)}</span>
+          <span className="crm-lead-r" style={{ color: '#1C1A17', fontWeight: 400, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{valeurMeta(r.valeur)}</span>
         </div>
       ))}
     </div>
@@ -175,7 +175,7 @@ const PLATEFORME: Record<string, [string, string]> = { Facebook: ['#E8EEF8', '#2
 /** Largeurs des colonnes de badges : celles de « Réponses & tri » (le code postal en plus). */
 const W = { cp: 76, d: 128, i: 146, m: 136 }
 const badge = (w: number, fond: string, fg: string): React.CSSProperties => ({
-  flex: '0 0 auto', width: w, height: 20, lineHeight: '20px', borderRadius: 999, background: fond, color: fg, fontSize: '10.5px', fontWeight: 600,
+  flex: '0 0 auto', width: w, height: 20, lineHeight: '20px', borderRadius: 6, background: fond, color: fg, fontSize: '10.5px', fontWeight: 400,
   padding: '0 5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'center', boxSizing: 'border-box',
 })
 
@@ -199,17 +199,17 @@ export function CarteLead({ lead, ouvert, onBascule }: { lead: NoteLead; ouvert:
     lead.rempli ? `Rempli le ${lead.rempli}` : '',
     lead.campagne ? `campagne « ${lead.campagne} »` : '',
   ].filter(Boolean)
-  const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 600, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }
+  const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 400, fontSize: '12px', cursor: 'pointer', fontFamily: 'inherit' }
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <span style={{ ...badge(88, pf, pfFg), letterSpacing: '.04em' }}>{lead.plateforme.toUpperCase()}</span>
-        <span style={{ fontWeight: 600, overflowWrap: 'anywhere', minWidth: 0 }}>{lead.formulaire ? `Formulaire « ${lead.formulaire} »` : `Lead ${lead.plateforme}`}</span>
+        <span style={{ fontWeight: 400, overflowWrap: 'anywhere', minWidth: 0 }}>{lead.formulaire ? `Formulaire « ${lead.formulaire} »` : `Lead ${lead.plateforme}`}</span>
       </div>
       {(etat.length > 0 || lead.importe) && (
         <div style={{ color: MUT, fontSize: '12px', marginTop: 3, lineHeight: 1.5 }}>
           {etat.join(' · ')}
-          {lead.importe && <>{etat.length ? ' · ' : ''}<span style={{ color: AMBRE, fontWeight: 600 }} title={`Importé le ${lead.importe}`}>importé{lead.aucunMail ? ', aucun e-mail parti' : ''}</span></>}
+          {lead.importe && <>{etat.length ? ' · ' : ''}<span style={{ color: AMBRE, fontWeight: 400 }} title={`Importé le ${lead.importe}`}>importé{lead.aucunMail ? ', aucun e-mail parti' : ''}</span></>}
         </div>
       )}
       {aBadges && (

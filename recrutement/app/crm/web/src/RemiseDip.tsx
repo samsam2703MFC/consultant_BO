@@ -78,8 +78,8 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
   const bloc = (titre: string, n: number | string, corps?: React.ReactNode) => (
     <div style={{ borderTop: `1px solid ${LIGNE}`, padding: '8px 12px' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-        <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>{titre}</span>
-        <span style={{ flex: '0 0 auto', width: 54, textAlign: 'right', fontSize: '12.5px', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: '12.5px', fontWeight: 400, color: '#1C1A17' }}>{titre}</span>
+        <span style={{ flex: '0 0 auto', width: 54, textAlign: 'right', fontSize: '12.5px', fontWeight: 400, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
       </div>
       {corps && <div style={{ marginTop: 4, fontSize: '12px', color: '#5C5852', lineHeight: 1.5 }}>{corps}</div>}
     </div>
@@ -87,7 +87,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
   const portee = (val: boolean, titre: string, sous: string) => (
     <button type="button" onClick={() => { if (!busy && !fait) setTout(val) }} aria-pressed={tout === val}
       style={{ flex: '1 1 0', minWidth: 0, textAlign: 'left', border: `1px solid ${tout === val ? ACCENT : 'rgba(34,34,34,.14)'}`, background: tout === val ? '#FBF3F4' : '#fff', borderRadius: 10, padding: '9px 12px', cursor: fait ? 'default' : 'pointer', fontFamily: 'inherit' }}>
-      <div style={{ fontSize: '13px', fontWeight: 600, color: tout === val ? ACCENT : '#1C1A17' }}>{titre}</div>
+      <div style={{ fontSize: '13px', fontWeight: 400, color: tout === val ? ACCENT : '#1C1A17' }}>{titre}</div>
       <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>{sous}</div>
     </button>
   )
@@ -96,8 +96,8 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
     <div style={{ position: 'fixed', inset: 0, zIndex: 262, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: FONT }}>
       <div onClick={() => { if (!busy) { if (fait) onFait(fait); else onClose() } }} style={{ position: 'absolute', inset: 0, background: 'rgba(28,24,20,.45)' }} />
       <div role="dialog" aria-modal="true" aria-label="Remettre le dossier au DIP" style={{ position: 'relative', width: 'min(600px, 100%)', maxHeight: '90vh', overflowY: 'auto', background: '#FBF9F5', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.25)', padding: '20px 22px' }}>
-        <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Zone sensible · administrateur</div>
-        <h2 style={{ fontSize: '20px', fontWeight: 600, margin: '4px 0 12px', color: '#1C1A17' }}>{fait ? `${nom} : dossier remis au DIP` : `Remettre ${nom} au DIP`}</h2>
+        <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 400 }}>Zone sensible · administrateur</div>
+        <h2 style={{ fontSize: '20px', fontWeight: 400, margin: '4px 0 12px', color: '#1C1A17' }}>{fait ? `${nom} : dossier remis au DIP` : `Remettre ${nom} au DIP`}</h2>
 
         {!fait && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
@@ -112,7 +112,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
           <div style={{ fontSize: '13px', color: RUBY, margin: '8px 0 14px' }}>{b.message || 'Simulation impossible.'}</div>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button></div>
         </>) : (<>
-          {fait && <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 600, marginBottom: 8 }}>✓ Retiré. Rien n'a été envoyé au candidat.</div>}
+          {fait && <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 400, marginBottom: 8 }}>✓ Retiré. Rien n'a été envoyé au candidat.</div>}
           {clos && !fait && (
             <div style={{ background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 10, padding: '9px 12px', fontSize: '12.5px', color: RUBY, lineHeight: 1.5, marginBottom: 10 }}>
               ⛔ Le parcours est arrêté : rouvrez-le d'abord (barre du bas de la fiche).
@@ -147,13 +147,13 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
           )}
           {fait ? (
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button onClick={() => onFait(fait)} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+              <button onClick={() => onFait(fait)} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
             </div>
           ) : rien ? (<>
             <div style={{ fontSize: '13px', color: '#1A6629', margin: '4px 0 12px' }}>✓ Rien à retirer : le dossier n'a rien {tout ? 'depuis' : 'après'} le DIP.</div>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button onClick={onClose} style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button></div>
           </>) : (<>
-            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
+            <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
             <input value={saisie} onChange={(e) => setSaisie(e.target.value)} disabled={clos || busy} autoFocus placeholder={nom}
               onKeyDown={(e) => { if (e.key === 'Enter') void lancer() }}
               style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.18)', borderRadius: 10, padding: '9px 11px', fontSize: '14px', fontFamily: 'inherit', background: '#fff' }} />
@@ -161,7 +161,7 @@ export default function RemiseDip({ nom, etapes, stageIdx, dates, jalons, onClos
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
               <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
               <button onClick={() => void lancer()} disabled={!possible}
-                style={{ border: 'none', background: possible ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 8, padding: '8px 16px', fontWeight: 600, cursor: possible ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+                style={{ border: 'none', background: possible ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 8, padding: '8px 16px', fontWeight: 400, cursor: possible ? 'pointer' : 'default', fontFamily: 'inherit' }}>
                 {busy ? 'Retrait…' : 'Remettre au DIP'}
               </button>
             </div>

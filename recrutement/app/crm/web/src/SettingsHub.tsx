@@ -15,13 +15,13 @@ import type { ProspectLite } from './Documents'
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 function Dot({ on }: { on: boolean }) {
-  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: on ? '#1A6629' : '#B8B2A8' }}>
+  return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 400, color: on ? '#1A6629' : '#B8B2A8' }}>
     <span style={{ width: 8, height: 8, borderRadius: 999, background: on ? '#1A6629' : '#E6E0D8' }} />{on ? 'Configuré' : 'Non configuré'}
   </span>
 }
@@ -58,10 +58,10 @@ function Section({ icon, title, status, children, defaultOpen, help }: {
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '15.5px', fontWeight: 600, color: '#1C1A17' }}>{title}</span>
+            <span style={{ fontSize: '15.5px', fontWeight: 400, color: '#1C1A17' }}>{title}</span>
             {help && (
               <button onClick={(e) => { e.stopPropagation(); setShowHelp((v) => !v) }} title="À quoi sert ce réglage ?" aria-label="Aide"
-                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'transparent'), background: showHelp ? ACCENT : '#EDE7DE', color: showHelp ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '11px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+                style={{ width: 18, height: 18, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (showHelp ? ACCENT : 'transparent'), background: showHelp ? ACCENT : '#EDE7DE', color: showHelp ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '11px', fontWeight: 400, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
             )}
             {status}
           </span>
@@ -76,14 +76,14 @@ function Section({ icon, title, status, children, defaultOpen, help }: {
 
 function Saved({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null
-  return <div style={{ fontSize: '12.5px', fontWeight: 500, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>
+  return <div style={{ fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>
 }
 
 /** Note explicative — icône ⓘ. Pour le contexte / la marche à suivre. */
 function InfoNote({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', gap: 9, fontSize: '11.5px', color: '#7A736A', lineHeight: 1.5, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '9px 12px' }}>
-      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #B8B2A8', color: '#7A736A', fontSize: 10, fontWeight: 600, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
+      <span style={{ flex: '0 0 auto', width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: '1.5px solid #B8B2A8', color: '#7A736A', fontSize: 10, fontWeight: 400, fontStyle: 'italic', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>i</span>
       <span>{children}</span>
     </div>
   )
@@ -97,17 +97,17 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
     <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '9px 12px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: (label || hint) ? 6 : 0 }}>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B4A8A" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flex: '0 0 auto' }}><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" /></svg>
-        {label && <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#5A3C78', letterSpacing: '.01em' }}>{label}</span>}
+        {label && <span style={{ fontSize: '11.5px', fontWeight: 400, color: '#5A3C78', letterSpacing: '.01em' }}>{label}</span>}
       </div>
       {hint && <div style={{ fontSize: '11.5px', color: '#7A7488', lineHeight: 1.5, marginBottom: 7 }}>{hint}</div>}
       {value && (
         <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
           <code style={{ flex: 1, minWidth: 0, fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '11px', color: '#4A4458', background: '#fff', border: '1px solid rgba(90,60,120,.18)', borderRadius: 8, padding: '7px 9px', wordBreak: 'break-all', display: 'flex', alignItems: 'center' }}>{value}</code>
-          <button onClick={copy} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '0 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{copied ? '✓ Copié' : 'Copier'}</button>
+          <button onClick={copy} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '0 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>{copied ? '✓ Copié' : 'Copier'}</button>
         </div>
       )}
       {href && (
-        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
+        <a href={href} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, marginTop: value ? 8 : 0, background: '#5A3C78', color: '#fff', borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 400, textDecoration: 'none' }}>🔓 {action || 'Ouvrir'}</a>
       )}
     </div>
   )
@@ -217,8 +217,8 @@ const LC_TEAM: LandingTeamGroup[] = [
     { avatar: 'net', name: 'Collectif Marketing', role: 'Réseaux sociaux', roleNl: 'Sociale media' },
   ] },
 ]
-const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', margin: '18px 0 10px', paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.08)' }
-const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
+const lcHead: React.CSSProperties = { fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', margin: '18px 0 10px', paddingTop: 14, borderTop: '1px solid rgba(34,34,34,.08)' }
+const lcLabel: React.CSSProperties = { display: 'block', fontSize: '11px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 5 }
 const lcHint: React.CSSProperties = { fontSize: '11.5px', color: '#7A736A', margin: '0 0 10px', lineHeight: 1.5 }
 const lcRow: React.CSSProperties = { border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: 10, background: '#fff', display: 'flex', flexDirection: 'column', gap: 6 }
 const lcMini: React.CSSProperties = { border: 'none', background: '#EDE7DE', borderRadius: 7, padding: '3px 9px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12px' }
@@ -268,7 +268,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
               <span style={{ fontSize: '11px', color: '#B8B2A8', width: 16, textAlign: 'right' }}>{i + 1}</span>
               <input style={{ ...input, flex: 1 }} value={c.t} onChange={(e) => patchOffer(i, { t: e.target.value })} placeholder="Titre (FR)" />
               <input style={{ ...input, flex: 1 }} value={c.tNl ?? ''} onChange={(e) => patchOffer(i, { tNl: e.target.value })} placeholder="Titel (NL)" />
-              <label title="Grande carte rubis, étiquette au-dessus du titre" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              <label title="Grande carte rubis, étiquette au-dessus du titre" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap' }}>
                 <input type="checkbox" checked={!!c.accent} onChange={(e) => patchOffer(i, { accent: e.target.checked })} style={{ width: 14, height: 14, accentColor: ACCENT }} />accent
               </label>
               <button style={lcMini} disabled={i === 0} onClick={() => setOffer((l) => move(l, i, -1))} aria-label="Monter">↑</button>
@@ -321,7 +321,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
         {team.map((g, gi) => (
           <div key={gi} style={{ ...lcRow, background: '#FBF9F5' }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input style={{ ...input, flex: 1, fontWeight: 600 }} value={g.label} onChange={(e) => patchGroup(gi, { label: e.target.value })} placeholder="Nom du groupe (FR)" />
+              <input style={{ ...input, flex: 1, fontWeight: 400 }} value={g.label} onChange={(e) => patchGroup(gi, { label: e.target.value })} placeholder="Nom du groupe (FR)" />
               <input style={{ ...input, flex: 1 }} value={g.labelNl ?? ''} onChange={(e) => patchGroup(gi, { labelNl: e.target.value })} placeholder="Groepsnaam (NL)" />
               <button style={lcMini} disabled={gi === 0} onClick={() => setTeam((t) => move(t, gi, -1))} aria-label="Monter">↑</button>
               <button style={lcMini} disabled={gi === team.length - 1} onClick={() => setTeam((t) => move(t, gi, 1))} aria-label="Descendre">↓</button>
@@ -329,7 +329,7 @@ function LandingContentBlock({ settings, onSaved }: { settings: AiSettings; onSa
             </div>
             {g.members.map((m, mi) => (
               <div key={mi} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto', background: '#EFE1D2', color: ACCENT, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 600, border: '1px solid rgba(34,34,34,.12)' }}>
+                <span style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', flex: '0 0 auto', background: '#EFE1D2', color: ACCENT, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 400, border: '1px solid rgba(34,34,34,.12)' }}>
                   {m.photo ? <img src={m.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (m.avatar || '·')}
                 </span>
                 <label style={{ ...lcMini, cursor: 'pointer', opacity: photoBusy === `${gi}-${mi}` ? 0.5 : 1 }} title="Téléverser une photo (jpg/png/webp) — affichée en rond sur la page">
@@ -655,16 +655,16 @@ function CampaignsBlock() {
               <button style={{ ...lcMini, color: ACCENT }} onClick={() => removeRow(i)} title="Supprimer la campagne">✕</button>
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }}>Du</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 400 }}>Du</label>
               <input style={{ ...input, width: 150 }} type="date" value={c.startDate || ''} onChange={(e) => patch(i, { startDate: e.target.value })} />
-              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }}>au</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 400 }}>au</label>
               <input style={{ ...input, width: 150 }} type="date" value={c.endDate || ''} onChange={(e) => patch(i, { endDate: e.target.value })} />
-              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600, marginLeft: 6 }}>Coût pub.</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 400, marginLeft: 6 }}>Coût pub.</label>
               <input style={{ ...input, width: 110 }} type="number" min={0} step={50} value={Number.isFinite(c.spend) ? c.spend : 0} onChange={(e) => patch(i, { spend: Math.max(0, Number(e.target.value) || 0) })} />
               <span style={{ fontSize: '12px', color: '#7A736A' }}>€</span>
-              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 400, marginLeft: 6 }} title="Les magasins concernés par la campagne — base de l'analyse de localisation">Magasins</label>
               {(c.emplacementIds ?? (c.emplacementId != null ? [c.emplacementId] : [])).map((eid) => (
-                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 8, padding: '4px 6px 4px 11px' }}>
+                <span key={eid} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 400, background: '#F9EEF0', color: ACCENT, border: '1px solid rgba(141,29,44,.18)', borderRadius: 8, padding: '4px 6px 4px 11px' }}>
                   {opps.find((o) => o.id === eid)?.label ?? '#' + eid}
                   <button onClick={() => patch(i, { emplacementIds: (c.emplacementIds ?? []).filter((x) => x !== eid) })} aria-label="Retirer"
                     style={{ border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}>×</button>
@@ -682,19 +682,19 @@ function CampaignsBlock() {
             {/* Campagne Facebook / Instagram : son ID relie ses leads à CETTE
                 campagne, donc à son emplacement. */}
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 600 }} title="Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.">ID campagne Facebook</label>
+              <label style={{ fontSize: '11px', color: '#7A736A', fontWeight: 400 }} title="Ads Manager → colonne « ID de la campagne ». Rempli tout seul par le premier lead reçu.">ID campagne Facebook</label>
               <input style={{ ...input, width: 210, fontVariantNumeric: 'tabular-nums' }} inputMode="numeric" value={c.metaCampaignId ?? ''}
                 onChange={(e) => patch(i, { metaCampaignId: e.target.value })} placeholder="ex. 120210000000000000" />
               {/* Destination des leads dans SA colonne de largeur fixe (règle d'interface). */}
               <span style={{ flex: '0 0 auto', width: 330, display: 'flex' }}>
                 {(c.metaCampaignId ?? '').trim() !== '' && oppsLus && (() => {
                   const d = destination(c)
-                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 600, background: d.bg, color: d.fg, borderRadius: 8, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
+                  return <span title={d.title} style={{ fontSize: '11.5px', fontWeight: 400, background: d.bg, color: d.fg, borderRadius: 8, padding: '4px 11px', lineHeight: 1.35 }}>{d.text}</span>
                 })()}
               </span>
             </div>
             {c._note && (
-              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', fontSize: '12px', fontWeight: 500, color: c._note.ok ? '#1A6629' : '#9B2C2C' }}>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', fontSize: '12px', fontWeight: 400, color: c._note.ok ? '#1A6629' : '#9B2C2C' }}>
                 <span style={{ flex: '1 1 320px' }}>{c._note.ok ? '✓ ' : '⚠ '}{c._note.text}</span>
                 {c._note.reprendre && (
                   <button style={{ ...lcMini, color: ACCENT, flex: '0 0 auto' }} disabled={saving} onClick={() => reprendre(i)}
@@ -791,7 +791,7 @@ function SitePhotosBlock() {
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 400, cursor: 'pointer' }}>
                 <input type="checkbox" checked={r.active} onChange={(e) => patch(r.id, { active: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                 Visible sur le site
               </label>
@@ -882,12 +882,12 @@ function SiteVideosBlock() {
               </div>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 10, flexWrap: 'wrap' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 400, cursor: 'pointer' }}>
                 <input type="checkbox" checked={r.active} onChange={(e) => patch(r.id, { active: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                 Visible sur le site
               </label>
               <label title={portraitReady ? 'Vidéo verticale (téléphone) : carte et lecteur en 9:16' : 'Importez app/db/landing-videos-portrait.sql pour activer ce réglage'}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 600, cursor: portraitReady ? 'pointer' : 'not-allowed', opacity: portraitReady ? 1 : 0.45 }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', fontWeight: 400, cursor: portraitReady ? 'pointer' : 'not-allowed', opacity: portraitReady ? 1 : 0.45 }}>
                 <input type="checkbox" disabled={!portraitReady} checked={!!r.portrait} onChange={(e) => patch(r.id, { portrait: e.target.checked })} style={{ width: 15, height: 15, accentColor: ACCENT }} />
                 Format portrait (9:16)
               </label>
@@ -1008,7 +1008,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
       help={<>Le <b>jeton</b> se crée dans SMSAPI, sous <b>Paramètres → Autorisation API → jetons OAuth</b>. L'<b>expéditeur</b> est un <b>nom</b> de 11 caractères maximum (ex. <code>AtelierBy</code>), qui doit être <b>validé chez SMSAPI</b> avant de servir — un nom non validé fait refuser l'envoi. Le jeton n'est jamais réaffiché : laissez le champ vide pour conserver celui qui est enregistré. Variables du SMS qui suit le premier e-mail : {'{prenom} {nom} {moi}'}.</>}>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         <div style={{ flex: '1 1 240px', minWidth: 200 }}>
-          <label style={label}>Jeton OAuth {hasToken && <span style={{ color: '#1A6629', fontWeight: 600 }}>— enregistré</span>}</label>
+          <label style={label}>Jeton OAuth {hasToken && <span style={{ color: '#1A6629', fontWeight: 400 }}>— enregistré</span>}</label>
           <input style={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} placeholder={hasToken ? 'Laisser vide pour conserver' : 'Jeton SMSAPI'} autoComplete="new-password" />
           {/* La confusion la plus fréquente, et elle donne le même message
               qu'un jeton absent : « Authorization failed (101) ». */}
@@ -1053,7 +1053,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           textes={[{ label: 'SMS du premier e-mail', fr: body.trim(), lignes: 3, sms: true }]} />
       </div>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', flex: '1 1 320px' }}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', flex: '1 1 320px' }}
           title="Un nouveau lead (page franchise, Facebook / Instagram) reçoit l'accusé automatique, puis ce SMS — seulement de 8 h à 21 h, heure de Bruxelles. La nuit, rien ne part : il attend dans « ✦ Nouveaux ».">
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} style={{ accentColor: '#8D1D2C' }} />
           Accusé automatique d'un nouveau lead : SMS de 8 h à 21 h
@@ -1072,7 +1072,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
       {/* Accusés de réception de l'opérateur (maquette validée, oct. 2026) : ils
           partent avec chaque SMS (notify_url) dès que le CRM connaît son adresse. */}
       <div title="Chaque SMS envoyé à un candidat demande à SMSAPI l'accusé de l'opérateur : il s'affiche sous la bulle du SMS dans le fil, et un SMS non reçu remonte dans « À traiter ». La copie de supervision n'est pas suivie."
-        style={{ fontSize: '12.5px', fontWeight: 600, borderRadius: 10, padding: '8px 11px', marginBottom: 12,
+        style={{ fontSize: '12.5px', fontWeight: 400, borderRadius: 10, padding: '8px 11px', marginBottom: 12,
           background: settings.smsSuivi ? '#E7F2EA' : '#FBF1DE', color: settings.smsSuivi ? '#1A6629' : '#8A5A12' }}>
         {settings.smsSuivi
           ? <>● Accusés de réception : actifs{settings.smsStatutDernier
@@ -1084,7 +1084,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
           réponse — il faut un numéro « 2-way » activé par SMSAPI, puis
           l'adresse ci-dessous collée dans leur panneau (Callback « 2Way SMS »). */}
       <div style={{ border: '1px solid rgba(46,94,140,.22)', background: '#F6F9FD', borderRadius: 12, padding: '12px 14px', marginBottom: 14 }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 600, color: '#1C1A17', cursor: 'pointer', marginBottom: 8 }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '13px', fontWeight: 400, color: '#1C1A17', cursor: 'pointer', marginBottom: 8 }}>
           <input type="checkbox" checked={reponses} onChange={(e) => setReponses(e.target.checked)} style={{ accentColor: '#2E5E8C' }} />
           💬 Recevoir les réponses des candidats
         </label>
@@ -1107,7 +1107,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
               : <div style={{ ...lcHint, marginTop: 0 }}>Pas encore connue : ouvrez le CRM par son adresse https (pas en local).</div>}
           </div>
         </div>
-        <div style={{ fontSize: '12px', fontWeight: 600, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#7A736A' }}>
+        <div style={{ fontSize: '12px', fontWeight: 400, marginTop: 10, color: settings.smsReponseDernier ? '#1A6629' : '#7A736A' }}>
           {settings.smsReponseDernier ? `● Dernière réponse reçue le ${new Date(settings.smsReponseDernier.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ')}` : '○ Aucune réponse reçue pour l’instant.'}
           {reponses && !reponseFrom.trim() && <span style={{ color: '#9B2C2C' }}> — indiquez le numéro 2-way : sans lui, les SMS partent encore sous « {from || 'AtelierBy'} ».</span>}
         </div>
@@ -1128,7 +1128,7 @@ function SmsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: Ai
       </div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <button onClick={save} disabled={saving} style={{ ...primary, opacity: saving ? .6 : 1 }}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button>
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓' : '⚠'} {msg.text}</span>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓' : '⚠'} {msg.text}</span>}
       </div>
     </Section>
   )
@@ -1217,7 +1217,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
               const liste = bcc.split(/[,;\s]+/).map((a) => a.trim()).filter(Boolean)
               const on = liste.some((a) => a.toLowerCase() === EQUIPE)
               return (
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: '12.5px', fontWeight: 600, color: on ? '#1C1A17' : '#7A736A', cursor: 'pointer' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: '12.5px', fontWeight: 400, color: on ? '#1C1A17' : '#7A736A', cursor: 'pointer' }}>
                   <input type="checkbox" checked={on} style={{ margin: 0, accentColor: ACCENT, cursor: 'pointer' }}
                     onChange={() => setBcc((on ? liste.filter((a) => a.toLowerCase() !== EQUIPE) : [...liste, EQUIPE]).join(', '))} />
                   Mettre <code style={{ fontFamily: 'ui-monospace,monospace' }}>{EQUIPE}</code> en copie cachée de tous les envois
@@ -1232,7 +1232,7 @@ function EmailBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s: 
         <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 600 }}>Recevoir les réponses (IMAP)</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 400 }}>Recevoir les réponses (IMAP)</div>
               {settings.imapAvailable === false && <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>Indisponible : extension IMAP absente du serveur.</div>}
             </div>
             <button onClick={() => setImapEnabled((v) => !v)} disabled={settings.imapAvailable === false} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: settings.imapAvailable === false ? 'not-allowed' : 'pointer', background: imapEnabled ? ACCENT : '#E6E0D8', position: 'relative', opacity: settings.imapAvailable === false ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: imapEnabled ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
@@ -1292,7 +1292,7 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
       help={<>Reçoit une alerte du navigateur quand un candidat répond. Fonctionne <b>CRM ouvert</b>, et <b>même fermé</b> (Web Push) si le <b>cron</b> ci-dessous est programmé. ⚠ Nécessite que le CRM soit ouvert en <b>HTTPS</b> — sinon le navigateur bloque.</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17' }}>Notifications à l'arrivée d'un e-mail</div>
+          <div style={{ fontSize: '13.5px', fontWeight: 400, color: '#1C1A17' }}>Notifications à l'arrivée d'un e-mail</div>
         </div>
         <button onClick={toggle} disabled={busy || !secure} aria-label="Basculer" style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: (busy || !secure) ? 'not-allowed' : 'pointer', background: on ? ACCENT : '#E6E0D8', position: 'relative', opacity: (busy || !secure) ? 0.5 : 1 }}><span style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', transition: 'left .2s' }} /></button>
       </div>
@@ -1315,7 +1315,7 @@ function NotificationsBlock({ settings }: { settings: AiSettings }) {
           />
         </div>
       )}
-      {msg && <div style={{ fontSize: '12px', fontWeight: 500, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
+      {msg && <div style={{ fontSize: '12px', fontWeight: 400, marginTop: 8, color: msg.ok ? '#1A6629' : '#9B2C2C' }}>{msg.ok ? '✓ ' : '⚠ '}{msg.text}</div>}
     </Section>
   )
 }
@@ -1575,15 +1575,15 @@ function GoogleBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         {accessible !== null && (
           accessible.length > 0 ? (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 10, padding: '10px 12px' }}>
-              <div style={{ fontSize: '11.5px', fontWeight: 600, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service</div>
+              <div style={{ fontSize: '11.5px', fontWeight: 400, color: '#5A3C78', marginBottom: 7 }}>Agendas accessibles au compte de service</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {accessible.map((c) => (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
+                      <div style={{ fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.summary || c.id}</div>
                       <div style={{ fontFamily: 'ui-monospace,Menlo,monospace', fontSize: '10.5px', color: '#7A7488', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.id} · {c.accessRole}</div>
                     </div>
-                    <button onClick={() => setCal(c.id)} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Utiliser</button>
+                    <button onClick={() => setCal(c.id)} style={{ flex: '0 0 auto', background: '#fff', border: '1px solid rgba(90,60,120,.28)', color: '#5A3C78', borderRadius: 8, padding: '5px 11px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Utiliser</button>
                   </div>
                 ))}
               </div>
@@ -1638,7 +1638,7 @@ function LocationsBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ flex: '0 0 auto', fontSize: 14 }}>📍</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
+                  {l.label && <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.label}</span>}
                   <span style={{ display: 'block', fontSize: l.label ? '11.5px' : '13px', color: l.address ? '#7A736A' : '#B8B2A8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.address || 'adresse à préciser au RDV'}</span>
                 </span>
                 <button onClick={() => remove(i)} disabled={saving} aria-label="Retirer" style={{ flex: '0 0 auto', background: 'none', border: 'none', color: '#9B2C2C', fontSize: 16, cursor: 'pointer', lineHeight: 1 }}>✕</button>
@@ -1714,12 +1714,12 @@ function LienEmplacementsBlock() {
       <div style={{ padding: '4px 20px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
           <button onClick={simuler} disabled={enCours}
-            style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+            style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
             {enCours ? '…' : 'Voir ce qui serait fait'}
           </button>
           {aFaire > 0 && (
             <button onClick={appliquer} disabled={enCours}
-              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
+              style={{ border: 'none', background: '#8D1D2C', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: enCours ? 'default' : 'pointer', fontFamily: FONT }}>
               Rattacher les {aFaire} fiche{aFaire > 1 ? 's' : ''} certaine{aFaire > 1 ? 's' : ''}
             </button>
           )}
@@ -1765,13 +1765,13 @@ function ListeLiens({ titre, ton, lignes }: {
 }) {
   return (
     <div>
-      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: ton, fontWeight: 600, marginBottom: 7 }}>
+      <div style={{ fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: ton, fontWeight: 400, marginBottom: 7 }}>
         {titre} · {lignes.length}
       </div>
       <div style={{ maxHeight: 210, overflowY: 'auto', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10 }}>
         {lignes.map((l, i) => (
           <div key={l.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', fontSize: '12.5px', borderTop: i === 0 ? 'none' : '1px solid rgba(34,34,34,.07)' }}>
-            <span style={{ flex: '0 0 190px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.gauche}</span>
+            <span style={{ flex: '0 0 190px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.gauche}</span>
             <span style={{ flex: '0 0 180px', color: '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>« {l.zone} »</span>
             <span style={{ flex: 1, minWidth: 0, color: ton, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.droite}</span>
           </div>
@@ -1810,7 +1810,7 @@ function DocLayoutBlock({ settings, onSaved }: { settings: AiSettings; onSaved: 
           <iframe title="aperçu-mise-en-page" srcDoc={preview} sandbox="" style={{ width: '100%', height: 300, border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, background: '#fff' }} />
         </div>
         <div style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '13px 15px' }}>
-          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 10 }} title="S'applique au PDF / à l'impression">Sauts de page automatiques</div>
+          <div style={{ fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', marginBottom: 10 }} title="S'applique au PDF / à l'impression">Sauts de page automatiques</div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', marginBottom: 8 }}>
             <input type="checkbox" checked={brkCh} onChange={(e) => setBrkCh(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
             <span style={{ fontSize: '13px' }}>Saut de page avant chaque <b>chapitre</b> <span style={{ color: '#7A736A' }}>(titre de niveau 2 — H2)</span></span>
@@ -2107,7 +2107,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
       <label style={label}>{lib}</label>{el}{aide && <div style={{ ...lcHint, margin: '5px 0 0' }}>{aide}</div>}
     </div>
   )
-  const fait = <span style={{ color: '#1A6629', fontWeight: 600 }}> — enregistré</span>
+  const fait = <span style={{ color: '#1A6629', fontWeight: 400 }}> — enregistré</span>
   const partage = settings.metaPartage
   const jjmmaa = (v: string) => { const d = new Date(v.replace(' ', 'T')); return isNaN(d.getTime()) ? v : d.toLocaleDateString('fr-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) }
 
@@ -2116,7 +2116,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
       status={<Dot on={!!settings.metaConfigured} />}
       help={<>Le lead arrive en quelques secondes : fiche CRM à l'étape 1, compte espace candidat, accusé de réception <b>dans la langue de son formulaire</b>, notification à l'équipe, rattachement à l'<b>emplacement de son formulaire</b> (validé dans l'onglet <b>Leads</b>) et à sa <b>campagne</b> (créée dans « Campagnes » si elle n'existe pas — renseignez-y son coût pour le coût par lead). Les réponses aux questions du formulaire rejoignent le fil de la fiche. Un lead n'est jamais créé deux fois ; un candidat déjà suivi reçoit une note, pas une seconde fiche. Ici, la connexion seulement ; les leads reçus, les formulaires à valider et l'import de l'historique sont dans l'onglet Leads.</>}>
       <details style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.08)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
-        <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17' }}>À faire une fois, chez Meta</summary>
+        <summary style={{ cursor: 'pointer', fontSize: '12.5px', fontWeight: 400, color: '#1C1A17' }}>À faire une fois, chez Meta</summary>
         <ol style={{ fontSize: '12px', color: '#5C5852', lineHeight: 1.65, margin: '8px 0 0', paddingLeft: 20 }}>
           <li><b>Business Suite</b> : Page Facebook et compte publicitaire dans le même portefeuille business, en <b>contrôle total</b> (Instagram passe par la Page liée).</li>
           <li><b>developers.facebook.com</b> → Créer une app → cas d'usage <b>« Capturer et gérer les prospects publicitaires »</b> (Capture &amp; manage ad leads with Marketing API), rattachée à ce portefeuille. Cas d'usage → Personnaliser → ajoutez <code>pages_manage_metadata</code>. Paramètres de l'app → Général : <b>ID</b> et <b>clé secrète</b> ; URL de politique de confidentialité, catégorie, icône ; puis <b>Publier</b> l'app (en mode développement, seuls les leads des administrateurs arrivent).</li>
@@ -2193,7 +2193,7 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             ? <div style={{ color: '#1A6629' }} title={`Table crm_meta_connexion de la base partagée : Social & Ads la lit quand ses propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
                 ✓ Partagée avec Social & Ads — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}
               </div>
-            : <div style={{ color: '#9A5B00', fontWeight: 600 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
+            : <div style={{ color: '#9A5B00', fontWeight: 400 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
           {partage.relaisSocial && (
             <div style={{ color: partage.relaisDernier && !partage.relaisDernier.ok ? '#9B2C2C' : '#5C5852' }} title={`Une application Meta n'a qu'une adresse de webhook : l'API franchise reçoit tout et relaie à Social & Ads (${partage.relaisSocial}) ce qui le concerne.`}>
               {partage.relaisDernier
@@ -2215,18 +2215,18 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
         <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {etapes.map((e) => (
             <div key={e.titre} style={{ display: 'flex', gap: 10, alignItems: 'baseline', fontSize: '12.5px' }}>
-              <span style={{ flex: '0 0 auto', width: 22, color: e.ok ? '#1A6629' : '#9B2C2C', fontWeight: 600 }}>{e.ok ? '✓' : '✕'}</span>
-              <span style={{ flex: '0 0 auto', width: 190, fontWeight: 600 }}>{e.titre}</span>
+              <span style={{ flex: '0 0 auto', width: 22, color: e.ok ? '#1A6629' : '#9B2C2C', fontWeight: 400 }}>{e.ok ? '✓' : '✕'}</span>
+              <span style={{ flex: '0 0 auto', width: 190, fontWeight: 400 }}>{e.titre}</span>
               <span style={{ flex: 1, minWidth: 0, color: e.ok ? '#5C5852' : '#9B2C2C', lineHeight: 1.5 }}>{e.detail}</span>
             </div>
           ))}
         </div>
       )}
       {suite && (
-        <div style={{ marginTop: 12, fontSize: '13px', fontWeight: 600, color: '#1A6629' }}>
+        <div style={{ marginTop: 12, fontSize: '13px', fontWeight: 400, color: '#1A6629' }}>
           ✓ Connecté.{' '}
           {onVoirLeads
-            ? <button type="button" onClick={onVoirLeads} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }}>Valider les formulaires dans Leads →</button>
+            ? <button type="button" onClick={onVoirLeads} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', textDecoration: 'underline' }}>Valider les formulaires dans Leads →</button>
             : <>Formulaires à valider dans Leads.</>}
         </div>
       )}

@@ -14,14 +14,14 @@ import { listSlots, createSlots, deleteSlot, saveSettings, type AgendaSlot, type
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', marginBottom: 4, fontWeight: 600 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', marginBottom: 4, fontWeight: 400 }
 const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', background: '#fff',
   borderRadius: 8, padding: '9px 11px', fontSize: '13px', fontFamily: FONT, color: '#1C1A17',
 }
 const btn: React.CSSProperties = {
   border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
-  padding: '8px 16px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
+  padding: '8px 16px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 18px' }
 
@@ -75,7 +75,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
 
   return (
     <div style={{ background: '#FFFFFF', border: '1px solid rgba(34,34,34,.08)', borderRadius: 12, padding: '18px 20px', marginBottom: 18, fontFamily: FONT }}>
-      <div style={{ fontSize: '15px', fontWeight: 600, color: '#1C1A17' }}>Créneaux de rendez-vous</div>
+      <div style={{ fontSize: '15px', fontWeight: 400, color: '#1C1A17' }}>Créneaux de rendez-vous</div>
 
       {/* ---- Générateur ---- */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginTop: 16 }}>
@@ -121,12 +121,12 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={generate}>
           {busy ? '…' : 'Ouvrir ces créneaux'}
         </button>
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
       </div>
 
       {/* ---- Ce qui est ouvert ---- */}
       <div style={{ marginTop: 20, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 16 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', marginBottom: 8 }}>
+        <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', marginBottom: 8 }}>
           {libres.length} libre{libres.length > 1 ? 's' : ''}
           {pris.length > 0 && <span style={{ color: '#7A736A', fontWeight: 400 }}> · {pris.length} réservé{pris.length > 1 ? 's' : ''}</span>}
         </div>
@@ -139,7 +139,7 @@ export default function SlotsBlock({ settings, onSaved }: { settings: AiSettings
           {slots.map((s) => (
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid rgba(34,34,34,.06)' }}>
               {/* Colonne d'état à largeur fixe : les pastilles restent alignées. */}
-              <span style={{ width: 78, flex: '0 0 auto', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.06em', color: s.booked ? ACCENT : '#1A6629' }}>
+              <span style={{ width: 78, flex: '0 0 auto', fontSize: '10.5px', fontWeight: 400, letterSpacing: '.06em', color: s.booked ? ACCENT : '#1A6629' }}>
                 {s.booked ? 'RÉSERVÉ' : 'LIBRE'}
               </span>
               <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#1C1A17' }}>
@@ -210,7 +210,7 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
 
   return (
     <div style={{ marginTop: 20, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 16 }}>
-      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>Confirmation au candidat</div>
+      <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17' }}>Confirmation au candidat</div>
       <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 3, marginBottom: 12, lineHeight: 1.5 }}>
         Variables : <b>{'{prenom}'}</b>, <b>{'{nom}'}</b>, <b>{'{date}'}</b>, <b>{'{lieu}'}</b>.
       </div>
@@ -251,7 +251,7 @@ function ConfirmChannels({ settings, onSaved }: { settings: AiSettings; onSaved:
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 14 }}>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
       </div>
     </div>
   )

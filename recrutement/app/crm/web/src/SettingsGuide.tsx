@@ -185,7 +185,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
                 }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = '#EDE7DE' }}
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}>
-                <span style={{ fontSize: '13.5px', fontWeight: 600 }}>{h.label}</span>
+                <span style={{ fontSize: '13.5px', fontWeight: 400 }}>{h.label}</span>
                 <span style={{ fontSize: '11.5px', color: '#7A736A' }}>{h.where}</span>
               </button>
             ))}
@@ -197,7 +197,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       <div style={card}>
         <button onClick={() => setOpen((o) => !o)}
           style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}>Votre configuration</span>
+          <span style={{ fontSize: '14px', fontWeight: 400, color: '#1C1A17' }}>Votre configuration</span>
           <span style={{ fontSize: '12.5px', color: '#7A736A' }}>
             {ready} prêt{ready > 1 ? 's' : ''}
             {todo.length > 0 && <> · <b style={{ color: ACCENT }}>{todo.length} à régler</b></>}
@@ -218,17 +218,17 @@ export default function SettingsGuide({ settings, stages, onGo }: {
               <div key={c.title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 0', borderTop: '1px solid rgba(34,34,34,.06)' }}>
                 {dot(c.level)}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>
+                  <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17' }}>
                     {c.title}
                     {/* Le badge accompagne le rouge seulement : « indispensable »
                         sur une pastille ambre se contredit à l'œil. */}
-                    {c.critical && c.level === 'todo' && <span style={{ fontSize: '10.5px', color: ACCENT, marginLeft: 7, fontWeight: 600 }}>INDISPENSABLE</span>}
+                    {c.critical && c.level === 'todo' && <span style={{ fontSize: '10.5px', color: ACCENT, marginLeft: 7, fontWeight: 400 }}>INDISPENSABLE</span>}
                   </div>
                   <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.55, marginTop: 2 }}>{c.detail}</div>
                 </div>
                 {c.level !== 'ok' && (
                   <button onClick={() => onGo(c.tab)}
-                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
                     Régler
                   </button>
                 )}

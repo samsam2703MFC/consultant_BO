@@ -37,16 +37,16 @@ const LIGNE = '#EDE7DE'
 export type OngletManuel = 'partie' | 'postes' | 'tablettes'
 const PARTIES = ['preouverture', 'ouverture', 'operationnel', 'formation']
 
-const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6 }
+const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6 }
 const btnP: React.CSSProperties = { ...btnG, background: ACCENT, color: '#fff' }
 const btnS: React.CSSProperties = { ...btnG, padding: '4px 9px', fontSize: 12, borderRadius: 8 }
-const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
-const compte = (on: boolean): React.CSSProperties => ({ background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#1C1A17', borderRadius: 4, padding: '0 5px', fontSize: 11, fontWeight: 600 })
+const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
+const compte = (on: boolean): React.CSSProperties => ({ background: on ? 'rgba(255,255,255,.22)' : '#fff', color: on ? '#fff' : '#1C1A17', borderRadius: 4, padding: '0 5px', fontSize: 11, fontWeight: 400 })
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: `1px solid ${FILET}`, borderRadius: 8, padding: '6px 9px', fontSize: 13, fontFamily: 'inherit', color: '#1C1A17', background: '#fff', outline: 'none' }
-const lbl: React.CSSProperties = { fontSize: 11, color: MUT, marginBottom: 4, fontWeight: 500 }
-const titreSec: React.CSSProperties = { fontSize: 10.5, fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, margin: 0 }
+const lbl: React.CSSProperties = { fontSize: 11, color: MUT, marginBottom: 4, fontWeight: 400 }
+const titreSec: React.CSSProperties = { fontSize: 10.5, fontWeight: 400, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, margin: 0 }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, background: '#fff' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, borderRadius: 999, fontSize: 11, fontWeight: 600, padding: '0 6px', background: bg, color: fg, flex: '0 0 auto', width: w, boxSizing: 'border-box', whiteSpace: 'nowrap' })
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, borderRadius: 6, fontSize: 11, fontWeight: 400, padding: '0 6px', background: bg, color: fg, flex: '0 0 auto', width: w, boxSizing: 'border-box', whiteSpace: 'nowrap' })
 
 const heureCourte = (iso?: string | null) => (iso ? iso.slice(11, 16) : '')
 const dateCourte = (iso?: string | null) => (iso ? new Date(iso.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -205,10 +205,10 @@ export default function VueManuel({ onglet, onOnglet, procInitiale, onProc, onFl
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: 'calc(100vh - 60px)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, letterSpacing: '-.01em' }}>Manuel opératoire</h2>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 400, letterSpacing: '-.01em' }}>Manuel opératoire</h2>
         <div style={{ display: 'flex', gap: 4, background: '#EDE7DE', borderRadius: 8, padding: 3, marginLeft: 8 }}>
           {([['partie', 'Par partie'], ['postes', 'Par poste et moment'], ['tablettes', 'Tablettes']] as [OngletManuel, string][]).map(([k, l]) => (
-            <button key={k} onClick={() => onOnglet(k)} style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: onglet === k ? '#fff' : 'transparent', color: '#1C1A17', boxShadow: onglet === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
+            <button key={k} onClick={() => onOnglet(k)} style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', background: onglet === k ? '#fff' : 'transparent', color: '#1C1A17', boxShadow: onglet === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
           ))}
         </div>
         <span style={{ flex: 1 }} />
@@ -272,8 +272,8 @@ function Sommaire({ vue, procs, partie, cherche, onCherche, selId, onOuvrir, onN
   const ligne = (p: MoProcedure) => (
     <button key={p.id} onClick={() => onOuvrir(p.id)}
       style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: p.id === selId ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '7px 8px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#1C1A17' }}>
-      <span style={{ width: 52, flex: '0 0 52px', fontSize: 11.5, fontWeight: 600, color: MUT, fontVariantNumeric: 'tabular-nums' }}>{p.code}</span>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: p.id === selId ? 600 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.titre || 'Sans titre'}</span>
+      <span style={{ width: 52, flex: '0 0 52px', fontSize: 11.5, fontWeight: 400, color: MUT, fontVariantNumeric: 'tabular-nums' }}>{p.code}</span>
+      <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: p.id === selId ? 400 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.titre || 'Sans titre'}</span>
       <Etat p={p} w={74} />
     </button>
   )
@@ -342,9 +342,9 @@ function Editeur({ vue, p, etatSave, occupe, guide, faits, onChanger, onPublier,
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <input value={p.code} onChange={(e) => onChanger({ code: e.target.value.toUpperCase() })} title="Code de la procédure (AC-01, SOP-12…)"
-          style={{ ...champ, width: 84, fontWeight: 600, color: BLEU, background: '#EEF2FA', border: '1px solid transparent', textAlign: 'center' }} />
+          style={{ ...champ, width: 84, fontWeight: 400, color: BLEU, background: '#EEF2FA', border: '1px solid transparent', textAlign: 'center' }} />
         <input value={p.titre} onChange={(e) => onChanger({ titre: e.target.value })} placeholder="Titre de la procédure"
-          style={{ ...champ, flex: '1 1 260px', fontSize: 20, fontWeight: 600, border: '1px solid transparent', padding: '4px 6px' }} />
+          style={{ ...champ, flex: '1 1 260px', fontSize: 20, fontWeight: 400, border: '1px solid transparent', padding: '4px 6px' }} />
         <Etat p={p} />
         <span style={{ fontSize: 11.5, color: etatSave === 'erreur' ? ACCENT : MUT, width: 92 }}>
           {etatSave === 'attente' ? 'Enregistrement…' : etatSave === 'erreur' ? '⚠ non enregistré' : etatSave === 'ok' ? '✓ Enregistré' : ''}
@@ -408,7 +408,7 @@ function Editeur({ vue, p, etatSave, occupe, guide, faits, onChanger, onPublier,
           {p.etapes.map((e, i) => (
             <div key={i} style={{ ...carte, padding: 12, display: 'flex', gap: 12, borderColor: e.crit ? '#EBC98F' : FILET }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: '0 0 auto' }}>
-                <span style={{ width: 26, height: 26, borderRadius: '50%', background: '#EDE7DE', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+                <span style={{ width: 26, height: 26, borderRadius: '50%', background: '#EDE7DE', fontSize: 12, fontWeight: 400, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
                 <button onClick={() => deplacer(i, -1)} disabled={i === 0} title="Monter" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: MUT, fontSize: 12 }}>↑</button>
                 <button onClick={() => deplacer(i, 1)} disabled={i === p.etapes.length - 1} title="Descendre" style={{ border: 'none', background: 'transparent', cursor: 'pointer', color: MUT, fontSize: 12 }}>↓</button>
               </div>
@@ -421,7 +421,7 @@ function Editeur({ vue, p, etatSave, occupe, guide, faits, onChanger, onPublier,
               </label>
               <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <div style={{ display: 'flex', gap: 6 }}>
-                  <input value={e.titre} onChange={(ev) => majEtape(i, { titre: ev.target.value })} placeholder="Titre court (ex. Températures)" style={{ ...champ, fontWeight: 600, flex: 1 }} />
+                  <input value={e.titre} onChange={(ev) => majEtape(i, { titre: ev.target.value })} placeholder="Titre court (ex. Températures)" style={{ ...champ, fontWeight: 400, flex: 1 }} />
                   <input type="number" min={0} value={e.duree ?? ''} onChange={(ev) => majEtape(i, { duree: ev.target.value ? Number(ev.target.value) : null })} placeholder="min" title="Durée de l'étape (minutes)" style={{ ...champ, width: 66, flex: '0 0 66px' }} />
                   <button onClick={() => { if (!e.t && !e.titre && !e.media || window.confirm(`Retirer l'étape ${i + 1} ?`)) onChanger({ etapes: p.etapes.filter((_, k) => k !== i) }) }} title="Retirer l'étape"
                     style={{ border: 'none', background: 'transparent', color: MUT, cursor: 'pointer', fontSize: 13, flex: '0 0 auto' }}>✕</button>
@@ -449,10 +449,10 @@ function Editeur({ vue, p, etatSave, occupe, guide, faits, onChanger, onPublier,
               <div key={c} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderTop: `1px solid ${LIGNE}` }}>
                 <span style={badge('#F6E8E9', ACCENT, 52)}>{c}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomFo(c)}</span>
+                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomFo(c)}</span>
                   <span style={{ display: 'block', fontSize: 11, color: MUT }}>{[vue.formations[c]?.mo, 'toute la procédure'].filter(Boolean).join(' · ')}</span>
                 </span>
-                <a href={guide(c)} target="_blank" rel="noopener" style={{ fontSize: 12, color: ACCENT, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap' }} title="Le guide de formation (Cockpit)">Guide ›</a>
+                <a href={guide(c)} target="_blank" rel="noopener" style={{ fontSize: 12, color: ACCENT, fontWeight: 400, textDecoration: 'none', whiteSpace: 'nowrap' }} title="Le guide de formation (Cockpit)">Guide ›</a>
                 <button onClick={() => onChanger({ formations: p.formations.filter((x) => x !== c) })} title="Délier" style={{ border: 'none', background: 'transparent', color: MUT, cursor: 'pointer', fontSize: 11 }}>✕</button>
               </div>
             ))}
@@ -460,10 +460,10 @@ function Editeur({ vue, p, etatSave, occupe, guide, faits, onChanger, onPublier,
               <div key={'e' + i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderTop: `1px solid ${LIGNE}` }}>
                 <span style={badge('#F6E8E9', ACCENT, 52)}>{fo}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomFo(fo)}</span>
+                  <span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomFo(fo)}</span>
                   <span style={{ display: 'block', fontSize: 11, color: MUT }}>{[vue.formations[fo]?.mo, `étape ${i + 1}`].filter(Boolean).join(' · ')}</span>
                 </span>
-                <a href={guide(fo)} target="_blank" rel="noopener" style={{ fontSize: 12, color: ACCENT, fontWeight: 500, textDecoration: 'none', whiteSpace: 'nowrap' }}>Guide ›</a>
+                <a href={guide(fo)} target="_blank" rel="noopener" style={{ fontSize: 12, color: ACCENT, fontWeight: 400, textDecoration: 'none', whiteSpace: 'nowrap' }}>Guide ›</a>
               </div>
             ))}
             {suggerees.length > 0 && (
@@ -512,7 +512,7 @@ function MatricePostes({ vue, procs, selId, onSel, onMaj, onEditeur, guide }: {
   return (
     <div style={{ display: 'flex', border: `1px solid ${FILET}`, borderRadius: 12, background: '#fff', minHeight: 560, overflow: 'hidden' }} className="crm-mo-cols">
       <div style={{ flex: 1, minWidth: 0, padding: '8px 14px', overflow: 'auto' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 11, color: MUT, fontWeight: 600 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', fontSize: 11, color: MUT, fontWeight: 400 }}>
           <span style={{ width: 46, flex: '0 0 46px' }}>Heure</span><span style={{ width: 56, flex: '0 0 56px' }}>Code</span><span style={{ flex: 1 }}>Procédure</span>
           {postes.map(([k, l]) => <span key={k} style={{ width: 84, flex: '0 0 84px', textAlign: 'center' }}>{l}</span>)}
           <span style={{ width: 130, flex: '0 0 130px' }}>Formations</span><span style={{ width: 86, flex: '0 0 86px' }}>État</span>
@@ -526,8 +526,8 @@ function MatricePostes({ vue, procs, selId, onSel, onMaj, onEditeur, guide }: {
               {l.map((p) => (
                 <div key={p.id} onClick={() => onSel(p.id)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderTop: `1px solid ${LIGNE}`, borderRadius: 8, cursor: 'pointer', background: p.id === selId ? '#F6EDEE' : 'transparent' }}>
                   <span style={{ width: 46, flex: '0 0 46px', fontSize: 12.5, color: SEC, fontVariantNumeric: 'tabular-nums' }}>{p.heure || '—'}</span>
-                  <span style={{ width: 56, flex: '0 0 56px', fontSize: 11.5, fontWeight: 600, color: MUT }}>{p.code}</span>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.titre}</span>
+                  <span style={{ width: 56, flex: '0 0 56px', fontSize: 11.5, fontWeight: 400, color: MUT }}>{p.code}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.titre}</span>
                   {postes.map(([k, lp]) => {
                     const on = p.postes.includes(k)
                     return (
@@ -554,7 +554,7 @@ function MatricePostes({ vue, procs, selId, onSel, onMaj, onEditeur, guide }: {
       <div style={{ width: 320, flex: '0 0 320px', borderLeft: `1px solid ${FILET}`, padding: 16, background: '#FBF9F5', boxSizing: 'border-box' }} className="crm-mo-tiroir">
         {!sel ? <div style={{ color: MUT, fontSize: 13 }}>Aucune procédure choisie.</div> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span style={badge('#EEF2FA', BLEU)}>{sel.code}</span><span style={{ fontSize: 16, fontWeight: 600 }}>{sel.titre}</span></div>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span style={badge('#EEF2FA', BLEU)}>{sel.code}</span><span style={{ fontSize: 16, fontWeight: 400 }}>{sel.titre}</span></div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div><div style={lbl}>Moment</div>
                 <select value={sel.moment} onChange={(e) => onMaj(sel.id, { moment: e.target.value })} style={champ}>
@@ -616,7 +616,7 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1100 }}>
       <div style={{ ...carte, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13 }}>Adresse de l'app</span>
-        <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 500 }}>{url}</a>
+        <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 400 }}>{url}</a>
         <span style={{ flex: 1 }} />
         <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom du magasin (ex. L'Atelier By Corbais)" style={{ ...champ, width: 280 }}
           onKeyDown={(e) => { if (e.key === 'Enter') creer() }} />
@@ -633,12 +633,12 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
         <div key={m.id} style={{ ...carte, padding: '14px 16px', display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <input defaultValue={m.nom} onBlur={async (e) => { const n = e.target.value.trim(); if (n && n !== m.nom) { const r = await majMagasinMo(m.id, { nom: n }); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) } }}
-              style={{ ...champ, fontSize: 16, fontWeight: 600, border: '1px solid transparent', padding: '2px 4px' }} />
+              style={{ ...champ, fontSize: 16, fontWeight: 400, border: '1px solid transparent', padding: '2px 4px' }} />
             <div style={{ fontSize: 12, color: MUT, padding: '2px 4px' }}>Créée le {dateCourte(m.creeLe)} · {m.faitsAujourdhui} procédure(s) faite(s) aujourd'hui</div>
           </div>
           <div style={{ width: 170, flex: '0 0 170px' }}>
             <div style={lbl}>Code PIN</div>
-            <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: '.12em', fontVariantNumeric: 'tabular-nums' }}>{m.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
+            <div style={{ fontSize: 24, fontWeight: 700, letterSpacing: '.12em', fontVariantNumeric: 'tabular-nums' }}>{m.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button style={btnS} onClick={() => copier(m)}>⧉ Copier</button>
               <button style={btnS} onClick={async () => { if (!window.confirm(`Nouveau PIN pour « ${m.nom} » ? Les ${m.appareils.length} appareil(s) connecté(s) seront déconnectés.`)) return; const r = await nouveauPinMo(m.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>↻ Nouveau PIN</button>
@@ -648,7 +648,7 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
             <div style={lbl}>Appareils connectés · {m.appareils.length}</div>
             {m.appareils.length ? m.appareils.map((a) => (
               <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${LIGNE}` }}>
-                <span style={{ width: 110, flex: '0 0 110px', fontWeight: 500 }}>{a.appareil}</span>
+                <span style={{ width: 110, flex: '0 0 110px', fontWeight: 400 }}>{a.appareil}</span>
                 <span style={{ flex: 1, color: MUT }}>depuis le {dateCourte(a.depuis)}{a.vu ? ` · vu à ${heureCourte(a.vu)}` : ''}</span>
                 <button style={btnS} onClick={async () => { const r = await deconnecterAppareilMo(a.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>Déconnecter</button>
               </div>
@@ -721,7 +721,7 @@ function EditChapitre({ vue, c, partie, onFermer, onFait, onFlash }: {
   return (
     <div onClick={onFermer} style={{ position: 'fixed', inset: 0, zIndex: 250, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ width: 520, maxWidth: 'calc(100vw - 32px)', background: '#fff', borderRadius: 12, padding: 20, boxShadow: '0 20px 60px rgba(0,0,0,.2)', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontSize: 17, fontWeight: 600 }}>{c ? 'Chapitre' : 'Nouveau chapitre'}</div>
+        <div style={{ fontSize: 17, fontWeight: 400 }}>{c ? 'Chapitre' : 'Nouveau chapitre'}</div>
         <div><div style={lbl}>Nom</div><input value={nom} onChange={(e) => setNom(e.target.value)} style={champ} autoFocus /></div>
         <div><div style={lbl}>Partie</div>
           <select value={pt} onChange={(e) => setPt(e.target.value)} style={champ}>{PARTIES.map((x) => <option key={x} value={x}>{vue.parties[x]}</option>)}</select></div>

@@ -96,9 +96,9 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
   }
 
   const col = (w: number): React.CSSProperties => ({ width: w, flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
-  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
-  const seg = (on: boolean, couleur: string): React.CSSProperties => ({ border: 'none', background: on ? couleur : '#fff', color: on ? '#fff' : '#5C5852', padding: '4px 0', width: 94, fontSize: 11.5, fontWeight: 600, cursor: on || busy ? 'default' : 'pointer', fontFamily: 'inherit' })
-  const action = (couleur: string, plein = true): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${couleur}`, background: plein ? couleur : '#fff', color: plein ? '#fff' : couleur, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' })
+  const puce = (on: boolean): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6 })
+  const seg = (on: boolean, couleur: string): React.CSSProperties => ({ border: 'none', background: on ? couleur : '#fff', color: on ? '#fff' : '#5C5852', padding: '4px 0', width: 94, fontSize: 11.5, fontWeight: 400, cursor: on || busy ? 'default' : 'pointer', fontFamily: 'inherit' })
+  const action = (couleur: string, plein = true): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${couleur}`, background: plein ? couleur : '#fff', color: plein ? '#fff' : couleur, borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 400, cursor: busy ? 'wait' : 'pointer', fontFamily: 'inherit' })
   const champ: React.CSSProperties = { border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
 
   return (
@@ -106,7 +106,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         {VUES.map((v) => (
           <button key={v.k} type="button" onClick={() => { setVue(v.k); setSel(new Set()) }} style={puce(vue === v.k)}>
-            {v.label}<span style={{ fontSize: 11, fontWeight: 600, opacity: vue === v.k ? 0.85 : 0.6 }}>{compte(v.k)}</span>
+            {v.label}<span style={{ fontSize: 11, fontWeight: 400, opacity: vue === v.k ? 0.85 : 0.6 }}>{compte(v.k)}</span>
           </button>
         ))}
         <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 8, flexWrap: 'wrap' }}>
@@ -135,7 +135,7 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
 
       <div style={{ overflowX: 'auto' }}>
         <div className="crm-nll-table" style={{ minWidth: 1130 }}>
-          <div className="crm-nll-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
+          <div className="crm-nll-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '0 8px 8px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 400, letterSpacing: '.08em', textTransform: 'uppercase', color: PALE }}>
             <span style={col(22)}>
               <input type="checkbox" checked={tout} disabled={!cochables.length} aria-label="Tout sélectionner"
                 onChange={() => setSel(tout ? new Set() : new Set(cochables.map((l) => l.cle)))} />
@@ -161,16 +161,16 @@ export default function NlListe({ candidats, lieuLabel, N, onChoix }: {
                   {libre && <input type="checkbox" checked={sel.has(l.cle)} aria-label={`Sélectionner ${l.c.name}`}
                     onChange={() => setSel((s) => { const n = new Set(s); if (n.has(l.cle)) n.delete(l.cle); else n.add(l.cle); return n })} />}
                 </span>
-                <span className="crm-nll-nom" style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#1C1A17' }}>{l.c.name}</span>
+                <span className="crm-nll-nom" style={{ flex: '1 1 auto', minWidth: 140, fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: l.etat === 'retire' ? MUT : '#1C1A17' }}>{l.c.name}</span>
                 <span className="crm-nll-mail" style={{ ...col(230), fontSize: 12.5, color: l.email ? '#5C5852' : PALE }} title={l.email}>{l.email || '—'}</span>
                 <span className="crm-nll-info crm-nll-lieu" style={{ ...col(170), fontSize: 12.5, color: '#5C5852' }} title={lieuLabel(l.c)}>{lieuLabel(l.c)}</span>
-                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11.5, fontWeight: 600, color: arrete ? PALE : '#5C5852' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11.5, fontWeight: 400, color: arrete ? PALE : '#5C5852' }} title={arrete ? `Dossier arrêté${l.c.closureReason ? ` — ${l.c.closureReason}` : ''}` : undefined}>
                   {arrete ? 'arrêté' : `${clamp(l.c.stageIdx, N) + 1}/${N}`}
                 </span>
-                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11, fontWeight: 600, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
+                <span className="crm-nll-info" style={{ ...col(58), fontSize: 11, fontWeight: 400, color: MUT }}>{(l.c.lang || 'fr').toUpperCase()}</span>
                 <span className="crm-nll-info" style={{ ...col(70), fontSize: 12, color: MUT }}>{jjmmaa(l.arrivee)}</span>
                 <span className="crm-nll-etat" style={col(150)}>
-                  <span style={{ display: 'inline-block', width: 140, textAlign: 'center', fontSize: 11, fontWeight: 600, background: e.fond, color: e.fg, borderRadius: 999, padding: '3px 0' }}
+                  <span style={{ display: 'inline-block', width: 140, textAlign: 'center', fontSize: 11, fontWeight: 400, background: e.fond, color: e.fg, borderRadius: 6, padding: '3px 0' }}
                     title={l.etat === 'desabonne' ? 'S’est désabonné lui-même (lien au pied d’une newsletter) : on ne le réinscrit pas.' : undefined}>
                     {l.etat === 'desabonne' && l.c.nlStopAt ? `Désabonné le ${jjmmaa(new Date(l.c.nlStopAt.replace(' ', 'T')).getTime())}` : e.label}
                   </span>

@@ -81,14 +81,14 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   const manquants = lignes ? lignes.filter((l, k) => textes[k].fr.trim() && l.origine === 'aucune').length : 0
   const pastille = (o: LigneTraduction['origine']) => {
     const m = { manuel: ['✓ relue', '#E7F2EA', '#1A6629'], ia: ['automatique', '#EEF3FA', BLEU], aucune: ['pas encore traduite', '#FBF6EC', '#8A6215'] }[o]
-    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: m[1], color: m[2], borderRadius: 8, padding: '3px 8px' }}>{m[0]}</span>
+    return <span style={{ flex: '0 0 auto', width: 132, textAlign: 'center', fontSize: '10.5px', fontWeight: 400, background: m[1], color: m[2], borderRadius: 8, padding: '3px 8px' }}>{m[0]}</span>
   }
 
   return (
     <div style={{ marginTop: 14, border: '1px solid rgba(46,94,140,.22)', borderRadius: 12, background: '#FAFCFE' }}>
       <button type="button" onClick={() => setOuvert((v) => !v)} aria-expanded={ouvert}
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: '11px 14px', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
-        <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: BLEU, fontWeight: 600 }}>🌐 Traductions</span>
+        <span style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: BLEU, fontWeight: 400 }}>🌐 Traductions</span>
         <span style={{ flex: 1, fontSize: '11.5px', color: '#7A736A' }}>{intro ?? 'NL · EN'}</span>
         <span style={{ color: '#B8B2A8', transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
       </button>
@@ -98,14 +98,14 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
             <div role="tablist" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3 }}>
               {(['nl', 'en'] as const).map((l) => (
                 <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
-                  style={{ border: 'none', borderRadius: 8, padding: '5px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1C1A17' : '#7A736A' }}>
+                  style={{ border: 'none', borderRadius: 8, padding: '5px 14px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#fff' : 'transparent', color: lang === l ? '#1C1A17' : '#7A736A' }}>
                   {l === 'nl' ? 'NL · Néerlandais' : 'EN · Anglais'}
                 </button>
               ))}
             </div>
             {manquants > 0 && (
               <button type="button" onClick={() => void generer('tout')} disabled={busy !== null}
-                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: '12px', fontWeight: 600, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
+                style={{ marginLeft: 'auto', border: 'none', background: BLEU, color: '#fff', borderRadius: 8, padding: '6px 14px', fontSize: '12px', fontWeight: 400, cursor: busy !== null ? 'default' : 'pointer', fontFamily: 'inherit' }}>
                 ✨ {busy === 'tout' ? 'Traduction…' : `Traduire les ${manquants} texte${manquants > 1 ? 's' : ''} manquant${manquants > 1 ? 's' : ''}`}
               </button>
             )}
@@ -119,7 +119,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
             return (
               <div key={i} style={{ borderTop: '1px solid rgba(34,34,34,.08)', padding: '10px 0' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>{t.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: '12px', fontWeight: 400, color: '#1C1A17' }}>{t.label}</span>
                   {pastille(l?.origine ?? 'aucune')}
                 </div>
                 <div style={{ fontSize: '11.5px', color: '#7A736A', whiteSpace: 'pre-wrap', maxHeight: 70, overflow: 'hidden', marginBottom: 6, borderLeft: '2px solid #E6E0D8', paddingLeft: 8 }}>{t.fr}</div>
@@ -159,5 +159,5 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
 
 const btn = (c: string, plein: boolean): React.CSSProperties => ({
   border: plein ? 'none' : '1px solid rgba(34,34,34,.16)', background: plein ? c : '#fff', color: plein ? '#fff' : c,
-  borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
+  borderRadius: 8, padding: '5px 12px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit',
 })

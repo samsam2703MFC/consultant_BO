@@ -127,7 +127,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
   return (
     <div style={{ ...card, padding: '22px 24px', marginTop: 16, fontFamily: FONT }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: '16px', fontWeight: 600 }}
+        <div style={{ fontSize: '16px', fontWeight: 400 }}
           title="Les mêmes pour tous les DIP et contrats ; un emplacement peut les adapter. À la génération : la valeur déjà retenue pour le candidat, sinon celle de son emplacement, sinon celle du réseau, sinon celle du modèle.">
           📜 Conditions du contrat
         </div>
@@ -136,12 +136,12 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
           style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2 }}>
           {(['fr', 'nl'] as const).map((l) => (
             <button key={l} type="button" aria-pressed={langue === l} onClick={() => setLangue(l)}
-              style={{ border: 'none', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langue === l ? '#fff' : 'transparent', color: langue === l ? '#1C1A17' : '#7A736A', boxShadow: langue === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>{l.toUpperCase()}</button>
+              style={{ border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: langue === l ? '#fff' : 'transparent', color: langue === l ? '#1C1A17' : '#7A736A', boxShadow: langue === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>{l.toUpperCase()}</button>
           ))}
         </div>
         <select value={portee} onChange={(e) => setPortee(e.target.value)} disabled={modifie}
           title={modifie ? 'Enregistrez d’abord les changements' : undefined}
-          style={{ ...input, width: 'auto', minWidth: 300, appearance: 'auto', fontWeight: 600, background: '#EDE7DE', border: '1px solid transparent' }}>
+          style={{ ...input, width: 'auto', minWidth: 300, appearance: 'auto', fontWeight: 400, background: '#EDE7DE', border: '1px solid transparent' }}>
           <option value="reseau">Tout le réseau — tous les DIP</option>
           {lieux.map((o) => {
             const n = nAdaptes(o.id)
@@ -152,7 +152,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
       {erreur && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 10 }}>⚠ Les conditions n’ont pas pu être lues — rechargez la page.</div>}
 
       <div style={{ border: '1px solid rgba(34,34,34,.08)', borderRadius: 12, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }}>
           <span style={{ flex: 1, minWidth: 0 }}>Condition</span>
           <span style={{ width: 420, flex: '0 0 auto' }}>{lieuId ? 'Pour ce lieu' : 'Valeur du réseau'}</span>
           <span style={{ width: 96, flex: '0 0 auto' }}>{lieuId ? 'Source' : ''}</span>
@@ -160,7 +160,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
         </div>
         {groupes.map((g) => (
           <div key={g.titre}>
-            <div style={{ padding: '10px 14px 4px', fontSize: '11px', fontWeight: 600, color: '#5C5852', letterSpacing: '.06em', textTransform: 'uppercase' }}>{g.titre}</div>
+            <div style={{ padding: '10px 14px 4px', fontSize: '11px', fontWeight: 400, color: '#5C5852', letterSpacing: '.06em', textTransform: 'uppercase' }}>{g.titre}</div>
             {g.cles.map((k) => {
               const d = defs.get(k)!
               const ck0 = cleDe(k)
@@ -182,7 +182,7 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
                       {muet
                         ? <input style={{ ...input, flex: 1, borderColor: 'rgba(181,113,0,.45)' }} value={v} placeholder={herite || '—'}
                             title="Le Cockpit ne répond pas : cette valeur sert en attendant" onChange={(e) => setSaisie((s) => ({ ...s, [k]: e.target.value }))} />
-                        : <span style={{ ...input, flex: 1, background: '#EDE7DE', border: '1px solid transparent', fontWeight: 600 }}
+                        : <span style={{ ...input, flex: 1, background: '#EDE7DE', border: '1px solid transparent', fontWeight: 400 }}
                             title={`${liste || '—'}${lu ? ` · lu le ${lu}` : ''}`}>{nCk}</span>}
                       <button type="button" onClick={() => void relireCockpit(true)} disabled={relecture} aria-label="Relire le Cockpit"
                         title={lu ? `Relire le Cockpit (lu le ${lu})` : 'Relire le Cockpit'}
@@ -192,9 +192,9 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
                     </span>
                     <span style={{ width: 96, flex: '0 0 auto' }}>
                       {muet
-                        ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#FDF3E1', color: '#8A5A00' }}
+                        ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: '#FDF3E1', color: '#8A5A00' }}
                             title={boutiques?.erreur || (ck === 'franchises' && boutiques?.ok ? 'Le Cockpit ne dit pas quelles boutiques sont sous franchise' : 'Le Cockpit ne répond pas')}>⚠ Cockpit</span>
-                        : <span style={{ display: 'block', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#E8F3EA', color: '#1A6629' }}
+                        : <span style={{ display: 'block', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: '#E8F3EA', color: '#1A6629' }}
                             title="Boutiques actives du Cockpit : la valeur de tous les DIP">Cockpit</span>}
                     </span>
                     <span style={{ width: 22, flex: '0 0 auto' }} />
@@ -216,13 +216,13 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
                       </span>
                       {lieuId && onEmplacement && (
                         <button type="button" onClick={() => onEmplacement(Number(lieuId))} title="Éditer l’emplacement et sa zone de chalandise"
-                          style={{ flex: '0 0 auto', border: 'none', borderRadius: 8, background: '#EDE7DE', color: '#1C1A17', cursor: 'pointer', fontSize: '12px', fontWeight: 500, fontFamily: FONT, padding: '7px 10px', whiteSpace: 'nowrap' }}>
+                          style={{ flex: '0 0 auto', border: 'none', borderRadius: 8, background: '#EDE7DE', color: '#1C1A17', cursor: 'pointer', fontSize: '12px', fontWeight: 400, fontFamily: FONT, padding: '7px 10px', whiteSpace: 'nowrap' }}>
                           🗺 Zone{z?.cps.length ? ` · ${z.cps.length}` : ''} →
                         </button>
                       )}
                     </span>
                     <span style={{ width: 96, flex: '0 0 auto' }}>
-                      <span style={{ display: 'block', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#EDE7DE', color: '#5C5852' }}
+                      <span style={{ display: 'block', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: '#EDE7DE', color: '#5C5852' }}
                         title="La zone de chalandise de l’emplacement (Emplacements → Éditer)">🗺 emplacement</span>
                     </span>
                     <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
@@ -243,8 +243,8 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
                   </span>
                   <span style={{ width: 96, flex: '0 0 auto' }}>
                     {lieuId && (adaptee
-                      ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#F6E7E9', color: ACCENT }}>📍 adaptée</span>
-                      : <span style={{ display: 'block', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: '11px', fontWeight: 600, background: '#EDE7DE', color: '#7A736A' }}>{reseau[ck0] ? '= réseau' : 'défaut'}</span>)}
+                      ? <span style={{ display: 'block', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: '#F6E7E9', color: ACCENT }}>📍 adaptée</span>
+                      : <span style={{ display: 'block', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: '11px', fontWeight: 400, background: '#EDE7DE', color: '#7A736A' }}>{reseau[ck0] ? '= réseau' : 'défaut'}</span>)}
                   </span>
                   <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
                     {v.trim() && (
@@ -261,11 +261,11 @@ export default function ConditionsContrat({ cible, onEmplacement }: {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14 }}>
         <button onClick={() => void enregistrer()} disabled={busy || !modifie}
-          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '10px 18px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: busy || !modifie ? 'default' : 'pointer', opacity: busy || !modifie ? 0.5 : 1 }}>
+          style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '10px 18px', fontSize: '13px', fontWeight: 400, fontFamily: FONT, cursor: busy || !modifie ? 'default' : 'pointer', opacity: busy || !modifie ? 0.5 : 1 }}>
           {busy ? 'Enregistrement…' : 'Enregistrer'}
         </button>
-        {modifie && <button onClick={() => setSaisie({ ...(lieuId ? duLieu : reseau) })} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>}
-        {msg && <span style={{ fontSize: '12.5px', fontWeight: 500, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
+        {modifie && <button onClick={() => setSaisie({ ...(lieuId ? duLieu : reseau) })} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 400, fontFamily: FONT, cursor: 'pointer' }}>Annuler</button>}
+        {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
       </div>
       {!lieuId && termes && <ReseauDipBloc termes={termes} onTermes={setTermes} />}
     </div>

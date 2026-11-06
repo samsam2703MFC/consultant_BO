@@ -44,12 +44,12 @@ export const STATUTS_BIEN: Record<BienStatut, { label: string; bg: string; fg: s
 }
 
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: '12.5px', fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const boutonPlein: React.CSSProperties = { ...bouton, background: ACCENT, color: '#fff' }
-const lien: React.CSSProperties = { border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', padding: 0, fontSize: '12.5px', fontWeight: 500, fontFamily: 'inherit' }
+const lien: React.CSSProperties = { border: 'none', background: 'none', color: ACCENT, cursor: 'pointer', padding: 0, fontSize: '12.5px', fontWeight: 400, fontFamily: 'inherit' }
 const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
-const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: 0 }
-const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 600, borderRadius: 999, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
+const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, margin: 0 }
+const badge = (bg: string, fg: string, w: number): React.CSSProperties => ({ display: 'inline-block', width: w, flex: '0 0 auto', boxSizing: 'border-box', textAlign: 'center', fontSize: '10.5px', fontWeight: 400, borderRadius: 6, padding: '3px 4px', background: bg, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' })
 
 const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + ' €')
 const dateCourte = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
@@ -171,7 +171,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
       <section className="crm-vliste" aria-label="Agences">
         <div style={{ padding: '14px 14px 10px', borderBottom: `1px solid ${LIGNE}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }} title="Agences immobilières et promoteurs : leurs contacts, les biens qu’ils proposent, les e-mails échangés">Agences</h1>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }} title="Agences immobilières et promoteurs : leurs contacts, les biens qu’ils proposent, les e-mails échangés">Agences</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{liste?.length ?? ''}</span>
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
               <button type="button" onClick={() => setTrouver(true)} style={{ ...bouton, padding: '5px 9px' }} title="Chercher les agences immobilières sur Google, commune par commune, et créer leurs fiches">🔎 Trouver</button>
@@ -190,7 +190,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
           {aRattacher.length > 0 && (
             <div style={{ borderBottom: `1px solid ${LIGNE}`, background: '#FBF9F5' }}>
               <button type="button" onClick={() => setVoirRattacher((v) => !v)} aria-expanded={voirRattacher}
-                style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: '10.5px', fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, padding: '9px 14px 7px' }}
+                style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'inherit', fontSize: '10.5px', fontWeight: 400, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, padding: '9px 14px 7px' }}
                 title="Des e-mails reçus parlent d’immobilier mais leur expéditeur n’est ni un candidat ni une agence connue">
                 <span>{voirRattacher ? '▾' : '▸'} E-mails à rattacher</span>
                 <span style={badge('#FBEBD9', '#A4520F', 30)}>{aRattacher.length}</span>
@@ -198,7 +198,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
               {voirRattacher && aRattacher.map((r) => (
                 <div key={r.cle} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', borderTop: `1px solid ${LIGNE}` }}>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.domaine || r.adresses[0]}</span>
+                    <span style={{ display: 'block', fontSize: '12.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.domaine || r.adresses[0]}</span>
                     <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={r.adresses.join(', ')}>« {r.objet || 'sans objet'} » · {dateCourte(r.dernier)}</span>
                   </span>
                   <span style={{ width: 26, flex: '0 0 auto', textAlign: 'center', fontSize: '11px', color: SEC }} title={`${r.n} e-mail${r.n > 1 ? 's' : ''}`}>✉ {r.n}</span>
@@ -217,7 +217,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
             return (
               <button key={a.id} type="button" onClick={() => choisir(a.id)} className={'crm-vit' + (sel === a.id ? ' crm-vit-on' : '')} aria-current={sel === a.id || undefined}>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.nom}</span>
+                  <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.nom}</span>
                   <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {[a.ville || a.zone, a.contacts.length ? `${a.contacts.length} contact${a.contacts.length > 1 ? 's' : ''}` : '', a.mails.dernier ? `✉ ${dateCourte(a.mails.dernier)}` : '', a.statut !== 'actif' ? STATUTS_AGENCE[a.statut] : ''].filter(Boolean).join(' · ')}
                   </span>
@@ -235,7 +235,7 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
         </div>
       </section>
       <section className="crm-vdetail">
-        {flash && <div style={{ position: 'sticky', top: 0, zIndex: 5, background: '#E3F1E6', color: VERT, fontSize: '12.5px', fontWeight: 500, padding: '8px 24px' }}>{flash}</div>}
+        {flash && <div style={{ position: 'sticky', top: 0, zIndex: 5, background: '#E3F1E6', color: VERT, fontSize: '12.5px', fontWeight: 400, padding: '8px 24px' }}>{flash}</div>}
         {nouvelle ? (
           <div style={{ padding: '20px 24px 40px', maxWidth: 820 }}>
             <button type="button" className="crm-vretour" onClick={() => { setNouvelle(null); onDetailMobile(false) }} style={{ ...lien, marginBottom: 10 }}>‹ Toutes les agences</button>
@@ -276,7 +276,7 @@ function FormAgence({ init, contacts, onEnregistrer, onAnnuler }: {
   const set = (p: Partial<Agence>) => setA((x) => ({ ...x, ...p }))
   const ch = (k: keyof Agence, label: string, ph = '', w = '1 1 220px') => (
     <label style={{ flex: w, minWidth: 0, display: 'block' }}>
-      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>{label}</span>
+      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>{label}</span>
       <input value={String(a[k] ?? '')} onChange={(e) => set({ [k]: e.target.value } as Partial<Agence>)} placeholder={ph} style={champ} />
     </label>
   )
@@ -285,13 +285,13 @@ function FormAgence({ init, contacts, onEnregistrer, onAnnuler }: {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {ch('nom', 'Nom', 'Immo Centre', '2 1 260px')}
         <label style={{ flex: '1 1 150px' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Type</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Type</span>
           <select value={a.type} onChange={(e) => set({ type: e.target.value as AgenceType })} style={champ}>
             {(Object.keys(TYPES_AGENCE) as AgenceType[]).map((k) => <option key={k} value={k}>{TYPES_AGENCE[k].label}</option>)}
           </select>
         </label>
         <label style={{ flex: '1 1 150px' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Statut</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Statut</span>
           <select value={a.statut} onChange={(e) => set({ statut: e.target.value as AgenceStatut })} style={champ}>
             {(Object.keys(STATUTS_AGENCE) as AgenceStatut[]).map((k) => <option key={k} value={k}>{STATUTS_AGENCE[k]}</option>)}
           </select>
@@ -306,12 +306,12 @@ function FormAgence({ init, contacts, onEnregistrer, onAnnuler }: {
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {ch('zone', 'Zone couverte', 'Brabant wallon, Hainaut…', '2 1 260px')}
         <label style={{ flex: '1 1 160px' }} title="Les e-mails reçus de ce domaine rejoignent la fiche ; déduit du site ou de l’e-mail général s’il est vide">
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Domaine des e-mails</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Domaine des e-mails</span>
           <input value={a.domaine ?? ''} onChange={(e) => set({ domaine: e.target.value })} placeholder="immo-centre.be" style={champ} />
         </label>
       </div>
       <label style={{ display: 'block' }}>
-        <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Notes</span>
+        <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Notes</span>
         <textarea value={a.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} rows={3} style={{ ...champ, resize: 'vertical' }} />
       </label>
       {!!contacts?.length && (
@@ -428,11 +428,11 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
             return (
               <div key={b.id} className="crm-ag-bien" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }}>
                 <select value={b.statut} aria-label="Statut du bien" onChange={async (e) => { const r = await majBien(b.id, { statut: e.target.value as BienStatut }); if (r.d) majUnBien(r.d.bien) }}
-                  style={{ ...champ, width: 104, flex: '0 0 auto', padding: '4px 6px', background: st.bg, color: st.fg, fontWeight: 600, border: '0.5px solid transparent', borderRadius: 8, fontSize: '11.5px' }}>
+                  style={{ ...champ, width: 104, flex: '0 0 auto', padding: '4px 6px', background: st.bg, color: st.fg, fontWeight: 400, border: '0.5px solid transparent', borderRadius: 8, fontSize: '11.5px' }}>
                   {(Object.keys(STATUTS_BIEN) as BienStatut[]).map((k) => <option key={k} value={k}>{STATUTS_BIEN[k].label}</option>)}
                 </select>
                 <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.titre || b.adresse || [b.cp, b.ville].join(' ')}</span>
+                  <span style={{ display: 'block', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.titre || b.adresse || [b.cp, b.ville].join(' ')}</span>
                   <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {[b.titre ? b.adresse : '', [b.cp, b.ville].filter(Boolean).join(' '), b.oppId ? '📍 emplacement créé' : ''].filter(Boolean).join(' · ')}
                   </span>
@@ -468,7 +468,7 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
           {f.contacts.map((c) => (
             <div key={c.id} className="crm-ag-contact" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }}>
               <span style={{ flex: '1 1 160px', minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomContact(c)}</span>
+                <span style={{ display: 'block', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomContact(c)}</span>
                 {c.fonction && <span style={{ display: 'block', fontSize: '11.5px', color: MUT }}>{c.fonction}</span>}
               </span>
               <span className="crm-ag-mail" style={{ width: 200, flex: '0 0 auto', color: SEC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={c.email}>{c.email || <span style={{ color: '#A4520F' }}>sans e-mail</span>}</span>
@@ -523,7 +523,7 @@ function LigneMail({ m, ouvert, onOuvrir, onBien }: { m: AgenceMail; ouvert: boo
         style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: '#1C1A17' }}>
         <span style={badge(entrant ? '#EAF1FB' : '#EDE7DE', entrant ? '#1F4E8C' : SEC, 60)}>{entrant ? '↘ Reçu' : '↗ Envoyé'}</span>
         <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: '12.5px', fontWeight: !m.lu ? 600 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.objet || '(sans objet)'}</span>
+          <span style={{ display: 'block', fontSize: '12.5px', fontWeight: !m.lu ? 400 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{m.objet || '(sans objet)'}</span>
           <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entrant ? m.de : `à ${m.a}${m.par ? ` · ${m.par}` : ''}`}{m.statut === 'echec' ? ` · ⚠ non parti${m.erreur ? ` (${m.erreur})` : ''}` : ''}</span>
         </span>
         <span style={{ width: 58, flex: '0 0 auto', textAlign: 'right', fontSize: '11px', color: MUT }}>{dateCourte(m.le)}</span>
@@ -546,7 +546,7 @@ function FormBien({ init, contacts, onEnregistrer, onAnnuler }: { init: Partial<
   const set = (p: Partial<AgenceBien>) => setB((x) => ({ ...x, ...p }))
   const ch = (k: keyof AgenceBien, label: string, ph = '', w = '1 1 200px', num = false) => (
     <label style={{ flex: w, minWidth: 0, display: 'block' }}>
-      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>{label}</span>
+      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>{label}</span>
       <input value={b[k] == null ? '' : String(b[k])} inputMode={num ? 'numeric' : undefined} placeholder={ph}
         onChange={(e) => set({ [k]: num ? (e.target.value.replace(/[^\d]/g, '') ? Number(e.target.value.replace(/[^\d]/g, '')) : null) : e.target.value } as Partial<AgenceBien>)} style={champ} />
     </label>
@@ -559,7 +559,7 @@ function FormBien({ init, contacts, onEnregistrer, onAnnuler }: { init: Partial<
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {ch('surface', 'Surface (m²)', '120', '1 1 110px', true)}{ch('loyer', 'Loyer (€ / mois)', '1850', '1 1 120px', true)}{ch('prix', 'Prix / reprise (€)', '', '1 1 120px', true)}
         <label style={{ flex: '1 1 160px' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Proposé par</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Proposé par</span>
           <select value={b.contactId ?? ''} onChange={(e) => set({ contactId: e.target.value ? Number(e.target.value) : null })} style={champ}>
             <option value="">—</option>
             {contacts.map((c) => <option key={c.id} value={c.id}>{nomContact(c)}</option>)}
@@ -567,7 +567,7 @@ function FormBien({ init, contacts, onEnregistrer, onAnnuler }: { init: Partial<
         </label>
       </div>
       <label style={{ display: 'block' }}>
-        <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Notes</span>
+        <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Notes</span>
         <textarea value={b.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} rows={2} style={{ ...champ, resize: 'vertical' }} />
       </label>
       {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C' }}>⚠ {err}</div>}
@@ -585,7 +585,7 @@ function FormContact({ init, onEnregistrer, onAnnuler }: { init: Partial<AgenceC
   const set = (p: Partial<AgenceContact>) => setC((x) => ({ ...x, ...p }))
   const ch = (k: keyof AgenceContact, label: string, ph = '', w = '1 1 160px') => (
     <label style={{ flex: w, minWidth: 0, display: 'block' }}>
-      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>{label}</span>
+      <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>{label}</span>
       <input value={String(c[k] ?? '')} onChange={(e) => set({ [k]: e.target.value } as Partial<AgenceContact>)} placeholder={ph} style={champ} />
     </label>
   )
@@ -595,7 +595,7 @@ function FormContact({ init, onEnregistrer, onAnnuler }: { init: Partial<AgenceC
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         {ch('email', 'E-mail', '', '2 1 220px')}{ch('telephone', 'Téléphone', '+32…')}
         <label style={{ flex: '0 0 110px' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Langue</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Langue</span>
           <select value={c.lang ?? 'fr'} onChange={(e) => set({ lang: e.target.value })} style={champ}><option value="fr">Français</option><option value="nl">Néerlandais</option><option value="en">Anglais</option></select>
         </label>
       </div>
@@ -632,16 +632,16 @@ function EcrireAgence({ f, onClose, onEnvoye }: { f: AgenceFiche; onClose: () =>
         {avecMail.map((c) => (
           <label key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '12.5px', padding: '3px 0' }}>
             <input type="checkbox" checked={choisis.includes(c.id)} onChange={(e) => setChoisis((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
-            <span style={{ flex: '0 0 180px', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomContact(c)}</span>
+            <span style={{ flex: '0 0 180px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomContact(c)}</span>
             <span style={{ color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.email}</span>
           </label>
         ))}
         <label style={{ display: 'block', margin: '12px 0 8px' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }}>Objet</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }}>Objet</span>
           <input value={objet} onChange={(e) => setObjet(e.target.value)} style={champ} placeholder="Recherche d’une surface commerciale à…" />
         </label>
         <label style={{ display: 'block' }}>
-          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 500, marginBottom: 3 }} title="{prenom} {nom} {agence} sont remplacés pour chacun ; « 👉 Libellé : https://… » devient un bouton">Texte</span>
+          <span style={{ display: 'block', fontSize: '11.5px', color: SEC, fontWeight: 400, marginBottom: 3 }} title="{prenom} {nom} {agence} sont remplacés pour chacun ; « 👉 Libellé : https://… » devient un bouton">Texte</span>
           <textarea value={texte} onChange={(e) => setTexte(e.target.value)} rows={10} style={{ ...champ, resize: 'vertical', lineHeight: 1.5 }} />
         </label>
         {err && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 8 }}>⚠ {err}</div>}

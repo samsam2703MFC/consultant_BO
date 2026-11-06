@@ -37,7 +37,7 @@ const champ: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
   background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 11px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 5 }
 const ACCEPT = '.pdf,.png,.jpg,.jpeg,.webp'
 const sansExt = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, '')
 
@@ -108,9 +108,9 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
 
   const bouton = (actif: boolean): React.CSSProperties => ({
     border: 'none', background: actif ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: '11px 18px',
-    fontSize: '13px', fontWeight: 600, cursor: actif ? 'pointer' : 'default', fontFamily: FONT,
+    fontSize: '13px', fontWeight: 400, cursor: actif ? 'pointer' : 'default', fontFamily: FONT,
   })
-  const fantome: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+  const fantome: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex: 270, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -129,11 +129,11 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
               <input value={nomFr} onChange={(e) => setNomFr(e.target.value)} placeholder="ex. Brochure candidat" style={champ} />
             </div>
             <div style={{ marginBottom: 12 }}>
-              <label style={lbl} title="Le nom que lit un candidat néerlandophone.">Nom en néerlandais <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>· facultatif</span></label>
+              <label style={lbl} title="Le nom que lit un candidat néerlandophone.">Nom en néerlandais <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· facultatif</span></label>
               <input value={nomNl} onChange={(e) => setNomNl(e.target.value)} placeholder="ex. Brochure kandidaat" style={champ} />
             </div>
             <div style={{ marginBottom: 16 }}>
-              <label style={lbl} title="Sans fichier ici : le même fichier, sous son nom néerlandais.">Fichier en néerlandais <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>· facultatif</span></label>
+              <label style={lbl} title="Sans fichier ici : le même fichier, sous son nom néerlandais.">Fichier en néerlandais <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· facultatif</span></label>
               <input type="file" accept={ACCEPT} onChange={(e) => setFichierNl(e.target.files?.[0] ?? null)} style={{ fontSize: '12.5px', fontFamily: FONT }} />
             </div>
             {erreur && <div role="alert" style={{ fontSize: '12.5px', color: '#9B2C2C', lineHeight: 1.5, marginBottom: 12 }}>⚠ {erreur}</div>}
@@ -146,7 +146,7 @@ export default function ImporterPiece({ etape, langue, onClose, onTermine, onAct
           </>
         ) : (
           <>
-            <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 600, lineHeight: 1.5, marginBottom: 14 }}>
+            <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 400, lineHeight: 1.5, marginBottom: 14 }}>
               ✓ « {importe.fr.name} »{importe.nl ? <> et « {importe.nl.name} » (NL)</> : null} {importe.nl ? 'sont' : 'est'} dans la bibliothèque.
             </div>
             <div style={{ fontSize: '17px', fontWeight: 400, letterSpacing: '-.01em', lineHeight: 1.4, marginBottom: 12 }}

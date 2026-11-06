@@ -26,11 +26,11 @@ const ETAPES = ['Le lieu', 'Zone de chalandise', 'Le projet', 'Conditions du con
 /** Les variables du contrat propres au point de vente (le territoire vient de la zone). */
 const CLES_LIEU = ['pdv_adresse', 'pdv_surface', 'pdv_surface_vente']
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '10px 12px' }
-const gris: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const gris: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 const plein: React.CSSProperties = { ...gris, background: ACCENT, color: '#fff' }
-const titreEtape: React.CSSProperties = { fontSize: '22px', fontWeight: 600, letterSpacing: '-.01em', margin: '0 0 18px' }
+const titreEtape: React.CSSProperties = { fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 18px' }
 const bloc: React.CSSProperties = { border: '1px solid #E6E0D8', borderRadius: 12, padding: '16px 18px', background: '#fff' }
 
 type Kind = { value: OppKind; label: string; bg: string; fg: string }
@@ -167,7 +167,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
         {/* En-tête : titre et étapes */}
         <div style={{ padding: '18px 24px 0', flex: '0 0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, minWidth: 0 }}>Nouvel emplacement{nom ? <span style={{ color: '#7A736A', fontWeight: 500 }}> · {nom}</span> : null}</div>
+            <div style={{ fontSize: '18px', fontWeight: 400, flex: 1, minWidth: 0 }}>Nouvel emplacement{nom ? <span style={{ color: '#7A736A', fontWeight: 400 }}> · {nom}</span> : null}</div>
             <button onClick={fermer} aria-label="Fermer" style={{ ...gris, padding: '6px 11px', fontSize: '15px' }}>✕</button>
           </div>
           <div className="crm-ne-etapes" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '18px 0 16px', borderBottom: '1px solid #E6E0D8' }}>
@@ -177,9 +177,9 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                 <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, flex: i < ETAPES.length - 1 ? '1 1 0' : '0 0 auto', minWidth: 0 }}>
                   <button type="button" disabled={!!fini || !peutAller(i)} onClick={() => setEtape(i)}
                     style={{ display: 'flex', alignItems: 'center', gap: 8, border: 'none', background: 'none', padding: 0, cursor: fini || !peutAller(i) ? 'default' : 'pointer', fontFamily: FONT, minWidth: 0 }}>
-                    <span style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 600,
+                    <span style={{ width: 26, height: 26, flex: '0 0 auto', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px', fontWeight: 400,
                       background: ici ? ACCENT : fait ? '#F6E7E9' : '#EDE7DE', color: ici ? '#fff' : fait ? ACCENT : '#7A736A' }}>{fait ? '✓' : i + 1}</span>
-                    <span className={ici ? 'crm-ne-et-ici' : 'crm-ne-et-l'} style={{ fontSize: '13px', fontWeight: ici ? 600 : 500, color: ici ? '#1C1A17' : '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span>
+                    <span className={ici ? 'crm-ne-et-ici' : 'crm-ne-et-l'} style={{ fontSize: '13px', fontWeight: ici ? 400 : 400, color: ici ? '#1C1A17' : '#7A736A', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t}</span>
                   </button>
                   {i < ETAPES.length - 1 && <span style={{ flex: 1, height: 2, minWidth: 12, borderRadius: 2, background: fait ? '#E8C9CE' : '#E6E0D8' }} />}
                 </div>
@@ -194,7 +194,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
             {fini ? (
               <div style={{ maxWidth: 620, margin: '30px auto 0', textAlign: 'center' }}>
                 <div style={{ width: 64, height: 64, borderRadius: '50%', background: fini.ko.length ? '#FBF3E6' : '#E7F2EA', color: fini.ko.length ? '#B4690E' : VERT, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '30px', margin: '0 auto 16px' }}>{fini.ko.length ? '!' : '✓'}</div>
-                <div style={{ fontSize: '22px', fontWeight: 600, marginBottom: 6 }}>{nom || ville} est créé</div>
+                <div style={{ fontSize: '22px', fontWeight: 400, marginBottom: 6 }}>{nom || ville} est créé</div>
                 <div style={{ ...bloc, textAlign: 'left', marginTop: 20 }}>
                   {fini.ok.map((t) => <Ligne key={t} ok txt={t} />)}
                   {fini.ko.map((t) => <Ligne key={t} ok={false} txt={t} />)}
@@ -206,7 +206,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                 <h2 style={titreEtape}>Le lieu</h2>
                 <div style={{ display: 'grid', gridTemplateColumns: '120px minmax(0,1fr)', gap: 18, alignItems: 'start' }} className="crm-ne-lieu">
                   <label title="Photo de présentation (page franchise, dossier d'implantation) — JPG, PNG ou WebP, 5 Mo au plus"
-                    style={{ width: 120, height: 120, borderRadius: 12, border: photoUrl ? '1px solid #E6E0D8' : '1.5px dashed #B8B2A8', background: photoUrl ? `center/cover no-repeat url("${photoUrl}")` : '#FBF9F5', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, cursor: 'pointer', color: '#7A736A', fontSize: '12px', fontWeight: 500 }}>
+                    style={{ width: 120, height: 120, borderRadius: 12, border: photoUrl ? '1px solid #E6E0D8' : '1.5px dashed #B8B2A8', background: photoUrl ? `center/cover no-repeat url("${photoUrl}")` : '#FBF9F5', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, cursor: 'pointer', color: '#7A736A', fontSize: '12px', fontWeight: 400 }}>
                     {!photoUrl && <><span style={{ fontSize: '22px' }}>📷</span>Photo</>}
                     <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: 'none' }} onChange={(e) => { setPhoto(e.target.files?.[0] ?? null); e.currentTarget.value = '' }} />
                   </label>
@@ -220,7 +220,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                       <input style={input} value={o.city ?? ''} onChange={(e) => set({ city: e.target.value })} placeholder="Tubize" />
                     </div>
                     <div style={{ gridColumn: '1 / -1', minHeight: 18, fontSize: '12.5px', color: '#5C5852', marginTop: -4 }}>
-                      {info ? <>📍 {info.commune}{info.localites.length > 1 ? ` (${info.localites.join(', ')})` : ''} · <b style={{ fontWeight: 600 }}>{info.province}</b></> : cp.length >= 4 && table ? <span style={{ color: '#B4690E' }}>Code postal inconnu en Belgique</span> : null}
+                      {info ? <>📍 {info.commune}{info.localites.length > 1 ? ` (${info.localites.join(', ')})` : ''} · <b style={{ fontWeight: 400 }}>{info.province}</b></> : cp.length >= 4 && table ? <span style={{ color: '#B4690E' }}>Code postal inconnu en Belgique</span> : null}
                     </div>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <label style={label}>Adresse</label>
@@ -254,7 +254,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
               </>
             ) : etape === 1 ? (
               <>
-                {o.lat == null && <div style={{ fontSize: '12.5px', color: '#B4690E', marginBottom: 10 }}>⚠ Lieu non situé : le cercle autour du lieu est indisponible (commune, province et forme libre restent possibles). <button type="button" onClick={() => void situer()} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, fontSize: 'inherit' }}>📍 Situer</button></div>}
+                {o.lat == null && <div style={{ fontSize: '12.5px', color: '#B4690E', marginBottom: 10 }}>⚠ Lieu non situé : le cercle autour du lieu est indisponible (commune, province et forme libre restent possibles). <button type="button" onClick={() => void situer()} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: FONT, fontSize: 'inherit' }}>📍 Situer</button></div>}
                 {zones === null
                   ? <div style={{ ...bloc, color: '#7A736A', fontSize: '13px' }}>Lecture des zones…</div>
                   : <>
@@ -273,7 +273,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                   <Champ l="Investissement" v={o.investment ?? ''} ph="ex. 220 k€" onChange={(v) => set({ investment: v })} />
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '26px 0 10px' }}>
-                  <span style={{ flex: 1, fontSize: '12px', color: '#5C5852', fontWeight: 600 }}>Études de marché (PDF)</span>
+                  <span style={{ flex: 1, fontSize: '12px', color: '#5C5852', fontWeight: 400 }}>Études de marché (PDF)</span>
                   <a href={scoutingUrl({ lat: o.lat, lng: o.lng, cp, lieu: nom })} target="_blank" rel="noopener noreferrer"
                     title="Ouvre l’Étude de faisabilité (Scouting) sur ce lieu dans un nouvel onglet : « PDF » télécharge le dossier d’implantation — à déposer ici comme pré-étude."
                     style={{ ...gris, padding: '7px 12px', fontSize: '12.5px', textDecoration: 'none', whiteSpace: 'nowrap' }}>🔎 Étude de faisabilité ↗</a>
@@ -290,7 +290,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                   ? <div style={{ ...bloc, color: '#7A736A', fontSize: '13px' }}>{modeles.length ? 'Aucun modèle de DIP : rien à régler pour ce lieu.' : 'Lecture des modèles…'}</div>
                   : <>
                       <div style={bloc}>
-                        <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 12 }}>Le point de vente</div>
+                        <div style={{ fontSize: '13px', fontWeight: 400, marginBottom: 12 }}>Le point de vente</div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                           {clesLieu.map((k) => (
                             <div key={k} className="crm-ne-cond" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -311,13 +311,13 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                       </div>
                       <div style={{ ...bloc, marginTop: 14, padding: 0, overflow: 'hidden' }}>
                         <button type="button" onClick={() => setReseauOuvert((x) => !x)} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: '#FBF9F5', padding: '13px 18px', cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-                          <span style={{ fontSize: '13px', fontWeight: 600, flex: 1 }}>Conditions du réseau</span>
-                          <span style={{ width: 110, textAlign: 'center', fontSize: '11px', fontWeight: 600, borderRadius: 999, padding: '3px 0', background: adaptees.length ? '#F6E7E9' : '#fff', color: adaptees.length ? ACCENT : '#7A736A' }}>{adaptees.length ? `📍 ${adaptees.length} adaptée${adaptees.length > 1 ? 's' : ''}` : '= réseau'}</span>
+                          <span style={{ fontSize: '13px', fontWeight: 400, flex: 1 }}>Conditions du réseau</span>
+                          <span style={{ width: 110, textAlign: 'center', fontSize: '11px', fontWeight: 400, borderRadius: 6, padding: '3px 0', background: adaptees.length ? '#F6E7E9' : '#fff', color: adaptees.length ? ACCENT : '#7A736A' }}>{adaptees.length ? `📍 ${adaptees.length} adaptée${adaptees.length > 1 ? 's' : ''}` : '= réseau'}</span>
                           <span style={{ color: '#7A736A', fontSize: '12px', width: 14 }}>{reseauOuvert ? '▾' : '▸'}</span>
                         </button>
                         {reseauOuvert && groupesReseau.map((g) => (
                           <div key={g.titre} style={{ padding: '4px 18px 10px' }}>
-                            <div style={{ fontSize: '11px', fontWeight: 600, color: '#5C5852', letterSpacing: '.06em', textTransform: 'uppercase', padding: '10px 0 6px' }}>{g.titre}</div>
+                            <div style={{ fontSize: '11px', fontWeight: 400, color: '#5C5852', letterSpacing: '.06em', textTransform: 'uppercase', padding: '10px 0 6px' }}>{g.titre}</div>
                             {g.cles.map((k) => {
                               const v = cond[k] ?? '', d = defs.get(k)!
                               return (
@@ -325,7 +325,7 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                                   <span style={{ flex: '0 0 230px', fontSize: '12.5px', color: '#1C1A17' }} title={k}>{d.label}</span>
                                   <input style={{ ...input, flex: 1, fontSize: '13px', padding: '8px 10px', borderColor: v.trim() ? 'rgba(141,29,44,.45)' : 'rgba(34,34,34,.14)' }} value={v}
                                     placeholder={reseau[k] || d.defaut || '—'} onChange={(e) => setCond((c) => ({ ...c, [k]: e.target.value }))} />
-                                  <span style={{ width: 88, flex: '0 0 auto', textAlign: 'center', fontSize: '11px', fontWeight: 600, borderRadius: 999, padding: '3px 0', background: v.trim() ? '#F6E7E9' : '#EDE7DE', color: v.trim() ? ACCENT : '#7A736A' }}>{v.trim() ? '📍 adaptée' : reseau[k] ? '= réseau' : d.defaut ? 'défaut' : 'non fixée'}</span>
+                                  <span style={{ width: 88, flex: '0 0 auto', textAlign: 'center', fontSize: '11px', fontWeight: 400, borderRadius: 6, padding: '3px 0', background: v.trim() ? '#F6E7E9' : '#EDE7DE', color: v.trim() ? ACCENT : '#7A736A' }}>{v.trim() ? '📍 adaptée' : reseau[k] ? '= réseau' : d.defaut ? 'défaut' : 'non fixée'}</span>
                                 </div>
                               )
                             })}
@@ -339,14 +339,14 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
                 <h2 style={titreEtape}>Publication</h2>
                 <div style={{ ...bloc, display: 'flex', alignItems: 'center', gap: 14, opacity: o.kind === 'avail' ? 1 : 0.6 }}
                   title={o.kind === 'avail' ? 'Proposé dans la liste « Emplacement souhaité » du formulaire de la page franchise' : 'Seul un emplacement « Disponible » se propose sur la page franchise'}>
-                  <div style={{ flex: 1, fontSize: '14px', fontWeight: 600 }}>Proposer sur la page franchise</div>
+                  <div style={{ flex: 1, fontSize: '14px', fontWeight: 400 }}>Proposer sur la page franchise</div>
                   <button type="button" role="switch" aria-checked={!!o.onLanding} disabled={o.kind !== 'avail'} onClick={() => set({ onLanding: !o.onLanding })}
                     style={{ width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', padding: 3, background: o.onLanding ? VERT : '#E6E0D8', cursor: o.kind === 'avail' ? 'pointer' : 'default', display: 'flex', justifyContent: o.onLanding ? 'flex-end' : 'flex-start' }}>
                     <span style={{ width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)' }} />
                   </button>
                 </div>
                 <div style={{ ...bloc, marginTop: 14 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: 8 }}>Récapitulatif</div>
+                  <div style={{ fontSize: '13px', fontWeight: 400, marginBottom: 8 }}>Récapitulatif</div>
                   <Ligne ok={!!ville} txt={nom || 'Ville à saisir'} detail={info ? `${cp} ${info.commune} · ${info.province}` : cp} onClick={() => setEtape(0)} />
                   <Ligne ok={o.lat != null} txt={o.lat != null ? 'Situé sur la carte' : 'Pas situé sur la carte'} onClick={() => setEtape(0)} />
                   <Ligne ok={!!photo} txt={photo ? 'Photo' : 'Sans photo'} onClick={() => setEtape(0)} />
@@ -362,14 +362,14 @@ export default function NouvelEmplacement({ kinds, mapsKey, onClose, onCree, ini
 
           {/* Aperçu de la fiche, mis à jour à chaque saisie */}
           <aside className="crm-ne-apercu" style={{ width: 300, flex: '0 0 auto', borderLeft: '1px solid #E6E0D8', background: '#FBF9F5', padding: '22px 20px', overflowY: 'auto' }}>
-            <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 12 }}>Aperçu</div>
+            <div style={{ fontSize: '10.5px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 12 }}>Aperçu</div>
             <div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #E6E0D8', background: '#fff' }}>
               <div style={{ height: 130, background: photoUrl ? `center/cover no-repeat url("${photoUrl}")` : '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '28px' }}>{photoUrl ? '' : '🏪'}</div>
               <div style={{ padding: '12px 14px 14px' }}>
-                <div style={{ fontSize: '15px', fontWeight: 600, lineHeight: 1.3 }}>{ville || 'Nouvel emplacement'}</div>
+                <div style={{ fontSize: '15px', fontWeight: 400, lineHeight: 1.3 }}>{ville || 'Nouvel emplacement'}</div>
                 <div style={{ fontSize: '12.5px', color: '#5C5852', marginTop: 2, minHeight: 17 }}>{(o.spot ?? '').trim()}</div>
                 <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2, minHeight: 16 }}>{info ? `${cp} ${info.commune} · ${info.province}` : cp}</div>
-                <span style={{ display: 'inline-block', marginTop: 10, borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, background: kind.bg, color: kind.fg }}>{kind.label}</span>
+                <span style={{ display: 'inline-block', marginTop: 10, borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 400, background: kind.bg, color: kind.fg }}>{kind.label}</span>
               </div>
             </div>
             <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -411,7 +411,7 @@ function Champ({ l, v, ph, onChange }: { l: string; v: string; ph: string; onCha
 function Ligne({ ok, txt, detail, onClick }: { ok: boolean; txt: string; detail?: string; onClick?: () => void }) {
   return (
     <div onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid #EDE7DE', cursor: onClick ? 'pointer' : 'default' }}>
-      <span style={{ width: 20, flex: '0 0 auto', textAlign: 'center', fontSize: '13px', fontWeight: 600, color: ok ? VERT : '#B4690E' }}>{ok ? '✓' : '○'}</span>
+      <span style={{ width: 20, flex: '0 0 auto', textAlign: 'center', fontSize: '13px', fontWeight: 400, color: ok ? VERT : '#B4690E' }}>{ok ? '✓' : '○'}</span>
       <span style={{ flex: 1, minWidth: 0, fontSize: '13px', color: '#1C1A17' }}>{txt}</span>
       {detail && <span style={{ flex: '0 0 auto', fontSize: '12px', color: '#7A736A' }}>{detail}</span>}
     </div>
@@ -422,7 +422,7 @@ function Info({ l, v }: { l: string; v: string }) {
   return (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, fontSize: '12.5px' }}>
       <span style={{ width: 104, flex: '0 0 auto', color: '#7A736A' }}>{l}</span>
-      <span style={{ flex: 1, minWidth: 0, fontWeight: 500, color: v === '—' ? '#B8B2A8' : '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</span>
+      <span style={{ flex: 1, minWidth: 0, fontWeight: 400, color: v === '—' ? '#B8B2A8' : '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</span>
     </div>
   )
 }
@@ -433,7 +433,7 @@ function Fichier({ titre, f, onPick }: { titre: string; f: File | null; onPick: 
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, border: '1px solid #E6E0D8', borderRadius: 12, padding: '10px 12px', background: '#fff' }}>
       <span style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: 8, background: '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>📄</span>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: '13px', fontWeight: 600 }}>{titre}</div>
+        <div style={{ fontSize: '13px', fontWeight: 400 }}>{titre}</div>
         <div style={{ fontSize: '11.5px', color: f ? VERT : '#7A736A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f ? `✓ ${f.name}` : 'Aucun fichier'}</div>
       </div>
       {f && <button type="button" onClick={() => onPick(null)} title="Retirer" style={{ ...gris, padding: '6px 10px', color: ACCENT }}>✕</button>}

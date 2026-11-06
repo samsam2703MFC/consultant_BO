@@ -220,9 +220,9 @@ export default function NewsletterEditeur(p: {
 
   const btn = (plein: boolean): React.CSSProperties => ({
     border: plein ? 'none' : '1px solid transparent', background: plein ? ACCENT : '#EDE7DE', color: plein ? '#fff' : '#5C5852',
-    borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
+    borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto',
   })
-  const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(34,34,34,.12)', background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 600 })
+  const seg = (on: boolean, dernier = false): React.CSSProperties => ({ border: 'none', borderRight: dernier ? 'none' : '1px solid rgba(34,34,34,.12)', background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', padding: '7px 12px', fontSize: 12.5, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 400 })
   const htmlDe = (b: NlBloc) => (apercu?.lang === 'fr' ? apercu.blocsHtml[b.id] : undefined)
   const dateCourte = date ? new Date(date + 'T12:00:00').toLocaleDateString('fr-BE', { day: 'numeric', month: 'short' }) : ''
 
@@ -252,16 +252,16 @@ export default function NewsletterEditeur(p: {
         </div>
       )}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-        <span style={{ width: 52, flex: '0 0 auto', fontSize: 12, color: MUT, fontWeight: 600 }}>Objet</span>
+        <span style={{ width: 52, flex: '0 0 auto', fontSize: 12, color: MUT, fontWeight: 400 }}>Objet</span>
         <input value={objet} onChange={(e) => setObjet(e.target.value)} readOnly={lectureSeule} title="Variables : {prenom} {ville} {lieu}"
-          style={{ flex: 1, minWidth: 0, border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '8px 11px', fontSize: 13.5, fontWeight: 600, fontFamily: 'inherit', background: lectureSeule ? '#FBF9F5' : '#fff' }} />
+          style={{ flex: 1, minWidth: 0, border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '8px 11px', fontSize: 13.5, fontWeight: 400, fontFamily: 'inherit', background: lectureSeule ? '#FBF9F5' : '#fff' }} />
       </div>
 
       <div className="crm-nl-ed" style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
         {/* Palette */}
         {!lectureSeule && vue === 'composer' && (
           <div className="crm-nl-pal" style={{ width: 210, flex: '0 0 auto' }}>
-            <div style={{ fontSize: 11, color: MUT, fontWeight: 600, margin: '0 0 6px' }}>Blocs</div>
+            <div style={{ fontSize: 11, color: MUT, fontWeight: 400, margin: '0 0 6px' }}>Blocs</div>
             {PALETTE.map((x) => (
               <button type="button" key={x.t} draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/plain', x.t); e.dataTransfer.effectAllowed = 'copy'; setGlisse({ kind: 'nouveau', t: x.t }) }}
@@ -349,7 +349,7 @@ function ApercuLangue({ apercu, lang, onRelire }: { apercu: ApercuL | null; lang
       {apercu.manques.length > 0 && (
         <div style={{ fontSize: 12.5, color: ROUGE, background: '#FBEFEF', border: '1px solid #EBCACA', borderRadius: 10, padding: '9px 13px', marginBottom: 10, lineHeight: 1.5 }}>
           ⚠ {apercu.manques.length} texte{apercu.manques.length > 1 ? 's' : ''} sans traduction en {LANGUES[lang]} (en français ci-dessous) : sans traduction, les destinataires {lang === 'nl' ? 'néerlandophones' : 'anglophones'} ne la recevront pas.
-          <button type="button" onClick={onRelire} style={{ marginLeft: 8, border: 'none', background: 'none', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>↻ Relire</button>
+          <button type="button" onClick={onRelire} style={{ marginLeft: 8, border: 'none', background: 'none', color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>↻ Relire</button>
         </div>
       )}
       {apercu.chiffresAbsents && (
@@ -369,7 +369,7 @@ function ApercuLangue({ apercu, lang, onRelire }: { apercu: ApercuL | null; lang
   )
 }
 
-const lab: React.CSSProperties = { display: 'block', fontSize: 11, color: MUT, margin: '14px 0 5px', fontWeight: 600 }
+const lab: React.CSSProperties = { display: 'block', fontSize: 11, color: MUT, margin: '14px 0 5px', fontWeight: 400 }
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
 
 function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, onSupprimer }: {
@@ -378,7 +378,7 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
 }) {
   return (
     <div>
-      <div style={{ fontWeight: 600, fontSize: 14 }}>Cette édition</div>
+      <div style={{ fontWeight: 400, fontSize: 14 }}>Cette édition</div>
       <label style={lab}>Titre</label>
       <input value={titre} onChange={(e) => setTitre(e.target.value)} style={champ} />
       <label style={lab}>Date prévue</label>
@@ -393,8 +393,8 @@ function ReglagesEdition({ titre, setTitre, date, setDate, ctx, type, onGarder, 
       </>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 20, alignItems: 'flex-start' }}>
         {type && <button type="button" onClick={onGarder} title="Les prochaines éditions de ce type partiront de ces blocs et de cet objet"
-          style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>⤓ En faire la structure du type</button>}
-        {onSupprimer && <button type="button" onClick={onSupprimer} style={{ border: 'none', background: 'none', color: ROUGE, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 0' }}>Supprimer ce brouillon</button>}
+          style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '7px 13px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>⤓ En faire la structure du type</button>}
+        {onSupprimer && <button type="button" onClick={onSupprimer} style={{ border: 'none', background: 'none', color: ROUGE, fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', padding: '4px 0' }}>Supprimer ce brouillon</button>}
       </div>
     </div>
   )
@@ -437,7 +437,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
   }
   const petit: React.CSSProperties = { border: `1px solid ${LIGNE}`, background: '#fff', borderRadius: 8, width: 30, height: 28, cursor: 'pointer', fontSize: 13, fontFamily: 'inherit', color: '#5C5852' }
   const choixImage = (cle: 'url' | 'image' | 'photo', label: string) => (
-    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: '#EDE7DE' }}>
+    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid transparent', borderRadius: 8, padding: '6px 12px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', background: '#EDE7DE' }}>
       {envoiImg === cle ? 'Envoi…' : label}
       <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" style={{ display: 'none' }} onChange={(e) => { void image(e.target.files?.[0], cle); e.target.value = '' }} />
     </label>
@@ -449,14 +449,14 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{nomBloc}</span>
+        <span style={{ fontWeight: 400, fontSize: 14, flex: 1, minWidth: 0 }}>{nomBloc}</span>
         <button type="button" style={petit} onClick={monter} title="Monter" aria-label="Monter">↑</button>
         <button type="button" style={petit} onClick={descendre} title="Descendre" aria-label="Descendre">↓</button>
         <button type="button" style={petit} onClick={dupliquer} title="Dupliquer" aria-label="Dupliquer">⧉</button>
         <button type="button" style={{ ...petit, color: ROUGE }} onClick={retirer} title="Retirer ce bloc" aria-label="Retirer">✕</button>
       </div>
 
-      {b.type === 'titre' && <><label style={lab}>Titre</label><input value={b.texte ?? ''} onChange={(e) => maj({ texte: e.target.value })} style={{ ...champ, fontWeight: 600 }} /></>}
+      {b.type === 'titre' && <><label style={lab}>Titre</label><input value={b.texte ?? ''} onChange={(e) => maj({ texte: e.target.value })} style={{ ...champ, fontWeight: 400 }} /></>}
 
       {b.type === 'texte' && <>
         <label style={lab}>Texte</label>
@@ -466,7 +466,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           {['{prenom}', '{ville}', '{lieu}'].map((v) => (
             <button type="button" key={v} onClick={() => variable(v)} title="Insérer à la place du curseur"
-              style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 999, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5C5852' }}>{v}</button>
+              style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 6, padding: '3px 9px', fontSize: 11.5, cursor: 'pointer', fontFamily: 'inherit', color: '#5C5852' }}>{v}</button>
           ))}
         </div>
       </>}
@@ -553,7 +553,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={b.chiffre ?? ''} onChange={(e) => maj({ chiffre: e.target.value })} placeholder="110 000"
             title="Saisi : le Cockpit ne connaît que les ventes en boutique, pas les commandes B2B. Écrit à la façon de chaque langue (110.000 en NL)."
-            style={{ ...champ, width: 110, flex: '0 0 auto', fontWeight: 600, color: ACCENT }} />
+            style={{ ...champ, width: 110, flex: '0 0 auto', fontWeight: 400, color: ACCENT }} />
           <input value={b.unite ?? ''} onChange={(e) => maj({ unite: e.target.value })} placeholder="cougnous cette année" style={{ ...champ, flex: 1, minWidth: 0 }} />
         </div>
         <label style={lab}>Titre</label>
@@ -561,7 +561,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
         <label style={lab}>Texte</label>
         <textarea value={b.texte ?? ''} onChange={(e) => maj({ texte: e.target.value })} rows={4} style={{ ...champ, lineHeight: 1.5, resize: 'vertical' }} />
         <label style={lab}>Accroche</label>
-        <input value={b.accroche ?? ''} onChange={(e) => maj({ accroche: e.target.value })} placeholder="Vendez les vôtres l’année prochaine." style={{ ...champ, fontWeight: 600 }} />
+        <input value={b.accroche ?? ''} onChange={(e) => maj({ accroche: e.target.value })} placeholder="Vendez les vôtres l’année prochaine." style={{ ...champ, fontWeight: 400 }} />
         <label style={lab}>Photo</label>
         {choixImage('photo', b.photo ? 'Remplacer la photo' : '📷 Choisir une photo')}
         {b.photo && <button type="button" onClick={() => maj({ photo: '' })} style={{ marginLeft: 8, border: 'none', background: 'none', color: ROUGE, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>retirer</button>}
@@ -582,7 +582,7 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
 
       {b.type === 'document' && <>
         <label style={lab}>Libellé</label>
-        <input value={b.libelle ?? ''} onChange={(e) => maj({ libelle: e.target.value })} placeholder="Fiche Formule 2" style={{ ...champ, fontWeight: 600 }} />
+        <input value={b.libelle ?? ''} onChange={(e) => maj({ libelle: e.target.value })} placeholder="Fiche Formule 2" style={{ ...champ, fontWeight: 400 }} />
         <label style={lab}>Sous-titre</label>
         <input value={b.sous ?? ''} onChange={(e) => maj({ sous: e.target.value })} placeholder="« Pas d’apport, mais je prends le crédit »" style={champ} />
         <label style={lab} title="Chaque candidat reçoit le PDF de SA langue ; sans version dans sa langue, la française.">Fichiers PDF</label>
@@ -590,11 +590,11 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
           const cle = b.fichiers?.[l] ?? ''
           return (
             <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
-              <span style={{ flex: '0 0 auto', width: 28, fontSize: 11, fontWeight: 600, color: MUT }}>{l.toUpperCase()}</span>
+              <span style={{ flex: '0 0 auto', width: 28, fontSize: 11, fontWeight: 400, color: MUT }}>{l.toUpperCase()}</span>
               {cle
                 ? <a href={urlDocNl(cle)} target="_blank" rel="noreferrer" style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>📄 {b.noms?.[l] || 'document.pdf'}</a>
                 : <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: l === 'fr' ? ROUGE : PALE }}>{l === 'fr' ? 'à déposer' : '→ version FR'}</span>}
-              <label style={{ flex: '0 0 auto', border: '1px solid transparent', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: '#EDE7DE' }}>
+              <label style={{ flex: '0 0 auto', border: '1px solid transparent', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', background: '#EDE7DE' }}>
                 {envoiImg === 'pdf-' + l ? 'Envoi…' : cle ? 'Remplacer' : 'Déposer'}
                 <input type="file" accept="application/pdf" style={{ display: 'none' }} onChange={(e) => { void pdf(e.target.files?.[0], l); e.target.value = '' }} />
               </label>
@@ -607,13 +607,13 @@ function ReglagesBloc({ b, maj, magasins, lireMagasins, onReglages, onFlash, mon
 
       {b.type === 'interet' && <>
         <label style={lab}>Question</label>
-        <input value={b.question ?? ''} onChange={(e) => maj({ question: e.target.value })} placeholder="Cette proposition vous intéresse ?" style={{ ...champ, fontWeight: 600 }}
+        <input value={b.question ?? ''} onChange={(e) => maj({ question: e.target.value })} placeholder="Cette proposition vous intéresse ?" style={{ ...champ, fontWeight: 400 }}
           title="Vide : « Cette proposition vous intéresse ? », déjà traduit en néerlandais et en anglais." />
         <label style={lab}>Sous-titre</label>
         <input value={b.sous ?? ''} onChange={(e) => maj({ sous: e.target.value })} placeholder="Un clic, et nous vous rappelons pour en parler." style={champ} />
         <label style={lab}>Bouton</label>
         <input value={b.bouton ?? ''} onChange={(e) => maj({ bouton: e.target.value })} placeholder="🙋 Oui, je suis intéressé(e)" style={champ} />
-        <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '18px 0 2px' }}
+        <div style={{ fontSize: 11, fontWeight: 400, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '18px 0 2px' }}
           title="Le candidat confirme sur une page (un antivirus qui ouvre le lien ne réactive personne) ; sa fiche change alors, une note le dit dans son fil.">Au clic, sur sa fiche</div>
         <label style={lab}>Emplacement</label>
         <select value={b.oppId ?? 0} onChange={(e) => maj({ oppId: Number(e.target.value) })} style={{ ...champ, appearance: 'auto' }}>
@@ -751,7 +751,7 @@ function EnvoiNl(p: {
   }
 
   const col: React.CSSProperties = { flex: '0 0 auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
-  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 600, background: fond, color: fg, borderRadius: 999, padding: '2px 0' }}>{t}</span>
+  const pastille = (t: string, fond: string, fg: string) => <span style={{ ...col, width: 92, textAlign: 'center', fontSize: '10.5px', fontWeight: 400, background: fond, color: fg, borderRadius: 6, padding: '2px 0' }}>{t}</span>
   const puce = (on: boolean, inactif = false): React.CSSProperties => ({ border: `1px solid ${on ? '#1C1A17' : 'rgba(34,34,34,.16)'}`, background: on ? '#1C1A17' : '#fff', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, cursor: inactif ? 'not-allowed' : 'pointer', fontFamily: 'inherit', opacity: inactif ? 0.45 : 1 })
   const q = cherche.trim().toLowerCase()
   const montres = q ? liste.filter((c) => [c.name, c.email].some((v) => (v ?? '').toLowerCase().includes(q))) : liste
@@ -768,7 +768,7 @@ function EnvoiNl(p: {
 
         {bilan ? (
           <div style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-            {bilan.sent > 0 && <div style={{ color: VERT, fontWeight: 600 }}>✓ Envoyée à {bilan.sent} destinataire{bilan.sent > 1 ? 's' : ''}.</div>}
+            {bilan.sent > 0 && <div style={{ color: VERT, fontWeight: 400 }}>✓ Envoyée à {bilan.sent} destinataire{bilan.sent > 1 ? 's' : ''}.</div>}
             {!bilan.ok && <div style={{ color: ROUGE }}>⚠ Envoi interrompu : {bilan.message}</div>}
             {bilan.failed > 0 && <div style={{ color: ROUGE }}>{bilan.failed} échec{bilan.failed > 1 ? 's' : ''} : {bilan.errors.slice(0, 6).map((e) => `${e.email} (${e.error})`).join(' · ')}</div>}
             {bilan.untranslated.length > 0 && <div style={{ color: ROUGE }}>Non envoyée faute de traduction : {noms(bilan.untranslated)}.</div>}
@@ -776,7 +776,7 @@ function EnvoiNl(p: {
             {(bilan.exclus?.length ?? 0) > 0 && <div style={{ color: MUT }}>« Ne pas envoyer » dans la liste de diffusion, écartés : {noms(bilan.exclus ?? [])}.</div>}
             {bilan.deja > 0 && <div style={{ color: MUT }}>{bilan.deja} l’avaient déjà reçue.</div>}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
-              <button type="button" onClick={p.onFerme} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+              <button type="button" onClick={p.onFerme} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
             </div>
           </div>
         ) : <>
@@ -806,12 +806,12 @@ function EnvoiNl(p: {
 
           <div style={{ border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, marginTop: 14, overflow: 'hidden' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '9px 12px', background: '#FBF9F5', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 600 }}>Destinataires</span>
+              <span style={{ fontSize: '12.5px', fontWeight: 400 }}>Destinataires</span>
               <span style={{ fontSize: '12px', color: MUT }}><b style={{ color: '#1C1A17' }}>{vises.length}</b> coché{vises.length > 1 ? 's' : ''} sur {liste.length}</span>
               <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 12 }}>
-                <button type="button" style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+                <button type="button" style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                   onClick={() => setCoches((xs) => { const n = new Set(xs); for (const c of montres) if (envoyable(c)) n.add(adr(c)); return n })}>Tout cocher</button>
-                <button type="button" style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
+                <button type="button" style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}
                   onClick={() => setCoches((xs) => { const n = new Set(xs); for (const c of montres) n.delete(adr(c)); return n })}>Tout décocher</button>
               </span>
             </div>
@@ -829,9 +829,9 @@ function EnvoiNl(p: {
                   <label key={adr(c) || c.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 12px', cursor: ok ? 'pointer' : 'default', opacity: on ? 1 : 0.55 }}>
                     <input type="checkbox" checked={on} disabled={!ok} style={{ flex: '0 0 auto', width: 16, height: 16, margin: 0, accentColor: ACCENT }}
                       onChange={() => setCoches((xs) => { const n = new Set(xs); if (n.has(adr(c))) n.delete(adr(c)); else n.add(adr(c)); return n })} />
-                    <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
+                    <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
                     <span style={{ ...col, width: 220, fontSize: 12, color: adr(c) ? '#5C5852' : PALE }}>{c.email || 'pas d’adresse e-mail'}</span>
-                    <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 600, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
+                    <span style={{ ...col, width: 26, fontSize: '10.5px', fontWeight: 400, color: '#2E5E8C' }}>{c.lang && c.lang !== 'fr' ? c.lang.toUpperCase() : ''}</span>
                     {c.nlStop ? pastille('désinscrit', '#EDE7DE', MUT) : !adr(c) ? pastille('sans e-mail', '#FBF6EC', '#8A6215') : c.nlChoix === 'non' ? pastille('ne reçoit pas', '#FFF4E0', '#9A5B00') : c.closed ? pastille('arrêté', '#EDE7DE', MUT) : <span style={{ ...col, width: 92 }} />}
                   </label>
                 )
@@ -861,7 +861,7 @@ function EnvoiNl(p: {
             return m ? (
               <div key={l} style={{ fontSize: '11.5px', color: ROUGE, background: '#FBEFEF', border: '1px solid #EBCACA', borderRadius: 10, padding: '8px 12px', marginTop: 8, lineHeight: 1.5 }}>
                 ⚠ {m} texte{m > 1 ? 's' : ''} sans traduction en {LANGUES[l]} : {n} destinataire{n > 1 ? 's' : ''} ne la recevr{n > 1 ? 'ont' : 'a'} pas si l’IA ne peut pas les traduire à l’envoi.
-                <button type="button" onClick={() => p.onVoirLangue(l)} style={{ marginLeft: 8, border: 'none', background: 'none', color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Voir en {l.toUpperCase()}</button>
+                <button type="button" onClick={() => p.onVoirLangue(l)} style={{ marginLeft: 8, border: 'none', background: 'none', color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Voir en {l.toUpperCase()}</button>
               </div>
             ) : m === 0 ? (
               <div key={l} style={{ fontSize: '11.5px', color: '#2E5E8C', background: '#EEF3FA', border: '1px solid rgba(46,94,140,.22)', borderRadius: 10, padding: '8px 12px', marginTop: 8 }}>
@@ -884,9 +884,9 @@ function EnvoiNl(p: {
             </div>
           )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 16 }}>
-            {!etat && <button type="button" onClick={p.onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 600, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>}
+            {!etat && <button type="button" onClick={p.onFerme} style={{ border: 'none', background: 'none', color: ACCENT, fontWeight: 400, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>}
             <button type="button" onClick={envoyer} disabled={!vises.length || !!etat}
-              style={{ border: 'none', background: vises.length && !etat ? ACCENT : '#D9D3CA', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: vises.length && !etat ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: vises.length && !etat ? ACCENT : '#D9D3CA', color: '#fff', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 400, cursor: vises.length && !etat ? 'pointer' : 'not-allowed', fontFamily: 'inherit' }}>
               {etat ? 'Envoi…' : `Envoyer à ${vises.length}`}</button>
           </div>
         </>}
