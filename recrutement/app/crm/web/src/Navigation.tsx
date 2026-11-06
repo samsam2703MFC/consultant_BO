@@ -24,7 +24,7 @@
  * leur pastille) et trois actions rapides (`actions`) ; puis les menus, DÉPLIÉS
  * d'office comme avant le rail A (client, 6 nov. 2026 : « revenir au rail
  * précédent, fonctionnement ») : un titre replie son menu, choix du poste
- * `atelierby.crm.navReplies`, celui de l'écran affiché reste ouvert.
+ * `atelierby.crm.navReplies2` — clé neuve : tout repart déplié —, celui de l'écran affiché reste ouvert.
  */
 import { useEffect, useState } from 'react'
 
@@ -32,7 +32,7 @@ const ACCENT = '#8D1D2C'
 
 export type GroupeNav = { k: string; titre: string; entrees: EntreeNav[] }
 
-const CLE_REPLIES = 'atelierby.crm.navReplies'
+const CLE_REPLIES = 'atelierby.crm.navReplies2'
 const lireReplies = (): string[] => { try { const v = JSON.parse(localStorage.getItem(CLE_REPLIES) || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
 
 /** Une action rapide du rail (sous les ronds) : ＋ Candidat, Note, Commande. */

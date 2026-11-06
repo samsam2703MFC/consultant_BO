@@ -52,8 +52,8 @@
   Messages · Leads · Agenda · Lieux ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
   (prop `actions` : « ＋ Candidat » = Nouveau candidat, « Note » = note rapide, « Aller à » = barre de commande) ;
   puis les menus, DÉPLIÉS d'office comme avant le rail A (client, 6 nov. 2026 : « revenir au rail précédent
-  (fonctionnement) » — un titre replie son menu, choix du poste `atelierby.crm.navReplies`, celui de l'écran affiché
-  reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
+  (fonctionnement) », puis « garder les 6 et déplier » — un titre replie son menu, choix du poste
+  `atelierby.crm.navReplies2` (clé neuve : les anciens replis ne reviennent pas), celui de l'écran affiché reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
   un nombre bordeaux à droite, sans pastille pleine. Paramètres, Aide, puis le compte en cartouche. Tablette :
   ronds et actions masqués (la ligne qui défile) ; téléphone : la barre d'onglets du bas, inchangée.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
