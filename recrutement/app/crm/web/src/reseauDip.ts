@@ -8,17 +8,36 @@
  * `<section data-reseau="filiales-be|filiales-autres|evolution">` sont remplacées par ces données (FR ou NL) ; sans
  * saisie, le texte du modèle reste. « Franchisés en Belgique » saisi l'emporte sur le compte du Cockpit.
  */
-export type AnneeReseau = { an: string; membres: string; conclus: string; resilFr: string; resilMb: string; nonRenouv: string }
+export type AnneeReseau = { an: string; membres: string; conclus: string; resilFr: string; resilMb: string; nonRenouv: string
+  /** La raison des résiliations de l'année, en texte (client, 6 nov. 2026 : « une colonne à côté de résilié avec la raison : familiale »). */
+  resilRaison?: string }
 export type ReseauDip = { filialesBe: string; filialesAutres: string; franchises: string; annees: AnneeReseau[] }
 
 export const RESEAU_DIP_CLE = 'reseau_dip'
-export const INDICATEURS: { k: keyof Omit<AnneeReseau, 'an'>; fr: string; nl: string }[] = [
+export const INDICATEURS: { k: Exclude<keyof AnneeReseau, 'an' | 'resilRaison'>; fr: string; nl: string }[] = [
   { k: 'membres', fr: 'Membres du réseau', nl: 'Leden van het netwerk' },
   { k: 'conclus', fr: 'Accords conclus', nl: 'Gesloten overeenkomsten' },
   { k: 'resilFr', fr: 'Résiliés par L’ATELIER BY', nl: 'Beëindigd door L’ATELIER BY' },
   { k: 'resilMb', fr: 'Résiliés par membres', nl: 'Beëindigd door leden' },
   { k: 'nonRenouv', fr: 'Non-renouvelés', nl: 'Niet hernieuwd' },
 ]
+/** Raisons proposées (liste du champ) et leur version néerlandaise ; une raison tapée autrement reste telle quelle. */
+export const RAISONS_RESIL: { fr: string; nl: string }[] = [
+  { fr: 'Familiale', nl: 'Familiale redenen' },
+  { fr: 'Santé', nl: 'Gezondheid' },
+  { fr: 'Financière', nl: 'Financiële redenen' },
+  { fr: 'Accord mutuel', nl: 'Wederzijds akkoord' },
+  { fr: 'Départ à la retraite', nl: 'Pensionering' },
+  { fr: 'Déménagement', nl: 'Verhuizing' },
+  { fr: 'Vente du fonds de commerce', nl: 'Verkoop van de handelszaak' },
+  { fr: 'Manquement au contrat', nl: 'Tekortkoming aan het contract' },
+]
+const raisonDansLaLangue = (r: string, lang: 'fr' | 'nl') => {
+  if (lang === 'fr') return r
+  const k = r.trim().toLowerCase()
+  return RAISONS_RESIL.find((x) => x.fr.toLowerCase() === k)?.nl ?? r
+}
+
 /** Ce que dit le modèle aujourd'hui (DIP v2.0) : le point de départ du tableau, à corriger. */
 export const RESEAU_DIP_DEPART: ReseauDip = {
   filialesBe: '0', filialesAutres: '0', franchises: '',
@@ -37,6 +56,7 @@ export function lireReseauDip(brut?: string | null): ReseauDip | null {
     const j = JSON.parse(brut) as Partial<ReseauDip>
     const annees = Array.isArray(j.annees) ? j.annees.slice(0, 10).map((a) => ({
       an: txt(a?.an), membres: txt(a?.membres), conclus: txt(a?.conclus), resilFr: txt(a?.resilFr), resilMb: txt(a?.resilMb), nonRenouv: txt(a?.nonRenouv),
+      resilRaison: (typeof a?.resilRaison === 'string' ? a.resilRaison : '').trim().slice(0, 120),
     })).filter((a) => a.an) : []
     return { filialesBe: txt(j.filialesBe), filialesAutres: txt(j.filialesAutres), franchises: txt(j.franchises), annees }
   } catch { return null }
@@ -79,7 +99,9 @@ export function appliquerReseauDip(html: string, r: ReseauDip | null, lang: 'fr'
     const td = (s: string) => `<td>${s}</td>`
     const lignes = [...r.annees].sort((a, b) => b.an.localeCompare(a.an)).map((a) =>
       `<tr>${td(`<strong>${esc(a.an)}</strong>`)}${td('')}</tr>`
-      + INDICATEURS.map((i) => `<tr>${td(nl ? i.nl : i.fr)}${td(esc(a[i.k] || '0'))}</tr>`).join('')).join('')
+      + INDICATEURS.map((i) => `<tr>${td(nl ? i.nl : i.fr)}${td(esc(a[i.k] || '0'))}</tr>`
+        // la raison des résiliations, juste après « Résiliés par membres », seulement quand elle est saisie
+        + (i.k === 'resilMb' && a.resilRaison?.trim() ? `<tr>${td(nl ? 'Reden van de beëindigingen' : 'Raison des résiliations')}${td(esc(raisonDansLaLangue(a.resilRaison, lang)))}</tr>` : '')).join('')).join('')
     return `<table><thead><tr><td><strong>${nl ? 'JAAR' : 'ANNEE'}</strong></td><td><strong>${nl ? 'BELGIË' : 'BELGIQUE'}</strong></td></tr></thead>${lignes}</table>`
   })
 }

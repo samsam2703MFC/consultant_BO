@@ -3460,6 +3460,12 @@
   evolution">` (FR + NL) remplacées par `appliquerReseauDip` (`reseauDip.ts`, phrases et en-têtes FR / NL écrits) à la
   génération et dans l'aperçu du Registre légal ; rien d'enregistré = le texte du modèle. Un DIP déjà généré garde ses
   chiffres.
+  · **Raison des résiliations** (client, 6 nov. 2026 : « une colonne à côté de résilié avec la raison : familiale ») :
+  colonne texte après « Résiliés par membres » (`resilRaison`, 120 caractères, liste `RAISONS_RESIL` : Familiale,
+  Santé, Financière, Accord mutuel, Départ à la retraite, Déménagement, Vente du fonds de commerce, Manquement au
+  contrat — saisie libre aussi). Dans le DIP : une ligne « Raison des résiliations » / « Reden van de beëindigingen »
+  sous « Résiliés par membres », seulement quand elle est remplie ; une raison de la liste est écrite en néerlandais
+  dans un DIP NL (`raisonDansLaLangue`), une raison tapée autrement reste telle quelle.
 - **Dates au calendrier, lieu de la remise qui retient** (client, 5 nov. 2026 : « Date de la remise [-] : un date picker
   à la génération du DIP ; Lieu de la remise …… : une drop list intelligente qui retient ce qu'on rajoute, par défaut
   Corbais - Belgique ») : dans Générer, toute variable manuelle `date_…` / `…_date` (`estVarDate`) se saisit au calendrier

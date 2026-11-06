@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ecrireDocTermes, type DocTermes } from './api'
-import { ecrireReseauDip, INDICATEURS, lireReseauDip, RESEAU_DIP_CLE, RESEAU_DIP_DEPART, type AnneeReseau, type ReseauDip } from './reseauDip'
+import { ecrireReseauDip, INDICATEURS, lireReseauDip, RAISONS_RESIL, RESEAU_DIP_CLE, RESEAU_DIP_DEPART, type AnneeReseau, type ReseauDip } from './reseauDip'
 
 const FONT = "'Gotham UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 const ACCENT = '#8D1D2C'
@@ -25,7 +25,7 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
   const ajouterAn = () => setR((x) => {
     const max = Math.max(0, ...x.annees.map((a) => parseInt(a.an, 10) || 0))
     const an = String(max ? max + 1 : new Date().getFullYear())
-    return { ...x, annees: [{ an, membres: '', conclus: '', resilFr: '', resilMb: '', nonRenouv: '' }, ...x.annees] }
+    return { ...x, annees: [{ an, membres: '', conclus: '', resilFr: '', resilMb: '', nonRenouv: '', resilRaison: '' }, ...x.annees] }
   })
   const chiffres = (s: string) => s.replace(/[^\d]/g, '').slice(0, 4)
 
@@ -68,11 +68,15 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
         <button type="button" style={bouton} onClick={ajouterAn}>＋ Année</button>
       </div>
       <div style={{ overflowX: 'auto', padding: '0 14px 12px' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: '6px 4px', minWidth: 640 }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: '6px 4px', minWidth: 820 }}>
           <thead>
             <tr>
               <th style={{ ...tete, width: 76, textAlign: 'left' }}>Année</th>
-              {INDICATEURS.map((i) => <th key={i.k} style={{ ...tete, width: 100, textTransform: 'none', letterSpacing: 0, fontSize: '11.5px' }}>{i.fr}</th>)}
+              {INDICATEURS.map((i) => [
+                <th key={i.k} style={{ ...tete, width: 100, textTransform: 'none', letterSpacing: 0, fontSize: '11.5px' }}>{i.fr}</th>,
+                i.k === 'resilMb' && <th key="raison" style={{ ...tete, width: 170, textTransform: 'none', letterSpacing: 0, fontSize: '11.5px' }}
+                  title="Écrite dans le DIP sous « Résiliés par membres » quand elle est remplie. Une raison de la liste est traduite dans le DIP en néerlandais.">Raison des résiliations</th>,
+              ])}
               <th style={{ width: 24 }} />
             </tr>
           </thead>
@@ -80,15 +84,18 @@ export default function ReseauDipBloc({ termes, onTermes }: { termes: DocTermes 
             {r.annees.map((a, i) => (
               <tr key={i}>
                 <td><input style={{ ...cell, fontWeight: 400 }} inputMode="numeric" value={a.an} onChange={(e) => majAn(i, { an: chiffres(e.target.value) })} /></td>
-                {INDICATEURS.map((ind) => (
-                  <td key={ind.k}><input style={cell} inputMode="numeric" value={a[ind.k]} placeholder="0" onChange={(e) => majAn(i, { [ind.k]: chiffres(e.target.value) })} /></td>
-                ))}
+                {INDICATEURS.map((ind) => [
+                  <td key={ind.k}><input style={cell} inputMode="numeric" value={a[ind.k]} placeholder="0" onChange={(e) => majAn(i, { [ind.k]: chiffres(e.target.value) })} /></td>,
+                  ind.k === 'resilMb' && <td key="raison"><input style={{ ...cell, textAlign: 'left' }} list="crm-raisons-resil" value={a.resilRaison ?? ''} placeholder="—" maxLength={120}
+                    onChange={(e) => majAn(i, { resilRaison: e.target.value })} /></td>,
+                ])}
                 <td><button type="button" title="Retirer cette année" onClick={() => setR((x) => ({ ...x, annees: x.annees.filter((_, j) => j !== i) }))}
                   style={{ border: 'none', background: 'none', color: '#7A736A', cursor: 'pointer', fontSize: '13px' }}>✕</button></td>
               </tr>
             ))}
           </tbody>
         </table>
+        <datalist id="crm-raisons-resil">{RAISONS_RESIL.map((x) => <option key={x.fr} value={x.fr} />)}</datalist>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: '1px solid rgba(34,34,34,.08)' }}>
