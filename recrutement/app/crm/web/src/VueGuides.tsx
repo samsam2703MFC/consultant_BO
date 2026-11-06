@@ -9,7 +9,9 @@
  *  · Guide pré-ouverture — les sections du guide imprimé (démarches, équipe, commandes, journée test,
  *    contacts) : chaque point avec qui, échéance (J-), preuve, et son point du countdown ;
  *  · Formations et compétences — le référentiel : critère « Réussi si… » (proposé puis accepté),
- *    phase, bloquante, 5 pôles, renouvellement, heures, fiche technique ou vidéo, profils ;
+ *    phase, bloquante, 5 pôles, renouvellement, heures, fiche technique ou vidéo, profils ; et, en
+ *    lecture, les standards du réseau reliés à chaque code C-… (référentiel commun du Cockpit,
+ *    GET /manuel/referentiel — « aucun standard » en ambre) ;
  *  · Examen et renouvellements — les règles du parcours (journée test, ouverture, équipe), l'état de
  *    chaque dossier, les formations à renouveler.
  * Serveur : api/lib/guides.php et api/lib/formation.php.
@@ -18,8 +20,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ajouterEquipier, ajouterGuideAuCountdown, ecrireGuidePreouverture, ecrireReferentielFormation, ecrireReglesGuides, envoyerLienFormation, lireGuides,
-  lireReferentielFormation, majEquipier, noterRecyclage, packGuides, retablirGuidePreouverture, retirerEquipier, sendSms, urlAttestationFormation, urlPdf,
+  lienCockpit, lireReferentielFormation, lireReferentielReseau, majEquipier, noterRecyclage, packGuides, retablirGuidePreouverture, retirerEquipier, sendSms, urlAttestationFormation, urlPdf,
   type FmtItemEdit, type FmtItemRef, type FmtPhase, type FmtProfil, type FmtReferentiel, type GdDossier, type GdPoint, type GdQui, type GdSection, type GdVue,
+  type MrReferentiel, type MrStandard,
 } from './api'
 import type { DemandeGeneration } from './AssistantContrat'
 import type { Stage } from './data'
@@ -63,12 +66,21 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
   const [v, setV] = useState<GdVue | null>(null)
   const [ref, setRef] = useState<FmtReferentiel | null>(null)
   const [erreur, setErreur] = useState('')
+  // Les standards du réseau (référentiel commun du Cockpit), lus à la première ouverture de l'onglet Formations.
+  const [reseau, setReseau] = useState<MrReferentiel | null>(null)
+  const [reseauErr, setReseauErr] = useState('')
+  const lireReseau = async (frais = false) => {
+    const r = await lireReferentielReseau(frais)
+    if (r.d) { setReseau(r.d); setReseauErr('') } else setReseauErr(r.erreur)
+  }
   const lire = async () => {
     const [a, b] = await Promise.all([lireGuides(), lireReferentielFormation()])
     if (a.d) { setV(a.d); setErreur('') } else setErreur(a.erreur)
     if (b.d) setRef(b.d)
+    if (reseau || reseauErr) lireReseau()
   }
   useEffect(() => { lire() }, [])
+  useEffect(() => { if (onglet === 'formations' && !reseau && !reseauErr) lireReseau() }, [onglet])
 
   if (!v) {
     return (
@@ -94,7 +106,7 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
       </div>
       {onglet === 'dossiers' && <ParDossier v={v} stages={stages} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} onGenerer={onGenerer} onCountdown={onCountdown} onAppMobile={onAppMobile} />}
       {onglet === 'preouverture' && <GuidePreouverture v={v} onFlash={onFlash} onMaj={lire} onGenerer={onGenerer} stages={stages} />}
-      {onglet === 'formations' && (ref ? <Formations r={ref} onR={setRef} onFlash={onFlash} /> : <p style={{ color: MUT }}>Lecture du référentiel…</p>)}
+      {onglet === 'formations' && (ref ? <Formations r={ref} onR={setRef} onFlash={onFlash} reseau={reseau} reseauErr={reseauErr} onRelireReseau={() => lireReseau(true)} /> : <p style={{ color: MUT }}>Lecture du référentiel…</p>)}
       {onglet === 'examen' && <Examen v={v} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} stages={stages} />}
     </div>
   )
@@ -511,7 +523,39 @@ const rowSec = (on: boolean): React.CSSProperties => ({ display: 'flex', alignIt
 
 /* ============================ Formations et compétences ============================ */
 
-function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtReferentiel) => void; onFlash: (ok: boolean, m: string) => void }) {
+/**
+ * Les standards du réseau reliés à une compétence (code C-… du référentiel v25) : ceux du Cockpit qui la
+ * citent, plus ceux que la compétence cite elle-même. null = référentiel pas encore lu ; [] = aucun.
+ */
+function standardsDe(reseau: MrReferentiel | null, code: string): MrStandard[] | null {
+  if (!reseau || !reseau.disponible) return null
+  const ids = new Set(reseau.competences.find((c) => c.code === code)?.standards ?? [])
+  return reseau.standards.filter((s) => s.competences.includes(code) || ids.has(s.id))
+}
+
+/** La case « Standards » d'une compétence (largeur fixe, lecture seule). */
+function CelStandards({ it, reseau, reseauErr }: { it: FmtItemRef; reseau: MrReferentiel | null; reseauErr: string }) {
+  if (!it.id.startsWith('C-')) return <span style={{ color: MUT }} title="Point de formation (FO) : pas de code de compétence C-… à relier">—</span>
+  if (!reseau) return <span style={{ color: MUT }} title={reseauErr ? `Référentiel du Cockpit illisible : ${reseauErr}` : 'Lecture du référentiel du Cockpit…'}>{reseauErr ? '—' : '…'}</span>
+  const l = standardsDe(reseau, it.id)
+  if (!l) return <span style={{ color: MUT }} title={`Référentiel du Cockpit illisible : ${reseau.erreur}`}>—</span>
+  if (!l.length) return <span style={{ ...B_AMB, width: 112 }} title={`Aucun standard du Cockpit n’est relié à ${it.id} : à écrire ou à relier dans le Cockpit › Formation`}>aucun standard</span>
+  const vus = l.slice(0, 2)
+  return (
+    <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }} title={l.map((s) => `${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''}`).join('\n')}>
+      {vus.map((s) => (
+        <a key={s.id} href={lienCockpit(reseau, s.lien)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} title={`${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''} — ouvrir dans le Cockpit`}
+          style={{ fontSize: 11.5, fontWeight: 600, color: s.statut === 'brouillon' ? MUT : ACCENT, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</a>
+      ))}
+      {l.length > 2 && <span style={{ fontSize: 11.5, color: SEC }}>+ {l.length - 2} autre{l.length > 3 ? 's' : ''}</span>}
+    </span>
+  )
+}
+
+function Formations({ r, onR, onFlash, reseau, reseauErr, onRelireReseau }: {
+  r: FmtReferentiel; onR: (x: FmtReferentiel) => void; onFlash: (ok: boolean, m: string) => void
+  reseau: MrReferentiel | null; reseauErr: string; onRelireReseau: () => void
+}) {
   const [blocN, setBlocN] = useState(r.blocs.find((b) => b.items.some((it) => it.critPropose))?.n ?? r.blocs[0].n)
   const [selId, setSelId] = useState<string>('')
   const [reglage, setReglage] = useState(false)
@@ -553,6 +597,12 @@ function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtRefere
         <button style={btn} onClick={exporter}>⬇ Exporter</button>
       </div>
       {reglage && <ReglagePoles r={r} onFlash={onFlash} onR={onR} />}
+      {(reseauErr || (reseau && (!reseau.disponible || reseau.perime))) && (
+        <div style={{ fontSize: 12.5, color: AMBRE, margin: '0 0 10px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          ⚠ {reseau?.disponible ? `Standards du réseau : copie du Cockpit${reseau.lu ? ` du ${jja(reseau.lu)}` : ''} (${reseau.erreur})` : `Standards du réseau illisibles : ${reseau?.erreur || reseauErr}`}
+          <button style={btn} onClick={onRelireReseau}>↻ Réessayer</button>
+        </div>
+      )}
       <div className="crm-gd-fmt" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
         <div style={{ width: 280, flex: '0 0 auto' }}>
           <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '0 4px 6px' }}>LES {r.blocs.length} BLOCS · {String(total).replace('.', ',')} H PRÉVUES</div>
@@ -577,14 +627,17 @@ function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtRefere
             </div>
           )}
           <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, overflowX: 'auto' }}>
-            <div style={{ minWidth: 760 }}>
+            <div style={{ minWidth: 890 }}>
               <div style={{ display: 'flex', gap: 10, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
-                <span style={{ width: 170 }}>Compétence</span><span style={{ flex: 1 }}>Réussi si…</span><span style={{ width: 84 }}>Phase</span>
+                <span style={{ width: 170 }}>Compétence</span>
+                <span style={{ width: 120, flex: '0 0 auto' }} title="Les standards du réseau reliés à ce code C-… dans le Cockpit (lecture seule)">Standards</span>
+                <span style={{ flex: 1 }}>Réussi si…</span><span style={{ width: 84 }}>Phase</span>
                 <span style={{ width: 52 }} title="Bloquante pour l’attestation">Bloq.</span><span style={{ width: 52 }} title="Notée sur les 5 pôles">Pôles</span><span style={{ width: 60 }}>Renouv.</span><span style={{ width: 44 }}>Fiche</span>
               </div>
               {items.map((it) => (
                 <div key={it.id} onClick={() => setSelId(it.id)} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}`, cursor: 'pointer', background: sel?.id === it.id ? '#F6EDEE' : 'transparent', fontSize: 13 }}>
                   <span style={{ width: 170, flex: '0 0 auto' }}>{it.fr}{f && <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>bloc {it.bloc.n}</span>}</span>
+                  <span style={{ width: 120, flex: '0 0 auto', display: 'flex', minWidth: 0 }}><CelStandards it={it} reseau={reseau} reseauErr={reseauErr} /></span>
                   <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 12.5, color: it.critPropose ? SEC : '#1C1A17', fontStyle: it.critPropose ? 'italic' : 'normal' }}>
                     {it.critPropose && <span style={{ ...B_AMB, marginRight: 6, fontStyle: 'normal' }}>proposé</span>}{it.crit || <span style={B_AMB}>⚠ à écrire</span>}
                   </span>
@@ -598,13 +651,14 @@ function Formations({ r, onR, onFlash }: { r: FmtReferentiel; onR: (x: FmtRefere
             </div>
           </div>
         </div>
-        {sel && <FicheCompetence key={sel.id} it={sel} bloc={sel.bloc} onPoser={(x) => poser(sel.id, x)} />}
+        {sel && <FicheCompetence key={sel.id} it={sel} bloc={sel.bloc} onPoser={(x) => poser(sel.id, x)} reseau={reseau} />}
       </div>
     </div>
   )
 }
 
-function FicheCompetence({ it, bloc, onPoser }: { it: FmtItemRef; bloc: FmtReferentiel['blocs'][number]; onPoser: (x: FmtItemEdit) => void }) {
+function FicheCompetence({ it, bloc, onPoser, reseau }: { it: FmtItemRef; bloc: FmtReferentiel['blocs'][number]; onPoser: (x: FmtItemEdit) => void; reseau: MrReferentiel | null }) {
+  const stds = it.id.startsWith('C-') ? standardsDe(reseau, it.id) : null
   const [crit, setCrit] = useState(it.crit)
   const [critNl, setCritNl] = useState(it.critNl)
   const [fiche, setFiche] = useState(it.fiche)
@@ -650,6 +704,18 @@ function FicheCompetence({ it, bloc, onPoser }: { it: FmtItemRef; bloc: FmtRefer
       <label style={{ display: 'block', fontSize: 12, color: MUT, margin: '8px 0 2px' }}>Vidéo (lien)</label>
       <input value={video} onChange={(e) => setVideo(e.target.value)} onBlur={() => { if (video !== it.video) onPoser({ video }) }} placeholder="https://…" style={champ} />
       {((fiche && !it.fiche && fiche === fiche.trim() && !/^https:\/\//.test(fiche)) || (video && !/^https:\/\//.test(video))) && <div style={{ fontSize: 12, color: ACCENT, marginTop: 4 }}>⚠ Adresse en https:// seulement</div>}
+      {stds && (
+        <>
+          <div style={{ fontSize: 12, color: MUT, margin: '12px 0 4px' }} title="Le référentiel commun, édité dans le Cockpit › Formation">Standards du réseau</div>
+          {stds.length ? stds.map((s) => (
+            <a key={s.id} href={lienCockpit(reseau!, s.lien)} target="_blank" rel="noopener" style={{ display: 'flex', gap: 8, fontSize: 12.5, color: '#1C1A17', textDecoration: 'none', padding: '2px 0' }} title="Ouvrir dans le Cockpit (nouvel onglet)">
+              <span style={{ width: 112, flex: '0 0 auto', fontWeight: 600, color: s.statut === 'brouillon' ? MUT : ACCENT, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</span>
+              <span style={{ flex: 1, minWidth: 0 }}>{s.fr}{s.statut === 'brouillon' ? <span style={{ color: MUT }}> · brouillon</span> : null}</span>
+              <span style={{ color: MUT }}>↗</span>
+            </a>
+          )) : <span style={{ ...B_AMB }} title="À écrire ou à relier dans le Cockpit › Formation">aucun standard</span>}
+        </>
+      )}
       <div style={{ fontSize: 12, color: MUT, margin: '12px 0 4px' }}>Profils concernés (plans de formation)</div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
         {PROFILS.map((p) => {

@@ -942,6 +942,12 @@ button, input, select, textarea { font-family: inherit; }
   .crm-mr-l { padding-top: 9px !important; padding-bottom: 9px !important; }
 }
 
+/* Guides → Formations et compétences : sous 1000 px les blocs, le tableau et la fiche s'empilent. */
+@media (max-width: 1000px) {
+  .crm-gd-fmt { flex-direction: column; align-items: stretch !important; }
+  .crm-gd-fmt > div { width: 100% !important; flex: 1 1 auto !important; box-sizing: border-box; min-width: 0; }
+}
+
 /* Assistant expansion (Développement) : sous 1000 px le rail passe au-dessus, les deux colonnes s'empilent. */
 @media (max-width: 1000px) {
   .crm-exp { grid-template-columns: minmax(0, 1fr) !important; }
