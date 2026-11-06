@@ -113,14 +113,17 @@ export async function logout(): Promise<void> {
   }
 }
 
-export type SearchResult = { type: 'candidat' | 'mail' | 'contrat' | 'modele' | 'note' | 'emplacement' | 'implantation' | 'rdv'; title: string; sub: string; ref: string }
-export async function globalSearch(q: string): Promise<SearchResult[]> {
+export type SearchType = 'candidat' | 'note' | 'mail' | 'rdv' | 'rappel' | 'reponse' | 'document' | 'modele' | 'etape' | 'questionnaire'
+  | 'emplacement' | 'implantation' | 'agence' | 'legal' | 'newsletter' | 'countdown' | 'campagne' | 'fichier' | 'lead' | 'expansion' | 'formateur'
+/** Un résultat de la recherche globale (`lib/recherche.php`) : `lien` = `#/…` (ou `impl:<id>`), `cand` = la fiche à ouvrir. */
+export type SearchResult = { type: SearchType; title: string; sub: string; extrait: string; lien: string; cand: string; ref: string }
+export async function globalSearch(q: string): Promise<{ results: SearchResult[]; plus: Record<string, boolean> }> {
   try {
     const r = await apiFetch('/search?q=' + encodeURIComponent(q))
-    if (!r.ok) return []
+    if (!r.ok) return { results: [], plus: {} }
     const d = await r.json().catch(() => null)
-    return Array.isArray(d?.results) ? d.results : []
-  } catch { return [] }
+    return { results: Array.isArray(d?.results) ? d.results : [], plus: d?.plus && typeof d.plus === 'object' ? d.plus : {} }
+  } catch { return { results: [], plus: {} } }
 }
 
 // Révision de l'état renvoyée par le serveur à chaque lecture. On la lui

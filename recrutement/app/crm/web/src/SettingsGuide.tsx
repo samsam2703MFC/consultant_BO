@@ -39,8 +39,8 @@ const card: React.CSSProperties = {
 /* --- Registre de recherche : un réglage, l'onglet qui le porte, ses synonymes.
  *     Les mots-clés comptent autant que le libellé : on cherche « mot de passe »
  *     en pensant à l'espace candidat, « facture » en pensant aux documents. --- */
-type Entree = { label: string; tab: string; sous?: string; where?: string; keys: string }
-const INDEX: Entree[] = [
+export type Entree = { label: string; tab: string; sous?: string; where?: string; keys: string }
+export const INDEX: Entree[] = [
   { label: 'Envoi des e-mails (SMTP)', tab: 'email', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe imap réception relève' },
   { label: 'Adresse du site', tab: 'email', keys: 'url site lien questionnaire domaine adresse' },
   { label: 'SMS (SMSAPI)', tab: 'sms', keys: 'sms smsapi jeton token téléphone numéro test pays réponses accusé réception 2-way' },
@@ -86,7 +86,7 @@ const INDEX: Entree[] = [
 ]
 
 /** « Famille › Rubrique › Sous-menu », lu dans parametres.ts : le chemin dit toujours ce que montre le menu. */
-function cheminDe(e: Entree): string {
+export function cheminDe(e: Entree): string {
   if (e.where) return e.where
   const r = RUBRIQUES.find((x) => x.k === e.tab)
   if (!r) return ''

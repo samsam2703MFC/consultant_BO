@@ -44,8 +44,9 @@ import Leads, { suggererLieux, type LieuActif } from './Leads'
 import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
 import SettingsHub from './SettingsHub'
 import { FAMILLES, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
+import RechercheGlobale, { type EcranCherchable } from './RechercheGlobale'
 type OngletParcours = 'etapes' | 'motifs' | 'silence'
-import SettingsGuide, { rubriquesARegler } from './SettingsGuide'
+import SettingsGuide, { rubriquesARegler, INDEX as INDEX_REGLAGES, cheminDe as cheminReglage } from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
@@ -95,18 +96,6 @@ import RetenirCandidat from './RetenirCandidat'
 const TEST_CANDIDAT_EMAIL = 'samver2703@gmail.com'
 
 const ACCENT = '#8D1D2C'
-const SEARCH_CATS: Record<SearchResult['type'], { label: string; color: string; bg: string }> = {
-  candidat: { label: 'Candidat', color: '#8D1D2C', bg: '#F9EEF0' },
-  mail: { label: 'Mail', color: '#2E5FA6', bg: '#EAF0F9' },
-  contrat: { label: 'Contrat', color: '#6b4420', bg: '#EDE7DE' },
-  modele: { label: 'Modèle', color: '#4B3F7A', bg: '#EFEDF6' },
-  // La recherche fouille AUSSI les annotations (publiques et privées), la
-  // chatbox, les emplacements, les implantations et les rendez-vous.
-  note: { label: 'Note', color: '#1A6629', bg: '#E7F2EA' },
-  emplacement: { label: 'Emplac.', color: '#8A6215', bg: '#FBF6EC' },
-  implantation: { label: 'Implant.', color: '#8A6215', bg: '#EDE7DE' },
-  rdv: { label: 'RDV', color: '#2E5FA6', bg: '#EFEDF6' },
-}
 /** Ce qui coche les cases automatiques d'une étape (`casesPour`). */
 type SourcesCases = {
   mails: { tags: string[]; at: string }[]
@@ -646,8 +635,6 @@ export default function App() {
   // encore mise à jour) et se ferait rejeter par son propre travail (409).
   const savingRef = useRef(false)
   const saveAgainRef = useRef(false)
-  const [search, setSearch] = useState('')
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([])
   const [candAppts, setCandAppts] = useState<Appointment[]>([])
   /** Jeton d'évaluation d'immersion présent dans l'URL, lu une seule fois. */
   const [jetonImmersion] = useState(() => /[#&]immersion=([^&]+)/.exec(window.location.hash)?.[1] ?? '')
@@ -799,8 +786,9 @@ export default function App() {
       return
     }
     const m = /[#&?](candidat|nom)=([^&]+)/.exec(location.hash)
-    if (!m) return
+    // aucun lien de fiche à l'arrivée : c'est fait aussi (sinon l'adresse se figeait dès qu'une fiche ouverte l'écrivait)
     deepDone.current = true
+    if (!m) return
     const email = decodeURIComponent(m[2].replace(/\+/g, ' ')).trim().toLowerCase()
     const fm = /[#&?]form=(\d+)/.exec(location.hash)
     // un lien `#/…?candidat=` garde son écran (l'effet des liens directs réécrit l'adresse)
@@ -951,25 +939,25 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey)
   }, [acctOpen, cmdOpen, s.showClosure, openStageEmail, s.stageModalOpen, s.openCand, s.openIdx, retenir, effacer, renvoiForm, resendIdx, formFill, answersView, compose, groupe])
 
-  // ---- Recherche globale (candidats, e-mails, contrats, modèles) — débounce ----
-  useEffect(() => {
-    const q = search.trim()
-    if (q.length < 2) { setSearchResults([]); return }
-    const t = setTimeout(() => { globalSearch(q).then(setSearchResults) }, 220)
-    return () => clearTimeout(t)
-  }, [search])
+  // ---- Recherche globale (RechercheGlobale.tsx, lib/recherche.php) : un résultat → sa fiche ou son écran ----
   const openResult = (res: SearchResult) => {
-    setSearch(''); setSearchResults([])
-    if (res.type === 'candidat' || res.type === 'note' || res.type === 'rdv') {
-      // Notes, chatbox et RDV mènent à la fiche du candidat concerné ;
-      // un RDV sans candidat retombe sur l'écran Rendez-vous.
-      const idx = s.candidates.findIndex((c) => c.name === res.ref)
-      if (idx < 0 && res.type === 'rdv') { set({ view: 'rendezvous', openIdx: null, openCand: null }); return }
-      if (idx >= 0) ouvrirParcours(idx); else set({ view: 'parcours', openIdx: null, openCand: null })
-    } else if (res.type === 'mail') set({ view: 'messagerie', openIdx: null, openCand: null })
-    else if (res.type === 'emplacement') set({ view: 'emplacements', openIdx: null, openCand: null })
-    else if (res.type === 'implantation') setImplAssistant({ implId: res.ref })
-    else set({ view: 'documents', openIdx: null, openCand: null })
+    // un dossier d'implantation : l'assistant (plein écran)
+    if (res.lien.startsWith('impl:')) { setImplAssistant({ implId: res.lien.slice(5) }); return }
+    // une réponse à un questionnaire : la fiche ET ses réponses (l'ancien lien #candidat=…&form=…)
+    if (res.type === 'reponse' && res.lien.startsWith('#candidat=')) {
+      const i = s.candidates.findIndex((c) => c.name === res.cand)
+      const fm = /[#&]form=(\d+)/.exec(res.lien)
+      if (i >= 0) { ouvrirParcours(i); if (fm) { const c = s.candidates[i]; void openAnswers(c.name, c.email ?? '', Number(fm[1])) } return }
+    }
+    // tout ce qui appartient à une fiche : la fiche (même sans e-mail — le nom suffit)
+    if (res.cand) {
+      const i = s.candidates.findIndex((c) => c.name === res.cand)
+      if (i >= 0) { ouvrirParcours(i); return }
+    }
+    if (!res.lien) return
+    // un lien #/… : l'adresse le dit, appliquerRoute l'ouvre (même adresse = la relire)
+    if (window.location.hash === res.lien) appliquerRoute.current()
+    else window.location.hash = res.lien
   }
 
   // ---- auth gate: verify the consultant session before loading anything ----
@@ -3137,6 +3125,18 @@ export default function App() {
     { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
   ]
 
+  /** Ce que la recherche du rail trouve par son TITRE : les écrans du rail et les réglages des Paramètres. */
+  const ecransCherchables: EcranCherchable[] = [
+    ...navGroupes.flatMap((g) => g.entrees.map((e) => ({ titre: e.label.replace(/ ↗$/, ''), chemin: g.titre, mots: e.titre, aller: e.onClick }))),
+    ...navBas.filter((e) => e.k !== 'aide').map((e) => ({ titre: e.label, chemin: 'Rail', mots: e.titre, aller: e.onClick })),
+    ...FAMILLES.flatMap((f) => f.items.filter((it) => !it.admin || user?.role === 'admin').flatMap((it) => [
+      { titre: it.label, chemin: `Paramètres › ${f.titre}`, mots: it.tip, aller: () => allerReglages(it.k) },
+      ...(it.sous ?? []).map((so) => ({ titre: so.label, chemin: `Paramètres › ${f.titre} › ${it.label}`, mots: so.tip, aller: () => allerReglages(it.k, so.k) })),
+    ])),
+    ...INDEX_REGLAGES.map((e) => ({ titre: e.label, chemin: cheminReglage(e), mots: e.keys,
+      aller: () => (e.tab === 'leads' ? allerLeads() : allerReglages(e.tab, e.sous ?? '')) })),
+  ]
+
   /** La fiche du candidat ouvert — LA surface du parcours. En modale, ou dans le
    *  volet de droite de l'écran Candidats (refonte « visuel 3 », oct. 2026) :
    *  la même fiche, elle change seulement de place. */
@@ -3620,29 +3620,7 @@ export default function App() {
             du haut : logo, recherche, écrans, compte. Sous 1000 px, une barre. */}
         <div className="crm-shell">
         <NavLaterale
-          recherche={(
-            <div style={{ position: 'relative' }}>
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Rechercher…" aria-label="Rechercher : candidat, note, e-mail, contrat, emplacement" title="Candidat, note, e-mail, contrat, emplacement — Ctrl+K pour la barre de commande" />
-              {search.trim().length >= 2 && (
-                  <div style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, width: 'min(380px, 92vw)', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,.14)', padding: 6, zIndex: 70, maxHeight: 380, overflowY: 'auto' }}>
-                    {searchResults.length === 0
-                      ? <div style={{ padding: '10px 12px', fontSize: '12.5px', color: '#B8B2A8' }}>Aucun résultat.</div>
-                      : searchResults.map((res, k) => {
-                        const cat = SEARCH_CATS[res.type]
-                        return (
-                          <button key={k} onClick={() => openResult(res)} className="crm-menuitem" style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, border: 'none', background: 'none', borderRadius: 8, padding: '8px 10px', cursor: 'pointer', fontFamily: 'inherit' }}>
-                            <span style={{ flex: '0 0 auto', fontSize: '9.5px', fontWeight: 400, letterSpacing: '.03em', textTransform: 'uppercase', borderRadius: 8, padding: '3px 7px', background: cat.bg, color: cat.color, width: 62, textAlign: 'center' }}>{cat.label}</span>
-                            <span style={{ minWidth: 0, flex: 1 }}>
-                              <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.title}</span>
-                              {res.sub && <span style={{ display: 'block', fontSize: '11px', color: '#7A736A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{res.sub}</span>}
-                            </span>
-                          </button>
-                        )
-                      })}
-                  </div>
-                )}
-            </div>
-          )}
+          recherche={<RechercheGlobale ecrans={ecransCherchables} onResultat={openResult} />}
           groupes={navGroupes}
           bas={navBas}
           actions={[

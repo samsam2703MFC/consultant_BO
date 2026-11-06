@@ -5326,6 +5326,34 @@
   marche plus). « Ajouter un candidat… » pour un dossier pas encore signé. QR dessinés dans le navigateur
   (`qrcode-generator`).
 
+## Recherche globale : tout le CRM, n'importe quel morceau de phrase (6 nov. 2026)
+
+- Client : « retravailler la barre de recherche, que je puisse retrouver n'importe quel morceau de phrase ou titre
+  dans l'entièreté du CRM ». Le champ du rail = **`RechercheGlobale.tsx`** (remplace l'ancien menu de 8 sortes).
+- **Règle** : la saisie est découpée en mots ; un résultat contient TOUS les mots, dans n'importe quel ordre, dans
+  n'importe quel champ de la ligne ; accents et majuscules ignorés (collation `utf8mb4_unicode_ci`) ; la phrase
+  exacte passe devant. 8 résultats au plus par source (« · les premiers » quand il y en a d'autres).
+- **Serveur** `lib/recherche.php` (`GET /search`, `crm_search`) — sources : candidats (identité, coordonnées, lieu,
+  CP, localité, adresse, statut, motif et note d'arrêt, état civil) · notes du fil · e-mails et SMS (objet, TEXTE,
+  adresses, étiquettes ; rattachés à la fiche par le nom ou l'adresse) · rendez-vous · rappels · réponses aux
+  questionnaires · documents générés ou déposés (nom ET texte ; la dernière version seulement) · modèles (FR + NL) ·
+  étapes (nom, e-mail, SMS, relance, cases) · questionnaires (questions, aides, choix) · emplacements · dossiers
+  d'implantation · agences, contacts et biens · registre légal · newsletters (types et éditions : textes des blocs) ·
+  countdown (points des dossiers et du modèle) · campagnes · fichiers · leads Meta (réponses comprises, sauf effacés)
+  · assistant expansion · formateurs. Une table absente est passée en silence. Chaque résultat : `title`, `sub`,
+  **`extrait`** (texte sans HTML, placé là où les mots cherchés sont les plus proches — `rech_extrait`, `rech_plat`),
+  **`lien`** (`#/…` de `route.ts`, `impl:<id>` = l'assistant du dossier d'implantation, `#candidat=…&form=` = la fiche
+  et ses réponses) et **`cand`** (la fiche à ouvrir, par son nom).
+- **Écran** : les TITRES des écrans du rail, des rubriques et sous-menus des Paramètres et des réglages
+  (`INDEX` de `SettingsGuide.tsx`) sont cherchés dans le navigateur (`ecransCherchables`, App) et viennent en tête
+  (« Écrans et réglages »). Panneau de 640 px rendu dans `<body>` (le rail coupait ce qui dépassait), groupé par sorte
+  (titres en capitales 10 px, pas de badge), mots surlignés (`Surligne`, accents ignorés), ↑ ↓ / Entrée / Échap,
+  seule la dernière réponse compte (frappe rapide). Un résultat ouvre la fiche (`cand`), sinon son lien
+  (`openResult`, App : `location.hash` → `appliquerRoute`).
+- **Corrigé au passage** : l'adresse se figeait dès qu'une fiche ouverte l'écrivait (`?candidat=`) quand on n'était
+  pas arrivé par un lien de fiche — `deepDone` ne passait jamais à vrai ; cliquer un autre écran laissait l'ancienne
+  adresse. Le drapeau est posé dès le premier passage, lien ou pas.
+
 ## Guides, Manuel du réseau et Tablettes : dans le portail de formation (6 nov. 2026)
 
 - Client : « Guides, Exploitation (Manuel du réseau, Tablettes) doivent sortir complètement pour aller dans le
