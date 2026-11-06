@@ -56,6 +56,13 @@
   `atelierby.crm.navReplies2` (clé neuve : les anciens replis ne reviennent pas), celui de l'écran affiché reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
   un nombre bordeaux à droite, sans pastille pleine. Paramètres, Aide, puis le compte en cartouche. Tablette :
   ronds et actions masqués (la ligne qui défile) ; téléphone : la barre d'onglets du bas, inchangée.
+  **« ↻ Rafraîchir » sous le logo** (client, 6 nov. 2026 : « un bouton en haut, en dessous du logo, qui rafraîchit les
+  leads Facebook, les mails et les boîtes mails — tout ce qui a à rafraîchir ») : prop `rafraichir` de `NavLaterale`
+  (`.crm-nav-rafraichir`), `toutRafraichir` (`App.tsx`) — relève IMAP (`fetchInbox`, réponses des candidats ET des
+  agences), rattrapage Meta de 3 jours (`metaRefresh`, la règle du cron, silencieux tant que la porte du cron est
+  fermée), puis `/state`, les rappels, les non lus, et remonte l'écran affiché (`rafraichi` = clé du `<main>`) pour
+  qu'il relise ses données ; pendant une saisie (`editingRef`), ni l'état ni l'écran ne sont touchés. Bilan en message
+  (« Rafraîchi — 3 e-mails reçus · 1 lead Facebook · 2 non lus »). Sous 1000 px il passe à côté du logo.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
   pour la consulter : ses pièces… — retirer tous ces genres de textes pour
   affiner l'UX, dans tout le CRM ») : plus de phrases « mode d'emploi »

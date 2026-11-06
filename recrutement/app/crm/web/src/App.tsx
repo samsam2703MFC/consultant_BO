@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -1066,6 +1066,34 @@ export default function App() {
   const rafraichirATraiter = () => {
     if (authRef.current !== 'in' || editingRef.current) return
     void getState().then(applyIfChanged)
+  }
+  /* « ↻ Rafraîchir » sous le logo (client, 6 nov. 2026 : « un bouton en haut qui rafraîchit les leads Facebook,
+   * les mails et les boîtes mail — tout ce qui a à rafraîchir ») : relève IMAP (réponses des candidats et des
+   * agences), rattrapage Meta (3 jours, la même règle que le cron), puis l'état, les rappels, les non lus, et
+   * l'écran affiché est remonté (`rafraichi`, clé du <main>) pour qu'il relise ses propres données. Pendant une
+   * saisie, l'état et l'écran ne sont pas touchés (rien ne se perd). */
+  const [rafraichi, setRafraichi] = useState(0)
+  const [enRafraichi, setEnRafraichi] = useState(false)
+  const toutRafraichir = async () => {
+    if (enRafraichi || authRef.current !== 'in') return
+    setEnRafraichi(true)
+    try {
+      const [boite, meta] = await Promise.all([fetchInbox(), metaRefresh()])
+      const saisie = editingRef.current
+      const [etat, rest, n] = await Promise.all([saisie ? Promise.resolve(null) : getState(), listReminders(), unreadMessages()])
+      if (etat) applyIfChanged(etat)
+      if (rest) setReminders(rest)
+      prevUnread.current = n; setUnread(n)
+      if (!saisie) setRafraichi((x) => x + 1)
+      const morceaux: string[] = []
+      morceaux.push(boite.ok ? `${boite.added ?? 0} e-mail${(boite.added ?? 0) > 1 ? 's' : ''} reçu${(boite.added ?? 0) > 1 ? 's' : ''}` : `boîte e-mail : ${boite.error === 'network' ? 'injoignable' : boite.error}`)
+      if (meta.ok) {
+        const nouv = (meta.crees ?? 0)
+        morceaux.push(`${nouv} lead${nouv > 1 ? 's' : ''} Facebook${meta.enAttente ? ` · ${meta.enAttente} en attente de validation` : ''}`)
+      } else morceaux.push(`leads Facebook : ${meta.error || 'échec'}`)
+      if (n) morceaux.push(`${n} non lu${n > 1 ? 's' : ''}`)
+      showFlash(boite.ok && meta.ok, `Rafraîchi — ${morceaux.join(' · ')}`)
+    } finally { setEnRafraichi(false) }
   }
   // Arriver sur le Parcours relit l'état : on y revient justement pour voir
   // l'effet de ce qu'on vient de faire ailleurs. Le Parcours étant l'écran
@@ -3630,10 +3658,11 @@ export default function App() {
           ]}
           utilisateur={{ nom: user?.name || user?.email || '—', email: user?.email, initiales: initials(user?.name || user?.email || '?') }}
           onDeconnexion={doLogout}
+          rafraichir={{ onClick: () => void toutRafraichir(), occupe: enRafraichi }}
         />
         <div className="crm-corps">
 
-        <main className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: LARGEUR_VUE[s.view] ?? 1120, margin: '0 auto' }}>
+        <main key={rafraichi} className={volets ? 'crm-main-volets' : 'crm-main'} style={volets ? undefined : { maxWidth: LARGEUR_VUE[s.view] ?? 1120, margin: '0 auto' }}>
           {/* ---- PARCOURS : une ligne par candidat ----
               Le CRM ne pose qu'une question — où en est chacun, et qu'est-ce
               qu'on en fait. Une ligne y répond d'un coup d'œil ; le clic ouvre

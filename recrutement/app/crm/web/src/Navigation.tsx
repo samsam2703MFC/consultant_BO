@@ -84,7 +84,7 @@ function Rond({ e }: { e: EntreeNav }) {
 }
 
 export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'],
-  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'lieux'], actions = [] }: {
+  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'lieux'], actions = [], rafraichir }: {
   /** Les menus du rail : Recrutement, Développement. */
   groupes: GroupeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
@@ -98,6 +98,8 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
   /** Rail A : les écrans montrés en ronds sous la recherche (clés). */
   favoris?: string[]
   /** Rail A : les actions rapides sous les ronds. */
+  /** « ↻ Rafraîchir » sous le logo : tout ce qui se relit (boîte e-mail, leads Meta, état, écran affiché). */
+  rafraichir?: { onClick: () => void; occupe: boolean }
   actions?: ActionNav[]
 }) {
   const [plus, setPlus] = useState(false)
@@ -127,6 +129,13 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
         <div className="crm-nav-marque">
           <img src="img/logo.png" alt="L'Atelier By" className="crm-nav-logo" />
           <span className="crm-nav-sous">Recrutement & Développement</span>
+          {rafraichir && (
+            <button type="button" className="crm-nav-rafraichir" onClick={rafraichir.onClick} disabled={rafraichir.occupe}
+              title="Relève la boîte e-mail (candidats et agences), relit les leads Facebook / Instagram des 3 derniers jours, les candidats, les rappels et l'écran affiché">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={rafraichir.occupe ? 'crm-tourne' : undefined}><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5" /></svg>
+              {rafraichir.occupe ? 'Rafraîchissement…' : 'Rafraîchir'}
+            </button>
+          )}
         </div>
         <div className="crm-nav-cherche">{recherche}</div>
       </div>
