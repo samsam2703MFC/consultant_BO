@@ -1,19 +1,11 @@
 /**
- * Suivi Candidat Franchisé → Guides (client, 5 nov. 2026 : « créer dans le rail la gestion du guide » ;
- * « quand le candidat signe son DIP, quelles sont les étapes, les liens, quels seront ses formateurs ; quand
- * ils signent leur contrat, qui doit faire quoi avec les annexes en PDF » ; maquette validée « 1 oui 2 oui
- * 3 propose »). Quatre onglets :
+ * Candidats franchisés → « Pack et examen » (il s'appelait « Guides », écran du rail ; client, 6 nov. 2026 :
+ * « Guides, Manuel du réseau et Tablettes doivent sortir complètement pour aller dans le portail de formation » —
+ * le Guide pré-ouverture et les Formations et compétences s'éditent ET se lisent dans le portail de formation
+ * (module Formation du Cockpit, futur `formations/`) ; le CRM garde ce qui est propre au dossier). Deux onglets :
  *  · Par dossier — qui fait quoi après la signature du DIP puis du contrat, documents PDF, liens, état ;
  *    le pack de signature (contrat signé, guides en PDF, countdown + PIN, application de formation, SMS),
  *    ses formateurs (lien, QR, envoi) et son équipe (plan validé) ;
- *  · Guide pré-ouverture — les sections du guide imprimé (démarches, équipe, commandes, journée test,
- *    contacts) : chaque point avec qui, échéance (J-), preuve, et son point du countdown ; EN LECTURE
- *    depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026) : le Cockpit › Formation l'édite
- *    (« Modifier dans le Cockpit ↗ ») ; le bouton qui ajoute un point au countdown reste (le countdown est du CRM) ;
- *  · Formations et compétences — le référentiel, EN LECTURE (édité dans le Cockpit) : critère « Réussi si… »
- *    (proposé puis accepté), phase, bloquante, 5 pôles, renouvellement, heures, fiche technique ou vidéo,
- *    profils ; et les standards du réseau reliés à chaque code C-… (référentiel commun du Cockpit,
- *    GET /manuel/referentiel — « aucun standard » en ambre) ;
  *  · Examen et renouvellements — les règles du parcours (journée test, ouverture, équipe), l'état de
  *    chaque dossier, les formations à renouveler.
  * Serveur : api/lib/guides.php et api/lib/formation.php.
@@ -21,16 +13,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  ajouterEquipier, ajouterGuideAuCountdown, ecrireReglesGuides, envoyerLienFormation, lireGuides,
-  lienCockpit, lireReferentielFormation, lireReferentielReseau, majEquipier, noterRecyclage, packGuides, retirerEquipier, sendSms, urlAttestationFormation, urlPdf,
-  type FmtItemRef, type FmtProfil, type FmtReferentiel, type GdDossier, type GdQui, type GdVue, type GuidesSource,
-  type MrReferentiel, type MrStandard,
+  ajouterEquipier, ecrireReglesGuides, envoyerLienFormation, lireGuides,
+  majEquipier, noterRecyclage, packGuides, retirerEquipier, sendSms, urlAttestationFormation, urlPdf,
+  type FmtProfil, type GdDossier, type GdQui, type GdVue,
 } from './api'
 import type { DemandeGeneration } from './AssistantContrat'
 import type { Stage } from './data'
-import { Interrupteur, PHASE_COUL, Qr } from './VueAppMobile'
+import { Interrupteur, Qr } from './VueAppMobile'
 
-export type OngletGuides = 'dossiers' | 'preouverture' | 'formations' | 'examen'
+export type OngletGuides = 'dossiers' | 'examen'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -65,52 +56,28 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
   onAppMobile: () => void
 }) {
   const [v, setV] = useState<GdVue | null>(null)
-  const [ref, setRef] = useState<FmtReferentiel | null>(null)
   const [erreur, setErreur] = useState('')
-  // Les standards du réseau (référentiel commun du Cockpit), lus à la première ouverture de l'onglet Formations.
-  const [reseau, setReseau] = useState<MrReferentiel | null>(null)
-  const [reseauErr, setReseauErr] = useState('')
-  const lireReseau = async (frais = false) => {
-    const r = await lireReferentielReseau(frais)
-    if (r.d) { setReseau(r.d); setReseauErr('') } else setReseauErr(r.erreur)
-  }
   const lire = async () => {
-    const [a, b] = await Promise.all([lireGuides(), lireReferentielFormation()])
+    const a = await lireGuides()
     if (a.d) { setV(a.d); setErreur('') } else setErreur(a.erreur)
-    if (b.d) setRef(b.d)
-    if (reseau || reseauErr) lireReseau()
   }
-  // Les deux guides viennent du Cockpit : « ↻ Relire le Cockpit » relit son référentiel (copie rafraîchie), puis l'écran.
-  const relireCockpit = async () => { await lireReseau(true); await lire() }
   useEffect(() => { lire() }, [])
-  useEffect(() => { if (onglet === 'formations' && !reseau && !reseauErr) lireReseau() }, [onglet])
 
   if (!v) {
-    return (
-      <div style={{ padding: '24px 4px' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }}>Guides</h1>
-        <p style={{ color: erreur ? ACCENT : MUT, fontSize: 14 }}>{erreur ? <>Les guides n’ont pas pu être lus ({erreur}). <button style={btn} onClick={lire}>Réessayer</button></> : 'Lecture…'}</p>
-      </div>
-    )
+    return <p style={{ color: erreur ? ACCENT : MUT, fontSize: 14, padding: '8px 0' }}>{erreur ? <>Le suivi des dossiers n’a pas pu être lu ({erreur}). <button style={btn} onClick={lire}>Réessayer</button></> : 'Lecture…'}</p>
   }
-  const nbComp = ref ? ref.blocs.reduce((n, b) => n + b.items.length, 0) : 0
-  const ONGLETS: [OngletGuides, string][] = [['dossiers', `Par dossier · ${v.dossiers.length}`], ['preouverture', 'Guide pré-ouverture'], ['formations', `Formations et compétences · ${nbComp}`], ['examen', 'Examen et renouvellements']]
+  const ONGLETS: [OngletGuides, string][] = [['dossiers', `Par dossier · ${v.dossiers.length}`], ['examen', 'Examen et renouvellements']]
+  const ici: OngletGuides = onglet === 'examen' ? 'examen' : 'dossiers'
   return (
-    <div style={{ padding: '8px 4px 40px' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.01em', flex: '1 1 auto' }}
-          title="Ce qui suit la signature : qui fait quoi, le Guide pré-ouverture, le Guide des formations et compétences, l’examen et les renouvellements">Guides</h1>
-        <button style={btn} onClick={lire} title="Relire">↻</button>
-      </div>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap' }}>
+    <div style={{ padding: '0 0 40px' }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 14, flexWrap: 'wrap', alignItems: 'center' }}>
         {ONGLETS.map(([k, l]) => (
-          <button key={k} onClick={() => onOnglet(k)} style={{ ...btn, padding: '6px 12px', fontSize: 13, background: onglet === k ? ACCENT : GRIS, color: onglet === k ? '#fff' : '#1C1A17' }}>{l}</button>
+          <button key={k} onClick={() => onOnglet(k)} style={{ ...btn, padding: '6px 12px', fontSize: 13, background: ici === k ? ACCENT : GRIS, color: ici === k ? '#fff' : '#1C1A17' }}>{l}</button>
         ))}
+        <button style={{ ...btn, marginLeft: 'auto' }} onClick={lire} title="Relire">↻</button>
       </div>
-      {onglet === 'dossiers' && <ParDossier v={v} stages={stages} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} onGenerer={onGenerer} onCountdown={onCountdown} onAppMobile={onAppMobile} />}
-      {onglet === 'preouverture' && <GuidePreouverture v={v} onFlash={onFlash} onMaj={lire} onRelire={relireCockpit} onGenerer={onGenerer} stages={stages} />}
-      {onglet === 'formations' && (ref ? <Formations r={ref} reseau={reseau} reseauErr={reseauErr} onRelireReseau={() => lireReseau(true)} onRelire={relireCockpit} /> : <p style={{ color: MUT }}>Lecture du référentiel…</p>)}
-      {onglet === 'examen' && <Examen v={v} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} stages={stages} />}
+      {ici === 'dossiers' && <ParDossier v={v} stages={stages} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} onGenerer={onGenerer} onCountdown={onCountdown} onAppMobile={onAppMobile} />}
+      {ici === 'examen' && <Examen v={v} onFlash={onFlash} onMaj={lire} onOuvrirFiche={onOuvrirFiche} stages={stages} />}
     </div>
   )
 }
@@ -395,315 +362,6 @@ function Equipe({ d, v, onFlash, onMaj }: { d: GdDossier; v: GdVue; onFlash: (ok
  * le CRM les lit. Un bandeau ambre quand ce n'est pas la lecture fraîche du Cockpit : copie gardée (Cockpit muet) ou
  * contenu local du CRM (le Cockpit ne les a jamais rendus) — avec « ↻ Relire le Cockpit ».
  */
-function BandeauSource({ src, nom, onRelire }: { src?: GuidesSource; nom: string; onRelire: () => void }) {
-  if (!src || (src.source === 'cockpit' && !src.perime)) return null
-  const msg = src.source === 'local'
-    ? `${nom} : le Cockpit n’a pas pu être lu, le contenu local du CRM sert${src.erreur ? ` (${src.erreur})` : ''}.`
-    : `${nom} : copie du Cockpit${src.lu ? ` du ${jja(src.lu)}` : ''}${src.erreur ? ` — ${src.erreur}` : ''}.`
-  return (
-    <div style={{ fontSize: 12.5, color: AMBRE, margin: '0 0 10px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-      ⚠ {msg}
-      <button style={btn} onClick={onRelire}>↻ Relire le Cockpit</button>
-    </div>
-  )
-}
-
-/** « Modifier dans le Cockpit ↗ » : l'écran du Cockpit qui édite ce guide (nouvel onglet). */
-function LienCockpit({ src, ancre, titre }: { src?: GuidesSource; ancre: string; titre: string }) {
-  if (!src?.cockpitFormation) return null
-  return <a href={src.cockpitFormation + ancre} target="_blank" rel="noopener" style={{ ...btn, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }} title={titre}>Modifier dans le Cockpit ↗</a>
-}
-
-function GuidePreouverture({ v, onFlash, onMaj, onRelire, onGenerer, stages }: {
-  v: GdVue; onFlash: (ok: boolean, m: string) => void; onMaj: () => void; onRelire: () => void; onGenerer: (d: DemandeGeneration) => void; stages: Stage[]
-}) {
-  const sections = v.guide
-  const [selK, setSelK] = useState(sections[0]?.k ?? '')
-  const [lang, setLang] = useState<'fr' | 'nl'>('fr')
-  const [dossier, setDossier] = useState(v.dossiers.find((d) => d.countdown)?.nom ?? v.dossiers[0]?.nom ?? '')
-  const modele = useMemo(() => new Set(v.modele), [v.modele])
-  const cle = (t: string) => t.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/’/g, "'").replace(/[^a-z0-9]+/g, ' ').trim()
-  const s = sections.find((x) => x.k === selK) ?? sections[0]
-  const manquants = s ? s.points.filter((p) => s.type === 'points' && p.j !== null && !modele.has(cle(p.titre.fr))) : []
-  const ajouterCountdown = async (cles: string[]) => {
-    const r = await ajouterGuideAuCountdown(cles)
-    onFlash(!!r.d?.ok, r.d?.ok ? `${r.d.ajoutes} point${r.d.ajoutes > 1 ? 's' : ''} ajouté${r.d.ajoutes > 1 ? 's' : ''} au modèle du countdown et aux countdowns ouverts.` : `Impossible : ${r.erreur}`)
-    onMaj()
-  }
-  const etapeSig = stages.find((x) => /\bsignature\b/i.test(x.name.normalize('NFD').replace(/[̀-ͯ]/g, '')))?.name ?? ''
-  // Un texte néerlandais absent laisse le français, en gris.
-  const t = (x: { fr: string; nl: string }) => (lang === 'nl' && x.nl ? x.nl : x.fr)
-  const gris = (x: { fr: string; nl: string }): React.CSSProperties => (lang === 'nl' && !x.nl && x.fr ? { color: MUT } : {})
-  if (!s) return <p style={{ color: MUT, fontSize: 14 }}>Le Guide pré-ouverture n’a aucune section.</p>
-  return (
-    <div>
-      <BandeauSource src={v.guideSource} nom="Guide pré-ouverture" onRelire={onRelire} />
-      <div className="crm-gd-pre" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <div style={{ width: 270, flex: '0 0 auto' }}>
-          <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '0 4px 6px' }}>SECTIONS DU GUIDE</div>
-          <div style={{ ...rowSec(false), cursor: 'default' }}><span style={{ color: MUT, width: 10 }}>·</span><span style={{ flex: 1 }}>Page de garde et sommaire</span><span style={{ ...B_OK, width: 30 }}>✓</span></div>
-          {sections.map((x, i) => (
-            <div key={x.k} onClick={() => setSelK(x.k)} style={rowSec(x.k === s.k)}>
-              <span style={{ color: MUT, width: 10 }}>·</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{i + 1}. {t(x.titre)}</span>
-              <span style={{ ...B_GR, width: 30 }}>{x.points.length}</span>
-            </div>
-          ))}
-          <div style={rowSec(false)}><span style={{ color: MUT, width: 10 }}>·</span><span style={{ flex: 1 }} title="Lu dans le countdown du dossier">Annexe 1 · Rétro-planning</span><span style={{ ...B_BL, width: 30 }}>⟲</span></div>
-          <div style={rowSec(false)}><span style={{ color: MUT, width: 10 }}>·</span><span style={{ flex: 1 }}>Annexe 2 · Accompagnement commercial</span><span style={{ ...(v.aTrancher.length ? B_AMB : B_OK), width: 30 }}>{v.aTrancher.length ? `⚠${v.aTrancher.length}` : '✓'}</span></div>
-          {v.aTrancher.length > 0 && (
-            <div style={{ marginTop: 14, border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', background: '#FBF9F5' }}>
-              <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, marginBottom: 4 }} title="Les « [À CONFIRMER] » restés dans le texte de l’annexe 2 (Paramètres → Documents)">ANNEXE 2 · À TRANCHER</div>
-              {v.aTrancher.map((x, i) => <div key={i} style={{ fontSize: 12.5, color: AMBRE, padding: '1px 0' }}>⚠ {x}</div>)}
-            </div>
-          )}
-        </div>
-        <div className="crm-gd-centre" style={{ flex: '1 1 auto', minWidth: 0 }}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 16, fontWeight: 400, flex: '1 1 260px', ...gris(s.titre) }} title={s.type === 'contacts' ? 'Section de contacts (rôle, contact)' : 'Section de points datés (qui, échéance, preuve)'}>{t(s.titre)}</span>
-            <div style={{ display: 'flex', gap: 2 }}>
-              {(['fr', 'nl'] as const).map((l) => <button key={l} style={{ ...btn, background: lang === l ? ACCENT : '#fff', color: lang === l ? '#fff' : '#1C1A17', borderColor: lang === l ? ACCENT : '#E6E0D8' }} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
-            </div>
-            <LienCockpit src={v.guideSource} ancre="#/rfpre" titre="Les sections et les points du Guide pré-ouverture s’éditent dans le Cockpit › Formation › Manuel du réseau › Pré-ouverture" />
-          </div>
-          {t(s.intro) && <p style={{ fontSize: 13, color: SEC, margin: '0 0 10px', lineHeight: 1.5, ...gris(s.intro) }}>{t(s.intro)}</p>}
-          <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, overflowX: 'auto' }}>
-            <div style={{ minWidth: 640 }}>
-              <div style={{ display: 'flex', gap: 8, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
-                <span style={{ flex: '1 1 auto' }}>{s.type === 'contacts' ? 'Rôle' : 'Point'}</span>
-                {s.type === 'points' && <><span style={{ width: 104, flex: '0 0 auto' }}>Qui</span><span style={{ width: 64, flex: '0 0 auto' }} title="Jours avant l’ouverture">Échéance</span></>}
-                <span style={{ width: 170, flex: '0 0 auto' }}>{s.type === 'contacts' ? 'Contact' : 'Preuve'}</span>
-                {s.type === 'points' && <span style={{ width: 96, flex: '0 0 auto' }}>Countdown</span>}
-              </div>
-              {s.points.map((p) => {
-                const lie = modele.has(cle(p.titre.fr))
-                return (
-                  <div key={p.k} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}`, fontSize: 13 }}>
-                    <span style={{ flex: '1 1 auto', minWidth: 0, ...gris(p.titre) }}>{t(p.titre)}</span>
-                    {s.type === 'points' && <>
-                      <span style={{ width: 104, flex: '0 0 auto' }}><span style={{ ...QUI_STYLE[p.qui], width: 100 }}>{v.qui[p.qui]?.[lang === 'nl' ? 1 : 0] ?? p.qui}</span></span>
-                      <span style={{ width: 64, flex: '0 0 auto', color: p.j === null ? MUT : SEC }}>{p.j === null ? '—' : p.j === 0 ? 'J' : `J-${p.j}`}</span>
-                    </>}
-                    <span style={{ width: 170, flex: '0 0 auto', color: SEC, ...gris(p.preuve) }}>{t(p.preuve) || <span style={{ color: MUT }}>—</span>}</span>
-                    {s.type === 'points' && <span style={{ width: 96, flex: '0 0 auto' }}>
-                      {p.j === null ? <span style={{ color: MUT, fontSize: 12 }}>—</span> : lie ? <span style={{ ...B_OK, width: 92 }}>✓ point lié</span>
-                        : <button style={{ ...B_AMB, width: 92, border: 0, cursor: 'pointer', fontFamily: 'inherit' }} title="Ajouter ce point au modèle du countdown et aux countdowns ouverts" onClick={() => ajouterCountdown([`${s.k}.${p.k}`])}>＋ ajouter</button>}
-                    </span>}
-                  </div>
-                )
-              })}
-              {!s.points.length && <div style={{ padding: '10px', fontSize: 13, color: MUT }}>Aucun point.</div>}
-            </div>
-          </div>
-          {manquants.length > 0 && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-              <button style={btn} onClick={() => ajouterCountdown(manquants.map((p) => `${s.k}.${p.k}`))}>⇄ Ajouter les {manquants.length} points manquants au modèle du countdown</button>
-            </div>
-          )}
-        </div>
-        <div className="crm-gd-cote" style={{ width: 300, flex: '0 0 auto' }}>
-          <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '0 4px 6px' }}>IMPRIMER POUR UN DOSSIER</div>
-          <select value={dossier} onChange={(e) => setDossier(e.target.value)} style={{ ...champ, marginBottom: 8 }}>
-            {v.dossiers.map((d) => <option key={d.nom} value={d.nom}>{d.nom}{d.countdown?.ouverture ? ` · ouverture ${jja(d.countdown.ouverture)}` : ''}</option>)}
-          </select>
-          <div style={{ fontSize: 12.5, color: SEC, marginBottom: 8 }} title="Le guide imprimé reprend ces sections, avec les dates du countdown du dossier (échéances, points faits) ; l’annexe 1 reprend son calendrier">
-            Dates lues dans le countdown du dossier
-          </div>
-          <button style={{ ...btnP, width: '100%' }} disabled={!dossier}
-            onClick={() => onGenerer({ code: 'guide-pre-ouverture', cand: dossier, etape: etapeSig })}>Générer le guide + 2 annexes</button>
-        </div>
-      </div>
-    </div>
-  )
-}
-const rowSec = (on: boolean): React.CSSProperties => ({ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 8px', borderRadius: 7, background: on ? '#F6EDEE' : 'transparent', fontSize: 13.5, cursor: 'pointer', borderBottom: `0.5px solid ${LIGNE}` })
-
-/* ============================ Formations et compétences ============================ */
-
-/**
- * Les standards du réseau reliés à une compétence (code C-… du référentiel v25) : ceux du Cockpit qui la
- * citent, plus ceux que la compétence cite elle-même. null = référentiel pas encore lu ; [] = aucun.
- */
-function standardsDe(reseau: MrReferentiel | null, code: string): MrStandard[] | null {
-  if (!reseau || !reseau.disponible) return null
-  const ids = new Set(reseau.competences.find((c) => c.code === code)?.standards ?? [])
-  return reseau.standards.filter((s) => s.competences.includes(code) || ids.has(s.id))
-}
-
-/** La case « Standards » d'une compétence (largeur fixe, lecture seule). */
-function CelStandards({ it, reseau, reseauErr }: { it: FmtItemRef; reseau: MrReferentiel | null; reseauErr: string }) {
-  if (!it.id.startsWith('C-')) return <span style={{ color: MUT }} title="Point de formation (FO) : pas de code de compétence C-… à relier">—</span>
-  if (!reseau) return <span style={{ color: MUT }} title={reseauErr ? `Référentiel du Cockpit illisible : ${reseauErr}` : 'Lecture du référentiel du Cockpit…'}>{reseauErr ? '—' : '…'}</span>
-  const l = standardsDe(reseau, it.id)
-  if (!l) return <span style={{ color: MUT }} title={`Référentiel du Cockpit illisible : ${reseau.erreur}`}>—</span>
-  if (!l.length) return <span style={{ ...B_AMB, width: 112 }} title={`Aucun standard du Cockpit n’est relié à ${it.id} : à écrire ou à relier dans le Cockpit › Formation`}>aucun standard</span>
-  const vus = l.slice(0, 2)
-  return (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }} title={l.map((s) => `${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''}`).join('\n')}>
-      {vus.map((s) => (
-        <a key={s.id} href={lienCockpit(reseau, s.lien)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} title={`${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''} — ouvrir dans le Cockpit`}
-          style={{ fontSize: 11.5, fontWeight: 400, color: s.statut === 'brouillon' ? MUT : ACCENT, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</a>
-      ))}
-      {l.length > 2 && <span style={{ fontSize: 11.5, color: SEC }}>+ {l.length - 2} autre{l.length > 3 ? 's' : ''}</span>}
-    </span>
-  )
-}
-
-/** Les noms des 5 pôles et le repère du réseau (lecture ; ils s'éditent dans le Cockpit). */
-function PolesLecture({ r }: { r: FmtReferentiel }) {
-  return (
-    <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '10px 14px', marginBottom: 12, background: '#FBF9F5', display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'baseline' }}>
-      {r.nomsPoles.map((p, i) => (
-        <span key={i} style={{ fontSize: 13 }}><span style={{ color: MUT }}>{i + 1}.</span> {p.fr}<span style={{ color: MUT }}> · {p.nl}</span></span>
-      ))}
-      <span style={{ fontSize: 13, color: SEC, marginLeft: 'auto' }} title="Tracé en pointillés sur les graphiques « spider » du rapport et de l’attestation">Repère du réseau : {r.repere ? `${String(r.repere).replace('.', ',')} / 5` : 'aucun'}</span>
-    </div>
-  )
-}
-
-function Formations({ r, reseau, reseauErr, onRelireReseau, onRelire }: {
-  r: FmtReferentiel; reseau: MrReferentiel | null; reseauErr: string; onRelireReseau: () => void; onRelire: () => void
-}) {
-  const [blocN, setBlocN] = useState(r.blocs.find((b) => b.items.some((it) => it.critPropose))?.n ?? r.blocs[0].n)
-  const [selId, setSelId] = useState<string>('')
-  const [poles, setPoles] = useState(false)
-  const [q, setQ] = useState('')
-  const b = r.blocs.find((x) => x.n === blocN) ?? r.blocs[0]
-  const tous = r.blocs.flatMap((x) => x.items.map((it) => ({ ...it, bloc: x })))
-  const f = q.trim().toLowerCase()
-  const items = f ? tous.filter((it) => `${it.fr} ${it.fo} ${it.crit}`.toLowerCase().includes(f)) : b.items.map((it) => ({ ...it, bloc: b }))
-  const sel = tous.find((it) => it.id === selId) ?? items[0]
-  const total = r.blocs.reduce((n, x) => n + x.heures, 0)
-  const nbProp = (x: typeof b) => x.items.filter((it) => it.critPropose).length
-  const exporter = () => {
-    const l = [['Bloc', 'Compétence', 'Code', 'Réussi si…', 'Proposé', 'Phase', 'Bloquante', '5 pôles', 'Renouvellement (mois)', 'Profils', 'Fiche', 'Vidéo'].join(';')]
-    for (const it of tous) l.push([`${it.bloc.n}. ${it.bloc.fr}`, it.fr, it.fo, it.crit, it.critPropose ? 'oui' : 'non', PHASE_COUL[it.phase].titre, it.bloq ? 'oui' : 'non', it.poles ? 'oui' : 'non', it.renouv || '', it.profils.join(', '), it.fiche, it.video].map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';'))
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob(['﻿' + l.join('\r\n')], { type: 'text/csv;charset=utf-8' }))
-    a.download = 'formations-et-competences.csv'; a.click()
-  }
-  return (
-    <div>
-      <BandeauSource src={r.source} nom="Formations et compétences" onRelire={onRelire} />
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-        <input placeholder="Rechercher dans toutes les compétences" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 280 }} />
-        <span style={{ flex: 1 }} />
-        <button style={{ ...btn, ...(poles ? { borderColor: ACCENT, color: ACCENT } : {}) }} onClick={() => setPoles(!poles)}>Les 5 pôles</button>
-        <button style={btn} onClick={exporter}>⬇ Exporter</button>
-        <LienCockpit src={r.source} ancre={`#/rfform/${b.n}`} titre="Blocs, points, critères « Réussi si… », phases, bloquantes, pôles, renouvellements : Cockpit › Formation › Manuel du réseau › Formations et compétences" />
-      </div>
-      {poles && <PolesLecture r={r} />}
-      {(reseauErr || (reseau && (!reseau.disponible || reseau.perime))) && (
-        <div style={{ fontSize: 12.5, color: AMBRE, margin: '0 0 10px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          ⚠ {reseau?.disponible ? `Standards du réseau : copie du Cockpit${reseau.lu ? ` du ${jja(reseau.lu)}` : ''} (${reseau.erreur})` : `Standards du réseau illisibles : ${reseau?.erreur || reseauErr}`}
-          <button style={btn} onClick={onRelireReseau}>↻ Réessayer</button>
-        </div>
-      )}
-      <div className="crm-gd-fmt" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <div style={{ width: 280, flex: '0 0 auto' }}>
-          <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '0 4px 6px' }}>LES {r.blocs.length} BLOCS · {String(total).replace('.', ',')} H PRÉVUES</div>
-          {r.blocs.map((x) => (
-            <div key={x.n} onClick={() => { setBlocN(x.n); setQ(''); setSelId('') }} style={{ ...rowSec(x.n === b.n && !f), padding: '7px 8px' }}>
-              <span style={{ ...(x.n === b.n ? B_RUB : B_GR), width: 24 }}>{x.n}</span>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>{x.fr}</span>
-              <span style={{ width: 40, fontSize: 12, color: SEC, textAlign: 'right' }}>{x.heures ? `${String(x.heures).replace('.', ',')} h` : '—'}</span>
-              <span style={{ ...(nbProp(x) ? B_AMB : B_OK), width: 40 }} title={nbProp(x) ? `${nbProp(x)} critère(s) proposé(s), à accepter ou réécrire dans le Cockpit` : 'Critères acceptés'}>{nbProp(x) ? `⚠ ${nbProp(x)}` : '✓'}</span>
-            </div>
-          ))}
-        </div>
-        <div className="crm-gd-centre" style={{ flex: '1 1 auto', minWidth: 0 }}>
-          {!f && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 400, fontSize: 14 }}>Bloc {b.n} · {b.fr}</span>
-              <span style={{ fontSize: 12.5, color: MUT }}>{b.role} · {b.fo}</span>
-              <span style={{ flex: 1 }} />
-              <span style={{ fontSize: 12.5, color: SEC }}>{b.heures ? `${String(b.heures).replace('.', ',')} h prévues` : 'Sans heures prévues'}</span>
-            </div>
-          )}
-          <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, overflowX: 'auto' }}>
-            <div style={{ minWidth: 790 }}>
-              <div style={{ display: 'flex', gap: 8, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
-                <span style={{ width: 150, flex: '0 0 auto' }}>Compétence</span>
-                <span style={{ width: 120, flex: '0 0 auto' }} title="Les standards du réseau reliés à ce code C-… dans le Cockpit">Standards</span>
-                <span style={{ flex: 1 }}>Réussi si…</span><span style={{ width: 84, flex: '0 0 auto' }}>Phase</span>
-                <span style={{ width: 48, flex: '0 0 auto' }} title="Bloquante pour l’attestation">Bloq.</span><span style={{ width: 48, flex: '0 0 auto' }} title="Notée sur les 5 pôles">Pôles</span><span style={{ width: 56, flex: '0 0 auto' }}>Renouv.</span><span style={{ width: 36, flex: '0 0 auto' }} title="Fiche technique, vidéo">Fiche</span>
-              </div>
-              {items.map((it) => (
-                <div key={it.id} onClick={() => setSelId(it.id)} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '7px 10px', borderBottom: `0.5px solid ${LIGNE}`, cursor: 'pointer', background: sel?.id === it.id ? '#F6EDEE' : 'transparent', fontSize: 13 }}>
-                  <span style={{ width: 150, flex: '0 0 auto' }}>{it.fr}{f && <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>bloc {it.bloc.n}</span>}</span>
-                  <span style={{ width: 120, flex: '0 0 auto', display: 'flex', minWidth: 0 }}><CelStandards it={it} reseau={reseau} reseauErr={reseauErr} /></span>
-                  <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 12.5, color: it.critPropose ? SEC : '#1C1A17', fontStyle: it.critPropose ? 'italic' : 'normal' }}>
-                    {it.critPropose && <span style={{ ...B_AMB, marginRight: 6, fontStyle: 'normal' }}>proposé</span>}{it.crit || <span style={B_AMB}>⚠ à écrire</span>}
-                  </span>
-                  <span style={{ width: 84, flex: '0 0 auto' }}><span style={{ ...badge(PHASE_COUL[it.phase].bg, PHASE_COUL[it.phase].fg), width: 80 }}>{PHASE_COUL[it.phase].titre}</span></span>
-                  <span style={{ width: 48, flex: '0 0 auto' }}><span style={{ ...(it.bloq ? B_RUB : B_GR), width: 44 }}>{it.bloq ? 'oui' : 'non'}</span></span>
-                  <span style={{ width: 48, flex: '0 0 auto' }}><span style={{ ...(it.poles ? B_BL : B_GR), width: 44 }}>{it.poles ? 'oui' : 'non'}</span></span>
-                  <span style={{ width: 56, flex: '0 0 auto', color: it.renouv ? '#1C1A17' : MUT }}>{it.renouv ? `${it.renouv} mois` : '—'}</span>
-                  <span style={{ width: 36, flex: '0 0 auto', color: MUT }}>{it.fiche ? '📄' : ''}{it.video ? '▶' : ''}{!it.fiche && !it.video ? '—' : ''}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-        {sel && <FicheCompetence key={sel.id} it={sel} bloc={sel.bloc} reseau={reseau} src={r.source} />}
-      </div>
-    </div>
-  )
-}
-
-function FicheCompetence({ it, bloc, reseau, src }: { it: FmtItemRef; bloc: FmtReferentiel['blocs'][number]; reseau: MrReferentiel | null; src?: GuidesSource }) {
-  const stds = it.id.startsWith('C-') ? standardsDe(reseau, it.id) : null
-  const lab: React.CSSProperties = { display: 'block', fontSize: 12, color: MUT, margin: '10px 0 2px' }
-  const lien = (u: string, nom: string) => <a href={u} target="_blank" rel="noopener" style={{ color: ACCENT, textDecoration: 'none', fontSize: 12.5, wordBreak: 'break-all' }}>{nom || u} ↗</a>
-  return (
-    <div className="crm-gd-cote" style={{ width: 340, flex: '0 0 auto', border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '12px 14px' }}>
-      <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT }}>{it.fo}{it.fo !== it.id ? ` · ${it.id}` : ''} · BLOC {bloc.n}</div>
-      <div style={{ fontSize: 15, fontWeight: 400, margin: '2px 0 4px' }}>{it.fr}</div>
-      {it.nl && <div style={{ fontSize: 12.5, color: MUT }}>{it.nl}</div>}
-      <span style={lab} title="Ce que le formateur VOIT pour cocher « Réussi » — il le lit dans son application et sur la fiche de validation imprimée">
-        Réussi si… {it.critPropose && <span style={{ ...B_AMB, marginLeft: 4 }} title="Critère proposé, à accepter ou réécrire dans le Cockpit">proposé</span>}
-      </span>
-      <div style={{ fontSize: 13, lineHeight: 1.5, color: it.crit ? '#1C1A17' : MUT }}>{it.crit || '—'}</div>
-      {it.critNl && <><span style={lab}>Geslaagd als…</span><div style={{ fontSize: 13, lineHeight: 1.5, color: SEC }}>{it.critNl}</div></>}
-      {it.dfr && it.dfr !== 'Formation suivie' && it.dfr !== 'Formation continue' && <div style={{ fontSize: 12, color: SEC, marginTop: 8 }} title="Ce que le franchisé apprend (référentiel)">{it.dfr}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 10px', alignItems: 'center', marginTop: 12, fontSize: 12.5 }}>
-        <span style={{ color: MUT }}>Phase</span><span><span style={{ ...badge(PHASE_COUL[it.phase].bg, PHASE_COUL[it.phase].fg), width: 96 }}>{PHASE_COUL[it.phase].titre}</span></span>
-        <span style={{ color: MUT }}>Bloquante</span><span><span style={{ ...(it.bloq ? B_RUB : B_GR), width: 44 }}>{it.bloq ? 'oui' : 'non'}</span></span>
-        <span style={{ color: MUT }}>5 pôles</span><span><span style={{ ...(it.poles ? B_BL : B_GR), width: 44 }}>{it.poles ? 'oui' : 'non'}</span></span>
-        <span style={{ color: MUT }} title="Une formation à refaire régulièrement : rappel par e-mail 30 jours avant">Renouvellement</span><span>{it.renouv ? `tous les ${it.renouv} mois` : 'aucun'}</span>
-        {it.heures && <><span style={{ color: MUT }}>Heures</span><span>{it.heures}</span></>}
-      </div>
-      {(it.fiche || it.video) && (
-        <>
-          <span style={lab}>Fiche technique et vidéo</span>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>{it.fiche && lien(it.fiche, it.ficheNom || 'Fiche technique')}{it.video && lien(it.video, 'Vidéo')}</div>
-        </>
-      )}
-      {stds && (
-        <>
-          <div style={{ fontSize: 12, color: MUT, margin: '12px 0 4px' }} title="Le référentiel commun, édité dans le Cockpit › Formation">Standards du réseau</div>
-          {stds.length ? stds.map((s) => (
-            <a key={s.id} href={lienCockpit(reseau!, s.lien)} target="_blank" rel="noopener" style={{ display: 'flex', gap: 8, fontSize: 12.5, color: '#1C1A17', textDecoration: 'none', padding: '2px 0' }} title="Ouvrir dans le Cockpit (nouvel onglet)">
-              <span style={{ width: 112, flex: '0 0 auto', fontWeight: 400, color: s.statut === 'brouillon' ? MUT : ACCENT, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{s.fr}{s.statut === 'brouillon' ? <span style={{ color: MUT }}> · brouillon</span> : null}</span>
-              <span style={{ color: MUT }}>↗</span>
-            </a>
-          )) : <span style={{ ...B_AMB }} title="À écrire ou à relier dans le Cockpit › Formation">aucun standard</span>}
-        </>
-      )}
-      <div style={{ fontSize: 12, color: MUT, margin: '12px 0 4px' }}>Profils concernés (plans de formation)</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-        {it.profils.length ? PROFILS.filter((p) => it.profils.includes(p.k)).map((p) => <span key={p.k} style={{ ...B_GR, padding: '0 8px' }}>{p.fr}</span>) : <span style={{ fontSize: 12.5, color: MUT }}>aucun</span>}
-      </div>
-      <div style={{ marginTop: 14 }}>
-        <LienCockpit src={src} ancre={`#/rfform/${bloc.n}/${encodeURIComponent(it.id)}`} titre="Critère, phase, bloquante, pôles, renouvellement, fiche, vidéo, profils : Cockpit › Formation › Manuel du réseau › Formations et compétences" />
-      </div>
-    </div>
-  )
-}
-
-/* ============================ Examen et renouvellements ============================ */
-
 function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlash: (ok: boolean, m: string) => void; onMaj: () => void; onOuvrirFiche: (n: string) => void; stages: Stage[] }) {
   const regle = async (k: keyof typeof v.regles) => {
     const r = await ecrireReglesGuides({ [k]: !v.regles[k] })

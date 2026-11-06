@@ -56,7 +56,6 @@ import VueBiens from './VueBiens'
 import VueReseau from './VueReseau'
 import VueCountdown from './VueCountdown'
 import ConditionsContrat from './ConditionsContrat'
-import VueManuel, { type OngletManuel } from './VueManuel'
 import VueAppMobile from './VueAppMobile'
 import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
 import VueExpansion, { type PointExpansion } from './VueExpansion'
@@ -551,8 +550,8 @@ export default function App() {
   /** Countdown d'ouverture affiché (0 = le modèle) ; points en retard de tous les dossiers (pastille du menu). */
   const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown') || (routeSection('parametres') === 'countdown' ? routeId('parametres') : ''); return id === 'modele' ? 0 : /^\d+$/.test(id) ? Number(id) : null })
   // Manuel du réseau : l'onglet et le standard ouvert (#/manuel-du-reseau[/tablettes][/<id du standard>] ; #/manuel-operatoire y mène).
-  const [mnOnglet, setMnOnglet] = useState<OngletManuel>(() => (routeSection('manuel-du-reseau') || 'classeur') as OngletManuel)
-  const [gdOnglet, setGdOnglet] = useState<OngletGuides>(() => (routeSection('guides') || 'dossiers') as OngletGuides)
+  const [mnOnglet, setMnOnglet] = useState<'classeur' | 'tablettes'>(() => (routeSection('manuel-du-reseau') || 'classeur') as 'classeur' | 'tablettes')
+  const [gdOnglet, setGdOnglet] = useState<OngletGuides>(() => (routeSection('guides') === 'examen' ? 'examen' : 'dossiers'))
   /** Guides : l'état de formation du candidat ouvert, pour les règles « journée test » et « ouverture ». */
   const [etatGuides, setEtatGuides] = useState<GdEtat | null>(null)
   const [mnStd, setMnStd] = useState<string | null>(() => routeId('manuel-du-reseau') || null)
@@ -2600,8 +2599,8 @@ export default function App() {
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
-    if (v === 'manuel') { setMnOnglet((r.section || 'classeur') as OngletManuel); setMnStd(r.id || null) }
-    if (v === 'guides') setGdOnglet((r.section || 'dossiers') as OngletGuides)
+    if (v === 'manuel') { setMnOnglet((r.section || 'classeur') as 'classeur' | 'tablettes'); setMnStd(r.id || null) }
+    if (v === 'guides') setGdOnglet(r.section === 'examen' ? 'examen' : 'dossiers')
     const trouver = (k: string) => { const t = k.trim().toLowerCase(); return t ? s.candidates.findIndex((c) => (c.email ?? '').trim().toLowerCase() === t || c.name.trim().toLowerCase() === t) : -1 }
     const assistantIci = PAGES_ASSISTANT.has(r.page)
     const idx = trouver(assistantIci ? (r.fiche ?? '') : r.candidat)
@@ -3074,6 +3073,12 @@ export default function App() {
      recrutement et développement ») : Recrutement = les écrans d'avant ;
      Développement = l'Étude de faisabilité (le Scouting du BO, recopié) et les
      Agences. */
+  /** Le portail de formation (module Formation du Cockpit, futur `formations/`) : Manuel du réseau, tablettes, guides. */
+  const ouvrirPortailFormation = (ancre = '') => {
+    const u = settings?.portailFormation || ''
+    if (!u) { showFlash(false, 'Adresse du portail de formation inconnue : réglez l’adresse du Cockpit (Paramètres › Données du réseau › Cockpit).'); return }
+    window.open(u + ancre, '_blank', 'noopener')
+  }
   const navGroupes: GroupeNav[] = [
     { k: 'recrutement', titre: 'Recrutement', entrees: navEntrees },
     { k: 'developpement', titre: 'Développement', entrees: [
@@ -3110,26 +3115,17 @@ export default function App() {
        nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
        rebours de chaque ouverture et l'app du franchisé. */
     { k: 'suivi', titre: 'Suivi Candidat Franchisé', entrees: [
-      { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises', onClick: () => aller('franchises'),
+      { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises' || s.view === 'guides', onClick: () => aller('franchises'),
         titre: 'Où en est chaque candidat franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
         icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
       { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
         titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
         icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
-      { k: 'guides', label: 'Guides', actif: s.view === 'guides', onClick: () => aller('guides'),
-        titre: 'Après la signature : qui fait quoi par dossier, le Guide pré-ouverture, les formations et compétences, l’examen et les renouvellements',
-        icone: <><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z" /><path d="M9 3v18M12 8h4M12 11.5h4" /></> },
-    ] },
-    /* Exploitation (client, 4 nov. 2026 : « le module Manuel opératoire dans le rail » ; 6 nov. 2026 : le
-       Cockpit › Formation devient l'éditeur unique) : le Manuel du réseau, LU dans le Cockpit, et les
-       tablettes des magasins (un code PIN par magasin). */
-    { k: 'exploitation', titre: 'Exploitation', entrees: [
-      { k: 'manuel', label: 'Manuel du réseau', actif: s.view === 'manuel' && mnOnglet !== 'tablettes', onClick: () => { setMnOnglet('classeur'); aller('manuel') },
-        titre: 'Les standards du réseau (SOP) par domaine, leurs formations et compétences — lus dans le Cockpit, modifiés dans le Cockpit',
-        icone: <><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z" /><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3" /><path d="M8 7h7M8 10.5h5" /></> },
-      { k: 'manuel-tablettes', label: 'Tablettes', actif: s.view === 'manuel' && mnOnglet === 'tablettes', onClick: () => { setMnOnglet('tablettes'); aller('manuel') },
-        titre: 'Les tablettes des magasins : code PIN, appareils connectés, procédures faites aujourd’hui',
-        icone: <><rect x="4" y="2.5" width="16" height="19" rx="2.5" /><path d="M10.5 18h3" /></> },
+      // Guides, Manuel du réseau et Tablettes sont sortis du CRM (client, 6 nov. 2026 : « doivent sortir complètement
+      // pour aller dans le portail de formation ») : un lien vers le portail, nouvel onglet.
+      { k: 'portail-formation', label: 'Portail de formation ↗', actif: false, onClick: () => ouvrirPortailFormation(),
+        titre: 'Le Manuel du réseau, les tablettes des magasins, le Guide pré-ouverture et les Formations et compétences : dans le portail de formation (nouvel onglet)',
+        icone: <><path d="M3 9l9-5 9 5-9 5z" /><path d="M7 11.2V16c1.4 1.3 3 2 5 2s3.6-.7 5-2v-4.8" /><path d="M21 9v5" /></> },
     ] },
   ]
   const navBas: EntreeNav[] = [
@@ -3775,22 +3771,22 @@ export default function App() {
               onNouvelEmplacement={(v) => { setEmplNouveau(v); aller('emplacements') }} />
           )}
           {s.view === 'manuel' && (
-            <VueManuel onglet={mnOnglet} onOnglet={setMnOnglet} stdInitial={mnStd} onStd={setMnStd} onFlash={showFlash} />
+            // Le Manuel du réseau et les tablettes ont quitté le CRM (client, 6 nov. 2026) : un ancien lien y mène encore.
+            <div style={{ background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, padding: '22px 24px', maxWidth: 620 }}>
+              <h1 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 400 }}>{mnOnglet === 'tablettes' ? 'Tablettes des magasins' : 'Manuel du réseau'}</h1>
+              <p style={{ margin: '0 0 14px', fontSize: 14, color: '#5C5852' }}>Dans le portail de formation.</p>
+              <button type="button" onClick={() => ouvrirPortailFormation(mnOnglet === 'tablettes' ? '#/tablettes' : '')}
+                style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: '#8D1D2C', color: '#fff' }}>Ouvrir le portail de formation ↗</button>
+            </div>
           )}
           {s.view === 'countdown' && (
             <VueCountdown candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
-          {s.view === 'guides' && (
-            <VueGuides onglet={gdOnglet} onOnglet={setGdOnglet} stages={s.stages} onFlash={showFlash} onGenerer={demanderGeneration}
-              onCountdown={(id) => { setCdnSel(id); set({ view: 'countdown', openIdx: null, openCand: null }) }}
-              onAppMobile={() => set({ view: 'appmobile', openIdx: null, openCand: null })}
-              onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
-          )}
           {s.view === 'appmobile' && (
             <VueAppMobile candidates={s.candidates} onFlash={showFlash}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }}
-              onGuides={() => { setGdOnglet('formations'); set({ view: 'guides' }) }} />
+              onGuides={() => ouvrirPortailFormation('#/rfform')} />
           )}
           {/* ---- LÉGAL : contrats (suivi + conditions), documents de la marque ---- */}
           {s.view === 'contrats' && (
@@ -3800,11 +3796,19 @@ export default function App() {
               onEmplacement={(id) => allerEmplacement(id, null)} />
           )}
           {/* ---- SUIVI CANDIDAT FRANCHISÉ : où en est chaque franchisé (grille ↔ countdown et tâches) ---- */}
-          {s.view === 'franchises' && (
+          {(s.view === 'franchises' || s.view === 'guides') && (
             <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev} {...assistantPour('franchises')}
               onOuvrir={ouvrirParcours} onArreter={(i) => { ouvrirParcours(i); ouvrirArret('stop') }} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label}
-              onEffacerTest={user?.role === 'admin' ? effacerCandidatTest : undefined} />
+              onEffacerTest={user?.role === 'admin' ? effacerCandidatTest : undefined}
+              // « Pack et examen » (l'ancien écran Guides, ses onglets propres au dossier) : la vue `guides`, #/guides[/examen].
+              pack={s.view === 'guides'} onPack={(oui) => set({ view: oui ? 'guides' : 'franchises', openIdx: null, openCand: null })}
+              packContenu={s.view === 'guides' ? (
+                <VueGuides onglet={gdOnglet} onOnglet={setGdOnglet} stages={s.stages} onFlash={showFlash} onGenerer={demanderGeneration}
+                  onCountdown={(id) => { setCdnSel(id); set({ view: 'countdown', openIdx: null, openCand: null }) }}
+                  onAppMobile={() => set({ view: 'appmobile', openIdx: null, openCand: null })}
+                  onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
+              ) : null} />
           )}
           {s.view === 'marque' && <VueMarque onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
             templates={templates} templatesLus={templatesLus} onRelireModeles={relireTemplates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
@@ -5707,7 +5711,7 @@ export default function App() {
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
             case 'goto-countdown': set({ view: 'countdown', openIdx: null, openCand: null }); break
-            case 'goto-manuel': setMnOnglet('classeur'); set({ view: 'manuel', openIdx: null, openCand: null }); break
+            case 'goto-portail': ouvrirPortailFormation(); break
             case 'goto-appmobile': set({ view: 'appmobile', openIdx: null, openCand: null }); break
             case 'goto-guides': setGdOnglet('dossiers'); set({ view: 'guides', openIdx: null, openCand: null }); break
             case 'goto-franchises': set({ view: 'franchises', openIdx: null, openCand: null }); break
@@ -7308,7 +7312,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   countdown: 1560,
   manuel: 1640,
   appmobile: 1320,
-  guides: 1680,
+  guides: 1640,
   expansion: 1600,
   franchises: 1640,
   contrats: 1320,

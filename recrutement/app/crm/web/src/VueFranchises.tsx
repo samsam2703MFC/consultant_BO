@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, onEffacerTest }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, onEffacerTest, pack = false, onPack, packContenu }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -75,6 +75,10 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   onDateDip?: (nom: string, jour: string) => void
   /** TEMPORAIRE (débogage) : efface la fiche de test du client en un clic (administrateur). */
   onEffacerTest?: () => void
+  /** « Pack et examen » affiché (l'ancien écran Guides : par dossier, examen et renouvellements) — tenu par App (#/guides). */
+  pack?: boolean
+  onPack?: (oui: boolean) => void
+  packContenu?: React.ReactNode
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -233,9 +237,12 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, flex: '1 1 auto' }} title="Chaque candidat franchisé, du DIP à l’ouverture de sa boutique">Candidats franchisés</h1>
         <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
           {([['etapes', 'Étapes du dossier'], ['countdown', 'Countdown et tâches']] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={mode === k} onClick={() => choisirMode(k)}
-              style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? '#fff' : 'transparent', fontWeight: mode === k ? 400 : 400, color: '#1C1A17' }}>{l}</button>
+            <button key={k} type="button" aria-pressed={!pack && mode === k} onClick={() => { choisirMode(k); if (pack) onPack?.(false) }}
+              style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: !pack && mode === k ? '#fff' : 'transparent', fontWeight: 400, color: '#1C1A17' }}>{l}</button>
           ))}
+          {onPack && <button type="button" aria-pressed={pack} onClick={() => onPack(true)}
+            title="Par dossier : qui fait quoi après le DIP et le contrat, pack de signature, formateurs, équipe — puis examen et renouvellements"
+            style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: pack ? '#fff' : 'transparent', fontWeight: 400, color: '#1C1A17' }}>Pack et examen</button>}
         </div>
         <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
@@ -246,7 +253,8 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
       </div>
       {erreur && <div style={{ fontSize: 13, color: ROUGE, marginBottom: 10 }}>⚠ Une partie du suivi n'a pas pu être lue ({erreur}).</div>}
 
-      {mode === 'etapes' && (<>
+      {pack && packContenu}
+      {!pack && mode === 'etapes' && (<>
         <div className="crm-fr-tuiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 12 }}>
           {PALIERS.map((p) => { const ls = prochaines(p.ps); return tuile(p.k, p.l, ls.length, p.detail(ls), palier === p.k, () => setPalier(palier === p.k ? null : p.k)) })}
         </div>
@@ -307,7 +315,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         </div>
       </>)}
 
-      {mode === 'countdown' && (() => {
+      {!pack && mode === 'countdown' && (() => {
         const actifs = projets.filter(({ p }) => !p.ouverture || (jour(p.ouverture)?.getTime() ?? 0) >= auj.getTime())
         const ret = projets.reduce((s, { p }) => s + p.retard, 0)
         const parLieu = projets.filter(({ p }) => p.retard > 0).sort((a, b) => b.p.retard - a.p.retard).slice(0, 2).map(({ p }) => `${p.retard} à ${p.nom.replace(/^L'Atelier By\s*(—\s*)?/i, '')}`).join(' · ')

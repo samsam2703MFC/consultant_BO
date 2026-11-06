@@ -32,7 +32,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   'registre-legal': { docs: '', modeles: 'dip-et-contrat' },
   leads: { journal: '', tri: 'reponses-et-tri' },
   'manuel-du-reseau': { classeur: '', tablettes: 'tablettes' },
-  guides: { dossiers: '', preouverture: 'pre-ouverture', formations: 'formations-et-competences', examen: 'examen' },
+  guides: { dossiers: '', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
   // Rubriques des Paramètres (parametres.ts) ; les anciens onglets restent LISIBLES (liens déjà envoyés) — rubriqueDe.
   parametres: { parcours: 'parcours', questionnaires: 'questionnaires', rendezvous: 'rendez-vous', campagnes: 'campagnes', franchise: 'page-franchise',

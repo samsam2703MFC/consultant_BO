@@ -4148,6 +4148,9 @@ function settings_public(): array
         'metaConnecteLe'   => (string) setting('meta_connecte_le'),
         // Connexion partagée avec Social & Ads (table crm_meta_connexion).
         'metaPartage'      => meta_connexion_etat(),
+        // Le portail de formation (client, 6 nov. 2026 : Guides, Manuel du réseau et Tablettes sortent du CRM) :
+        // aujourd'hui le module Formation du Cockpit, demain le portail `formations/` (docs/PORTAILS.md du Cockpit).
+        'portailFormation' => (function () { try { require_once __DIR__ . '/lib/manuel.php'; return mo_guide_base(); } catch (Throwable $e) { return ''; } })(),
         // Bilan du dernier rattrapage horaire (null = jamais passé).
         'metaCronResult'   => (function () {
             $v = setting('meta_cron_result');

@@ -1320,8 +1320,8 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
-  LÉGAL : **Contrats** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Application mobile · Guides** (Registre légal, Conditions du contrat et
-  Countdown sont dans les Paramètres depuis le 6 nov. 2026 — voir « Paramètres : un réglage, un seul endroit ») ; EXPLOITATION : **Manuel du réseau · Tablettes** (voir « Manuel du réseau lu depuis le Cockpit » et « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats** ; SUIVI CANDIDAT FRANCHISÉ : **Candidats franchisés · Application mobile · Portail de formation ↗** (Registre légal, Conditions du contrat et
+  Countdown sont dans les Paramètres depuis le 6 nov. 2026 — voir « Paramètres : un réglage, un seul endroit ») ; plus de groupe EXPLOITATION (voir « Guides, Manuel du réseau et Tablettes : dans le portail de formation ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -5326,7 +5326,32 @@
   marche plus). « Ajouter un candidat… » pour un dossier pas encore signé. QR dessinés dans le navigateur
   (`qrcode-generator`).
 
+## Guides, Manuel du réseau et Tablettes : dans le portail de formation (6 nov. 2026)
+
+- Client : « Guides, Exploitation (Manuel du réseau, Tablettes) doivent sortir complètement pour aller dans le
+  portail de formation » — le portail **Formations** du registre des quatre portails (`consultant_BO/docs/PORTAILS.md` :
+  dossier `formations/`, « module Formation sorti du cockpit », préfixe `frm_` ; il absorbera `crm_mo_` et `crm_fmt_`).
+  Tant que ce dossier n'existe pas, le portail = le module Formation du Cockpit (`mo_guide_base()`, rendu par
+  `GET /settings` en `portailFormation`).
+- **Rail** : plus de groupe EXPLOITATION ni d'entrée « Guides » ; SUIVI CANDIDAT FRANCHISÉ finit par **« Portail de
+  formation ↗ »** (nouvel onglet, `ouvrirPortailFormation`, App ; adresse inconnue = message qui renvoie à Paramètres ›
+  Données du réseau › Cockpit). Barre de commande : « Portail de formation ↗ » (`goto-portail`) ; « Compétences ↗ »
+  d'Application mobile ouvre `#/rfform` du portail.
+- **Retirés du CRM** : l'écran du Manuel du réseau (`VueManuel.tsx` supprimé, styles `.crm-mo-*` / `.crm-mr-*`
+  retirés) — un ancien lien `#/manuel-du-reseau[/tablettes]` montre une carte « Dans le portail de formation » et
+  « Ouvrir le portail de formation ↗ » ; les onglets « Guide pré-ouverture » et « Formations et compétences » de
+  Guides (lecture du Cockpit, `.crm-gd-pre` / `.crm-gd-fmt`). Les routes serveur de lecture restent (le Guide
+  pré-ouverture et le Guide des formations générés pour un dossier, l'application des formateurs et l'attestation les
+  lisent toujours).
+- **Ce qui est propre au dossier reste au CRM** : les onglets « Par dossier » (qui fait quoi, pack de signature,
+  formateurs, équipe) et « Examen et renouvellements » deviennent **Candidats franchisés › « Pack et examen »** (troisième
+  bouton de la bascule, `VueFranchises` props `pack` / `onPack` / `packContenu` ; `VueGuides` ne rend plus que ces deux
+  onglets). Adresse inchangée : `#/guides`, `#/guides/examen` ; l'entrée « Candidats franchisés » du rail est active.
+
 ## Guides : par dossier, guide pré-ouverture, formations, examen (5 nov. 2026)
+
+- **Depuis le 6 nov. 2026** : Guide pré-ouverture et Formations et compétences ne sont plus dans le CRM (portail de
+  formation) ; « Par dossier » et « Examen » sont dans Candidats franchisés › « Pack et examen » (section précédente).
 
 - Client : « réorganiser ou rajouter un assistant : quand le candidat signe son DIP, quelles sont les étapes,
   les liens, quels seront ses formateurs ; quand il signe son contrat, qui doit faire quoi, avec les annexes en

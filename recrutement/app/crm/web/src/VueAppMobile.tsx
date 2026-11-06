@@ -150,7 +150,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
           {ajoutables.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         <button style={{ ...btn, opacity: ajout ? 1 : 0.5 }} disabled={!ajout} onClick={ajouter}>Ajouter</button>
-        {onGuides && <button style={btn} onClick={onGuides} title="Phase, bloquante, 5 pôles, critères « Réussi si… », renouvellements : Guides → Formations et compétences">Compétences ›</button>}
+        {onGuides && <button style={btn} onClick={onGuides} title="Phase, bloquante, 5 pôles, critères « Réussi si… », renouvellements : dans le portail de formation (nouvel onglet)">Compétences ↗</button>}
       </div>
       {sansAdresse && <div style={{ color: ACCENT, fontSize: 13, marginBottom: 10 }}>⚠ L’adresse publique du CRM n’est pas encore connue : les liens seront complets dès la prochaine connexion au CRM en https.</div>}
 

@@ -1490,6 +1490,8 @@ export type AiSettings = {
   /** Première connexion réussie (« Connecter et tester ») ; vide = jamais. */
   metaConnecteLe?: string
   /** Connexion partagée avec Social & Ads (table crm_meta_connexion) — jamais un secret. */
+  /** Adresse du portail de formation (module Formation du Cockpit). */
+  portailFormation?: string
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
     /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */
