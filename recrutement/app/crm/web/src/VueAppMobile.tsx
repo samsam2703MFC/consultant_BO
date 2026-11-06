@@ -12,11 +12,11 @@
  * (un lien par formateur, pour tous ses blocs et tous ses candidats), le QR, l'état de la validation.
  * Règles serveur : api/lib/formation.php.
  */
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import qrcode from 'qrcode-generator'
 import {
-  ecrireReferentielFormation, envoyerLienFormation, lireFormation, lireReferentielFormation, nouveauLienFormation, poserFormateur, rouvrirBlocFormation,
+  envoyerLienFormation, lireFormation, lireReferentielFormation, nouveauLienFormation, poserFormateur, rouvrirBlocFormation,
   suivreFormation, urlAttestationFormation, urlRapportFormation, type FmtCandidat, type FmtPhase, type FmtReferentiel, type FmtSuivi,
 } from './api'
 import type { Candidate } from './data'
@@ -58,41 +58,6 @@ export function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () 
       style={{ width: 46, height: 27, borderRadius: 12, border: 0, padding: 0, position: 'relative', cursor: 'pointer', background: on ? ACCENT : '#E6E0D8', flex: '0 0 auto' }}>
       <i style={{ position: 'absolute', top: 3, left: on ? 22 : 3, width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,.2)', transition: 'left .15s' }} />
     </button>
-  )
-}
-
-/** Les noms des 5 pôles (FR / NL) et le repère du réseau tracé en pointillés sur les graphiques. */
-export function ReglagePoles({ r, onFlash, onR }: { r: FmtReferentiel; onFlash: (ok: boolean, msg: string) => void; onR: (x: FmtReferentiel) => void }) {
-  const [noms, setNoms] = useState(r.nomsPoles.map((p) => ({ ...p })))
-  const [repere, setRepere] = useState(String(r.repere))
-  const [envoi, setEnvoi] = useState(false)
-  const enregistrer = async () => {
-    setEnvoi(true)
-    const x = await ecrireReferentielFormation({}, { nomsPoles: noms, repere: Number(repere) || 0 })
-    setEnvoi(false)
-    if (x.d) { onR(x.d); onFlash(true, 'Pôles enregistrés.') } else onFlash(false, `Enregistrement impossible : ${x.erreur}`)
-  }
-  return (
-    <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '12px 14px', marginBottom: 12, background: '#FBF9F5' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: '28px 1fr 1fr', gap: 6, alignItems: 'center', maxWidth: 720 }}>
-        <span /><span style={{ fontSize: 12, color: MUT }}>Pôle (français)</span><span style={{ fontSize: 12, color: MUT }}>Pôle (néerlandais)</span>
-        {noms.map((p, i) => (
-          <Fragment key={i}>
-            <span style={{ fontSize: 12.5, color: SEC }}>{i + 1}.</span>
-            <input style={champ} value={p.fr} onChange={(e) => setNoms((n) => n.map((x, k) => (k === i ? { ...x, fr: e.target.value } : x)))} />
-            <input style={champ} value={p.nl} onChange={(e) => setNoms((n) => n.map((x, k) => (k === i ? { ...x, nl: e.target.value } : x)))} />
-          </Fragment>
-        ))}
-      </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10 }}>
-        <span style={{ fontSize: 12.5, color: SEC }} title="Tracé en pointillés sur les graphiques « spider » du rapport et de l’attestation">Repère du réseau</span>
-        <select style={{ ...champ, width: 110 }} value={repere} onChange={(e) => setRepere(e.target.value)}>
-          <option value="0">aucun</option>
-          {[3, 3.5, 4, 4.5].map((v) => <option key={v} value={String(v)}>{String(v).replace('.', ',')} / 5</option>)}
-        </select>
-        <button style={{ ...btn, background: ACCENT, color: '#fff', marginLeft: 'auto' }} disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
-      </div>
-    </div>
   )
 }
 

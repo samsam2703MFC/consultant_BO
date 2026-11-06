@@ -3178,25 +3178,11 @@ export type MoVue = {
   /** La tablette du magasin, dans le Cockpit depuis le lot 5 (mo_tablette_cockpit). */
   tablette: string
 }
-export type MoEditable = Partial<Pick<MoProcedure, 'code' | 'titre' | 'partie' | 'chapitreId' | 'objectif' | 'qui' | 'postes' | 'moment' | 'heure' | 'duree' | 'signePar' | 'etapes' | 'formations' | 'competence' | 'position'>>
 export const lireManuel = () => agJson<MoVue>('/manuel')
-export const creerProcedureMo = (b: { titre?: string; partie?: string; chapitreId?: number | null }) => agJson<{ ok: boolean; procedure: MoProcedure }>('/manuel/procedures', 'POST', b)
-export const majProcedureMo = (id: number, b: MoEditable) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}`, 'PUT', b)
-export const supprimerProcedureMo = (id: number) => agJson<{ ok: boolean }>(`/manuel/procedures/${id}`, 'DELETE')
-export const publierProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/publier`, 'POST', {})
-export const retirerProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/retirer`, 'POST', {})
-export const dupliquerProcedureMo = (id: number) => agJson<{ ok: boolean; procedure: MoProcedure }>(`/manuel/procedures/${id}/dupliquer`, 'POST', {})
-export const deposerMediaMo = (procedureId: number, data: string, nom: string) => agJson<{ ok: boolean; id: number }>('/manuel/medias', 'POST', { procedureId, data, nom })
+// Lot 6 (06/11/2026) : l'éditeur du Manuel opératoire (procédures, chapitres, photos, reprise TF Buddy) et la gestion des
+// tablettes ont quitté le CRM ; leurs routes répondent 410 « s'édite désormais dans le Cockpit (Manuel du réseau) ».
 export const urlMediaMo = (id: number) => `${BASE}/manuel/medias/${id}`
-export const importTfbuddyMo = () => agJson<{ ok: boolean; reprises: string[]; deja: number; erreurs: string[] }>('/manuel/import-tfbuddy', 'POST', {})
-export const creerChapitreMo = (b: { partie: string; nom: string }) => agJson<{ ok: boolean; id: number }>('/manuel/chapitres', 'POST', b)
-export const majChapitreMo = (id: number, b: Partial<Omit<MoChapitre, 'id'>>) => agJson<{ ok: boolean }>(`/manuel/chapitres/${id}`, 'PUT', b)
-export const supprimerChapitreMo = (id: number) => agJson<{ ok: boolean }>(`/manuel/chapitres/${id}`, 'DELETE')
 export const lireBoutiquesMo = () => agJson<{ boutiques: { id: number; nom: string; statut: string }[]; erreur: string }>('/manuel/boutiques')
-export const creerMagasinMo = (b: { nom: string; storeId?: number | null }) => agJson<{ ok: boolean; magasins: MoMagasin[] }>('/manuel/magasins', 'POST', b)
-export const majMagasinMo = (id: number, b: { nom?: string; archive?: boolean }) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}`, 'PUT', b)
-export const nouveauPinMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/magasins/${id}/pin`, 'POST', {})
-export const deconnecterAppareilMo = (id: number) => agJson<{ ok: boolean; magasins: MoMagasin[] }>(`/manuel/acces/${id}`, 'DELETE')
 /* ---- Manuel du réseau : le référentiel commun, édité dans le Cockpit › Formation, lu ici (GET /manuel/referentiel) ---- */
 export type MrPhase = { cle: string; fr: string; nl: string | null }
 export type MrPoste = { code: string; fr: string; nl: string | null }
@@ -3240,7 +3226,6 @@ export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; dfr?:
   /** Critère « Réussi si… » : accepté, sinon la PROPOSITION (critPropose). */
   crit: string; critNl: string; critPropose: boolean; critPropFr: string; critPropNl: string
   renouv: number; renouvDefaut: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }
-export type FmtItemEdit = Partial<{ phase: FmtPhase; bloq: boolean; poles: boolean; crit: string; critNl: string; renouv: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }>
 /** D'où vient un guide (lot 4b, 06/11/2026) : `cockpit` = le référentiel du Cockpit › Formation, leur éditeur (copie
  *  périmée quand `perime`) ; `local` = repli du CRM, le Cockpit ne l'a jamais rendu. `cockpitFormation` : l'adresse du
  *  module Formation (« Modifier dans le Cockpit ↗ »). */
@@ -3253,8 +3238,6 @@ export type FmtReferentiel = {
   guide: Record<'fr' | 'nl', { suivi: string; fiches: string }>
 }
 export const lireReferentielFormation = () => agJson<FmtReferentiel>('/formation/referentiel')
-export const ecrireReferentielFormation = (items: Record<string, FmtItemEdit>, extra: { nomsPoles?: { fr: string; nl: string }[]; repere?: number; heuresBlocs?: Record<number, number | ''> } = {}) =>
-  agJson<FmtReferentiel>('/formation/referentiel', 'PUT', { items, ...extra })
 export const urlAttestationFormation = (prospect: string, dl = false) => `${BASE}/formation/attestation?prospect=${encodeURIComponent(prospect)}${dl ? '&dl=1' : ''}`
 export const lireFormation = () => agJson<FmtSuivi>('/formation/suivi')
 export const suivreFormation = (prospect: string) => agJson<{ ok: boolean }>('/formation/suivi', 'POST', { prospect })
@@ -3291,8 +3274,6 @@ export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boo
 export const lireGuides = () => agJson<GdVue>('/guides')
 export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
 export const lireGuideHtml = (prospect: string, lang: string) => agJson<{ preouverture: string; retroplanning: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
-export const ecrireGuidePreouverture = (sections: GdSection[]) => agJson<{ ok: boolean; guide: GdSection[] }>('/guides/preouverture', 'PUT', { sections })
-export const retablirGuidePreouverture = () => agJson<{ ok: boolean; guide: GdSection[] }>('/guides/preouverture', 'DELETE')
 export const ajouterGuideAuCountdown = (cles: string[]) => agJson<{ ok: boolean; ajoutes: number }>('/guides/countdown', 'POST', { cles })
 export const ecrireReglesGuides = (r: Partial<GdRegles>) => agJson<{ ok: boolean; regles: GdRegles }>('/guides/regles', 'PUT', r)
 export const packGuides = (prospect: string, docs: number[], envoyer: boolean) =>
