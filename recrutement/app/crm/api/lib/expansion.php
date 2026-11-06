@@ -103,6 +103,106 @@ function exp_zones_retenues(): array
         'expansionId' => $lies[(int) $r['id']] ?? null], $rows);
 }
 
+/**
+ * GET /expansions/{id}/potentiel — l'étude de potentiel déjà faite pour ce point (client, 6 nov. 2026 : « le CA prévu et le
+ * score dans un beau tableau, avec la liste des concurrents, avis Google et photos, si pas déjà récupérés » — maquette C) :
+ * la zone retenue du Scouting (ceo_scouting_candidate : celle du lieu, sinon la plus proche à 2,5 km), comparée aux autres
+ * zones retenues (rang et part du meilleur), et les boulangeries du rayon (relevés OpenStreetMap du Scouting) avec ce que
+ * Google en a déjà dit (note, avis, photo — ceo_scouting_competitor). Rien n'est appelé chez Google ici.
+ */
+function exp_potentiel(int $id): array
+{
+    $e = exp_lire($id);
+    if (!$e) return ['error' => 'introuvable', 'code' => 404];
+    require_once __DIR__ . '/scouting/socle.php';
+    $lat = $e['lat']; $lng = $e['lng']; $rayon = max(1, (int) $e['rayon']);
+    $zones = [];
+    try {
+        $zones = db()->query('SELECT id, name, commune, lat, lng, households, market, emprise, revenue, score, shops, strong, revenue_m2, created_at FROM ceo_scouting_candidate')->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $ex) { /* le Scouting n'a jamais tourné */ }
+    $z = null;
+    foreach ($zones as $r) if ($e['candId'] !== null && (int) $r['id'] === $e['candId']) { $z = $r; break; }
+    if ($z === null && $lat !== null && $lng !== null) {
+        $best = 2.5;
+        foreach ($zones as $r) { $d = exp_km($lat, $lng, (float) $r['lat'], (float) $r['lng']); if ($d <= $best) { $best = $d; $z = $r; } }
+    }
+    $zone = null;
+    if ($z !== null) {
+        // chaque indicateur comparé aux zones retenues : rang (1 = le meilleur) et part du meilleur (barre)
+        $comparer = function (string $col, bool $moinsMieux = false) use ($zones, $z): array {
+            $v = (float) $z[$col];
+            $vals = array_map(fn ($r) => (float) $r[$col], $zones);
+            $rang = 1;
+            foreach ($vals as $x) if ($moinsMieux ? $x < $v : $x > $v) $rang++;
+            $max = max($vals ?: [0]); $min = min($vals ?: [0]);
+            // moins c'est mieux (boulangeries fortes) : la plus faible des zones = barre pleine
+            $part = $moinsMieux ? ($max > $min ? (int) round(100 * ($max - $v) / ($max - $min)) : 100) : ($max > 0 ? (int) round(100 * $v / $max) : 0);
+            return ['rang' => $rang, 'part' => max(0, min(100, $part))];
+        };
+        $ttc = (int) $z['revenue'];
+        $zone = ['id' => (int) $z['id'], 'nom' => (string) $z['name'], 'commune' => (string) $z['commune'], 'le' => substr((string) $z['created_at'], 0, 10),
+            'caTtc' => $ttc, 'caHt' => (int) round($ttc / 1.06), 'score' => (int) $z['score'],
+            'menages' => (int) $z['households'], 'marche' => (int) $z['market'],
+            // l'emprise est gardée en fraction (0,125) : en % ici
+            'emprise' => round((float) $z['emprise'] <= 1 ? (float) $z['emprise'] * 100 : (float) $z['emprise'], 1),
+            'boulangeries' => (int) $z['shops'], 'fortes' => (int) $z['strong'], 'caM2' => (int) $z['revenue_m2'],
+            'zones' => count($zones), 'rangScore' => $comparer('score')['rang'],
+            'cmp' => ['menages' => $comparer('households'), 'marche' => $comparer('market'), 'fortes' => $comparer('strong', true),
+                'emprise' => $comparer('emprise'), 'caM2' => $comparer('revenue_m2'), 'ca' => $comparer('revenue')]];
+    }
+    // Les boulangeries du rayon : les relevés OpenStreetMap du Scouting (secteurs qui touchent le cercle seulement).
+    $conc = [];
+    if ($lat !== null && $lng !== null) {
+        $dLat = $rayon / 111.0; $dLng = $rayon / (111.0 * max(0.2, cos(deg2rad($lat))));
+        foreach (ScoutingOsm::SECTEURS as $k => [$bbox]) {
+            [$s, $w, $n, $est] = array_map('floatval', explode(',', $bbox));
+            if ($lat + $dLat < $s || $lat - $dLat > $n || $lng + $dLng < $w || $lng - $dLng > $est) continue;
+            try { $pl = db()->query('SELECT payload FROM ceo_scouting_tile WHERE sector = ' . (int) $k)->fetchColumn(); } catch (Throwable $ex) { $pl = false; }
+            $t = $pl ? json_decode((string) $pl, true) : null;
+            foreach ((array) ($t['b'] ?? []) as $b) {
+                if (!is_array($b) || !isset($b['lat'], $b['lng'], $b['id'])) continue;
+                $d = exp_km($lat, $lng, (float) $b['lat'], (float) $b['lng']);
+                if ($d > $rayon || isset($conc[$b['id']])) continue;
+                $conc[$b['id']] = ['id' => (string) $b['id'], 'nom' => (string) ($b['name'] ?? ''), 'lat' => (float) $b['lat'], 'lng' => (float) $b['lng'],
+                    'km' => round($d, 1), 'adresse' => (string) ($b['addr'] ?? ''), 'patisserie' => !empty($b['pastry'])];
+            }
+        }
+    }
+    // Ce que Google en a déjà dit (aucun appel ici) : note, nombre d'avis, avis, photo, statut.
+    if ($conc) {
+        try {
+            $ids = array_keys($conc);
+            $st = db()->prepare('SELECT osm_id, rating, reviews, google_json, google_at, business_status, last_review_at FROM ceo_scouting_competitor WHERE osm_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $st->execute($ids);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $g = $r['google_json'] !== null ? json_decode((string) $r['google_json'], true) : null;
+                $c = &$conc[$r['osm_id']];
+                $c['note'] = $r['rating'] !== null ? (float) $r['rating'] : null;
+                $c['avis'] = $r['reviews'] !== null ? (int) $r['reviews'] : null;
+                $c['statut'] = (string) ($r['business_status'] ?? '');
+                $c['dernierAvis'] = (string) ($r['last_review_at'] ?? '');
+                $c['googleLe'] = substr((string) ($r['google_at'] ?? ''), 0, 10);
+                if (is_array($g)) {
+                    $c['url'] = (string) ($g['url'] ?? '');
+                    if (!empty($g['adresse'])) $c['adresse'] = (string) $g['adresse'];
+                    $c['extraits'] = array_slice(array_map(fn ($a) => ['note' => (int) ($a['note'] ?? 0), 'le' => (string) ($a['le'] ?? ''), 'texte' => (string) ($a['texte'] ?? '')], (array) ($g['avis'] ?? [])), 0, 3);
+                    $c['photo'] = !empty($g['photo']) && str_starts_with((string) $g['photo'], 'data:image/') ? (string) $g['photo'] : null;
+                    $c['photoAuteur'] = (string) ($g['photoAuteur'] ?? '');
+                }
+                unset($c);
+            }
+        } catch (Throwable $ex) { /* table absente */ }
+    }
+    $conc = array_values($conc);
+    usort($conc, fn ($a, $b) => $a['km'] <=> $b['km']);
+    $conc = array_slice($conc, 0, 60);
+    // photos : les 18 plus proches seulement (la réponse reste légère)
+    $n = 0;
+    foreach ($conc as &$c) { if (!empty($c['photo']) && ++$n > 18) $c['photo'] = null; }
+    unset($c);
+    return ['zone' => $zone, 'concurrents' => $conc, 'rayon' => $rayon, 'google' => class_exists('GoogleApi') && GoogleApi::configured()];
+}
+
 function exp_lang_cp(string $cp): string
 {
     $n = (int) preg_replace('/\D/', '', $cp);
@@ -492,5 +592,6 @@ function expansion_route(string $method, string $path, array $user): ?array
     if ($suite === '/meta/statut' && $method === 'POST') return exp_meta_statut($id, !empty($b['actif']));
     if ($suite === '/meta/lire' && $method === 'POST') return exp_meta_lire($id);
     if ($suite === '/suivi' && $method === 'GET') return exp_suivi($id);
+    if ($suite === '/potentiel' && $method === 'GET') return exp_potentiel($id);
     return null;
 }

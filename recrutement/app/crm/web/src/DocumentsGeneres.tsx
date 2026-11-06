@@ -158,9 +158,11 @@ export function LectureDossier({ dossier, prospect, lieu = '', zIndex = 256, onC
 }
 
 /** La liste des documents générés d'un candidat (filtrée par codes de modèle), avec « Lire » et « PDF ».
- *  `maj` relit la liste (après une génération). */
-export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre, maj, zIndex, vide }: {
+ *  `maj` relit la liste (après une génération). `onMettreAJour` : « ↻ Mettre à jour » sur le DERNIER DIP
+ *  (le régénérer avec la fiche d'aujourd'hui puis le télécharger) — absent quand le DIP est verrouillé. */
+export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre, maj, zIndex, vide, onMettreAJour }: {
   prospect: string; lieu?: string; templates: DocTemplate[]; codes?: string[]; titre?: string; maj?: unknown; zIndex?: number; vide?: string
+  onMettreAJour?: (d: DossierGenere) => void
 }) {
   const [docs, setDocs] = useState<DocItem[] | null>(null)
   const [lu, setLu] = useState<DossierGenere | null>(null)
@@ -179,6 +181,8 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
   if (docs === null) return null
   if (!dossiers.length) return vide ? <div style={{ fontSize: 12.5, color: MUT }}>{vide}</div> : null
   const montres = tout ? dossiers : dossiers.slice(0, 4)
+  // le dernier DIP généré (la liste va du plus récent au plus ancien)
+  const dernierDip = dossiers.find((d) => d.tpl?.code === 'dip')
   return (
     <div>
       {titre && <div style={{ fontSize: 10.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 8 }}>{titre}</div>}
@@ -192,6 +196,10 @@ export function DocumentsGeneres({ prospect, lieu = '', templates, codes, titre,
                 <span style={{ fontWeight: 400 }}>{nomDossier(d, prospect)}</span>
                 <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 1 }}>{[`généré le ${dateCourte(d.principal.createdAt)}`, d.principal.stageLabel].filter(Boolean).join(' · ')}</span>
               </span>
+              {onMettreAJour && d === dernierDip && (
+                <button onClick={() => onMettreAJour(d)} style={bouton()}
+                  title="Régénérer le DIP et ses annexes avec la fiche d’aujourd’hui (date de naissance, adresse…), puis télécharger le PDF — possible tant que le DIP signé (DocuSign) n’est pas déposé">↻ Mettre à jour</button>
+              )}
               <button onClick={() => setLu(d)} style={bouton()}>👁 Lire</button>
               <button disabled={charge === d.principal.id} onClick={async () => {
                 setCharge(d.principal.id)

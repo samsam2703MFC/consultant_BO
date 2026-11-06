@@ -15,7 +15,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
   agencesExpansion, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
-  lireModeleAgences, lirePubExpansion, listerExpansions, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
+  lireModeleAgences, lirePubExpansion, listerExpansions, potentielExpansion, lireGoogleConcurrents, type ExpPotentiel, type ExpConcurrent, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
   reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
   type FichierProjet, type ModeleAgences, type Opportunity, type ZoneRetenue,
@@ -25,6 +25,7 @@ import { chargerContours, type Contour } from './contoursCp'
 import { coutSms } from './EcrireGroupe'
 import NouvelEmplacement from './NouvelEmplacement'
 import { KINDS } from './Emplacements'
+import { scoutingUrl } from './data'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -265,7 +266,9 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
 
 /* ---------------------------------------------------------------------- 1. le lieu */
 
-function CarteRayon({ lat, lng, rayon, nom, points }: { lat: number; lng: number; rayon: number; nom: string; points?: { lat: number; lng: number; titre: string }[] }) {
+function CarteRayon({ lat, lng, rayon, nom, points, pins }: { lat: number; lng: number; rayon: number; nom: string; points?: { lat: number; lng: number; titre: string }[]
+  /** Concurrents numérotés (étape 1), cerclés à la couleur de leur note Google. */
+  pins?: { lat: number; lng: number; n: number; couleur: string; titre: string }[] }) {
   const boite = useRef<HTMLDivElement>(null)
   const carteRef = useRef<L.Map | null>(null)
   const calque = useRef<L.LayerGroup | null>(null)
@@ -283,9 +286,11 @@ function CarteRayon({ lat, lng, rayon, nom, points }: { lat: number; lng: number
     L.circle([lat, lng], { radius: rayon * 1000, color: ACCENT, weight: 1.5, dashArray: '5 5', fillColor: ACCENT, fillOpacity: 0.07 }).addTo(g)
     L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2, fillColor: ACCENT, fillOpacity: 1 }).bindTooltip(nom, { permanent: true, direction: 'right', offset: [8, 0] }).addTo(g)
     for (const p of points ?? []) L.circleMarker([p.lat, p.lng], { radius: 4, color: '#1C1A17', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(p.titre).addTo(g)
+    for (const p of pins ?? []) L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+      html: `<span style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid ${p.couleur};color:#1C1A17;font:11px 'Gotham UI',system-ui">${p.n}</span>` }) }).bindTooltip(p.titre).addTo(g)
     m.fitBounds(L.latLng(lat, lng).toBounds(rayon * 2000), { padding: [10, 10] })
     setTimeout(() => m.invalidateSize(), 50)
-  }, [lat, lng, rayon, nom, points?.length])
+  }, [lat, lng, rayon, nom, points?.length, pins?.map((p) => p.n + p.couleur).join()])
   return <div ref={boite} style={{ height: 320, borderRadius: 10, overflow: 'hidden', border: `0.5px solid ${LIGNE}`, background: '#EDE7DE' }} />
 }
 
@@ -294,13 +299,44 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
   onMaj: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onSuite: () => void; onOpps: () => void; onSupprimer: () => void
 }) {
   const [creer, setCreer] = useState(false)
+  // L'étude de potentiel déjà faite (client, 6 nov. 2026 — maquette C) : CA prévu, score expliqué, concurrents, photos.
+  const [pot, setPot] = useState<ExpPotentiel | null>(null)
+  const [potErr, setPotErr] = useState('')
+  const [lecture, setLecture] = useState<{ fait: number; total: number; erreur?: string } | null>(null)
+  const lirePot = async () => { const r = await potentielExpansion(e.id); if (r.d) { setPot(r.d); setPotErr('') } else setPotErr(r.erreur) }
+  useEffect(() => { setPot(null); void lirePot() }, [e.id, e.rayon])   // eslint-disable-line react-hooks/exhaustive-deps
+  const conc = pot?.concurrents ?? []
+  const sansGoogle = conc.filter((c) => !c.googleLe && c.nom && !/sans nom/i.test(c.nom))
+  const relireGoogle = async () => {
+    const lot = sansGoogle.slice(0, 40)
+    if (!lot.length || lecture) return
+    setLecture({ fait: 0, total: lot.length })
+    for (let i = 0; i < lot.length; i += 10) {
+      const r = await lireGoogleConcurrents(lot.slice(i, i + 10).map((c) => ({ id: c.id, name: c.nom, lat: c.lat, lng: c.lng })))
+      if (!r.d || r.d.erreur) { setLecture({ fait: i, total: lot.length, erreur: r.d?.erreur || r.erreur }); await lirePot(); return }
+      setLecture({ fait: Math.min(lot.length, i + 10), total: lot.length })
+    }
+    await lirePot(); setLecture(null)
+  }
+  const couleurNote = (n?: number | null) => (n == null ? '#B8B2A8' : n >= 4.5 ? VERT : n >= 4 ? '#B0792A' : '#B3261E')
+  const pins = conc.slice(0, 30).map((c, i) => ({ lat: c.lat, lng: c.lng, n: i + 1, couleur: couleurNote(c.note), titre: `${i + 1}. ${c.nom}${c.note != null ? ` — ★ ${(c.note ?? 0).toFixed(1).replace('.', ',')} (${c.avis ?? 0} avis)` : ''} · ${c.km.toFixed(1).replace('.', ',')} km` }))
+  const z = pot?.zone ?? null
+  const kEur = (n: number) => `${Math.round(n / 1000).toLocaleString('fr-BE')} k€`
+  const rangTxt = (r: number) => (r === 1 ? '1re' : `${r}e`)
+  const barres = z ? [
+    { l: 'Ménages', v: z.menages.toLocaleString('fr-BE'), c: z.cmp.menages, tip: 'Ménages de la zone étudiée' },
+    { l: 'Marché de la boulangerie', v: `${(z.marche / 1e6).toLocaleString('fr-BE', { maximumFractionDigits: 1 })} M€`, c: z.cmp.marche, tip: 'Dépense annuelle des ménages de la zone en boulangerie' },
+    { l: `Concurrence (${z.boulangeries}, dont ${z.fortes} forte${z.fortes > 1 ? 's' : ''})`, v: z.cmp.fortes.part >= 67 ? 'faible' : z.cmp.fortes.part >= 34 ? 'modérée' : 'forte', c: z.cmp.fortes, tip: 'Moins il y a de boulangeries fortes, plus la barre est pleine' },
+    { l: 'Emprise visée', v: `${z.emprise.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %`, c: z.cmp.emprise, tip: 'Part du marché de la zone que le magasin peut prendre' },
+    { l: 'CA au m²', v: `${z.caM2.toLocaleString('fr-BE')} €`, c: z.cmp.caM2, tip: 'CA estimé rapporté à la surface' },
+  ] : []
   const opp = opps.find((o) => o.id === e.oppId)
   const actifs = opps.filter((o) => !o.archived || o.id === e.oppId)
   return (
     <div>
       <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Le lieu</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
-        {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.commune} (${e.cp})`, e.ca ? `CA estimé ${Math.round(e.ca / 1000)} k€ HT` : '', e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
+        {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.commune} (${e.cp})`, z ? `CA prévu ${kEur(z.caHt)} HT` : e.ca ? `CA estimé ${Math.round(e.ca / 1.06 / 1000)} k€ HT` : '', z ? `score ${z.score}` : e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
       </div>
       <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
         <div>
@@ -333,16 +369,99 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
               </div>
             </div>
           </div>
+          {/* Le potentiel : CA prévu, score et ce qui le fait, comparé aux zones retenues */}
+          <div style={carte}>
+            {z ? (<>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
+                <div title="Le CA du modèle de l’Étude de faisabilité (TTC) ramené hors TVA (÷ 1,06, TVA boulangerie)">
+                  <div style={{ ...titreCarte, marginBottom: 4 }}>CA prévu</div>
+                  <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-.01em', fontVariantNumeric: 'tabular-nums' }}>{kEur(z.caHt)}</div>
+                  <div style={{ fontSize: 12.5, color: MUT }}>HT / an · {kEur(z.caTtc)} TTC · {rangTxt(z.cmp.ca.rang)} des {z.zones} zones</div>
+                </div>
+                <div title={`Score de l’Étude de faisabilité — ${rangTxt(z.rangScore)} des ${z.zones} zones retenues`}
+                  style={{ width: 92, height: 92, borderRadius: '50%', flex: '0 0 auto', background: `conic-gradient(${ACCENT} ${z.score}%, ${GRIS} 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <span style={{ fontSize: 24, fontWeight: 700, lineHeight: 1 }}>{z.score}</span><span style={{ fontSize: 11, color: MUT }}>score</span>
+                  </div>
+                </div>
+                <div style={{ flex: 1 }} />
+                <a href={scoutingUrl({ lat: e.lat, lng: e.lng, cp: e.cp, lieu: e.commune })} target="_blank" rel="noopener noreferrer" style={{ ...btn, textDecoration: 'none', border: `1px solid ${LIGNE}`, background: '#fff' }}
+                  title={`« ${z.nom} » — étude du ${z.le.split('-').reverse().join('/')}`}>⤢ Voir l’étude</a>
+              </div>
+              <div style={{ ...titreCarte, margin: '14px 0 4px' }} title="Chaque barre : la place de cette zone parmi les zones retenues (barre pleine = la meilleure)">Ce qui fait le score · comparé aux {z.zones} zones retenues</div>
+              {barres.map((b) => (
+                <div key={b.l} title={`${b.tip} — ${rangTxt(b.c.rang)} des ${z.zones} zones`} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 96px minmax(0, 1.3fr) 46px', gap: 10, alignItems: 'center', padding: '7px 0', borderTop: '1px solid rgba(34,34,34,.06)', fontSize: 13 }}>
+                  <span style={{ color: SEC }}>{b.l}</span>
+                  <span style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{b.v}</span>
+                  <span style={{ height: 6, borderRadius: 3, background: GRIS, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: `${Math.max(3, b.c.part)}%`, background: ACCENT }} /></span>
+                  <span style={{ fontSize: 11.5, color: MUT, textAlign: 'right' }}>{rangTxt(b.c.rang)}/{z.zones}</span>
+                </div>
+              ))}
+            </>) : (
+              <div style={{ fontSize: 13, color: MUT }}>{pot ? 'Aucune étude de potentiel pour ce point : faites-la dans l’Étude de faisabilité (zone retenue).' : potErr ? `⚠ ${potErr}` : 'Lecture de l’étude…'}
+                {pot && e.lat !== null && <a href={scoutingUrl({ lat: e.lat, lng: e.lng, cp: e.cp, lieu: e.commune })} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 8, color: ACCENT }}>Étude de faisabilité ↗</a>}</div>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between' }}>
             <button style={{ ...btn, color: ACCENT }} onClick={onSupprimer}>{e.meta.campaignId ? 'Archiver ce lieu' : 'Retirer ce lieu'}</button>
             <button style={btnHaut} onClick={onSuite} disabled={e.lat === null}>Chercher les agences du rayon →</button>
           </div>
         </div>
         <div>
-          {e.lat !== null && e.lng !== null ? <CarteRayon lat={e.lat} lng={e.lng} rayon={e.rayon} nom={e.commune} />
+          {e.lat !== null && e.lng !== null ? <CarteRayon lat={e.lat} lng={e.lng} rayon={e.rayon} nom={e.commune} pins={pins} />
             : <div style={{ ...carte, color: ACCENT }}>⚠ Lieu non situé : code postal inconnu.</div>}
+          {/* Les concurrents du rayon, numérotés comme sur la carte */}
+          {pot && (
+            <div style={{ ...carte, marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <span style={{ ...titreCarte, marginBottom: 0, flex: 1 }} title="Boulangeries et pâtisseries relevées par l’Étude de faisabilité (OpenStreetMap) dans le rayon, la plus proche d’abord">Concurrents sur la carte · {conc.length}</span>
+                <span style={{ fontSize: 11, color: MUT, whiteSpace: 'nowrap' }}><span style={{ color: VERT }}>●</span> ≥ 4,5 <span style={{ color: '#B0792A' }}>●</span> 4–4,5 <span style={{ color: '#B3261E' }}>●</span> &lt; 4</span>
+              </div>
+              {!conc.length && <div style={{ fontSize: 13, color: MUT }}>Aucune boulangerie relevée dans {pot.rayon} km{pot.zone ? '' : ' (relevés de l’Étude de faisabilité absents pour ce secteur ?)'}.</div>}
+              <div style={{ maxHeight: 380, overflowY: 'auto' }}>
+                {conc.map((c, i) => (
+                  <div key={c.id} title={c.extraits?.[0]?.texte ? `« ${c.extraits[0].texte} »` : c.adresse}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: '1px solid rgba(34,34,34,.06)', fontSize: 13, opacity: /CLOSED/i.test(c.statut ?? '') ? .5 : 1 }}>
+                    <span style={{ width: 22, height: 22, borderRadius: '50%', boxSizing: 'border-box', border: `2px solid ${couleurNote(c.note)}`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, flex: '0 0 auto' }}>{i + 1}</span>
+                    <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {c.url ? <a href={c.url} target="_blank" rel="noopener noreferrer" style={{ color: '#1C1A17', textDecoration: 'none' }}>{c.nom}</a> : c.nom}
+                      {/CLOSED/i.test(c.statut ?? '') && <span style={{ ...B_GR, marginLeft: 6 }}>fermé</span>}
+                    </span>
+                    <span style={{ width: 52, flex: '0 0 auto', textAlign: 'right' }}>{c.note != null ? <><span style={{ color: '#B0792A' }}>★</span> {(c.note ?? 0).toFixed(1).replace('.', ',')}</> : <span style={{ color: MUT }}>—</span>}</span>
+                    <span style={{ width: 62, flex: '0 0 auto', textAlign: 'right', fontSize: 12, color: MUT }}>{c.avis != null ? `${c.avis} avis` : ''}</span>
+                    <span style={{ width: 52, flex: '0 0 auto', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{c.km.toFixed(1).replace('.', ',')} km</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+      {/* Les photos des concurrents (Google), et la lecture de ceux que l'étude n'a pas encore lus */}
+      {pot && conc.length > 0 && (
+        <div style={carte}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            <span style={{ ...titreCarte, marginBottom: 0, flex: 1 }}>Photos des concurrents · Google</span>
+            {lecture && <span style={{ fontSize: 12, color: lecture.erreur ? ACCENT : MUT }}>{lecture.erreur ? `⚠ ${lecture.erreur}` : `Lecture ${lecture.fait}/${lecture.total}…`}</span>}
+            {sansGoogle.length > 0 && (
+              <button style={{ ...btn, border: `1px solid ${LIGNE}`, background: '#fff' }} disabled={!!lecture && !lecture.erreur || !pot.google} onClick={() => void relireGoogle()}
+                title={pot.google ? 'Note, avis et photo de Google pour les concurrents que l’étude n’a pas encore lus (gardés 30 jours)' : 'Clé Google absente : Paramètres → Connexions → Données du réseau'}>
+                ↻ Lire les avis et photos ({Math.min(40, sansGoogle.length)} concurrent{sansGoogle.length > 1 ? 's' : ''}, ≈ {Math.min(40, sansGoogle.length) * 2} appels)</button>
+            )}
+          </div>
+          {conc.some((c) => c.photo)
+            ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 12 }}>
+                {conc.map((c, i) => c.photo ? (
+                  <div key={c.id} title={c.photoAuteur ? `Photo : ${c.photoAuteur} (Google)` : 'Photo Google'}>
+                    <img src={c.photo} alt={c.nom} style={{ display: 'block', width: '100%', height: 110, objectFit: 'cover', borderRadius: 8, background: GRIS }} />
+                    <div style={{ fontSize: 12, marginTop: 5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i + 1}. {c.nom}</div>
+                    <div style={{ fontSize: 11.5, color: MUT }}>{c.note != null ? <><span style={{ color: '#B0792A' }}>★</span> {(c.note ?? 0).toFixed(1).replace('.', ',')} · {c.avis ?? 0} avis</> : '—'} · {c.km.toFixed(1).replace('.', ',')} km</div>
+                  </div>
+                ) : null)}
+              </div>
+            : <div style={{ fontSize: 13, color: MUT }}>{sansGoogle.length ? 'Pas encore de photo : lisez les avis et photos chez Google.' : 'Google n’a pas de photo de ces boulangeries.'}</div>}
+        </div>
+      )}
       {creer && (
         <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setCreer(false)}
           initial={{ city: e.commune, postalCode: e.cp, lat: e.lat, lng: e.lng, kind: 'prospect', status: 'Prospection' } as Partial<Opportunity>}
@@ -413,6 +532,30 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
   const basculer = (id: number) => { const s = new Set(coches); if (s.has(id)) s.delete(id); else s.add(id); setCoches(s) }
   const actifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => !c.inactif))
   const inactifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => c.inactif)).length
+  // Une liste trop longue (client, 6 nov. 2026 : « la liste est trop longue ») : chaque agence a UN état, un filtre en
+  // puces avec son compteur, une recherche et 25 lignes à la fois.
+  type EtatAg = 'joignable' | 'creer' | 'sans' | 'ecrite'
+  const etatAg = (a: ExpAgence): EtatAg => {
+    if (a.contacts.some((c) => !c.inactif)) return 'joignable'
+    if (a.agenceId === null) return a.email ? 'creer' : 'sans'
+    return a.contacts.some((c) => c.inactif && !/sans e-mail/i.test(c.raison ?? '')) ? 'ecrite' : 'sans'
+  }
+  const FILTRES: { k: EtatAg | 'toutes'; l: string; tip: string }[] = [
+    { k: 'joignable', l: 'Joignables', tip: 'Un contact avec e-mail, pas écrit depuis 90 jours : il peut recevoir l’e-mail' },
+    { k: 'creer', l: 'À créer', tip: 'Trouvées par Google, e-mail lu sur leur site : « Créer les fiches » les rend joignables' },
+    { k: 'sans', l: 'Sans e-mail', tip: 'Pas de site, e-mail introuvable ou à chercher, contact sans adresse' },
+    { k: 'ecrite', l: 'Déjà écrites', tip: 'Écrites il y a moins de 90 jours (ici ou pour un autre lieu), ou « Ne reçoit pas »' },
+    { k: 'toutes', l: 'Toutes', tip: 'Toutes les agences du rayon' },
+  ]
+  const compte = (k: EtatAg | 'toutes') => (ag ?? []).filter((a) => k === 'toutes' || etatAg(a) === k).length
+  const [filtre, setFiltre] = useState<EtatAg | 'toutes' | null>(null)
+  const filtreEff: EtatAg | 'toutes' = filtre ?? (compte('joignable') ? 'joignable' : compte('creer') ? 'creer' : 'toutes')
+  const [cherche, setCherche] = useState('')
+  const [nbVus, setNbVus] = useState(25)
+  useEffect(() => { setNbVus(25) }, [filtreEff, cherche])
+  const q = cherche.trim().toLowerCase()
+  const vues = (ag ?? []).filter((a) => (filtreEff === 'toutes' || etatAg(a) === filtreEff)
+    && (!q || [a.nom, a.ville, a.cp, a.email, ...a.contacts.flatMap((c) => [c.nom, c.email])].some((x) => (x ?? '').toLowerCase().includes(q))))
 
   return (
     <div>
@@ -432,9 +575,24 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
           <button style={btn} onClick={() => setCoches(new Set(actifs.map((c) => c.id)))}>Tout cocher</button>
           <button style={btn} onClick={() => setCoches(new Set())}>Tout décocher</button>
         </div>
+        {ag && ag.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+            {FILTRES.map((f) => {
+              const n = compte(f.k), on = filtreEff === f.k
+              return (
+                <button key={f.k} title={f.tip} onClick={() => setFiltre(f.k)} disabled={!n && f.k !== 'toutes'}
+                  style={{ ...btn, display: 'inline-flex', gap: 6, alignItems: 'center', background: on ? ACCENT : '#fff', color: on ? '#fff' : n ? '#1C1A17' : MUT, border: `1px solid ${on ? ACCENT : 'rgba(34,34,34,.12)'}` }}>
+                  {f.l}<span style={{ fontSize: 12, opacity: .8, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
+                </button>
+              )
+            })}
+            <input value={cherche} onChange={(ev) => setCherche(ev.target.value)} placeholder="Rechercher une agence, une ville, un e-mail…" style={{ ...champ, width: 260, marginLeft: 'auto' }} />
+          </div>
+        )}
         {!ag && <div style={{ color: MUT }}>Lecture…</div>}
         {ag && ag.length === 0 && <div style={{ color: MUT }}>Aucune agence dans le rayon : lancez la recherche Google.</div>}
-        {ag?.map((a) => (
+        {ag && ag.length > 0 && !vues.length && <div style={{ color: MUT, padding: '8px 0' }}>Aucune agence {q ? 'ne correspond à la recherche' : 'dans ce filtre'}.</div>}
+        {vues.slice(0, nbVus).map((a) => (
           <div key={(a.agenceId ?? '') + a.placeId} style={{ borderTop: `0.5px solid ${LIGNE}`, padding: '7px 0' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ width: 22, flex: '0 0 auto' }} />
@@ -461,6 +619,13 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
             ))}
           </div>
         ))}
+        {vues.length > nbVus && (
+          <div style={{ borderTop: `0.5px solid ${LIGNE}`, paddingTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span style={{ fontSize: 12.5, color: MUT, flex: 1 }}>{nbVus} sur {vues.length}</span>
+            <button style={btn} onClick={() => setNbVus((n) => n + 25)}>Voir 25 de plus</button>
+            <button style={btn} onClick={() => setNbVus(vues.length)}>Tout voir</button>
+          </div>
+        )}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button style={btnHaut} onClick={onSuite}>E-mail + brochure aux {coches.size} →</button>

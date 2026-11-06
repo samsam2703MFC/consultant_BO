@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onEffacerTest }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, onEffacerTest }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -72,6 +72,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   onEffacer?: (nom: string, email: string) => void
   /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
+  onDateDip?: (nom: string, jour: string) => void
   /** TEMPORAIRE (débogage) : efface la fiche de test du client en un clic (administrateur). */
   onEffacerTest?: () => void
 }) {
@@ -390,7 +391,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         <AssistantContrat candidates={candidates} stages={stages} templates={templates} suivi={suivi} initial={assistant} onCandidat={setAssistant}
           dipIdx={dipIdx} sigIdx={sigIdx} onGenerer={onGenerer} onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={(id) => { setAssistant(null); onCountdown(id) }} onFlash={onFlash} onConditions={onConditions}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil}
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip}
           onAvenant={(nom) => {
             const docs = suivi?.docs[nom] ?? {}
             const c = candidates.find((x) => x.name === nom)

@@ -72,7 +72,9 @@ const badgeLigne = (l: CdnLigne, w = 120) => (
 
 type Filtre = 'tous' | 'avenir' | 'retard' | 'dater' | 'faits'
 
-export default function VueCountdown({ candidates, stages, projetInitial, onProjet, onOuvrirFiche, onRetard, onFlash }: {
+export default function VueCountdown({ candidates, stages, projetInitial, onProjet, onOuvrirFiche, onRetard, onFlash, integre }: {
+  /** Dans Paramètres → Countdown : le titre est celui des Paramètres. */
+  integre?: boolean
   candidates: Candidate[]; stages: Stage[]
   /** Projet ouvert par l'adresse (#/countdown/<id>) ; 0 = le modèle. */
   projetInitial: number | null
@@ -94,6 +96,8 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   const [erreur, setErreur] = useState('')
   const auj = aujIso()
   const estModele = selId === 0
+  // le sous-menu des Paramètres (Countdowns des franchisés · Modèle par défaut) change le projet affiché
+  useEffect(() => { setSelId((x) => (x === projetInitial ? x : projetInitial)) }, [projetInitial])
 
   const relireListe = async () => {
     const r = await lireCountdowns()
@@ -107,7 +111,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   }
   useEffect(() => { void relireListe() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setDetail(null); setP(null); setModele(null); if (selId != null) void relire(selId) }, [selId])   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (selId == null && liste?.length) choisir(liste.find((x) => !x.archive)?.id ?? liste[0].id) }, [liste])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (selId == null && liste?.length) choisir(liste.find((x) => !x.archive)?.id ?? liste[0].id) }, [liste, selId])   // eslint-disable-line react-hooks/exhaustive-deps
   const choisir = (id: number | null) => { setSelId(id); onProjet(id) }
 
   // Candidats signés sans countdown : un clic le crée (il se crée aussi seul à la validation de « Signature »).
@@ -347,12 +351,17 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   const piecesDetail = detail == null ? [] : (estModele ? modele?.pieces[String(detail)] : p?.pieces[String(detail)]) ?? []
 
   return (
-    <div className="crm-cdn" style={{ display: 'grid', gridTemplateColumns: '260px minmax(0, 1fr)', gap: 18, alignItems: 'start' }}>
-      {/* ---- Projets ---- */}
-      <aside className="crm-cdn-liste" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
+    <div className="crm-cdn" style={{ display: 'grid', gridTemplateColumns: integre && estModele ? 'minmax(0, 1fr)' : '260px minmax(0, 1fr)', gap: 18, alignItems: 'start' }}>
+      {/* ---- Projets ---- (dans les Paramètres, le modèle est un sous-menu : la liste ne s'affiche pas avec lui) */}
+      {!(integre && estModele) && <aside className="crm-cdn-liste" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '14px 14px 8px' }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 400 }} title="Le compte à rebours de chaque ouverture : l'équipe règle les points ici, le franchisé les suit dans son app">Countdown</h1>
-          <span style={{ fontSize: 13, color: MUT }}>{liste?.filter((x) => !x.archive).length ?? ''}</span>
+          {integre
+            ? <span style={{ fontSize: 13, color: '#1C1A17' }}>Dossiers</span>
+            : <h1 style={{ margin: 0, fontSize: 20, fontWeight: 400 }} title="Le compte à rebours de chaque ouverture : l'équipe règle les points ici, le franchisé les suit dans son app">Countdown</h1>}
+          {liste && (() => {
+            const actifs = liste.filter((x) => !x.archive).length, arch = liste.length - actifs
+            return <span style={{ fontSize: 12, color: MUT }}>{actifs} en cours{arch ? ` · ${arch} archivé${arch > 1 ? 's' : ''}` : ''}</span>
+          })()}
         </div>
         {liste === null && !erreur && <div style={{ padding: '6px 14px 14px', fontSize: 13, color: MUT }}>Lecture…</div>}
         {erreur && <div style={{ padding: '6px 14px 14px', fontSize: 13, color: ROUGE }}>⚠ {erreur}</div>}
@@ -384,6 +393,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
             ))}
           </>
         )}
+        {!integre && <>
         <div style={{ padding: '7px 14px 5px', fontSize: 10, fontWeight: 400, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>Modèle</div>
         <button type="button" onClick={() => choisir(0)}
           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '10px 14px', border: 'none', borderTop: `1px solid ${LIGNE}`, background: estModele ? '#F6EDEE' : '#fff', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
@@ -391,14 +401,15 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
           <span style={{ flex: 1, fontSize: 13.5, fontWeight: 400 }}>Modèle par défaut</span>
           <span style={{ fontSize: 11.5, color: MUT }}>{nbModele} points</span>
         </button>
-      </aside>
+        </>}
+      </aside>}
 
       {/* ---- Éditeur ---- */}
       <section style={{ minWidth: 0 }}>
         {selId == null && <div style={{ fontSize: 13, color: MUT, padding: 20 }}>Aucun countdown choisi.</div>}
         {estModele && (
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 400 }} title="Les countdowns déjà créés ne changent pas : le modèle sert aux prochains contrats signés">Modèle par défaut</h2>
+            {!integre && <h2 style={{ margin: 0, fontSize: 22, fontWeight: 400 }} title="Les countdowns déjà créés ne changent pas : le modèle sert aux prochains contrats signés">Modèle par défaut</h2>}
             <span style={{ fontSize: 13, color: MUT }}>{modele?.points.length ?? ''} points · dates en jours avant l'ouverture</span>
           </div>
         )}

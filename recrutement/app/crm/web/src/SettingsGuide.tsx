@@ -12,6 +12,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { listForms, listTemplates, type AiSettings, type CrmForm } from './api'
+import { RUBRIQUES } from './parametres'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
@@ -27,6 +28,7 @@ type Check = {
   title: string
   detail: string
   tab: string
+  sous?: string
 }
 
 const card: React.CSSProperties = {
@@ -37,60 +39,66 @@ const card: React.CSSProperties = {
 /* --- Registre de recherche : un réglage, l'onglet qui le porte, ses synonymes.
  *     Les mots-clés comptent autant que le libellé : on cherche « mot de passe »
  *     en pensant à l'espace candidat, « facture » en pensant aux documents. --- */
-const INDEX: { label: string; tab: string; where: string; keys: string }[] = [
-  { label: 'Envoi des e-mails (SMTP)', tab: 'email', where: 'Connexions › E-mail', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe' },
-  { label: 'SMS (SMSAPI)', tab: 'sms', where: 'Connexions › SMS', keys: 'sms smsapi jeton token téléphone numéro test pays' },
+type Entree = { label: string; tab: string; sous?: string; where?: string; keys: string }
+const INDEX: Entree[] = [
+  { label: 'Envoi des e-mails (SMTP)', tab: 'email', keys: 'mail smtp serveur expéditeur envoi courriel port ssl tls mot de passe imap réception relève' },
+  { label: 'Adresse du site', tab: 'email', keys: 'url site lien questionnaire domaine adresse' },
+  { label: 'SMS (SMSAPI)', tab: 'sms', keys: 'sms smsapi jeton token téléphone numéro test pays réponses accusé réception 2-way' },
   // La CONNEXION seulement (ouverte à tout compte). Le jeton collé est celui de
   // l'utilisateur système : « Connecter et tester » en tire le jeton de la Page.
-  { label: 'Connexion Facebook / Instagram (Lead Ads)', tab: 'meta', where: 'Connexions › Meta', keys: 'facebook instagram meta lead ads connexion connecter tester webhook adresse de rappel publicité jeton utilisateur système page app application clé secrète' },
-  // Ce qu'on fait des leads vit hors des Paramètres, dans l'onglet Leads :
-  // App ouvre l'écran (onGo('leads')) au lieu d'un onglet de réglages.
-  { label: 'Leads Facebook / Instagram reçus', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'leads reçus journal liste rafraîchir rattrapage récupérer sans e-mail erreur facebook instagram meta cron' },
-  { label: 'Formulaires Meta : emplacement et langue à valider', tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'formulaire formulaires meta facebook instagram emplacement langue valider anglais en_us mapping suggestion' },
-  { label: "Importer l'historique des leads", tab: 'leads', where: 'Onglet Leads (barre du haut)', keys: 'import importer historique leads passés silencieux accusé récupérer facebook instagram meta' },
-  { label: 'Prévenir à chaque nouveau lead', tab: 'meta', where: 'Connexions › Meta › Formulaires Facebook / Instagram', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
-  { label: 'Google Agenda', tab: 'google', where: 'Connexions › Google', keys: 'google agenda calendrier rendez-vous synchronisation gcal' },
-  { label: 'Assistant IA', tab: 'ia', where: 'Connexions › Intelligence artificielle', keys: 'ia intelligence anthropic claude note reformulation' },
-  { label: 'Signature électronique (DocuSign)', tab: 'signature', where: 'Connexions › Signature', keys: 'docusign signature contrat électronique' },
-  { label: 'Adresse du site', tab: 'email', where: 'Connexions › E-mail', keys: 'url site lien questionnaire domaine adresse' },
-  { label: 'Étapes du parcours', tab: 'parcours', where: 'Recrutement › Parcours', keys: 'étape parcours modèle e-mail bloquant documents durée ordre' },
-  { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'parcours', where: 'Recrutement › Parcours › Règles', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
-  { label: 'Traductions NL / EN des e-mails', tab: 'parcours', where: 'Recrutement › Parcours › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
-  { label: 'Formulaires & pondération', tab: 'questionnaires', where: 'Recrutement › Questionnaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
-  { label: 'Contenus de la page franchise', tab: 'franchise', where: 'Recrutement › Page franchise', keys: 'landing page franchise offre chiffres équipe photos vidéos site public' },
-  { label: 'Modèles de documents', tab: 'modeles', where: 'Documents › Modèles', keys: 'document modèle contrat dip dossier variables pdf mise en page' },
-  { label: 'Coordonnées & consultants référents', tab: 'contacts', where: 'Équipe › Contacts & notifications', keys: 'contact recruteur e-mail référent marque' },
-  { label: 'Lieux de rendez-vous', tab: 'rendezvous', where: 'Recrutement › Rendez-vous', keys: 'lieu rendez-vous adresse entretien visio bureau couleur' },
-  { label: "Motifs d'arrêt du parcours", tab: 'parcours', where: 'Recrutement › Parcours › Règles', keys: 'arrêt abandon motif raison clôture stop' },
-  { label: 'Campagnes (coût, plateforme, magasins)', tab: 'campagnes', where: 'Recrutement › Campagnes', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
-  { label: 'Notifications', tab: 'contacts', where: 'Équipe › Contacts & notifications', keys: 'notification alerte push navigateur' },
-  { label: 'Mise en page des e-mails', tab: 'miseenpage', where: 'Documents › Mise en page', keys: 'mise en page e-mail html signature entête pied' },
-  { label: 'Consultants & droits', tab: 'consultants', where: 'Équipe › Consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },
+  { label: 'Connexion Facebook / Instagram (Lead Ads)', tab: 'meta', sous: 'formulaires', keys: 'facebook instagram meta lead ads connexion connecter tester webhook adresse de rappel jeton utilisateur système page app application clé secrète' },
+  { label: 'Prévenir à chaque nouveau lead', tab: 'meta', sous: 'formulaires', keys: 'destinataire notification nouveau lead candidature demande page franchise alerte équipe e-mail' },
+  { label: 'Publicités Meta (compte publicitaire, Page, DSA)', tab: 'meta', sous: 'publicites', keys: 'publicité pub meta ads compte publicitaire dsa campagne budget social' },
+  // Ce qu'on fait des leads vit hors des Paramètres, dans l'écran Leads :
+  // App ouvre l'écran (onGo('leads')) au lieu d'une rubrique.
+  { label: 'Leads Facebook / Instagram reçus', tab: 'leads', where: 'Écran Leads', keys: 'leads reçus journal liste rafraîchir rattrapage récupérer sans e-mail erreur facebook instagram meta cron' },
+  { label: 'Formulaires Meta : emplacement et langue à valider', tab: 'leads', where: 'Écran Leads', keys: 'formulaire formulaires meta facebook instagram emplacement langue valider anglais en_us mapping suggestion' },
+  { label: "Importer l'historique des leads", tab: 'leads', where: 'Écran Leads', keys: 'import importer historique leads passés silencieux accusé récupérer facebook instagram meta' },
+  { label: 'Google Agenda', tab: 'google', keys: 'google agenda calendrier rendez-vous synchronisation gcal adresses maps' },
+  { label: 'Assistant IA', tab: 'ia', keys: 'ia intelligence anthropic claude note reformulation traduction' },
+  { label: 'Signature électronique (DocuSign)', tab: 'signature', keys: 'docusign signature contrat électronique' },
+  { label: 'Cockpit (chiffres des boutiques)', tab: 'donnees', sous: 'cockpit', keys: 'cockpit chiffres boutiques ca bo consultant api' },
+  { label: 'TF Buddy (référentiel de formation)', tab: 'donnees', sous: 'tfbuddy', keys: 'tf buddy tfbuddy compétences formation évaluations' },
+  { label: 'Étude de faisabilité (clé Google Places)', tab: 'donnees', sous: 'scouting', keys: 'scouting étude faisabilité google places clé concurrents' },
+  { label: "Clés d'intégration", tab: 'cles', keys: 'clés clé secret jeton crm_keys intégration' },
+  { label: 'Étapes du parcours', tab: 'parcours', sous: 'etapes', keys: 'étape parcours modèle e-mail bloquant documents durée ordre phases cases à cocher délai' },
+  { label: 'Qui fait quoi (consultant par étape)', tab: 'parcours', sous: 'etapes', keys: 'qui fait quoi consultant responsable étape' },
+  { label: 'Traductions NL / EN des e-mails', tab: 'parcours', sous: 'etapes', where: 'Recrutement › Parcours › une étape › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
+  { label: "Motifs d'arrêt du parcours", tab: 'parcours', sous: 'motifs', keys: 'arrêt abandon motif raison clôture stop' },
+  { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'parcours', sous: 'silence', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
+  { label: 'Formulaires & pondération', tab: 'questionnaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
+  { label: 'Créneaux de rendez-vous', tab: 'rendezvous', sous: 'creneaux', keys: 'créneau créneaux horaire disponibilité agenda rendez-vous' },
+  { label: 'Lieux de rendez-vous & responsables de site', tab: 'rendezvous', sous: 'lieux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur responsable site' },
+  { label: 'Campagnes (coût, plateforme, magasins)', tab: 'campagnes', keys: 'campagne publicité marketing budget facebook google meta source coût lead magasin' },
+  { label: 'Contenus de la page franchise', tab: 'franchise', sous: 'contenus', keys: 'landing page franchise offre chiffres équipe site public' },
+  { label: 'Photos et vidéos de la page franchise', tab: 'franchise', sous: 'photos', keys: 'photos vidéos carrousel page franchise' },
+  { label: 'Conditions du contrat (montants, redevances…)', tab: 'conditions', keys: 'conditions contrat redevance droit entrée montants formation bail dip réseau lieu' },
+  { label: 'Registre légal (documents de la marque)', tab: 'registre', sous: 'docs', keys: 'registre légal marque certificat bilan expiration annexe' },
+  { label: 'Chaîne des contrats (DIP → contrat)', tab: 'registre', sous: 'modeles', keys: 'chaîne contrats dip contrat variables données' },
+  { label: 'Modèles de documents', tab: 'modeles', keys: 'document modèle contrat dip dossier variables pdf annexes guide' },
+  { label: 'Mise en page des documents', tab: 'miseenpage', sous: 'documents', keys: 'mise en page document papier marges logo en-tête pied police' },
+  { label: 'Mise en page des e-mails', tab: 'miseenpage', sous: 'emails', keys: 'mise en page e-mail html signature entête pied' },
+  { label: "Référentiel d'implantation", tab: 'referentiel', keys: 'référentiel implantation compte de résultat financement catalogue postes prix m² fournisseurs' },
+  { label: 'Countdown : modèle par défaut', tab: 'countdown', sous: 'modele', keys: 'countdown compte à rebours ouverture modèle points' },
+  { label: 'Coordonnées & consultants référents', tab: 'contacts', sous: 'contacts', keys: 'contact recruteur e-mail référent marque' },
+  { label: 'Notifications', tab: 'contacts', sous: 'notifications', keys: 'notification alerte push navigateur' },
+  { label: 'Consultants & droits', tab: 'consultants', keys: 'consultant utilisateur compte droit administrateur journal traçabilité' },
 ]
 
-export default function SettingsGuide({ settings, stages, onGo }: {
-  settings: AiSettings; stages: Stage[]; onGo: (tab: string) => void
-}) {
-  const [q, setQ] = useState('')
-  const [forms, setForms] = useState<CrmForm[] | null>(null)
-  const [docs, setDocs] = useState<number | null>(null)
-  const [open, setOpen] = useState(false)
+/** « Famille › Rubrique › Sous-menu », lu dans parametres.ts : le chemin dit toujours ce que montre le menu. */
+function cheminDe(e: Entree): string {
+  if (e.where) return e.where
+  const r = RUBRIQUES.find((x) => x.k === e.tab)
+  if (!r) return ''
+  const so = r.sous?.find((x) => x.k === e.sous)
+  return `${r.famille} › ${r.label}${so ? ' › ' + so.label : ''}`
+}
 
-  useEffect(() => {
-    listForms().then(setForms).catch(() => setForms([]))
-    listTemplates().then((t) => setDocs(t.length)).catch(() => setDocs(0))
-  }, [])
-
-  const hits = useMemo(() => {
-    const n = q.trim().toLowerCase()
-    if (n.length < 2) return []
-    return INDEX.filter((e) => (e.label + ' ' + e.where + ' ' + e.keys).toLowerCase().includes(n)).slice(0, 8)
-  }, [q])
-
-  const checks = useMemo<Check[]>(() => {
+/** Ce qui manque encore pour que le parcours fonctionne — lu aussi par le menu (point bordeaux sur la rubrique). */
+export function controles(settings: AiSettings, stages: Stage[]): Check[] {
     const out: Check[] = []
-    const add = (level: Level, critical: boolean, title: string, detail: string, tab: string) =>
-      out.push({ level, critical, title, detail, tab })
+    const add = (level: Level, critical: boolean, title: string, detail: string, tab: string, sous?: string) =>
+      out.push({ level, critical, title, detail, tab, sous })
 
     // 1. E-mail : tout le parcours candidat passe par là.
     add(settings.smtpConfigured ? 'ok' : 'todo', true, 'Envoi des e-mails',
@@ -112,15 +120,15 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       stages.length === 0 ? 'Aucune étape définie : le parcours candidat est vide.'
         : noMail.length ? `${noMail.length} étape(s) sans modèle d'e-mail (${noMail.map((s) => s.name).join(', ')}) : leur validation n'écrira rien au candidat.`
           : `${stages.length} étapes, toutes avec un modèle d'e-mail.`,
-      'parcours')
+      'parcours', 'etapes')
 
     // 4. Où arrivent les candidatures (page franchise, Facebook, Instagram).
     //    Réglé dans « Prévenir à chaque nouveau lead » (Intégrations, admin).
     const to = settings.leadMailTo || settings.recruiterEmail || ''
     add(to ? 'ok' : 'todo', true, 'Destinataire des candidatures',
       to ? `Les nouveaux leads (page franchise, Facebook, Instagram) sont annoncés à ${to}.`
-        : 'Aucune adresse : un nouveau lead (page franchise, Facebook, Instagram) ne préviendra personne. Réglage : Connexions › Meta › Formulaires Facebook / Instagram.',
-      'meta')
+        : 'Aucune adresse : un nouveau lead (page franchise, Facebook, Instagram) ne préviendra personne. Réglage : Connexions › Meta › Formulaires de prospects.',
+      'meta', 'formulaires')
 
     // 5. Lieux de rendez-vous — seulement si une étape en demande un.
     const needsAppt = stages.some((s) => s.needsAppointment)
@@ -130,7 +138,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       add(locs ? 'ok' : 'todo', false, 'Lieux de rendez-vous',
         locs ? `${locs} lieu(x) proposés à la prise de rendez-vous.`
           : "Des étapes demandent un rendez-vous mais aucun lieu n'est proposé : le consultant devra le taper à chaque fois.",
-        'rendezvous')
+        'rendezvous', 'lieux')
     }
 
     // 6. Agenda Google : confort, pas vital — le CRM garde ses rappels seul.
@@ -148,7 +156,35 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       'sms')
 
     return out
-  }, [settings, stages, forms, docs])
+}
+
+/** Les rubriques qui ont quelque chose à régler (niveau « à régler »). */
+export function rubriquesARegler(settings: AiSettings, stages: Stage[]): Map<string, string> {
+  const m = new Map<string, string>()
+  for (const x of controles(settings, stages)) if (x.level === 'todo' && !m.has(x.tab)) m.set(x.tab, x.title)
+  return m
+}
+
+export default function SettingsGuide({ settings, stages, onGo }: {
+  settings: AiSettings; stages: Stage[]; onGo: (tab: string, sous?: string) => void
+}) {
+  const [q, setQ] = useState('')
+  const [forms, setForms] = useState<CrmForm[] | null>(null)
+  const [docs, setDocs] = useState<number | null>(null)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    listForms().then(setForms).catch(() => setForms([]))
+    listTemplates().then((t) => setDocs(t.length)).catch(() => setDocs(0))
+  }, [])
+
+  const hits = useMemo(() => {
+    const n = q.trim().toLowerCase()
+    if (n.length < 2) return []
+    return INDEX.filter((e) => (e.label + ' ' + cheminDe(e) + ' ' + e.keys).toLowerCase().includes(n)).slice(0, 8)
+  }, [q])
+
+  const checks = useMemo(() => controles(settings, stages), [settings, stages, forms, docs])
 
   const todo = checks.filter((c) => c.level === 'todo')
   const info = checks.filter((c) => c.level === 'info')
@@ -163,86 +199,77 @@ export default function SettingsGuide({ settings, stages, onGo }: {
   )
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
-      {/* ---- Retrouver un réglage sans savoir dans quel onglet il vit ---- */}
-      <div style={card}>
-        <input
-          value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage — « sms », « mot de passe », « pondération »…"
-          style={{
-            width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.14)', background: '#fff',
-            borderRadius: 10, padding: '10px 13px', fontSize: '13.5px', fontFamily: FONT, color: '#1C1A17',
-          }}
-        />
-        {q.trim().length >= 2 && (
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {hits.length === 0 && <div style={{ fontSize: '12.5px', color: '#7A736A', padding: '6px 2px' }}>Aucun réglage ne correspond.</div>}
-            {hits.map((h) => (
-              <button key={h.label} onClick={() => { onGo(h.tab); setQ('') }}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left', width: '100%',
-                  border: 'none', background: 'transparent', borderRadius: 8, padding: '8px 8px',
-                  cursor: 'pointer', fontFamily: FONT, color: '#1C1A17',
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = '#EDE7DE' }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}>
-                <span style={{ fontSize: '13.5px', fontWeight: 400 }}>{h.label}</span>
-                <span style={{ fontSize: '11.5px', color: '#7A736A' }}>{h.where}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* ---- Ce qui manque encore, et ce que ça empêche ---- */}
-      <div style={card}>
-        <button onClick={() => setOpen((o) => !o)}
-          style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', fontFamily: FONT, textAlign: 'left' }}>
-          <span style={{ fontSize: '14px', fontWeight: 400, color: '#1C1A17' }}>Votre configuration</span>
-          <span style={{ fontSize: '12.5px', color: '#7A736A' }}>
-            {ready} prêt{ready > 1 ? 's' : ''}
-            {todo.length > 0 && <> · <b style={{ color: ACCENT }}>{todo.length} à régler</b></>}
-            {info.length > 0 && <> · <span style={{ color: WARN }}>{info.length} facultatif{info.length > 1 ? 's' : ''}</span></>}
-          </span>
-          <span style={{ marginLeft: 'auto', fontSize: '12px', color: '#7A736A' }}>{open ? 'Masquer' : 'Voir le détail'}</span>
+    <div style={{ marginBottom: 18, fontFamily: FONT }}>
+      {/* Une seule ligne : retrouver un réglage · l'état de la configuration (client, 6 nov. 2026 : « que ce soit lisible ») */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: '1 1 340px', minWidth: 0 }}>
+          <input
+            value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage — « sms », « redevance », « créneau »…"
+            aria-label="Rechercher un réglage" onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }}
+            style={{
+              width: '100%', boxSizing: 'border-box', border: '1px solid #E6E0D8', background: '#fff',
+              borderRadius: 8, padding: '9px 12px', fontSize: '13.5px', fontFamily: FONT, color: '#1C1A17',
+            }}
+          />
+          {q.trim().length >= 2 && (
+            <div style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, top: 'calc(100% + 4px)', background: '#fff', border: '1px solid #E6E0D8', borderRadius: 12, padding: 6, boxShadow: '0 10px 28px rgba(34,34,34,.12)', display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {hits.length === 0 && <div style={{ fontSize: '12.5px', color: '#7A736A', padding: '6px 8px' }}>Aucun réglage ne correspond.</div>}
+              {hits.map((h) => (
+                <button key={h.label} onClick={() => { onGo(h.tab, h.sous); setQ('') }}
+                  style={{
+                    display: 'flex', alignItems: 'baseline', gap: 10, textAlign: 'left', width: '100%',
+                    border: 'none', background: 'transparent', borderRadius: 8, padding: '8px 8px',
+                    cursor: 'pointer', fontFamily: FONT, color: '#1C1A17',
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = '#EDE7DE' }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 400 }}>{h.label}</span>
+                  <span style={{ fontSize: '11.5px', color: '#7A736A', marginLeft: 'auto', textAlign: 'right' }}>{cheminDe(h)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open}
+          title={`Application compilée le ${buildStamp()} — si une nouveauté manque, rechargez avec Ctrl+Maj+R (⌘+Maj+R sur Mac).`}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flex: '0 0 auto', border: '1px solid #E6E0D8', background: '#fff', borderRadius: 8, padding: '8px 12px', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', color: '#5C5852' }}>
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: todo.length ? ACCENT : info.length ? '#B0792A' : OK }} />
+          {todo.length ? <span style={{ color: ACCENT }}>{todo.length} à régler</span> : <span>Configuration prête</span>}
+          {info.length > 0 && <span style={{ color: '#7A736A' }}>· {info.length} facultatif{info.length > 1 ? 's' : ''}</span>}
+          <span aria-hidden style={{ color: '#B8B2A8' }}>{open ? '▾' : '▸'}</span>
         </button>
+      </div>
 
-        {!open && blocking > 0 && (
-          <div style={{ marginTop: 10, fontSize: '12.5px', color: ACCENT, lineHeight: 1.6 }}>
-            {blocking} réglage{blocking > 1 ? 's' : ''} indispensable{blocking > 1 ? 's' : ''} manque{blocking > 1 ? 'nt' : ''} — une partie du parcours ne fonctionnera pas.
-          </div>
-        )}
-
-        {open && (
-          <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {[...todo, ...info, ...checks.filter((c) => c.level === 'ok')].map((c) => (
-              <div key={c.title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 0', borderTop: '1px solid rgba(34,34,34,.06)' }}>
-                {dot(c.level)}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17' }}>
-                    {c.title}
-                    {/* Le badge accompagne le rouge seulement : « indispensable »
-                        sur une pastille ambre se contredit à l'œil. */}
-                    {c.critical && c.level === 'todo' && <span style={{ fontSize: '10.5px', color: ACCENT, marginLeft: 7, fontWeight: 400 }}>INDISPENSABLE</span>}
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.55, marginTop: 2 }}>{c.detail}</div>
+      {open && (
+        <div style={{ ...card, marginTop: 10, padding: '6px 18px' }}>
+          {blocking > 0 && (
+            <div style={{ padding: '8px 0', fontSize: '12.5px', color: ACCENT, lineHeight: 1.6 }}>
+              {blocking} réglage{blocking > 1 ? 's' : ''} indispensable{blocking > 1 ? 's' : ''} manque{blocking > 1 ? 'nt' : ''} — une partie du parcours ne fonctionnera pas.
+            </div>
+          )}
+          {[...todo, ...info, ...checks.filter((c) => c.level === 'ok')].map((c, i) => (
+            <div key={c.title} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '9px 0', borderTop: i || blocking > 0 ? '1px solid rgba(34,34,34,.06)' : 'none' }}>
+              {dot(c.level)}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17' }}>
+                  {c.title}
+                  {c.critical && c.level === 'todo' && <span style={{ fontSize: '10.5px', color: ACCENT, marginLeft: 7, fontWeight: 400 }}>INDISPENSABLE</span>}
                 </div>
-                {c.level !== 'ok' && (
-                  <button onClick={() => onGo(c.tab)}
-                    style={{ flex: '0 0 auto', border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '5px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
-                    Régler
-                  </button>
-                )}
+                <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.55, marginTop: 2 }}>{c.detail}</div>
               </div>
-            ))}
+              {c.level !== 'ok' && (
+                <button onClick={() => { onGo(c.tab, c.sous); setOpen(false) }}
+                  style={{ flex: '0 0 auto', border: '1px solid #E6E0D8', background: '#fff', color: '#1C1A17', borderRadius: 8, padding: '5px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
+                  Régler ›
+                </button>
+              )}
+            </div>
+          ))}
+          <div style={{ fontSize: '11.5px', color: '#B8B2A8', padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.06)' }}>
+            Application compilée le {buildStamp()} · si une nouveauté manque, rechargez avec Ctrl+Maj+R (⌘+Maj+R sur Mac).
           </div>
-        )}
-      </div>
-
-      {/* Version chargée par CE navigateur. Une nouveauté « absente » est le plus
-          souvent un fichier gardé en cache : cette ligne le rend vérifiable. */}
-      <div style={{ fontSize: '11.5px', color: '#B8B2A8', fontFamily: FONT, paddingLeft: 2 }}>
-        Application compilée le {buildStamp()} · si une nouveauté manque, rechargez avec Ctrl+Maj+R (⌘+Maj+R sur Mac).
-      </div>
+        </div>
+      )}
     </div>
   )
 }

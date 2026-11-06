@@ -43,8 +43,9 @@ import Analytics from './Analytics'
 import Leads, { suggererLieux, type LieuActif } from './Leads'
 import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './noteLead'
 import SettingsHub from './SettingsHub'
-import { FAMILLES, RUBRIQUES, rubriqueDe, type Rubrique } from './parametres'
-import SettingsGuide from './SettingsGuide'
+import { FAMILLES, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
+type OngletParcours = 'etapes' | 'motifs' | 'silence'
+import SettingsGuide, { rubriquesARegler } from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
 import PremierMailGroupe from './PremierMailGroupe'
@@ -54,6 +55,7 @@ import VueAgences from './VueAgences'
 import VueBiens from './VueBiens'
 import VueReseau from './VueReseau'
 import VueCountdown from './VueCountdown'
+import ConditionsContrat from './ConditionsContrat'
 import VueManuel, { type OngletManuel } from './VueManuel'
 import VueAppMobile from './VueAppMobile'
 import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
@@ -547,7 +549,7 @@ export default function App() {
   /** « 📁 Fichiers » : le projet ouvert (id d'emplacement, 0 = Réseau) ; `fichiersTick` fait relire après un envoi. */
   const [projetSel, setProjetSel] = useState<number | null>(() => { const id = routeId('fichiers'); return /^\d+$/.test(id) ? Number(id) : null })
   /** Countdown d'ouverture affiché (0 = le modèle) ; points en retard de tous les dossiers (pastille du menu). */
-  const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown'); return /^\d+$/.test(id) ? Number(id) : null })
+  const [cdnSel, setCdnSel] = useState<number | null>(() => { const id = routeId('countdown') || (routeSection('parametres') === 'countdown' ? routeId('parametres') : ''); return id === 'modele' ? 0 : /^\d+$/.test(id) ? Number(id) : null })
   // Manuel du réseau : l'onglet et le standard ouvert (#/manuel-du-reseau[/tablettes][/<id du standard>] ; #/manuel-operatoire y mène).
   const [mnOnglet, setMnOnglet] = useState<OngletManuel>(() => (routeSection('manuel-du-reseau') || 'classeur') as OngletManuel)
   const [gdOnglet, setGdOnglet] = useState<OngletGuides>(() => (routeSection('guides') || 'dossiers') as OngletGuides)
@@ -585,14 +587,22 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
   // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
-  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean } | null>(null)
+  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean; express?: boolean } | null>(null)
   // Légal → Contrats : relit son suivi après chaque génération lancée depuis lui (assistant, avenant).
   const [contratsRev, setContratsRev] = useState(0)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
   const [callBusy, setCallBusy] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() => rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')))
   // Parcours : « Étapes & phases » ou « Règles » (motifs d'arrêt, leads sans réponse).
-  const [parcoursOnglet, setParcoursOnglet] = useState<'etapes' | 'regles'>(() => (/motif|silence|sans-reponse/.test(routeId('parametres')) ? 'regles' : 'etapes'))
+  const [parcoursOnglet, setParcoursOnglet] = useState<OngletParcours>(() => sousDe('parcours', routeId('parametres')) as OngletParcours)
+  /** Paramètres → Référentiel implantation : la partie du sous-menu (#/parametres/referentiel/<partie>). */
+  const [refPartie, setRefPartie] = useState<'pnl' | 'financement' | 'catalogue' | 'references'>(() => {
+    const id = routeSection('parametres') === 'referentiel' ? routeId('parametres') : ''
+    return (['pnl', 'financement', 'catalogue', 'references'] as const).find((x) => x === id) ?? 'pnl'
+  })
+  /** Familles des Paramètres repliées (choix du poste). */
+  const [paramReplies, setParamReplies] = useState<string[]>(() => { try { const v = JSON.parse(localStorage.getItem('atelierby.crm.paramReplies') || '[]'); return Array.isArray(v) ? v : [] } catch { return [] } })
+  const basculerFamille = (t: string) => setParamReplies((l) => { const n = l.includes(t) ? l.filter((x) => x !== t) : [...l, t]; try { localStorage.setItem('atelierby.crm.paramReplies', JSON.stringify(n)) } catch { /* poste sans stockage */ } return n })
   // L'ancien écran « Implantations » (#/implantations) vit désormais dans Paramètres → Référentiel implantation.
   useEffect(() => { if (s.view === 'implantations') { setSettingsTab('referentiel'); set({ view: 'settings', openIdx: null, openCand: null }) } }, [s.view])   // eslint-disable-line react-hooks/exhaustive-deps
   /** Bloc des Paramètres nommé par l'adresse (#/parametres/<onglet>/<bloc>), pour l'onglet `tab`. */
@@ -603,13 +613,24 @@ export default function App() {
    *  les écrans y renvoient au lieu d'en garder une copie. */
   /** Paramètres : une rubrique, ou un ancien onglet (« integrations »…) et son bloc — `rubriqueDe` (parametres.ts). */
   const allerReglages = (t: string, ancre = '') => {
-    setSettingsTab(rubriqueDe(t, ancre)); if (/motif|silence|sans-reponse/.test(ancre)) setParcoursOnglet('regles')
+    const rb = rubriqueDe(t, ancre); setSettingsTab(rb)
+    if (rb === 'parcours') setParcoursOnglet(sousDe('parcours', ancre) as OngletParcours)
+    if (SOUS_PAR_ANCRE.has(rb)) setReglagesAncre({ tab: rb, a: sousDe(rb, ancre) })
+    if (rb === 'registre' && ancre) setRegistreOnglet(ancre === 'modeles' || ancre === 'dip-et-contrat' ? 'modeles' : 'docs')
+    if (rb === 'countdown' && ancre === 'modele') setCdnSel(0)
+    if (rb === 'countdown' && ancre === 'projets') setCdnSel((x) => (x === 0 ? null : x))
+    if (rb === 'referentiel' && ancre) setRefPartie((['financement', 'catalogue', 'references'] as const).find((x) => x === ancre) ?? 'pnl')
     set({ view: 'settings', openIdx: null, openCand: null }); window.scrollTo({ top: 0 })
   }
   /** Écran Leads, en haut de page : on y arrive aussi du bas des Paramètres
    *  (bloc Facebook, sous E-mail et SMS) — sans remonter, on atterrissait au
    *  milieu de la liste au lieu des formulaires à valider. */
   const allerLeads = () => { set({ view: 'leads', openIdx: null, openCand: null }); window.scrollTo({ top: 0 }) }
+  /** Rubriques des Paramètres où il reste quelque chose d'indispensable à régler (point bordeaux dans le menu). */
+  const aReglerParam = useMemo(() => settings ? rubriquesARegler(settings, s.stages) : new Map<string, string>(), [settings, s.stages])
+  /** Le sous-menu affiché d'une rubrique des Paramètres (un seul bloc par page). */
+  const sousCourant = (k: Rubrique): string => k === 'parcours' ? parcoursOnglet : k === 'registre' ? registreOnglet : k === 'referentiel' ? refPartie
+    : k === 'countdown' ? (cdnSel === 0 ? 'modele' : 'projets') : SOUS_PAR_ANCRE.has(k) ? sousDe(k, reglagesAncre.tab === k ? reglagesAncre.a : '') : ''
   const [saveErr, setSaveErr] = useState(false)
   // Un autre consultant a enregistré depuis notre lecture : on suspend
   // l'enregistrement automatique jusqu'à ce que l'utilisateur recharge.
@@ -2444,6 +2465,13 @@ export default function App() {
     onRecommencer: user?.role === 'admin' ? (nom: string) => setRecommencer(nom) : undefined,
     onEffacer: user?.role === 'admin' ? (nom: string, email: string) => setEffacer({ nom, email: email.trim().toLowerCase() }) : undefined,
     onEtatCivil: etatCivilFiche,
+    // Date de signature réelle du DIP (DocuSign) : l'étape « DIP » de la fiche prend cette date si elle est
+    // franchie — le délai de l'étape « Signature » (31 jours) part d'elle, comme dans l'assistant.
+    onDateDip: (nom: string, jour: string) => {
+      const di = s.stages.findIndex((st) => /\bdip\b/.test(st.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()))
+      if (di < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(jour)) return
+      set((st) => ({ candidates: st.candidates.map((x) => (x.name === nom && x.stageIdx > di ? { ...x, stageDates: { ...(x.stageDates ?? {}), [String(di)]: `${jour} 12:00:00` } } : x)) }))
+    },
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
   // TEMPORAIRE (client, 31 oct. 2026 : « rajouter un bouton effacer candidat test Sam, on
@@ -2469,7 +2497,7 @@ export default function App() {
   }
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
-  const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || 'docs') as OngletRegistre)
+  const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || (routeSection('parametres') === 'registre' && routeId('parametres') === 'dip-et-contrat' ? 'modeles' : '') || 'docs') as OngletRegistre)
   /** Documents de la marque expirés ou à renouveler (pastille du menu Légal). */
   const [legalRenouveler, setLegalRenouveler] = useState(0)
 
@@ -2483,7 +2511,16 @@ export default function App() {
     if (v === 'marque') section = registreOnglet
     if (v === 'leads') section = leadsOnglet
     if (v === 'newsletters') section = nlOnglet
-    if (v === 'settings') { section = settingsTab; if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a }
+    if (v === 'settings') {
+      section = settingsTab
+      if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a
+      // les sous-menus des Paramètres ont leur adresse : #/parametres/registre/dip-et-contrat, /countdown/12, /referentiel/financement
+      if (settingsTab === 'registre') id = registreOnglet === 'modeles' ? 'dip-et-contrat' : ''
+      if (settingsTab === 'countdown') id = cdnSel === 0 ? 'modele' : cdnSel != null ? String(cdnSel) : ''
+      if (settingsTab === 'referentiel') id = refPartie === 'pnl' ? '' : refPartie
+      if (settingsTab === 'parcours') id = parcoursOnglet === 'etapes' ? '' : parcoursOnglet
+      if (SOUS_PAR_ANCRE.has(settingsTab)) { const k = sousDe(settingsTab, id); id = k === RUBRIQUES.find((x) => x.k === settingsTab)?.sous?.[0].k ? '' : k }
+    }
     if (v === 'lieux' && lieuSel) id = lieuSel
     if (v === 'agences' && agenceSel) id = String(agenceSel)
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
@@ -2507,6 +2544,7 @@ export default function App() {
     if (/[#&?](candidat|nom|fiche)=/.test(h) && !deepDone.current) return   // le lien d'une fiche attend les candidats
     if (/[#&](scouting|immersion)=/.test(h)) return                   // consommés par leurs propres effets
     if (s.view === 'analyse' && /^#analyse\//.test(h)) return         // la tuile ouverte tient l'adresse
+    if (s.view === 'marque' || s.view === 'countdown' || (s.view === 'contrats' && contratsOnglet === 'conditions')) return   // en route vers les Paramètres
     const r = routeCourante()
     const adresse = ecrireRoute(r)
     if (adresse === h) { dernierEcran.current = cleEcran(r); return }
@@ -2516,7 +2554,15 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
+  // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
+  // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
+  useEffect(() => {
+    if (s.view === 'marque') { setSettingsTab('registre'); set({ view: 'settings' }) }
+    else if (s.view === 'countdown') { setSettingsTab('countdown'); set({ view: 'settings' }) }
+    else if (s.view === 'contrats' && contratsOnglet === 'conditions') { setSettingsTab('conditions'); setContratsOnglet('suivi'); set({ view: 'settings' }) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.view, contratsOnglet])
   const appliquerRoute = useRef<() => void>(() => {})
   appliquerRoute.current = () => {
     // ancien format tapé ou collé dans un onglet ouvert : #candidat=<e-mail>[&form=<id>]
@@ -2539,7 +2585,13 @@ export default function App() {
     if (!v) return
     dernierEcran.current = cleEcran(r)
     if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
-    if (v === 'settings') { const rb = rubriqueDe(r.section || 'parcours', r.id); setSettingsTab(rb); setReglagesAncre({ tab: rb, a: r.id }); if (/motif|silence|sans-reponse/.test(r.id)) setParcoursOnglet('regles') }
+    if (v === 'settings') {
+      const rb = rubriqueDe(r.section || 'parcours', r.id); setSettingsTab(rb); setReglagesAncre({ tab: rb, a: r.id })
+      if (rb === 'parcours') setParcoursOnglet(sousDe('parcours', r.id) as OngletParcours)
+      if (rb === 'registre') setRegistreOnglet(r.id === 'dip-et-contrat' ? 'modeles' : 'docs')
+      if (rb === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
+      if (rb === 'referentiel') setRefPartie((['financement', 'catalogue', 'references'] as const).find((x) => x === r.id) ?? 'pnl')
+    }
     if (v === 'contrats') setContratsOnglet((r.section || 'suivi') as 'suivi' | 'conditions')
     if (v === 'marque') setRegistreOnglet((r.section || 'docs') as OngletRegistre)
     if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
@@ -2956,9 +3008,9 @@ export default function App() {
   const allerConditions = (cle: string, portee: string) => {
     setGenDossier(null)
     fermerParcours()
-    setContratsOnglet('conditions')
     setConditionsCible({ cle, portee, t: Date.now() })
-    aller('contrats')
+    setSettingsTab('conditions')   // elles vivent dans les Paramètres (client, 6 nov. 2026)
+    aller('settings')
   }
   /** Téléphone, sexe (de la civilité), naissance, domicile, nationalité ou situation matrimoniale tapés à la
    *  génération d'un document quand la fiche ne les avait pas : ils y retournent (la sauvegarde suit). */
@@ -2979,7 +3031,7 @@ export default function App() {
     const t = parCode(d.code)
     if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents → Modèles).`); return }
     const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
-    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja })
+    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja, express: d.express })
   }
   /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
   const etapeSignature = useMemo(() => {
@@ -3053,9 +3105,6 @@ export default function App() {
       { k: 'contrats', label: 'Contrats', actif: s.view === 'contrats', onClick: () => { setContratsOnglet('suivi'); aller('contrats') },
         titre: 'DIP remis, délai légal, contrat généré, envoyé, signé — et les conditions du contrat',
         icone: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 17c1.5-2 2.5-2 3.5 0s2 2 3.5 0" /></> },
-      { k: 'marque', label: 'Registre légal', actif: s.view === 'marque', onClick: () => aller('marque'), badge: legalRenouveler,
-        titre: 'Certificats de marque, société, bilans, assurances, RGPD — avec leur expiration',
-        icone: <><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z" /><path d="m9 12 2 2 4-4" /></> },
     ] },
     /* Suivi Candidat Franchisé (client, oct. 2026 : « Countdown doit être dans un
        nouveau menu (Suivi Candidat Franchisé) ») : après la signature, le compte à
@@ -3064,9 +3113,6 @@ export default function App() {
       { k: 'franchises', label: 'Candidats franchisés', actif: s.view === 'franchises', onClick: () => aller('franchises'),
         titre: 'Où en est chaque candidat franchisé — DIP, remise, 31 jours, contrat, signé, countdown, ouverture — et son assistant',
         icone: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.5 5.2" /></> },
-      { k: 'countdown', label: 'Countdown', actif: s.view === 'countdown', onClick: () => aller('countdown'), badge: cdnRetard,
-        titre: 'Le compte à rebours de chaque ouverture après la signature — la pastille compte les points en retard',
-        icone: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" /></> },
       { k: 'appmobile', label: 'Application mobile', actif: s.view === 'appmobile', onClick: () => aller('appmobile'),
         titre: 'La formation des candidats franchisés : l’application du candidat et le lien de chaque formateur (QR code), l’avancement, le rapport PDF',
         icone: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10.5 18.5h3" /></> },
@@ -3089,7 +3135,8 @@ export default function App() {
   const navBas: EntreeNav[] = [
     // « Pilotage de marque ↗ » (lien vers le consultant_BO) retiré du rail à la
     // demande du client (oct. 2026) — PILOTAGE_MARQUE_URL reste dans data.ts.
-    { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'),
+    { k: 'settings', label: 'Paramètres', actif: s.view === 'settings', onClick: () => aller('settings'), badge: legalRenouveler + cdnRetard,
+      titre: 'Les réglages — dont les Conditions du contrat, le Registre légal (la pastille : documents à renouveler) et le Countdown (points en retard)',
       icone: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></> },
     { k: 'aide', label: 'Aide', actif: false, onClick: () => setGuideOpen(true), icone: <><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><line x1="12" y1="17" x2="12.01" y2="17" /></> },
   ]
@@ -3401,7 +3448,8 @@ export default function App() {
                 .filter((t) => !(t.annexeDe && templates.some((p) => p.id === t.annexeDe && p.active !== false && tplStageLinks(p).some((l) => l.stageLabel === wst.name))))
                 .map((t) => ({ id: t.id, nom: t.name, auto: tplStageLinks(t).some((l) => l.stageLabel === wst.name && l.trigger === 'entree_etape'), annexes: annexesDe(t, templates).length }))
                 : []}
-              generes={<DocumentsGeneres prospect={w.name} lieu={lieuDuNomDoc(oppDe(w)?.city, w.zone)} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`} />}
+              generes={<DocumentsGeneres prospect={w.name} lieu={lieuDuNomDoc(oppDe(w)?.city, w.zone)} templates={templates} titre="Générés pour ce candidat" maj={`${contratsRev}-${genBusy}`}
+                onMettreAJour={(d) => demanderGeneration({ code: 'dip', cand: w.name, etape: d.principal.stageLabel || (s.stages.find((st) => /\bdip\b/i.test(st.name))?.name ?? ''), express: true })} />}
               onGenerer={(id, signer) => {
                 const t = templates.find((x) => x.id === id)
                 if (!t || !wst) return
@@ -4159,58 +4207,108 @@ export default function App() {
 
           {s.view === 'settings' && (
             <div style={{ animation: 'crmUp .3s ease' }}>
-              <div style={{ marginBottom: 20 }}>
-                <p style={eyebrow}>Paramètres</p>
-                <h1 style={h1}>Paramètres</h1>
-              </div>
+              <h1 style={{ ...h1, marginBottom: 14 }}>Paramètres</h1>
               {/* Recherche d'un réglage + état de la configuration : les deux
                   questions qui portent sur l'ensemble des onglets, donc au-dessus. */}
               {settings && (
-                <SettingsGuide settings={settings} stages={s.stages} onGo={(t) => {
+                <SettingsGuide settings={settings} stages={s.stages} onGo={(t, sous) => {
                   // Formulaires Meta, journal et import des leads vivent dans
-                  // l'onglet Leads, plus dans les Paramètres.
+                  // l'écran Leads, plus dans les Paramètres.
                   if (t === 'leads') { allerLeads(); return }
-                  setSettingsTab(rubriqueDe(t))
-                  window.scrollTo({ top: 0, behavior: 'smooth' })
+                  allerReglages(t, sous ?? '')
                 }} />
               )}
               {/* Les Paramètres en cinq familles (parametres.ts, maquette A) : sous-menu à gauche, la rubrique à droite. */}
               <div className="crm-param">
               <nav className="crm-param-nav" aria-label="Rubriques des paramètres">
+                {/* Familles dépliables, sous-menus sous la rubrique (client, 6 nov. 2026 : « élargir et reconstruire le menu
+                    Paramètres avec des sous-menus »). Une famille se replie (choix du poste) ; celle de la rubrique affichée reste ouverte. */}
                 {FAMILLES.map((f) => {
                   const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
                   if (!items.length) return null
+                  const active = items.some((it) => it.k === settingsTab)
+                  const ouverte = active || !paramReplies.includes(f.titre)
                   return (
                     <div key={f.titre} className="crm-param-fam">
-                      <div className="crm-param-famt">{f.titre}</div>
-                      {items.map((it) => (
-                        <button key={it.k} type="button" title={it.tip} aria-current={settingsTab === it.k ? 'page' : undefined}
-                          className={'crm-param-it' + (settingsTab === it.k ? ' on' : '')}
-                          onClick={() => {
-                            if (it.ailleurs) { setContratsOnglet('conditions'); aller('contrats'); return }
-                            setSettingsTab(it.k); window.scrollTo({ top: 0 })
-                          }}>
-                          <span>{it.label}</span>{it.ailleurs && <span className="crm-param-ext">↗</span>}
-                        </button>
-                      ))}
+                      <button type="button" className="crm-param-famt" aria-expanded={ouverte} onClick={() => { if (!active) basculerFamille(f.titre) }}
+                        title={active ? undefined : ouverte ? 'Replier' : 'Déplier'}>
+                        <span>{f.titre}</span>{!active && <span aria-hidden className="crm-param-chev">{ouverte ? '▾' : '▸'}</span>}
+                      </button>
+                      {ouverte && items.map((it) => {
+                        const on = settingsTab === it.k
+                        const sousActif = sousCourant(it.k)
+                        const pastille = it.k === 'registre' ? legalRenouveler : it.k === 'countdown' ? cdnRetard : 0
+                        const aRegler = aReglerParam.get(it.k)
+                        const choisirSous = (k: string) => {
+                          if (it.k === 'parcours') setParcoursOnglet(k as OngletParcours)
+                          if (SOUS_PAR_ANCRE.has(it.k)) setReglagesAncre({ tab: it.k, a: k })
+                          if (it.k === 'registre') setRegistreOnglet(k as OngletRegistre)
+                          if (it.k === 'referentiel') setRefPartie(k as 'pnl' | 'financement' | 'catalogue' | 'references')
+                          if (it.k === 'countdown') setCdnSel(k === 'modele' ? 0 : (cdnSel === 0 ? null : cdnSel))
+                        }
+                        return (
+                          <div key={it.k}>
+                            <button type="button" title={it.tip} aria-current={on && !it.sous ? 'page' : undefined}
+                              className={'crm-param-it' + (on ? ' on' : '')}
+                              onClick={() => { setSettingsTab(it.k); window.scrollTo({ top: 0 }) }}>
+                              <span>{it.label}</span>
+                              {pastille > 0 && <span className="crm-param-n">{pastille}</span>}
+                              {aRegler && !pastille && <span className="crm-param-dot" title={`À régler : ${aRegler}`} />}
+                              {it.sous && <span aria-hidden className="crm-param-chev">{on ? '▾' : '▸'}</span>}
+                            </button>
+                            {on && it.sous && (
+                              <div className="crm-param-sous">
+                                {it.sous.map((x) => (
+                                  <button key={x.k} type="button" title={x.tip} aria-current={sousActif === x.k ? 'page' : undefined}
+                                    className={'crm-param-sit' + (sousActif === x.k ? ' on' : '')} onClick={() => { choisirSous(x.k); window.scrollTo({ top: 0 }) }}>
+                                    {x.label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
                     </div>
                   )
                 })}
               </nav>
+              {/* Tablette et téléphone : une liste des rubriques (par famille) et la ligne de ses sous-menus. */}
+              <div className="crm-param-mob">
+                <select aria-label="Rubrique des paramètres" value={settingsTab} onChange={(e) => { setSettingsTab(e.target.value as Rubrique); window.scrollTo({ top: 0 }) }}>
+                  {FAMILLES.map((f) => {
+                    const items = f.items.filter((it) => !it.admin || user?.role === 'admin')
+                    return items.length ? <optgroup key={f.titre} label={f.titre}>{items.map((it) => <option key={it.k} value={it.k}>{it.label}</option>)}</optgroup> : null
+                  })}
+                </select>
+                {(() => {
+                  const it = RUBRIQUES.find((x) => x.k === settingsTab)
+                  if (!it?.sous) return null
+                  const sk = sousCourant(it.k)
+                  return (
+                    <div className="crm-param-sous">
+                      {it.sous.map((x) => (
+                        <button key={x.k} type="button" className={'crm-param-sit' + (sk === x.k ? ' on' : '')} aria-current={sk === x.k ? 'page' : undefined}
+                          ref={(el) => { if (el && sk === x.k && el.offsetParent) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}
+                          onClick={() => allerReglages(it.k, x.k)}>{x.label}</button>
+                      ))}
+                    </div>
+                  )
+                })()}
+              </div>
               <div className="crm-param-corps">
-                {(() => { const r = RUBRIQUES.find((x) => x.k === settingsTab); return r && (
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontSize: '12px', color: '#7A736A' }}>{r.famille} ›</div>
-                    <h2 title={r.tip} style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', margin: '2px 0 0' }}>{r.label}</h2>
-                  </div>
-                ) })()}
-                {settingsTab === 'parcours' && (
-                  <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 10, padding: 3, marginBottom: 16 }}>
-                    {([['etapes', 'Étapes, phases & qui fait quoi'], ['regles', 'Motifs d’arrêt & leads sans réponse']] as const).map(([k, lb]) => (
-                      <button key={k} type="button" onClick={() => setParcoursOnglet(k)} style={{ border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: '12.5px', fontWeight: 400, padding: '7px 13px', borderRadius: 8, background: parcoursOnglet === k ? '#fff' : 'transparent', color: parcoursOnglet === k ? ACCENT : '#7A736A' }}>{lb}</button>
-                    ))}
-                  </div>
-                )}
+                {(() => {
+                  const r = RUBRIQUES.find((x) => x.k === settingsTab)
+                  if (!r) return null
+                  const sk = sousCourant(r.k)
+                  const sous = r.sous?.find((x) => x.k === sk)
+                  return (
+                    <div style={{ marginBottom: 16 }}>
+                      <div style={{ fontSize: '12px', color: '#7A736A' }}>{r.famille} ›{sous ? ` ${r.label} ›` : ''}</div>
+                      <h2 title={r.tip} style={{ fontSize: '22px', fontWeight: 400, letterSpacing: '-.01em', margin: '2px 0 0' }}>{sous ? sous.label : r.label}</h2>
+                    </div>
+                  )
+                })()}
 
               {settingsTab === 'parcours' && parcoursOnglet === 'etapes' ? (
                 <div>
@@ -4301,14 +4399,25 @@ export default function App() {
                   {settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique="outils" stageNames={s.stages.map((st) => st.name)} isAdmin={user?.role === 'admin'} />}
                 </div>
               ) : settingsTab === 'referentiel' ? (
-                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} />
+                <Implantations isAdmin={user?.role === 'admin'} candidates={s.candidates} stages={s.stages.map((st) => st.name)} userName={user?.name || ''} partie={refPartie} />
+              ) : settingsTab === 'conditions' ? (
+                <ConditionsContrat cible={conditionsCible} onEmplacement={(id) => allerEmplacement(id, null)} />
+              ) : settingsTab === 'registre' ? (
+                <VueMarque integre onCompte={setLegalRenouveler} onglet={registreOnglet} onOnglet={setRegistreOnglet}
+                  templates={templates} templatesLus={templatesLus} onRelireModeles={relireTemplates} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
+                  onOuvrir={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `« ${nom} » n’est plus dans les fiches.`) }}
+                  onReglages={() => allerReglages('modeles')} onConditions={() => setSettingsTab('conditions')}
+                  stages={s.stages} candidates={s.candidates} onModeles={() => { void listTemplates().then(setTemplates) }} />
+              ) : settingsTab === 'countdown' ? (
+                <VueCountdown integre candidates={s.candidates} stages={s.stages} projetInitial={cdnSel} onProjet={setCdnSel} onRetard={setCdnRetard} onFlash={showFlash}
+                  onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
               ) : settingsTab === 'consultants' ? (
                 user?.role === 'admin' && settings
                   ? <Consultants settings={settings} user={user} />
                   : <p style={{ fontSize: '13.5px', color: '#7A736A' }}>Réservé aux administrateurs.</p>
               ) : (
-                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
-                  onConditions={() => { setContratsOnglet('conditions'); aller('contrats') }}
+                settings && <SettingsHub settings={settings} onSaved={setSettings} rubrique={settingsTab} sous={sousCourant(settingsTab)} stageNames={s.stages.map((st) => st.name)} candidates={s.candidates} user={user?.name ?? ''} isAdmin={user?.role === 'admin'} onDocTemplatesChanged={() => { listTemplates().then(setTemplates) }} onVoirLeads={allerLeads}
+                  onConditions={() => setSettingsTab('conditions')}
                   ancre={reglagesAncre.tab === settingsTab ? reglagesAncre.a : ''} onAncre={(a) => setReglagesAncre({ tab: settingsTab, a: a ?? '' })} />
               )}
               </div>
@@ -4875,7 +4984,7 @@ export default function App() {
           <GenererDossier modele={t} tous={templates} candidats={[]} fixe={c} etapes={s.stages.map((st) => st.name)} etape={genDossier.etape}
             user={user?.name ?? ''} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
             signer={genDossier.signer} avec={(genDossier.avec ?? []).map((id) => templates.find((x) => x.id === id)).filter((x): x is DocTemplate => !!x)}
-            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja}
+            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja} express={genDossier.express}
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
             etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), pre: !!o.marketPre, full: !!o.marketFull, cert: !!o.marketCert } : null }}
             onClose={() => setGenDossier(null)}
@@ -4889,6 +4998,7 @@ export default function App() {
               marquerActivite(c.name)
               const n = ids.length
               const quoi = genDossier.avec?.length ? 'document' : 'annexe'
+              if (genDossier.express) { showFlash(true, `« ${t.name} » mis à jour avec la fiche de ${c.name}${n > 1 ? ` (${n} documents)` : ''}.`); return }
               if (!signer) { showFlash(true, `« ${t.name} »${n > 1 ? ` et ${n - 1} ${quoi}${n > 2 ? 's' : ''}` : ''} généré${n > 1 ? 's' : ''} pour ${c.name} (onglet Documents).`); return }
               if (!c.email) { showFlash(false, `Document généré. Renseignez l'e-mail de ${c.name} pour l'envoyer à signer.`); return }
               const r = await sendToDocuSign({ documentId: ids[0], signerEmail: c.email, signerName: c.name, prospect: c.name, subject: fixe('sign.objet', c.lang, { doc: `${t.name} — ${c.name}` }) })
@@ -7213,7 +7323,7 @@ const LARGEUR_VUE: Partial<Record<View, number>> = {
   locations: 1600,
   emplacements: 1480,
   implantations: 1520,
-  settings: 1320,
+  settings: 1640,
 }
 const PREUVE: Record<'formulaire' | 'reponse' | 'lien', string> = {
   formulaire: 'il a rempli le questionnaire', reponse: 'il a répondu par e-mail', lien: 'il a ouvert le lien de son questionnaire',

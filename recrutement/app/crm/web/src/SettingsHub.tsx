@@ -29,14 +29,16 @@ function Dot({ on }: { on: boolean }) {
 /** Un bloc pliable pour une intégration. `help` = explication ⓘ du paramètre
  *  (à la demande : plus de sous-titre explicatif sous le titre). */
 /** Le bloc nommé par l'adresse (#/parametres/<onglet>/<bloc>) et qui la tient à jour. */
-const AncreCtx = createContext<{ ancre: string; onAncre?: (a: string | null) => void }>({ ancre: '' })
+/** `seul` : la page ne montre qu'UN bloc (son sous-menu) — il est ouvert d'office et ne se replie pas. */
+const AncreCtx = createContext<{ ancre: string; onAncre?: (a: string | null) => void; seul?: boolean }>({ ancre: '' })
 
 function Section({ icon, title, status, children, defaultOpen, help }: {
   icon: string; title: string; status?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; help?: React.ReactNode
 }) {
-  const { ancre, onAncre } = useContext(AncreCtx)
+  const { ancre, onAncre, seul } = useContext(AncreCtx)
   const id = ancreDe(title)
-  const [open, setOpenEtat] = useState(!!defaultOpen || (ancre !== '' && ancre === id))
+  const [openEtat, setOpenEtat] = useState(!!defaultOpen || (ancre !== '' && ancre === id))
+  const open = seul || openEtat
   const [showHelp, setShowHelp] = useState(false)
   const boite = useRef<HTMLDivElement>(null)
   // Lien direct vers ce bloc : il s'ouvre et vient à l'écran.
@@ -47,14 +49,15 @@ function Section({ icon, title, status, children, defaultOpen, help }: {
     return () => window.clearTimeout(t)
   }, [ancre, id])
   const setOpen = (f: (v: boolean) => boolean) => {
+    if (seul) return
     const n = f(open)
     setOpenEtat(n)
     if (n) onAncre?.(id); else if (ancre === id) onAncre?.(null)
   }
   return (
     <div ref={boite} id={'reglage-' + id} className="crm-section" style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', scrollMarginTop: 16 }}>
-      <div role="button" tabIndex={0} title={`Lien direct : #/…/${id}`} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
-        style={{ width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
+      <div role={seul ? undefined : 'button'} tabIndex={seul ? undefined : 0} title={seul ? undefined : `Lien direct : #/…/${id}`} onClick={() => setOpen((v) => !v)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen((v) => !v) } }}
+        style={{ width: '100%', textAlign: 'left', cursor: seul ? 'default' : 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 14, padding: '16px 20px' }}>
         <span style={{ fontSize: 20, flex: '0 0 auto' }}>{icon}</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
@@ -66,7 +69,7 @@ function Section({ icon, title, status, children, defaultOpen, help }: {
             {status}
           </span>
         </span>
-        <span style={{ fontSize: 14, color: '#7A736A', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>
+        {!seul && <span style={{ fontSize: 14, color: '#7A736A', flex: '0 0 auto', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}>▸</span>}
       </div>
       {help && showHelp && <div style={{ padding: '0 20px 14px' }}><InfoNote>{help}</InfoNote></div>}
       {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid rgba(34,34,34,.07)' }}>{children}</div>}
@@ -117,8 +120,10 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
  *  implantation, Consultants et Outils de reprise vivent dans App.tsx avec leur propre état. */
 export type SettingsHubTab = Rubrique
 
-export default function SettingsHub({ settings, onSaved, rubrique: tab, stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre }: {
+export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '', stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; rubrique: Rubrique; stageNames: string[]
+  /** Le sous-menu choisi (sousDe, parametres.ts) : UN bloc par page (client, 6 nov. 2026 : « paramètre › sous-paramètre »). */
+  sous?: string
   candidates?: ProspectLite[]; user?: string; isAdmin?: boolean; onDocTemplatesChanged?: () => void
   /** Ouvre l'onglet Leads (formulaires à valider, journal, import). */
   onVoirLeads?: () => void
@@ -129,54 +134,31 @@ export default function SettingsHub({ settings, onSaved, rubrique: tab, stageNam
   onAncre?: (a: string | null) => void
 }) {
   return (
-    <AncreCtx.Provider value={{ ancre, onAncre }}>
+    <AncreCtx.Provider value={{ ancre, onAncre, seul: true }}>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {/* Un onglet = une question. Documents : tout ce qui se met en page
           (modèles, papier, e-mails). Page franchise : ses contenus, photos et
           vidéos (l'espace candidat a été retiré, oct. 2026). */}
       {/* Une rubrique = un sujet (parametres.ts, client, 5 nov. 2026 : « quelque chose de logique et construit »). */}
       {tab === 'questionnaires' && <FormsBlock settings={settings} onSaved={onSaved} />}
-      {tab === 'rendezvous' && (<>
-        <SlotsBlock settings={settings} onSaved={onSaved} />
-        <LocationsBlock settings={settings} onSaved={onSaved} />
-      </>)}
+      {tab === 'rendezvous' && (sous === 'lieux' ? <LocationsBlock settings={settings} onSaved={onSaved} /> : <SlotsBlock settings={settings} onSaved={onSaved} />)}
       {tab === 'campagnes' && <CampaignsBlock />}
-      {tab === 'franchise' && (<>
-        <LandingContentBlock settings={settings} onSaved={onSaved} />
-        <SitePhotosBlock />
-        <SiteVideosBlock />
-      </>)}
+      {tab === 'franchise' && (sous === 'photos' ? <SitePhotosBlock /> : sous === 'videos' ? <SiteVideosBlock /> : <LandingContentBlock settings={settings} onSaved={onSaved} />)}
       {tab === 'modeles' && <DocTemplatesTab settings={settings} stageNames={stageNames} candidates={candidates ?? []} user={user ?? ''} onChanged={onDocTemplatesChanged} />}
-      {tab === 'miseenpage' && (<>
-        <DocLayoutBlock settings={settings} onSaved={onSaved} />
-        <MailLayoutBlock settings={settings} onSaved={onSaved} />
-      </>)}
+      {tab === 'miseenpage' && (sous === 'emails' ? <MailLayoutBlock settings={settings} onSaved={onSaved} /> : <DocLayoutBlock settings={settings} onSaved={onSaved} />)}
       {tab === 'email' && <EmailBlock settings={settings} onSaved={onSaved} />}
       {tab === 'sms' && <SmsBlock settings={settings} onSaved={onSaved} />}
       {/* Jetons Meta, adresse de rappel et destinataires des nouveaux leads : ouverts à tout compte connecté
           (décision client). Les leads eux-mêmes ont leur écran (Leads). */}
-      {tab === 'meta' && (<>
-        <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />
-        <MetaAdsBlock />
-      </>)}
+      {tab === 'meta' && (sous === 'publicites' ? <MetaAdsBlock /> : <MetaLeadsBlock settings={settings} onSaved={onSaved} onVoirLeads={onVoirLeads} />)}
       {tab === 'google' && <GoogleBlock settings={settings} onSaved={onSaved} />}
       {tab === 'signature' && <DocusignBlock settings={settings} onSaved={onSaved} />}
       {tab === 'ia' && <AiBlock settings={settings} onSaved={onSaved} />}
-      {tab === 'donnees' && (<>
-        <CockpitBlock />
-        <TfbuddyBlock />
-        <ScoutingBlock />
-      </>)}
+      {tab === 'donnees' && (sous === 'tfbuddy' ? <TfbuddyBlock /> : sous === 'scouting' ? <ScoutingBlock /> : <CockpitBlock />)}
       {tab === 'cles' && isAdmin && <ClesBlock />}
-      {tab === 'contacts' && (<>
-        <ContactsBlock settings={settings} onSaved={onSaved} />
-        <NotificationsBlock settings={settings} />
-      </>)}
+      {tab === 'contacts' && (sous === 'notifications' ? <NotificationsBlock settings={settings} /> : <ContactsBlock settings={settings} onSaved={onSaved} />)}
       {/* Parcours : ses deux blocs de règles (les étapes elles-mêmes vivent dans App). */}
-      {tab === 'parcours' && (<>
-        <ClosureReasonsBlock settings={settings} onSaved={onSaved} />
-        <LeadSilenceBlock settings={settings} onSaved={onSaved} />
-      </>)}
+      {tab === 'parcours' && (sous === 'silence' ? <LeadSilenceBlock settings={settings} onSaved={onSaved} /> : <ClosureReasonsBlock settings={settings} onSaved={onSaved} />)}
       {/* Outil de reprise (une fois), pas un réglage : réservé à l'admin. */}
       {tab === 'outils' && isAdmin && <LienEmplacementsBlock />}
     </div>

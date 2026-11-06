@@ -52,8 +52,8 @@
   Messages · Leads · Agenda · Lieux ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
   (prop `actions` : « ＋ Candidat » = Nouveau candidat, « Note » = note rapide, « Aller à » = barre de commande) ;
   puis les menus, DÉPLIÉS d'office comme avant le rail A (client, 6 nov. 2026 : « revenir au rail précédent
-  (fonctionnement) » — un titre replie son menu, choix du poste `atelierby.crm.navReplies`, celui de l'écran affiché
-  reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
+  (fonctionnement) », puis « garder les 6 et déplier » — un titre replie son menu, choix du poste
+  `atelierby.crm.navReplies2` (clé neuve : les anciens replis ne reviennent pas), celui de l'écran affiché reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
   un nombre bordeaux à droite, sans pastille pleine. Paramètres, Aide, puis le compte en cartouche. Tablette :
   ronds et actions masqués (la ligne qui défile) ; téléphone : la barre d'onglets du bas, inchangée.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
@@ -864,6 +864,21 @@
   colonne fixe, nom, commune · CA k€ · état du lieu ; « Démarrer » crée le lieu depuis la zone (code postal = contour le
   plus proche de son centre, score, CA, `crm_expansions.cand_id` — `expansion_schema_v` 2) ; un lieu de même commune et
   CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». `crm_expansions.cand_id` est un BIGINT (v3, 6 nov. 2026 : l'id d'une zone du Scouting ne tenait pas en INT, « Démarrer » répondait server_error). Aucune zone : « Étude de faisabilité › ».
+  **Potentiel et concurrents sur « Le lieu »** (client, 6 nov. 2026 : « le CA prévu et le score dans un beau tableau, avec
+  la liste des concurrents, avis Google et photos, si pas déjà récupérés » — trois maquettes, **C retenue**) :
+  `GET /expansions/{id}/potentiel` (`exp_potentiel`, LECTURE seule, aucun appel Google) — la zone retenue du Scouting
+  (`ceo_scouting_candidate` du lieu par `cand_id`, sinon la plus proche à 2,5 km) : **CA prévu HT = TTC du modèle ÷ 1,06**
+  (le CA gardé par le Scouting est TTC — le sous-titre disait « HT » à tort, corrigé), TTC dessous, rang parmi les zones
+  retenues, **score** en anneau ; « Ce qui fait le score » = ménages, marché, concurrence (boulangeries fortes : moins =
+  barre pleine), emprise (gardée en fraction, rendue en %), CA au m² — chaque barre = la part de la meilleure zone retenue,
+  rang « 2e/6 » en colonne fixe ; « ⤢ Voir l'étude » (`scoutingUrl`). **Concurrents** = boulangeries et pâtisseries des
+  relevés OpenStreetMap du Scouting (`ceo_scouting_tile`, seuls les secteurs qui touchent le cercle) dans le rayon du lieu,
+  la plus proche d'abord (60 au plus), avec ce que Google en a déjà dit (`ceo_scouting_competitor` : note, avis, extraits,
+  lien, statut, photo — photos des 18 plus proches seulement) : numérotés et cerclés à la couleur de leur note sur la carte
+  (`CarteRayon` prop `pins` : vert ≥ 4,5 · or 4–4,5 · rouge < 4 · gris sans note) et dans la liste (colonnes fixes note ·
+  avis · distance, fermé grisé) ; « Photos des concurrents · Google » en grille. Ceux que l'étude n'a pas lus :
+  « ↻ Lire les avis et photos » → `POST /scouting/concurrents/google` (la route du Scouting, 10 par appel, 40 au plus,
+  fiche gardée 30 jours), grisé sans clé Google. Sans zone retenue : « Aucune étude de potentiel… Étude de faisabilité ↗ ».
   1. **Le lieu** : emplacement « Aucun » · « Rattacher… » (liste) · « ＋ Créer l'emplacement »
   (`NouvelEmplacement` prérempli, type Prospection) — JAMAIS créé d'office ; rayon 5-25 km (agences ET pub) ;
   communes et codes postaux du rayon (centres des contours `contoursCp.ts`, communes bpost) ; langue du lieu
@@ -874,6 +889,9 @@
   postaux du rayon, chaque contact **joignable** ou **inactif** (colonne FIXE de 150 px : « contacté le jj/mm
   · <lieu> » — écrit il y a moins de 90 jours, `prospecte_le` ou `crm_expansion_agences` —, « sans e-mail »,
   « ne reçoit pas ») ; les joignables sont cochés d'office, un inactif ne se coche pas.
+  **Liste filtrée** (client, 6 nov. 2026 : « la liste est trop longue ») : chaque agence a UN état — Joignables · À créer
+  · Sans e-mail · Déjà écrites · Toutes —, puces avec compteur (d'office Joignables, sinon À créer), recherche (agence,
+  ville, e-mail), 25 lignes à la fois (« Voir 25 de plus » · « Tout voir »).
   3. **E-mail + brochure** : le mail type des Agences dans la LANGUE DU LIEU (`lang` forcé, `mail` retouché
   pour ce lieu seulement, gardé dans `crm_expansions.mail` ; `{ville}` d'office remplacé par `{lieu}` = la
   commune), brochure PDF de cette langue, SMS après l'e-mail (mobiles), « 👁 Aperçu », envoi par lots de 5
@@ -1302,7 +1320,8 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel du réseau · Tablettes** (voir « Manuel du réseau lu depuis le Cockpit » et « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Application mobile · Guides** (Registre légal, Conditions du contrat et
+  Countdown sont dans les Paramètres depuis le 6 nov. 2026 — voir « Paramètres : un réglage, un seul endroit ») ; EXPLOITATION : **Manuel du réseau · Tablettes** (voir « Manuel du réseau lu depuis le Cockpit » et « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -1632,6 +1651,43 @@
   leurs ancres restent lisibles (`rubriqueDe` : `#/parametres/integrations/publicites-meta` → Meta). `allerReglages(t,
   ancre)` accepte une rubrique ou un ancien onglet. Les textes « Paramètres → … » des écrans suivent les nouveaux noms.
   Un nouveau bloc va dans SA rubrique (`SettingsHub`, prop `rubrique`), jamais dans un fourre-tout.
+- **Menu reconstruit, sous-menus** (client, 6 nov. 2026 : « les Conditions du contrat doivent être dans les Paramètres »,
+  « Registre légal est aussi un paramètre », « élargir et reconstruire le menu Paramètres avec des sous-menus », « le Countdown
+  est aussi un sous-menu des Paramètres ») : menu de 280 px (`.crm-param*`), familles DÉPLIABLES (un titre replie, choix du
+  poste `atelierby.crm.paramReplies`, celle de la rubrique affichée reste ouverte), et sous la rubrique affichée ses
+  SOUS-MENUS (`sous` de `ItemRubrique`, `.crm-param-sous`) : Parcours (Étapes, phases & qui fait quoi · Motifs d'arrêt &
+  leads sans réponse) · Registre légal (Documents de la marque · DIP et contrat) · Référentiel implantation (Compte de
+  résultat · Financement · Catalogue des postes · Prix au m² & fournisseurs — prop `partie` d'`Implantations`, ses onglets
+  disparaissent) · Countdown (Countdowns des franchisés · Modèle par défaut). Le titre de la page dit « Famille › Rubrique ›
+  Sous-menu ». Familles : Recrutement · **Légal & documents** (Conditions du contrat — `ConditionsContrat` rendu ICI —,
+  Registre légal — `VueMarque integre` —, Modèles, Mise en page) · Développement · **Suivi franchisé** (Countdown —
+  `VueCountdown integre`) · Connexions · Équipe. Page Paramètres à 1640 px (`LARGEUR_VUE`). Pastilles : documents à
+  renouveler (Registre légal) et points en retard (Countdown) sur leur rubrique ET sur « Paramètres » en bas du rail.
+  Adresses : `#/parametres/conditions-du-contrat`, `#/parametres/registre-legal[/dip-et-contrat]`,
+  `#/parametres/countdown[/modele|/<id>]`, `#/parametres/referentiel-implantation[/financement|/catalogue|/references]` ; une
+  clé interne tapée telle quelle est lue aussi (`lireRoute`). **Les anciens chemins y mènent** (liens envoyés, barre de
+  commande, « Countdown › » des Franchisés et des Guides, `allerConditions` de Générer) : `#/contrats/conditions`,
+  `#/registre-legal…`, `#/countdown/…` — un effet d'`App.tsx` passe la vue `marque` / `countdown` / contrats+conditions sur
+  les Paramètres (l'adresse n'est pas écrite entre-temps : le retour du navigateur ne boucle pas). Contrats ne garde que le
+  suivi, avec « Conditions du contrat ↗ » qui mène aux Paramètres.
+- **Paramètre › sous-paramètre, un bloc par page** (client, 6 nov. 2026 : « réorganiser les paramètres, que ce soit
+  lisible — paramètre, sous-paramètre ; audit complet de la logique et de la visibilité ») : toute rubrique qui portait
+  plusieurs blocs a ses sous-menus (`sous` de `FAMILLES`) et la page n'en montre qu'UN, ouvert d'office, sans repli
+  (`SettingsHub` prop `sous`, contexte `seul` de `Section`) — Parcours (Étapes, phases & qui fait quoi · Motifs d'arrêt ·
+  Leads sans réponse) · Rendez-vous (Créneaux proposés · Lieux & responsables de site) · Page franchise (Offre, chiffres &
+  équipe · Carrousel photos · Carrousel vidéos) · Mise en page (Documents · E-mails) · Meta (Formulaires de prospects ·
+  Publicités) · Données du réseau (Cockpit · TF Buddy · Étude de faisabilité) · Contacts & notifications (Contacts ·
+  Notifications). Le sous-menu est dans l'adresse (`#/parametres/meta/publicites` ; `sousDe`, `SOUS_PAR_ANCRE`,
+  `sousCourant` d'App) et les anciennes ancres de blocs y mènent (`#/parametres/integrations/publicites-meta` → Meta ›
+  Publicités, `…/motifs-et-leads-sans-reponse` → Parcours › Motifs d'arrêt). En-tête sur UNE ligne : « Rechercher un
+  réglage » (résultats en liste déroulante, chemin « Famille › Rubrique › Sous-menu » lu dans `parametres.ts` —
+  `cheminDe`, il ne peut plus mentir) et l'état de la configuration (« N à régler · N facultatifs », le détail au clic, la
+  date de compilation dedans) ; « Régler › » et la recherche ouvrent le BON sous-menu (`allerReglages(rubrique, sous)`).
+  Point bordeaux dans le menu sur une rubrique qui a un réglage indispensable manquant (`rubriquesARegler`,
+  `SettingsGuide.tsx` — la même règle que l'état). Countdown dans les Paramètres : la liste des dossiers ne porte plus le
+  « Modèle par défaut » (c'est son sous-menu) et le modèle s'affiche seul, pleine largeur ; « Dossiers · N en cours · N
+  archivés ». Sous 1000 px : une liste déroulante des rubriques (par famille) et la ligne de ses sous-menus
+  (`.crm-param-mob`) — le menu à colonnes prenait un écran entier au téléphone.
 - Les écrans **renvoient** aux Paramètres au lieu d'en garder une copie :
   « ⚙ E-mail » (Messagerie), « ⚙ Google Agenda » (Rendez-vous), « ⚙ IA »
   (Documents) appellent `allerReglages('integrations')` dans `App.tsx`.
@@ -3371,6 +3427,21 @@
   pied du dossier assemblé est celui du PREMIER document qui en porte vraiment un (`docpdf_rendre`, lu par
   `docpdf_paraphe` — pas le CSS du pied, qui nomme toujours la classe), masqué sur la page 1 par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
   pages, dossier : page 1 = garde, paraphe dès la page 2. Les e-mails joignent sa page en PDF à part.
+- **« ↻ Mettre à jour » le DIP** (client, 6 nov. 2026 : « je change juste la date de naissance : je dois pouvoir rééditer les
+  DIP — bouton refresh et télécharge — tant que je n'ai pas importé la version DocuSign ») : sur le DERNIER DIP généré
+  (`DocumentsGeneres`, prop `onMettreAJour` — fiche → Documents, assistant étape 1) et dans l'assistant étape 2 (carte « PDF du
+  DIP pour DocuSign »). Ouvre LA fenêtre Générer en mode **express** (`DemandeGeneration.express`, prop `express` de
+  `GenererDossier`) : elle lit tout (fiche — elle passe avant une valeur retenue —, valeurs retenues, conditions, emplacement,
+  zone, photos, réseau, verrou), puis, si rien ne manque, génère seule le DIP et ses annexes (nouvelles versions : seule la
+  dernière part par e-mail) et télécharge le PDF du dossier (« candidat n° DIP - DIP - lieu ») ; bandeau d'état, « ⬇
+  Télécharger le PDF » et « Fermer » à la fin. Il manque quelque chose / DIP verrouillé : le bandeau le dit et le formulaire
+  reste ouvert. Pas de bouton quand le DIP est verrouillé (DIP signé ou scan de remise déposé).
+- **Date de signature RÉELLE du DIP au dépôt DocuSign** (même demande : « la mettre en input — c'est là que commencent les 31
+  jours ») : la carte « DIP signé (DocuSign) » de l'assistant (étape 2) porte un champ date (d'office la date de remise
+  connue, sinon aujourd'hui), exigé pour déposer ; au dépôt (et « Enregistrer » ensuite pour la corriger) : `date_signature_dip`
+  retenue pour le candidat, la date d'effet suit (remise + 31 j, sauf choisie autrement) et la date de validation de l'étape
+  « DIP » de la fiche aussi (`onDateDip`, App : `stageDates[dip]`, seulement si l'étape est franchie) — le délai de l'étape
+  « Signature » part du même jour que celui de l'assistant. Rappel « 31 jours → contrat possible dès le … ».
 - **Date d'effet du contrat (art. 25) = remise du DIP + 31 jours** (client, 5 nov. 2026 : « changer Date d'effet du
   contrat, art. 25 — ____ — et marquer comme réponse à partir du 31e jour + date de signature du DIP ») :
   `effetDuDip` (`GenererDossier.tsx`, `finDelaiDip`, écrite en toutes lettres FR / NL). Générer la propose (origine

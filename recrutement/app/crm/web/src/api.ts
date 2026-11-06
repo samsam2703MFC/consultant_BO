@@ -3323,6 +3323,18 @@ export const creerPubExpansion = (id: number) => agJson<{ ok: boolean; expansion
 export const statutPubExpansion = (id: number, actif: boolean) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/statut`, 'POST', { actif })
 export const lirePubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/lire`, 'POST', {})
 export const suiviExpansion = (id: number) => agJson<ExpSuivi>(`/expansions/${id}/suivi`)
+/** L'étude de potentiel du point (zone retenue du Scouting, comparée aux autres) et les boulangeries du rayon avec ce que Google en a dit. */
+export type ExpCmp = { rang: number; part: number }
+export type ExpZonePotentiel = { id: number; nom: string; commune: string; le: string; caTtc: number; caHt: number; score: number; menages: number; marche: number
+  emprise: number; boulangeries: number; fortes: number; caM2: number; zones: number; rangScore: number
+  cmp: { menages: ExpCmp; marche: ExpCmp; fortes: ExpCmp; emprise: ExpCmp; caM2: ExpCmp; ca: ExpCmp } }
+export type ExpConcurrent = { id: string; nom: string; lat: number; lng: number; km: number; adresse: string; patisserie: boolean; note?: number | null; avis?: number | null
+  statut?: string; dernierAvis?: string; googleLe?: string; url?: string; extraits?: { note: number; le: string; texte: string }[]; photo?: string | null; photoAuteur?: string }
+export type ExpPotentiel = { zone: ExpZonePotentiel | null; concurrents: ExpConcurrent[]; rayon: number; google: boolean }
+export const potentielExpansion = (id: number) => agJson<ExpPotentiel>(`/expansions/${id}/potentiel`)
+/** Google lit les concurrents (10 par appel) — la route du Scouting, qui garde la fiche 30 jours. */
+export const lireGoogleConcurrents = (rows: { id: string; name: string; lat: number; lng: number }[]) =>
+  agJson<{ erreur?: string | null }>('/scouting/concurrents/google', 'POST', { rows })
 export const lireMetaAds = (verifier = false) => agJson<MetaAdsEtat>('/meta-ads' + (verifier ? '?verifier=1' : ''))
 export const reglerMetaAds = (p: Partial<{ appId: string; appSecret: string; token: string; pageId: string; act: string; dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; verifier: boolean }>) =>
   agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reglages', 'PUT', p)
