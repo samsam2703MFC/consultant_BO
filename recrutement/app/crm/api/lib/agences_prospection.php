@@ -799,6 +799,8 @@ function agp_envoyer(array $b): array
     foreach ((array) ($b['vars'] ?? []) as $k => $v) if (preg_match('/^\{[a-z_]+\}$/', (string) $k)) $extra[(string) $k] = mb_substr((string) $v, 0, 120);
     $expId = (int) ($b['expansionId'] ?? 0);
     if ($expId > 0) require_once __DIR__ . '/expansion.php';
+    // une relance de l'Assistant expansion (5. Retours) : la date du premier envoi reste, `relance_le` est posée
+    $relance = $expId > 0 && !empty($b['relance']);
     $smsForce = trim((string) ($b['smsTexte'] ?? ''));
     $q = db()->prepare('SELECT c.*, a.nom AS agence, a.ville AS ville, a.id AS aid, a.statut AS astatut, a.telephone AS atel FROM crm_agence_contacts c JOIN crm_agences a ON a.id = c.agence_id
         WHERE c.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
@@ -825,7 +827,7 @@ function agp_envoyer(array $b): array
         try {
             db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([null, 'sortant', 'email', $a, setting('smtp_from'), $o, $t . ($pj ? "\n\n📎 " . $pj[0]['filename'] : ''), $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
-                    mb_substr('Agence,' . str_replace(',', ' ', (string) $c['agence']) . ',Prospection', 0, 255), $moi]);
+                    mb_substr('Agence,' . str_replace(',', ' ', (string) $c['agence']) . ',Prospection' . ($relance ? ',Relance' : ''), 0, 255), $moi]);
         } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
         if ($ok) {
             db()->prepare('UPDATE crm_agence_contacts SET prospecte_le = NOW() WHERE id = ?')->execute([(int) $c['id']]);
@@ -851,7 +853,8 @@ function agp_envoyer(array $b): array
                 } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
             }
         }
-        if ($expId > 0 && function_exists('exp_agence_noter')) exp_agence_noter($expId, (int) $c['aid'], (int) $c['id'], $ok ? 'envoye' : 'echec', $sms);
+        if ($expId > 0 && $relance) { if ($ok && function_exists('exp_agence_relance')) exp_agence_relance($expId, (int) $c['id']); }
+        elseif ($expId > 0 && function_exists('exp_agence_noter')) exp_agence_noter($expId, (int) $c['aid'], (int) $c['id'], $ok ? 'envoye' : 'echec', $sms);
         $res['resultats'][] = $r + ['statut' => $ok ? 'envoye' : 'echec', 'erreur' => $ok ? null : ($err ?: 'échec SMTP'), 'sms' => $sms, 'smsNum' => $num];
     }
     return $res;

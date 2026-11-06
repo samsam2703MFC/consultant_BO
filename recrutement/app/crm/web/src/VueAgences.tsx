@@ -81,6 +81,8 @@ export function bienDepuisMail(objet: string, texte: string): Partial<AgenceBien
   const prix = /(?:prix|vente|à vendre|koopprijs|te koop|price|reprise|cession|pas-de-porte)[^\d€\n]{0,30}(\d[\d .’']*)\s*(?:€|eur)/i.exec(t)
   const url = /https?:\/\/[^\s<>"')]+/i.exec(t)
   const adr = /\b((?:rue|avenue|av\.|chaussée|place|boulevard|bd|chemin|route|quai|galerie|square|straat|laan|steenweg|plein|markt)\s[^,\n]{2,60}?\s\d{1,4}[a-zA-Z]?)\b/i.exec(t)
+    // les rues flamandes s'écrivent d'un mot (« Tiensesteenweg 212 », « Diestsestraat 48 »)
+    ?? /\b([A-ZÀ-Ý][a-zà-ÿ'’-]*(?:straat|laan|steenweg|plein|markt|weg|dreef|lei|kaai|singel|vest|baan)\s\d{1,4}[a-zA-Z]?)\b/.exec(t)
   return {
     titre: objet.replace(/^(re|tr|fw|fwd)\s*:\s*/i, '').slice(0, 190),
     adresse: adr ? adr[1].trim() : '', cp: cp ? cp[1] : '', ville: cp ? cp[2].trim() : '',

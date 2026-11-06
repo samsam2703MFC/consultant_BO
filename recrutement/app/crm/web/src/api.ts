@@ -3324,12 +3324,30 @@ export const majExpansion = (id: number, p: Partial<Pick<Expansion, 'nom' | 'ray
   agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}`, 'PUT', p)
 export const supprimerExpansion = (id: number) => agJson<{ ok: boolean }>(`/expansions/${id}`, 'DELETE')
 export const agencesExpansion = (id: number, cps: string[]) => agJson<{ agences: ExpAgence[]; rayon: number }>(`/expansions/${id}/agences`, 'POST', { cps })
-export const envoyerAgencesExpansion = (p: { expansionId: number; contacts: number[]; lang: 'fr' | 'nl'; mail: { objet: string; texte: string }; vars: Record<string, string>; brochure: boolean; sms: boolean; smsTexte?: string; apercu?: boolean }) =>
+export const envoyerAgencesExpansion = (p: { expansionId: number; contacts: number[]; lang: 'fr' | 'nl'; mail: { objet: string; texte: string }; vars: Record<string, string>; brochure: boolean; sms: boolean; smsTexte?: string; apercu?: boolean; relance?: boolean }) =>
   agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', p)
 export const creerPubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta`, 'POST', {})
 export const statutPubExpansion = (id: number, actif: boolean) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/statut`, 'POST', { actif })
 export const lirePubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/lire`, 'POST', {})
 export const suiviExpansion = (id: number) => agJson<ExpSuivi>(`/expansions/${id}/suivi`)
+/* 5. Retours (lib/expansion_retours.php) : les réponses des agences écrites, rangées par lieu */
+export type ExpRetoursStats = { ecrites: number; envoyeLe: string; repondu: number; reponses: number; nonTraitees: number; delai: number | null; biens: number; aValider: number
+  visites: number; emplacements: number; refuses: number; sansReponse: number; relancables: number; relancees: number }
+export type ExpRetourMail = { id: number; agenceId: number; agence: string; villeAgence: string; de: string; objet: string; texte: string; lu: boolean; le: string
+  etat: '' | 'rien' | 'repondu' | 'bien'; bienId: number | null }
+export type ExpBien = AgenceBien & { agence: string; villeAgence: string; parking: string; dispo: string; motif: string }
+export type ExpRelance = { contactId: number; agenceId: number; agence: string; email: string; envoyeLe: string; relanceLe: string; mobile: boolean; pret: boolean }
+export type ExpRetours = { stats: ExpRetoursStats | null; mails: ExpRetourMail[]; biens: ExpBien[]; relance: ExpRelance[]; lieux: { id: number; nom: string }[]; relanceJours: number }
+export type ExpRetoursLieu = ExpRetoursStats & { id: number; nom: string; cp: string; lang: string }
+export const retoursExpansion = (id: number) => agJson<ExpRetours>(`/expansions/${id}/retours`)
+export const retoursLieux = () => agJson<{ lieux: ExpRetoursLieu[]; relanceJours: number }>('/expansions/retours')
+export const classerRetour = (id: number, p: { msgId: number; etat?: '' | 'rien' | 'repondu'; expansionId?: number; lu?: boolean }) =>
+  agJson<{ ok: boolean }>(`/expansions/${id}/retours/classer`, 'POST', p)
+export const bienDepuisRetour = (id: number, p: Partial<AgenceBien> & { msgId: number; parking?: string; dispo?: string }) =>
+  agJson<{ ok: boolean; bienId: number }>(`/expansions/${id}/retours/bien`, 'POST', p)
+export const repondreRetour = (id: number, p: { msgId: number; texte: string }) => agJson<{ ok: boolean }>(`/expansions/${id}/retours/repondre`, 'POST', p)
+export const deciderBien = (id: number, bid: number, p: { statut: BienStatut; motif?: string; visite?: string; prevenir?: boolean; objet?: string; texte?: string }) =>
+  agJson<{ ok: boolean; prevenue: boolean }>(`/expansions/${id}/biens/${bid}`, 'POST', p)
 /** L'étude de potentiel du point (zone retenue du Scouting, comparée aux autres) et les boulangeries du rayon avec ce que Google en a dit. */
 export type ExpCmp = { rang: number; part: number }
 export type ExpZonePotentiel = { id: number; nom: string; commune: string; le: string; caTtc: number; caHt: number; score: number; menages: number; marche: number

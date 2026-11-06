@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -801,6 +801,10 @@ export default function App() {
   }, [user, s.candidates])
 
   useEffect(() => { if (user) void lireLegalDocs().then((r) => { if (r.d) setLegalRenouveler(r.d.aRenouveler) }) }, [user])
+  // Assistant expansion → 5. Retours : la pastille du rail = les biens proposés par les agences, à valider
+  const [expAValider, setExpAValider] = useState(0)
+  const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider, 0)) }) }
+  useEffect(() => { if (user) lireExpAValider() }, [user])
   useEffect(() => { if (user) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }) }, [user])
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
@@ -1085,6 +1089,7 @@ export default function App() {
       if (rest) setReminders(rest)
       prevUnread.current = n; setUnread(n)
       if (!saisie) setRafraichi((x) => x + 1)
+      lireExpAValider()
       const morceaux: string[] = []
       morceaux.push(boite.ok ? `${boite.added ?? 0} e-mail${(boite.added ?? 0) > 1 ? 's' : ''} reçu${(boite.added ?? 0) > 1 ? 's' : ''}` : `boîte e-mail : ${boite.error === 'network' ? 'injoignable' : boite.error}`)
       if (meta.ok) {
@@ -3101,7 +3106,7 @@ export default function App() {
       { k: 'scouting', label: 'Étude de faisabilité', actif: s.view === 'scouting', onClick: () => aller('scouting'),
         titre: 'Scouting : où ouvrir, pour combien — ménages, concurrence, CA estimé, dossier d’implantation PDF',
         icone: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /><path d="M11 8v6M8 11h6" /></> },
-      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'),
+      { k: 'expansion', label: 'Assistant expansion', actif: s.view === 'expansion', onClick: () => aller('expansion'), badge: expAValider,
         titre: 'Un point du plan d’expansion → les agences immobilières du rayon (e-mail + brochure dans la langue du lieu) → une publicité Meta avec formulaire → le suivi',
         icone: <><path d="M12 3l1.8 4.6L18.5 9l-4.7 1.5L12 15l-1.8-4.5L5.5 9l4.7-1.4z" /><path d="M18 15l.8 2 2 .7-2 .8L18 21l-.8-2.5-2-.8 2-.7z" /></> },
       { k: 'agences', label: 'Agences', actif: s.view === 'agences', onClick: () => { setAgDetailMobile(false); aller('agences') },
@@ -3762,6 +3767,7 @@ export default function App() {
           {s.view === 'expansion' && (
             <VueExpansion points={expPoints} onPointsLus={() => setExpPoints(null)} mapsKey={settings?.mapsApiKey ?? ''} onFlash={showFlash}
               onScouting={() => aller('scouting')}
+              onEtudier={etudierPoint} onAValider={setExpAValider}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }}
               onReglages={() => { setReglagesAncre({ tab: 'meta', a: 'publicites-meta' }); allerReglages('meta') }} />
           )}

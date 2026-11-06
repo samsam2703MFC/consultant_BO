@@ -130,10 +130,10 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
           <img src="img/logo.png" alt="L'Atelier By" className="crm-nav-logo" />
           <span className="crm-nav-sous">Recrutement & Développement</span>
           {rafraichir && (
-            <button type="button" className="crm-nav-rafraichir" onClick={rafraichir.onClick} disabled={rafraichir.occupe}
+            <button type="button" className="crm-nav-rafraichir" aria-label="Rafraîchir" onClick={rafraichir.onClick} disabled={rafraichir.occupe}
               title="Relève la boîte e-mail (candidats et agences), relit les leads Facebook / Instagram des 3 derniers jours, les candidats, les rappels et l'écran affiché">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={rafraichir.occupe ? 'crm-tourne' : undefined}><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5" /></svg>
-              {rafraichir.occupe ? 'Rafraîchissement…' : 'Rafraîchir'}
+              <span className="crm-nav-rafraichir-txt">{rafraichir.occupe ? 'Rafraîchissement…' : 'Rafraîchir'}</span>
             </button>
           )}
         </div>

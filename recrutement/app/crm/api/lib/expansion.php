@@ -15,6 +15,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/meta_ads.php';
+require_once __DIR__ . '/expansion_retours.php';
 
 const EXP_RAYON_DEFAUT = 15;
 const EXP_BUDGET_JOUR = 10;
@@ -649,6 +650,21 @@ function expansion_route(string $method, string $path, array $user): ?array
     if ($path === '/expansions' && $method === 'GET') return ['expansions' => exp_liste(), 'zones' => exp_zones_retenues(), 'meta' => mads_etat(), 'questions' => EXP_QUESTIONS, 'apport' => EXP_APPORT,
         'defaut' => ['rayon' => EXP_RAYON_DEFAUT, 'budgetJour' => EXP_BUDGET_JOUR, 'jours' => EXP_JOURS, 'inactifJours' => EXP_INACTIF_JOURS]];
     if ($path === '/expansions' && $method === 'POST') return exp_creer($b, $qui);
+    // 5. Retours : la boîte des réponses d'agences, les biens à valider, la relance (lib/expansion_retours.php)
+    if ($path === '/expansions/retours' || preg_match('#^/expansions/\d+/(retours|biens)(/|$)#', $path)) {
+        require_once __DIR__ . '/agences.php';
+        ag_schema(); exp_retours_schema();
+        if ($path === '/expansions/retours' && $method === 'GET') return exp_retours_lieux();
+        if (preg_match('#^/expansions/(\d+)/retours(?:/([a-z]+))?$#', $path, $r)) {
+            $x = (int) $r[1]; $act = $r[2] ?? '';
+            if ($act === '' && $method === 'GET') return exp_retours($x);
+            if ($method === 'POST' && $act === 'classer') return exp_retour_classer($x, $b);
+            if ($method === 'POST' && $act === 'bien') return exp_retour_bien($x, $b);
+            if ($method === 'POST' && $act === 'repondre') return exp_retour_repondre($x, $b);
+        }
+        if ($method === 'POST' && preg_match('#^/expansions/(\d+)/biens/(\d+)$#', $path, $r)) return exp_bien_decider((int) $r[1], (int) $r[2], $b);
+        return null;
+    }
     if (!preg_match('#^/expansions/(\d+)(/[a-z/]+)?$#', $path, $m)) return null;
     $id = (int) $m[1]; $suite = $m[2] ?? '';
     if ($suite === '' && $method === 'GET') { $e = exp_lire($id); return $e ? ['expansion' => $e] : ['error' => 'introuvable', 'code' => 404]; }

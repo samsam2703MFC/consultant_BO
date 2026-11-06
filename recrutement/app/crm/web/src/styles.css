@@ -433,6 +433,8 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-rafraichir:hover:not(:disabled) { border-color: #5C5852; color: #1C1A17; }
 .crm-nav-rafraichir:disabled { cursor: default; color: #7A736A; }
 .crm-nav-rafraichir:focus-visible { outline: 2px solid #8D1D2C; outline-offset: 1px; }
+/* téléphone : l'icône seule, sinon la recherche recouvre le libellé */
+@media (max-width: 760px) { .crm-nav-rafraichir { padding: 0 8px; flex: 0 0 auto; } .crm-nav-rafraichir-txt { display: none; } }
 @keyframes crm-tourne { to { transform: rotate(360deg); } }
 .crm-tourne { animation: crm-tourne .9s linear infinite; }
 .crm-nav-cherche input { width: 100%; box-sizing: border-box; height: 34px; border: 1px solid #E6E0D8; background: #fff; color: #1C1A17; border-radius: 8px; padding: 0 11px; font-size: 13px; font-family: inherit; outline: none; }

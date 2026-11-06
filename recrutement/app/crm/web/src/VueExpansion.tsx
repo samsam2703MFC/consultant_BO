@@ -7,7 +7,8 @@
  * demande — jamais tout seul) · 2 Agences du rayon (Google, e-mails des sites, fiches ; contactées il y a
  * moins de 90 jours = inactives) · 3 E-mail + brochure (langue du lieu, SMS) · 4 Publicité Meta (10 €/j ×
  * 60 j, image, vidéo ou publication de la Page, formulaire 3 questions + code postal, créée EN PAUSE puis
- * publiée) · 5 Suivi (agences écrites, réponses, dépense, prospects, candidats). Serveur : lib/expansion.php,
+ * publiée) · 5 Retours (réponses des agences rangées par lieu, biens à valider →
+ * emplacement, refus, relance ; la publicité et ses candidats ; tous les lieux — lib/expansion_retours.php). Serveur : lib/expansion.php,
  * lib/meta_ads.php.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -19,7 +20,10 @@ import {
   reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
   type FichierProjet, type ModeleAgences, type Opportunity, type ZoneRetenue,
+  retoursExpansion, retoursLieux, classerRetour, bienDepuisRetour, repondreRetour, deciderBien, majBien, localiserLieu,
+  type ExpRetours, type ExpRetourMail, type ExpBien, type ExpRetoursLieu, type AgenceBien,
 } from './api'
+import { bienDepuisMail, etudierBien } from './VueAgences'
 import { infoCp, useTableCp, type TableCp } from './cpBelgique'
 import { chargerContours, type Contour } from './contoursCp'
 import { coutSms } from './EcrireGroupe'
@@ -46,7 +50,7 @@ const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ di
 const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC)
 const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1C1A17' })
 
-const ETAPES = ['Le lieu', 'Agences', 'E-mail + brochure', 'Publicité Meta', 'Suivi']
+const ETAPES = ['Le lieu', 'Agences', 'E-mail + brochure', 'Publicité Meta', 'Retours']
 const jja = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
 const jj = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}` : '' }
 const plusJours = (d: string, n: number) => { const x = new Date(d.slice(0, 10) + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
@@ -71,7 +75,7 @@ function communesDuRayon(cps: { cp: string; km: number }[], t: TableCp | null): 
 
 export type PointExpansion = { commune: string; lat: number; lng: number; score?: number; ca?: number; cp?: string }
 
-export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, onScouting, onAgence, onReglages }: {
+export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, onScouting, onAgence, onReglages, onEtudier, onAValider }: {
   /** Points envoyés par le plan d'expansion du Scouting (à créer ici), puis oubliés (onPointsLus). */
   points: PointExpansion[] | null
   onPointsLus: () => void
@@ -80,8 +84,18 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
   onScouting: () => void
   onAgence: (id: number) => void
   onReglages: () => void
+  /** Ouvre l'Étude de faisabilité sur un point (un bien proposé par une agence). */
+  onEtudier: (lat: number, lng: number) => void
+  /** Le nombre de biens à valider (pastille du rail). */
+  onAValider: (n: number) => void
 }) {
   const [liste, setListe] = useState<ExpListe | null>(null)
+  const [retours, setRetours] = useState<Record<number, ExpRetoursLieu>>({})
+  const lireRetours = () => { void retoursLieux().then((r) => {
+    if (!r.d) return
+    setRetours(Object.fromEntries(r.d.lieux.map((l) => [l.id, l])))
+    onAValider(r.d.lieux.reduce((t, l) => t + l.aValider, 0))
+  }) }
   const [erreur, setErreur] = useState('')
   const [selId, setSelId] = useState<number | null>(null)
   const [etape, setEtape] = useState(0)
@@ -98,7 +112,7 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
     if (choisir) setSelId(choisir)
     else if (selId === null && r.d.expansions[0]) setSelId(r.d.expansions.find((x) => !x.archive)?.id ?? null)
   }
-  useEffect(() => { void relire(); void chargerContours().then(setContours).catch(() => setContours([])); void listOpportunities().then(setOpps) }, [])
+  useEffect(() => { void relire(); lireRetours(); void chargerContours().then(setContours).catch(() => setContours([])); void listOpportunities().then(setOpps) }, [])
 
   // Les points du plan d'expansion : un code postal (le contour le plus proche), puis créés.
   useEffect(() => {
@@ -165,7 +179,9 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
     if (k === 1) return coches.size ? `${coches.size} choisi${coches.size > 1 ? 's' : ''}` : e.envoyes ? `${e.envoyes} écrite${e.envoyes > 1 ? 's' : ''}` : 'à chercher'
     if (k === 2) return e.envoyes ? `${e.envoyes} parti${e.envoyes > 1 ? 's' : ''}` : `langue du lieu : ${e.lang.toUpperCase()}`
     if (k === 3) return e.meta.campaignId ? (e.metaStatut || 'créée') : `${e.pub.budgetJour} €/j · ${e.pub.jours} j`
-    return e.prospects ? `${e.prospects} prospect${e.prospects > 1 ? 's' : ''}` : '—'
+    const st = retours[e.id]
+    if (!st || !st.ecrites) return e.prospects ? `${e.prospects} prospect${e.prospects > 1 ? 's' : ''}` : '—'
+    return st.reponses ? `${st.repondu} rép.${st.aValider ? ` · ${st.aValider} à valider` : ''}` : 'aucune réponse'
   }
 
   return (
@@ -182,6 +198,7 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
               <span style={{ display: 'block', fontSize: 14, color: '#1C1A17' }}>{k === 1 && e ? `Agences ${e.rayon} km` : t}</span>
               <span style={{ display: 'block', fontSize: 12, color: MUT }}>{sousTitre(k)}</span>
             </span>
+            {k === 4 && !!retours[e.id]?.nonTraitees && <span style={{ marginLeft: 'auto', color: ACCENT, fontSize: 13 }} title="Réponses d’agences à traiter">{retours[e.id].nonTraitees}</span>}
           </button>
         ))}
         <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, margin: '18px 0 6px' }}
@@ -212,14 +229,15 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
         {liste && liste.expansions.length === 0 && <div style={{ color: MUT, fontSize: 13, marginBottom: 8 }}>Aucun lieu.</div>}
         <div style={{ maxHeight: 360, overflow: 'auto' }}>
           {liste?.expansions.filter((x) => !x.archive).map((x) => (
-            <button key={x.id} onClick={() => { setSelId(x.id); setEtape(x.meta.campaignId ? 4 : x.envoyes ? 3 : 0) }} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left',
+            <button key={x.id} onClick={() => { setSelId(x.id); setEtape(x.meta.campaignId || retours[x.id]?.reponses ? 4 : x.envoyes ? 3 : 0) }} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left',
               border: 0, cursor: 'pointer', fontFamily: 'inherit', background: x.id === selId ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '6px 10px' }}>
               <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400,
                 background: x.meta.campaignId ? '#E7F1E8' : x.id === selId ? ACCENT : GRIS, color: x.meta.campaignId ? VERT : x.id === selId ? '#fff' : SEC }}>{x.nom.slice(0, 1).toUpperCase()}</span>
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ display: 'block', fontSize: 14, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
                 <span style={{ display: 'block', fontSize: 12, color: MUT }}>
-                  {x.meta.campaignId ? `pub ${x.metaStatut.toLowerCase() || 'créée'}${x.prospects ? ` · ${x.prospects} prospects` : ''}` : x.envoyes ? `${x.envoyes} agences écrites` : 'à faire'}
+                  {retours[x.id]?.reponses ? `${retours[x.id].repondu} rép.${retours[x.id].aValider ? ` · ${retours[x.id].aValider} à valider` : ''}`
+                    : x.meta.campaignId ? `pub ${x.metaStatut.toLowerCase() || 'créée'}${x.prospects ? ` · ${x.prospects} prospects` : ''}` : x.envoyes ? `${x.envoyes} agences écrites` : 'à faire'}
                 </span>
               </span>
               <span style={badge(GRIS, SEC, 30)}>{x.lang.toUpperCase()}</span>
@@ -257,7 +275,8 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
         ) : etape === 3 ? (
           <EtapePub e={e} liste={liste!} onMaj={maj} onRemplacer={remplacer} onFlash={onFlash} onReglages={onReglages} onRelire={() => void relire(e.id)} onSuite={() => setEtape(4)} />
         ) : (
-          <EtapeSuivi e={e} onRemplacer={remplacer} onFlash={onFlash} onAgence={onAgence} />
+          <EtapeRetours e={e} onMaj={maj} onFlash={onFlash} onAgence={onAgence} onEtudier={onEtudier} onRemplacer={remplacer} onStats={lireRetours} mapsKey={mapsKey}
+            onLieu={(id) => { setSelId(id) }} />
         )}
       </main>
     </div>
@@ -977,7 +996,7 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
                 {e.metaStatut === 'En pause' || e.metaStatut === 'Terminée'
                   ? <button style={{ ...btnHaut, width: '100%' }} disabled={!!occupe} onClick={() => void statut(true)}>▶ Publier</button>
                   : <button style={{ ...btn, width: '100%', padding: '8px 0' }} disabled={!!occupe} onClick={() => void statut(false)}>⏸ Mettre en pause</button>}
-                <button style={{ ...btn, width: '100%', marginTop: 8 }} onClick={onSuite}>Suivi →</button>
+                <button style={{ ...btn, width: '100%', marginTop: 8 }} onClick={onSuite}>Retours →</button>
               </>
             ) : (
               <>
@@ -1019,7 +1038,6 @@ function EtapeSuivi({ e, onRemplacer, onFlash, onAgence }: { e: Expansion; onRem
   )
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Suivi</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
         <span>{e.nom} · {e.metaStatut ? `pub ${e.metaStatut.toLowerCase()}` : 'pas de publicité'}{e.metaLuLe ? ` · relu le ${jja(e.metaLuLe)}` : ''}</span>
         {e.meta.campaignId && <button style={btn} disabled={occupe} onClick={() => void relireMeta()}>{occupe ? 'Lecture…' : '↻ Relire chez Meta'}</button>}
@@ -1072,6 +1090,464 @@ function EtapeSuivi({ e, onRemplacer, onFlash, onAgence }: { e: Expansion; onRem
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/* ----------------------------------------------------------------------- 5. les retours */
+
+/** Ce que l'agence doit proposer (la brochure « Emplacements ») : rappelé sur chaque bien. */
+const CRIT = { surfMin: 150, surfMax: 200, parking: 10, loyerMax: 4000 }
+const MOTIFS: { k: string; l: string; fr: string; nl: string }[] = [
+  { k: 'petit', l: 'Trop petit', fr: 'la surface est trop petite pour notre concept (nous cherchons 150 à 200 m²)', nl: 'de oppervlakte is te klein voor ons concept (wij zoeken 150 à 200 m²)' },
+  { k: 'cher', l: 'Trop cher', fr: 'le loyer dépasse notre budget', nl: 'de huurprijs ligt boven ons budget' },
+  { k: 'situation', l: 'Mauvaise situation', fr: 'la situation ne convient pas à notre concept', nl: 'de ligging past niet bij ons concept' },
+  { k: 'parking', l: 'Pas de parking', fr: 'il manque un parking (10 places au minimum)', nl: 'er ontbreekt een parking (minimaal 10 plaatsen)' },
+  { k: 'autre', l: 'Autre', fr: '', nl: '' },
+]
+/** L'e-mail court qui prévient l'agence d'un refus, dans la langue du lieu (textes fixes, relus). */
+function texteRefus(lang: string, adresse: string, motif: string): { objet: string; texte: string } {
+  const m = MOTIFS.find((x) => x.k === motif)
+  if (lang === 'nl') {
+    const r = m?.nl ? `Helaas past het pand niet bij onze zoekopdracht: ${m.nl}.` : 'Helaas past het pand niet bij onze zoekopdracht.'
+    return { objet: `Uw voorstel${adresse ? ` — ${adresse}` : ''}`, texte: `Beste,\n\nBedankt voor uw voorstel${adresse ? ` « ${adresse} »` : ''}. ${r}\n\nWij houden graag contact voor andere opportuniteiten.\n\nMet vriendelijke groeten,\nL’Atelier By` }
+  }
+  const r = m?.fr ? `Malheureusement, le bien ne correspond pas à notre recherche : ${m.fr}.` : 'Malheureusement, le bien ne correspond pas à notre recherche.'
+  return { objet: `Votre proposition${adresse ? ` — ${adresse}` : ''}`, texte: `Bonjour,\n\nMerci pour votre proposition${adresse ? ` « ${adresse} »` : ''}. ${r}\n\nNous restons volontiers en contact pour d’autres opportunités.\n\nBien à vous,\nL’Atelier By` }
+}
+/** La relance des agences sans réponse ({salutation}, {lieu}, {date}, {moi} remplis à l'envoi). */
+const RELANCE: Record<'fr' | 'nl', { objet: string; texte: string }> = {
+  fr: { objet: 'Recherche d’un local commercial à {lieu}',
+    texte: '{salutation}\n\nJe vous ai écrit le {date} au sujet de notre recherche d’un local commercial à {lieu} (150 à 200 m², 10 places de parking). Auriez-vous quelque chose qui pourrait convenir ?\n\nVous trouverez à nouveau notre brochure en pièce jointe.\n\nMerci d’avance,\n{moi}\nL’Atelier By' },
+  nl: { objet: 'Zoektocht naar een handelspand in {lieu}',
+    texte: '{salutation}\n\nIk stuurde u op {date} onze zoekopdracht voor een handelspand in {lieu} (150 à 200 m², 10 parkeerplaatsen). Heeft u iets dat zou passen?\n\nU vindt onze brochure opnieuw in bijlage.\n\nAlvast bedankt,\n{moi}\nL’Atelier By' },
+}
+
+type Detecte = Partial<AgenceBien> & { parking: string; dispo: string }
+/** Ce qu'une réponse d'agence dit d'un bien (bienDepuisMail + parking, disponibilité). null = rien de lisible. */
+function detecter(objet: string, texte: string): Detecte | null {
+  const b = bienDepuisMail(objet, texte)
+  const t = texte.replace(/ /g, ' ')
+  const pk = /(\d{1,3})\s*(?:places?\s+de\s+parking|places?\s+de\s+stationnement|parkeerplaats(?:en)?|parkings?|places?)\b/i.exec(t)
+  const dispo = /(?:libre|disponible|vrij|beschikbaar)\s+(?:à partir d[eu]|à partir de|dès|vanaf|per)?\s*([^\n.,;]{3,30})/i.exec(t)
+  const d: Detecte = { ...b, parking: pk ? `${pk[1]} places` : '', dispo: dispo ? dispo[1].trim() : '' }
+  return d.surface || d.loyer || d.prix || d.adresse || d.parking ? d : null
+}
+const quand = (le: string) => {
+  const d = new Date(le.replace(' ', 'T'))
+  if (Number.isNaN(d.getTime())) return jj(le)
+  const auj = new Date().toDateString() === d.toDateString()
+  return auj ? d.toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }) : jj(le)
+}
+const ETAT_RETOUR: Record<string, [string, string, string]> = {
+  det: ['#F6E7CE', '#7A5207', '🏠 bien détecté'], '': ['#F6EDEE', ACCENT, 'à traiter'], rien: [GRIS, MUT, 'classée · rien'],
+  repondu: ['#E7F1E8', VERT, '↩ répondu'], bien: ['#E7F1E8', VERT, '✓ bien créé'],
+}
+
+function EtapeRetours({ e, onMaj, onFlash, onAgence, onEtudier, onRemplacer, onStats, mapsKey, onLieu }: {
+  e: Expansion; onMaj: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onFlash: (ok: boolean, m: string) => void; onAgence: (id: number) => void
+  onEtudier: (lat: number, lng: number) => void; onRemplacer: (x: Expansion) => void; onStats: () => void; mapsKey: string; onLieu: (id: number) => void
+}) {
+  const [onglet, setOnglet] = useState<'reponses' | 'biens' | 'pub' | 'lieux'>('reponses')
+  const [r, setR] = useState<ExpRetours | null>(null)
+  const [erreur, setErreur] = useState('')
+  const lire = async () => { const x = await retoursExpansion(e.id); if (x.d) { setR(x.d); setErreur('') } else setErreur(x.erreur) }
+  useEffect(() => { setR(null); void lire() }, [e.id])
+  const [relancer, setRelancer] = useState(false)
+  const maj = async () => { await lire(); onStats() }
+  const s = r?.stats
+  const aValider = r ? r.biens.filter((b) => b.statut === 'propose' || b.statut === 'a_etudier').length : 0
+  const tuile = (v: string, l: string, sous: React.ReactNode, k: number) => (
+    <div key={k} style={{ flex: '1 1 140px', padding: '12px 16px', borderLeft: k ? `0.5px solid ${LIGNE}` : 0, minWidth: 0 }}>
+      <div style={{ fontSize: 24, fontWeight: 700 }}>{v}</div><div style={{ color: MUT, fontSize: 12 }}>{l}</div><div style={{ color: SEC, fontSize: 11.5 }}>{sous}</div>
+    </div>
+  )
+  return (
+    <div>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 12px' }}>Retours · {e.communeLocale || e.nom}</h2>
+      {erreur && <div style={{ ...carte, color: ACCENT }}>⚠ {erreur} <button style={btn} onClick={() => void lire()}>Réessayer</button></div>}
+      {s && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', background: '#fff', border: `0.5px solid ${LIGNE}`, borderRadius: 12, marginBottom: 14 }}>
+          {tuile(String(s.ecrites), 'Agences écrites', s.envoyeLe ? `le ${jj(s.envoyeLe)}` : '', 0)}
+          {tuile(String(s.repondu), 'Ont répondu', `${s.ecrites ? Math.round(s.repondu / s.ecrites * 100) : 0} %${s.delai !== null ? ` · délai moyen ${String(s.delai).replace('.', ',')} j` : ''}`, 1)}
+          {tuile(String(s.biens), 'Biens proposés', s.refuses ? `${s.refuses} refusé${s.refuses > 1 ? 's' : ''}` : '', 2)}
+          {tuile(String(s.aValider), 'À valider', s.visites ? `${s.visites} visite${s.visites > 1 ? 's' : ''} prévue${s.visites > 1 ? 's' : ''}` : '', 3)}
+          {tuile(String(s.emplacements), s.emplacements > 1 ? 'Emplacements créés' : 'Emplacement créé', '', 4)}
+          {tuile(String(s.sansReponse), `Sans réponse ≥ ${r!.relanceJours} j`, s.relancables
+            ? <button style={{ ...btn, background: '#fff', border: `0.5px solid ${LIGNE}`, marginTop: 4, padding: '3px 9px' }} onClick={() => setRelancer(true)}>↻ Relancer les {s.relancables}</button>
+            : s.relancees ? `${s.relancees} relancée${s.relancees > 1 ? 's' : ''}` : '', 5)}
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+        <button style={puce(onglet === 'reponses')} onClick={() => setOnglet('reponses')}>Réponses{r ? ` · ${r.mails.length}` : ''}</button>
+        <button style={puce(onglet === 'biens')} onClick={() => setOnglet('biens')}>Biens à valider{r ? ` · ${aValider}` : ''}</button>
+        <button style={puce(onglet === 'pub')} onClick={() => setOnglet('pub')} title="Dépense, prospects et candidats de la publicité Meta du lieu">Publicité &amp; candidats</button>
+        <button style={puce(onglet === 'lieux')} onClick={() => setOnglet('lieux')}>Tous les lieux</button>
+      </div>
+      {!r && !erreur && onglet !== 'pub' && onglet !== 'lieux' && <div style={{ color: MUT }}>Lecture…</div>}
+      {r && onglet === 'reponses' && <BoiteRetours e={e} r={r} onMaj={maj} onFlash={onFlash} onAgence={onAgence} onBiens={() => setOnglet('biens')} />}
+      {r && onglet === 'biens' && <BiensRetours e={e} r={r} onMaj={maj} onMajLieu={onMaj} onFlash={onFlash} onAgence={onAgence} onEtudier={onEtudier} mapsKey={mapsKey} />}
+      {onglet === 'pub' && <EtapeSuivi e={e} onRemplacer={onRemplacer} onFlash={onFlash} onAgence={onAgence} />}
+      {onglet === 'lieux' && <TousLesLieux courant={e.id} onLieu={onLieu} />}
+      {relancer && r && <RelanceAgences e={e} r={r} onClose={() => setRelancer(false)} onFlash={onFlash} onFait={() => { setRelancer(false); void maj() }} />}
+    </div>
+  )
+}
+
+function BoiteRetours({ e, r, onMaj, onFlash, onAgence, onBiens }: { e: Expansion; r: ExpRetours; onMaj: () => Promise<void>; onFlash: (ok: boolean, m: string) => void; onAgence: (id: number) => void; onBiens: () => void }) {
+  const [filtre, setFiltre] = useState<'traiter' | 'det' | 'classees' | 'toutes'>('traiter')
+  const dets = useMemo(() => new Map(r.mails.map((m) => [m.id, detecter(m.objet, m.texte)])), [r])
+  const cat = (m: ExpRetourMail) => (m.etat === '' && dets.get(m.id) ? 'det' : m.etat)
+  const n = { traiter: r.mails.filter((m) => m.etat === '').length, det: r.mails.filter((m) => cat(m) === 'det').length,
+    classees: r.mails.filter((m) => m.etat !== '').length, toutes: r.mails.length }
+  const liste = r.mails.filter((m) => filtre === 'toutes' || (filtre === 'traiter' ? m.etat === '' : filtre === 'det' ? cat(m) === 'det' : m.etat !== ''))
+  const [sel, setSel] = useState<number | null>(null)
+  const m = liste.find((x) => x.id === sel) ?? liste[0] ?? null
+  const [lus, setLus] = useState<Set<number>>(new Set())
+  useEffect(() => { if (m && !m.lu && !lus.has(m.id)) { setLus((x) => new Set(x).add(m.id)); void classerRetour(e.id, { msgId: m.id, lu: true }) } }, [m?.id])
+  const [champs, setChamps] = useState<Detecte | null>(null)
+  const [rep, setRep] = useState<string | null>(null)
+  useEffect(() => { setChamps(m ? (dets.get(m.id) ?? null) : null); setRep(null) }, [m?.id])
+  const [occupe, setOccupe] = useState(false)
+  const classer = async (etat: '' | 'rien') => {
+    if (!m) return
+    const x = await classerRetour(e.id, { msgId: m.id, etat })
+    if (!x.d) { onFlash(false, x.erreur); return }
+    await onMaj()
+  }
+  const deplacer = async (id: number) => {
+    if (!m || !id || id === e.id) return
+    const x = await classerRetour(e.id, { msgId: m.id, expansionId: id })
+    if (!x.d) { onFlash(false, x.erreur); return }
+    onFlash(true, `Réponse rangée sous « ${r.lieux.find((l) => l.id === id)?.nom ?? ''} »`); await onMaj()
+  }
+  const enBien = async () => {
+    if (!m) return
+    // rien de lisible dans la réponse : d'abord les champs à remplir
+    if (!champs) { setChamps({ ...bienDepuisMail(m.objet, m.texte), parking: '', dispo: '' }); return }
+    const c = champs
+    setOccupe(true)
+    const pos = c.adresse || c.cp ? await localiserLieu({ city: c.ville || m.villeAgence || e.commune, postalCode: c.cp || '', spot: c.adresse || '' }) : null
+    const x = await bienDepuisRetour(e.id, { msgId: m.id, titre: c.titre, adresse: c.adresse, cp: c.cp, ville: c.ville, surface: c.surface ?? null, loyer: c.loyer ?? null,
+      prix: c.prix ?? null, lien: c.lien, parking: c.parking, dispo: c.dispo, lat: pos?.lat ?? null, lng: pos?.lng ?? null })
+    setOccupe(false)
+    if (!x.d) { onFlash(false, x.erreur); return }
+    onFlash(true, 'Bien ajouté aux biens à valider'); await onMaj()
+  }
+  const repondre = async () => {
+    if (!m || !rep?.trim()) return
+    setOccupe(true)
+    const x = await repondreRetour(e.id, { msgId: m.id, texte: rep })
+    setOccupe(false)
+    if (!x.d) { onFlash(false, x.erreur); return }
+    onFlash(true, `Réponse envoyée à ${m.agence}`); setRep(null); await onMaj()
+  }
+  const ch = (k: keyof Detecte, l: string, num = false) => (
+    <label style={{ minWidth: 0 }}><span style={{ display: 'block', fontSize: 11, color: '#7A5207' }}>{l}</span>
+      <input value={champs?.[k] == null ? '' : String(champs[k])} style={{ ...champ, padding: '3px 7px', fontSize: 12.5 }}
+        onChange={(ev) => setChamps((c) => ({ ...(c ?? { parking: '', dispo: '' }), [k]: num ? (parseInt(ev.target.value.replace(/\D/g, ''), 10) || null) : ev.target.value }))} /></label>
+  )
+  if (!r.mails.length) return <div style={{ ...carte, color: SEC }}>{r.stats?.ecrites ? 'Aucune réponse d’agence pour l’instant.' : 'Aucune agence écrite pour ce lieu.'}</div>
+  return (
+    <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+      <div style={{ ...carte, padding: '10px 10px' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          {([['traiter', 'À traiter'], ['det', 'Biens détectés'], ['classees', 'Classées'], ['toutes', 'Toutes']] as const).map(([k, l]) => (
+            <button key={k} style={puce(filtre === k)} onClick={() => { setFiltre(k); setSel(null) }}>{l} <span style={{ opacity: 0.75 }}>{n[k]}</span></button>
+          ))}
+        </div>
+        {!liste.length && <div style={{ color: MUT, fontSize: 13, padding: 6 }}>Rien ici.</div>}
+        {liste.map((x) => {
+          const et = ETAT_RETOUR[cat(x)]
+          return (
+            <button key={x.id} onClick={() => setSel(x.id)} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', fontFamily: 'inherit',
+              background: m?.id === x.id ? '#FBF9F5' : 'transparent', borderRadius: 8, padding: '9px 6px', borderTop: '0.5px solid rgba(34,34,34,.06)' }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', marginTop: 6, flex: '0 0 auto', background: x.lu || lus.has(x.id) ? 'transparent' : ACCENT }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13.5, color: '#1C1A17' }}>{x.agence}</span>
+                  <span style={{ width: 52, flex: '0 0 auto', textAlign: 'right', color: MUT, fontSize: 12 }}>{quand(x.le)}</span></span>
+                <span style={{ display: 'block', fontSize: 12.5, color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.objet}</span>
+                <span style={{ display: 'block', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.texte.replace(/\s+/g, ' ').slice(0, 140)}</span>
+              </span>
+              <span style={{ ...badge(et[0], et[1], 110), marginTop: 2 }}>{et[2]}</span>
+            </button>
+          )
+        })}
+      </div>
+      {m && (
+        <div style={carte}>
+          <div style={{ fontSize: 16, marginBottom: 2 }}>{m.objet || '(sans objet)'}</div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', color: MUT, fontSize: 12.5, marginBottom: 10 }}>
+            <span style={{ minWidth: 0 }}>{m.agence} · {m.de} · {jja(m.le)} {m.le.slice(11, 16)}</span>
+            <button style={{ ...btn, background: '#fff', border: `0.5px solid ${LIGNE}`, padding: '2px 8px' }} onClick={() => onAgence(m.agenceId)}>↗ Fiche agence</button>
+          </div>
+          <div style={{ whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.5, maxHeight: 300, overflow: 'auto', borderTop: '0.5px solid rgba(34,34,34,.06)', paddingTop: 10 }}>{m.texte}</div>
+          {m.etat === 'bien' ? (
+            <div style={{ ...B_OK, height: 'auto', padding: '8px 10px', margin: '12px 0', justifyContent: 'space-between', display: 'flex', fontSize: 12.5 }}>
+              <span>✓ Bien créé depuis cette réponse</span><button style={{ ...btn, padding: '2px 8px' }} onClick={onBiens}>Biens à valider ›</button></div>
+          ) : !champs ? <div style={{ height: 12 }} /> : (
+            <div style={{ background: '#F6E7CE', borderRadius: 10, padding: '10px 12px', margin: '12px 0', color: '#7A5207' }}
+              title="Lu dans le texte de la réponse : à vérifier avant d’en faire un bien">
+              <div style={{ fontSize: 12.5 }}>{dets.get(m.id) ? '🏠 Bien détecté dans la réponse — à vérifier' : '🏠 Le bien proposé — à compléter'}</div>
+              {(
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '6px 12px', marginTop: 6 }}>
+                  {ch('adresse', 'Adresse')}{ch('cp', 'Code postal')}{ch('ville', 'Localité')}{ch('surface', 'Surface (m²)', true)}{ch('loyer', 'Loyer (€ / mois)', true)}
+                  {ch('parking', 'Parking')}{ch('dispo', 'Disponible')}
+                </div>
+              )}
+            </div>
+          )}
+          {rep !== null && (
+            <div style={{ marginBottom: 10 }}>
+              <textarea autoFocus value={rep} onChange={(ev) => setRep(ev.target.value)} rows={6} style={{ ...champ, resize: 'vertical' }} />
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <button style={btnP} disabled={occupe || !rep.trim()} onClick={() => void repondre()}>{occupe ? 'Envoi…' : `Envoyer à ${exAdresse(m.de)}`}</button>
+                <button style={btn} onClick={() => setRep(null)}>Annuler</button>
+              </div>
+            </div>
+          )}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {m.etat !== 'bien' && <button style={btnP} disabled={occupe} onClick={() => void enBien()}>{occupe ? '…' : champs ? '🏠 En faire un bien à valider' : '🏠 Un bien proposé…'}</button>}
+            {m.etat === '' && <button style={btn} onClick={() => void classer('rien')}>✗ Rien pour nous</button>}
+            {(m.etat === 'rien' || m.etat === 'repondu') && <button style={btn} onClick={() => void classer('')}>↺ Remettre à traiter</button>}
+            {rep === null && <button style={btn} onClick={() => setRep(e.lang === 'nl' ? 'Beste,\n\n\n\nMet vriendelijke groeten,\nL’Atelier By' : 'Bonjour,\n\n\n\nBien à vous,\nL’Atelier By')}>↩ Répondre</button>}
+            <select value="" onChange={(ev) => void deplacer(Number(ev.target.value))} style={{ ...champ, width: 'auto', padding: '4px 6px' }} title="Ranger cette réponse sous un autre lieu de l’assistant">
+              <option value="">⇄ Autre lieu…</option>
+              {r.lieux.filter((l) => l.id !== e.id).map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+const exAdresse = (s: string) => (/[^\s<>"]+@[^\s<>"]+/.exec(s)?.[0] ?? s)
+
+function BiensRetours({ e, r, onMaj, onMajLieu, onFlash, onAgence, onEtudier, mapsKey }: {
+  e: Expansion; r: ExpRetours; onMaj: () => Promise<void>; onMajLieu: (p: Parameters<typeof majExpansion>[1]) => Promise<void>; onFlash: (ok: boolean, m: string) => void
+  onAgence: (id: number) => void; onEtudier: (lat: number, lng: number) => void; mapsKey: string
+}) {
+  const [filtre, setFiltre] = useState<'valider' | 'visite' | 'retenu' | 'refuse'>('valider')
+  const de = (b: ExpBien) => (b.statut === 'propose' || b.statut === 'a_etudier' ? 'valider' : b.statut)
+  const n = (k: string) => r.biens.filter((b) => de(b) === k).length
+  const liste = r.biens.filter((b) => de(b) === filtre)
+  const [refus, setRefus] = useState<ExpBien | null>(null)
+  const [visite, setVisite] = useState<{ id: number; jour: string; heure: string } | null>(null)
+  const [valider, setValider] = useState<ExpBien | null>(null)
+  const decider = async (b: ExpBien, p: Parameters<typeof deciderBien>[2]) => {
+    const x = await deciderBien(e.id, b.id, p)
+    if (!x.d) { onFlash(false, x.erreur); return false }
+    await onMaj(); return true
+  }
+  const etudier = async (b: ExpBien) => {
+    const x = await etudierBien(b, b.villeAgence)
+    if (!x) { onFlash(false, 'Adresse introuvable : complétez l’adresse ou le code postal du bien'); return }
+    onEtudier(x.lat, x.lng)
+  }
+  const drapeau = (ok: boolean, t: string) => (ok ? null : <span style={{ ...B_AMB, height: 18, marginLeft: 6 }}>{t}</span>)
+  const parkingN = (p: string) => parseInt(p, 10) || 0
+  return (
+    <div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+        {([['valider', 'À valider'], ['visite', 'Visite prévue'], ['retenu', 'Validés'], ['refuse', 'Refusés']] as const).map(([k, l]) => (
+          <button key={k} style={puce(filtre === k)} onClick={() => setFiltre(k)}>{l} <span style={{ opacity: 0.75 }}>{n(k)}</span></button>
+        ))}
+        <span style={{ color: MUT, fontSize: 12.5, marginLeft: 6 }} title="Les critères de la brochure « Emplacements » envoyée aux agences">
+          Critères : {CRIT.surfMin}–{CRIT.surfMax} m² · {CRIT.parking} places · ≤ {CRIT.loyerMax.toLocaleString('fr-BE')} €/mois</span>
+      </div>
+      {!liste.length && <div style={{ ...carte, color: SEC }}>{r.biens.length ? 'Aucun bien ici.' : 'Aucun bien : ouvrez une réponse d’agence et « 🏠 En faire un bien à valider ».'}</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: 14 }}>
+        {liste.map((b) => {
+          const dist = b.lat !== null && b.lng !== null && e.lat !== null && e.lng !== null ? km(e.lat, e.lng, b.lat, b.lng) : null
+          const titre = b.adresse ? `${b.adresse}${b.ville ? `, ${b.ville}` : ''}` : b.titre || b.ville || 'Bien'
+          return (
+            <div key={b.id} style={{ ...carte, marginBottom: 0, display: 'flex', flexDirection: 'column' }}>
+              <div style={{ fontSize: 15 }}>{titre}</div>
+              <button onClick={() => onAgence(b.agenceId)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 12.5, color: MUT, textAlign: 'left', cursor: 'pointer' }}>
+                {b.agence} · {jj(b.creeLe)}</button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 10px', margin: '10px 0', fontSize: 13 }}>
+                <div><span style={{ display: 'block', color: MUT, fontSize: 11 }}>Surface</span>{b.surface ? `${b.surface} m²` : '—'}
+                  {b.surface ? drapeau(b.surface >= CRIT.surfMin && b.surface <= CRIT.surfMax, b.surface < CRIT.surfMin ? `< ${CRIT.surfMin}` : `> ${CRIT.surfMax}`) : null}</div>
+                <div><span style={{ display: 'block', color: MUT, fontSize: 11 }}>Loyer</span>{b.loyer ? `${b.loyer.toLocaleString('fr-BE')} €/mois` : b.prix ? `${b.prix.toLocaleString('fr-BE')} € (vente)` : '—'}
+                  {b.loyer ? drapeau(b.loyer <= CRIT.loyerMax, '> max') : null}</div>
+                <div><span style={{ display: 'block', color: MUT, fontSize: 11 }}>Parking</span>{b.parking || '—'}{b.parking && parkingN(b.parking) ? drapeau(parkingN(b.parking) >= CRIT.parking, `< ${CRIT.parking}`) : null}</div>
+                <div><span style={{ display: 'block', color: MUT, fontSize: 11 }}>Distance au point</span>{dist !== null ? `${dist.toFixed(1).replace('.', ',')} km` : '—'}</div>
+                {b.dispo && <div style={{ gridColumn: '1 / -1' }}><span style={{ display: 'block', color: MUT, fontSize: 11 }}>Disponible</span>{b.dispo}</div>}
+              </div>
+              {b.statut === 'visite' && b.notes && <div style={{ fontSize: 12.5, color: SEC, marginBottom: 8 }}>📅 {b.notes.split('\n')[0]}</div>}
+              {b.statut === 'refuse' && <div style={{ fontSize: 12.5, color: MUT, marginBottom: 8 }}>Refusé{b.motif ? ` · ${b.motif}` : ''}</div>}
+              {b.statut === 'retenu' && <div style={{ fontSize: 12.5, color: VERT, marginBottom: 8 }}>✓ Validé{b.oppId ? ' · emplacement créé' : ''}</div>}
+              <div style={{ marginTop: 'auto' }}>
+                <button style={{ ...btn, background: '#FBF9F5', width: '100%', marginBottom: 8 }} onClick={() => void etudier(b)}
+                  title="Ouvrir l’Étude de faisabilité sur ce bien : ménages, concurrence, CA estimé">🔎 Étudier dans le Scouting</button>
+                {visite?.id === b.id ? (
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input type="date" value={visite.jour} onChange={(ev) => setVisite({ ...visite, jour: ev.target.value })} style={{ ...champ, width: 'auto', flex: 1 }} />
+                    <input type="time" value={visite.heure} onChange={(ev) => setVisite({ ...visite, heure: ev.target.value })} style={{ ...champ, width: 90 }} />
+                    <button style={btnP} disabled={!visite.jour} onClick={async () => { if (await decider(b, { statut: 'visite', visite: `${jja(visite.jour)}${visite.heure ? ` à ${visite.heure}` : ''}` })) setVisite(null) }}>OK</button>
+                    <button style={btn} onClick={() => setVisite(null)}>✕</button>
+                  </div>
+                ) : b.statut === 'retenu' || b.statut === 'refuse' ? (
+                  <button style={btn} onClick={() => void decider(b, { statut: 'propose' })}>↺ Remettre à valider</button>
+                ) : (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button style={{ ...btnP, flex: 1 }} onClick={() => setValider(b)} title="Créer l’emplacement (Prospection) depuis ce bien ; le bien passe « Retenu »">✓ Valider → emplacement</button>
+                    <button style={btn} onClick={() => setVisite({ id: b.id, jour: '', heure: '' })}>📅 Visiter</button>
+                    <button style={btn} onClick={() => setRefus(b)} title="Refuser ce bien">✗</button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {refus && <RefusBien e={e} b={refus} onClose={() => setRefus(null)} onRefuser={async (p) => { if (await decider(refus, { statut: 'refuse', ...p })) { setRefus(null); onFlash(true, p.prevenir ? 'Bien refusé — l’agence est prévenue' : 'Bien refusé') } }} />}
+      {valider && (
+        <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setValider(null)}
+          initial={{ city: valider.ville || e.communeLocale || e.commune, postalCode: valider.cp || e.cp, spot: valider.adresse, surface: valider.surface ? String(valider.surface) : '',
+            lat: valider.lat ?? e.lat, lng: valider.lng ?? e.lng, kind: 'prospect', status: 'Prospection' } as Partial<Opportunity>}
+          onCree={async (id) => {
+            const x = await majBien(valider.id, { oppId: id, statut: 'retenu' })
+            if (!x.d) onFlash(false, x.erreur)
+            if (!e.oppId) await onMajLieu({ oppId: id })
+            onFlash(true, 'Emplacement créé depuis le bien — le bien passe « Retenu »'); await onMaj()
+          }} />
+      )}
+    </div>
+  )
+}
+
+function RefusBien({ e, b, onClose, onRefuser }: { e: Expansion; b: ExpBien; onClose: () => void; onRefuser: (p: { motif: string; prevenir: boolean; objet: string; texte: string }) => Promise<void> }) {
+  const lang = e.lang === 'nl' ? 'nl' : 'fr'
+  const [motif, setMotif] = useState(b.surface && b.surface < CRIT.surfMin ? 'petit' : b.loyer && b.loyer > CRIT.loyerMax ? 'cher' : 'autre')
+  const [prevenir, setPrevenir] = useState(true)
+  const [t, setT] = useState(() => texteRefus(lang, b.adresse, motif))
+  const [occupe, setOccupe] = useState(false)
+  useEffect(() => { const k = (ev: KeyboardEvent) => { if (ev.key === 'Escape') { ev.stopPropagation(); onClose() } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [])
+  const choisir = (k: string) => { setMotif(k); setT(texteRefus(lang, b.adresse, k)) }
+  return (
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, background: 'rgba(28,26,23,.35)', zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={onClose}>
+      <div style={{ ...carte, width: 'min(520px, 100%)', marginBottom: 0, borderRadius: 12 }} onClick={(ev) => ev.stopPropagation()}>
+        <div style={{ fontSize: 17, marginBottom: 10 }}>Refuser « {b.adresse || b.titre || b.ville} »</div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          {MOTIFS.map((m) => <button key={m.k} style={puce(motif === m.k)} onClick={() => choisir(m.k)}>{m.l}</button>)}
+        </div>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, marginBottom: 8 }}>
+          <input type="checkbox" checked={prevenir} onChange={(ev) => setPrevenir(ev.target.checked)} /> Prévenir l’agence ({lang.toUpperCase()})</label>
+        {prevenir && (
+          <>
+            <input value={t.objet} onChange={(ev) => setT({ ...t, objet: ev.target.value })} style={{ ...champ, marginBottom: 6 }} />
+            <textarea value={t.texte} onChange={(ev) => setT({ ...t, texte: ev.target.value })} rows={9} style={{ ...champ, resize: 'vertical' }} />
+          </>
+        )}
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button style={btn} onClick={onClose}>Annuler</button>
+          <button style={btnP} disabled={occupe || (prevenir && !t.texte.trim())} onClick={async () => {
+            setOccupe(true); await onRefuser({ motif: MOTIFS.find((m) => m.k === motif)?.l ?? '', prevenir, objet: t.objet, texte: t.texte }); setOccupe(false)
+          }}>{occupe ? '…' : prevenir ? 'Refuser et envoyer' : 'Refuser'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function RelanceAgences({ e, r, onClose, onFlash, onFait }: { e: Expansion; r: ExpRetours; onClose: () => void; onFlash: (ok: boolean, m: string) => void; onFait: () => void }) {
+  const lang = e.lang === 'nl' ? 'nl' : 'fr'
+  const cibles = r.relance.filter((x) => x.pret)
+  const [objet, setObjet] = useState(RELANCE[lang].objet)
+  const [texte, setTexte] = useState(RELANCE[lang].texte)
+  const [smsPret, setSmsPret] = useState(false)
+  const [sms, setSms] = useState(false)
+  const [apercu, setApercu] = useState<{ objet: string; texte: string } | null>(null)
+  const [avance, setAvance] = useState<string>('')
+  useEffect(() => { void smsPretAgences().then((x) => { const p = !!x.d?.pret; setSmsPret(p); setSms(p) }) }, [])
+  useEffect(() => { const k = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !avance) { ev.stopPropagation(); onClose() } }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true) }, [avance])
+  const base = { expansionId: e.id, lang, mail: { objet, texte }, vars: { '{lieu}': e.communeLocale || e.commune, '{date}': jj(r.stats?.envoyeLe || '') }, brochure: true, relance: true } as const
+  const voir = async () => {
+    if (!cibles[0]) return
+    const x = await envoyerAgencesExpansion({ ...base, contacts: [cibles[0].contactId], sms: false, apercu: true })
+    const p = x.d?.resultats[0]
+    if (p) setApercu({ objet: p.objet ?? '', texte: p.texte ?? '' }); else onFlash(false, x.erreur)
+  }
+  const envoyer = async () => {
+    if (!window.confirm(`Relancer ${cibles.length} agence${cibles.length > 1 ? 's' : ''} pour « ${e.nom} » ?`)) return
+    let ok = 0, ko = 0
+    for (let i = 0; i < cibles.length; i += 5) {
+      setAvance(`${i}/${cibles.length}`)
+      const x = await envoyerAgencesExpansion({ ...base, contacts: cibles.slice(i, i + 5).map((c) => c.contactId), sms })
+      if (!x.d) { onFlash(false, x.erreur); break }
+      for (const y of x.d.resultats) { if (y.statut === 'envoye') ok++; else ko++ }
+    }
+    setAvance('')
+    onFlash(ko === 0, `${ok} relance${ok > 1 ? 's' : ''} envoyée${ok > 1 ? 's' : ''}${ko ? ` · ${ko} non partie${ko > 1 ? 's' : ''}` : ''}`)
+    onFait()
+  }
+  const mobiles = cibles.filter((c) => c.mobile).length
+  return (
+    <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, background: 'rgba(28,26,23,.35)', zIndex: 260, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} onClick={() => { if (!avance) onClose() }}>
+      <div style={{ ...carte, width: 'min(600px, 100%)', marginBottom: 0, borderRadius: 12, maxHeight: '92vh', overflow: 'auto' }} onClick={(ev) => ev.stopPropagation()}>
+        <div style={{ fontSize: 17 }}>Relancer {cibles.length} agence{cibles.length > 1 ? 's' : ''} · {e.communeLocale || e.nom}</div>
+        <div style={{ color: MUT, fontSize: 12.5, margin: '2px 0 12px' }}>Écrites le {jj(r.stats?.envoyeLe || '')}, aucune réponse · e-mail en {lang.toUpperCase()} avec la brochure</div>
+        <input value={objet} onChange={(ev) => setObjet(ev.target.value)} style={{ ...champ, marginBottom: 6 }} />
+        <textarea value={texte} onChange={(ev) => setTexte(ev.target.value)} rows={10} style={{ ...champ, resize: 'vertical' }}
+          title="{salutation}, {lieu}, {date} (le premier envoi) et {moi} sont remplis pour chaque agence" />
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13.5, margin: '8px 0' }} title={smsPret ? 'Le SMS « je vous ai envoyé un e-mail » de la prospection, aux mobiles seulement' : 'SMS non connecté (Paramètres → Connexions → SMS)'}>
+          <input type="checkbox" disabled={!smsPret} checked={sms} onChange={(ev) => setSms(ev.target.checked)} /> + SMS aux mobiles ({mobiles})</label>
+        <div style={{ maxHeight: 130, overflow: 'auto', fontSize: 12.5, color: SEC, borderTop: '0.5px solid rgba(34,34,34,.06)', paddingTop: 6 }}>
+          {cibles.map((c) => <div key={c.contactId} style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.agence} · {c.email}</span>
+            <span style={{ width: 54, flex: '0 0 auto', color: MUT }}>{c.mobile ? 'mobile' : '—'}</span></div>)}
+        </div>
+        {apercu && <div style={{ background: '#FBF9F5', borderRadius: 8, padding: 10, marginTop: 10, fontSize: 13, whiteSpace: 'pre-wrap' }}><div style={{ marginBottom: 6 }}>{apercu.objet}</div>{apercu.texte}</div>}
+        <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button style={btn} disabled={!!avance} onClick={() => void voir()}>👁 Aperçu</button>
+          <button style={btn} disabled={!!avance} onClick={onClose}>Annuler</button>
+          <button style={btnP} disabled={!!avance || !cibles.length || !texte.trim()} onClick={() => void envoyer()}>{avance ? `Envoi ${avance}…` : `Relancer les ${cibles.length}`}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TousLesLieux({ courant, onLieu }: { courant: number; onLieu: (id: number) => void }) {
+  const [l, setL] = useState<ExpRetoursLieu[] | null>(null)
+  const [erreur, setErreur] = useState('')
+  useEffect(() => { void retoursLieux().then((x) => { if (x.d) setL(x.d.lieux); else setErreur(x.erreur) }) }, [])
+  if (erreur) return <div style={{ ...carte, color: ACCENT }}>⚠ {erreur}</div>
+  if (!l) return <div style={{ color: MUT }}>Lecture…</div>
+  if (!l.length) return <div style={{ ...carte, color: SEC }}>Aucun lieu n’a encore écrit aux agences.</div>
+  const t = l.reduce((a, x) => ({ e: a.e + x.ecrites, r: a.r + x.repondu, b: a.b + x.biens, v: a.v + x.aValider, m: a.m + x.emplacements }), { e: 0, r: 0, b: 0, v: 0, m: 0 })
+  const col = (w: number, align: 'left' | 'right' | 'center' = 'left'): React.CSSProperties => ({ width: w, flex: '0 0 auto', textAlign: align })
+  return (
+    <div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', background: '#fff', border: `0.5px solid ${LIGNE}`, borderRadius: 12, marginBottom: 14 }}>
+        {[[t.e, 'Agences écrites'], [t.r, `Ont répondu · ${t.e ? Math.round(t.r / t.e * 100) : 0} %`], [t.b, 'Biens proposés'], [t.v, 'À valider'], [t.m, 'Emplacements créés']].map(([v, lb], k) => (
+          <div key={k} style={{ flex: '1 1 130px', padding: '12px 16px', borderLeft: k ? `0.5px solid ${LIGNE}` : 0 }}><div style={{ fontSize: 24, fontWeight: 700 }}>{v}</div><div style={{ color: MUT, fontSize: 12 }}>{lb}</div></div>
+        ))}
+      </div>
+      <div style={{ ...carte, padding: 0, overflowX: 'auto' }}>
+        <div style={{ minWidth: 860 }}>
+          <div style={{ display: 'flex', gap: 10, padding: '7px 12px', background: '#FBF9F5', borderBottom: `0.5px solid ${LIGNE}`, color: MUT, fontSize: 11.5, borderRadius: '10px 10px 0 0' }}>
+            <span style={{ flex: 1, minWidth: 120 }}>Lieu</span><span style={col(52)}>Langue</span><span style={col(70)}>Envoyé le</span><span style={col(56, 'right')}>Écrites</span>
+            <span style={col(150)}>Réponses</span><span style={col(50, 'right')}>Biens</span><span style={col(96)}>À valider</span><span style={col(100)}>Emplacements</span><span style={col(150)}>Sans réponse ≥ 7 j</span>
+          </div>
+          {l.map((x) => (
+            <div key={x.id} onClick={() => onLieu(x.id)} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 12px', borderBottom: '0.5px solid rgba(34,34,34,.06)', cursor: 'pointer', fontSize: 13.5,
+              background: x.id === courant ? '#F6EDEE' : 'transparent' }}>
+              <span style={{ flex: 1, minWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
+              <span style={col(52)}><span style={badge(GRIS, SEC, 34)}>{x.lang.toUpperCase()}</span></span>
+              <span style={{ ...col(70), color: SEC }}>{jj(x.envoyeLe) || '—'}</span>
+              <span style={col(56, 'right')}>{x.ecrites}</span>
+              <span style={{ ...col(150), display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ width: 70, height: 6, background: GRIS, borderRadius: 3, overflow: 'hidden', flex: '0 0 auto' }}><i style={{ display: 'block', height: '100%', width: `${x.ecrites ? Math.min(100, x.repondu / x.ecrites * 100) : 0}%`, background: ACCENT }} /></span>
+                <span>{x.repondu} · {x.ecrites ? Math.round(x.repondu / x.ecrites * 100) : 0} %</span></span>
+              <span style={col(50, 'right')}>{x.biens || '—'}</span>
+              <span style={col(96)}>{x.aValider ? <span style={badge('#F6E7CE', '#7A5207', 90)}>{x.aValider} à valider</span> : <span style={{ color: MUT }}>—</span>}</span>
+              <span style={col(100)}>{x.emplacements ? <span style={B_OK}>✓ {x.emplacements}</span> : <span style={{ color: MUT }}>—</span>}</span>
+              <span style={{ ...col(150), color: x.relancables ? SEC : MUT }}>{x.relancables ? `${x.relancables} à relancer` : x.sansReponse ? `${x.relancees} relancée${x.relancees > 1 ? 's' : ''}` : 'trop tôt'}</span>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

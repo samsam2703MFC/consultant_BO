@@ -925,9 +925,28 @@
   nom, e-mail, téléphone, code postal + les TROIS questions des formulaires franchise (mêmes mots FR / NL :
   `lead_reponses_norm` les lit, « Réponses & tri ») + « De quel apport disposez-vous ? » (case, ÉTEINTE
   d'office) ; « Créer chez Meta (en pause) » puis « ▶ Publier » / « ⏸ Mettre en pause ».
-  5. **Suivi** : agences écrites, réponses d'agences (e-mails reçus de leurs adresses depuis l'envoi),
-  dépense, prospects Meta (coût par prospect), candidats (`crm_candidates.campaign_id`), par jour ; « ↻ Relire
-  chez Meta ».
+  5. **Retours** (client, 6 nov. 2026 : « une boîte mails avec les retours par emplacement qui génère un emplacement (à
+  valider) — un flow rapide et minimaliste » ; « triée via l'adresse d'envoi, ou le @xxxx.be » ; maquette validée) —
+  `lib/expansion_retours.php`, `EtapeRetours` (`VueExpansion.tsx`). Une réponse = un e-mail ENTRANT (hors rebonds) venu
+  d'une adresse écrite par l'assistant ou du même domaine (jamais un domaine public `AG_DOMAINES_PUBLICS` : l'adresse
+  exacte seulement), arrivé APRÈS l'envoi ; elle revient au lieu qui a écrit à cette agence le plus récemment avant elle
+  (`exp_retours_tous`), « ⇄ Autre lieu… » la range ailleurs (`crm_expansion_retours` : msg_id, expansion_id, etat '' ·
+  rien · repondu). Tuiles : écrites · ont répondu (% , délai moyen) · biens · à valider · emplacements · sans réponse ≥ 7 j
+  (« ↻ Relancer les N »). Onglets : **Réponses** (À traiter · Biens détectés · Classées · Toutes ; à droite le mail, le
+  bien lu dans le texte — `bienDepuisMail` + parking, disponibilité ; rues flamandes d'un mot reconnues — en champs à
+  vérifier, « 🏠 En faire un bien à valider » (`crm_agence_biens.expansion_id`, `parking`, `dispo`, situé par
+  `localiserLieu`), « ✗ Rien pour nous », « ↩ Répondre » (e-mail tracé « Agence,<nom>,Réponse »)) · **Biens à valider**
+  (cartes : surface, loyer, parking, distance au point, drapeaux ambre hors critères 150–200 m² · 10 places · ≤ 4 000 €/mois ;
+  « 🔎 Étudier dans le Scouting », « ✓ Valider → emplacement » = `NouvelEmplacement` (Prospection) → bien « Retenu » +
+  `oppId`, rattaché au lieu s'il n'en a pas, « 📅 Visiter » (date, heure → statut visité, note), « ✗ » = motif (Trop
+  petit · Trop cher · Mauvaise situation · Pas de parking · Autre) et « Prévenir l'agence » COCHÉ d'office, e-mail court
+  dans la langue du lieu (`texteRefus`, textes fixes), `crm_agence_biens.motif`) · **Publicité & candidats** (l'ancien
+  Suivi : dépense, prospects, candidats) · **Tous les lieux** (tableau à colonnes fixes). Relance = un BOUTON (pas
+  d'automatique) : agences écrites il y a ≥ 7 jours, sans réponse, pas encore relancées — `/agences/envoi` avec
+  `relance` (texte `RELANCE` FR/NL, `{date}` = premier envoi, brochure, SMS facultatif ; `crm_expansion_agences.relance_le`,
+  la date du premier envoi est GARDÉE ; étiquette « Relance »). Routes : `GET /expansions/retours`, `GET
+  /expansions/{id}/retours`, `POST …/retours/classer|bien|repondre`, `POST /expansions/{id}/biens/{bid}` ; drapeau
+  `expansion_retours_v`. Pastille du rail « Assistant expansion » = biens à valider (tous lieux).
 - **Serveur** `lib/expansion.php` (`expansion_route`, routes `/expansions*` et `/meta-ads*`) : tables
   `crm_expansions` (point, rayon, langue, `opp_id`, `mail`, `pub`, `meta` = ids Meta en JSON, statut, erreur,
   `campaign_id`), `crm_expansion_agences` (qui a été écrit, quand), `crm_meta_resultat` (par jour : dépense,
