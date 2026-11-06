@@ -4471,6 +4471,8 @@
   la confirmation de remise) est déposée pour un candidat (`dip_verrou($nom)`,
   `index.php` : la première déposée), le DIP et ses annexes ne se régénèrent plus
   — l'annexe 7 générée SEULE (= le contrat) reste libre (`dip_modele_verrouille`).
+  Les DEUX pièces verrouillent, c'est voulu (client, 6 nov. 2026, à la question « seul le DIP signé
+  DocuSign doit-il bloquer ? » : « oui aussi » — le scan de remise aussi).
   Serveur : `POST /documents` → 409 `dip_verrou` + `message`. Écrans : la fenêtre
   Générer (`verrouDip` / `texteVerrouDip`, `GenererDossier.tsx`, lus dans
   `GET /legal/suivi` → `pieces`) grise le bouton et dit la raison et le remède ;
