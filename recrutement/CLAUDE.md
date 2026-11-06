@@ -1297,7 +1297,7 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel du réseau · Tablettes** (voir « Manuel du réseau lu depuis le Cockpit » et « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -4947,7 +4947,56 @@
   l'assistant se ferme (`setAssistantDe(null)`). Client, 31 oct. 2026 : « ici
   je dois avoir annuler le parcours et effacer le candidat ».
 
+## Manuel du réseau lu depuis le Cockpit (06/11/2026)
+
+- Client : le Cockpit › Formation (dépôt consultant_BO, `/formation/`) devient l'ÉDITEUR UNIQUE des standards (SOP),
+  de leur classement (les 8 domaines D1–D8 du référentiel v25 → 36 sous-catégories `D<n>.<k>` ; phase et poste =
+  des étiquettes) et de la correspondance des compétences (clé = le code `C-…` du v25, chacun relié à UNE compétence
+  du panel TF Buddy). Le CRM LIT ce référentiel et garde seulement ce qui est propre à un dossier candidat.
+- **Serveur** (`lib/manuel.php`) : `GET /manuel/referentiel[?frais=1]` → `mo_referentiel` lit `GET /formation/ref`
+  de l'API du Cockpit (`nl_cockpit_get`, 12 s ; adresse `nl_cockpit_base()`, `COCKPIT_BASE` pour un faux Cockpit
+  en essai), remet la réponse dans la forme du contrat (`mo_ref_normaliser` : champs typés, `lien` relatif seulement)
+  et garde la dernière copie lisible en réglage `manuel_referentiel` (`{lu, ref}`, compressée « gz: » au-delà de
+  60 Ko — `svalue` est un TEXT). Une copie de moins de 5 minutes sert sans appel ; Cockpit muet = la copie avec
+  `perime: true`, `erreur`, `lu` ; jamais lu = `disponible: false`. `cockpitFormation` = l'adresse du module
+  Formation (même calcul que `mo_guide_base`) : « Modifier dans le Cockpit ↗ » = `cockpitFormation` + le `lien` du
+  standard (`lienCockpit`, `api.ts`).
+- **Écran** : l'entrée du rail « Manuel opératoire » s'appelle **« Manuel du réseau »** (`#/manuel-du-reseau[/<id du
+  standard>]`, `#/manuel-du-reseau/tablettes` ; l'ancien `#/manuel-operatoire` y mène, `ALIAS_PAGES` de `route.ts`).
+  `VueManuel.tsx`, onglet « Classeur », EN LECTURE : bascule FR | NL des textes du référentiel (poste, `localStorage`
+  `atelierby.crm.manuelLang` ; un NL absent laisse le français en gris), « ↻ » relit le Cockpit, « Modifier dans le
+  Cockpit ↗ » (nouvel onglet) ; recherche, phases en puces avec compteurs, liste des postes P1–P12, puce
+  « Brouillons » (masqués d'office) ; cartes des domaines (un clic isole le domaine) ; par domaine, ses
+  sous-catégories (leurs formations, compétences et contrôles du v25 en une ligne, « Aucun standard » en ambre dans
+  une colonne fixe) et leurs standards en colonnes FIXES : code 112 · titre · statut 88 · quatre cases de phase de
+  36 · postes 84 · compétences 150 · formations 84 · « Cockpit ↗ » 76 (sous 1320 px les étiquettes passent sous le
+  titre, au téléphone la ligne devient une carte : `.crm-mr-*`, `styles.css`). Un clic ouvre le détail
+  (sous-catégorie, moment, l'autre langue, postes, compétences et leur compétence du panel, formations, contrôles,
+  « Modifier dans le Cockpit ↗ »). Bandeau ambre quand la copie est périmée ; « À compléter dans le Cockpit » = les
+  `manques` calculés par le Cockpit.
+- **L'ancien éditeur du CRM a quitté l'écran** (procédures, chapitres, publier, aperçu, reprise TF Buddy) : ses
+  procédures sont reprises dans le Cockpit (route d'import côté Cockpit). Ses routes serveur (`/manuel/procedures*`,
+  `/manuel/chapitres*`, `/manuel/import-tfbuddy`…) et les tables `crm_mo_*` RESTENT en place, plus appelées par
+  l'écran. L'onglet **« Tablettes »** (magasins, PIN, appareils) est inchangé (`GET /manuel`), comme la tablette
+  `/manuel/` et ses routes `/mo/*`.
+- **Guides → Formations et compétences** : colonne FIXE « Standards » (120 px, avant « Réussi si… ») — pour chaque
+  point de code `C-…` (`formation_blocs.php`), les standards du référentiel qui le citent (ou que la compétence cite),
+  deux codes au plus en liens vers le Cockpit (titre au survol) puis « + N autres » ; « aucun standard » en ambre ;
+  « — » pour un point FO-… (pas de code de compétence). Lecture seule ; la fiche de la compétence les liste tous
+  (« Standards du réseau »). Lu à la première ouverture de l'onglet (`lireReferentielReseau`), copie périmée dite.
+  Sous 1000 px les blocs, le tableau et la fiche s'empilent (`.crm-gd-fmt`).
+- **Reste au CRM** : ce qui est propre à un dossier (dates, formateurs désignés, validations, signatures, attestation,
+  countdown), et pour l'instant les sections et points du Guide pré-ouverture et les critères « Réussi si… », phases,
+  bloquantes, pôles, renouvellements des compétences (réglage `formation_referentiel`).
+- **Viendra** (lots suivants du plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : UNE tablette
+  par magasin (PIN du magasin + PIN de l'employé, pas à pas des standards avec lu, quiz, vu faire) ; les points de
+  pré-ouverture et les critères des compétences édités dans le Cockpit puis lus ici ; Guide pré-ouverture, Guide des
+  formations et annexes du DIP générés depuis le référentiel ; retrait des doublons.
+
 ## Manuel opératoire et tablette du magasin (Exploitation, 4 nov. 2026)
+
+- **Depuis le 06/11/2026, l'écran est le « Manuel du réseau » en lecture** (section précédente) : ce qui suit décrit
+  l'éditeur d'avant (ses routes et ses tables restent) et la tablette du magasin (inchangée).
 
 - Client : « rajouter dans le CRM le module Manuel opératoire qui reprend les SOP opérationnelles,
   dans le rail avec édition ; l'output sera sur une application tablette ; renvoyer du manuel vers
