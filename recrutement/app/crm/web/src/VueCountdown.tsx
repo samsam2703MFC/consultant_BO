@@ -72,7 +72,9 @@ const badgeLigne = (l: CdnLigne, w = 120) => (
 
 type Filtre = 'tous' | 'avenir' | 'retard' | 'dater' | 'faits'
 
-export default function VueCountdown({ candidates, stages, projetInitial, onProjet, onOuvrirFiche, onRetard, onFlash }: {
+export default function VueCountdown({ candidates, stages, projetInitial, onProjet, onOuvrirFiche, onRetard, onFlash, integre }: {
+  /** Dans Paramètres → Countdown : le titre est celui des Paramètres. */
+  integre?: boolean
   candidates: Candidate[]; stages: Stage[]
   /** Projet ouvert par l'adresse (#/countdown/<id>) ; 0 = le modèle. */
   projetInitial: number | null
@@ -94,6 +96,8 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   const [erreur, setErreur] = useState('')
   const auj = aujIso()
   const estModele = selId === 0
+  // le sous-menu des Paramètres (Countdowns des franchisés · Modèle par défaut) change le projet affiché
+  useEffect(() => { setSelId((x) => (x === projetInitial ? x : projetInitial)) }, [projetInitial])
 
   const relireListe = async () => {
     const r = await lireCountdowns()
@@ -351,7 +355,9 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
       {/* ---- Projets ---- */}
       <aside className="crm-cdn-liste" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, padding: '14px 14px 8px' }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 400 }} title="Le compte à rebours de chaque ouverture : l'équipe règle les points ici, le franchisé les suit dans son app">Countdown</h1>
+          {integre
+            ? <span style={{ fontSize: 10.5, letterSpacing: '.1em', textTransform: 'uppercase', color: MUT }}>Countdowns</span>
+            : <h1 style={{ margin: 0, fontSize: 20, fontWeight: 400 }} title="Le compte à rebours de chaque ouverture : l'équipe règle les points ici, le franchisé les suit dans son app">Countdown</h1>}
           <span style={{ fontSize: 13, color: MUT }}>{liste?.filter((x) => !x.archive).length ?? ''}</span>
         </div>
         {liste === null && !erreur && <div style={{ padding: '6px 14px 14px', fontSize: 13, color: MUT }}>Lecture…</div>}

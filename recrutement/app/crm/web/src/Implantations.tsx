@@ -70,7 +70,9 @@ const ETAPES_IMPL: EtapeImpl[] = [
  *    Gérer les emplacements (interrupteur « Emplacement » de la ligne) ou par tout lien vers un dossier ;
  *  · sinon = l'écran du menu, réduit aux réglages du réseau (Référentiel, Catalogue des postes).
  */
-export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed, userName = '', assistant = null, onCloseAssistant }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void; userName?: string; assistant?: { implId?: string; oppId?: number } | null; onCloseAssistant?: () => void }) {
+export default function Implantations({ isAdmin, candidates = [], stages = [], focusId = null, onFocusConsumed, userName = '', assistant = null, onCloseAssistant, partie }: { isAdmin: boolean; candidates?: Candidate[]; stages?: string[]; focusId?: string | null; onFocusConsumed?: () => void; userName?: string; assistant?: { implId?: string; oppId?: number } | null; onCloseAssistant?: () => void
+  /** Paramètres → Référentiel implantation : la partie choisie dans le sous-menu des Paramètres (ses onglets disparaissent). */
+  partie?: 'pnl' | 'financement' | 'catalogue' | 'references' }) {
   const wiz = !!assistant
   const [etape, setEtape] = useState(0)
   const [list, setList] = useState<ImplListItem[]>([])
@@ -84,7 +86,8 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
   const [msg, setMsg] = useState('')
   const [tabEcran, setTab] = useState<'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue'>('reseau')
   /** Paramètres → Référentiel implantation : ses quatre sous-onglets. */
-  const [partieRef, setPartieRef] = useState<'pnl' | 'financement' | 'references'>('pnl')
+  const [partieRef, setPartieRef] = useState<'pnl' | 'financement' | 'references'>(partie && partie !== 'catalogue' ? partie : 'pnl')
+  useEffect(() => { if (!partie) return; if (partie === 'catalogue') setTab('catalogue'); else { setTab('reseau'); setPartieRef(partie) } }, [partie])
   const et = ETAPES_IMPL[Math.min(etape, ETAPES_IMPL.length - 1)]
   // Dans l'assistant, l'onglet suit l'étape ; l'écran du menu n'a que Référentiel et Catalogue.
   const tab: 'impl' | 'invest' | 'exploit' | 'reseau' | 'catalogue' | 'dossier' = wiz ? et.tab : tabEcran
@@ -324,7 +327,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             )
           })}
         </div>
-      ) : (
+      ) : partie ? null : (
         <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 11, padding: 3, marginBottom: 16 }}>
           {([['pnl', 'Compte de résultat'], ['financement', 'Financement'], ['catalogue', 'Catalogue des postes'], ['references', 'Prix au m² & fournisseurs']] as const).map(([k, lb]) => {
             const actif = k === 'catalogue' ? tab === 'catalogue' : tab === 'reseau' && partieRef === k

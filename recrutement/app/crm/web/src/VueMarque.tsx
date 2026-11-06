@@ -38,7 +38,9 @@ const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); ret
 type Filtre = 'tous' | 'renouveler' | 'a_deposer' | 'ok'
 
 export type OngletRegistre = 'docs' | 'modeles'
-export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], templatesLus = 'ok', onRelireModeles, layout, onOuvrir, onReglages, onConditions, stages, candidates, onModeles }: {
+export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templates = [], templatesLus = 'ok', onRelireModeles, layout, onOuvrir, onReglages, onConditions, stages, candidates, onModeles, integre }: {
+  /** Dans Paramètres → Registre légal : le titre et les onglets sont ceux du sous-menu des Paramètres. */
+  integre?: boolean
   /** Chaîne des contrats : étapes (déclencheurs), candidats (dossier simulé), relire les modèles après enregistrement. */
   stages?: Stage[]; candidates?: Candidate[]; onModeles?: () => void
   onCompte?: (n: number) => void
@@ -151,12 +153,12 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
       <input ref={plusieurs} type="file" multiple accept=".pdf,.png,.jpg,.jpeg" style={{ display: 'none' }}
         onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void ajouterPdfs(fs) }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>
+        {!integre && <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>}
         {onglet === 'docs' && <span style={{ fontSize: 13, color: MUT }}>{docs.length}</span>}
         {onglet === 'docs' && <button type="button" onClick={() => setEdit({ categorie: 'autre', rappelJours: 30 })}
           style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Document</button>}
       </div>
-      <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+      <div style={{ display: integre ? 'none' : 'flex', gap: 6, marginBottom: 14 }}>
         {([['docs', 'Documents de la marque'], ['modeles', 'DIP et contrat']] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => onOnglet?.(k)} aria-pressed={onglet === k}
             style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#EDE7DE', color: onglet === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>

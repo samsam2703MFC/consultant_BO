@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FrDateInput from './FrDateInput'
-import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
+import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, telechargerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
 import { chargerCp, type TableCp } from './cpBelgique'
 import { useBudget, useReferentiel, useTfbuddy } from './tfbuddy'
 import { libellesAnnexe8 } from './amenagement'
@@ -226,7 +226,7 @@ function sorteEtude(d: DocTemplate, dansDossier: boolean): '' | 'pre' | 'full' |
   return s === 'cert' && dansDossier ? '' : s
 }
 
-export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, express, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
   tous: DocTemplate[]
@@ -247,6 +247,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   initiales?: Record<string, string>
   /** Pas d'avertissement « déjà généré » (un avenant de plus n'en remplace aucun). */
   sansDeja?: boolean
+  /** « ↻ Mettre à jour » (client, 6 nov. 2026 : « je change juste la date de naissance, je dois pouvoir rééditer
+   *  le DIP — refresh et télécharge ») : tout lu, rien ne manque → générer tout de suite, puis le PDF du dossier. */
+  express?: boolean
   zIndex?: number
   onClose: () => void
   onDone: (ids: number[], prospect: string) => void
@@ -287,11 +290,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Valeurs déjà saisies pour CE candidat (son DIP, son contrat) : elles
   // reviennent telles quelles, les documents ne peuvent pas se contredire.
   const [retenues, setRetenues] = useState<Record<string, string>>({})
+  const [retenuesLues, setRetenuesLues] = useState(false)
   useEffect(() => {
     let vivant = true
     const n = prospect.trim()
     if (!n) { setRetenues({}); return }
-    void lireDocValeurs(n).then((v) => { if (vivant) setRetenues(v) })
+    setRetenuesLues(false)
+    void lireDocValeurs(n).then((v) => { if (vivant) { setRetenues(v); setRetenuesLues(true) } })
     return () => { vivant = false }
   }, [prospect])
   // Conditions du contrat (Paramètres → Documents) : celles de l'emplacement du
@@ -593,11 +598,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       e.stopImmediatePropagation(); e.preventDefault()
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) { t.blur(); return }
       if (zoneOuverte) { setZoneOuverte(false); return }
-      onClose()
+      fermer()
     }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
-  }, [onClose, zoneOuverte])
+  })
 
   // « dans_dossier » : le contrat généré avec le DIP porte le titre « Annexe 7 » ; seul (ou avec
   // le contrat d'associé), non.
@@ -675,12 +680,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // dont le DIP signé ou le scan de remise est déposé : plus de régénération.
   const verrouillable = docs.some((d) => d.code === 'dip' || (/^dip-annexe-\d+$/.test(d.code ?? '') && d.code !== 'dip-annexe-7') || (d.annexeDe != null && d.annexeDe === modele.id && modele.code === 'dip'))
   const [verrou, setVerrou] = useState<{ libelle: string; le: string } | null>(null)
+  const [verrouLu, setVerrouLu] = useState(false)
   useEffect(() => {
     let vivant = true
     setVerrou(null)
+    setVerrouLu(false)
     const p = prospect.trim()
-    if (!verrouillable || !p) return
-    void lireLegalSuivi().then(({ d }) => { if (vivant) setVerrou(verrouDip(d?.pieces?.[p])) })
+    if (!verrouillable || !p) { setVerrouLu(true); return }
+    void lireLegalSuivi().then(({ d }) => { if (vivant) { setVerrou(verrouDip(d?.pieces?.[p])); setVerrouLu(true) } })
     return () => { vivant = false }
   }, [verrouillable, prospect])
   // l'étude part avec l'emplacement RATTACHÉ (opp_id : la règle du serveur) — lu ici, sinon par l'appelant
@@ -748,6 +755,20 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return { txt: '✓ texte', ton: 'ok' }
   }
   const aFaire = annexes.filter((a) => etat(a).ton === 'ko')
+  // Mode express : tout est lu (fiche, valeurs retenues, conditions, emplacement, zone, photos, réseau…)
+  // et rien ne manque → la génération part seule, une fois, après un court temps de stabilité.
+  const enLecture = termes === null || zones === null || tableCp === null || opps === null || (lireImpls && impls === null)
+    || (aCockpit && boutiques === null) || !retenuesLues || !verrouLu || photosEnLecture || (aGuide && guideHtml === undefined)
+    || (attendReseau && reseau === undefined) || (aReseau && contours === null) || docs.some((d) => etat(d).txt.endsWith('…'))
+  const pretAGenerer = !busy && !bloque && !verrou && !!prospect.trim() && !enLecture
+  const lanceExpress = useRef(false)
+  const empreinteValeurs = JSON.stringify(values)
+  useEffect(() => {
+    if (!express || lanceExpress.current || !pretAGenerer) return
+    const t = window.setTimeout(() => { if (!lanceExpress.current) { lanceExpress.current = true; void generer() } }, 1200)
+    return () => window.clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [express, pretAGenerer, empreinteValeurs])
   // le contrat généré SEUL (étape Signature) emporte l'étude certifiée de l'emplacement : dit sous le formulaire
   const etudeSeul = annexes.length === 0 && docs[0] && sorteEtude(docs[0], false) ? etat(docs[0]) : null
 
@@ -819,8 +840,29 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     setPdfAvance(null)
     setBusy(false)
     if (ko.length) window.alert(`Documents classés, mais ${ko.length} PDF n’ont pas pu être produits — ils ne partiront pas tant que ce n’est pas réglé :\n\n${ko.join('\n')}`)
+    if (express && !ko.length) {
+      // le dossier dans l'ordre de `docs` (page de garde, document, annexes) : LE fichier qu'on charge dans DocuSign
+      const ordre = [modele, ...docs.filter((x) => x.id !== modele.id)].filter((x) => docs.includes(x))
+      const parTpl = new Map(ordre.map((d, i) => [d.id, ids[i]]))
+      const fin = { ids: docs.map((d) => parTpl.get(d.id)).filter((x): x is number => x != null), nom: nomPdfExpress() }
+      setFini(fin)
+      void telechargerExpress(fin)
+      return
+    }
     onDone(ids, prospect)
   }
+  /** Mode express : le nom du PDF (DIP : « candidat n° DIP - DIP - lieu », celui de l'assistant). */
+  const nomPdfExpress = () => modele.code === 'dip'
+    ? `${prospect} ${(values.dip_numero ?? '').trim() || 'DIP'} - DIP${lieuDoc ? ' - ' + lieuDoc : ''}`
+    : avecLieu(`${nomModele(modele, version(modele).lang)} — ${prospect}`, lieuDoc)
+  const [fini, setFini] = useState<{ ids: number[]; nom: string } | null>(null)
+  const [telech, setTelech] = useState<'' | 'cours' | 'ok' | string>('')
+  const telechargerExpress = async (f: { ids: number[]; nom: string }) => {
+    setTelech('cours')
+    const err = await telechargerPdf(f.ids, f.nom)
+    setTelech(err ? err : 'ok')
+  }
+  const fermer = () => { if (fini) onDone(fini.ids, prospect); else onClose() }
   const imprimerTout = () => {
     const saut = '<div style="break-before:page;page-break-before:always"></div>'
     printAsPdf(avecLieu(`${nomModele(modele, version(modele).lang)}${prospect ? ' — ' + prospect : ''}`, lieuDoc), applyLayout(layout, docs.map(contenu).join(saut), version(modele).lang))
@@ -833,7 +875,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 
   return (
     <div className="crm-plein-fond" style={{ position: 'fixed', inset: 0, zIndex, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 16px' }}>
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
+      <div onClick={() => { if (!busy) fermer() }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
       <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1500px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flex: '0 0 auto' }}>
           <div style={{ fontSize: '18px', fontWeight: 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -848,8 +890,28 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               </button>
             ))}
           </div>
-          <button onClick={onClose} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
+          <button onClick={fermer} disabled={busy} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
         </div>
+        {express && (() => {
+          // Bandeau de la mise à jour express : lecture → génération → PDF ; sinon ce qui l'arrête.
+          const raison = verrou ? texteVerrouDip(verrou)
+            : delai || (manque.length ? `Il manque : ${manque.slice(0, 6).map((v) => v.label || v.key).join(', ')}${manque.length > 6 ? '…' : ''} — complétez ci-dessous puis « Générer ».` : '')
+          const arret = !fini && !busy && !enLecture && !!raison
+          const fond = fini ? '#E7F2EA' : arret ? '#FCEBEC' : '#FBF9F5'
+          const coul = fini ? VERT : arret ? '#9B2C2C' : '#5C5852'
+          return (
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: fond, border: '1px solid #E6E0D8', color: coul, fontSize: 13, flex: '0 0 auto' }}>
+              <span style={{ flex: '1 1 260px', minWidth: 0 }}>
+                {fini ? `✓ Mis à jour avec la fiche — ${fini.ids.length} document${fini.ids.length > 1 ? 's' : ''} régénéré${fini.ids.length > 1 ? 's' : ''}${telech === 'cours' ? ' · PDF en préparation…' : telech === 'ok' ? ' · PDF téléchargé' : telech ? ` · ⚠ PDF : ${telech}` : ''}`
+                  : busy ? `↻ Mise à jour : ${pdfAvance ?? 'génération…'}`
+                  : arret ? `⚠ Mise à jour express arrêtée — ${raison}`
+                  : '↻ Mise à jour express : lecture de la fiche et des conditions…'}
+              </span>
+              {fini && <button type="button" disabled={telech === 'cours'} onClick={() => void telechargerExpress(fini)} style={{ ...primary, padding: '7px 14px', opacity: telech === 'cours' ? .6 : 1 }}>{telech === 'cours' ? 'PDF…' : '⬇ Télécharger le PDF'}</button>}
+              {fini && <button type="button" onClick={fermer} style={btn}>Fermer</button>}
+            </div>
+          )
+        })()}
         <div className="crm-gen-grid">
           <div className="crm-gen-form" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', paddingRight: 6 }}>
             {!fixe && (
@@ -1148,11 +1210,11 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         <div style={{ display: 'flex', gap: 10, marginTop: 12, flex: '0 0 auto', flexWrap: 'wrap' }}>
-          <button onClick={generer} disabled={busy || bloque || !!verrou || !prospect.trim() || photosEnLecture || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : photosEnLecture ? 'Photos de l’emplacement en cours de lecture' : '')}
+          <button onClick={generer} disabled={!!fini || busy || bloque || !!verrou || !prospect.trim() || photosEnLecture || (aGuide && guideHtml === undefined) || (attendReseau && reseau === undefined) || (aReseau && contours === null)} title={verrou ? texteVerrouDip(verrou) : delai || (manque.length ? 'Des variables obligatoires sont vides' : photosEnLecture ? 'Photos de l’emplacement en cours de lecture' : '')}
             style={{ ...primary, flex: 1, opacity: (busy || bloque || verrou || !prospect.trim()) ? 0.6 : 1, cursor: (busy || bloque || verrou) ? 'default' : 'pointer' }}>{libelleBouton}</button>
           <button onClick={imprimerTout} disabled={bloque} title={docs.length > 1 ? 'Le document et ses annexes en un PDF (sans les fichiers joints : ils sont dans le PDF du dossier, « ⬇ PDF » une fois généré)' : 'Aperçu A4 → PDF'}
             style={{ ...btn, opacity: bloque ? 0.6 : 1 }}>🖨 PDF</button>
-          <button onClick={onClose} style={btn}>Annuler</button>
+          <button onClick={fermer} disabled={busy} style={btn}>{fini ? 'Fermer' : 'Annuler'}</button>
         </div>
       </div>
       {annexeVars && <VariablesAnnexe code={annexeVars} zIndex={zIndex + 10} onClose={() => setAnnexeVars(null)} onSaved={() => { void lireDocTermes().then(setTermes) }} />}

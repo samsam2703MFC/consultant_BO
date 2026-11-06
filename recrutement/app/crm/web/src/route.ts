@@ -36,7 +36,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
   // Rubriques des Paramètres (parametres.ts) ; les anciens onglets restent LISIBLES (liens déjà envoyés) — rubriqueDe.
   parametres: { parcours: 'parcours', questionnaires: 'questionnaires', rendezvous: 'rendez-vous', campagnes: 'campagnes', franchise: 'page-franchise',
-    modeles: 'modeles', miseenpage: 'mise-en-page', referentiel: 'referentiel-implantation', email: 'e-mail', sms: 'sms', meta: 'meta', google: 'google',
+    modeles: 'modeles', miseenpage: 'mise-en-page', conditions: 'conditions-du-contrat', registre: 'registre-legal', countdown: 'countdown', referentiel: 'referentiel-implantation', email: 'e-mail', sms: 'sms', meta: 'meta', google: 'google',
     signature: 'signature', ia: 'intelligence-artificielle', donnees: 'donnees-du-reseau', cles: 'cles', contacts: 'contacts', consultants: 'consultants', outils: 'outils',
     etapes: 'etapes', formulaires: 'formulaires', portail: 'espace-candidat', documents: 'documents', general: 'general', integrations: 'integrations' },
 }
@@ -67,7 +67,8 @@ export function lireRoute(hash: string): Route | null {
   const sec = SECTIONS[page]
   let i = 1
   if (sec && segs[i] !== undefined) {
-    const interne = Object.keys(sec).find((k) => sec[k] === segs[i] && sec[k] !== '')
+    // le nom de l'adresse, sinon la clé interne tapée telle quelle (#/parametres/referentiel/financement)
+    const interne = Object.keys(sec).find((k) => sec[k] === segs[i] && sec[k] !== '') ?? Object.keys(sec).find((k) => k === segs[i] && sec[k] !== '')
     if (interne) { r.section = interne; i++ }
   }
   if (segs[i] !== undefined) r.id = segs.slice(i).join('/')

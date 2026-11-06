@@ -1302,7 +1302,8 @@
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
   **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
-  LÉGAL : **Contrats · Registre légal** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Countdown · Application mobile · Guides** ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
+  LÉGAL : **Contrats** ; SUIVI CANDIDAT FRANCHISÉ : **Franchisés · Application mobile · Guides** (Registre légal, Conditions du contrat et
+  Countdown sont dans les Paramètres depuis le 6 nov. 2026 — voir « Paramètres : un réglage, un seul endroit ») ; EXPLOITATION : **Manuel opératoire · Tablettes** (voir « Manuel opératoire ») ; en bas : Paramètres, Aide, puis le
   compte et la déconnexion. « Pilotage de marque ↗ » (lien vers le
   consultant_BO, `PILOTAGE_MARQUE_URL` dans `data.ts`) a été RETIRÉ du rail
   (client, 31 oct. 2026 : « retirer le Pilotage de marque du rail »). (Avant :
@@ -1632,6 +1633,25 @@
   leurs ancres restent lisibles (`rubriqueDe` : `#/parametres/integrations/publicites-meta` → Meta). `allerReglages(t,
   ancre)` accepte une rubrique ou un ancien onglet. Les textes « Paramètres → … » des écrans suivent les nouveaux noms.
   Un nouveau bloc va dans SA rubrique (`SettingsHub`, prop `rubrique`), jamais dans un fourre-tout.
+- **Menu reconstruit, sous-menus** (client, 6 nov. 2026 : « les Conditions du contrat doivent être dans les Paramètres »,
+  « Registre légal est aussi un paramètre », « élargir et reconstruire le menu Paramètres avec des sous-menus », « le Countdown
+  est aussi un sous-menu des Paramètres ») : menu de 280 px (`.crm-param*`), familles DÉPLIABLES (un titre replie, choix du
+  poste `atelierby.crm.paramReplies`, celle de la rubrique affichée reste ouverte), et sous la rubrique affichée ses
+  SOUS-MENUS (`sous` de `ItemRubrique`, `.crm-param-sous`) : Parcours (Étapes, phases & qui fait quoi · Motifs d'arrêt &
+  leads sans réponse) · Registre légal (Documents de la marque · DIP et contrat) · Référentiel implantation (Compte de
+  résultat · Financement · Catalogue des postes · Prix au m² & fournisseurs — prop `partie` d'`Implantations`, ses onglets
+  disparaissent) · Countdown (Countdowns des franchisés · Modèle par défaut). Le titre de la page dit « Famille › Rubrique ›
+  Sous-menu ». Familles : Recrutement · **Légal & documents** (Conditions du contrat — `ConditionsContrat` rendu ICI —,
+  Registre légal — `VueMarque integre` —, Modèles, Mise en page) · Développement · **Suivi franchisé** (Countdown —
+  `VueCountdown integre`) · Connexions · Équipe. Page Paramètres à 1640 px (`LARGEUR_VUE`). Pastilles : documents à
+  renouveler (Registre légal) et points en retard (Countdown) sur leur rubrique ET sur « Paramètres » en bas du rail.
+  Adresses : `#/parametres/conditions-du-contrat`, `#/parametres/registre-legal[/dip-et-contrat]`,
+  `#/parametres/countdown[/modele|/<id>]`, `#/parametres/referentiel-implantation[/financement|/catalogue|/references]` ; une
+  clé interne tapée telle quelle est lue aussi (`lireRoute`). **Les anciens chemins y mènent** (liens envoyés, barre de
+  commande, « Countdown › » des Franchisés et des Guides, `allerConditions` de Générer) : `#/contrats/conditions`,
+  `#/registre-legal…`, `#/countdown/…` — un effet d'`App.tsx` passe la vue `marque` / `countdown` / contrats+conditions sur
+  les Paramètres (l'adresse n'est pas écrite entre-temps : le retour du navigateur ne boucle pas). Contrats ne garde que le
+  suivi, avec « Conditions du contrat ↗ » qui mène aux Paramètres.
 - Les écrans **renvoient** aux Paramètres au lieu d'en garder une copie :
   « ⚙ E-mail » (Messagerie), « ⚙ Google Agenda » (Rendez-vous), « ⚙ IA »
   (Documents) appellent `allerReglages('integrations')` dans `App.tsx`.
@@ -3371,6 +3391,21 @@
   pied du dossier assemblé est celui du PREMIER document qui en porte vraiment un (`docpdf_rendre`, lu par
   `docpdf_paraphe` — pas le CSS du pied, qui nomme toujours la classe), masqué sur la page 1 par `docpdf_a_couverture`. Relu avec le moteur de production : page de garde 1 page sans paraphe, DIP 47
   pages, dossier : page 1 = garde, paraphe dès la page 2. Les e-mails joignent sa page en PDF à part.
+- **« ↻ Mettre à jour » le DIP** (client, 6 nov. 2026 : « je change juste la date de naissance : je dois pouvoir rééditer les
+  DIP — bouton refresh et télécharge — tant que je n'ai pas importé la version DocuSign ») : sur le DERNIER DIP généré
+  (`DocumentsGeneres`, prop `onMettreAJour` — fiche → Documents, assistant étape 1) et dans l'assistant étape 2 (carte « PDF du
+  DIP pour DocuSign »). Ouvre LA fenêtre Générer en mode **express** (`DemandeGeneration.express`, prop `express` de
+  `GenererDossier`) : elle lit tout (fiche — elle passe avant une valeur retenue —, valeurs retenues, conditions, emplacement,
+  zone, photos, réseau, verrou), puis, si rien ne manque, génère seule le DIP et ses annexes (nouvelles versions : seule la
+  dernière part par e-mail) et télécharge le PDF du dossier (« candidat n° DIP - DIP - lieu ») ; bandeau d'état, « ⬇
+  Télécharger le PDF » et « Fermer » à la fin. Il manque quelque chose / DIP verrouillé : le bandeau le dit et le formulaire
+  reste ouvert. Pas de bouton quand le DIP est verrouillé (DIP signé ou scan de remise déposé).
+- **Date de signature RÉELLE du DIP au dépôt DocuSign** (même demande : « la mettre en input — c'est là que commencent les 31
+  jours ») : la carte « DIP signé (DocuSign) » de l'assistant (étape 2) porte un champ date (d'office la date de remise
+  connue, sinon aujourd'hui), exigé pour déposer ; au dépôt (et « Enregistrer » ensuite pour la corriger) : `date_signature_dip`
+  retenue pour le candidat, la date d'effet suit (remise + 31 j, sauf choisie autrement) et la date de validation de l'étape
+  « DIP » de la fiche aussi (`onDateDip`, App : `stageDates[dip]`, seulement si l'étape est franchie) — le délai de l'étape
+  « Signature » part du même jour que celui de l'assistant. Rappel « 31 jours → contrat possible dès le … ».
 - **Date d'effet du contrat (art. 25) = remise du DIP + 31 jours** (client, 5 nov. 2026 : « changer Date d'effet du
   contrat, art. 25 — ____ — et marquer comme réponse à partir du 31e jour + date de signature du DIP ») :
   `effetDuDip` (`GenererDossier.tsx`, `finDelaiDip`, écrite en toutes lettres FR / NL). Générer la propose (origine

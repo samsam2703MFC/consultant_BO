@@ -54,7 +54,7 @@ type Ligne = {
 }
 type Filtre = 'encours' | 'attente' | 'possible' | 'signe' | 'tous'
 
-export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer, onEtatCivil }: {
+export default function VueContrats({ candidates, stages, phases, onOuvrir, onglet, onOnglet, templates, onGenerer, rev, onCountdown, onFlash, cible, onConditions, assistant: assistantProp, onAssistant, onEmplacement, onRecommencer, onEffacer, onEtatCivil, onDateDip }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]
   onOuvrir: (idx: number) => void
   onglet: 'suivi' | 'conditions'; onOnglet: (o: 'suivi' | 'conditions') => void
@@ -79,6 +79,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
   onEffacer?: (nom: string, email: string) => void
   /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
+  onDateDip?: (nom: string, jour: string) => void
 }) {
   const [suivi, setSuivi] = useState<LegalSuivi | null>(null)
   const [erreur, setErreur] = useState('')
@@ -130,10 +131,9 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
 
   const onglets = (
     <div style={{ display: 'flex', gap: 6, marginBottom: 16 }}>
-      {([['suivi', 'Suivi des contrats'], ['conditions', 'Conditions du contrat']] as const).map(([k, l]) => (
-        <button key={k} type="button" onClick={() => onOnglet(k)} aria-pressed={onglet === k}
-          style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#EDE7DE', color: onglet === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
-      ))}
+      {/* Les Conditions du contrat vivent dans les Paramètres (client, 6 nov. 2026) : ce bouton y mène. */}
+      <button type="button" onClick={() => onOnglet('conditions')} title="Paramètres → Légal & documents → Conditions du contrat"
+        style={{ marginLeft: 'auto', border: '1px solid #E6E0D8', background: '#fff', color: '#5C5852', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Conditions du contrat ↗</button>
     </div>
   )
 
@@ -210,7 +210,7 @@ export default function VueContrats({ candidates, stages, phases, onOuvrir, ongl
           onOuvrir={onOuvrir} onClose={() => setAssistant(null)} onMaj={() => setRelire((n) => n + 1)}
           onCountdown={onCountdown ? (id) => { setAssistant(null); onCountdown(id) } : undefined} onFlash={onFlash}
           onConditions={onConditions ? (k, p) => { setAssistant(null); onConditions(k, p) } : undefined}
-          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} />
+          onRecommencer={onRecommencer} onEffacer={onEffacer} onEtatCivil={onEtatCivil} onDateDip={onDateDip} />
       )}
     </div>
   )

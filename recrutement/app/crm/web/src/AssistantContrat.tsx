@@ -36,7 +36,7 @@ import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe, piecesDossier } from './DocumentsGeneres'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
-export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean }
+export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean; /** « ↻ Mettre à jour » : générer seul si rien ne manque, puis le PDF. */ express?: boolean }
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -97,7 +97,7 @@ const I_PLUME = 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'
 const I_ENVOI = 'M22 2 11 13M22 2l-7 20-4-9-9-4z'
 const I_TEL = 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2'
 
-export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil }: {
+export default function AssistantContrat({ candidates, stages, templates, suivi, initial, dipIdx, sigIdx, onGenerer, onAvenant, onOuvrir, onClose, onMaj, onCountdown, onFlash, onConditions, onCandidat, onRecommencer, onEffacer, onEtatCivil, onDateDip }: {
   candidates: Candidate[]; stages: Stage[]; templates: DocTemplate[]; suivi: LegalSuivi | null
   /** Candidat de la ligne choisie ('' = à choisir). */
   initial: string
@@ -123,6 +123,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   /** Nationalité et situation matrimoniale : elles vivent sur la fiche (onglet Profil) ; les changer ici
    *  les écrit sur la fiche, que Générer relit. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
+  /** Date de signature réelle du DIP (DocuSign) : la date de validation de l'étape « DIP » de la fiche suit
+   *  (le délai de 31 jours de l'étape « Signature » part d'elle). jour = AAAA-MM-JJ. */
+  onDateDip?: (nom: string, jour: string) => void
 }) {
   const ouverts = useMemo(() => candidates.map((c, idx) => ({ c, idx })).filter(({ c }) => !c.closed || c.name === initial || aSigne(c, sigIdx >= 0 ? sigIdx : null))
     .sort((a, b) => b.c.stageIdx - a.c.stageIdx || a.c.name.localeCompare(b.c.name, 'fr')), [candidates, initial, sigIdx])
@@ -333,17 +336,51 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
   // un autre candidat venu de l'adresse (retour du navigateur, lien collé) ; le choix d'ici remonte
   useEffect(() => { if (initial !== nom) { setNom(initial); setEtape(null); setMsg(''); setEtatSaisie('') } }, [initial]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onCandidat?.(nom) }, [nom]) // eslint-disable-line react-hooks/exhaustive-deps
-  const enregistrerRemise = async () => {
-    const d = deIso(dateSaisie)
-    if (!c || !d || busy) return
-    setBusy(true); setMsg('')
-    // La date d'effet du contrat (art. 25) suit : remise + 31 jours, sauf une date choisie autrement.
+  /** La remise du DIP datée : retenue pour le candidat (le contrat la cite, art. 28 ; les 31 jours partent d'elle),
+   *  la date d'effet du contrat (art. 25) suit — remise + 31 jours, sauf une date choisie autrement —, et la date de
+   *  l'étape « DIP » de la fiche aussi (le délai de l'étape « Signature »). */
+  const poserRemise = async (jourIso: string): Promise<boolean> => {
+    const d = deIso(jourIso)
+    if (!c || !d) return false
     const patch: Record<string, string> = { date_signature_dip: jourLong(d) }
     const ef = (vals.date_effet ?? '').trim()
     if (!ef || !/\d/.test(ef) || ef === effetDuDip(vals.date_signature_dip)) patch.date_effet = effetDuDip(patch.date_signature_dip)
     const ok = await retenirDocValeurs(c.name, patch)
+    if (ok) { setVals((x) => ({ ...x, ...patch })); onDateDip?.(c.name, jourIso.slice(0, 10)) }
+    return ok
+  }
+  const enregistrerRemise = async () => {
+    if (!c || !dateSaisie || busy) return
+    setBusy(true); setMsg('')
+    const ok = await poserRemise(dateSaisie)
     setBusy(false)
-    if (ok) { setVals((x) => ({ ...x, ...patch })); setMsg('✓ Date de remise enregistrée'); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement')
+    if (ok) { setMsg('✓ Date de remise enregistrée'); onMaj?.() } else setMsg('⚠ Échec de l’enregistrement')
+  }
+  // DIP signé par DocuSign (client, 6 nov. 2026 : « au dépôt de la version DocuSign, mettre en input la date de
+  // signature réelle du DIP — c'est là que commencent les 31 jours ») : la date se saisit AVEC le fichier.
+  const [dateDs, setDateDs] = useState('')
+  useEffect(() => { setDateDs(remise ? iso(remise) : iso(new Date())) }, [nom, vals.date_signature_dip])   // eslint-disable-line react-hooks/exhaustive-deps
+  const [msgDs, setMsgDs] = useState('')
+  const deposerDocusign = async (f: File | undefined) => {
+    if (!c || !f || !dateDs) return
+    setMsgDs('')
+    setDepot({ cle: 'dip-docusign' })
+    const r = await deposerPieceLegale(c.name, 'dip-docusign', f)
+    if (!r.ok) { setDepot({ cle: 'dip-docusign', msg: r.erreur }); return }
+    const ok = await poserRemise(dateDs)
+    setDepot(null)
+    const d = deIso(dateDs)
+    onFlash?.(true, `« ${r.nom} » déposé — DIP signé le ${d ? jourLong(d) : dateDs}${d ? ` : les ${DELAI_DIP_JOURS} jours courent jusqu’au ${jourLong(finDelaiDip(d))}` : ''}.`)
+    if (!ok) setMsgDs('⚠ Fichier déposé, mais la date n’a pas pu être enregistrée : corrigez-la ci-dessus.')
+    onMaj?.()
+  }
+  const corrigerDateDs = async () => {
+    if (!c || !dateDs || busy) return
+    setBusy(true); setMsgDs('')
+    const ok = await poserRemise(dateDs)
+    setBusy(false)
+    setMsgDs(ok ? '✓ Date de signature enregistrée' : '⚠ Échec de l’enregistrement')
+    if (ok) onMaj?.()
   }
 
   // Interrupteurs du contrat.
@@ -722,7 +759,8 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
 
             {c && vue === 0 && (<>
               {tete(0, 'DIP et ses annexes', etat(!!docs.dip, docs.dip ? `DIP généré le ${dateGen(docs.dip)}` : 'Le DIP n’est pas encore généré'))}
-              <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="Généré" maj={suivi} />
+              <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="Généré" maj={suivi}
+                onMettreAJour={verrou ? undefined : () => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true })} />
               <div style={surtitre} title="Les conditions du réseau, adaptées pour son emplacement quand il le faut (Légal → Contrats → Conditions du contrat)">Variables générales</div>
               <div style={{ border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                 {conditions.map((x, n) => (
@@ -766,9 +804,41 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                   {!pcs['dip-docusign'] && remise && <div style={{ fontSize: 12, color: AMBRE, marginTop: 3 }}>Signature DocuSign au plus tard le {court(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}</div>}
                   <button type="button" disabled={!dossierDip || depot?.cle === 'pdf'} onClick={() => void pdfDip()} style={{ ...btn(true, !!dossierDip && depot?.cle !== 'pdf'), marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
                     {depot?.cle === 'pdf' && !depot.msg ? 'PDF…' : '⬇ Télécharger le PDF'}</button>
+                  {dossierDip && !verrou && (
+                    <button type="button" onClick={() => onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, express: true })} style={{ ...btn(false, true), marginTop: 8, marginLeft: 6, padding: '6px 11px', fontSize: 12 }}
+                      title="La fiche a changé (date de naissance, adresse…) : régénérer le DIP et ses annexes avec elle, puis télécharger le PDF — possible tant que le DIP signé (DocuSign) n’est pas déposé">↻ Mettre à jour</button>
+                  )}
                   {depot?.cle === 'pdf' && depot.msg && <div style={{ fontSize: 12, color: ACCENT, marginTop: 6 }}>⚠ PDF impossible : {depot.msg}</div>}
                 </div>
-                <Depot cle="dip-docusign" titre="DIP signé (DocuSign)" accept="application/pdf,.pdf" aide="Le PDF signé téléchargé de DocuSign : il est renommé « candidat n° du DIP - DocuSign.pdf » et classé dans ses documents" />
+                {(() => {
+                  // DIP signé (DocuSign) : la date de signature RÉELLE se saisit avec le fichier — les 31 jours partent d'elle.
+                  const p = pcs['dip-docusign']
+                  const dd = deIso(dateDs)
+                  const enCours = depot?.cle === 'dip-docusign' && !depot.msg
+                  return (
+                    <div style={carte}>
+                      <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le PDF signé téléchargé de DocuSign : il est renommé « candidat n° du DIP - DocuSign.pdf » et classé dans ses documents. Une fois déposé, le DIP ne se régénère plus.">DIP signé (DocuSign)</div>
+                      {p
+                        ? <div style={{ fontSize: 13, fontWeight: 400, color: VERT, overflowWrap: 'anywhere' }}>✓ <a href={p.url} target="_blank" rel="noreferrer" style={{ color: VERT }}>{p.nom}</a> · {court(deIso(p.le))}</div>
+                        : <div style={{ fontSize: 13, color: MUT }}>Pas encore déposé</div>}
+                      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: SEC, marginTop: 8 }} title={`Le jour où le candidat a signé le DIP dans DocuSign : les ${DELAI_DIP_JOURS} jours avant le contrat partent de cette date`}>
+                        Date de signature réelle du DIP
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <input type="date" value={dateDs} max={iso(new Date())} onChange={(e) => setDateDs(e.target.value)} style={input} aria-label="Date de signature réelle du DIP (DocuSign)" />
+                          {p && <button type="button" onClick={() => void corrigerDateDs()} disabled={!dateDs || busy} style={btn(false, !!dateDs && !busy)}>{busy ? '…' : 'Enregistrer'}</button>}
+                        </div>
+                      </label>
+                      {dd && <div style={{ fontSize: 12, color: MUT, marginTop: 4 }}>{DELAI_DIP_JOURS} jours → contrat possible dès le {court(finDelaiDip(dd))}</div>}
+                      <label style={{ ...btn(false, !enCours && !!dateDs), display: 'inline-block', marginTop: 8, padding: '6px 11px', fontSize: 12 }}>
+                        {enCours ? 'Dépôt…' : p ? '↻ Remplacer' : '⬆ Déposer le fichier'}
+                        <input type="file" accept="application/pdf,.pdf" style={{ display: 'none' }} disabled={enCours || !dateDs}
+                          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void deposerDocusign(f) }} />
+                      </label>
+                      {depot?.cle === 'dip-docusign' && depot.msg && <div style={{ fontSize: 12, color: ACCENT, marginTop: 6 }}>⚠ {depot.msg}</div>}
+                      {msgDs && <div style={{ fontSize: 12, marginTop: 6, color: msgDs.startsWith('✓') ? VERT : ACCENT }}>{msgDs}</div>}
+                    </div>
+                  )
+                })()}
                 <Depot cle="dip-remise" titre="Confirmation de remise (scan)" accept="application/pdf,.pdf,image/jpeg,image/png" aide="Le scan de l'accusé de réception signé (annexe 13) : PDF, JPG ou PNG" />
               </div>
             </>)}

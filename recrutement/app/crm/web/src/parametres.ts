@@ -6,27 +6,40 @@
  */
 export type Rubrique =
   | 'parcours' | 'questionnaires' | 'rendezvous' | 'campagnes' | 'franchise'
-  | 'modeles' | 'miseenpage' | 'conditions'
-  | 'referentiel'
+  | 'modeles' | 'miseenpage' | 'conditions' | 'registre'
+  | 'referentiel' | 'countdown'
   | 'email' | 'sms' | 'meta' | 'google' | 'signature' | 'ia' | 'donnees' | 'cles'
   | 'contacts' | 'consultants' | 'outils'
 
-export type ItemRubrique = { k: Rubrique; label: string; admin?: boolean; /** ouvre un autre écran */ ailleurs?: boolean; tip: string }
+/** Un sous-menu d'une rubrique (client, 6 nov. 2026 : « élargir et reconstruire le menu Paramètres avec des sous-menus »). */
+export type SousRubrique = { k: string; label: string; tip?: string }
+export type ItemRubrique = { k: Rubrique; label: string; admin?: boolean; tip: string; sous?: SousRubrique[] }
 export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
   { titre: 'Recrutement', items: [
-    { k: 'parcours', label: 'Parcours', tip: 'Étapes (e-mails, SMS, pièces, cases à cocher), phases, qui fait quoi, motifs d’arrêt, leads sans réponse' },
+    { k: 'parcours', label: 'Parcours', tip: 'Étapes (e-mails, SMS, pièces, cases à cocher), phases, qui fait quoi, motifs d’arrêt, leads sans réponse',
+      sous: [{ k: 'etapes', label: 'Étapes, phases & qui fait quoi' }, { k: 'regles', label: 'Motifs d’arrêt & leads sans réponse' }] },
     { k: 'questionnaires', label: 'Questionnaires', tip: 'Formulaires envoyés aux candidats, pondération, traductions' },
     { k: 'rendezvous', label: 'Rendez-vous', tip: 'Créneaux proposés, lieux et responsables de site' },
     { k: 'campagnes', label: 'Campagnes', tip: 'Campagnes, plateforme, coût, magasins' },
     { k: 'franchise', label: 'Page franchise', tip: 'Offre, chiffres, équipe, photos et vidéos de la page publique' },
   ] },
-  { titre: 'Documents', items: [
+  // Légal (client, 6 nov. 2026 : « les Conditions du contrat doivent être dans les Paramètres », « Registre légal est
+  // aussi un paramètre ») : les réglages des documents légaux, à côté de leurs modèles.
+  { titre: 'Légal & documents', items: [
+    { k: 'conditions', label: 'Conditions du contrat', tip: 'Montants, redevances, formation, bail… du réseau, adaptés par lieu — repris par le DIP et le contrat' },
+    { k: 'registre', label: 'Registre légal', tip: 'Documents de la marque (expiration, annexes du DIP et du contrat) et la chaîne DIP → contrat',
+      sous: [{ k: 'docs', label: 'Documents de la marque' }, { k: 'modeles', label: 'DIP et contrat' }] },
     { k: 'modeles', label: 'Modèles', tip: 'DIP, contrats, annexes, guides et autres modèles' },
     { k: 'miseenpage', label: 'Mise en page', tip: 'Papier des documents et gabarit des e-mails' },
-    { k: 'conditions', label: 'Conditions du contrat', ailleurs: true, tip: 'Montants et redevances du réseau et par lieu — Légal → Contrats' },
   ] },
   { titre: 'Développement', items: [
-    { k: 'referentiel', label: 'Référentiel implantation', tip: 'Compte de résultat, financement, catalogue des postes, prix & fournisseurs' },
+    { k: 'referentiel', label: 'Référentiel implantation', tip: 'Compte de résultat, financement, catalogue des postes, prix & fournisseurs',
+      sous: [{ k: 'pnl', label: 'Compte de résultat' }, { k: 'financement', label: 'Financement' }, { k: 'catalogue', label: 'Catalogue des postes' }, { k: 'references', label: 'Prix au m² & fournisseurs' }] },
+  ] },
+  // Suivi franchisé (client, 6 nov. 2026 : « le Countdown est aussi un sous-menu des Paramètres »).
+  { titre: 'Suivi franchisé', items: [
+    { k: 'countdown', label: 'Countdown', tip: 'Le compte à rebours de chaque ouverture et le modèle des points de départ',
+      sous: [{ k: 'projets', label: 'Countdowns des franchisés' }, { k: 'modele', label: 'Modèle par défaut' }] },
   ] },
   { titre: 'Connexions', items: [
     { k: 'email', label: 'E-mail', tip: 'Envoi, réception, adresse du site' },
@@ -57,6 +70,7 @@ export function rubriqueDe(t: string, ancre = ''): Rubrique {
     case 'portail': return 'franchise'
     case 'documents': return /mise-en-page/.test(a) ? 'miseenpage' : 'modeles'
     case 'implantation': return 'referentiel'
+    case 'registre-legal': return 'registre'
     case 'general':
       if (/campagne/.test(a)) return 'campagnes'
       if (/lieux|creneau|rendez/.test(a)) return 'rendezvous'
