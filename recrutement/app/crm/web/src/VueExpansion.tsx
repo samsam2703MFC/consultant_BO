@@ -532,6 +532,30 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
   const basculer = (id: number) => { const s = new Set(coches); if (s.has(id)) s.delete(id); else s.add(id); setCoches(s) }
   const actifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => !c.inactif))
   const inactifs = (ag ?? []).flatMap((a) => a.contacts.filter((c) => c.inactif)).length
+  // Une liste trop longue (client, 6 nov. 2026 : « la liste est trop longue ») : chaque agence a UN état, un filtre en
+  // puces avec son compteur, une recherche et 25 lignes à la fois.
+  type EtatAg = 'joignable' | 'creer' | 'sans' | 'ecrite'
+  const etatAg = (a: ExpAgence): EtatAg => {
+    if (a.contacts.some((c) => !c.inactif)) return 'joignable'
+    if (a.agenceId === null) return a.email ? 'creer' : 'sans'
+    return a.contacts.some((c) => c.inactif && !/sans e-mail/i.test(c.raison ?? '')) ? 'ecrite' : 'sans'
+  }
+  const FILTRES: { k: EtatAg | 'toutes'; l: string; tip: string }[] = [
+    { k: 'joignable', l: 'Joignables', tip: 'Un contact avec e-mail, pas écrit depuis 90 jours : il peut recevoir l’e-mail' },
+    { k: 'creer', l: 'À créer', tip: 'Trouvées par Google, e-mail lu sur leur site : « Créer les fiches » les rend joignables' },
+    { k: 'sans', l: 'Sans e-mail', tip: 'Pas de site, e-mail introuvable ou à chercher, contact sans adresse' },
+    { k: 'ecrite', l: 'Déjà écrites', tip: 'Écrites il y a moins de 90 jours (ici ou pour un autre lieu), ou « Ne reçoit pas »' },
+    { k: 'toutes', l: 'Toutes', tip: 'Toutes les agences du rayon' },
+  ]
+  const compte = (k: EtatAg | 'toutes') => (ag ?? []).filter((a) => k === 'toutes' || etatAg(a) === k).length
+  const [filtre, setFiltre] = useState<EtatAg | 'toutes' | null>(null)
+  const filtreEff: EtatAg | 'toutes' = filtre ?? (compte('joignable') ? 'joignable' : compte('creer') ? 'creer' : 'toutes')
+  const [cherche, setCherche] = useState('')
+  const [nbVus, setNbVus] = useState(25)
+  useEffect(() => { setNbVus(25) }, [filtreEff, cherche])
+  const q = cherche.trim().toLowerCase()
+  const vues = (ag ?? []).filter((a) => (filtreEff === 'toutes' || etatAg(a) === filtreEff)
+    && (!q || [a.nom, a.ville, a.cp, a.email, ...a.contacts.flatMap((c) => [c.nom, c.email])].some((x) => (x ?? '').toLowerCase().includes(q))))
 
   return (
     <div>
@@ -551,9 +575,24 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
           <button style={btn} onClick={() => setCoches(new Set(actifs.map((c) => c.id)))}>Tout cocher</button>
           <button style={btn} onClick={() => setCoches(new Set())}>Tout décocher</button>
         </div>
+        {ag && ag.length > 0 && (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+            {FILTRES.map((f) => {
+              const n = compte(f.k), on = filtreEff === f.k
+              return (
+                <button key={f.k} title={f.tip} onClick={() => setFiltre(f.k)} disabled={!n && f.k !== 'toutes'}
+                  style={{ ...btn, display: 'inline-flex', gap: 6, alignItems: 'center', background: on ? ACCENT : '#fff', color: on ? '#fff' : n ? '#1C1A17' : MUT, border: `1px solid ${on ? ACCENT : 'rgba(34,34,34,.12)'}` }}>
+                  {f.l}<span style={{ fontSize: 12, opacity: .8, fontVariantNumeric: 'tabular-nums' }}>{n}</span>
+                </button>
+              )
+            })}
+            <input value={cherche} onChange={(ev) => setCherche(ev.target.value)} placeholder="Rechercher une agence, une ville, un e-mail…" style={{ ...champ, width: 260, marginLeft: 'auto' }} />
+          </div>
+        )}
         {!ag && <div style={{ color: MUT }}>Lecture…</div>}
         {ag && ag.length === 0 && <div style={{ color: MUT }}>Aucune agence dans le rayon : lancez la recherche Google.</div>}
-        {ag?.map((a) => (
+        {ag && ag.length > 0 && !vues.length && <div style={{ color: MUT, padding: '8px 0' }}>Aucune agence {q ? 'ne correspond à la recherche' : 'dans ce filtre'}.</div>}
+        {vues.slice(0, nbVus).map((a) => (
           <div key={(a.agenceId ?? '') + a.placeId} style={{ borderTop: `0.5px solid ${LIGNE}`, padding: '7px 0' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ width: 22, flex: '0 0 auto' }} />
@@ -580,6 +619,13 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
             ))}
           </div>
         ))}
+        {vues.length > nbVus && (
+          <div style={{ borderTop: `0.5px solid ${LIGNE}`, paddingTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <span style={{ fontSize: 12.5, color: MUT, flex: 1 }}>{nbVus} sur {vues.length}</span>
+            <button style={btn} onClick={() => setNbVus((n) => n + 25)}>Voir 25 de plus</button>
+            <button style={btn} onClick={() => setNbVus(vues.length)}>Tout voir</button>
+          </div>
+        )}
       </div>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
         <button style={btnHaut} onClick={onSuite}>E-mail + brochure aux {coches.size} →</button>
