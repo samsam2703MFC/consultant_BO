@@ -216,6 +216,77 @@ function exp_km(float $a, float $b, float $c, float $d): float
     return 6371 * 2 * atan2(sqrt($x), sqrt(1 - $x));
 }
 
+/**
+ * Le nom de la commune DANS LA LANGUE DE LA VILLE (client, 6 nov. 2026 : « il faut mettre le nom de la ville dans la
+ * langue de la ville ») : le Scouting nomme les communes en français (« Louvain », « Gand ») — l'e-mail aux agences et
+ * la pub d'un lieu flamand disent « Leuven », « Gent ». D'après le code postal : Flandre → néerlandais, Wallonie →
+ * français, communes germanophones (4700-4791) → allemand, Bruxelles (1000-1299, bilingue) → la langue du lieu.
+ * Un nom absent des listes reste tel quel (les noms bpost sont déjà les noms officiels).
+ */
+const EXP_NOMS_NL = ['anvers' => 'Antwerpen', 'gand' => 'Gent', 'louvain' => 'Leuven', 'malines' => 'Mechelen', 'bruges' => 'Brugge',
+    'courtrai' => 'Kortrijk', 'ostende' => 'Oostende', 'alost' => 'Aalst', 'termonde' => 'Dendermonde', 'audenarde' => 'Oudenaarde',
+    'saint-nicolas' => 'Sint-Niklaas', 'hal' => 'Halle', 'vilvorde' => 'Vilvoorde', 'tirlemont' => 'Tienen', 'furnes' => 'Veurne',
+    'ypres' => 'Ieper', 'renaix' => 'Ronse', 'grammont' => 'Geraardsbergen', 'lierre' => 'Lier', 'tongres' => 'Tongeren',
+    'saint-trond' => 'Sint-Truiden', 'looz' => 'Borgloon', 'menin' => 'Menen', 'roulers' => 'Roeselare', 'coxyde' => 'Koksijde',
+    'nieuport' => 'Nieuwpoort', 'dixmude' => 'Diksmuide', 'wervicq' => 'Wervik', 'fourons' => 'Voeren', 'tamise' => 'Temse',
+    'eecloo' => 'Eeklo', 'thielt' => 'Tielt', 'zele' => 'Zele', 'rhode-saint-genese' => 'Sint-Genesius-Rode', 'leau' => 'Zoutleeuw',
+    'montaigu' => 'Scherpenheuvel', 'montaigu-zichem' => 'Scherpenheuvel-Zichem', 'herenthals' => 'Herentals', 'gheel' => 'Geel',
+    'maaseyck' => 'Maaseik', 'bilsen' => 'Bilzen', 'hamont' => 'Hamont-Achel', 'peer' => 'Peer', 'hasselt' => 'Hasselt',
+    'messines' => 'Mesen', 'poperinghe' => 'Poperinge', 'wemmel' => 'Wemmel', 'kraainem' => 'Kraainem', 'woluwe' => 'Woluwe',
+    'zaventem' => 'Zaventem', 'overyse' => 'Overijse', 'grimbergen' => 'Grimbergen', 'asse' => 'Asse', 'ninove' => 'Ninove',
+    'lokeren' => 'Lokeren', 'deynze' => 'Deinze', 'harelbeke' => 'Harelbeke', 'waregem' => 'Waregem', 'zottegem' => 'Zottegem',
+    'saint-gilles-waes' => 'Sint-Gillis-Waas', 'beveren' => 'Beveren', 'aerschot' => 'Aarschot', 'diest' => 'Diest',
+    'landen' => 'Landen', 'halle' => 'Halle', 'lennik' => 'Lennik', 'gammerages' => 'Galmaarden', 'bierbeek' => 'Bierbeek'];
+const EXP_NOMS_FR = ['luik' => 'Liège', 'bergen' => 'Mons', 'namen' => 'Namur', 'doornik' => 'Tournai', 'nijvel' => 'Nivelles',
+    'waver' => 'Wavre', 'aat' => 'Ath', 'edingen' => 'Enghien', 'moeskroen' => 'Mouscron', 'komen' => 'Comines',
+    'komen-waasten' => 'Comines-Warneton', 'lessen' => 'Lessines', 'zinnik' => 'Soignies', 'geldenaken' => 'Jodoigne',
+    'hoei' => 'Huy', 'borgworm' => 'Waremme', 'aarlen' => 'Arlon', 'bastenaken' => 'Bastogne',
+    'terhulpen' => 'La Hulpe', 'eigenbrakel' => 'Braine-l\'Alleud', 'kasteelbrakel' => 'Braine-le-Château', 's-gravenbrakel' => 'Braine-le-Comte',
+    'itter' => 'Ittre', 'tubeke' => 'Tubize', 'rebecq-rognon' => 'Rebecq', 'roosbeek' => 'Rebecq', 'ottignies-louvain-la-neuve' => 'Ottignies-Louvain-la-Neuve',
+    'charleroi' => 'Charleroi', 'verviers' => 'Verviers', 'vise' => 'Visé', 'wezet' => 'Visé', 'hannuit' => 'Hannut',
+    'perwijs' => 'Perwez', 'genepien' => 'Genappe',
+    'eupen' => 'Eupen', 'spa' => 'Spa', 'durbuy' => 'Durbuy', 'marche' => 'Marche-en-Famenne', 'stavelot' => 'Stavelot'];
+const EXP_NOMS_DE = ['saint-vith' => 'Sankt Vith', 'la calamine' => 'Kelmis', 'bullange' => 'Büllingen', 'butgenbach' => 'Bütgenbach',
+    'ambleve' => 'Amel', 'eupen' => 'Eupen', 'raeren' => 'Raeren', 'lontzen' => 'Lontzen', 'burg-reuland' => 'Burg-Reuland'];
+const EXP_NOMS_BXL = [ // français => néerlandais
+    'bruxelles' => 'Brussel', 'ixelles' => 'Elsene', 'schaerbeek' => 'Schaarbeek', 'etterbeek' => 'Etterbeek', 'anderlecht' => 'Anderlecht',
+    'saint-gilles' => 'Sint-Gillis', 'saint-josse-ten-noode' => 'Sint-Joost-ten-Node', 'molenbeek-saint-jean' => 'Sint-Jans-Molenbeek',
+    'koekelberg' => 'Koekelberg', 'ganshoren' => 'Ganshoren', 'jette' => 'Jette', 'berchem-sainte-agathe' => 'Sint-Agatha-Berchem',
+    'evere' => 'Evere', 'woluwe-saint-lambert' => 'Sint-Lambrechts-Woluwe', 'woluwe-saint-pierre' => 'Sint-Pieters-Woluwe',
+    'auderghem' => 'Oudergem', 'watermael-boitsfort' => 'Watermaal-Bosvoorde', 'uccle' => 'Ukkel', 'forest' => 'Vorst',
+    'bruxelles-capitale' => 'Brussel-Hoofdstad'];
+
+function exp_cle_nom(string $s): string
+{
+    $s = mb_strtolower(trim($s));
+    $s = strtr($s, ['é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'à' => 'a', 'â' => 'a', 'î' => 'i', 'ï' => 'i', 'ô' => 'o', 'û' => 'u', 'ü' => 'u', 'ç' => 'c', '’' => "'"]);
+    return preg_replace('/\s*-\s*/', '-', preg_replace('/\s+/', ' ', $s));
+}
+
+function exp_nom_local(string $commune, string $cp, string $lang): string
+{
+    $commune = trim($commune);
+    $k = exp_cle_nom($commune);
+    $n = (int) preg_replace('/\D/', '', $cp);
+    if ($k === '' || $n < 1000) return $commune;
+    if ($n >= 1000 && $n <= 1299) { // Bruxelles, bilingue : la langue du lieu
+        if ($lang === 'nl') return EXP_NOMS_BXL[$k] ?? $commune;
+        foreach (EXP_NOMS_BXL as $fr => $nl) if (exp_cle_nom($nl) === $k) return exp_bxl_fr($fr);
+        return $commune;
+    }
+    if (($n >= 1500 && $n <= 3999) || $n >= 8000) return EXP_NOMS_NL[$k] ?? $commune;
+    if ($n >= 4700 && $n <= 4791) return EXP_NOMS_DE[$k] ?? $commune;
+    return EXP_NOMS_FR[$k] ?? $commune;
+}
+
+/** La forme écrite d'une clé bruxelloise française (« woluwe-saint-lambert » → « Woluwe-Saint-Lambert »). */
+function exp_bxl_fr(string $cle): string
+{
+    $propres = ['bruxelles' => 'Bruxelles', 'saint-josse-ten-noode' => 'Saint-Josse-ten-Noode', 'bruxelles-capitale' => 'Bruxelles-Capitale'];
+    if (isset($propres[$cle])) return $propres[$cle];
+    return implode('-', array_map(fn ($m) => mb_strtoupper(mb_substr($m, 0, 1)) . mb_substr($m, 1), explode('-', $cle)));
+}
+
 /** La pub proposée d'office, dans la langue du lieu. */
 function exp_pub_defaut(string $lang, string $commune): array
 {
@@ -236,9 +307,10 @@ function exp_pub_defaut(string $lang, string $commune): array
 function exp_ligne(array $r): array
 {
     $meta = json_decode((string) ($r['meta'] ?? ''), true) ?: [];
-    $pub = json_decode((string) ($r['pub'] ?? ''), true) ?: exp_pub_defaut((string) $r['lang'], (string) $r['commune']);
-    $pub += exp_pub_defaut((string) $r['lang'], (string) $r['commune']);
-    return ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'commune' => (string) $r['commune'], 'cp' => (string) $r['cp'],
+    $locale = exp_nom_local((string) $r['commune'], (string) $r['cp'], (string) $r['lang']);
+    $pub = json_decode((string) ($r['pub'] ?? ''), true) ?: exp_pub_defaut((string) $r['lang'], $locale);
+    $pub += exp_pub_defaut((string) $r['lang'], $locale);
+    return ['id' => (int) $r['id'], 'nom' => (string) $r['nom'], 'commune' => (string) $r['commune'], 'communeLocale' => $locale, 'cp' => (string) $r['cp'],
         'lat' => $r['lat'] !== null ? (float) $r['lat'] : null, 'lng' => $r['lng'] !== null ? (float) $r['lng'] : null,
         'lang' => (string) $r['lang'], 'rayon' => (int) $r['rayon_km'], 'oppId' => $r['opp_id'] !== null ? (int) $r['opp_id'] : null,
         'score' => $r['score'] !== null ? (float) $r['score'] : null, 'ca' => $r['ca'] !== null ? (float) $r['ca'] : null, 'source' => (string) $r['source'],

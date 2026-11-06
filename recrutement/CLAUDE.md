@@ -900,6 +900,13 @@
   sur la fiche `crm_agences.email_etat` / `email_cherche_le` (`agences_prospection_v` 2), une fiche lue n'est pas relue.
   « ↻ Relire les introuvables (N) » reprend les « e-mail introuvable » / « site illisible ». Les contacts devenus
   joignables sont cochés ; badges de la colonne de 150 px : e-mail à chercher · introuvable · site illisible · pas de site.
+  **Nom de la ville dans la langue de la ville** (client, 6 nov. 2026) : le Scouting nomme les communes en français
+  (« Louvain », « Gand ») ; `exp_nom_local($commune, $cp, $lang)` (`lib/expansion.php`) rend le nom local d'après le code
+  postal — Flandre → néerlandais (`EXP_NOMS_NL` : Leuven, Gent, Sint-Niklaas…), Wallonie → français (`EXP_NOMS_FR` :
+  Luik → Liège…), 4700-4791 → allemand (`EXP_NOMS_DE` : Sankt Vith, Kelmis…), Bruxelles (bilingue) → la langue du lieu
+  (`EXP_NOMS_BXL` : Ixelles / Elsene…) ; un nom absent des listes reste tel quel. Rendu `communeLocale` par `exp_ligne` :
+  `{lieu}` de l'e-mail aux agences, titre et texte proposés de la pub Meta (`exp_pub_defaut`), en-tête, carte et
+  emplacement créé depuis le lieu. `commune` reste le nom stocké (une pub déjà retouchée garde son texte).
   3. **E-mail + brochure** : le mail type des Agences dans la LANGUE DU LIEU (`lang` forcé, `mail` retouché
   pour ce lieu seulement, gardé dans `crm_expansions.mail` ; `{ville}` d'office remplacé par `{lieu}` = la
   commune), brochure PDF de cette langue, SMS après l'e-mail (mobiles), « 👁 Aperçu », envoi par lots de 5

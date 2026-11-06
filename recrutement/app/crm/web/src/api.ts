@@ -3297,7 +3297,7 @@ export type ExpPub = { budgetJour: number; jours: number; debut: string; rayon: 
   titre: string; message: string; description: string; merci: string; media: ExpMedia }
 export type ExpMail = { objet: string; texte: string; sms?: string; brochure?: boolean; avecSms?: boolean }
 export type ExpMeta = { formId?: string; campaignId?: string; adsetId?: string; creativeId?: string; adId?: string; videoId?: string; fin?: string; creeLe?: string }
-export type Expansion = { id: number; nom: string; commune: string; cp: string; lat: number | null; lng: number | null; lang: 'fr' | 'nl'; rayon: number
+export type Expansion = { id: number; nom: string; commune: string; communeLocale?: string; cp: string; lat: number | null; lng: number | null; lang: 'fr' | 'nl'; rayon: number
   oppId: number | null; score: number | null; ca: number | null; source: string; mail: ExpMail | null; pub: ExpPub; meta: ExpMeta
   metaStatut: string; metaErreur: string; metaLuLe: string; campaignId: number | null; archive: boolean; creePar: string; creeLe: string
   envoyes: number; depense: number; prospects: number; candId?: number | null }

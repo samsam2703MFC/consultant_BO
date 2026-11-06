@@ -336,7 +336,7 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
     <div>
       <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Le lieu</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
-        {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.commune} (${e.cp})`, z ? `CA prévu ${kEur(z.caHt)} HT` : e.ca ? `CA estimé ${Math.round(e.ca / 1.06 / 1000)} k€ HT` : '', z ? `score ${z.score}` : e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
+        {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.communeLocale || e.commune} (${e.cp})`, z ? `CA prévu ${kEur(z.caHt)} HT` : e.ca ? `CA estimé ${Math.round(e.ca / 1.06 / 1000)} k€ HT` : '', z ? `score ${z.score}` : e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
       </div>
       <div className="crm-exp-2col" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
         <div>
@@ -408,7 +408,7 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
           </div>
         </div>
         <div>
-          {e.lat !== null && e.lng !== null ? <CarteRayon lat={e.lat} lng={e.lng} rayon={e.rayon} nom={e.commune} pins={pins} />
+          {e.lat !== null && e.lng !== null ? <CarteRayon lat={e.lat} lng={e.lng} rayon={e.rayon} nom={e.communeLocale || e.commune} pins={pins} />
             : <div style={{ ...carte, color: ACCENT }}>⚠ Lieu non situé : code postal inconnu.</div>}
           {/* Les concurrents du rayon, numérotés comme sur la carte */}
           {pot && (
@@ -464,7 +464,7 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
       )}
       {creer && (
         <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setCreer(false)}
-          initial={{ city: e.commune, postalCode: e.cp, lat: e.lat, lng: e.lng, kind: 'prospect', status: 'Prospection' } as Partial<Opportunity>}
+          initial={{ city: e.communeLocale || e.commune, postalCode: e.cp, lat: e.lat, lng: e.lng, kind: 'prospect', status: 'Prospection' } as Partial<Opportunity>}
           onCree={(id) => { void onMaj({ oppId: id }); onOpps() }} />
       )}
     </div>
@@ -687,7 +687,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
   }, [e.id, L2])
   const garder = () => void onMaj({ mail: { objet, texte, sms, brochure, avecSms } })
   const ids = [...coches]
-  const vars = { '{lieu}': e.commune }
+  const vars = { '{lieu}': e.communeLocale || e.commune }
   const voir = async () => {
     if (!ids.length) return
     const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(0, 1), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms, apercu: true })
@@ -838,7 +838,7 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
   return (
     <div>
       <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Publicité Meta</h2>
-      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>Formulaire de prospects · {e.commune} · langue {e.lang.toUpperCase()} · DSA : {meta.dsaBeneficiaire}</div>
+      <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>Formulaire de prospects · {e.communeLocale || e.commune} · langue {e.lang.toUpperCase()} · DSA : {meta.dsaBeneficiaire}</div>
       {!meta.pret && (
         <div style={{ ...carte, borderColor: '#F0D9A8', background: '#FFFBF2' }}>
           <div style={{ fontWeight: 400, color: AMBRE, marginBottom: 6 }}>⚠ Publicités Meta non connectées</div>
