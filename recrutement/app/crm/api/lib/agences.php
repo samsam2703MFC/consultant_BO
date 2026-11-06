@@ -411,7 +411,7 @@ function agences_route(string $method, string $path): ?array
 {
     ag_schema();
     // Prospection : recherche Google, e-mails des sites, brochure, envoi groupé.
-    if (preg_match('#^/agences/(recherche|pistes|modele|envoi|brochure|sms-pret)(/|$)#', $path)) {
+    if (preg_match('#^/agences/(recherche|pistes|modele|envoi|brochure|sms-pret|emails-manquants)(/|$)#', $path)) {
         require_once __DIR__ . '/agences_prospection.php';
         agp_schema();
         return agences_prospection_route($method, $path);

@@ -401,7 +401,8 @@ function exp_agences(int $id, array $b): array
                 'telephone' => (string) ($c['telephone'] ?? ''), 'lang' => (string) ($c['lang'] ?? ''), 'contacteLe' => $le, 'ici' => $ici, 'inactif' => $raison !== '', 'raison' => $raison];
         }
         $out[] = ['agenceId' => $aid, 'placeId' => $pl, 'nom' => (string) $a['nom'], 'ville' => (string) ($a['ville'] ?? ($p['ville'] ?? '')),
-            'cp' => (string) (($a['cp'] ?? '') ?: ($p['cp'] ?? '')), 'km' => $p['km'] ?? null, 'note' => $p ? (float) $p['note'] : null, 'type' => (string) ($a['type'] ?? 'agence'), 'contacts' => $cs];
+            'cp' => (string) (($a['cp'] ?? '') ?: ($p['cp'] ?? '')), 'km' => $p['km'] ?? null, 'note' => $p ? (float) $p['note'] : null, 'type' => (string) ($a['type'] ?? 'agence'), 'contacts' => $cs,
+            'site' => (string) (($a['site'] ?? '') ?: ($p['site'] ?? '')), 'email' => (string) ($a['email'] ?? ''), 'emailEtat' => (string) ($a['email_etat'] ?? '')];
         if ($p) unset($pistes[$pl]);
     }
     // 3. les pistes sans fiche : à créer (e-mail cherché sur le site)

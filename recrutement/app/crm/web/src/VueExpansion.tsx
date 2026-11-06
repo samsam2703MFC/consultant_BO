@@ -14,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
-  agencesExpansion, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
+  agencesExpansion, chercherEmailsAgences, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
   lireModeleAgences, lirePubExpansion, listerExpansions, potentielExpansion, lireGoogleConcurrents, type ExpPotentiel, type ExpConcurrent, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
   reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
@@ -503,17 +503,44 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
     await lire()
   }
   const sansFiche = (ag ?? []).filter((a) => a.agenceId === null)
-  const aChercher = sansFiche.filter((a) => a.site && !a.emailEtat)
+  // « Rechercher les e-mails des agences sans e-mail » (client, 6 nov. 2026) : les pistes Google sans fiche (site lu
+  // pour la première fois) ET les fiches déjà créées dont aucun contact n'a d'adresse (leur site, sinon l'adresse
+  // générale de la fiche). « Relire » reprend celles où rien n'a été trouvé ou dont le site n'a pas répondu.
+  const ficheSansMail = (a: ExpAgence) => a.agenceId !== null && !a.contacts.some((c) => (c.email ?? '').trim() !== '')
+  const pisteALire = (a: ExpAgence, relire: boolean) => a.agenceId === null && !a.email && !!a.site && (relire ? a.emailEtat === 'absent' || a.emailEtat === 'erreur' : !a.emailEtat)
+  const ficheALire = (a: ExpAgence, relire: boolean) => ficheSansMail(a) && (relire ? (a.emailEtat === 'absent' || a.emailEtat === 'erreur') && !!a.site : !a.emailEtat)
+  const aChercher = (ag ?? []).filter((a) => pisteALire(a, false) || ficheALire(a, false))
+  const aRelire = (ag ?? []).filter((a) => pisteALire(a, true) || ficheALire(a, true))
   const aCreer = sansFiche.filter((a) => a.email)
-  const emails = async () => {
+  const emails = async (liste: ExpAgence[]) => {
     stop.current = false
-    for (let i = 0; i < aChercher.length; i += 6) {
-      if (stop.current) break
-      setOccupe(`E-mails des sites : ${Math.min(i + 6, aChercher.length)} / ${aChercher.length}`)
-      const r = await chercherEmailsPistes(aChercher.slice(i, i + 6).map((a) => a.placeId))
-      if (!r.d) { onFlash(false, r.erreur); break }
+    const pistes = liste.filter((a) => a.agenceId === null).map((a) => a.placeId)
+    const fiches = liste.filter((a) => a.agenceId !== null).map((a) => a.agenceId as number)
+    let trouves = 0, fait = 0
+    const total = pistes.length + fiches.length
+    for (let i = 0; i < pistes.length && !stop.current; i += 6) {
+      setOccupe(`E-mails des sites : ${fait + Math.min(6, pistes.length - i)} / ${total}`)
+      const r = await chercherEmailsPistes(pistes.slice(i, i + 6))
+      if (!r.d) { onFlash(false, r.erreur); stop.current = true; break }
+      fait += r.d.resultats.length; trouves += r.d.resultats.filter((x) => x.email).length
     }
-    setOccupe(''); await lire()
+    for (let i = 0; i < fiches.length && !stop.current; i += 6) {
+      setOccupe(`E-mails des sites : ${fait + Math.min(6, fiches.length - i)} / ${total}`)
+      const r = await chercherEmailsAgences(fiches.slice(i, i + 6))
+      if (!r.d) { onFlash(false, r.erreur); break }
+      fait += r.d.resultats.length; trouves += r.d.resultats.filter((x) => x.email).length
+    }
+    setOccupe('')
+    onFlash(trouves > 0, `${trouves} e-mail${trouves > 1 ? 's' : ''} trouvé${trouves > 1 ? 's' : ''} sur ${fait} agence${fait > 1 ? 's' : ''}${trouves && pistes.length ? ' — « Créer les fiches » pour les nouvelles' : ''}`)
+    // Les contacts devenus joignables rejoignent les destinataires.
+    const connus = new Set((ag ?? []).flatMap((a) => a.contacts.filter((c) => !c.inactif).map((c) => c.id)))
+    const r2 = await agencesExpansion(e.id, cps)
+    if (r2.d) {
+      setAg(r2.d.agences)
+      const s2 = new Set(coches)
+      for (const a of r2.d.agences) for (const c of a.contacts) if (!c.inactif && !connus.has(c.id)) s2.add(c.id)
+      setCoches(s2)
+    }
   }
   const creer = async () => {
     setOccupe('Création des fiches…')
@@ -543,7 +570,7 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
   const FILTRES: { k: EtatAg | 'toutes'; l: string; tip: string }[] = [
     { k: 'joignable', l: 'Joignables', tip: 'Un contact avec e-mail, pas écrit depuis 90 jours : il peut recevoir l’e-mail' },
     { k: 'creer', l: 'À créer', tip: 'Trouvées par Google, e-mail lu sur leur site : « Créer les fiches » les rend joignables' },
-    { k: 'sans', l: 'Sans e-mail', tip: 'Pas de site, e-mail introuvable ou à chercher, contact sans adresse' },
+    { k: 'sans', l: 'Sans e-mail', tip: 'Pas de site, e-mail introuvable ou à chercher, contact sans adresse : « Chercher les e-mails manquants » lit leur site' },
     { k: 'ecrite', l: 'Déjà écrites', tip: 'Écrites il y a moins de 90 jours (ici ou pour un autre lieu), ou « Ne reçoit pas »' },
     { k: 'toutes', l: 'Toutes', tip: 'Toutes les agences du rayon' },
   ]
@@ -565,7 +592,8 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
       </div>
       <div style={{ ...carte, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button style={btnP} disabled={!!occupe || !communes.length} onClick={() => void chercher()} title="Google Places, « agence immobilière à <commune> » / « immokantoor in <commune> » ; une commune cherchée il y a moins de 30 jours est passée">🔎 Chercher sur Google ({communes.length} communes)</button>
-        <button style={btn} disabled={!!occupe || !aChercher.length} onClick={() => void emails()} title="Lit la page d'accueil et la page contact du site de chaque agence trouvée">🔎 E-mails des sites ({aChercher.length})</button>
+        <button style={btn} disabled={!!occupe || !aChercher.length} onClick={() => void emails(aChercher)} title="Lit la page d'accueil et la page contact du site de chaque agence sans e-mail : celles trouvées par Google et les fiches dont aucun contact n'a d'adresse">🔎 Chercher les e-mails manquants ({aChercher.length})</button>
+        {aRelire.length > 0 && <button style={btn} disabled={!!occupe} onClick={() => void emails(aRelire)} title="Relit le site des agences où aucun e-mail n'a été trouvé ou dont le site n'a pas répondu">↻ Relire les introuvables ({aRelire.length})</button>}
         <button style={btn} disabled={!!occupe || !aCreer.length} onClick={() => void creer()}>＋ Créer les fiches ({aCreer.length})</button>
         {occupe && <><span style={{ fontSize: 13, color: SEC }}>{occupe}</span><button style={btn} onClick={() => { stop.current = true }}>■ Arrêter</button></>}
       </div>
@@ -602,9 +630,11 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
               </span>
               <span style={{ width: 60, flex: '0 0 auto', textAlign: 'right', fontSize: 12.5, color: SEC }}>{a.km !== null ? `${a.km.toFixed(1)} km` : ''}</span>
               <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'flex-end' }}>
-                {a.agenceId === null && (a.email ? <span style={badge(GRIS, SEC, 150)} title={a.email}>à créer · e-mail trouvé</span>
-                  : a.emailEtat === 'absent' ? <span style={badge(GRIS, MUT, 150)}>e-mail introuvable</span>
-                    : a.site ? <span style={badge(GRIS, SEC, 150)}>e-mail à chercher</span> : <span style={badge(GRIS, MUT, 150)}>pas de site</span>)}
+                {a.agenceId === null && a.email ? <span style={badge(GRIS, SEC, 150)} title={a.email}>à créer · e-mail trouvé</span>
+                  : (a.agenceId === null || ficheSansMail(a)) && (a.emailEtat === 'absent' ? <span style={badge(GRIS, MUT, 150)} title={a.site}>e-mail introuvable</span>
+                    : a.emailEtat === 'erreur' ? <span style={badge(GRIS, MUT, 150)} title={a.site}>site illisible</span>
+                      : a.site && !a.emailEtat ? <span style={badge(GRIS, SEC, 150)} title={a.site}>e-mail à chercher</span>
+                        : a.agenceId !== null && !a.emailEtat ? <span style={badge(GRIS, SEC, 150)}>e-mail à chercher</span> : <span style={badge(GRIS, MUT, 150)}>pas de site</span>)}
               </span>
             </div>
             {a.contacts.map((c) => (

@@ -2906,6 +2906,8 @@ export type RechercheAgences = { ok: boolean; nouvelles: number; trouvees: numbe
 export const rechercherAgences = (communes: { cp: string; nom: string }[], forcer = false) => agJson<RechercheAgences>('/agences/recherche', 'POST', { communes, forcer })
 export const listerPistesAgences = () => agJson<PistesAgences>('/agences/pistes')
 export const chercherEmailsPistes = (ids: string[]) => agJson<{ ok: boolean; resultats: { id: string; email: string; emailsAutres: string; emailEtat: PisteAgence['emailEtat'] }[] }>('/agences/pistes/emails', 'POST', { ids })
+/** Les fiches d'agence sans aucun e-mail : lit leur site (6 au plus par appel), pose l'adresse trouvée sur la fiche et son contact. */
+export const chercherEmailsAgences = (ids: number[]) => agJson<{ ok: boolean; resultats: { id: number; email: string; emailEtat: string }[] }>('/agences/emails-manquants', 'POST', { ids })
 export const majPisteAgence = (id: string, p: { email?: string; ecarte?: boolean }) => agJson<{ ok: boolean }>('/agences/pistes/maj', 'POST', { id, ...p })
 export const creerAgencesDepuisPistes = (ids: string[]) => agJson<{ ok: boolean; creees: number; deja: number; sansEmail: number }>('/agences/pistes/creer', 'POST', { ids })
 export type ModeleAgences = {

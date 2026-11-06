@@ -892,6 +892,14 @@
   **Liste filtrée** (client, 6 nov. 2026 : « la liste est trop longue ») : chaque agence a UN état — Joignables · À créer
   · Sans e-mail · Déjà écrites · Toutes —, puces avec compteur (d'office Joignables, sinon À créer), recherche (agence,
   ville, e-mail), 25 lignes à la fois (« Voir 25 de plus » · « Tout voir »).
+  **E-mails des agences sans e-mail** (client, 6 nov. 2026 : « rajouter à l'étape Agences : rechercher les e-mails des
+  agences sans e-mail ») : « 🔎 Chercher les e-mails manquants (N) » lit le site des pistes Google jamais lues ET des FICHES
+  déjà créées dont aucun contact n'a d'adresse (`POST /agences/emails-manquants` {ids}, 6 par appel, `agp_emails_manquants` :
+  le site de la fiche, sinon celui de sa piste ; l'adresse générale de la fiche passe d'abord) — trouvé = l'e-mail de la
+  fiche s'il est vide et le premier contact sans adresse (sinon un contact « Agence » créé, langue d'après le CP) ; état
+  sur la fiche `crm_agences.email_etat` / `email_cherche_le` (`agences_prospection_v` 2), une fiche lue n'est pas relue.
+  « ↻ Relire les introuvables (N) » reprend les « e-mail introuvable » / « site illisible ». Les contacts devenus
+  joignables sont cochés ; badges de la colonne de 150 px : e-mail à chercher · introuvable · site illisible · pas de site.
   3. **E-mail + brochure** : le mail type des Agences dans la LANGUE DU LIEU (`lang` forcé, `mail` retouché
   pour ce lieu seulement, gardé dans `crm_expansions.mail` ; `{ville}` d'office remplacé par `{lieu}` = la
   commune), brochure PDF de cette langue, SMS après l'e-mail (mobiles), « 👁 Aperçu », envoi par lots de 5

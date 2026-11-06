@@ -32,7 +32,7 @@ function agp_schema(): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    if (setting('agences_prospection_v') === '1') return;
+    if (setting('agences_prospection_v') === '2') return;
     db()->exec("CREATE TABLE IF NOT EXISTS crm_agence_pistes (
         place_id VARCHAR(190) NOT NULL PRIMARY KEY,
         nom VARCHAR(190) NOT NULL DEFAULT '',
@@ -53,11 +53,13 @@ function agp_schema(): void
         n INT NOT NULL DEFAULT 0, erreur VARCHAR(255) NULL,
         le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-    foreach (['place_id' => "ADD COLUMN place_id VARCHAR(190) NULL"] as $col => $sql) {
+    foreach (['place_id' => "ADD COLUMN place_id VARCHAR(190) NULL",
+        'email_etat' => "ADD COLUMN email_etat VARCHAR(10) NOT NULL DEFAULT ''",
+        'email_cherche_le' => "ADD COLUMN email_cherche_le DATETIME NULL"] as $col => $sql) {
         try { db()->exec("ALTER TABLE crm_agences $sql"); } catch (Throwable $e) { /* déjà là */ }
     }
     try { db()->exec("ALTER TABLE crm_agence_contacts ADD COLUMN prospecte_le DATETIME NULL"); } catch (Throwable $e) { /* déjà là */ }
-    setting_put('agences_prospection_v', '1');
+    setting_put('agences_prospection_v', '2');
 }
 
 /** Langue d'une agence d'après son code postal : Flandre (1500-3999, 8000-9999) → NL, sinon FR (Bruxelles compris). */
@@ -332,6 +334,48 @@ function agp_chercher_emails(array $b): array
         $up->execute([$e ?: null, $autres ? mb_substr(implode(', ', $autres), 0, 500) : null, $etat, (string) $r['place_id']]);
         $out[] = ['id' => (string) $r['place_id'], 'email' => $e, 'emailsAutres' => implode(', ', $autres), 'emailEtat' => $etat];
     }
+    return ['ok' => true, 'resultats' => $out];
+}
+
+/**
+ * POST /agences/emails-manquants {ids} — les fiches d'agence qui n'ont AUCUN e-mail (ni sur la fiche, ni sur un contact) :
+ * lit leur site (celui de la fiche, sinon celui de la piste Google qui l'a créée), 6 au plus par appel. Trouvé → l'e-mail
+ * de la fiche s'il est vide, et le premier contact sans adresse (sinon un contact « Agence » créé). État gardé sur la fiche
+ * (`email_etat` : trouve · absent · erreur · sans_site) : une agence déjà lue n'est pas relue sans « Refaire ».
+ */
+function agp_emails_manquants(array $b): array
+{
+    agp_schema();
+    $ids = array_slice(array_values(array_filter(array_map('intval', (array) ($b['ids'] ?? [])))), 0, 6);
+    if (!$ids) return ['ok' => true, 'resultats' => []];
+    $pdo = db();
+    $st = $pdo->query('SELECT a.id, a.site, a.email, a.place_id, a.cp, (SELECT p.site FROM crm_agence_pistes p WHERE p.agence_id = a.id OR p.place_id = a.place_id LIMIT 1) AS site_piste
+        FROM crm_agences a WHERE a.id IN (' . implode(',', $ids) . ')');
+    $out = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
+        $aid = (int) $a['id'];
+        $deja = $pdo->prepare("SELECT COUNT(*) FROM crm_agence_contacts WHERE agence_id = ? AND email IS NOT NULL AND email <> ''");
+        $deja->execute([$aid]);
+        if ((int) $deja->fetchColumn() > 0) { $out[] = ['id' => $aid, 'email' => '', 'emailEtat' => 'deja']; continue; }
+        $site = trim((string) ($a['site'] ?? '')) ?: trim((string) ($a['site_piste'] ?? ''));
+        // L'adresse générale de la fiche passe d'abord : seul son contact n'en avait pas.
+        $fiche = strtolower(trim((string) $a['email']));
+        [$e, $autres, $etat] = $fiche !== '' ? [$fiche, [], 'fiche'] : ($site === '' ? ['', [], 'sans_site'] : agp_email_du_site($site));
+        $pdo->prepare('UPDATE crm_agences SET email_etat = ?, email_cherche_le = NOW() WHERE id = ?')->execute([$etat === 'fiche' ? 'trouve' : $etat, $aid]);
+        if ($e !== '') {
+            $pdo->prepare("UPDATE crm_agences SET email = COALESCE(NULLIF(email, ''), ?), site = COALESCE(NULLIF(site, ''), ?), domaine = COALESCE(NULLIF(domaine, ''), ?) WHERE id = ?")
+                ->execute([$e, $site ?: null, ag_domaine_de($site ?: $e) ?: null, $aid]);
+            $c = $pdo->prepare("SELECT id FROM crm_agence_contacts WHERE agence_id = ? AND (email IS NULL OR email = '') ORDER BY id LIMIT 1");
+            $c->execute([$aid]);
+            $cid = (int) ($c->fetchColumn() ?: 0);
+            if ($cid) $pdo->prepare('UPDATE crm_agence_contacts SET email = ? WHERE id = ?')->execute([$e, $cid]);
+            else $pdo->prepare('INSERT INTO crm_agence_contacts (agence_id, prenom, nom, fonction, email, lang) VALUES (?,?,?,?,?,?)')
+                ->execute([$aid, '', '', 'Agence', $e, agp_lang_cp((string) ($a['cp'] ?? '')) === 'nl' ? 'nl' : 'fr']);
+        }
+        $out[] = ['id' => $aid, 'email' => $e, 'emailsAutres' => implode(', ', $autres), 'emailEtat' => $etat];
+    }
+    $n = count(array_filter($out, fn ($r) => $r['email'] !== ''));
+    if ($n && function_exists('audit_log')) audit_log('agences_emails', 'agences', (string) $n, ['source' => 'site']);
     return ['ok' => true, 'resultats' => $out];
 }
 
@@ -820,6 +864,7 @@ function agences_prospection_route(string $method, string $path): ?array
     if ($method === 'POST' && $path === '/agences/recherche') return $code(agp_rechercher(body()));
     if ($method === 'GET' && $path === '/agences/pistes') return agp_pistes();
     if ($method === 'POST' && $path === '/agences/pistes/emails') return $code(agp_chercher_emails(body()));
+    if ($method === 'POST' && $path === '/agences/emails-manquants') return $code(agp_emails_manquants(body()));
     if ($method === 'POST' && $path === '/agences/pistes/maj') return $code(agp_piste_maj(body()));
     if ($method === 'POST' && $path === '/agences/pistes/creer') return $code(agp_creer(body()));
     if ($path === '/agences/modele') {
