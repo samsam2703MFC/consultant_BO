@@ -6,8 +6,9 @@
  * section) et le PWA du candidat ; dans le rail Application mobile ; le rapport complet en PDF avec
  * les signatures et les photos » ; « ajouter l'e-mail, un lien par formateur »).
  *
- *  - Les 10 blocs : lib/formation_blocs.php (GÉNÉRÉ depuis le référentiel v25 du client, le même
- *    découpage que le guide) ; un bloc = un formateur.
+ *  - Les 11 blocs : depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026), lus dans le Cockpit ›
+ *    Formation, leur éditeur (fmt_cockpit : blocs, points, critères, phases, pôles…) ; en repli (Cockpit jamais lu)
+ *    lib/formation_blocs.php (GÉNÉRÉ depuis le référentiel v25 du client) et les réglages locaux. Un bloc = un formateur.
  *  - Le formateur d'un bloc pour un candidat = la variable du guide `formateur_<n>` : valeur retenue
  *    pour le candidat (crm_doc_valeurs), sinon celle du réseau (Conditions du contrat). UNE source :
  *    le guide imprimé et l'application disent le même nom.
@@ -40,9 +41,31 @@ const FMT_POLES_DEFAUT = [
     ['fr' => 'Organisation', 'nl' => 'Organisatie'],
 ];
 
-/** Les noms des 5 pôles (réglage du CRM, sinon les défauts) : [['fr' =>, 'nl' =>] × 5]. */
+/**
+ * Le Guide des formations et compétences lu dans le Cockpit (lot 4b de la fusion « Manuel du réseau », 06/11/2026) :
+ * le Cockpit › Formation (Manuel du réseau › Formations et compétences) est l'éditeur des blocs, de leurs points, des
+ * critères « Réussi si… », phases, bloquantes, pôles, renouvellements, heures, fiches, vidéos, profils, des noms des
+ * 5 pôles et du repère. GET /formation/ref → blocs, poles (mo_ref_guides, copie gardée quand le Cockpit est muet).
+ * null = le Cockpit ne les a jamais rendus : formation_blocs.php et les réglages locaux servent (repli).
+ */
+function fmt_cockpit(string $partie): ?array
+{
+    require_once __DIR__ . '/manuel.php';
+    $v = mo_ref_guides()[$partie] ?? null;
+    return is_array($v) && $v ? $v : null;
+}
+
+/** Les noms des 5 pôles (Cockpit, sinon le réglage du CRM, sinon les défauts) : [['fr' =>, 'nl' =>] × 5]. */
 function fmt_poles(): array
 {
+    if ($c = fmt_cockpit('poles')) {
+        $out = [];
+        foreach (FMT_POLES_DEFAUT as $i => $d) {
+            $fr = trim((string) ($c['fr'][$i] ?? '')); $nl = trim((string) ($c['nl'][$i] ?? ''));
+            $out[] = ['fr' => $fr !== '' ? mb_substr($fr, 0, 60) : $d['fr'], 'nl' => $nl !== '' ? mb_substr($nl, 0, 60) : $d['nl']];
+        }
+        return $out;
+    }
     $r = json_decode((string) (setting('formation_poles') ?? ''), true);
     $out = [];
     foreach (FMT_POLES_DEFAUT as $i => $d) {
@@ -57,6 +80,7 @@ function fmt_poles(): array
 /** Le repère du réseau tracé en pointillés sur les graphiques (0 = aucun). */
 function fmt_repere(): float
 {
+    if ($c = fmt_cockpit('poles')) return max(0.0, min((float) FMT_NOTE_MAX, (float) ($c['repere'] ?? 4)));
     $v = setting('formation_repere');
     $n = $v === null || $v === '' ? 4.0 : (float) $v;
     return max(0.0, min((float) FMT_NOTE_MAX, $n));
@@ -148,6 +172,7 @@ function fmt_blocs(bool $frais = false): array
 {
     static $b = null;
     if ($b !== null && !$frais) return $b;
+    if ($c = fmt_cockpit('blocs')) return $b = fmt_blocs_cockpit($c);
     $base = require __DIR__ . '/formation_blocs.php';
     $reg = fmt_reglages();
     $prop = fmt_criteres();
@@ -177,6 +202,28 @@ function fmt_blocs(bool $frais = false): array
     }
     unset($bl);
     return $b = $base;
+}
+
+/** Les blocs du Cockpit dans la forme de fmt_blocs (les mêmes champs que la lecture locale ; critPropFr/Nl = la proposition locale, pour mémoire). */
+function fmt_blocs_cockpit(array $blocs): array
+{
+    $prop = fmt_criteres();
+    $out = [];
+    foreach ($blocs as $bl) {
+        $items = [];
+        foreach ($bl['items'] as $it) {
+            $p = $prop[$it['id']] ?? ['', '', 0, ['gerant']];
+            $items[] = ['id' => $it['id'], 'fr' => $it['fr'], 'nl' => $it['nl'], 'dfr' => $it['dfr'], 'dnl' => $it['dnl'], 'fo' => $it['fo'],
+                'phase' => isset(FMT_PHASES[$it['phase']]) ? $it['phase'] : 'pre', 'bloq' => (bool) $it['bloq'], 'poles' => (bool) $it['poles'],
+                'crit' => $it['critere_fr'], 'critNl' => $it['critere_nl'], 'critPropose' => (bool) $it['critere_propose'],
+                'critPropFr' => (string) $p[0], 'critPropNl' => (string) $p[1], 'renouv' => max(0, (int) $it['renouvellement']), 'heures' => $it['heures'],
+                'fiche' => fmt_url($it['fiche']), 'ficheNom' => $it['fiche_nom'], 'video' => fmt_url($it['video']),
+                'profils' => array_values(array_intersect(FMT_PROFILS, $it['profils']))];
+        }
+        $out[] = ['n' => (int) $bl['n'], 'fr' => $bl['fr'], 'nl' => $bl['nl'], 'role' => $bl['role'], 'roleNl' => $bl['role_nl'], 'fo' => $bl['fo'],
+            'items' => $items, 'heures' => (float) $bl['heures']];
+    }
+    return $out;
 }
 
 /** Enregistre la phase et le caractère bloquant de compétences (clé absente = inchangée ; valeur du référentiel = réglage retiré). */
@@ -662,12 +709,15 @@ function fmt_referentiel(): array
         $blocs[] = ['n' => $b['n'], 'fr' => $b['fr'], 'nl' => $b['nl'], 'role' => $b['role'], 'roleNl' => $b['roleNl'], 'fo' => $b['fo'],
             'heures' => $b['heures'], 'heuresDefaut' => (float) (FMT_HEURES_DEFAUT[$b['n']] ?? 0),
             'items' => array_map(fn ($it) => ['id' => $it['id'], 'fr' => $it['fr'], 'nl' => $it['nl'], 'fo' => $it['fo'], 'dfr' => $it['dfr'], 'phase' => $it['phase'], 'bloq' => (bool) $it['bloq'], 'poles' => (bool) $it['poles'],
-                'phaseDefaut' => $base[$it['id']]['phase'], 'bloqDefaut' => (bool) $base[$it['id']]['bloq'], 'polesDefaut' => (bool) $base[$it['id']]['poles'],
+                'phaseDefaut' => $base[$it['id']]['phase'] ?? $it['phase'], 'bloqDefaut' => (bool) ($base[$it['id']]['bloq'] ?? $it['bloq']), 'polesDefaut' => (bool) ($base[$it['id']]['poles'] ?? $it['poles']),
                 'crit' => $it['crit'], 'critNl' => $it['critNl'], 'critPropose' => $it['critPropose'], 'critPropFr' => $it['critPropFr'], 'critPropNl' => $it['critPropNl'],
                 'renouv' => $it['renouv'], 'renouvDefaut' => (int) (fmt_criteres()[$it['id']][2] ?? 0), 'heures' => $it['heures'], 'fiche' => $it['fiche'], 'ficheNom' => $it['ficheNom'],
                 'video' => $it['video'], 'profils' => $it['profils']], $b['items'])];
     }
+    require_once __DIR__ . '/manuel.php';
     return [
+        // D'où viennent blocs et pôles : le Cockpit (l'éditeur, lot 4b), ou le repli local quand il ne les a jamais rendus.
+        'source' => mo_ref_guides_source('blocs'),
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,

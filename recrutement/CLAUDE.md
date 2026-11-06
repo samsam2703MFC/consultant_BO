@@ -4990,12 +4990,36 @@
   « — » pour un point FO-… (pas de code de compétence). Lecture seule ; la fiche de la compétence les liste tous
   (« Standards du réseau »). Lu à la première ouverture de l'onglet (`lireReferentielReseau`), copie périmée dite.
   Sous 1000 px les blocs, le tableau et la fiche s'empilent (`.crm-gd-fmt`).
+- **Les deux guides lus dans le Cockpit (lot 4b, 06/11/2026)** : le Cockpit › Formation › Manuel du réseau édite
+  « Pré-ouverture » (sections et points du Guide pré-ouverture) et « Formations et compétences » (les 11 blocs, leurs
+  points, critères « Réussi si… », phase, bloquante, 5 pôles, renouvellement, heures, fiche, vidéo, profils, noms des
+  pôles, repère). `GET /formation/ref` les rend (`preouverture`, `blocs`, `poles` ; contrat :
+  `consultant_BO/docs/contrat-api.md`) ; `mo_ref_normaliser` les garde dans la copie `manuel_referentiel` (≈ 28 Ko
+  compressée) ; **`mo_ref_guides()`** les rend une fois par requête (source, `lu`, `perime`, `erreur`,
+  `cockpitFormation`). Lecteurs : **`gd_guide()`** (`gd_guide_cockpit`, remis dans la forme du CRM et passé par
+  `gd_nettoyer`), **`fmt_blocs()`** (`fmt_cockpit('blocs')` → `fmt_blocs_cockpit`), **`fmt_poles()`**,
+  **`fmt_repere()`** — donc tout ce qui en dépend suit sans autre changement : écran Guides, `gd_html` (Guide
+  pré-ouverture, `data-guide`), `fmt_guide_html` (Guide des formations, `data-formation`), application des
+  formateurs et du candidat, rapport, attestation, renouvellements, examen. **Repli** quand le Cockpit ne les a
+  JAMAIS rendus (ni copie, ou un Cockpit d'avant le lot 4b) : les données locales d'avant (`guide_preouverture`,
+  `GD_SECTIONS_DEFAUT`, `formation_blocs.php` + `formation_referentiel`, `formation_blocs_heures`, `formation_poles`,
+  `formation_repere`). Le Cockpit a repris UNE fois ces réglages du CRM (même base). Un Cockpit muet n'est plus
+  rappelé avant cinq minutes (`manuel_referentiel_echec` {at, erreur} ; « ↻ » force) : une requête ne l'attend pas
+  12 s à chaque fois. `GET /guides` → `guideSource`, `GET /formation/referentiel` → `source`.
+  · **Écran Guides** : onglets « Guide pré-ouverture » et « Formations et compétences » EN LECTURE (FR | NL, tableaux,
+  fiche de la compétence, « Les 5 pôles » en lecture, « ⬇ Exporter »), « Modifier dans le Cockpit ↗ » (nouvel onglet :
+  `cockpitFormation` + `#/rfpre`, `#/rfform/<n>/<id>`), bandeau ambre quand c'est une copie périmée ou le repli local,
+  avec « ↻ Relire le Cockpit » (`/manuel/referentiel?frais=1` puis l'écran). Sous 1500 px « Imprimer pour un dossier »
+  et la fiche de la compétence passent sous la colonne de gauche (`.crm-gd-pre`, `.crm-gd-fmt`, `styles.css`).
+  · Les routes d'écriture du CRM (`PUT|DELETE /guides/preouverture`, `PUT /formation/referentiel`) RESTENT en place,
+  plus appelées par l'écran ; elles n'écrivent que le repli local.
+  · Vérifié en local (06/11/2026) : sorties du CRM identiques avant/après (`/guides`, `/formation/referentiel`,
+  `/guides/html` FR/NL, application du formateur), guides générés identiques (HTML et texte des PDF), une
+  modification dans le Cockpit visible dans le CRM après relecture, Cockpit coupé : copie périmée puis repli local.
 - **Reste au CRM** : ce qui est propre à un dossier (dates, formateurs désignés, validations, signatures, attestation,
-  countdown), et pour l'instant les sections et points du Guide pré-ouverture et les critères « Réussi si… », phases,
-  bloquantes, pôles, renouvellements des compétences (réglage `formation_referentiel`).
-- **Viendra** (lots suivants du plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : les points de
-  pré-ouverture et les critères des compétences édités dans le Cockpit puis lus ici ; Guide pré-ouverture, Guide des
-  formations et annexes du DIP générés depuis le référentiel ; retrait des doublons.
+  countdown, pack de signature, équipe, renouvellements faits).
+- **Fait aussi** : la tablette du magasin est celle du Cockpit (lot 5, voir « Tablette du magasin : dans le Cockpit »).
+- **Viendra** (plan de fusion, `consultant_BO/docs/maquettes/fusion-manuel/PLAN.md`) : retrait des doublons (lot 6).
 
 ## Tablette du magasin : dans le Cockpit (lot 5 de la fusion, 06/11/2026)
 
@@ -5216,16 +5240,18 @@
   aperçu puis e-mail dans SA langue — contrat signé, guides, accès countdown, lien de l'application —, SMS
   facultatif ; étiquettes « Pack signature, Guides »), **ses formateurs** (lien, QR, envoi ; `envoye_le` sur
   `crm_fmt_formateurs`), **son équipe** (collaborateurs, profil, plan validé).
-- **Guide pré-ouverture** : sections à glisser (FR | NL), points (qui, échéance J-, preuve), « ＋ ajouter » un
-  point au modèle du countdown (`POST /guides/countdown`, `gd_cdn_ajouter` : modèle ET countdowns ouverts),
-  « ↺ » = défaut (`GD_SECTIONS_DEFAUT`), « Annexe 2 · à trancher » = les lignes « [À CONFIRMER] » de l'annexe 2
-  (`gd_a_trancher`), « Générer le guide + 2 annexes » pour un dossier (ses dates).
+- **Guide pré-ouverture** — **EN LECTURE depuis le 06/11/2026** (édité dans le Cockpit, voir « Manuel du réseau lu
+  depuis le Cockpit ») : sections (FR | NL), points (qui, échéance J-, preuve), « ＋ ajouter » un point au modèle du
+  countdown (`POST /guides/countdown`, `gd_cdn_ajouter` : modèle ET countdowns ouverts — reste au CRM), « Annexe 2 · à
+  trancher » = les lignes « [À CONFIRMER] » de l'annexe 2 (`gd_a_trancher`), « Générer le guide + 2 annexes » pour un
+  dossier (ses dates). Avant : sections à glisser, « ↺ » = défaut (`GD_SECTIONS_DEFAUT`), réglage `guide_preouverture`.
 - **Formations et compétences** (l'onglet Compétences d'Application mobile y a DÉMÉNAGÉ — « Compétences › »
-  y mène) : blocs (heures prévues, `FMT_HEURES_DEFAUT`), par compétence « Réussi si… » FR/NL (proposé par
-  `lib/formation_criteres.php`, « ✓ Accepter » ou réécrire ; vide = retour à la proposition), phase,
-  bloquante, 5 pôles, renouvellement (mois), fiche technique et vidéo (https), profils. Stockés dans
-  `formation_referentiel` (seulement les écarts). L'application du formateur montre « Réussi si… », la fiche,
-  la vidéo et le renouvellement sous chaque compétence ; les fiches imprimées du guide « Réussi si : ».
+  y mène) — **EN LECTURE depuis le 06/11/2026** (édité dans le Cockpit) : blocs (heures prévues), par compétence
+  « Réussi si… » FR/NL (proposé tant qu'il n'est pas accepté ou réécrit), phase, bloquante, 5 pôles, renouvellement
+  (mois), fiche technique et vidéo (https), profils, noms des 5 pôles et repère. Avant : édités ici, stockés dans
+  `formation_referentiel` (seulement les écarts), `formation_blocs_heures`, `formation_poles`, `formation_repere` —
+  devenus le repli. L'application du formateur montre « Réussi si… », la fiche, la vidéo et le renouvellement sous
+  chaque compétence ; les fiches imprimées du guide « Réussi si : ».
 - **Examen et renouvellements** : règles (`guides_regles`, `PUT /guides/regles`) — étape « Journée test &
   examen » : valider exige le bloc 10 validé, ses bloquantes réussies ; étape « Ouverture » : l'attestation
   délivrée et (règle « équipe ») chaque collaborateur au plan validé. Appliquées sur la fiche

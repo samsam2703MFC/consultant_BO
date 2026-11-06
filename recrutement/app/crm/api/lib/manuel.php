@@ -287,6 +287,8 @@ const MO_REF_REGLAGE = 'manuel_referentiel';
 const MO_REF_FRAIS_S = 300;
 /** svalue de crm_settings est un TEXT (64 Ko) : au-delà, la copie est compressée. */
 const MO_REF_MAX_BRUT = 60000;
+/** La dernière tentative ratée ({at, erreur}) : pas de nouvel appel au Cockpit avant MO_REF_FRAIS_S (sauf « ↻ »). */
+const MO_REF_ECHEC = 'manuel_referentiel_echec';
 
 /** La dernière copie lisible gardée en réglage : ['lu' => date ISO 8601 (heure de Bruxelles), 'ref' => array] ou null. */
 function mo_ref_copie(): ?array
@@ -366,7 +368,64 @@ function mo_ref_normaliser(array $d): array
         'manques' => ['competencesSansStandard' => $l($m['competencesSansStandard'] ?? []), 'standardsSansCompetence' => $l($m['standardsSansCompetence'] ?? []),
             'standardsSansSouscat' => $l($m['standardsSansSouscat'] ?? [])],
         'formationUrl' => $s($d['formationUrl'] ?? ''),
+        // Les deux guides édités dans le Cockpit (lot 4b) ; null quand le Cockpit ne les rend pas encore.
+        'preouverture' => mo_ref_norm_preouverture($d['preouverture'] ?? null),
+        'blocs' => mo_ref_norm_blocs($d['blocs'] ?? null),
+        'poles' => mo_ref_norm_poles($d['poles'] ?? null),
     ];
+}
+
+/** Le Guide pré-ouverture du Cockpit : {sections: [{cle, type, fr, nl, intro_fr, intro_nl, points: [{cle, fr, nl, qui, j, preuve_fr, preuve_nl}]}]} ou null. */
+function mo_ref_norm_preouverture($p): ?array
+{
+    $s = static fn ($v): string => is_scalar($v) ? trim((string) $v) : '';
+    if (!is_array($p) || !is_array($p['sections'] ?? null) || !$p['sections']) return null;
+    $out = [];
+    foreach ($p['sections'] as $x) {
+        if (!is_array($x) || $s($x['cle'] ?? '') === '' || $s($x['fr'] ?? '') === '') continue;
+        $pts = [];
+        foreach (is_array($x['points'] ?? null) ? $x['points'] : [] as $q) {
+            if (!is_array($q) || $s($q['fr'] ?? '') === '') continue;
+            $j = $q['j'] ?? null;
+            $pts[] = ['cle' => $s($q['cle'] ?? ''), 'fr' => $s($q['fr']), 'nl' => $s($q['nl'] ?? ''), 'qui' => $s($q['qui'] ?? 'franchise'),
+                'j' => is_numeric($j) ? (int) $j : null, 'preuve_fr' => $s($q['preuve_fr'] ?? ''), 'preuve_nl' => $s($q['preuve_nl'] ?? '')];
+        }
+        $out[] = ['cle' => $s($x['cle']), 'type' => ($x['type'] ?? '') === 'contacts' ? 'contacts' : 'points', 'fr' => $s($x['fr']), 'nl' => $s($x['nl'] ?? ''),
+            'intro_fr' => $s($x['intro_fr'] ?? ''), 'intro_nl' => $s($x['intro_nl'] ?? ''), 'points' => $pts];
+    }
+    return $out ? ['sections' => $out] : null;
+}
+
+/** Les blocs du Guide des formations du Cockpit : [{n, fr, nl, role, role_nl, fo, heures, items: [...]}] ou null. */
+function mo_ref_norm_blocs($b): ?array
+{
+    $s = static fn ($v): string => is_scalar($v) ? trim((string) $v) : '';
+    if (!is_array($b) || !$b) return null;
+    $out = [];
+    foreach ($b as $x) {
+        if (!is_array($x) || !is_numeric($x['n'] ?? null)) continue;
+        $items = [];
+        foreach (is_array($x['items'] ?? null) ? $x['items'] : [] as $it) {
+            if (!is_array($it) || $s($it['id'] ?? '') === '') continue;
+            $items[] = ['id' => $s($it['id']), 'fr' => $s($it['fr'] ?? ''), 'nl' => $s($it['nl'] ?? ''), 'dfr' => $s($it['dfr'] ?? ''), 'dnl' => $s($it['dnl'] ?? ''),
+                'fo' => $s($it['fo'] ?? ''), 'phase' => $s($it['phase'] ?? 'pre'), 'bloq' => !empty($it['bloq']), 'poles' => !empty($it['poles']),
+                'critere_fr' => $s($it['critere_fr'] ?? ''), 'critere_nl' => $s($it['critere_nl'] ?? ''), 'critere_propose' => !empty($it['critere_propose']),
+                'renouvellement' => is_numeric($it['renouvellement'] ?? null) ? (int) $it['renouvellement'] : 0, 'heures' => $s($it['heures'] ?? ''),
+                'fiche' => $s($it['fiche'] ?? ''), 'fiche_nom' => $s($it['fiche_nom'] ?? ''), 'video' => $s($it['video'] ?? ''),
+                'profils' => is_array($it['profils'] ?? null) ? array_values(array_map('strval', array_filter($it['profils'], 'is_scalar'))) : []];
+        }
+        $out[] = ['n' => (int) $x['n'], 'fr' => $s($x['fr'] ?? ''), 'nl' => $s($x['nl'] ?? ''), 'role' => $s($x['role'] ?? ''), 'role_nl' => $s($x['role_nl'] ?? ''),
+            'fo' => $s($x['fo'] ?? ''), 'heures' => is_numeric($x['heures'] ?? null) ? (float) $x['heures'] : 0.0, 'items' => $items];
+    }
+    return $out ?: null;
+}
+
+/** Les 5 pôles du Cockpit : {fr: [5], nl: [5], repere} ou null. */
+function mo_ref_norm_poles($p): ?array
+{
+    if (!is_array($p) || !is_array($p['fr'] ?? null) || count($p['fr']) !== 5) return null;
+    $l = static fn ($v): array => array_map(static fn ($x) => is_scalar($x) ? trim((string) $x) : '', array_values(array_pad(is_array($v) ? array_slice($v, 0, 5) : [], 5, '')));
+    return ['fr' => $l($p['fr']), 'nl' => $l($p['nl'] ?? []), 'repere' => is_numeric($p['repere'] ?? null) ? (float) $p['repere'] : 4.0];
 }
 
 /**
@@ -385,6 +444,13 @@ function mo_referentiel(bool $frais = false): array
     };
     $copie = mo_ref_copie();
     if (!$frais && $copie && ($t = strtotime($copie['lu'])) && $t > time() - MO_REF_FRAIS_S) return $sortie($copie['ref'], $copie['lu'], false, '');
+    // Cockpit muet il y a moins de cinq minutes : la copie sert sans nouvel appel (les guides, l'application des
+    // formateurs et les documents lisent ce référentiel : ils n'attendent pas douze secondes à chaque requête).
+    $echec = json_decode((string) (setting(MO_REF_ECHEC) ?? ''), true);
+    if (!$frais && is_array($echec) && (int) ($echec['at'] ?? 0) > time() - MO_REF_FRAIS_S) {
+        $err = (string) ($echec['erreur'] ?? '') ?: 'Cockpit muet';
+        return $copie ? $sortie($copie['ref'], $copie['lu'], true, $err) : $sortie(null, '', true, $err);
+    }
     $err = null;
     $d = null;
     try { $d = nl_cockpit_get('/formation/ref', $err, true, 12); } catch (Throwable $e) { $err = $e->getMessage(); }
@@ -392,13 +458,45 @@ function mo_referentiel(bool $frais = false): array
         $ref = mo_ref_normaliser($d);
         $lu = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('c');
         mo_ref_garder($ref, $lu);
+        if ($echec) { try { db()->prepare('DELETE FROM crm_settings WHERE skey = ?')->execute([MO_REF_ECHEC]); } catch (Throwable $e) { /* */ } }
         return $sortie($ref, $lu, false, '');
     }
     // nl_cockpit_get ajoute « — chiffres du … » quand il rend son propre cache : la date dite ici est celle de la copie.
     $err = preg_replace('/ — chiffres du .*$/u', '', (string) ($err ?? '')) ?: 'Cockpit : référentiel illisible (ni domaines ni standards)';
+    try { setting_put(MO_REF_ECHEC, json_encode(['at' => time(), 'erreur' => mb_substr($err, 0, 300)], JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) { /* */ }
     if ($copie) return $sortie($copie['ref'], $copie['lu'], true, $err);
     if (mo_ref_valide($d)) return $sortie(mo_ref_normaliser($d), '', true, $err);
     return $sortie(null, '', true, $err);
+}
+
+/**
+ * Les deux guides édités dans le Cockpit (lot 4b) : le Guide pré-ouverture (`preouverture`), les blocs du Guide des
+ * formations et compétences (`blocs`) et les 5 pôles (`poles`), lus dans le référentiel du Cockpit (sa copie fraîche,
+ * sinon la dernière lisible). Une lecture par requête. Chaque partie vaut null quand le Cockpit ne l'a jamais
+ * rendue : guides.php et formation.php servent alors leurs données locales (repli).
+ * Rend aussi d'où viennent les données : lu, perime, erreur, cockpitFormation.
+ */
+function mo_ref_guides(): array
+{
+    static $g = null;
+    if ($g !== null) return $g;
+    $r = null;
+    try { $r = mo_referentiel(false); } catch (Throwable $e) { error_log('crm api: guides du Cockpit illisibles — ' . $e->getMessage()); }
+    $ok = is_array($r) && !empty($r['disponible']);
+    return $g = [
+        'preouverture' => $ok ? ($r['preouverture'] ?? null) : null,
+        'blocs' => $ok ? ($r['blocs'] ?? null) : null,
+        'poles' => $ok ? ($r['poles'] ?? null) : null,
+        'lu' => (string) ($r['lu'] ?? ''), 'perime' => (bool) ($r['perime'] ?? true), 'erreur' => (string) ($r['erreur'] ?? ''),
+        'cockpitFormation' => (string) ($r['cockpitFormation'] ?? ''),
+    ];
+}
+
+/** D'où vient un guide, pour l'écran : `cockpit` (le référentiel du Cockpit) ou `local` (repli : le Cockpit ne l'a jamais rendu). */
+function mo_ref_guides_source(string $partie): array
+{
+    $g = mo_ref_guides();
+    return ['source' => $g[$partie] !== null ? 'cockpit' : 'local', 'lu' => $g['lu'], 'perime' => $g['perime'], 'erreur' => $g['erreur'], 'cockpitFormation' => $g['cockpitFormation']];
 }
 
 function mo_magasins(): array

@@ -11,6 +11,11 @@
  * crm_gd_recyclages (renouvellements faits), crm_gd_rappels (rappels envoyés).
  * Réglages : guide_preouverture (sections et points, JSON ; absent = GD_SECTIONS_DEFAUT),
  * guides_regles {examen, ouverture, equipe} (les règles du parcours : toutes vraies par défaut).
+ *
+ * Depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026), les sections et points du Guide pré-ouverture
+ * s'éditent dans le Cockpit › Formation (Manuel du réseau › Pré-ouverture) : gd_guide() les y lit ; le réglage local
+ * et GD_SECTIONS_DEFAUT ne servent plus qu'en repli (Cockpit jamais lu). PUT|DELETE /guides/preouverture restent en
+ * place, plus appelés par l'écran.
  */
 
 require_once __DIR__ . '/formation.php';
@@ -140,11 +145,32 @@ function gd_defaut(): array
     return $out;
 }
 
-/** Les sections du guide (réglage, sinon le contenu de départ), nettoyées. */
+/**
+ * Les sections du guide, nettoyées. Depuis le lot 4b de la fusion « Manuel du réseau » (06/11/2026), le Cockpit ›
+ * Formation est l'éditeur du Guide pré-ouverture : ses sections et ses points (GET /formation/ref → preouverture,
+ * lus par mo_ref_guides, copie gardée quand le Cockpit est muet) servent d'abord. Repli quand le Cockpit ne les a
+ * jamais rendus : le réglage local (guide_preouverture), sinon le contenu de départ.
+ */
 function gd_guide(): array
 {
+    static $memo = null;
+    if ($memo !== null) return $memo;
+    $c = gd_guide_cockpit();
+    if ($c) return $memo = $c;
     $r = json_decode((string) (setting('guide_preouverture') ?? ''), true);
-    return is_array($r) && isset($r['sections']) ? gd_nettoyer((array) $r['sections']) : gd_defaut();
+    return $memo = (is_array($r) && isset($r['sections']) ? gd_nettoyer((array) $r['sections']) : gd_defaut());
+}
+
+/** Le guide du Cockpit dans la forme du CRM (k, titre {fr, nl}, intro {fr, nl}, type, points), ou null. */
+function gd_guide_cockpit(): ?array
+{
+    require_once __DIR__ . '/manuel.php';
+    $p = mo_ref_guides()['preouverture'] ?? null;
+    if (!is_array($p) || !($p['sections'] ?? null)) return null;
+    $s = array_map(fn ($x) => ['k' => $x['cle'], 'titre' => ['fr' => $x['fr'], 'nl' => $x['nl']], 'intro' => ['fr' => $x['intro_fr'], 'nl' => $x['intro_nl']], 'type' => $x['type'],
+        'points' => array_map(fn ($q) => ['k' => $q['cle'], 'titre' => ['fr' => $q['fr'], 'nl' => $q['nl']], 'qui' => $q['qui'], 'j' => $q['j'],
+            'preuve' => ['fr' => $q['preuve_fr'], 'nl' => $q['preuve_nl']]], $x['points'])], $p['sections']);
+    return gd_nettoyer($s) ?: null;
 }
 
 function gd_nettoyer(array $sections): array
@@ -625,8 +651,11 @@ function guides_route(string $method, string $path, array $user): ?array
     gd_schema();
     $qui = (string) ($user['name'] ?? $user['email'] ?? '');
     if ($method === 'GET' && $path === '/guides') {
+        require_once __DIR__ . '/manuel.php';
         return gd_dossiers() + ['guide' => gd_guide(), 'aTrancher' => gd_a_trancher(), 'modele' => array_keys(gd_modele_titres()),
-            'renouvellements' => gd_renouvellements(), 'qui' => GD_QUI, 'profils' => GD_PROFILS];
+            'renouvellements' => gd_renouvellements(), 'qui' => GD_QUI, 'profils' => GD_PROFILS,
+            // D'où vient le Guide pré-ouverture : le Cockpit (l'éditeur), ou le repli local quand il ne l'a jamais rendu.
+            'guideSource' => mo_ref_guides_source('preouverture')];
     }
     if ($method === 'GET' && $path === '/guides/etat') return gd_etat(mb_substr(trim((string) ($_GET['prospect'] ?? '')), 0, 190));
     if ($method === 'GET' && $path === '/guides/html') {
