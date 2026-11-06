@@ -3338,7 +3338,11 @@ export type ExpRetourMail = { id: number; agenceId: number; agence: string; vill
 export type ExpBien = AgenceBien & { agence: string; villeAgence: string; parking: string; dispo: string; motif: string }
 export type ExpRelance = { contactId: number; agenceId: number; agence: string; email: string; envoyeLe: string; relanceLe: string; mobile: boolean; pret: boolean }
 export type ExpRetours = { stats: ExpRetoursStats | null; mails: ExpRetourMail[]; biens: ExpBien[]; relance: ExpRelance[]; lieux: { id: number; nom: string }[]; relanceJours: number }
-export type ExpRetoursLieu = ExpRetoursStats & { id: number; nom: string; cp: string; lang: string }
+export type ExpRetoursPub = {
+  pub: boolean; metaStatut: string; metaErreur: string; metaLuLe: string; pubDebut: string; pubJours: number; budgetJour: number
+  leads: number; depense: number; clics: number; impressions: number; candidats: number; candidatsOuverts: number
+}
+export type ExpRetoursLieu = ExpRetoursStats & ExpRetoursPub & { id: number; nom: string; cp: string; lang: string }
 export const retoursExpansion = (id: number) => agJson<ExpRetours>(`/expansions/${id}/retours`)
 export type ExpRetourTout = ExpRetourMail & { expansionId: number; lieu: string; lang: string }
 export type ExpBienTout = ExpBien & { expansionId: number; lieu: string }

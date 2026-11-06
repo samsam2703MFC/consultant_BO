@@ -141,6 +141,7 @@ export default function VueRetours({ lieu, pub, onFlash, onAgence, onEtudier, ma
     const delais = l.filter((x) => x.delai !== null)
     return { lieux: l.length, ecrites: s('ecrites'), repondu: s('repondu'), biens: s('biens'), aValider: s('aValider'), visites: s('visites'), emplacements: s('emplacements'),
       sansReponse: s('sansReponse'), relancables: s('relancables'), relancees: s('relancees'), envoyeLe: l.length === 1 ? l[0].envoyeLe : '',
+      leads: s('leads'), depense: s('depense'), candidats: s('candidats'), pubs: l.filter((x) => x.pub).length, actives: l.filter((x) => x.pub && x.metaStatut === 'Active').length,
       delai: delais.length ? delais.reduce((t, x) => t + (x.delai ?? 0), 0) / delais.length : null }
   }, [d, lieuId])
   const ouvrirRelance = async (id: number) => {
@@ -170,6 +171,9 @@ export default function VueRetours({ lieu, pub, onFlash, onAgence, onEtudier, ma
           {tuile(String(stats.sansReponse), `Sans réponse ≥ ${d.relanceJours} j`, stats.relancables
             ? <button style={{ ...btn, padding: '3px 9px', marginTop: 2 }} onClick={() => (lieuId ? void ouvrirRelance(lieuId) : setOnglet('lieux'))}>↻ Relancer {lieuId ? `les ${stats.relancables}` : '…'}</button>
             : stats.relancees ? `${stats.relancees} relancée${stats.relancees > 1 ? 's' : ''}` : '', 5)}
+          {tuile(String(stats.leads), 'Leads Meta', stats.pubs
+            ? `${stats.actives} pub${stats.actives > 1 ? 's' : ''} active${stats.actives > 1 ? 's' : ''} · ${eur(stats.depense)}${stats.leads ? ` · ${eur(stats.depense / stats.leads)} / lead` : ''}`
+            : 'aucune publicité', 6)}
         </div>
       )}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
@@ -464,32 +468,59 @@ function TableLieux({ lieux, relanceJours, onLieu, onRelancer }: { lieux: ExpRet
   const pct = (x: ExpRetoursLieu) => (x.ecrites ? Math.round(x.repondu / x.ecrites * 100) : 0)
   return (
     <div className="crm-ret-tab" style={{ overflowX: 'auto', border: `1px solid ${LIGNE}`, borderRadius: 12, background: '#fff' }}>
-      <table style={{ width: '100%', minWidth: 940, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-        <colgroup><col /><col style={{ width: 64 }} /><col style={{ width: 84 }} /><col style={{ width: 70 }} /><col style={{ width: 170 }} /><col style={{ width: 64 }} />
-          <col style={{ width: 112 }} /><col style={{ width: 116 }} /><col style={{ width: 170 }} /></colgroup>
-        <thead><tr><th style={th}>Lieu</th><th style={th}>Langue</th><th style={th}>Envoyé le</th><th style={{ ...th, textAlign: 'right' }}>Écrites</th><th style={th}>Réponses</th>
-          <th style={{ ...th, textAlign: 'right' }}>Biens</th><th style={th}>À valider</th><th style={th}>Emplacements</th><th style={th}>Sans réponse ≥ {relanceJours} j</th></tr></thead>
+      <table style={{ width: '100%', minWidth: 1250, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <colgroup><col style={{ minWidth: 130 }} /><col style={{ width: 52 }} /><col style={{ width: 64 }} /><col style={{ width: 60 }} /><col style={{ width: 150 }} /><col style={{ width: 52 }} />
+          <col style={{ width: 100 }} /><col style={{ width: 104 }} /><col style={{ width: 140 }} />
+          <col style={{ width: 104 }} /><col style={{ width: 56 }} /><col style={{ width: 80 }} /><col style={{ width: 80 }} /><col style={{ width: 80 }} /></colgroup>
+        <thead><tr><th style={th}>Lieu</th><th style={th}>Langue</th><th style={th}>Envoyé</th><th style={{ ...th, textAlign: 'right' }}>Écrites</th><th style={th}>Réponses</th>
+          <th style={{ ...th, textAlign: 'right' }}>Biens</th><th style={th}>À valider</th><th style={th}>Emplacements</th><th style={th} title={`Agences sans réponse depuis ${relanceJours} jours ou plus`}>Sans réponse</th>
+          <th style={{ ...th, borderLeft: `1px solid ${LIGNE}` }} title="Publicité Meta (formulaire) de l’Assistant expansion">Pub Meta</th>
+          <th style={{ ...th, textAlign: 'right' }} title="Prospects du formulaire, d’après Meta">Leads</th>
+          <th style={{ ...th, textAlign: 'right' }} title="Fiches créées par la campagne du lieu (ouvertes / toutes)">Candidats</th>
+          <th style={{ ...th, textAlign: 'right' }}>Dépense</th><th style={{ ...th, textAlign: 'right' }}>Coût/lead</th></tr></thead>
         <tbody>
           {lieux.map((x) => (
             <tr key={x.id} onClick={() => onLieu(x.id)} style={{ cursor: 'pointer' }} title="Voir les réponses de ce lieu">
               <td style={td}>{x.nom}</td>
-              <td style={td}><span style={badge(GRIS, SEC, 30)}>{x.lang.toUpperCase()}</span></td>
+              <td style={td}><span style={badge(GRIS, SEC, 32)}>{x.lang.toUpperCase()}</span></td>
               <td style={{ ...td, color: SEC }}>{jj(x.envoyeLe) || '—'}</td>
               <td style={{ ...td, textAlign: 'right' }}>{x.ecrites}</td>
-              <td style={td}><span style={{ display: 'inline-block', width: 70, height: 6, background: GRIS, borderRadius: 3, overflow: 'hidden', verticalAlign: 'middle', marginRight: 8 }}>
+              <td style={td}><span style={{ display: 'inline-block', width: 56, height: 6, background: GRIS, borderRadius: 3, overflow: 'hidden', verticalAlign: 'middle', marginRight: 8 }}>
                 <i style={{ display: 'block', height: '100%', width: `${Math.min(100, pct(x))}%`, background: ACCENT }} /></span>{x.repondu} · {pct(x)} %</td>
               <td style={{ ...td, textAlign: 'right' }}>{x.biens || '—'}</td>
-              <td style={td}>{x.aValider ? <span style={badge(OR_P, OR_F, 92)}>{x.aValider} à valider</span> : <span style={{ color: MUT }}>—</span>}</td>
+              <td style={td}>{x.aValider ? <span style={badge(OR_P, OR_F, 84)}>{x.aValider} à valider</span> : <span style={{ color: MUT }}>—</span>}</td>
               <td style={td}>{x.emplacements ? <span style={badge('#E7F1E8', VERT)}>✓ {x.emplacements}</span> : <span style={{ color: MUT }}>—</span>}</td>
               <td style={td} onClick={(ev) => ev.stopPropagation()}>{x.relancables
                 ? <button style={{ ...btn, padding: '3px 9px' }} onClick={() => onRelancer(x.id)}>↻ Relancer les {x.relancables}</button>
-                : <span style={{ color: MUT }}>{x.relancees ? `${x.relancees} relancée${x.relancees > 1 ? 's' : ''}` : 'trop tôt'}</span>}</td>
+                : <span style={{ color: MUT }}>{x.relancees ? `${x.relancees} relancée${x.relancees > 1 ? 's' : ''}` : x.ecrites ? 'trop tôt' : '—'}</span>}</td>
+              <td style={{ ...td, borderLeft: `1px solid ${LIGNE}` }}><PubMeta x={x} /></td>
+              <td style={{ ...td, textAlign: 'right' }}>{x.pub ? x.leads : <span style={{ color: MUT }}>—</span>}</td>
+              <td style={{ ...td, textAlign: 'right' }} title={x.pub ? `${x.candidatsOuverts} ouvert${x.candidatsOuverts > 1 ? 's' : ''} sur ${x.candidats}` : undefined}>
+                {x.pub ? (x.candidats ? <>{x.candidatsOuverts}<span style={{ color: MUT }}> / {x.candidats}</span></> : 0) : <span style={{ color: MUT }}>—</span>}</td>
+              <td style={{ ...td, textAlign: 'right' }} title={x.pub && x.budgetJour ? `Budget : ${eur(x.budgetJour)} / jour pendant ${x.pubJours} jours` : undefined}>
+                {x.pub ? eur(x.depense) : <span style={{ color: MUT }}>—</span>}</td>
+              <td style={{ ...td, textAlign: 'right' }}>{x.pub && x.leads ? eur(x.depense / x.leads) : <span style={{ color: MUT }}>—</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   )
+}
+
+const eur = (n: number) => `${n.toLocaleString('fr-BE', { minimumFractionDigits: n < 100 && n % 1 ? 2 : 0, maximumFractionDigits: n < 100 ? 2 : 0 })} €`
+
+/** État de la publicité Meta du lieu : ✓ Active en vert, sinon son statut ; le détail au survol. */
+function PubMeta({ x }: { x: ExpRetoursLieu }) {
+  if (!x.pub) return <span style={{ color: MUT }} title="Aucune publicité Meta créée pour ce lieu">—</span>
+  const s = x.metaStatut || 'Créée'
+  const st = s === 'Active' ? badge('#E7F1E8', VERT, 86) : s === 'Refusée' ? badge('#F6E3E1', '#B3261E', 86) : s === 'En revue' ? badge(OR_P, OR_F, 86) : badge(GRIS, SEC, 86)
+  const tip = [s === 'Active' ? 'Publicité active chez Meta' : `Publicité : ${s.toLowerCase()}`,
+    x.pubDebut ? `début le ${jj(x.pubDebut)}${x.pubJours ? ` · ${x.pubJours} jours` : ''}` : '',
+    x.budgetJour ? `${eur(x.budgetJour)} / jour` : '',
+    x.impressions ? `${x.impressions.toLocaleString('fr-BE')} vues · ${x.clics.toLocaleString('fr-BE')} clics` : '',
+    x.metaLuLe ? `relu chez Meta le ${jj(x.metaLuLe)}` : '', x.metaErreur].filter(Boolean).join('\n')
+  return <span style={st} title={tip}>{s === 'Active' ? '✓ Active' : s}</span>
 }
 
 /* ------------------------------------------------------------------------------ fenêtres */

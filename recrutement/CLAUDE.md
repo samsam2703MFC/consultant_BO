@@ -955,7 +955,12 @@
   recherche. Réponses = tableau à colonnes FIXES (point non lu · reçu · agence · lieu + langue · objet et extrait · bien lu
   · état) ; un clic OUVRE la ligne sur place (le texte, les champs du bien, les boutons). Biens = tableau (bien · agence ·
   lieu · m² · loyer · parking · distance · « 🔎 Étudier » · statut · « ✓ Valider → emplacement » · 📅 · ✗). Par lieu =
-  le tableau d'analyse, un clic filtre les réponses du lieu, « ↻ Relancer les N » ouvre la relance. Lecture unique
+  le tableau d'analyse, un clic filtre les réponses du lieu, « ↻ Relancer les N » ouvre la relance. **Publicité Meta par lieu** (client, 6 nov. 2026 : « un V si la publicité Meta est active et le nombre de
+  leads liés, toutes les infos nécessaires ») : colonnes FIXES après « Sans réponse » — Pub Meta 104 (« ✓ Active » vert ·
+  En pause · En revue ambre · Refusée rouge · Terminée ; début, durée, budget, vues, clics, relu le, refus au survol) ·
+  Leads 56 (prospects de `crm_meta_resultat`) · Candidats 80 (fiches de la campagne du lieu, `crm_candidates.campaign_id` :
+  ouvertes / toutes) · Dépense 80 · Coût/lead 80 ; « — » sans pub. Tuile « Leads Meta » (pubs actives, dépense, coût par
+  lead). Serveur `exp_retours_pubs()` (`exp_retours_lieux` : un lieu qui n'a qu'une pub y figure aussi). Lecture unique
   `GET /expansions/retours/tout` (`exp_retours_tout` : réponses et biens de tous les lieux, chiffres par lieu).
 - **Serveur** `lib/expansion.php` (`expansion_route`, routes `/expansions*` et `/meta-ads*`) : tables
   `crm_expansions` (point, rayon, langue, `opp_id`, `mail`, `pub`, `meta` = ids Meta en JSON, statut, erreur,

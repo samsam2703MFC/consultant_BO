@@ -112,8 +112,7 @@ function exp_retours_stats(): array
     exp_retours_schema();
     $tous = exp_retours_tous();
     $s = [];
-    $vide = fn () => ['ecrites' => 0, 'envoyeLe' => '', 'repondu' => 0, 'reponses' => 0, 'nonTraitees' => 0, 'delai' => null, 'biens' => 0, 'aValider' => 0, 'visites' => 0,
-        'emplacements' => 0, 'refuses' => 0, 'sansReponse' => 0, 'relancables' => 0, 'relancees' => 0];
+    $vide = fn () => exp_retours_stats_vides();
     $premiers = [];
     foreach (db()->query("SELECT expansion_id, agence_id, MIN(envoye_le) le, MAX(relance_le) rel FROM crm_expansion_agences WHERE statut = 'envoye' GROUP BY expansion_id, agence_id")->fetchAll(PDO::FETCH_ASSOC) as $r) {
         $x = (int) $r['expansion_id'];
@@ -166,12 +165,62 @@ function exp_retours_lieux(): array
 {
     $s = exp_retours_stats();
     $out = [];
+    $pub = exp_retours_pubs();
     foreach (db()->query('SELECT id, nom, commune, cp, lang FROM crm_expansions WHERE archive = 0 ORDER BY nom')->fetchAll(PDO::FETCH_ASSOC) as $e) {
         $id = (int) $e['id'];
-        if (empty($s[$id]['ecrites']) && empty($s[$id]['reponses']) && empty($s[$id]['biens'])) continue;
-        $out[] = ['id' => $id, 'nom' => (string) $e['nom'], 'cp' => (string) $e['cp'], 'lang' => (string) $e['lang']] + $s[$id];
+        $p = $pub[$id] ?? exp_retours_pub_vide();
+        if (empty($s[$id]['ecrites']) && empty($s[$id]['reponses']) && empty($s[$id]['biens']) && !$p['pub']) continue;
+        $out[] = ['id' => $id, 'nom' => (string) $e['nom'], 'cp' => (string) $e['cp'], 'lang' => (string) $e['lang']] + ($s[$id] ?? exp_retours_stats_vides()) + $p;
     }
     return ['lieux' => $out, 'relanceJours' => EXP_RELANCE_JOURS];
+}
+
+function exp_retours_stats_vides(): array
+{
+    return ['ecrites' => 0, 'envoyeLe' => '', 'repondu' => 0, 'reponses' => 0, 'nonTraitees' => 0, 'delai' => null, 'biens' => 0, 'aValider' => 0, 'visites' => 0,
+        'emplacements' => 0, 'refuses' => 0, 'sansReponse' => 0, 'relancables' => 0, 'relancees' => 0];
+}
+
+/** La publicité Meta d'un lieu, pour le tableau « Par lieu » : statut, prospects (leads), dépense, candidats nés de la campagne. */
+function exp_retours_pub_vide(): array
+{
+    return ['pub' => false, 'metaStatut' => '', 'metaErreur' => '', 'metaLuLe' => '', 'pubDebut' => '', 'pubJours' => 0, 'budgetJour' => 0.0,
+        'leads' => 0, 'depense' => 0.0, 'clics' => 0, 'impressions' => 0, 'candidats' => 0, 'candidatsOuverts' => 0];
+}
+
+function exp_retours_pubs(): array
+{
+    $out = [];
+    try {
+        $rows = db()->query("SELECT e.id, e.meta, e.pub, e.meta_statut, e.meta_erreur, e.meta_lu_le, e.campaign_id,
+            (SELECT COALESCE(SUM(m.prospects),0) FROM crm_meta_resultat m WHERE m.expansion_id = e.id) AS leads,
+            (SELECT COALESCE(SUM(m.depense),0) FROM crm_meta_resultat m WHERE m.expansion_id = e.id) AS depense,
+            (SELECT COALESCE(SUM(m.clics),0) FROM crm_meta_resultat m WHERE m.expansion_id = e.id) AS clics,
+            (SELECT COALESCE(SUM(m.impressions),0) FROM crm_meta_resultat m WHERE m.expansion_id = e.id) AS impressions
+            FROM crm_expansions e WHERE e.archive = 0")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { error_log('crm retours: lecture des pubs — ' . $e->getMessage()); return []; }
+    $camps = [];
+    foreach ($rows as $r) if ($r['campaign_id'] !== null) $camps[(int) $r['campaign_id']] = true;
+    $cand = [];
+    if ($camps) {
+        try {
+            $ids = array_keys($camps);
+            $st = db()->prepare('SELECT campaign_id, COUNT(*) AS n, SUM(closed = 0) AS ouverts FROM crm_candidates WHERE campaign_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY campaign_id');
+            $st->execute($ids);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) $cand[(int) $c['campaign_id']] = [(int) $c['n'], (int) $c['ouverts']];
+        } catch (Throwable $e) { error_log('crm retours: candidats des campagnes — ' . $e->getMessage()); }
+    }
+    foreach ($rows as $r) {
+        $meta = json_decode((string) ($r['meta'] ?? ''), true) ?: [];
+        $pub = json_decode((string) ($r['pub'] ?? ''), true) ?: [];
+        $c = $r['campaign_id'] !== null ? ($cand[(int) $r['campaign_id']] ?? [0, 0]) : [0, 0];
+        $out[(int) $r['id']] = ['pub' => !empty($meta['campaignId']), 'metaStatut' => (string) ($r['meta_statut'] ?? ''),
+            'metaErreur' => (string) ($r['meta_erreur'] ?? ''), 'metaLuLe' => (string) ($r['meta_lu_le'] ?? ''),
+            'pubDebut' => (string) ($pub['debut'] ?? ''), 'pubJours' => (int) ($pub['jours'] ?? 0), 'budgetJour' => (float) ($pub['budgetJour'] ?? 0),
+            'leads' => (int) $r['leads'], 'depense' => round((float) $r['depense'], 2), 'clics' => (int) $r['clics'], 'impressions' => (int) $r['impressions'],
+            'candidats' => $c[0], 'candidatsOuverts' => $c[1]];
+    }
+    return $out;
 }
 
 /** GET /expansions/{id}/retours — la boîte du lieu, ses biens, les agences à relancer. */
