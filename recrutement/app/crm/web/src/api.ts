@@ -3175,6 +3175,8 @@ export type MoVue = {
   chapitres: MoChapitre[]; procedures: MoProcedure[]; faits: Record<string, MoFait[]>
   formations: Record<string, MoFormation>; formationsErreur: string; guide: string
   magasins: MoMagasin[]; tfbuddy: { repris: number; fait: string }; appUrl: string
+  /** La tablette du magasin, dans le Cockpit depuis le lot 5 (mo_tablette_cockpit). */
+  tablette: string
 }
 export type MoEditable = Partial<Pick<MoProcedure, 'code' | 'titre' | 'partie' | 'chapitreId' | 'objectif' | 'qui' | 'postes' | 'moment' | 'heure' | 'duree' | 'signePar' | 'etapes' | 'formations' | 'competence' | 'position'>>
 export const lireManuel = () => agJson<MoVue>('/manuel')

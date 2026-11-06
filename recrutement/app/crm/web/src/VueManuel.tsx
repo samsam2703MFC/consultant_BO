@@ -9,14 +9,15 @@
  *   dans chacune, ses standards (code, titre FR | NL, statut, phases, postes, compétences, formations).
  *   Recherche, filtres phase et poste ; « Modifier dans le Cockpit ↗ » sur chaque standard et dans
  *   l'en-tête (nouvel onglet). Cockpit muet : la dernière copie lisible, bandeau ambre.
- * - « Tablettes » : un magasin = un code PIN ; appareils connectés, procédures faites aujourd'hui
- *   (inchangé — la tablette unique est un lot suivant).
+ * - « Tablettes » : en LECTURE (lot 5 de la fusion, 6 nov. 2026) — une seule tablette par magasin, celle du
+ *   Cockpit (PIN du magasin, puis PIN de l'employé) ; ses magasins, PIN et appareils se gèrent dans le Cockpit
+ *   (« Gérer dans le Cockpit ↗ »). Ici, les magasins qu'avait le CRM, repris là-bas avec leur PIN.
  * L'ancien éditeur du CRM (procédures, chapitres, publier, reprise TF Buddy) a quitté l'écran : ses
  * procédures sont reprises dans le Cockpit. Ses routes serveur (lib/manuel.php) restent en place.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  creerMagasinMo, deconnecterAppareilMo, lienCockpit, lireBoutiquesMo, lireManuel, lireReferentielReseau, majMagasinMo, nouveauPinMo,
+  lienCockpit, lireBoutiquesMo, lireManuel, lireReferentielReseau,
   type MoMagasin, type MoVue, type MrReferentiel, type MrStandard,
 } from './api'
 
@@ -140,7 +141,7 @@ export default function VueManuel({ onglet, onOnglet, stdInitial, onStd, onFlash
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {tete}
-        <TablettesOnglet onFlash={onFlash} />
+        <TablettesOnglet />
       </div>
     )
   }
@@ -433,90 +434,56 @@ function Manques({ r, nomComp }: { r: MrReferentiel; nomComp: (c: string) => str
   )
 }
 
-/* ------------------------------------------------------------------ tablettes (inchangé) */
+/* ------------------------------------------------------------------ tablettes : gérées dans le Cockpit (lot 5) */
 
-/** L'onglet Tablettes lit les magasins et leur PIN (GET /manuel), comme avant. */
-function TablettesOnglet({ onFlash }: { onFlash: (ok: boolean, msg: string) => void }) {
+/**
+ * L'onglet Tablettes, en LECTURE : depuis le lot 5 de la fusion (6 nov. 2026), UNE tablette par magasin, celle du
+ * Cockpit (sop/tablette.html : le PIN du magasin ouvre l'appareil, puis le PIN de l'employé signe). Les magasins du
+ * CRM y sont repris avec leur PIN (un PIN pris ou illisible est remplacé, le Cockpit le dit). Ici : l'adresse de la
+ * tablette, « Gérer dans le Cockpit ↗ » et, s'il y en a, les magasins qu'avait le CRM (sans leur PIN : il peut avoir
+ * changé dans le Cockpit).
+ */
+function TablettesOnglet() {
   const [vue, setVue] = useState<MoVue | null>(null)
   const [erreur, setErreur] = useState('')
+  const [boutiques, setBoutiques] = useState<Record<number, string>>({})
   const lire = async () => { const r = await lireManuel(); if (r.d) { setVue(r.d); setErreur('') } else setErreur(r.erreur) }
-  useEffect(() => { lire() }, [])
+  useEffect(() => {
+    lire()
+    lireBoutiquesMo().then((r) => { if (r.d) setBoutiques(Object.fromEntries(r.d.boutiques.map((b) => [b.id, b.nom]))) })
+  }, [])
   if (erreur && !vue) return <div><p style={{ color: ACCENT, fontSize: 13.5 }}>⚠ Les tablettes n'ont pas pu être lues : {erreur}</p><button style={btnG} onClick={lire}>↻ Réessayer</button></div>
   if (!vue) return <div style={{ color: MUT, fontSize: 13.5 }}>Lecture des tablettes…</div>
-  return <Tablettes vue={vue} onVue={setVue} onFlash={onFlash} />
-}
-
-function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => void; onFlash: (ok: boolean, msg: string) => void }) {
-  const [nom, setNom] = useState('')
-  const [boutiques, setBoutiques] = useState<{ id: number; nom: string; statut: string }[] | null>(null)
-  const [store, setStore] = useState<number | null>(null)
-  useEffect(() => { lireBoutiquesMo().then((r) => setBoutiques(r.d ? r.d.boutiques.filter((b) => b.statut !== 'Fermé') : [])) }, [])
-  const url = useMemo(() => { try { return new URL('manuel/', window.location.href.split('#')[0]).href } catch { return vue.appUrl } }, [vue.appUrl])
-  const poser = (m: MoMagasin[]) => onVue({ ...vue, magasins: m })
-  async function creer() {
-    const n = nom.trim()
-    if (!n) return
-    const r = await creerMagasinMo({ nom: n, storeId: store })
-    if (!r.d) { onFlash(false, r.erreur); return }
-    poser(r.d.magasins); setNom(''); setStore(null)
-  }
-  const copier = (m: MoMagasin) => {
-    const t = `Manuel opératoire — ${m.nom}\n${url}\nCode PIN : ${m.pin}`
-    navigator.clipboard?.writeText(t).then(() => onFlash(true, 'Adresse et PIN copiés.'), () => onFlash(false, 'Copie impossible.'))
-  }
-  const actifs = vue.magasins.filter((m) => !m.archive)
-  const archives = vue.magasins.filter((m) => m.archive)
+  const gerer = `${vue.guide}#/tablettes`
+  const mags = [...vue.magasins].sort((a, b) => Number(a.archive) - Number(b.archive) || a.nom.localeCompare(b.nom, 'fr'))
+  const ligne = (m: MoMagasin) => (
+    <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '9px 14px', borderTop: `1px solid ${LIGNE}`, fontSize: 13 }}>
+      <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.archive ? MUT : '#1C1A17' }}>{m.nom}</span>
+      <span style={{ width: 220, flex: '0 0 220px', color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {m.storeId !== null ? (boutiques[m.storeId] ?? `Boutique ${m.storeId}`) : <span style={{ color: AMBRE }}>sans boutique</span>}
+      </span>
+      <span style={{ width: 96, flex: '0 0 96px' }}>{m.archive ? <span style={badge('#EDE7DE', SEC, 88)}>Archivée</span> : <span style={badge('#E8F3EA', VERT, 88)}>Active</span>}</span>
+      <span style={{ width: 150, flex: '0 0 150px', color: MUT, fontSize: 12.5 }} title="Appareils encore ouverts sur l'ancienne tablette du CRM : la page /manuel/ les envoie vers le Cockpit">
+        {m.appareils.length ? `${m.appareils.length} appareil(s) ici` : '—'}
+      </span>
+    </div>
+  )
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1100 }}>
       <div style={{ ...carte, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13 }}>Adresse de l'app</span>
-        <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 400 }}>{url}</a>
+        <span style={{ fontSize: 13 }} title="Une seule tablette par magasin : le PIN du magasin ouvre l'appareil, puis chaque employé s'identifie avec son PIN. Tablettes, PIN et appareils se gèrent dans le Cockpit › Formation › Manuel du réseau › Tablettes.">Tablette du magasin</span>
+        <a href={vue.tablette} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 400, overflowWrap: 'anywhere' }}>{vue.tablette}</a>
         <span style={{ flex: 1 }} />
-        <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom du magasin (ex. L'Atelier By Corbais)" style={{ ...champ, width: 280 }}
-          onKeyDown={(e) => { if (e.key === 'Enter') creer() }} />
-        {boutiques && boutiques.length > 0 && (
-          <select value={store ?? ''} onChange={(e) => { const id = e.target.value ? Number(e.target.value) : null; setStore(id); const b = boutiques.find((x) => x.id === id); if (b && !nom.trim()) setNom(b.nom) }} style={{ ...champ, width: 220 }} title="Boutique du Cockpit (facultatif)">
-            <option value="">Boutique du Cockpit…</option>
-            {boutiques.map((b) => <option key={b.id} value={b.id}>{b.nom}</option>)}
-          </select>
-        )}
-        <button style={btnP} onClick={creer} disabled={!nom.trim()}>＋ Tablette de magasin</button>
+        <a style={btnP} href={gerer} target="_blank" rel="noopener" title="Tablettes, PIN du magasin et appareils connectés : le Cockpit › Formation">Gérer dans le Cockpit ↗</a>
       </div>
-      {!actifs.length && <div style={{ color: MUT, fontSize: 13 }}>Aucune tablette de magasin.</div>}
-      {actifs.map((m) => (
-        <div key={m.id} style={{ ...carte, padding: '14px 16px', display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-            <input defaultValue={m.nom} onBlur={async (e) => { const n = e.target.value.trim(); if (n && n !== m.nom) { const r = await majMagasinMo(m.id, { nom: n }); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) } }}
-              style={{ ...champ, fontSize: 16, fontWeight: 400, border: '1px solid transparent', padding: '2px 4px' }} />
-            <div style={{ fontSize: 12, color: MUT, padding: '2px 4px' }}>Créée le {dateCourte(m.creeLe)} · {m.faitsAujourdhui} procédure(s) faite(s) aujourd'hui</div>
+      {mags.length > 0 && (
+        <div style={carte}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px' }}>
+            <h2 style={titreSec} title="Les tablettes de l'ancien Manuel du CRM : reprises dans le Cockpit avec le même PIN quand il était libre (le Cockpit dit lesquelles ont reçu un nouveau PIN)">Magasins repris du CRM · {mags.length}</h2>
           </div>
-          <div style={{ width: 170, flex: '0 0 170px' }}>
-            <div style={lbl}>Code PIN</div>
-            <div style={{ fontSize: 24, fontWeight: 400, letterSpacing: '.12em', fontVariantNumeric: 'tabular-nums' }}>{m.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              <button style={btnS} onClick={() => copier(m)}>⧉ Copier</button>
-              <button style={btnS} onClick={async () => { if (!window.confirm(`Nouveau PIN pour « ${m.nom} » ? Les ${m.appareils.length} appareil(s) connecté(s) seront déconnectés.`)) return; const r = await nouveauPinMo(m.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>↻ Nouveau PIN</button>
-            </div>
-          </div>
-          <div style={{ flex: '1 1 280px', minWidth: 0 }}>
-            <div style={lbl}>Appareils connectés · {m.appareils.length}</div>
-            {m.appareils.length ? m.appareils.map((a) => (
-              <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${LIGNE}` }}>
-                <span style={{ width: 110, flex: '0 0 110px', fontWeight: 400 }}>{a.appareil}</span>
-                <span style={{ flex: 1, color: MUT }}>depuis le {dateCourte(a.depuis)}{a.vu ? ` · vu à ${heureCourte(a.vu)}` : ''}</span>
-                <button style={btnS} onClick={async () => { const r = await deconnecterAppareilMo(a.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>Déconnecter</button>
-              </div>
-            )) : <div style={{ fontSize: 12.5, color: MUT }} title="Saisir le code PIN sur la tablette du magasin, à l'adresse de l'app">Aucun.</div>}
-          </div>
-          <button style={btnS} onClick={async () => { if (!window.confirm(`Archiver « ${m.nom} » ? Sa tablette est déconnectée.`)) return; const r = await majMagasinMo(m.id, { archive: true }); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>Archiver</button>
+          {mags.map(ligne)}
         </div>
-      ))}
-      {archives.length > 0 && (
-        <div style={{ fontSize: 12.5, color: MUT }}>Archivées : {archives.map((m) => (
-          <button key={m.id} style={{ ...btnS, marginLeft: 6 }} onClick={async () => { const r = await majMagasinMo(m.id, { archive: false }); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }} title="Réactiver (le PIN reste le même)">{m.nom} ↺</button>
-        ))}</div>
       )}
     </div>
   )
 }
-

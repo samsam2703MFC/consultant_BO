@@ -243,6 +243,35 @@ function mo_guide_base(): string
     return preg_replace('#/api/cockpit/?$#', '', rtrim($b, '/')) . '/formation/';
 }
 
+/**
+ * La tablette du magasin a DÉMÉNAGÉ dans le Cockpit (lot 5 de la fusion « Manuel du réseau », 6 nov. 2026) : une
+ * seule tablette par magasin, ouverte par le PIN du MAGASIN (le même : les magasins du CRM y sont repris avec leur
+ * PIN), puis le PIN de l'employé. Son adresse : le module Formation du Cockpit + sop/tablette.html.
+ */
+function mo_tablette_cockpit(): string
+{
+    return mo_guide_base() . 'sop/tablette.html';
+}
+
+/**
+ * GET /mo/demenage (publique) — où aller. Un appareil qui a encore sa session du CRM (jeton ou cookie) connaît son
+ * magasin : le lien pré-choisit sa boutique (?shop=). Rien n'est ouvert ni écrit ici.
+ */
+function mo_demenage(): array
+{
+    $url = mo_tablette_cockpit();
+    $nom = null;
+    $shop = null;
+    $tok = trim((string) ($_SERVER['HTTP_X_APP_TOKEN'] ?? '')) ?: trim((string) ($_COOKIE['mo_app'] ?? ''));
+    if ($tok !== '' && strlen($tok) <= 200) {
+        $st = db()->prepare('SELECT m.nom, m.store_id FROM crm_mo_acces a JOIN crm_mo_magasins m ON m.id = a.magasin_id
+            WHERE a.token_hash = ? AND a.revoque = 0 AND m.archive = 0 LIMIT 1');
+        $st->execute([mo_hash($tok)]);
+        if ($r = $st->fetch()) { $nom = (string) $r['nom']; $shop = $r['store_id'] !== null ? (int) $r['store_id'] : null; }
+    }
+    return ['tablette' => $url, 'lien' => $url . ($shop !== null ? '?shop=' . $shop : ''), 'magasin' => $nom];
+}
+
 /* ---------------------------------------------------------------- Manuel du réseau (lu dans le Cockpit) */
 
 /*
@@ -414,7 +443,7 @@ function mo_vue(): array
         'procedures' => $procs, 'faits' => (object) $faits,
         'formations' => (object) $fo, 'formationsErreur' => $err ?? '', 'guide' => mo_guide_base(),
         'magasins' => mo_magasins(), 'tfbuddy' => ['repris' => (int) $tfb, 'fait' => setting('mo_tfbuddy_le') ?? ''],
-        'appUrl' => mo_app_url(),
+        'appUrl' => mo_app_url(), 'tablette' => mo_tablette_cockpit(),
     ];
 }
 
@@ -605,6 +634,7 @@ function mo_pin_neuf(int $magasin): string
     throw new RuntimeException('PIN : aucun code libre');
 }
 
+/** L'ouverture par le PIN du magasin d'avant le lot 5 — plus appelée : POST /mo/connexion renvoie au Cockpit (mo_app_route). */
 function mo_pin_connexion(string $pin): array
 {
     $pdo = db();
@@ -705,16 +735,17 @@ function mo_app_exec(int $magasin, array $b): array
 
 /* ---------------------------------------------------------------- routes */
 
-/** Les routes de la tablette (publiques : le jeton de l'appareil, pas de session du CRM). */
+/**
+ * Les routes de la tablette (publiques : le jeton de l'appareil, pas de session du CRM). Depuis le lot 5 (6 nov. 2026)
+ * la tablette est celle du Cockpit : plus AUCUNE nouvelle session ici (POST /mo/connexion → 410 et l'adresse du
+ * Cockpit) ; /mo/demenage dit où aller ; les autres routes restent pour les appareils encore ouverts.
+ */
 function mo_app_route(string $method, string $path): ?array
 {
     mo_schema();
+    if ($method === 'GET' && $path === '/mo/demenage') return mo_demenage();
     if ($method === 'POST' && $path === '/mo/connexion') {
-        $a = mo_pin_connexion((string) (body()['pin'] ?? ''));
-        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
-        $chemin = preg_replace('#/mo/connexion$#', '/mo/', (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'));
-        setcookie('mo_app', $a['tok'], ['expires' => time() + 400 * 86400, 'path' => $chemin, 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
-        return ['ok' => true, 'token' => $a['tok']];
+        out(['error' => 'demenage', 'message' => 'La tablette du magasin est maintenant dans le Cockpit (même PIN du magasin).', 'tablette' => mo_tablette_cockpit()], 410);
     }
     if ($method === 'POST' && $path === '/mo/deconnexion') {
         $tok = trim((string) ($_SERVER['HTTP_X_APP_TOKEN'] ?? '')) ?: trim((string) ($_COOKIE['mo_app'] ?? ''));
