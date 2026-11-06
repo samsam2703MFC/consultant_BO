@@ -243,6 +243,135 @@ function mo_guide_base(): string
     return preg_replace('#/api/cockpit/?$#', '', rtrim($b, '/')) . '/formation/';
 }
 
+/* ---------------------------------------------------------------- Manuel du réseau (lu dans le Cockpit) */
+
+/*
+ * Le Cockpit › Formation est l'ÉDITEUR UNIQUE des standards (SOP), de leur classement
+ * (8 domaines D1–D8 du référentiel v25 → 36 sous-catégories) et de la correspondance des
+ * compétences (client, 6 nov. 2026). Le CRM LIT ce référentiel par `GET /formation/ref`
+ * de l'API du Cockpit (adresse : nl_cockpit_base(), COCKPIT_BASE pour un faux Cockpit
+ * en essai) et garde la dernière copie lisible en réglage : Cockpit muet, l'écran sert
+ * cette copie avec `perime: true` et la raison.
+ */
+const MO_REF_REGLAGE = 'manuel_referentiel';
+/** Une copie de moins de 5 minutes sert telle quelle (« ↻ » relit le Cockpit tout de suite). */
+const MO_REF_FRAIS_S = 300;
+/** svalue de crm_settings est un TEXT (64 Ko) : au-delà, la copie est compressée. */
+const MO_REF_MAX_BRUT = 60000;
+
+/** La dernière copie lisible gardée en réglage : ['lu' => date ISO 8601 (heure de Bruxelles), 'ref' => array] ou null. */
+function mo_ref_copie(): ?array
+{
+    $s = (string) (setting(MO_REF_REGLAGE) ?? '');
+    if ($s === '') return null;
+    if (str_starts_with($s, 'gz:')) {
+        $z = base64_decode(substr($s, 3), true);
+        $s = ($z !== false && function_exists('gzinflate')) ? (string) @gzinflate($z) : '';
+    }
+    $d = json_decode($s, true);
+    return is_array($d) && is_array($d['ref'] ?? null) && mo_ref_valide($d['ref']) ? ['lu' => (string) ($d['lu'] ?? ''), 'ref' => $d['ref']] : null;
+}
+
+function mo_ref_garder(array $ref, string $lu): void
+{
+    $json = json_encode(['lu' => $lu, 'ref' => $ref], JSON_UNESCAPED_UNICODE);
+    if ($json === false) return;
+    if (strlen($json) > MO_REF_MAX_BRUT) {
+        if (!function_exists('gzdeflate')) { error_log('crm api: manuel référentiel trop gros pour le réglage (' . strlen($json) . ' o, sans zlib)'); return; }
+        $json = 'gz:' . base64_encode((string) gzdeflate($json, 9));
+        if (strlen($json) > 65000) { error_log('crm api: manuel référentiel trop gros pour le réglage (' . strlen($json) . ' o compressé)'); return; }
+    }
+    try { setting_put(MO_REF_REGLAGE, $json); } catch (Throwable $e) { error_log('crm api: manuel référentiel non gardé — ' . $e->getMessage()); }
+}
+
+/** Un référentiel lisible : des domaines et une liste de standards. */
+function mo_ref_valide($d): bool
+{
+    return is_array($d) && is_array($d['domaines'] ?? null) && $d['domaines'] && is_array($d['standards'] ?? null);
+}
+
+/**
+ * Le référentiel remis dans la forme du contrat (06/11/2026) : chaque champ attendu est là,
+ * avec son type ; un `lien` qui n'est pas relatif au module Formation est retiré (il part
+ * dans un href).
+ */
+function mo_ref_normaliser(array $d): array
+{
+    $s = static fn ($v): string => is_scalar($v) ? trim((string) $v) : '';
+    $n = static fn ($v): ?string => (is_scalar($v) && trim((string) $v) !== '') ? trim((string) $v) : null;
+    $l = static fn ($v): array => is_array($v) ? array_values(array_filter(array_map(static fn ($x) => is_scalar($x) ? trim((string) $x) : '', $v), static fn ($x) => $x !== '')) : [];
+    $objets = static fn ($v): array => is_array($v) ? array_values(array_filter($v, 'is_array')) : [];
+    $lien = static function ($v) use ($s): string {
+        $x = $s($v);
+        if ($x === '' || str_starts_with($x, '//') || preg_match('#^[a-z][a-z0-9+.-]*:#i', $x)) return '';
+        return preg_match('~^[#\w./?=&%\-]+$~u', $x) ? $x : '';
+    };
+    $m = is_array($d['manques'] ?? null) ? $d['manques'] : [];
+    return [
+        'version' => $s($d['version'] ?? ''),
+        'phases' => array_map(static fn ($p) => ['cle' => $s($p['cle'] ?? ''), 'fr' => $s($p['fr'] ?? ''), 'nl' => $n($p['nl'] ?? null)], $objets($d['phases'] ?? [])),
+        'postes' => array_map(static fn ($p) => ['code' => $s($p['code'] ?? ''), 'fr' => $s($p['fr'] ?? ''), 'nl' => $n($p['nl'] ?? null)], $objets($d['postes'] ?? [])),
+        'domaines' => array_map(static fn ($dm) => [
+            'code' => $s($dm['code'] ?? ''), 'fr' => $s($dm['fr'] ?? ''), 'nl' => $n($dm['nl'] ?? null),
+            'souscats' => array_map(static fn ($sc) => [
+                'cle' => $s($sc['cle'] ?? ''), 'fr' => $s($sc['fr'] ?? ''), 'nl' => $n($sc['nl'] ?? null), 'description' => $s($sc['description'] ?? ''),
+                'competences' => $l($sc['competences'] ?? []), 'formations' => $l($sc['formations'] ?? []), 'checklists' => $l($sc['checklists'] ?? []),
+            ], $objets($dm['souscats'] ?? [])),
+        ], $objets($d['domaines'] ?? [])),
+        'standards' => array_values(array_map(static fn ($st) => [
+            'id' => $s($st['id'] ?? ''), 'code' => $s($st['code'] ?? ''), 'fr' => $s($st['fr'] ?? ''), 'nl' => $n($st['nl'] ?? null),
+            'statut' => $s($st['statut'] ?? ''), 'version' => $s($st['version'] ?? ''), 'souscat' => $s($st['souscat'] ?? ''),
+            'phases' => $l($st['phases'] ?? []), 'postes' => $l($st['postes'] ?? []), 'competences' => $l($st['competences'] ?? []),
+            'formations' => $l($st['formations'] ?? []), 'checklists' => $l($st['checklists'] ?? []), 'moment' => $s($st['moment'] ?? ''),
+            'lien' => $lien($st['lien'] ?? ''),
+        ], array_filter($objets($d['standards'] ?? []), static fn ($st) => $s($st['id'] ?? '') !== ''))),
+        'formations' => array_map(static fn ($f) => ['code' => $s($f['code'] ?? ''), 'fr' => $s($f['fr'] ?? ''), 'nl' => $n($f['nl'] ?? null),
+            'controleur' => $s($f['controleur'] ?? ''), 'frequence' => $s($f['frequence'] ?? '')], $objets($d['formations'] ?? [])),
+        'competences' => array_map(static function ($c) use ($s, $n, $l) {
+            $p = is_array($c['panel'] ?? null) ? $c['panel'] : null;
+            return ['code' => $s($c['code'] ?? ''), 'famille' => $s($c['famille'] ?? ''), 'fr' => $s($c['fr'] ?? ''), 'nl' => $n($c['nl'] ?? null),
+                'description' => $s($c['description'] ?? ''), 'formation' => $s($c['formation'] ?? ''), 'standards' => $l($c['standards'] ?? []),
+                'panel' => $p ? ['id' => is_numeric($p['id'] ?? null) ? (int) $p['id'] : null, 'nom' => $s($p['nom'] ?? ''), 'etat' => $s($p['etat'] ?? 'aucun') ?: 'aucun'] : null];
+        }, $objets($d['competences'] ?? [])),
+        'plans' => array_map(static fn ($p) => ['code' => $s($p['code'] ?? ''), 'fr' => $s($p['fr'] ?? '')], $objets($d['plans'] ?? [])),
+        'manques' => ['competencesSansStandard' => $l($m['competencesSansStandard'] ?? []), 'standardsSansCompetence' => $l($m['standardsSansCompetence'] ?? []),
+            'standardsSansSouscat' => $l($m['standardsSansSouscat'] ?? [])],
+        'formationUrl' => $s($d['formationUrl'] ?? ''),
+    ];
+}
+
+/**
+ * Le référentiel du réseau, pour l'écran « Manuel du réseau » et les Guides : la copie du
+ * Cockpit (fraîche, sinon la dernière lisible avec `perime` et `erreur`), et
+ * `cockpitFormation` = l'adresse du module Formation du Cockpit (pour les liens « Modifier
+ * dans le Cockpit ↗ » : cockpitFormation + le `lien` du standard).
+ */
+function mo_referentiel(bool $frais = false): array
+{
+    require_once __DIR__ . '/newsletters.php';
+    $sortie = static function (?array $ref, string $lu, bool $perime, string $erreur): array {
+        return array_merge(mo_ref_normaliser($ref ?? []), [
+            'disponible' => $ref !== null, 'perime' => $perime, 'erreur' => $erreur, 'lu' => $lu, 'cockpitFormation' => mo_guide_base(),
+        ]);
+    };
+    $copie = mo_ref_copie();
+    if (!$frais && $copie && ($t = strtotime($copie['lu'])) && $t > time() - MO_REF_FRAIS_S) return $sortie($copie['ref'], $copie['lu'], false, '');
+    $err = null;
+    $d = null;
+    try { $d = nl_cockpit_get('/formation/ref', $err, true, 12); } catch (Throwable $e) { $err = $e->getMessage(); }
+    if ($err === null && mo_ref_valide($d)) {
+        $ref = mo_ref_normaliser($d);
+        $lu = (new DateTimeImmutable('now', new DateTimeZone('Europe/Brussels')))->format('c');
+        mo_ref_garder($ref, $lu);
+        return $sortie($ref, $lu, false, '');
+    }
+    // nl_cockpit_get ajoute « — chiffres du … » quand il rend son propre cache : la date dite ici est celle de la copie.
+    $err = preg_replace('/ — chiffres du .*$/u', '', (string) ($err ?? '')) ?: 'Cockpit : référentiel illisible (ni domaines ni standards)';
+    if ($copie) return $sortie($copie['ref'], $copie['lu'], true, $err);
+    if (mo_ref_valide($d)) return $sortie(mo_ref_normaliser($d), '', true, $err);
+    return $sortie(null, '', true, $err);
+}
+
 function mo_magasins(): array
 {
     $pdo = db();
@@ -617,6 +746,8 @@ function manuel_route(string $method, string $path, array $user): ?array
     $par = (string) ($user['name'] ?? '') ?: 'CRM';
     $rendre = static function (array $r): array { if (isset($r['code'])) http_response_code((int) $r['code']); unset($r['code']); return $r; };
     if ($method === 'GET' && $path === '/manuel') return mo_vue();
+    // Le Manuel du réseau : le référentiel lu dans le Cockpit (l'écran ne lit plus que lui ; les routes d'édition ci-dessous restent).
+    if ($method === 'GET' && $path === '/manuel/referentiel') return mo_referentiel(($_GET['frais'] ?? '') === '1');
     if ($method === 'POST' && $path === '/manuel/procedures') {
         mo_semer();
         $b = body();
