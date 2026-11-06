@@ -11,9 +11,9 @@ import { STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, 
  * contenu devient l'annexe 6 du DIP (maquette C) : « 🖨 Annexe 6 du DIP » en montre l'aperçu. */
 
 const ENCRE = '#1C1A17', SEC = '#5C5852', MUT = '#7A736A', FILET = '#E6E0D8', ACCENT = '#8D1D2C', AMBRE = '#8A6215'
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: ENCRE, borderRadius: 8, padding: '7px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: ENCRE, borderRadius: 8, padding: '7px 12px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
-const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
+const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 400, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
 const COL = { exp: 200, cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96, hab: 104, cli: 104, pen: 92 }
 const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -78,7 +78,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
     const c = code || cpDeVille(ville, table)
     return (
       <span style={{ width: COL.cp, flex: '0 0 auto', padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-        <span style={{ background: STATUTS[s].bg, color: STATUTS[s].c, borderRadius: 999, padding: '2px 7px', fontSize: 11, fontWeight: 600, width: 46, textAlign: 'center', flex: '0 0 auto' }}>{c || '—'}</span>
+        <span style={{ background: STATUTS[s].bg, color: STATUTS[s].c, borderRadius: 6, padding: '2px 7px', fontSize: 11, fontWeight: 400, width: 46, textAlign: 'center', flex: '0 0 auto' }}>{c || '—'}</span>
         <span style={{ color: SEC, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ville}</span>
       </span>
     )
@@ -87,8 +87,8 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const etatVal = (v: { valide: unknown | null }) => (
     <span style={{ width: COL.val, flex: '0 0 auto', padding: '0 10px', textAlign: 'right' }}>
       {v.valide
-        ? <span style={{ fontSize: 11, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
-        : <span style={{ fontSize: 11, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 999, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
+        ? <span style={{ fontSize: 11, fontWeight: 400, color: '#1A6629', background: '#E3F1E6', borderRadius: 6, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>✓ validé</span>
+        : <span style={{ fontSize: 11, fontWeight: 400, color: AMBRE, background: '#FBEBD9', borderRadius: 6, padding: '2px 7px', display: 'inline-block', width: 70, textAlign: 'center' }}>à valider</span>}
     </span>
   )
   const expl = (nom?: string, mail?: string) => (
@@ -125,14 +125,14 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
         <div style={{ fontSize: 10.5, color: z.zone ? MUT : AMBRE }}>{z.zone ? `${z.cps.length} CP` : z.cps.length ? 'CP seul' : ''}</div>
       </span>
       <span style={{ width: COL.cli, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: clients ? ENCRE : MUT }} title="Clients uniques par mois : estimation saisie sur la fiche de l’emplacement (un clic sur la ligne)">{clients ? nf(clients) : 'à chiffrer'}</span>
-      <span style={{ width: COL.pen, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: clients && z.hab ? ENCRE : MUT, fontWeight: clients && z.hab ? 600 : 400 }} title="Clients uniques par mois ÷ habitants de la zone">{clients && z.hab ? `${((clients / z.hab) * 100).toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %` : '—'}</span>
+      <span style={{ width: COL.pen, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: clients && z.hab ? ENCRE : MUT, fontWeight: clients && z.hab ? 400 : 400 }} title="Clients uniques par mois ÷ habitants de la zone">{clients && z.hab ? `${((clients / z.hab) * 100).toLocaleString('fr-BE', { maximumFractionDigits: 1 })} %` : '—'}</span>
     </>)
   }
   const aValider = [...r.ouverts, ...lieux].filter((x) => !x.valide).length
   const vide = <span style={{ width: COL.a, flex: '0 0 auto', textAlign: 'right', padding: '0 10px', color: MUT }}>—</span>
   const section = (s: Statut, contenu: React.ReactNode, n: number) => voir[s] && (
     <div key={s}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#FBF9F5', borderTop: `1px solid ${FILET}`, fontSize: 12, fontWeight: 600 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', background: '#FBF9F5', borderTop: `1px solid ${FILET}`, fontSize: 12, fontWeight: 400 }}>
         <span style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c }} />{STATUTS[s].fr}<span style={{ color: MUT, fontWeight: 400 }}>{n}</span>
       </div>
       {n === 0 ? <div style={{ padding: '10px 10px', color: MUT, fontSize: 12.5, borderTop: '1px solid #EDE7DE' }}>Aucun.</div> : contenu}
@@ -142,7 +142,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   return (
     <div style={{ fontSize: 13, color: ENCRE }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 600, margin: 0 }} title="Les sections suivent le Type de la fiche emplacement : Ouvert (ou boutique du Cockpit reliée), En travaux, Signé, Prospection (et Disponible). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
+        <h1 style={{ fontSize: 22, fontWeight: 400, margin: 0 }} title="Les sections suivent le Type de la fiche emplacement : Ouvert (ou boutique du Cockpit reliée), En travaux, Signé, Prospection (et Disponible). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
         <span style={{ flex: 1 }} />
         <button type="button" style={bouton} disabled={occupe} onClick={() => void charger(true)} title={`Relire le Cockpit (lu le ${r.lu.slice(8, 10)}/${r.lu.slice(5, 7)} à ${r.lu.slice(11, 16)})`}>{occupe ? '…' : '↻ Cockpit'}</button>
         <button type="button" style={{ ...bouton, ...(avecZones ? { background: ACCENT, color: '#fff' } : {}) }} aria-pressed={avecZones}
@@ -155,10 +155,10 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
         {(Object.keys(STATUTS) as Statut[]).map((s) => (
           <button key={s} type="button" aria-pressed={voir[s]} onClick={() => setVoir({ ...voir, [s]: !voir[s] })}
             style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: voir[s] ? 1 : 0.45, borderRadius: 8 }}>
-            <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 600 }}>{nb(s)}</b>
+            <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 400 }}>{nb(s)}</b>
           </button>
         ))}
-        {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
+        {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 400, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
       </div>
       <div style={{ ...carte, padding: 6 }}>
         {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
@@ -183,7 +183,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <span style={{ ...th, width: COL.val, textAlign: 'right' }} title="Code postal et CA potentiel validés dans la fiche de l’emplacement (un clic sur la ligne l’ouvre)">Validé</span>
           </div>
           {section('ouvert', r.ouverts.map((o) => ligne('o' + (o.id || 'opp' + o.oppId),
-            <><span style={{ fontWeight: 500 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Ouvert » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
+            <><span style={{ fontWeight: 400 }}>{o.nom}</span>{o.sansCockpit ? <div style={{ fontSize: 11, color: AMBRE }} title="Type « Ouvert » : reliez sa boutique du Cockpit sur la fiche pour ses chiffres">Boutique du Cockpit à relier</div>
               : (o.exploitant || o.franchise === false) && <div style={{ fontSize: 11, color: MUT }}>{o.franchise === false ? 'En propre' : o.exploitant}</div>}</>,
             <>{expl(o.proprietaire || o.exploitant, o.contactEmail)}{cp(o.cp, o.ville, 'ouvert')}<span style={{ width: COL.pot, flex: '0 0 auto', textAlign: 'right', padding: '0 10px' }}>{keur(o.potentiel)}</span>
               {ca(o.ans[a3] ?? null, COL.a)}{ca(o.ans[a2] ?? null, COL.a)}{ca(o.ans[a1] ?? null, COL.a)}{ca(o.ytd, COL.an, periode)}
@@ -191,7 +191,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             o.oppId ? () => p.onEmplacement(o.oppId as number) : () => p.onNouvelEmplacement({ city: o.ville || o.nom, postalCode: o.cp || cpDeVille(o.ville, table), storeId: o.id }),
             o.oppId ? 'Ouvrir la fiche de l’emplacement : code postal, CA potentiel, validation' : 'Aucun emplacement relié : créer sa fiche (code postal, CA potentiel, validation)')), r.ouverts.length)}
           {(['travaux', 'signe', 'prospection'] as const).map((st) => section(st, lieuxDe(r, st).map((o) => ligne(st[0] + o.oppId,
-            <><span style={{ fontWeight: 500 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>
+            <><span style={{ fontWeight: 400 }}>{o.nom}</span><div style={{ fontSize: 11, color: MUT }}>
               {st === 'prospection'
                 ? (o.candidats ? `${o.candidats} candidat${o.candidats > 1 ? 's' : ''} · étape ${o.etape}/${r.nbEtapes}` : 'Aucun candidat') + (o.candidat ? ` · retenu : ${o.candidat}` : '')
                 : (o.ouverture ? `Ouverture prévue le ${o.ouverture.slice(8, 10)}/${o.ouverture.slice(5, 7)}/${o.ouverture.slice(0, 4)}` : o.countdownId ? 'Ouverture à dater' : 'Countdown à créer') + (o.candidat ? ` · ${o.candidat}` : '')}
@@ -228,9 +228,9 @@ function ApercuAnnexe(p: { d: Reseau; contours: Contour[]; zones: ZoneLieu[] | n
     <div className="crm-plein-fond" onClick={p.onFermer} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: 'min(1100px, 100%)', height: 'min(900px, 100%)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: `1px solid ${FILET}`, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 15, fontWeight: 600 }}>Annexe 6 du DIP</b>
+          <b style={{ fontSize: 15, fontWeight: 400 }}>Annexe 6 du DIP</b>
           <span style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 2 }}>
-            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 600, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
+            {(['fr', 'nl'] as const).map((l) => <button key={l} type="button" onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', background: lang === l ? '#fff' : 'transparent', color: ENCRE }}>{l.toUpperCase()}</button>)}
           </span>
           <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « En travaux » et « Signé »"><input type="checkbox" checked={p.d.annexe.ouverture} onChange={() => void basculer('ouverture')} /> En travaux et signés</label>
           <label style={{ fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 5 }} title="Les emplacements de type « Prospection » et « Disponible »"><input type="checkbox" checked={p.d.annexe.recherche} onChange={() => void basculer('recherche')} /> Prospection</label>

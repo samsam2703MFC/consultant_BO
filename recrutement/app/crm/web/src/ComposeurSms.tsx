@@ -23,7 +23,7 @@ const input: React.CSSProperties = {
   width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17',
   background: '#fff', border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '10px 12px',
 }
-const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 5 }
+const lbl: React.CSSProperties = { display: 'block', fontSize: '10.5px', letterSpacing: '.06em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 5 }
 
 const echapRe = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** « Hannut — Place Henri Hallet » → « Hannut » (variable {ville}, même règle que `lieu_ville` côté serveur). */
@@ -161,10 +161,10 @@ export function ComposeurSms({ cand, onFlash, onSent, retour, onAnnuler, compact
         </div>
       )}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: compact ? 'flex-end' : undefined }}>
-        {retour && <button type="button" onClick={retour} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
-        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
+        {retour && <button type="button" onClick={retour} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '11px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>‹ Retour</button>}
+        {onAnnuler && <button type="button" onClick={onAnnuler} style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>Annuler</button>}
         <button className="crm-cta" onClick={() => void envoyer()} disabled={!pret}
-          style={{ flex: compact ? '0 0 auto' : 1, border: 'none', background: pret ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: compact ? '7px 16px' : '12px 18px', fontSize: compact ? '12.5px' : '13.5px', fontWeight: 600, cursor: pret ? 'pointer' : 'default', fontFamily: FONT }}>
+          style={{ flex: compact ? '0 0 auto' : 1, border: 'none', background: pret ? ACCENT : '#B8B2A8', color: '#fff', borderRadius: 8, padding: compact ? '7px 16px' : '12px 18px', fontSize: compact ? '12.5px' : '13.5px', fontWeight: 400, cursor: pret ? 'pointer' : 'default', fontFamily: FONT }}>
           {busy ? 'Envoi…' : `${compact ? 'Envoyer' : 'Envoyer le SMS'}${cout.parts > 1 ? ` (${cout.parts} SMS)` : ''}`}
         </button>
       </div>

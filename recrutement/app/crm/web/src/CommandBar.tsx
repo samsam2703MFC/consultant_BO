@@ -155,7 +155,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid rgba(34,34,34,.08)' }}>
           <span style={{ color: '#B8B2A8', flex: '0 0 auto' }}>🔍</span>
           {picked && (
-            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '12.5px', fontWeight: 600 }}>
+            <span style={{ flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', gap: 6, background: '#F9EEF0', color: ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '12.5px', fontWeight: 400 }}>
               {picked}
               <button onClick={() => { setPicked(null); inRef.current?.focus() }} aria-label="Retirer le candidat"
                 style={{ border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', padding: 0, fontSize: '13px', lineHeight: 1, fontFamily: 'inherit' }}>✕</button>
@@ -164,7 +164,7 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
           <input ref={inRef} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
             placeholder={picked ? 'Filtrer les actions…' : 'Un nom, une localisation, un écran…'}
             style={{ flex: 1, minWidth: 0, border: 'none', background: 'none', outline: 'none', fontFamily: 'inherit', fontSize: '16px', color: '#1C1A17' }} />
-          <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#B8B2A8', border: '1px solid rgba(34,34,34,.14)', borderRadius: 999, padding: '2px 6px' }}>esc</span>
+          <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10.5px', color: '#B8B2A8', border: '1px solid rgba(34,34,34,.14)', borderRadius: 6, padding: '2px 6px' }}>esc</span>
         </div>
         <div ref={listRef} style={{ maxHeight: '52vh', overflowY: 'auto', padding: '4px 0 8px' }}>
           {rows.length === 0 && (
@@ -178,11 +178,11 @@ export default function CommandBar({ open, onClose, candidates, stages, reminder
             const on = i === sel
             return (
               <div key={r.cmd.kind + (r.cmd.candidate ?? '') + i}>
-                {head && <div style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, padding: '10px 18px 5px' }}>{head}</div>}
+                {head && <div style={{ fontSize: '10px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, padding: '10px 18px 5px' }}>{head}</div>}
                 <button data-sel={on ? '1' : undefined} onMouseEnter={() => setSel(i)} onClick={() => run(r.cmd)} title={r.cmd.hint}
                   style={{ width: '100%', boxSizing: 'border-box', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 11, border: 'none', background: on ? '#F9EEF0' : 'none', padding: '9px 18px', cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', color: '#1C1A17' }}>
                   {r.badge ?? <span style={{ width: 18, flex: '0 0 auto', textAlign: 'center' }}>{r.cmd.icon}</span>}
-                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: r.group === 'Candidats' ? 600 : 400 }}>{r.cmd.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: r.group === 'Candidats' ? 400 : 400 }}>{r.cmd.label}</span>
                   {r.sub && <span style={{ flex: '0 0 auto', fontSize: '11.5px', color: '#7A736A', maxWidth: '46%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sub}</span>}
                   {on && <span style={{ flex: '0 0 auto', fontFamily: 'ui-monospace,monospace', fontSize: '10px', color: '#B8B2A8' }}>↵</span>}
                 </button>

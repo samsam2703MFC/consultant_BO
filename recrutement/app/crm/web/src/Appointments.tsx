@@ -21,13 +21,13 @@ const STATUSES: { value: ApptStatus; label: string; bg: string; fg: string }[] =
 ]
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUSES.find((x) => x.value === s)
-  return { display: 'inline-flex', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
 }
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
+const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT })
 
 /** MySQL 'YYYY-MM-DD HH:MM:SS' → Date. */
 const toDate = (s: string): Date => new Date(s.replace(' ', 'T'))
@@ -37,7 +37,7 @@ const fmtTime = (d: Date) => d.toLocaleTimeString('fr-BE', { hour: '2-digit', mi
 /** Pastille du type de rendez-vous — reprise dans l'agenda, la fiche et l'historique. */
 export const apptTypeChip = (t?: string | null): React.CSSProperties => ({
   display: 'inline-flex', alignItems: 'center', gap: 4, borderRadius: 8, padding: '3px 9px',
-  fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap',
+  fontSize: '11px', fontWeight: 400, whiteSpace: 'nowrap',
   background: t === 'visio' ? '#EFEDF6' : t === 'telephone' ? '#F7EFE6' : '#E7F2EA',
   color: t === 'visio' ? '#4B3F7A' : t === 'telephone' ? '#6b4420' : '#1A6629',
 })
@@ -154,7 +154,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, position: 'relative' }}>
             <h1 style={h1}>Rendez-vous</h1>
             <button onClick={() => setHelp((v) => !v)} title="Comment marchent les RDV ?" aria-label="Aide"
-              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'transparent'), background: help ? ACCENT : '#EDE7DE', color: help ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (help ? ACCENT : 'transparent'), background: help ? ACCENT : '#EDE7DE', color: help ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '12px', fontWeight: 400, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
           {help && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '10px 0 0', maxWidth: '64ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
@@ -166,7 +166,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
           )}
         </div>
         <div style={{ display: 'flex', gap: 9, alignItems: 'center' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: gcalConfigured ? '#1A6629' : '#B8B2A8' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 400, color: gcalConfigured ? '#1A6629' : '#B8B2A8' }}>
             <span style={{ width: 8, height: 8, borderRadius: 999, background: gcalConfigured ? '#1A6629' : '#E6E0D8' }} />
             {gcalConfigured ? 'Google Agenda connecté' : 'Google Agenda non connecté'}
           </span>
@@ -206,7 +206,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
           </div>
         ) : (
           <div style={{ border: '1px dashed rgba(34,34,34,.18)', borderRadius: 12, padding: '40px 20px', textAlign: 'center', color: '#7A736A' }}>
-            <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5852' }}>Google Agenda non connecté</div>
+            <div style={{ fontSize: '15px', fontWeight: 400, color: '#5C5852' }}>Google Agenda non connecté</div>
             <div style={{ fontSize: '13.5px', marginTop: 6 }}>ID de l'agenda à renseigner : « ⚙ Google Agenda ».</div>
           </div>
         )
@@ -214,7 +214,7 @@ export default function Appointments({ candidates, onReglages, onFlash, smsPret 
         <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: '8px 2px' }}>Chargement…</div>
       ) : items.length === 0 ? (
         <div style={{ border: '1px dashed rgba(34,34,34,.18)', borderRadius: 12, padding: '40px 20px', textAlign: 'center', color: '#7A736A' }}>
-          <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5852' }}>Aucun rendez-vous</div>
+          <div style={{ fontSize: '15px', fontWeight: 400, color: '#5C5852' }}>Aucun rendez-vous</div>
         </div>
       ) : (
         <>
@@ -265,7 +265,7 @@ function Repli({ titre, ouvert, onToggle, children }: { titre: string; ouvert: b
   return (
     <div style={{ marginBottom: 18 }}>
       <button onClick={onToggle} aria-expanded={ouvert}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 8, border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>
         <span style={{ transform: ouvert ? 'rotate(90deg)' : 'none', transition: 'transform .2s', display: 'inline-block' }}>▸</span>{titre}
       </button>
       {ouvert && <div style={{ marginTop: 12 }}>{children}</div>}
@@ -290,11 +290,11 @@ function Section({ title, rows, onEdit, onDelete, onStatut, zoneOf, dim }: {
 
   return (
     <div style={{ marginBottom: 26, opacity: dim ? 0.72 : 1 }}>
-      {title && <div style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: '0 0 12px' }}>{title}</div>}
+      {title && <div style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: '0 0 12px' }}>{title}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {groups.map(([day, list]) => (
           <div key={day}>
-            <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#5C5852', textTransform: 'capitalize', marginBottom: 8 }}>{fmtDay(toDate(day + ' 00:00:00'))}</div>
+            <div style={{ fontSize: '12.5px', fontWeight: 400, color: '#5C5852', textTransform: 'capitalize', marginBottom: 8 }}>{fmtDay(toDate(day + ' 00:00:00'))}</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {list.map((a) => <ApptRow key={a.id} a={a} onEdit={onEdit} onDelete={onDelete} onStatut={onStatut} zone={zoneOf(a.prospect ?? '')} />)}
             </div>
@@ -328,12 +328,12 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
     <div style={{ background: a.status === 'annule' ? '#FBF6F6' : '#fff', border: '1px solid rgba(34,34,34,.09)', borderRadius: 12, padding: '13px 16px' }}>
     <div className="crm-rdv-ligne" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
       <div className="crm-rdv-h" style={{ flex: '0 0 auto', textAlign: 'center', minWidth: 66, paddingRight: 14, borderRight: '1px solid rgba(34,34,34,.09)' }}>
-        <div style={{ fontSize: '16px', fontWeight: 600, color: a.status === 'annule' ? '#B8B2A8' : ACCENT, textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{fmtTime(start)}</div>
+        <div style={{ fontSize: '16px', fontWeight: 400, color: a.status === 'annule' ? '#B8B2A8' : ACCENT, textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{fmtTime(start)}</div>
         {end && <div style={{ fontSize: '11.5px', color: '#B8B2A8', marginTop: 2 }}>→ {fmtTime(end)}</div>}
       </div>
       <div className="crm-rdv-info" style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '14.5px', fontWeight: 600, color: a.status === 'annule' ? '#7A736A' : '#1C1A17', textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{a.title}</span>
+          <span style={{ fontSize: '14.5px', fontWeight: 400, color: a.status === 'annule' ? '#7A736A' : '#1C1A17', textDecoration: a.status === 'annule' ? 'line-through' : undefined }}>{a.title}</span>
           <span style={apptTypeChip(a.apptType)}>{APPT_TYPES.find((t) => t.value === a.apptType)?.icon} {apptTypeLabel(a.apptType)}</span>
           {/* Le statut se change ICI : après un rendez-vous, le marquer
               « Terminé » ou « Annulé » est le geste courant — il imposait
@@ -344,17 +344,17 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
           </select>
           {a.synced && (
             a.gcalLink
-              ? <a href={a.gcalLink} target="_blank" rel="noreferrer" title="Ouvrir dans Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629', textDecoration: 'none' }}>🗓 Agenda</a>
-              : <span title="Synchronisé avec Google Agenda" style={{ fontSize: '11px', fontWeight: 600, color: '#1A6629' }}>🗓 Agenda</span>
+              ? <a href={a.gcalLink} target="_blank" rel="noreferrer" title="Ouvrir dans Google Agenda" style={{ fontSize: '11px', fontWeight: 400, color: '#1A6629', textDecoration: 'none' }}>🗓 Agenda</a>
+              : <span title="Synchronisé avec Google Agenda" style={{ fontSize: '11px', fontWeight: 400, color: '#1A6629' }}>🗓 Agenda</span>
           )}
         </div>
         <div className="crm-rdv-sous" style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {a.prospect && <span style={{ fontWeight: 600, color: '#5C5852' }}>{a.prospect}</span>}
+          {a.prospect && <span style={{ fontWeight: 400, color: '#5C5852' }}>{a.prospect}</span>}
           {a.prospect && a.location ? ' · ' : ''}
           {a.location}
-          {a.hostName && <span> · accueil : <b style={{ fontWeight: 600, color: '#5C5852' }}>{a.hostName}</b>{a.hostPhone ? ` (${a.hostPhone})` : ''}</span>}
-          {a.apptType === 'visio' && a.meetUrl && <> · <a href={a.meetUrl} target="_blank" rel="noreferrer" style={{ color: '#4B3F7A', fontWeight: 600, textDecoration: 'none' }}>lien visio</a></>}
-          {invites.length > 0 && <span> · <b style={{ fontWeight: 600, color: '#4B3F7A' }}>👤 {invites.length} invité{invites.length > 1 ? 's' : ''}</b></span>}
+          {a.hostName && <span> · accueil : <b style={{ fontWeight: 400, color: '#5C5852' }}>{a.hostName}</b>{a.hostPhone ? ` (${a.hostPhone})` : ''}</span>}
+          {a.apptType === 'visio' && a.meetUrl && <> · <a href={a.meetUrl} target="_blank" rel="noreferrer" style={{ color: '#4B3F7A', fontWeight: 400, textDecoration: 'none' }}>lien visio</a></>}
+          {invites.length > 0 && <span> · <b style={{ fontWeight: 400, color: '#4B3F7A' }}>👤 {invites.length} invité{invites.length > 1 ? 's' : ''}</b></span>}
         </div>
       </div>
       {/* Colonne FIXE (règle client) : l'emplacement reste aligné d'une ligne à
@@ -362,7 +362,7 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
       <div className="crm-rdv-lieu" style={{ flex: '0 0 auto', width: 152, textAlign: 'right', paddingRight: 4 }}>
         {zone
           ? <span title={`Emplacement visé par le candidat : ${zone}`}
-              style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5852', border: '1px solid rgba(34,34,34,.08)', borderRadius: 8, padding: '3px 10px', fontSize: '11.5px', fontWeight: 600 }}>{zone}</span>
+              style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle', background: '#F4EFE7', color: '#5C5852', border: '1px solid rgba(34,34,34,.08)', borderRadius: 8, padding: '3px 10px', fontSize: '11.5px', fontWeight: 400 }}>{zone}</span>
           : <span title="Aucun emplacement choisi sur la fiche du candidat" style={{ fontSize: '11.5px', color: '#D2CCC2' }}>—</span>}
       </div>
       <div className="crm-rdv-act" style={{ flex: '0 0 auto', display: 'flex', gap: 7 }}>
@@ -384,7 +384,7 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
             {invites.map((g) => (
               <div key={g.email} style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px' }}>
                 <span style={{ flex: 1, minWidth: 0 }}>
-                  {g.name ? <b style={{ fontWeight: 600 }}>{g.name}</b> : null}
+                  {g.name ? <b style={{ fontWeight: 400 }}>{g.name}</b> : null}
                   <span style={{ color: '#7A736A' }}>{g.name ? ' · ' : ''}{g.email}</span>
                   {g.invitedAt ? <span style={{ color: '#B8B2A8' }}> · invité le {g.invitedAt.slice(0, 10)}</span> : null}
                 </span>
@@ -416,8 +416,8 @@ function ApptRow({ a, onEdit, onDelete, onStatut, zone }: {
               setInfo(`Invitation envoyée à ${envoye}.`)
             }}>{busy ? '…' : "✉ Inviter"}</button>
         </div>
-        {err && <p style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 600, margin: '8px 0 0' }}>⚠ {err}</p>}
-        {info && !err && <p style={{ fontSize: '12.5px', color: '#1A6629', fontWeight: 600, margin: '8px 0 0' }}>✓ {info}</p>}
+        {err && <p style={{ fontSize: '12.5px', color: '#9B2C2C', fontWeight: 400, margin: '8px 0 0' }}>⚠ {err}</p>}
+        {info && !err && <p style={{ fontSize: '12.5px', color: '#1A6629', fontWeight: 400, margin: '8px 0 0' }}>✓ {info}</p>}
       </div>
     )}
     </div>
@@ -428,7 +428,7 @@ function Segmented<T extends string>({ value, onChange, options }: { value: T; o
   return (
     <div style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
       {options.map((o) => (
-        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 600, borderRadius: 8, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#1C1A17' : '#7A736A', boxShadow: value === o.v ? '0 1px 2px rgba(0,0,0,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
+        <button key={o.v} onClick={() => onChange(o.v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', fontWeight: 400, borderRadius: 8, padding: '6px 15px', background: value === o.v ? '#fff' : 'transparent', color: value === o.v ? '#1C1A17' : '#7A736A', boxShadow: value === o.v ? '0 1px 2px rgba(0,0,0,.12)' : 'none', transition: 'background .15s' }}>{o.label}</button>
       ))}
     </div>
   )

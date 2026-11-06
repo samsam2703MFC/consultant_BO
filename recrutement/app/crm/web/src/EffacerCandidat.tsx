@@ -59,7 +59,7 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
       {Object.entries(o).map(([k, n]) => (
         <div key={k} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '6px 11px', borderBottom: '1px solid rgba(34,34,34,.05)', fontSize: '12.5px' }}>
           <span style={{ flex: 1, minWidth: 0, color: '#5C5852' }}>{k}</span>
-          <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
+          <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right', fontWeight: 400, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
         </div>
       ))}
     </div>
@@ -70,17 +70,17 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
     <div style={{ position: 'fixed', inset: 0, zIndex: 262, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, fontFamily: FONT }}>
       <div onClick={() => { if (!busy) { if (fait) onEfface(); else onClose() } }} style={{ position: 'absolute', inset: 0, background: 'rgba(28,24,20,.45)' }} />
       <div role="dialog" aria-modal="true" aria-label="Effacer ce candidat" style={{ position: 'relative', width: 'min(560px, 100%)', maxHeight: '90vh', overflowY: 'auto', background: '#FBF9F5', borderRadius: 12, boxShadow: '0 24px 60px rgba(0,0,0,.25)', padding: '20px 22px' }}>
-        <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 600 }}>Effacement RGPD · définitif</div>
-        <h2 style={{ fontSize: '20px', fontWeight: 600, margin: '4px 0 2px', color: '#1C1A17' }}>{fait ? `${nom} a été effacé` : `Effacer ${nom}`}</h2>
+        <div style={{ fontSize: '11px', letterSpacing: '.14em', textTransform: 'uppercase', color: RUBY, fontWeight: 400 }}>Effacement RGPD · définitif</div>
+        <h2 style={{ fontSize: '20px', fontWeight: 400, margin: '4px 0 2px', color: '#1C1A17' }}>{fait ? `${nom} a été effacé` : `Effacer ${nom}`}</h2>
         {email && <div style={{ fontSize: '12.5px', color: '#7A736A', marginBottom: 12 }}>{email}</div>}
 
         {fait ? (<>
-          <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 600 }}>{total(fait.efface)} élément{total(fait.efface) > 1 ? 's' : ''} effacé{total(fait.efface) > 1 ? 's' : ''} ou vidé{total(fait.efface) > 1 ? 's' : ''} dans le CRM, l'espace candidat et la page franchise.</div>
+          <div style={{ fontSize: '13px', color: '#1A6629', fontWeight: 400 }}>{total(fait.efface)} élément{total(fait.efface) > 1 ? 's' : ''} effacé{total(fait.efface) > 1 ? 's' : ''} ou vidé{total(fait.efface) > 1 ? 's' : ''} dans le CRM, l'espace candidat et la page franchise.</div>
           {liste(fait.efface)}
-          <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', margin: '4px 0 6px' }}>À faire à la main, hors du CRM :</div>
+          <div style={{ fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', margin: '4px 0 6px' }}>À faire à la main, hors du CRM :</div>
           <ul style={{ margin: '0 0 14px', paddingLeft: 18, fontSize: '12.5px', color: '#5C5852', lineHeight: 1.6 }}>{fait.manuel.map((m) => <li key={m}>{m}</li>)}</ul>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <button onClick={onEfface} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
+            <button onClick={onEfface} style={{ border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '9px 18px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Fermer</button>
           </div>
         </>) : !sim ? (
           <div style={{ fontSize: '13px', color: '#7A736A', padding: '12px 0' }}>Inventaire de ce qui sera effacé…</div>
@@ -100,7 +100,7 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
           <div style={{ fontSize: '12px', color: '#7A736A', lineHeight: 1.5, marginBottom: 12 }}>
             Le journal Facebook et les e-mails reçus sont <b>vidés mais gardés</b> : sinon les relèves automatiques les réimporteraient. Le journal d'activité garde « candidat effacé », sans nom ni adresse.
           </div>
-          <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 600, color: '#1C1A17', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
+          <label style={{ display: 'block', fontSize: '12.5px', fontWeight: 400, color: '#1C1A17', marginBottom: 5 }}>Pour confirmer, tapez le nom du candidat : <span style={{ color: RUBY }}>{nom}</span></label>
           <input value={saisie} onChange={(e) => setSaisie(e.target.value)} disabled={bloque || busy} autoFocus placeholder={nom}
             onKeyDown={(e) => { if (e.key === 'Enter') void effacer() }}
             style={{ width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.18)', borderRadius: 10, padding: '9px 11px', fontSize: '14px', fontFamily: 'inherit', background: '#fff' }} />
@@ -108,7 +108,7 @@ export default function EffacerCandidat({ nom, email, onClose, onEfface }: {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button onClick={onClose} disabled={busy} style={{ border: '1px solid transparent', background: '#EDE7DE', borderRadius: 8, padding: '8px 16px', cursor: 'pointer', fontFamily: 'inherit' }}>Annuler</button>
             <button onClick={() => void effacer()} disabled={!confirme || busy || bloque}
-              style={{ border: 'none', background: confirme && !bloque ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 8, padding: '8px 16px', fontWeight: 600, cursor: confirme && !bloque ? 'pointer' : 'default', fontFamily: 'inherit' }}>
+              style={{ border: 'none', background: confirme && !bloque ? RUBY : '#D9C9C9', color: '#fff', borderRadius: 8, padding: '8px 16px', fontWeight: 400, cursor: confirme && !bloque ? 'pointer' : 'default', fontFamily: 'inherit' }}>
               {busy ? 'Effacement…' : 'Effacer définitivement'}
             </button>
           </div>

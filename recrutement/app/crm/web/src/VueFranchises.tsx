@@ -216,12 +216,12 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
     if (r.d) { onFlash(true, `« ${titre} » marqué fait.`); setRelire((n) => n + 1) } else onFlash(false, `Non enregistré : ${r.erreur}`)
   }
 
-  const puce = (actif: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: actif ? ACCENT : '#EDE7DE', color: actif ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' })
+  const puce = (actif: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: actif ? ACCENT : '#EDE7DE', color: actif ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 11px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' })
   const tuile = (k: string, libelle: string, n: React.ReactNode, detail: string, actif: boolean, onClick?: () => void, couleur = '#1C1A17') => (
     <button key={k} type="button" onClick={onClick} disabled={!onClick} aria-pressed={onClick ? actif : undefined}
       style={{ textAlign: 'left', background: '#fff', border: `1px solid ${actif ? ACCENT : LIGNE}`, borderRadius: 12, padding: '11px 14px', cursor: onClick ? 'pointer' : 'default', fontFamily: 'inherit', color: '#1C1A17' }}>
-      <div style={{ fontSize: 12, color: SEC, fontWeight: 500 }}>{libelle}</div>
-      <div style={{ fontSize: 24, fontWeight: 600, lineHeight: 1.2, color: couleur }}>{n}</div>
+      <div style={{ fontSize: 12, color: SEC, fontWeight: 400 }}>{libelle}</div>
+      <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2, color: couleur }}>{n}</div>
       <div style={{ fontSize: 11.5, color: MUT, minHeight: 15 }}>{detail}</div>
     </button>
   )
@@ -229,18 +229,18 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, flex: '1 1 auto' }} title="Chaque candidat franchisé, du DIP à l’ouverture de sa boutique">Candidats franchisés</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, flex: '1 1 auto' }} title="Chaque candidat franchisé, du DIP à l’ouverture de sa boutique">Candidats franchisés</h1>
         <div role="group" aria-label="Afficher" style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 3, gap: 2 }}>
           {([['etapes', 'Étapes du dossier'], ['countdown', 'Countdown et tâches']] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={mode === k} onClick={() => choisirMode(k)}
-              style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? '#fff' : 'transparent', fontWeight: mode === k ? 500 : 400, color: '#1C1A17' }}>{l}</button>
+              style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: mode === k ? '#fff' : 'transparent', fontWeight: mode === k ? 400 : 400, color: '#1C1A17' }}>{l}</button>
           ))}
         </div>
         <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         {onEffacerTest && <button type="button" onClick={() => void onEffacerTest()} title="Temporaire (débogage) : efface la fiche de test et tout son parcours — la même règle que « Effacer ce candidat (RGPD) »"
-          style={{ border: '1px solid rgba(155,44,44,.35)', borderRadius: 8, padding: '7px 12px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: '#fff', color: '#9B2C2C' }}>🧪 Effacer le candidat test</button>}
-        <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
+          style={{ border: '1px solid rgba(155,44,44,.35)', borderRadius: 8, padding: '7px 12px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: '#fff', color: '#9B2C2C' }}>🧪 Effacer le candidat test</button>}
+        <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
           title="L’assistant franchisé : DIP, remise, 31 jours, contrat, signature, countdown et PIN">＋ Ouvrir un dossier</button>
       </div>
       {erreur && <div style={{ fontSize: 13, color: ROUGE, marginBottom: 10 }}>⚠ Une partie du suivi n'a pas pu être lue ({erreur}).</div>}
@@ -262,7 +262,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
           </select>
         </div>
         <div className="crm-fr-grille" style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
-          <div className="crm-fr-tete" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
+          <div className="crm-fr-tete" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
             <span style={{ flex: '1 1 180px', minWidth: 0 }}>Candidat franchisé · lieu</span>
             <span style={{ width: 44, flex: '0 0 auto' }}>Étape</span>
             {COLONNES.map((l, n) => <span key={l} style={{ ...COL, whiteSpace: 'nowrap', letterSpacing: '.03em' }}>{n + 1} · {l}</span>)}
@@ -277,29 +277,29 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAssistant(l.c.name) } }}
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 14px', borderTop: `1px solid ${LIGNE}`, cursor: 'pointer', fontSize: 12.5, background: '#fff' }}>
               <span className="crm-fr-nom" style={{ flex: '1 1 180px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                <span aria-hidden="true" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 600 }}>{initiales(l.c.name)}</span>
+                <span aria-hidden="true" style={{ width: 30, height: 30, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 400 }}>{initiales(l.c.name)}</span>
                 <span style={{ minWidth: 0 }}>
                   <button type="button" onClick={(e) => { e.stopPropagation(); onOuvrir(l.idx) }} title="Ouvrir la fiche"
-                    style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 13, fontWeight: 600, color: '#1C1A17', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</button>
+                    style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 13, fontWeight: 400, color: '#1C1A17', cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</button>
                   <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.zone || '—'}</span>
                 </span>
               </span>
               <BadgeEtape i={l.i} N={N} phases={phases} gris={l.arrete} />
               {l.cels.map((x, n) => <Case key={n} x={x} libelle={COLONNES[n]} />)}
               <span className="crm-fr-action" style={{ flex: '1 1 200px', minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 500, color: l.arrete ? MUT : '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={l.action}>{l.action}</span>
+                <span style={{ display: 'block', fontWeight: 400, color: l.arrete ? MUT : '#1C1A17', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={l.action}>{l.action}</span>
                 {l.quand && <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.quand}</span>}
               </span>
               {onArreter && (
                 <span className="crm-fr-arret" style={COLA}>
                   {!l.arrete && (
                     <button type="button" onClick={(e) => { e.stopPropagation(); onArreter(l.idx) }} title="Arrêter le parcours : motif, note, e-mail au candidat facultatif"
-                      style={{ border: 'none', background: '#EDE7DE', color: ROUGE, borderRadius: 8, padding: '4px 9px', fontSize: 12, fontWeight: 500, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>⛔ Arrêter</button>
+                      style={{ border: 'none', background: '#EDE7DE', color: ROUGE, borderRadius: 8, padding: '4px 9px', fontSize: 12, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>⛔ Arrêter</button>
                   )}
                 </span>
               )}
               <span style={COLF}>
-                <span style={{ display: 'inline-block', background: '#EDE7DE', borderRadius: 8, padding: '4px 9px', fontSize: 12, fontWeight: 500 }}>Ouvrir ›</span>
+                <span style={{ display: 'inline-block', background: '#EDE7DE', borderRadius: 8, padding: '4px 9px', fontSize: 12, fontWeight: 400 }}>Ouvrir ›</span>
               </span>
             </div>
           ))}
@@ -334,31 +334,31 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
                 <article key={p.id} style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
                   <div className="crm-fr-cdn" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 220px', minWidth: 0 }}>
-                      <span aria-hidden="true" style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600 }}>{initiales(p.prospect)}</span>
+                      <span aria-hidden="true" style={{ width: 34, height: 34, flex: '0 0 auto', borderRadius: '50%', background: '#EDE7DE', color: SEC, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400 }}>{initiales(p.prospect)}</span>
                       <span style={{ minWidth: 0 }}>
                         <button type="button" onClick={() => l && onOuvrir(l.idx)} disabled={!l} title={l ? 'Ouvrir la fiche' : undefined}
-                          style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 14, fontWeight: 600, color: '#1C1A17', cursor: l ? 'pointer' : 'default', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.prospect}</button>
+                          style={{ display: 'block', maxWidth: '100%', border: 'none', background: 'none', padding: 0, fontFamily: 'inherit', fontSize: 14, fontWeight: 400, color: '#1C1A17', cursor: l ? 'pointer' : 'default', textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.prospect}</button>
                         <span style={{ display: 'block', fontSize: 12, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.nom}{ouv ? ` · ouverture le ${court(ouv)}` : ' · date d’ouverture à poser'}</span>
                       </span>
                     </span>
-                    <span style={{ width: 70, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: 12, fontWeight: 600, background: j === null ? '#FBF1DE' : '#EDE7DE', color: j === null ? '#8A5A12' : j < 0 ? VERT : '#1C1A17' }}>
+                    <span style={{ width: 70, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: 12, fontWeight: 400, background: j === null ? '#FBF1DE' : '#EDE7DE', color: j === null ? '#8A5A12' : j < 0 ? VERT : '#1C1A17' }}>
                       {j === null ? 'à dater' : j < 0 ? 'ouvert' : j === 0 ? 'J0' : `J-${j}`}</span>
                     <span style={{ width: 170, flex: '0 0 auto' }} title={`${p.faits} points faits sur ${p.total}`}>
                       <span style={{ display: 'block', fontSize: 12, color: SEC, marginBottom: 4 }}>{p.faits} / {p.total} faits · {pct} %</span>
                       <span style={{ display: 'block', height: 6, background: '#EDE7DE', borderRadius: 3, overflow: 'hidden' }}><span style={{ display: 'block', width: `${pct}%`, height: '100%', background: VERT }} /></span>
                     </span>
-                    <span style={{ width: 92, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: 12, fontWeight: 600, border: `1px solid ${p.retard ? ROUGE : 'transparent'}`, color: p.retard ? ROUGE : MUT, background: p.retard ? '#FDF5F5' : '#EDE7DE' }}>{p.retard} en retard</span>
-                    <span style={{ width: 80, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: 12, fontWeight: 500, color: p.adater ? '#8A5A12' : MUT, background: p.adater ? '#FBF1DE' : '#EDE7DE' }}>{p.adater} à dater</span>
-                    <span style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '3px 0', fontSize: 12, fontWeight: 500, color: !p.accesEnvoye ? AMBRE : SEC, background: !p.accesEnvoye ? '#FBF1DE' : '#EDE7DE' }}
+                    <span style={{ width: 92, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: 12, fontWeight: 400, border: `1px solid ${p.retard ? ROUGE : 'transparent'}`, color: p.retard ? ROUGE : MUT, background: p.retard ? '#FDF5F5' : '#EDE7DE' }}>{p.retard} en retard</span>
+                    <span style={{ width: 80, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: 12, fontWeight: 400, color: p.adater ? '#8A5A12' : MUT, background: p.adater ? '#FBF1DE' : '#EDE7DE' }}>{p.adater} à dater</span>
+                    <span style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '3px 0', fontSize: 12, fontWeight: 400, color: !p.accesEnvoye ? AMBRE : SEC, background: !p.accesEnvoye ? '#FBF1DE' : '#EDE7DE' }}
                       title={p.accesEnvoye ? `Accès envoyé le ${court(jour(p.accesEnvoye))}` : 'L’adresse et le code PIN n’ont pas encore été envoyés'}>
                       {!p.accesEnvoye ? '⚠ PIN pas envoyé' : p.appareils ? `App · ${p.appareils} appareil${(p.appareils ?? 0) > 1 ? 's' : ''}` : 'PIN envoyé'}</span>
                     <span style={{ display: 'flex', gap: 6, flex: '0 0 auto' }}>
-                      {l && <button type="button" onClick={() => setAssistant(p.prospect)} style={{ border: 'none', background: '#EDE7DE', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }} title="L’assistant franchisé, étape Countdown et PIN">Assistant</button>}
-                      <button type="button" onClick={() => onCountdown(p.id)} style={{ border: 'none', background: '#EDE7DE', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Countdown ›</button>
+                      {l && <button type="button" onClick={() => setAssistant(p.prospect)} style={{ border: 'none', background: '#EDE7DE', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }} title="L’assistant franchisé, étape Countdown et PIN">Assistant</button>}
+                      <button type="button" onClick={() => onCountdown(p.id)} style={{ border: 'none', background: '#EDE7DE', borderRadius: 8, padding: '5px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Countdown ›</button>
                     </span>
                   </div>
                   <div style={{ borderTop: `1px solid ${LIGNE}`, padding: '8px 16px 10px', background: '#FBF9F5' }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '2px 0 6px' }}>Tâches à faire</div>
+                    <div style={{ fontSize: 10.5, fontWeight: 400, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, margin: '2px 0 6px' }}>Tâches à faire</div>
                     {!(p.taches ?? []).length && <div style={{ fontSize: 12.5, color: MUT, padding: '2px 0 4px' }}>{ouv ? 'Rien dans les 14 prochains jours.' : 'Les tâches se datent dès que l’ouverture est posée.'}</div>}
                     {(p.taches ?? []).slice(0, 8).map((x) => {
                       const d = jour(x.date)
@@ -366,11 +366,11 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
                       return (
                         <div key={x.id} className="crm-fr-tache" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', fontSize: 12.5 }}>
                           <input type="checkbox" checked={false} disabled={cochant === x.id} onChange={() => void cocher(x.id, x.titre)} aria-label={`Marquer « ${x.titre} » comme fait`} style={{ width: 16, height: 16, flex: '0 0 auto', accentColor: ACCENT, cursor: 'pointer' }} />
-                          <span style={{ width: 78, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 0', fontSize: 11.5, fontWeight: 600, border: `1px solid ${x.retard ? ROUGE : 'transparent'}`, color: x.retard ? ROUGE : SEC, background: x.retard ? '#FDF5F5' : '#EDE7DE' }}>
+                          <span style={{ width: 78, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 0', fontSize: 11.5, fontWeight: 400, border: `1px solid ${x.retard ? ROUGE : 'transparent'}`, color: x.retard ? ROUGE : SEC, background: x.retard ? '#FDF5F5' : '#EDE7DE' }}>
                             {x.retard ? 'en retard' : dans === 0 ? 'aujourd’hui' : `dans ${dans} j`}</span>
                           <span style={{ width: 44, flex: '0 0 auto', color: SEC }}>{jm(d)}</span>
                           <span style={{ flex: '1 1 auto', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={x.titre}>{x.titre}</span>
-                          <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, background: '#EDE7DE', fontSize: 11.5, padding: '2px 0' }}>{RESP[x.resp]}</span>
+                          <span style={{ width: 96, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, background: '#EDE7DE', fontSize: 11.5, padding: '2px 0' }}>{RESP[x.resp]}</span>
                         </div>
                       )
                     })}
@@ -416,7 +416,7 @@ function Case({ x, libelle }: { x: Cel; libelle: string }) {
   return (
     <span className="crm-fr-c" data-l={libelle} style={{ ...COL, display: 'flex', flexDirection: 'column', gap: 2 }} title={x.tip}>
       {x.k
-        ? <span style={{ ...style, display: 'block', width: 84, boxSizing: 'border-box', textAlign: 'center', borderRadius: 999, padding: '2px 0', fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        ? <span style={{ ...style, display: 'block', width: 84, boxSizing: 'border-box', textAlign: 'center', borderRadius: 6, padding: '2px 0', fontSize: 11.5, fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {x.k === 'f' && x.txt !== '✓' ? '✓ ' : x.k === 'a' ? '⚠ ' : ''}{x.txt}</span>
         : <span style={{ display: 'block', width: 84, height: 3, borderRadius: 2, background: '#EDE7DE', margin: '8px 0' }} />}
       {x.sous && <span style={{ fontSize: 10.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: 88 }}>{x.sous}</span>}

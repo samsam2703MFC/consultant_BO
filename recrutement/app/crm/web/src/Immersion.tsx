@@ -23,14 +23,14 @@ const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
 const btn: React.CSSProperties = {
   border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8,
-  padding: '7px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT,
+  padding: '7px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT,
 }
 const primary: React.CSSProperties = { ...btn, background: ACCENT, borderColor: ACCENT, color: '#fff', padding: '9px 16px', fontSize: '12.5px' }
 const champ: React.CSSProperties = {
   border: '1px solid rgba(34,34,34,.16)', borderRadius: 10, padding: '9px 11px',
   fontSize: '13px', fontFamily: FONT, background: '#fff', color: '#1C1A17', width: '100%', boxSizing: 'border-box',
 }
-const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, marginBottom: 5 }
+const lb: React.CSSProperties = { display: 'block', fontSize: '10px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 400, marginBottom: 5 }
 
 const frDate = (iso: string) => {
   const d = new Date(iso + 'T00:00:00')
@@ -54,7 +54,7 @@ function VerdictJour({ d }: { d: ImmersionDay }) {
   if (d.decision === 'NOGO') return <span style={{ ...pill, background: '#FBEEEF', color: '#9B2C2C' }}>⛔ NO GO</span>
   return <span style={{ ...pill, background: '#EFEDF6', color: VIOLET }}>⚖ Avis divergents</span>
 }
-const pill: React.CSSProperties = { borderRadius: 8, padding: '4px 11px', fontSize: '11px', fontWeight: 600, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { borderRadius: 8, padding: '4px 11px', fontSize: '11px', fontWeight: 400, whiteSpace: 'nowrap' }
 
 /** Une évaluation : rendue (on la déplie) ou en attente (on relance). */
 function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t: string) => void }) {
@@ -66,7 +66,7 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
     <div style={{ border: '1px solid ' + BD, borderRadius: 12, padding: '12px 14px', background: '#fff', marginBottom: 8 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 160 }}>
-          <div style={{ fontSize: '13.5px', fontWeight: 600 }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 400 }}>
             {e.hostName}
             {e.hostRole ? <span style={{ fontWeight: 400, color: MUT }}> — {e.hostRole}</span> : null}
           </div>
@@ -79,7 +79,7 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
         {rendu ? (
           <>
             <div style={{ textAlign: 'right', flex: '0 0 auto' }}>
-              <div style={{ fontSize: '21px', fontWeight: 600, letterSpacing: '-.02em', color: teinte }}>
+              <div style={{ fontSize: '21px', fontWeight: 400, letterSpacing: '-.02em', color: teinte }}>
                 {e.score}<span style={{ fontSize: '12px', color: MUT, fontWeight: 400 }}>/50</span>
               </div>
             </div>
@@ -102,7 +102,7 @@ function LigneEval({ e, onFlash }: { e: ImmersionEval; onFlash: (ok: boolean, t:
 
       {rendu && ouvert && (
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid ' + BD }}>
-          <div style={{ fontSize: '11.5px', color: teinte, fontWeight: 600, marginBottom: 10 }}>{e.lecture.texte}</div>
+          <div style={{ fontSize: '11.5px', color: teinte, fontWeight: 400, marginBottom: 10 }}>{e.lecture.texte}</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
             {['Rythme et présence', 'Contact client', 'Engagement', 'Questions et curiosité', 'Lucidité et projection'].map((q, i) => (
               <span key={q} title={q} style={{ border: '1px solid ' + BD, borderRadius: 8, padding: '5px 9px', fontSize: '11px', color: '#5C5852' }}>
@@ -204,7 +204,7 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
             + Ajouter un accompagnant
           </button>
 
-          {err && <p style={{ fontSize: '12.5px', color: ACCENT, fontWeight: 600, margin: '10px 0 0' }}>⚠ {err}</p>}
+          {err && <p style={{ fontSize: '12.5px', color: ACCENT, fontWeight: 400, margin: '10px 0 0' }}>⚠ {err}</p>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 14 }}>
             <button style={btn} onClick={() => { setOuvrir(false); setErr('') }}>Annuler</button>
@@ -220,7 +220,7 @@ export function ImmersionTab({ candidate, days, emplacements, onDays, onFlash }:
         <div key={d.id} style={{ border: '1px solid ' + BD, borderRadius: 12, padding: '14px 16px', marginBottom: 12, background: '#FFFFFF' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 11 }}>
             <VerdictJour d={d} />
-            <span style={{ fontSize: '14px', fontWeight: 600 }}>{frDate(d.date)}</span>
+            <span style={{ fontSize: '14px', fontWeight: 400 }}>{frDate(d.date)}</span>
             {d.spot ? <span style={{ fontSize: '12.5px', color: MUT }}>· {d.spot}</span> : null}
             {d.scoreMoyen !== null && d.evals.length > 1 && (
               <span style={{ fontSize: '12px', color: MUT }}>· moyenne <b style={{ color: '#1C1A17' }}>{d.scoreMoyen}</b>/50</span>

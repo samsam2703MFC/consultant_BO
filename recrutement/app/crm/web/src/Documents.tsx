@@ -48,7 +48,7 @@ const STATUSES: { value: DocStatus; label: string; bg: string; fg: string }[] = 
 ]
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUSES.find((x) => x.value === s)
-  return { display: 'inline-flex', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
 }
 const statusLabel = (s: string) => STATUSES.find((x) => x.value === s)?.label ?? s
 
@@ -90,12 +90,12 @@ export function printAsPdf(name: string, bodyHtml: string) {
   w.document.close()
 }
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '6px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 export default function Documents({ candidates, stages, user, onReglages, onConditions, onFiche, onEmplacement }: { candidates: ProspectLite[]; stages: { name: string }[]; user: string
   /** Ouvre un onglet des Paramètres : l'IA (intégrations) ou les modèles (documents). */
@@ -143,7 +143,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <h1 style={h1}>Documents & contrats</h1>
             <button onClick={() => setModHelp((v) => !v)} title="Comment marche ce module ?" aria-label="Aide"
-              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'transparent'), background: modHelp ? ACCENT : '#EDE7DE', color: modHelp ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '12px', fontWeight: 600, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
+              style={{ width: 20, height: 20, flex: '0 0 auto', borderRadius: '50%', border: '1px solid ' + (modHelp ? ACCENT : 'transparent'), background: modHelp ? ACCENT : '#EDE7DE', color: modHelp ? '#fff' : '#7A736A', cursor: 'pointer', fontSize: '12px', fontWeight: 400, fontStyle: 'italic', fontFamily: 'Georgia,serif', lineHeight: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>i</button>
           </div>
           {modHelp && (
             <div style={{ background: '#F6F2FA', border: '1px solid rgba(90,60,120,.16)', borderRadius: 12, padding: '13px 16px', margin: '12px 0 0', maxWidth: '68ch', fontSize: '12.5px', lineHeight: 1.6, color: '#4A4458' }}>
@@ -174,7 +174,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
 
       <div style={{ display: 'inline-flex', gap: 4, background: '#EDE7DE', borderRadius: 8, padding: 4, marginBottom: 20 }}>
         {(['lexique', 'modeles'] as const).map((v) => (
-          <button key={v} onClick={() => setSub(v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '13px', fontWeight: 600, borderRadius: 8, padding: '7px 16px', background: sub === v ? '#fff' : 'transparent', color: sub === v ? '#1C1A17' : '#7A736A', boxShadow: sub === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
+          <button key={v} onClick={() => setSub(v)} style={{ border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: '13px', fontWeight: 400, borderRadius: 8, padding: '7px 16px', background: sub === v ? '#fff' : 'transparent', color: sub === v ? '#1C1A17' : '#7A736A', boxShadow: sub === v ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>
             {v === 'lexique' ? 'Lexique' : 'Modèles'}
           </button>
         ))}
@@ -188,9 +188,9 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
             const parent = !annexe && t.annexeDe ? templates.find((p) => p.id === t.annexeDe) : undefined
             return (
               <div key={t.id + (annexe ? '-a' : '')} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: annexe ? '8px 18px 8px 34px' : '13px 18px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', background: annexe ? '#FBF9F5' : '#fff' }}>
-                {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 0', fontSize: '11px', fontWeight: 600, background: '#EDE7DE', color: '#5C5852' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
+                {annexe && <span style={{ width: 72, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 0', fontSize: '11px', fontWeight: 400, background: '#EDE7DE', color: '#5C5852' }}>{t.code === 'dip-page-garde' ? 'Garde' : `Annexe ${t.annexeNo ?? '?'}`}</span>}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: annexe ? '13px' : '14.5px', fontWeight: annexe ? 500 : 600 }}>{t.name || '(sans nom)'}</div>
+                  <div style={{ fontSize: annexe ? '13px' : '14.5px', fontWeight: annexe ? 400 : 400 }}>{t.name || '(sans nom)'}</div>
                   {!annexe && <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2 }}>{typeLabel(t.typeId)} · {t.variables.length} variable{t.variables.length > 1 ? 's' : ''}{nAnn ? ` · ${nAnn} annexes` : ''}{parent ? ` · aussi annexe ${t.annexeNo ?? '?'} du ${parent.code === 'dip' ? 'DIP' : `« ${parent.name} »`}` : ''}</div>}
                 </div>
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -221,7 +221,7 @@ export default function Documents({ candidates, stages, user, onReglages, onCond
             {docs.map((d, i) => (
               <div key={d.id} className="crm-doc-ligne" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none' }}>
                 <div className="crm-doc-nom" style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '14.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.name}</div>
                   <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2 }}>{[d.typeLabel, d.prospect, d.stageLabel].filter(Boolean).join(' · ') || '—'}</div>
                 </div>
                 {d.sourceKind === 'televerse' && <span style={{ ...statusStyle('x'), background: '#EEF3FA', color: '#3A5A8A' }}>Fichier</span>}
@@ -287,7 +287,7 @@ function UploadModal({ types, candidates, stages, onClose, onDone }: { types: Do
   return (
     <Modal onClose={onClose} width={560}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div style={{ fontSize: '19px', fontWeight: 600 }}>Téléverser un document</div>
+        <div style={{ fontSize: '19px', fontWeight: 400 }}>Téléverser un document</div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
       </div>
       <div style={{ display: 'grid', gap: 12 }}>
@@ -357,13 +357,13 @@ export function FitPreview({ html, simple }: { html: string; simple?: boolean })
   const pageCount = Math.max(1, Math.ceil((contentH - 8) / A4H))   // nombre de feuilles A4
 
   const seg = (m: 'width' | 'page', txt: string) => (
-    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'transparent'), background: mode === m ? ACCENT : '#EDE7DE', color: mode === m ? '#fff' : '#7A736A', borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer' }}>{txt}</button>
+    <button onClick={() => setMode(m)} style={{ border: '1px solid ' + (mode === m ? ACCENT : 'transparent'), background: mode === m ? ACCENT : '#EDE7DE', color: mode === m ? '#fff' : '#7A736A', borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer' }}>{txt}</button>
   )
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-        <label style={{ ...label, marginBottom: 0 }}>Aperçu {pageCount > 1 && <span style={{ color: '#B8B2A8', fontWeight: 500 }}>· {pageCount} pages A4</span>}</label>
+        <label style={{ ...label, marginBottom: 0 }}>Aperçu {pageCount > 1 && <span style={{ color: '#B8B2A8', fontWeight: 400 }}>· {pageCount} pages A4</span>}</label>
         {!simple && <div style={{ display: 'inline-flex', gap: 5 }}>{seg('width', 'Ajuster largeur')}{seg('page', 'Page entière')}</div>}
       </div>
       <div ref={boxRef} style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', background: '#EDE7DE', border: '1px solid rgba(34,34,34,.14)', borderRadius: 10, display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: 12 }}>
@@ -373,7 +373,7 @@ export function FitPreview({ html, simple }: { html: string; simple?: boolean })
           {/* Repères de saut de page A4 (tous les 297 mm) */}
           {Array.from({ length: pageCount - 1 }, (_, i) => (
             <div key={i} style={{ position: 'absolute', left: 0, right: 0, top: (i + 1) * A4H * scale, height: 0, borderTop: '1px dashed rgba(141,29,44,.6)', pointerEvents: 'none' }}>
-              <span style={{ position: 'absolute', right: 0, top: -9, background: ACCENT, color: '#fff', fontSize: '9px', fontWeight: 600, padding: '1px 6px', borderRadius: '999px 0 0 999px', whiteSpace: 'nowrap' }}>page {i + 2}</span>
+              <span style={{ position: 'absolute', right: 0, top: -9, background: ACCENT, color: '#fff', fontSize: '9px', fontWeight: 400, padding: '1px 6px', borderRadius: '6px 0 0 6px', whiteSpace: 'nowrap' }}>page {i + 2}</span>
             </div>
           ))}
         </div>
@@ -431,7 +431,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   return (
     <Modal onClose={onClose} width="min(1500px, 80vw)" height="min(940px, 88vh)">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, flex: '0 0 auto' }}>
-        <div style={{ fontSize: '19px', fontWeight: 600 }}>Générer — {template.name}{version.lang === 'nl' ? ' · NL' : ''}</div>
+        <div style={{ fontSize: '19px', fontWeight: 400 }}>Générer — {template.name}{version.lang === 'nl' ? ' · NL' : ''}</div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
       </div>
       <div className="crm-gen-grid">
@@ -459,7 +459,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
                 <div key={v.key}>
                   <label style={{ ...label, marginBottom: 4, display: 'flex', gap: 6, alignItems: 'center' }}>
                     {v.label || v.key}{v.required && <span style={{ color: ACCENT }}>*</span>}
-                    <span style={{ fontSize: '10px', color: '#B8B2A8', fontWeight: 500 }}>({sourceLabel(v.source)})</span>
+                    <span style={{ fontSize: '10px', color: '#B8B2A8', fontWeight: 400 }}>({sourceLabel(v.source)})</span>
                   </label>
                   <input style={{ ...input, padding: '8px 10px', fontSize: '13px', background: isAuto ? '#EDE7DE' : '#FBF9F5' }}
                     value={values[v.key] ?? ''} onChange={(e) => setValues((x) => ({ ...x, [v.key]: e.target.value }))} placeholder={isAuto ? 'auto' : 'à saisir'} />
@@ -534,7 +534,7 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
     <Modal onClose={onClose} width={900}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '18px', fontWeight: 600 }}>{doc.name}</div>
+          <div style={{ fontSize: '18px', fontWeight: 400 }}>{doc.name}</div>
           <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 3 }}>{[doc.prospect, doc.stageLabel, doc.createdBy].filter(Boolean).join(' · ')}</div>
         </div>
         <button onClick={onClose} aria-label="Fermer" style={{ ...btn(), fontSize: '16px' }}>✕</button>
@@ -568,21 +568,21 @@ function DocViewer({ doc, aiConfigured, onClose, onStatus, onOpenSettings, onAna
         </div>
         {ai && (
           <div style={{ minWidth: 0, overflowY: 'auto', maxHeight: 460, paddingRight: 4 }}>
-            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, marginBottom: 6 }}>Interprétation IA {ai.model ? `· ${ai.model}` : ''}</div>
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, marginBottom: 6 }}>Interprétation IA {ai.model ? `· ${ai.model}` : ''}</div>
             <div style={{ fontSize: '13.5px', lineHeight: 1.55, color: '#1C1A17', whiteSpace: 'pre-wrap', marginBottom: 14 }}>{ai.summary}</div>
             {ai.alerts.length > 0 && (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: ACCENT, marginBottom: 6 }}>⚠ Alertes</div>
+                <div style={{ fontSize: '12px', fontWeight: 400, color: ACCENT, marginBottom: 6 }}>⚠ Alertes</div>
                 {ai.alerts.map((a, i) => <div key={i} style={{ fontSize: '12.5px', color: '#5C5852', padding: '4px 0', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none' }}>{a}</div>)}
               </div>
             )}
             {ai.fields.length > 0 && (
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: '#5C5852', marginBottom: 6 }}>Champs extraits</div>
+                <div style={{ fontSize: '12px', fontWeight: 400, color: '#5C5852', marginBottom: 6 }}>Champs extraits</div>
                 {ai.fields.map((f, i) => (
                   <div key={i} style={{ display: 'flex', gap: 8, fontSize: '12.5px', padding: '5px 0', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none' }}>
                     <span style={{ color: '#7A736A', flex: '0 0 42%' }}>{f.libelle}</span>
-                    <span style={{ color: '#1C1A17', fontWeight: 500 }}>{f.valeur}</span>
+                    <span style={{ color: '#1C1A17', fontWeight: 400 }}>{f.valeur}</span>
                   </div>
                 ))}
               </div>

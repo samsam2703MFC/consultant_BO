@@ -34,14 +34,14 @@ const SEC = '#5C5852'
 const LIGNE = 'rgba(34,34,34,.12)'
 const GRIS = '#EDE7DE'
 
-const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '5px 11px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '5px 11px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const btnP: React.CSSProperties = { ...btn, background: ACCENT, color: '#fff' }
 const btnHaut: React.CSSProperties = { ...btnP, padding: '8px 16px', borderRadius: 8, fontSize: 14 }
 const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: '6px 9px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%', boxSizing: 'border-box' }
 const carte: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '14px 16px', background: '#fff', marginBottom: 14 }
-const titreCarte: React.CSSProperties = { fontSize: 12, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, marginBottom: 10 }
+const titreCarte: React.CSSProperties = { fontSize: 12, fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC, marginBottom: 10 }
 const etiq: React.CSSProperties = { fontSize: 12, color: SEC, marginBottom: 4, display: 'block' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 999, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', boxSizing: 'border-box', ...(w ? { width: w } : {}) })
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 6, fontSize: 11.5, fontWeight: 400, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', boxSizing: 'border-box', ...(w ? { width: w } : {}) })
 const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC)
 const puce = (on: boolean): React.CSSProperties => ({ ...btn, background: on ? ACCENT : GRIS, color: on ? '#fff' : '#1C1A17' })
 
@@ -171,11 +171,11 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
     <div className="crm-exp" style={{ display: 'grid', gridTemplateColumns: '290px minmax(0, 1fr)', gap: 22, alignItems: 'start' }}>
       <aside className="crm-exp-rail" style={{ position: 'sticky', top: 12 }}>
         <div style={{ fontSize: 12, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>Assistant expansion</div>
-        <div style={{ fontSize: 20, fontWeight: 600, margin: '2px 0 12px' }}>{e ? e.nom : '—'}</div>
+        <div style={{ fontSize: 20, fontWeight: 400, margin: '2px 0 12px' }}>{e ? e.nom : '—'}</div>
         {e && ETAPES.map((t, k) => (
           <button key={k} onClick={() => setEtape(k)} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left', border: 0, cursor: 'pointer', fontFamily: 'inherit',
             background: etape === k ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '8px 10px', marginBottom: 2 }}>
-            <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+            <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400,
               background: etape === k ? ACCENT : fait(k) ? '#E7F1E8' : GRIS, color: etape === k ? '#fff' : fait(k) ? VERT : SEC }}>{fait(k) && etape !== k ? '✓' : k + 1}</span>
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 14, color: '#1C1A17' }}>{k === 1 && e ? `Agences ${e.rayon} km` : t}</span>
@@ -213,7 +213,7 @@ export default function VueExpansion({ points, onPointsLus, mapsKey, onFlash, on
           {liste?.expansions.filter((x) => !x.archive).map((x) => (
             <button key={x.id} onClick={() => { setSelId(x.id); setEtape(x.meta.campaignId ? 4 : x.envoyes ? 3 : 0) }} style={{ display: 'flex', gap: 10, alignItems: 'center', width: '100%', textAlign: 'left',
               border: 0, cursor: 'pointer', fontFamily: 'inherit', background: x.id === selId ? '#F6EDEE' : 'transparent', borderRadius: 8, padding: '6px 10px' }}>
-              <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 600,
+              <span style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 12, fontWeight: 400,
                 background: x.meta.campaignId ? '#E7F1E8' : x.id === selId ? ACCENT : GRIS, color: x.meta.campaignId ? VERT : x.id === selId ? '#fff' : SEC }}>{x.nom.slice(0, 1).toUpperCase()}</span>
               <span style={{ minWidth: 0, flex: 1 }}>
                 <span style={{ display: 'block', fontSize: 14, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
@@ -298,7 +298,7 @@ function EtapeLieu({ e, cps, communes, opps, mapsKey, onMaj, onSuite, onOpps, on
   const actifs = opps.filter((o) => !o.archived || o.id === e.oppId)
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Le lieu</h2>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Le lieu</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
         {[e.source === 'scouting' ? 'Point du plan d’expansion' : 'Lieu ajouté', `${e.commune} (${e.cp})`, e.ca ? `CA estimé ${Math.round(e.ca / 1000)} k€ HT` : '', e.score !== null ? `score ${e.score}` : ''].filter(Boolean).join(' · ')}
       </div>
@@ -416,7 +416,7 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
 
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Agences à {e.rayon} km</h2>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Agences à {e.rayon} km</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
         {communes.length} communes · {ag ? `${ag.length} agences` : 'lecture…'} · {actifs.length} contacts joignables{inactifs ? ` · ${inactifs} inactifs` : ''}
       </div>
@@ -438,7 +438,7 @@ function EtapeAgences({ e, communes, cps, coches, setCoches, onFlash, onAgence, 
           <div key={(a.agenceId ?? '') + a.placeId} style={{ borderTop: `0.5px solid ${LIGNE}`, padding: '7px 0' }}>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <span style={{ width: 22, flex: '0 0 auto' }} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 500 }}>
+              <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 400 }}>
                 {a.agenceId ? <button onClick={() => onAgence(a.agenceId!)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: '#1C1A17', cursor: 'pointer', textAlign: 'left' }}>{a.nom}</button> : a.nom}
                 <span style={{ color: MUT, fontWeight: 400, fontSize: 12.5 }}> · {[a.cp, a.ville].filter(Boolean).join(' ')}{a.note ? ` · ${a.note.toFixed(1)} ★` : ''}</span>
               </span>
@@ -517,7 +517,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
   const cout = coutSms(sms)
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>E-mail + brochure</h2>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>E-mail + brochure</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>
         Langue du lieu : <b>{L2 === 'nl' ? 'néerlandais' : 'français'}</b> · {ids.length} destinataire{ids.length > 1 ? 's' : ''}{e.envoyes ? ` · ${e.envoyes} déjà écrite${e.envoyes > 1 ? 's' : ''}` : ''}
       </div>
@@ -567,7 +567,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
             {apercu && (
               <div style={carte}>
                 <div style={{ ...titreCarte, display: 'flex' }}><span style={{ flex: 1 }}>Aperçu · {apercu.agence}</span><button style={btn} onClick={() => setApercu(null)}>✕</button></div>
-                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>{apercu.objet}</div>
+                <div style={{ fontWeight: 400, fontSize: 14, marginBottom: 6 }}>{apercu.objet}</div>
                 <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, color: '#1C1A17', maxHeight: 280, overflow: 'auto' }}>{apercu.texte}</div>
               </div>
             )}
@@ -642,11 +642,11 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
   const lect = cree
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Publicité Meta</h2>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Publicité Meta</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14 }}>Formulaire de prospects · {e.commune} · langue {e.lang.toUpperCase()} · DSA : {meta.dsaBeneficiaire}</div>
       {!meta.pret && (
         <div style={{ ...carte, borderColor: '#F0D9A8', background: '#FFFBF2' }}>
-          <div style={{ fontWeight: 600, color: AMBRE, marginBottom: 6 }}>⚠ Publicités Meta non connectées</div>
+          <div style={{ fontWeight: 400, color: AMBRE, marginBottom: 6 }}>⚠ Publicités Meta non connectées</div>
           <div style={{ fontSize: 13.5, color: SEC, marginBottom: 10 }}>
             {[!meta.tokenSet && 'jeton de l’utilisateur système', !meta.act && 'compte publicitaire', !meta.pageId && 'Page Facebook'].filter(Boolean).join(', ')} à renseigner.
           </div>
@@ -820,11 +820,11 @@ function EtapeSuivi({ e, onRemplacer, onFlash, onAgence }: { e: Expansion; onRem
   const dep = s ? s.jours.reduce((a, j) => a + j.depense, 0) : 0
   const pros = s ? s.jours.reduce((a, j) => a + j.prospects, 0) : 0
   const tuile = (t: string, v: string, sous = '') => (
-    <div style={{ ...carte, marginBottom: 0 }}><div style={{ fontSize: 12, color: SEC }}>{t}</div><div style={{ fontSize: 24, fontWeight: 600, marginTop: 2 }}>{v}</div>{sous && <div style={{ fontSize: 12, color: MUT }}>{sous}</div>}</div>
+    <div style={{ ...carte, marginBottom: 0 }}><div style={{ fontSize: 12, color: SEC }}>{t}</div><div style={{ fontSize: 24, fontWeight: 700, marginTop: 2 }}>{v}</div>{sous && <div style={{ fontSize: 12, color: MUT }}>{sous}</div>}</div>
   )
   return (
     <div>
-      <h2 style={{ fontSize: 26, fontWeight: 600, margin: '0 0 4px' }}>Suivi</h2>
+      <h2 style={{ fontSize: 26, fontWeight: 400, margin: '0 0 4px' }}>Suivi</h2>
       <div style={{ color: SEC, marginBottom: 16, fontSize: 14, display: 'flex', gap: 10, alignItems: 'center' }}>
         <span>{e.nom} · {e.metaStatut ? `pub ${e.metaStatut.toLowerCase()}` : 'pas de publicité'}{e.metaLuLe ? ` · relu le ${jja(e.metaLuLe)}` : ''}</span>
         {e.meta.campaignId && <button style={btn} disabled={occupe} onClick={() => void relireMeta()}>{occupe ? 'Lecture…' : '↻ Relire chez Meta'}</button>}

@@ -19,14 +19,14 @@ const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
 }
 const statusStyle = (s: string): React.CSSProperties => {
   const o = STATUS[s]
-  return { display: 'inline-flex', borderRadius: 8, padding: '2px 9px', fontSize: '10.5px', fontWeight: 600, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
+  return { display: 'inline-flex', borderRadius: 8, padding: '2px 9px', fontSize: '10.5px', fontWeight: 400, background: o?.bg ?? '#E6E0D8', color: o?.fg ?? '#5C5852', whiteSpace: 'nowrap' }
 }
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpacing: '-.02em', margin: '4px 0 0' }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT })
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn = (): React.CSSProperties => ({ background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT })
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 const fmtWhen = (s: string) => new Date(s.replace(' ', 'T')).toLocaleString('fr-BE', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 /** Date compacte façon boîte mail : heure si aujourd'hui, sinon jour + mois (+ année si autre). */
@@ -47,7 +47,7 @@ const avInitials = (s: string) => {
 }
 function Avatar({ name, size = 34 }: { name: string; size?: number }) {
   return (
-    <span style={{ width: size, height: size, borderRadius: '50%', flex: '0 0 auto', background: avColor(name), color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.36, fontWeight: 600, letterSpacing: '.02em' }}>
+    <span style={{ width: size, height: size, borderRadius: '50%', flex: '0 0 auto', background: avColor(name), color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: size * 0.36, fontWeight: 400, letterSpacing: '.02em' }}>
       {avInitials(name)}
     </span>
   )
@@ -253,12 +253,12 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
           <h1 style={h1}>Messagerie</h1>
         </div>
         <div className="crm-msg-actions" style={{ display: 'flex', gap: 9, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 600, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11.5px', fontWeight: 400, color: smtpConfigured ? '#1A6629' : '#B8B2A8' }}>
             <span style={{ width: 8, height: 8, borderRadius: 999, background: smtpConfigured ? '#1A6629' : '#E6E0D8' }} />
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
           <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing} onClick={refreshNow} title="Actualiser la boîte maintenant">{refreshing ? '⟳ Actualisation…' : '⟳ Actualiser'}</button>
-          <button style={{ ...btn(), color: '#7A736A', fontWeight: 500 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Connexions → E-mail">⟳ Auto : {pollSeconds}s</button>
+          <button style={{ ...btn(), color: '#7A736A', fontWeight: 400 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Connexions → E-mail">⟳ Auto : {pollSeconds}s</button>
           {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
@@ -326,7 +326,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)' }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
                   <input style={{ ...input, padding: '9px 12px 9px 32px', fontSize: '13px', borderRadius: 8 }} placeholder={`Rechercher dans « ${folderLabel} »…`} value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
-                <span style={{ fontSize: '11.5px', color: '#B8B2A8', fontWeight: 600, whiteSpace: 'nowrap' }}>{rows.length} message{rows.length > 1 ? 's' : ''}</span>
+                <span style={{ fontSize: '11.5px', color: '#B8B2A8', fontWeight: 400, whiteSpace: 'nowrap' }}>{rows.length} message{rows.length > 1 ? 's' : ''}</span>
                 {unreadCount > 0 && <button style={{ ...btn(), padding: '5px 11px', fontSize: '11.5px' }} onClick={markAll}>✓ Tout marquer lu</button>}
               </div>
               <div className="crm-mail-list" style={{ maxHeight: 620, overflowY: 'auto' }}>
@@ -334,7 +334,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
                   <div style={{ fontSize: '13.5px', color: '#B8B2A8', padding: 18 }}>Chargement…</div>
                 ) : rows.length === 0 ? (
                   <div style={{ textAlign: 'center', color: '#7A736A', padding: '46px 10px' }}>
-                    <div style={{ fontSize: '15px', fontWeight: 500, color: '#5C5852' }}>{search ? 'Aucun résultat' : 'Aucun message dans ce dossier'}</div>
+                    <div style={{ fontSize: '15px', fontWeight: 400, color: '#5C5852' }}>{search ? 'Aucun résultat' : 'Aucun message dans ce dossier'}</div>
                   </div>
                 ) : (
                   rows.map((m) => (
@@ -362,10 +362,10 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
           <div style={{ padding: '13px 15px 11px', borderBottom: '1px solid rgba(34,34,34,.08)', display: 'flex', alignItems: 'center', gap: 9 }}>
             {ctxProspect && ctxProspect !== '—' && <Avatar name={ctxProspect} size={26} />}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {ctxProspect === null ? 'Fil de conversation' : ctxProspect === '—' ? 'Sans prospect' : ctxProspect}
               </div>
-              <div style={{ fontSize: '10.5px', color: '#B8B2A8', fontWeight: 600 }}>{ctxProspect === null ? '' : `${threadMsgs.length} échange${threadMsgs.length > 1 ? 's' : ''}`}</div>
+              <div style={{ fontSize: '10.5px', color: '#B8B2A8', fontWeight: 400 }}>{ctxProspect === null ? '' : `${threadMsgs.length} échange${threadMsgs.length > 1 ? 's' : ''}`}</div>
             </div>
           </div>
           <div className="crm-mail-thread-scroll" style={{ maxHeight: 520, overflowY: 'auto', padding: '12px 12px 8px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -407,7 +407,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
 function SideGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div style={{ borderBottom: '1px solid rgba(34,34,34,.07)' }}>
-      <div style={{ padding: '11px 14px 5px', fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600 }}>{title}</div>
+      <div style={{ padding: '11px 14px 5px', fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400 }}>{title}</div>
       {children}
     </div>
   )
@@ -421,9 +421,9 @@ function SideItem({ name, active, count, onClick, bold, icon, hot }: { name: str
       display: 'flex', alignItems: 'center', gap: 9,
     }}>
       {icon && <span style={{ fontSize: '13px', flex: '0 0 auto', width: 16, textAlign: 'center', opacity: active ? 1 : 0.85 }}>{icon}</span>}
-      <span style={{ flex: 1, fontSize: '13px', fontWeight: bold || (hot ?? 0) > 0 ? 600 : 500, color: active ? ACCENT : '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
-      {(hot ?? 0) > 0 && <span style={{ fontSize: '10.5px', fontWeight: 600, color: '#fff', background: ACCENT, borderRadius: 8, padding: '1px 7px', flex: '0 0 auto' }}>{hot}</span>}
-      {count > 0 && <span style={{ fontSize: '11px', fontWeight: 600, color: active ? ACCENT : '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
+      <span style={{ flex: 1, fontSize: '13px', fontWeight: bold || (hot ?? 0) > 0 ? 400 : 400, color: active ? ACCENT : '#5C5852', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+      {(hot ?? 0) > 0 && <span style={{ fontSize: '10.5px', fontWeight: 400, color: '#fff', background: ACCENT, borderRadius: 8, padding: '1px 7px', flex: '0 0 auto' }}>{hot}</span>}
+      {count > 0 && <span style={{ fontSize: '11px', fontWeight: 400, color: active ? ACCENT : '#B8B2A8', flex: '0 0 auto' }}>{count}</span>}
     </button>
   )
 }
@@ -444,22 +444,22 @@ function MailRow({ m, onOpen, hiddenView, onHide }: { m: Message; onOpen: () => 
       {m.channel === 'note'
         ? <span style={{ width: 34, height: 34, borderRadius: '50%', flex: '0 0 auto', background: '#EFEDF6', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 15 }}>📝</span>
         : <Avatar name={who} />}
-      <span className="crm-mailrow-who" style={{ flex: '0 0 148px', fontSize: '13px', fontWeight: unread ? 700 : 500, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      <span className="crm-mailrow-who" style={{ flex: '0 0 148px', fontSize: '13px', fontWeight: unread ? 400 : 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {who}
       </span>
       <span style={{ flex: 1, minWidth: 0, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        <span style={{ fontWeight: unread ? 700 : 500, color: '#1C1A17' }}>{title}</span>
+        <span style={{ fontWeight: unread ? 400 : 400, color: '#1C1A17' }}>{title}</span>
         {sub && <span style={{ color: '#7A736A' }}> — {sub}</span>}
       </span>
       {(m.status === 'echec' || m.status === 'brouillon') && <span style={statusStyle(m.status)}>{STATUS[m.status].label}</span>}
-      {m.channel === 'note' && <span style={{ fontSize: '10px', fontWeight: 600, background: '#EFEDF6', color: '#4B3F7A', borderRadius: 8, padding: '2px 8px', whiteSpace: 'nowrap' }}>Note</span>}
+      {m.channel === 'note' && <span style={{ fontSize: '10px', fontWeight: 400, background: '#EFEDF6', color: '#4B3F7A', borderRadius: 8, padding: '2px 8px', whiteSpace: 'nowrap' }}>Note</span>}
       {/* Réponse SMS d'un candidat : on y répond depuis sa fiche (onglet Fil). */}
-      {m.channel === 'sms' && <span title={m.prospect ? 'Réponse par SMS — répondez depuis sa fiche, onglet Fil' : 'SMS d’un numéro qui ne correspond à aucune fiche'} style={{ fontSize: '10px', fontWeight: 600, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 999, padding: '2px 8px', whiteSpace: 'nowrap' }}>💬 SMS</span>}
+      {m.channel === 'sms' && <span title={m.prospect ? 'Réponse par SMS — répondez depuis sa fiche, onglet Fil' : 'SMS d’un numéro qui ne correspond à aucune fiche'} style={{ fontSize: '10px', fontWeight: 400, background: '#EEF3FA', color: '#2E5E8C', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>💬 SMS</span>}
       <span className="crm-rowact" onClick={(e) => { e.stopPropagation(); onHide(!hiddenView) }} title={hiddenView ? 'Réafficher' : 'Masquer'}
         style={{ fontSize: '13px', color: '#7A736A', cursor: 'pointer', flex: '0 0 auto', padding: '2px 4px' }}>
         {hiddenView ? '↩' : '🙈'}
       </span>
-      <span style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: unread ? 700 : 500, color: unread ? ACCENT : '#B8B2A8', width: 52, textAlign: 'right', whiteSpace: 'nowrap' }}>
+      <span style={{ flex: '0 0 auto', fontSize: '11.5px', fontWeight: unread ? 400 : 400, color: unread ? ACCENT : '#B8B2A8', width: 52, textAlign: 'right', whiteSpace: 'nowrap' }}>
         {fmtList(m.createdAt)}
       </span>
     </div>
@@ -494,16 +494,16 @@ function MailOpen({ m, hiddenView, onBack, onReply, onResend, onHide, onTagFolde
           : <button style={{ ...btn(), padding: '6px 12px' }} onClick={() => onHide(true)}>🙈 Masquer</button>}
       </div>
       <div className="crm-mail-open" style={{ padding: '18px 22px 20px', maxHeight: 600, overflowY: 'auto' }}>
-        <h2 style={{ fontSize: '20px', fontWeight: 500, letterSpacing: '-.01em', margin: '0 0 14px', lineHeight: 1.3 }}>{title}</h2>
+        <h2 style={{ fontSize: '20px', fontWeight: 400, letterSpacing: '-.01em', margin: '0 0 14px', lineHeight: 1.3 }}>{title}</h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginBottom: 16, flexWrap: 'wrap' }}>
           {m.channel === 'note'
             ? <span style={{ width: 38, height: 38, borderRadius: '50%', background: '#EFEDF6', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 17 }}>📝</span>
             : <Avatar name={who} size={38} />}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '13.5px', fontWeight: 600, color: '#1C1A17' }}>
+            <div style={{ fontSize: '13.5px', fontWeight: 400, color: '#1C1A17' }}>
               {m.channel === 'note' ? 'Note interne' : out ? (m.prospect || 'Message envoyé') : (m.prospect || m.from || 'Message reçu')}
-              {m.prospect && m.channel !== 'note' && <span style={{ color: '#B8B2A8', fontWeight: 500 }}> · {out ? 'à' : 'de'} {(out ? m.to : m.from) || '—'}</span>}
-              {m.cc && <span style={{ color: '#B8B2A8', fontWeight: 500 }}> · Cc {m.cc}</span>}
+              {m.prospect && m.channel !== 'note' && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · {out ? 'à' : 'de'} {(out ? m.to : m.from) || '—'}</span>}
+              {m.cc && <span style={{ color: '#B8B2A8', fontWeight: 400 }}> · Cc {m.cc}</span>}
             </div>
             <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>
               {fmtWhen(m.createdAt)}{m.createdBy ? ` · par ${m.createdBy}` : ''}
@@ -515,12 +515,12 @@ function MailOpen({ m, hiddenView, onBack, onReply, onResend, onHide, onTagFolde
         {m.error && <div style={{ fontSize: '12px', color: '#9B2C2C', marginTop: 12, background: '#FBF1F1', border: '1px solid rgba(155,44,44,.18)', borderRadius: 10, padding: '9px 12px' }}>⚠ {m.error}</div>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 16, alignItems: 'center', borderTop: '1px solid rgba(34,34,34,.07)', paddingTop: 13 }}>
           {tags.map((t) => (
-            <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 600, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 8, padding: '2px 8px' }}>
+            <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '10.5px', fontWeight: 400, background: '#EAE3F2', color: '#4B3F7A', borderRadius: 8, padding: '2px 8px' }}>
               <span onClick={() => onTagFolder(t)} title="Ouvrir le dossier de cette étiquette" style={{ cursor: 'pointer' }}>{t}</span>
               <button onClick={() => void upd(tags.filter((x) => x !== t))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#8478A6', fontSize: '12px', lineHeight: 1, padding: 0 }}>×</button>
             </span>
           ))}
-          <button onClick={addTag} style={{ border: '1px dashed rgba(34,34,34,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 600, color: '#7A736A', borderRadius: 8, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
+          <button onClick={addTag} style={{ border: '1px dashed rgba(34,34,34,.22)', background: 'none', cursor: 'pointer', fontSize: '10.5px', fontWeight: 400, color: '#7A736A', borderRadius: 8, padding: '2px 8px', fontFamily: FONT }}>＋ étiquette</button>
         </div>
       </div>
     </div>
@@ -542,14 +542,14 @@ function ThreadBubble({ m, current, onOpen }: { m: Message; current: boolean; on
         padding: '8px 11px',
       }}>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '10px', fontWeight: 600, color: note ? '#4B3F7A' : recu ? '#2E5E8C' : '#7A736A' }}>
+          <span style={{ fontSize: '10px', fontWeight: 400, color: note ? '#4B3F7A' : recu ? '#2E5E8C' : '#7A736A' }}>
             {note ? '📝 Note' : recu ? '↘ Reçu' : '↗ Envoyé'}
           </span>
           {isUnread(m) && <span style={{ width: 7, height: 7, borderRadius: 999, background: ACCENT, flex: '0 0 auto' }} />}
-          {m.status === 'echec' && <span style={{ fontSize: '9.5px', fontWeight: 600, color: '#9B2C2C' }}>échec</span>}
+          {m.status === 'echec' && <span style={{ fontSize: '9.5px', fontWeight: 400, color: '#9B2C2C' }}>échec</span>}
           <span style={{ fontSize: '10px', color: '#B8B2A8' }}>{fmtList(m.createdAt)}</span>
         </span>
-        <span style={{ display: 'block', fontSize: '12px', fontWeight: isUnread(m) ? 700 : 500, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 210 }}>{title}</span>
+        <span style={{ display: 'block', fontSize: '12px', fontWeight: isUnread(m) ? 400 : 400, color: '#1C1A17', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 210 }}>{title}</span>
       </button>
     </div>
   )
@@ -586,12 +586,12 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
     onSent()
   }
   const field: React.CSSProperties = { display: 'grid', gridTemplateColumns: '76px 1fr', alignItems: 'center', gap: 8, borderBottom: '1px solid rgba(34,34,34,.07)', padding: '2px 0' }
-  const flab: React.CSSProperties = { fontSize: '11.5px', color: '#7A736A', fontWeight: 600, textAlign: 'right' }
+  const flab: React.CSSProperties = { fontSize: '11.5px', color: '#7A736A', fontWeight: 400, textAlign: 'right' }
   const fin: React.CSSProperties = { border: 'none', outline: 'none', background: 'transparent', fontFamily: FONT, fontSize: '13.5px', color: '#1C1A17', padding: '8px 4px', width: '100%', boxSizing: 'border-box' }
   return (
     <div ref={boxRef} style={{ background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 12, overflow: 'hidden', boxShadow: '0 14px 40px -22px rgba(0,0,0,.35)', animation: 'crmUp .22s ease' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid rgba(34,34,34,.08)', background: '#FBF9F5' }}>
-        <span style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17', flex: 1 }}>✎ {subject.trim() || 'Écrire dans ce fil'}</span>
+        <span style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17', flex: 1 }}>✎ {subject.trim() || 'Écrire dans ce fil'}</span>
         <button onClick={onClose} aria-label="Annuler" style={{ background: 'none', border: 'none', fontSize: 17, color: '#7A736A', cursor: 'pointer', lineHeight: 1 }}>✕</button>
       </div>
       <div style={{ padding: '6px 16px 0' }}>
@@ -614,7 +614,7 @@ function InlineComposer({ prefill, candidates, smtpConfigured, onClose, onSent }
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: '1px solid rgba(34,34,34,.08)' }}>
         <button style={{ ...primary, padding: '9px 22px', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>{busy ? '…' : smtpConfigured ? 'Envoyer' : 'Enregistrer'}</button>
         <button style={{ ...btn(), padding: '8px 14px' }} onClick={onClose}>Annuler</button>
-        <span style={{ flex: 1, fontSize: '12px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 500 }}>{flash}</span>
+        <span style={{ flex: 1, fontSize: '12px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 400 }}>{flash}</span>
       </div>
     </div>
   )
@@ -657,7 +657,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
   return (
     <div className="crm-compose-win">
       <div onClick={() => setMini((v) => !v)} style={{ background: '#1C1A17', color: '#fff', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
-        <span style={{ flex: 1, fontSize: '13px', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{ flex: 1, fontSize: '13px', fontWeight: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {channel === 'note' ? 'Nouvelle note' : subject.trim() ? subject : 'Nouveau message'}
         </span>
         <button onClick={(e) => { e.stopPropagation(); setMini((v) => !v) }} aria-label={mini ? 'Agrandir' : 'Réduire'}
@@ -698,7 +698,7 @@ function ComposeWin({ prefill, candidates, smtpConfigured, onClose, onSent }: {
             <button style={{ ...primary, padding: '9px 22px', opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={submit}>
               {busy ? '…' : channel === 'note' ? 'Enregistrer' : direction === 'sortant' ? (smtpConfigured ? 'Envoyer' : 'Enregistrer') : 'Enregistrer le reçu'}
             </button>
-            <span style={{ flex: 1, fontSize: '12px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 500 }}>{flash}</span>
+            <span style={{ flex: 1, fontSize: '12px', color: flash.startsWith('⚠') || flash.startsWith('Échec') ? '#9B2C2C' : '#1A6629', fontWeight: 400 }}>{flash}</span>
           </div>
         </div>
       )}

@@ -33,7 +33,7 @@ const ETATS: Record<LegalEtat, { label: string; bg: string; fg: string }> = {
   ok: { label: '✓ À jour', bg: '#E3F1E6', fg: '#1A6629' },
 }
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', color: '#1C1A17' }
-const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 8px', fontSize: 11.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '4px 8px', fontSize: 11.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const court = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : '' }
 type Filtre = 'tous' | 'renouveler' | 'a_deposer' | 'ok'
 
@@ -139,7 +139,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
 
   const chip = (k: Filtre, l: string, n: number) => (
     <button key={k} type="button" onClick={() => setFiltre(k)} aria-pressed={filtre === k}
-      style={{ border: '0.5px solid transparent', background: filtre === k ? ACCENT : '#EDE7DE', color: filtre === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>
+      style={{ border: '0.5px solid transparent', background: filtre === k ? ACCENT : '#EDE7DE', color: filtre === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
       {l} <span style={{ opacity: .75, marginLeft: 3 }}>{n}</span>
     </button>
   )
@@ -151,15 +151,15 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
       <input ref={plusieurs} type="file" multiple accept=".pdf,.png,.jpg,.jpeg" style={{ display: 'none' }}
         onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; void ajouterPdfs(fs) }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les documents de la marque à tenir à jour, le DIP et le contrat de franchise">Registre légal</h1>
         {onglet === 'docs' && <span style={{ fontSize: 13, color: MUT }}>{docs.length}</span>}
         {onglet === 'docs' && <button type="button" onClick={() => setEdit({ categorie: 'autre', rappelJours: 30 })}
-          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Document</button>}
+          style={{ marginLeft: 'auto', border: 'none', background: ACCENT, color: '#fff', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>＋ Document</button>}
       </div>
       <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
         {([['docs', 'Documents de la marque'], ['modeles', 'DIP et contrat']] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => onOnglet?.(k)} aria-pressed={onglet === k}
-            style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#EDE7DE', color: onglet === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
+            style={{ border: '0.5px solid transparent', background: onglet === k ? ACCENT : '#EDE7DE', color: onglet === k ? '#fff' : '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>{l}</button>
         ))}
       </div>
       {onglet === 'modeles' ? (
@@ -167,7 +167,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
           onOuvrir={(n) => onOuvrir?.(n)} onReglages={() => onReglages?.()} onConditions={() => onConditions?.()}
           stages={stages} candidates={candidates} onModeles={onModeles} />
       ) : <>
-      {flash && <div style={{ fontSize: 12.5, fontWeight: 500, marginBottom: 10, color: flash.ok ? '#1A6629' : '#9B2C2C' }}>{flash.ok ? '✓ ' : '⚠ '}{flash.t}</div>}
+      {flash && <div style={{ fontSize: 12.5, fontWeight: 400, marginBottom: 10, color: flash.ok ? '#1A6629' : '#9B2C2C' }}>{flash.ok ? '✓ ' : '⚠ '}{flash.t}</div>}
       {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Le registre n'a pas pu être lu ({erreur}).</div>}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         {chip('tous', 'Tous', docs.length)}
@@ -180,7 +180,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
         poser(r.d); setEdit(null); setFlash({ ok: true, t: `« ${x.nom} » ajouté au registre — déposez son fichier.` }); return ''
       }} />}
       <div style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, overflow: 'hidden' }}>
-        <div className="crm-lg-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
+        <div className="crm-lg-tete" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 14px', borderBottom: `1px solid ${LIGNE}`, fontSize: 10.5, fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT }}>
           <span style={{ flex: '1 1 auto' }}>Document</span>
           <span style={{ width: 112, flex: '0 0 auto' }}>État</span>
           <span style={{ width: 80, flex: '0 0 auto' }} title="Date du document">Date</span>
@@ -198,18 +198,18 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
           const et = ETATS[x.etat]
           return (
             <div key={x.id}>
-              {sep && <div style={{ padding: '9px 14px 5px', fontSize: 10.5, fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>{CATEGORIES_LEGAL[x.categorie]}</div>}
+              {sep && <div style={{ padding: '9px 14px 5px', fontSize: 10.5, fontWeight: 400, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, background: '#FBF9F5', borderTop: `1px solid ${LIGNE}` }}>{CATEGORIES_LEGAL[x.categorie]}</div>}
               <div className="crm-lg-ligne" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 14px', borderTop: `1px solid ${LIGNE}`, fontSize: 12.5 }}>
                 <span className="crm-lg-nom" style={{ flex: '1 1 auto', minWidth: 0 }}>
-                  <span style={{ display: 'block', fontWeight: 600 }}>{x.nom}</span>
+                  <span style={{ display: 'block', fontWeight: 400 }}>{x.nom}</span>
                   <span style={{ display: 'block', fontSize: 11.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={x.notes || undefined}>
                     {x.fichier ? `${x.fichier} · ${Math.max(1, Math.round(x.taille / 1024))} Ko · ${court(x.majLe)}${x.par ? ` · ${x.par}` : ''}` : 'aucun fichier'}
                   </span>
                 </span>
-                <span style={{ width: 112, flex: '0 0 auto', textAlign: 'center', fontSize: 10.5, fontWeight: 600, borderRadius: 999, padding: '3px 0', background: et.bg, color: et.fg }}
+                <span style={{ width: 112, flex: '0 0 auto', textAlign: 'center', fontSize: 10.5, fontWeight: 400, borderRadius: 6, padding: '3px 0', background: et.bg, color: et.fg }}
                   title={x.etat === 'bientot' ? `Expire le ${court(x.expireLe)} — rappel ${x.rappelJours} j avant` : undefined}>{et.label}</span>
                 <span className="crm-lg-c" data-l="Date" style={{ width: 80, flex: '0 0 auto', color: x.dateDoc ? '#1C1A17' : '#B8B2A8' }}>{x.dateDoc ? court(x.dateDoc) : '—'}</span>
-                <span className="crm-lg-c" data-l="Expire le" style={{ width: 84, flex: '0 0 auto', color: x.etat === 'expire' ? '#9B2C2C' : x.expireLe ? '#1C1A17' : '#B8B2A8', fontWeight: x.etat === 'expire' ? 600 : 400 }}>{x.expireLe ? court(x.expireLe) : '—'}</span>
+                <span className="crm-lg-c" data-l="Expire le" style={{ width: 84, flex: '0 0 auto', color: x.etat === 'expire' ? '#9B2C2C' : x.expireLe ? '#1C1A17' : '#B8B2A8', fontWeight: x.etat === 'expire' ? 400 : 400 }}>{x.expireLe ? court(x.expireLe) : '—'}</span>
                 <span className="crm-lg-annexe" data-l="DIP" style={{ width: 166, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 4 }}>
                   <select value={x.annexe} onChange={(e) => void changerAnnexe(x, e.target.value)} aria-label="Annexe du DIP"
                     title={x.annexeNom || 'Aucune annexe'}
@@ -219,7 +219,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                     {x.annexe && !annexesPiece.some((a) => a.code === x.annexe) && <option value={x.annexe}>{annexeLabel(x.annexe)}</option>}
                   </select>
                   <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>
-                    {x.jointAuDip && <span title={`Pièce jointe de ${x.annexeNom}`} style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
+                    {x.jointAuDip && <span title={`Pièce jointe de ${x.annexeNom}`} style={{ fontSize: 10.5, fontWeight: 400, color: '#1A6629', background: '#E3F1E6', borderRadius: 6, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
                     {x.annexe && !x.jointAuDip && x.taille > 0 && <button type="button" style={{ ...bouton, padding: '3px 5px' }} title={`Joindre à ${x.annexeNom}`} onClick={() => void changerAnnexe(x, x.annexe)}>📎</button>}
                   </span>
                 </span>
@@ -234,7 +234,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                     })}
                   </select>
                   <span style={{ width: 50, flex: '0 0 auto', display: 'flex' }}>
-                    {x.jointAuContrat && <span title={`Annexe ${x.contratAnnexe} — ${contratNom}`} style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
+                    {x.jointAuContrat && <span title={`Annexe ${x.contratAnnexe} — ${contratNom}`} style={{ fontSize: 10.5, fontWeight: 400, color: '#1A6629', background: '#E3F1E6', borderRadius: 6, padding: '3px 4px', whiteSpace: 'nowrap' }}>📎 joint</span>}
                     {x.contratAnnexe && !x.jointAuContrat && x.taille > 0 && <button type="button" style={{ ...bouton, padding: '3px 5px' }} title={`Joindre au contrat comme annexe ${x.contratAnnexe}`} onClick={() => void changerContrat(x, x.contratAnnexe ?? 0)}>📎</button>}
                   </span>
                 </span>
@@ -242,7 +242,7 @@ export default function VueMarque({ onCompte, onglet = 'docs', onOnglet, templat
                   {x.tailleNl > 0
                     ? <>
                         <a href={urlLegalDoc(x.id, false, 'nl')} target="_blank" rel="noopener noreferrer" title={`${x.nomNl || x.nom} · ${x.fichierNl} · ${Math.max(1, Math.round(x.tailleNl / 1024))} Ko`}
-                          style={{ fontSize: 10.5, fontWeight: 600, color: '#1A6629', background: '#E3F1E6', borderRadius: 999, padding: '3px 6px', whiteSpace: 'nowrap', textDecoration: 'none' }}>✓ NL</a>
+                          style={{ fontSize: 10.5, fontWeight: 400, color: '#1A6629', background: '#E3F1E6', borderRadius: 6, padding: '3px 6px', whiteSpace: 'nowrap', textDecoration: 'none' }}>✓ NL</a>
                         <button type="button" style={{ ...bouton, padding: '3px 5px' }} disabled={occupe === x.id} title="Déposer une nouvelle version néerlandaise" onClick={() => { pour.current = x.id; pourLang.current = 'nl'; fichier.current?.click() }}>⬆</button>
                         <button type="button" style={{ ...bouton, padding: '3px 5px', color: '#9B2C2C' }} title="Retirer la version néerlandaise (la française part à tous)"
                           onClick={async () => { if (!window.confirm(`Retirer la version néerlandaise de « ${x.nom} » ?`)) return; const r = await retirerLegalDocNl(x.id); if (r.d) poser(r.d); else setFlash({ ok: false, t: r.erreur }) }}>✕</button>
@@ -292,7 +292,7 @@ function FormDoc({ init, annexes, numeros = [], onEnregistrer, onAnnuler, onReti
   const [v, setV] = useState<Partial<LegalDoc>>(init)
   const [err, setErr] = useState('')
   const set = (p: Partial<LegalDoc>) => setV((x) => ({ ...x, ...p }))
-  const lab = (t: string, titre?: string) => <span style={{ display: 'block', fontSize: 11.5, color: SEC, fontWeight: 500, marginBottom: 3 }} title={titre}>{t}</span>
+  const lab = (t: string, titre?: string) => <span style={{ display: 'block', fontSize: 11.5, color: SEC, fontWeight: 400, marginBottom: 3 }} title={titre}>{t}</span>
   return (
     <div style={{ background: '#FBF9F5', borderRadius: 12, padding: 12, marginBottom: 12, display: 'grid', gap: 10 }}>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

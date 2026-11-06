@@ -3,10 +3,10 @@ import { listPortalVideos, savePortalVideo, deletePortalVideo, type PortalVideo 
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 /**
  * Vidéothèque de l'espace candidat (crm_cd_videos), pilotée depuis le CRM :
@@ -43,12 +43,12 @@ export default function VideothequeBlock() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>🎬</span>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#1C1A17' }}>Vidéothèque de l'espace candidat</div>
+          <div style={{ fontSize: '15.5px', fontWeight: 400, color: '#1C1A17' }}>Vidéothèque de l'espace candidat</div>
         </div>
         <button style={primary} onClick={create}>+ Ajouter une vidéo</button>
       </div>
 
-      {msg && <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>}
+      {msg && <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
         {loading && <div style={{ fontSize: '13px', color: '#7A736A' }}>Chargement…</div>}

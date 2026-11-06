@@ -67,20 +67,20 @@ export function VueEtape(p: {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 6px', margin: '8px 0 10px' }}>
       {l.slice(0, max).map((d) => (
         <button key={d.idx} type="button" onClick={() => p.onOuvrir(d.idx)} title={`Ouvrir la fiche de ${d.c.name}`}
-          style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 8, padding: '3px 9px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>
-          {d.c.name}{d.delai ? <span style={{ color: '#B4690E', fontWeight: 600 }}> · {d.delai}</span> : null}
+          style={{ border: `1px solid ${LIGNE}`, background: '#FBF9F5', borderRadius: 8, padding: '3px 9px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17' }}>
+          {d.c.name}{d.delai ? <span style={{ color: '#B4690E', fontWeight: 400 }}> · {d.delai}</span> : null}
         </button>
       ))}
       {l.length > max && <span style={{ fontSize: '12px', color: MUT, alignSelf: 'center' }}>+ {l.length - max} autres</span>}
     </div>
   )
-  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
+  const bouton = (plein: boolean): React.CSSProperties => ({ border: plein ? 'none' : `1px solid ${ACCENT}`, background: plein ? ACCENT : '#fff', color: plein ? '#fff' : ACCENT, borderRadius: 8, padding: '6px 13px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', marginRight: 6 })
 
   return (
     <div style={{ padding: '20px 24px 40px' }}>
-      <button type="button" onClick={p.onRetour} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>‹ Vue d'ensemble</button>
+      <button type="button" onClick={p.onRetour} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>‹ Vue d'ensemble</button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-        <span style={{ fontSize: '12px', fontWeight: 600, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 9px' }}>{p.i + 1}/{p.N}</span>
+        <span style={{ fontSize: '12px', fontWeight: 400, background: col, color: phaseInk(col), borderRadius: 8, padding: '3px 9px' }}>{p.i + 1}/{p.N}</span>
         <h2 style={{ margin: 0, fontSize: 21 }}>{p.stage.name}</h2>
         <span style={{ fontSize: '13px', color: MUT }}>{n} dossier{n > 1 ? 's' : ''} en cours</span>
       </div>
@@ -88,7 +88,7 @@ export function VueEtape(p: {
       {n === 0 && <div style={{ ...carte, fontSize: '13px', color: MUT }}>Aucun dossier en cours à cette étape.</div>}
       {n > 0 && J === 0 && (
         <div style={carte}>
-          <div style={{ fontSize: '13px', lineHeight: 1.5 }}>Cette étape n'a <b>pas de cases à cocher</b>. <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px' }}>Les régler →</button></div>
+          <div style={{ fontSize: '13px', lineHeight: 1.5 }}>Cette étape n'a <b>pas de cases à cocher</b>. <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px' }}>Les régler →</button></div>
           {noms(p.dossiers, 30)}
         </div>
       )}
@@ -99,8 +99,8 @@ export function VueEtape(p: {
             {[{ v: n, l: "à l'étape", fond: '#5A1220' }, ...jalons.map((j, k) => ({ v: franchis[k], l: j.label, fond: k % 2 ? '#A84A55' : ACCENT })), { v: prets.length, l: 'prêts à valider', fond: VERT }].map((x, k, all) => (
               <div key={k} title={x.l} style={{ flex: '1 0 112px', minWidth: 112, background: x.fond, color: '#fff', padding: '11px 24px 11px 18px', marginLeft: k ? -8 : 0,
                 clipPath: k === 0 ? 'polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)' : k === all.length - 1 ? 'polygon(0 0,100% 0,100% 100%,0 100%,14px 50%)' : 'polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)' }}>
-                <div style={{ fontSize: 22, fontWeight: 600, lineHeight: 1 }}>{p.chargement && k > 0 ? '…' : x.v}</div>
-                <div style={{ fontSize: '11.5px', fontWeight: 600, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
+                <div style={{ fontSize: 22, fontWeight: 700, lineHeight: 1 }}>{p.chargement && k > 0 ? '…' : x.v}</div>
+                <div style={{ fontSize: '11.5px', fontWeight: 400, marginTop: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.l}</div>
               </div>
             ))}
           </div>
@@ -113,7 +113,7 @@ export function VueEtape(p: {
                 const fiches = l.map((d) => d.c)
                 return (
                   <div key={j.k} style={{ ...carte, borderColor: j.requis ? 'rgba(155,44,44,.3)' : LIGNE }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: ROUGE }}>{l.length} bloqué{l.length > 1 ? 's' : ''} à « {j.label} »{j.requis && <span style={{ marginLeft: 6, fontSize: '10px', fontWeight: 600, background: '#FBEEEF', color: ROUGE, borderRadius: 4, padding: '1px 5px' }}>REQUIS</span>}</div>
+                    <div style={{ fontSize: '13px', fontWeight: 400, color: ROUGE }}>{l.length} bloqué{l.length > 1 ? 's' : ''} à « {j.label} »{j.requis && <span style={{ marginLeft: 6, fontSize: '10px', fontWeight: 400, background: '#FBEEEF', color: ROUGE, borderRadius: 4, padding: '1px 5px' }}>REQUIS</span>}</div>
                     <div style={{ fontSize: '11.5px', color: MUT, marginTop: 2 }}>{POURQUOI[j.type] ?? 'à faire dans la fiche'}</div>
                     {noms(l)}
                     {j.type === 'mail' && p.i === 0 && p.onPremierMail
@@ -126,12 +126,12 @@ export function VueEtape(p: {
                 )
               })}
               <div style={{ ...carte, borderColor: 'rgba(26,102,41,.35)' }}>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: VERT }}>{prets.length ? `${prets.length} prêt${prets.length > 1 ? 's' : ''} à valider` : 'Personne n’est encore prêt à valider'}</div>
+                <div style={{ fontSize: '13px', fontWeight: 400, color: VERT }}>{prets.length ? `${prets.length} prêt${prets.length > 1 ? 's' : ''} à valider` : 'Personne n’est encore prêt à valider'}</div>
                 {prets.length > 0 && noms(prets, 12)}
               </div>
             </div>
           )}
-          <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: MUT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginTop: 14 }}>⚙ Modifier les cases de cette étape</button>
+          <button type="button" onClick={p.onReglages} style={{ border: 'none', background: 'none', padding: 0, color: MUT, fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', marginTop: 14 }}>⚙ Modifier les cases de cette étape</button>
         </>
       )}
     </div>

@@ -17,11 +17,11 @@ import { fmtE } from './implref'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const inp: React.CSSProperties = { fontFamily: FONT, fontSize: '12px', fontWeight: 600, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 8px', boxSizing: 'border-box' }
-const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, textAlign: 'left', padding: '0 6px 7px 0', borderBottom: '1px solid #E6E0D8', whiteSpace: 'nowrap' }
+const inp: React.CSSProperties = { fontFamily: FONT, fontSize: '12px', fontWeight: 400, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 8, padding: '5px 8px', boxSizing: 'border-box' }
+const th: React.CSSProperties = { fontSize: '9.5px', letterSpacing: '.08em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, textAlign: 'left', padding: '0 6px 7px 0', borderBottom: '1px solid #E6E0D8', whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '5px 6px 5px 0', borderBottom: '1px solid #FBF9F5', verticalAlign: 'middle', fontSize: '12.5px' }
 const ico: React.CSSProperties = { border: 'none', background: 'none', color: '#B8B2A8', cursor: 'pointer', fontSize: '12px', padding: '2px 4px', fontFamily: FONT }
-const pill: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
+const pill: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '3px 10px', fontSize: '11px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }
 
 const cle = (prefix: string) => prefix + Math.random().toString(36).slice(2, 8)
 const clone = (p: ImplPnl): ImplPnl => JSON.parse(JSON.stringify(p))
@@ -81,7 +81,7 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
         <td style={{ ...td, textAlign: 'right' }}>
           <input type="number" step="any" value={p.pct} onChange={(e) => up({ pct: Number(e.target.value) })} title={p.special === 'loyer' ? 'Estimation quand le bail du dossier n’est pas encore connu' : undefined} style={{ ...inp, width: 64, textAlign: 'right' }} />
         </td>
-        <td style={{ ...td, textAlign: 'right', color: '#E38A3C', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+        <td style={{ ...td, textAlign: 'right', color: '#E38A3C', fontWeight: 400, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
           {eur(Number(p.pct || 0))}{p.special === 'loyer' && <span style={{ display: 'block', fontSize: '9.5px', color: '#B8B2A8', fontWeight: 400 }}>lu du bail du dossier</span>}
         </td>
         <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
@@ -96,7 +96,7 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h3 style={{ fontSize: '14px', fontWeight: 600, margin: 0 }}>Compte de résultat réseau <span style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '10.5px', color: '#B08A8F', fontWeight: 400 }}>crm_settings · impl_pnl</span></h3>
+        <h3 style={{ fontSize: '14px', fontWeight: 400, margin: 0 }}>Compte de résultat réseau <span style={{ fontFamily: 'ui-monospace,SFMono-Regular,Menlo,monospace', fontSize: '10.5px', color: '#B08A8F', fontWeight: 400 }}>crm_settings · impl_pnl</span></h3>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: '11px', color: '#7A736A' }}>CA de lecture</span>
         <input type="number" step="1000" value={ca} onChange={(e) => setCa(Number(e.target.value) || 0)} title="Sert à lire les € — chaque dossier applique les % à son plan de CA" style={{ ...inp, width: 110, textAlign: 'right' }} />
@@ -111,11 +111,11 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
           </thead>
           <tbody>
             <tr>
-              <td style={{ ...td, color: '#B8B2A8', fontWeight: 600 }}>CA</td>
-              <td style={{ ...td, fontWeight: 600 }}>Chiffre d'affaires</td>
+              <td style={{ ...td, color: '#B8B2A8', fontWeight: 400 }}>CA</td>
+              <td style={{ ...td, fontWeight: 400 }}>Chiffre d'affaires</td>
               <td style={{ ...td, color: '#B8B2A8', fontSize: '11px' }} colSpan={3}>plan de CA du dossier</td>
-              <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>100 %</td>
-              <td style={{ ...td, textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{fmtE(ca)}</td><td style={td}></td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 400 }}>100 %</td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{fmtE(ca)}</td><td style={td}></td>
             </tr>
             {items.map((it, i) => it.kind === 'rubrique' ? (
               <RubriqueRows key={it.key} it={it} i={i} n={items.length} tot={calc.out[it.key] ?? 0} eur={eur} posteRow={posteRow}
@@ -125,21 +125,21 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
                 onRemove={() => { if (window.confirm(`Retirer la rubrique « ${it.libelle} » et ses ${it.postes.length} poste(s) ?`)) set((xs) => { xs.splice(i, 1) }) }} />
             ) : (
               <tr key={it.key} style={{ background: '#F9EEF0' }}>
-                <td style={{ ...td, color: ACCENT, fontWeight: 600 }}>=</td>
+                <td style={{ ...td, color: ACCENT, fontWeight: 400 }}>=</td>
                 <td style={td}><input value={it.libelle} onChange={(e) => set((xs) => { xs[i].libelle = e.target.value })} style={{ ...inp, width: 210, color: ACCENT }} /></td>
                 <td style={td} colSpan={3}>
-                  <select value={it.a} onChange={(e) => set((xs) => { const x = xs[i]; if (x.kind === 'soustotal') x.a = e.target.value })} style={{ ...inp, appearance: 'auto', cursor: 'pointer', fontWeight: 600 }}>
+                  <select value={it.a} onChange={(e) => set((xs) => { const x = xs[i]; if (x.kind === 'soustotal') x.a = e.target.value })} style={{ ...inp, appearance: 'auto', cursor: 'pointer', fontWeight: 400 }}>
                     <option value="ca">Chiffre d'affaires</option>
                     {soustotauxAvant(i).map((s) => <option key={s.key} value={s.key}>{s.libelle}</option>)}
                   </select>
-                  <span style={{ margin: '0 8px', color: ACCENT, fontWeight: 600 }}>−</span>
-                  <select value={it.b} onChange={(e) => set((xs) => { const x = xs[i]; if (x.kind === 'soustotal') x.b = e.target.value })} style={{ ...inp, appearance: 'auto', cursor: 'pointer', fontWeight: 600 }}>
+                  <span style={{ margin: '0 8px', color: ACCENT, fontWeight: 400 }}>−</span>
+                  <select value={it.b} onChange={(e) => set((xs) => { const x = xs[i]; if (x.kind === 'soustotal') x.b = e.target.value })} style={{ ...inp, appearance: 'auto', cursor: 'pointer', fontWeight: 400 }}>
                     {rubriquesAvant(i).map((r) => <option key={r.key} value={r.key}>{r.libelle}</option>)}
                     <option value="all">toutes les rubriques</option>
                   </select>
                 </td>
-                <td style={{ ...td, textAlign: 'right', color: ACCENT, fontWeight: 600 }}>{pct1(calc.out[it.key] ?? 0)}</td>
-                <td style={{ ...td, textAlign: 'right', color: ACCENT, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.out[it.key] ?? 0)}</td>
+                <td style={{ ...td, textAlign: 'right', color: ACCENT, fontWeight: 400 }}>{pct1(calc.out[it.key] ?? 0)}</td>
+                <td style={{ ...td, textAlign: 'right', color: ACCENT, fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.out[it.key] ?? 0)}</td>
                 <td style={{ ...td, whiteSpace: 'nowrap', textAlign: 'right' }}>
                   <button style={ico} disabled={i === 0} onClick={() => set((xs) => swap(xs, i, i - 1))}>↑</button>
                   <button style={ico} disabled={i === items.length - 1} onClick={() => set((xs) => swap(xs, i, i + 1))}>↓</button>
@@ -149,20 +149,20 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
             ))}
             <tr>
               <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none' }}></td>
-              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', fontWeight: 600 }}>Total charges d'exploitation</td>
+              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', fontWeight: 400 }}>Total charges d'exploitation</td>
               <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', color: '#B8B2A8', fontSize: '11px' }} colSpan={3} title="Le loyer réel du bail remplace son % sur chaque dossier ; la charge financière vient du plan de financement">toutes les rubriques</td>
-              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', textAlign: 'right', fontWeight: 600 }}>{pct1(calc.tot)}</td>
-              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.tot)}</td>
+              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', textAlign: 'right', fontWeight: 400 }}>{pct1(calc.tot)}</td>
+              <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none', textAlign: 'right', fontWeight: 400, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.tot)}</td>
               <td style={{ ...td, borderTop: '2px solid #1C1A17', borderBottom: 'none' }}></td>
             </tr>
             <tr style={{ background: '#F3F8F4' }}>
-              <td style={{ ...td, color: '#1A6629', fontWeight: 600 }}>=</td>
+              <td style={{ ...td, color: '#1A6629', fontWeight: 400 }}>=</td>
               {/* Le texte de ces deux lignes se règle ici (demande client) : « EBITDA »
                   n'est pas le mot de tout le monde. */}
-              <td style={td}><input value={labels.ebitda} onChange={(e) => { setLabels({ ...labels, ebitda: e.target.value }); setDirty(true) }} title="Le texte de cette ligne, tel qu'il apparaît sur les dossiers et le PDF" style={{ ...inp, width: 210, color: '#1A6629', fontWeight: 600 }} /></td>
-              <td style={{ ...td, color: '#7A736A', fontSize: '11px' }} colSpan={3}>chiffre d'affaires − toutes les rubriques · puis, par dossier : − charge financière = <input value={labels.resultat} onChange={(e) => { setLabels({ ...labels, resultat: e.target.value }); setDirty(true) }} title="Le texte de la dernière ligne (résultat après charge financière)" style={{ ...inp, width: 190, fontWeight: 600, fontSize: '11.5px', marginLeft: 4 }} /></td>
-              <td style={{ ...td, textAlign: 'right', fontWeight: 600, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT }}>{pct1(calc.ebitda)}</td>
-              <td style={{ ...td, textAlign: 'right', fontWeight: 600, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.ebitda)}</td>
+              <td style={td}><input value={labels.ebitda} onChange={(e) => { setLabels({ ...labels, ebitda: e.target.value }); setDirty(true) }} title="Le texte de cette ligne, tel qu'il apparaît sur les dossiers et le PDF" style={{ ...inp, width: 210, color: '#1A6629', fontWeight: 400 }} /></td>
+              <td style={{ ...td, color: '#7A736A', fontSize: '11px' }} colSpan={3}>chiffre d'affaires − toutes les rubriques · puis, par dossier : − charge financière = <input value={labels.resultat} onChange={(e) => { setLabels({ ...labels, resultat: e.target.value }); setDirty(true) }} title="Le texte de la dernière ligne (résultat après charge financière)" style={{ ...inp, width: 190, fontWeight: 400, fontSize: '11.5px', marginLeft: 4 }} /></td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 400, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT }}>{pct1(calc.ebitda)}</td>
+              <td style={{ ...td, textAlign: 'right', fontWeight: 400, color: calc.ebitda >= 0 ? '#1A6629' : ACCENT, fontVariantNumeric: 'tabular-nums' }}>{eur(calc.ebitda)}</td>
               <td style={td}></td>
             </tr>
           </tbody>
@@ -173,8 +173,8 @@ export default function PnlEditor({ pnl, onSaved }: { pnl: ImplPnl; onSaved: (r:
         <button style={pill} onClick={() => set((xs) => { xs.push({ kind: 'soustotal', key: cle('s_'), libelle: 'Sous-total', a: 'ca', b: 'all' }) })}>+ sous-total (formule)</button>
         <span style={{ flex: 1 }} />
         {msg && <span style={{ fontSize: '12px', color: msg.startsWith('✓') ? '#1A6629' : '#9B2C2C' }}>{msg}</span>}
-        <span style={{ fontSize: '11px', fontWeight: 600, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 8, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
-        <button onClick={() => void save()} disabled={busy || !dirty} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: '12.5px', fontWeight: 600, fontFamily: FONT, cursor: 'pointer', opacity: busy || !dirty ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
+        <span style={{ fontSize: '11px', fontWeight: 400, color: dirty ? '#8A6215' : '#1A6629', background: dirty ? '#FBF6EC' : '#E7F2EA', borderRadius: 8, padding: '4px 11px' }}>{dirty ? 'Modifié' : 'À jour'}</span>
+        <button onClick={() => void save()} disabled={busy || !dirty} style={{ background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: '12.5px', fontWeight: 400, fontFamily: FONT, cursor: 'pointer', opacity: busy || !dirty ? 0.6 : 1 }}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
       </div>
     </div>
   )
@@ -190,7 +190,7 @@ function RubriqueRows({ it, i, n, tot, eur, posteRow, onName, onMove, onAddPoste
       <tr style={{ background: '#FBF9F5' }}>
         <td style={{ ...td, borderTop: '1px solid #E6E0D8', color: '#B8B2A8' }}>⠿</td>
         <td style={{ ...td, borderTop: '1px solid #E6E0D8' }} colSpan={4}>
-          <input value={it.libelle} onChange={(e) => onName(e.target.value)} style={{ ...inp, width: 230, fontWeight: 600 }} />
+          <input value={it.libelle} onChange={(e) => onName(e.target.value)} style={{ ...inp, width: 230, fontWeight: 400 }} />
           <span style={{ marginLeft: 10, fontSize: '11px', color: '#7A736A' }}>{pct1(tot)} · {eur(tot)}</span>
         </td>
         <td style={{ ...td, borderTop: '1px solid #E6E0D8' }} colSpan={2}></td>

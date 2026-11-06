@@ -28,10 +28,10 @@ const BD = 'rgba(34,34,34,.1)'
 /** Sous ce nombre de journées, on n'affiche pas l'écart d'un accompagnant. */
 const MINI_CALIBRAGE = 4
 
-const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }
+const eyebrow: React.CSSProperties = { fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }
 const card: React.CSSProperties = { background: '#fff', border: '1px solid ' + BD, borderRadius: 12, padding: '18px 20px' }
-const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 14px' }
-const th: React.CSSProperties = { textAlign: 'left', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 600, padding: '0 10px 9px', borderBottom: '1px solid ' + BD }
+const cardTitle: React.CSSProperties = { fontSize: '13px', fontWeight: 400, color: '#1C1A17', margin: '0 0 14px' }
+const th: React.CSSProperties = { textAlign: 'left', fontSize: '10.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: MUT, fontWeight: 400, padding: '0 10px 9px', borderBottom: '1px solid ' + BD }
 const td: React.CSSProperties = { padding: '11px 10px', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: '12.5px' }
 
 const PALIERS = [
@@ -44,7 +44,7 @@ const PALIERS = [
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: string }) {
   return (
     <div style={card}>
-      <div style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
+      <div style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-.02em', color: accent ?? '#1C1A17' }}>{value}</div>
       <div style={{ fontSize: '11.5px', color: MUT, marginTop: 3 }}>{label}</div>
     </div>
   )
@@ -110,7 +110,7 @@ export default function ImmersionSection() {
                   const go = dans.filter((e) => e.decision === 'GO').length
                   return (
                     <tr key={p.label}>
-                      <td style={{ ...td, fontWeight: 600, color: p.couleur, whiteSpace: 'nowrap' }}>{p.label}</td>
+                      <td style={{ ...td, fontWeight: 400, color: p.couleur, whiteSpace: 'nowrap' }}>{p.label}</td>
                       <td style={{ ...td, color: '#5C5852', lineHeight: 1.5 }}>{p.texte}</td>
                       <td style={{ ...td, color: dans.length ? '#1C1A17' : '#B8B2A8' }}>
                         {dans.length ? <>{go} GO · {dans.length - go} NO GO</> : '—'}
@@ -145,16 +145,16 @@ export default function ImmersionSection() {
                   const mot = Math.abs(h.ecart) < 1 ? 'dans la moyenne' : h.ecart > 0 ? 'note plus haut' : 'note plus bas'
                   return (
                     <tr key={h.nom}>
-                      <td style={{ ...td, fontWeight: 600 }}>{h.nom}</td>
+                      <td style={{ ...td, fontWeight: 400 }}>{h.nom}</td>
                       <td style={{ ...td, color: MUT }}>{h.n}</td>
-                      <td style={{ ...td, fontWeight: 600 }}>{h.moy.toFixed(1)}</td>
+                      <td style={{ ...td, fontWeight: 400 }}>{h.moy.toFixed(1)}</td>
                       <td style={td}>
                         {assez ? (
                           <>
                             <div style={{ height: 8, borderRadius: 8, background: '#EDE7DE', maxWidth: 220, overflow: 'hidden' }}>
                               <i style={{ display: 'block', height: '100%', borderRadius: 8, width: `${Math.min(100, (Math.abs(h.ecart) / ecartMax) * 100)}%`, background: col }} />
                             </div>
-                            <span style={{ fontSize: '11px', color: col, fontWeight: 600 }}>
+                            <span style={{ fontSize: '11px', color: col, fontWeight: 400 }}>
                               {h.ecart >= 0 ? '+ ' : '− '}{Math.abs(h.ecart).toFixed(1)} — {mot}
                             </span>
                           </>

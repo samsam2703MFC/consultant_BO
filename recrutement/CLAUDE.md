@@ -8,13 +8,16 @@
   jamais accolé à un texte de longueur variable — les badges doivent rester alignés
   verticalement d'une ligne à l'autre. Voir les colonnes existantes (badge de
   fraîcheur, pastilles micro-modules, badge d'étape x/y) dans `app/crm/web/src/App.tsx`.
-- **Design system du module Marketing — TOUT le CRM** (client, 6 nov. 2026 : document « Design system L'Atelier
-  By — adapter les pages incorporées au module Marketing » + « tout le CRM au Marketing » ; il REMPLACE le style A
-  « Apple clair » d'octobre 2026 — Inter, gris froids, menu #F5F5F7, « aucune pilule » — ne pas y revenir) :
-  · **Police Gotham, deux fichiers** (`styles.css`, famille `'Gotham UI'`) : 400 = `Gotham_Regular.otf` (trait
-  APPUYÉ, le plus fort), 500 = `Gotham_Medium.otf` (PLUS LÉGER que le 400 malgré son nom) ; 600/700 = le 500
-  épaissi par le navigateur. Ne pas « remettre d'ordre » dans les graisses. La famille `'Gotham'` (sept graisses)
-  reste celle des documents imprimés et des e-mails (`DossierImpl.tsx`, `docmerge.ts`) : on n'y touche pas.
+- **Design system du module Marketing — TOUT le CRM** (client, 6 nov. 2026 : « tout le CRM au Marketing », puis
+  `docs/design-system/DESIGN_SYSTEM.md` **v2**, « Décisions du 06/11/2026 » — il REMPLACE le style A « Apple clair »
+  d'octobre 2026 — Inter, gris froids, menu #F5F5F7 — ne pas y revenir) :
+  · **Police Gotham, deux fichiers** (`styles.css`, famille `'Gotham UI'`) : **400 = `Gotham_Medium.otf`** (le trait
+  du texte), **700 = `Gotham_Regular.otf`** (trait appuyé). **Pas de 500 ni de 600.** La famille `'Gotham'` (sept
+  graisses) reste celle des documents imprimés et des e-mails (`DossierImpl.tsx`, `docmerge.ts`) : on n'y touche pas.
+  · **Pas de gras** : tout le texte en 400 (titres d'écran compris). 700 SEULEMENT pour l'entrée active du rail (et le
+  nom de son rond) et les valeurs d'indicateurs (KPI, chiffres ≥ 22 px, code PIN). `<b>` / `<strong>` sont ramenés à
+  400 (`#root b, #root strong`), sauf l'aperçu de newsletter (`.crm-nl-canvas`) et les documents (`.dos-doc`,
+  `.doc-page`). Une nouvelle `fontWeight` s'écrit 400 (700 pour un chiffre-clé).
   · **Jetons** (`:root` de `styles.css`) : encre `#1c1a17` · `--muted-2` `#5c5852` (ce sur quoi on clique) ·
   `--muted` `#7a736a` (ce qui explique) · `--faint` `#B8B2A8` (ce qui range) · fond de page PAPIER `#faf7f2` ·
   en-tête de tableau / panneaux `#FBF9F5` · puce / piste `#EDE7DE` · TOUS les filets `#e6e0d8` · séparations
@@ -24,31 +27,33 @@
   `#5A5A5F`/`#3A3A3C` → `#5C5852`, `#86868B` → `#7A736A`, `#AEAEB2`/`#C7C7CC` → `#B8B2A8`, `#E5E5EA`… →
   `#E6E0D8`, `#F2F2F7` → `#EDE7DE`, `#F8F8FA`/`#FBFBFD`/`#F5F5F7` → `#FBF9F5`, `#EDEDF2` → `#F6EDEE`,
   `rgba(60,60,67,x)` → `rgba(34,34,34,x)`) ; une nouvelle couleur s'écrit avec ces jetons, jamais un gris froid.
-  · **Rayons** : 4 étiquette d'avertissement · 7 onglet de sélecteur · **8 boutons, champs, filtres** · 9 entrées
-  du rail · 10 pastilles de choix, cartouches · **12 cartes, blocs, fenêtres** · **999 pastilles d'état et
-  badges** (les badges des listes sont des PILULES, dans leur colonne de largeur fixe — la règle des colonnes
-  tient). Jamais 14 px et plus. Restent ronds : avatars, ronds du rail, points d'état.
+  · **Aucune pilule** (v2) : badges, pastilles d'état, étiquettes = RECTANGLES de **6 px** (dans leur colonne de
+  largeur fixe — la règle des colonnes tient) ; 4 étiquette d'avertissement · 7 onglet de sélecteur · **8 boutons,
+  champs, filtres** · 9 entrées du rail · 10 cartouches · **12 cartes, blocs, fenêtres**. Jamais 999 / 14 px et plus.
+  Restent ronds : avatars, ronds du rail, points d'état (8 px), piste et bouton d'un interrupteur.
   · **Boutons** : l'action principale en bordeaux plein (UNE par écran) ; les autres BLANCS à filet `#e6e0d8` qui
   fonce au survol (`#5c5852`). Les boutons du CRM dessinés en gris clair (fond `#EDE7DE`) le deviennent par une
   règle de `styles.css` (sélecteur sur leur style en ligne) — un nouveau bouton secondaire s'écrit directement
   blanc à filet. Filtre choisi = bordeaux plein. Focus clavier : contour bordeaux 2 px partout.
-  · Cartes blanches à filet SANS ombre sur le fond papier ; titres d'écran (`h1`) en 400.
+  · Cartes blanches à filet SANS ombre sur le fond papier.
   · **Mode incorporé** : ouvert par le Marketing dans un cadre avec `?embed=1` (`main.tsx`, classe `is-embedded`),
   le CRM masque son rail et sa barre d'onglets ; les liens internes ne changent que le `#…`, `embed=1` reste.
   · Hors du système, et c'est voulu : les aperçus de ce qui part ou s'imprime (e-mails, questionnaire public,
   cartes et pages du DIP, annexe 6 — `docmerge.ts`, `presentation.ts`, `carteZone.ts`, `reseau.ts`,
   `ApercuQuestionnaire.tsx`, `DossierImpl.tsx`) et les applications à part (countdown, tablette, formation),
-  qui ont leur charte crème.
+  qui ont leur charte crème. Le § 13 du document v2 (gabarits des documents et e-mails « version A ») n'est PAS
+  encore appliqué aux modèles : à décider avec le client.
   · Écarts encore ouverts : les fenêtres (modales) gardent leur ombre ; les tailles de texte du CRM ne sont pas
   toutes ramenées à l'échelle du Marketing ; pas de barre supérieure commune (chaque écran porte son titre).
 - **Rail A** (client, 6 nov. 2026 : « réorganiser le rail, les actions les plus utilisées en icônes rondes » —
-  trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de 246 px ;
+  trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de **280 px** (élargi le 6 nov. 2026, client : « élargir le rail de gauche ») ;
   logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
   en RONDS de 44 px, trois par ligne, nom dessous et pastille (prop `favoris` : Candidats · Nouveaux (or) ·
   Messages · Leads · Agenda · Lieux ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
   (prop `actions` : « ＋ Candidat » = Nouveau candidat, « Note » = note rapide, « Aller à » = barre de commande) ;
-  puis les menus, REPLIÉS d'office (celui de l'écran affiché ouvert, choix du poste `atelierby.crm.navOuverts`),
-  libellé en capitales 10 px ; entrées accolées 13 px en 500, l'active teintée de bordeaux en 400 ; compteur =
+  puis les menus, DÉPLIÉS d'office comme avant le rail A (client, 6 nov. 2026 : « revenir au rail précédent
+  (fonctionnement) » — un titre replie son menu, choix du poste `atelierby.crm.navReplies`, celui de l'écran affiché
+  reste ouvert ; les modes par section proposés en maquettes ne sont PAS retenus), libellé en capitales 10 px ; entrées accolées 13 px en 400, l'active teintée de bordeaux en 700 ; compteur =
   un nombre bordeaux à droite, sans pastille pleine. Paramètres, Aide, puis le compte en cartouche. Tablette :
   ronds et actions masqués (la ligne qui défile) ; téléphone : la barre d'onglets du bas, inchangée.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape

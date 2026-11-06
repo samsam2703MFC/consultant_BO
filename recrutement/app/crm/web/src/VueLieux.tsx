@@ -77,7 +77,7 @@ export function VueLieux(p: {
       <section className="crm-vliste" aria-label="Localisations">
         <div style={{ padding: '14px 14px 10px', borderBottom: `1px solid ${LIGNE}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Localisations</h1>
+            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }}>Localisations</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{p.lieux.filter((l) => !l.sansLieu).length}</span>
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 10 }}>
               <button type="button" onClick={p.onCarte} style={lien}>🗺 Carte</button>
@@ -100,7 +100,7 @@ export function VueLieux(p: {
                 {sep && <div className="crm-vsep">{g}</div>}
                 <button type="button" onClick={() => p.onChoisir(l.k)} className={'crm-vit' + (on ? ' crm-vit-on' : '')} aria-current={on || undefined}>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: l.sansLieu ? 'italic' : undefined }}>{l.label}</span>
+                    <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: l.sansLieu ? 'italic' : undefined }}>{l.label}</span>
                     <span style={{ display: 'block', fontSize: '11.5px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {l.ouverts.length ? `${l.ouverts.length} candidat${l.ouverts.length > 1 ? 's' : ''} · le plus avancé : ${best.c.name.split(/\s+/)[0]}` : l.opp?.assignedName ? `★ attribué à ${l.opp.assignedName}` : 'aucun candidat en cours'}
                     </span>
@@ -156,13 +156,13 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
   if (!o && !L.sansLieu) gestes.push({ texte: <>« {L.label} » n'est pas un emplacement du CRM : le <b>créer</b></>, bouton: 'Gérer', onClick: p.onGerer, urgent: false })
 
   const carte: React.CSSProperties = { background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '14px 16px' }
-  const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 600, margin: '0 0 8px' }
+  const kick: React.CSSProperties = { fontSize: '10.5px', letterSpacing: '.14em', textTransform: 'uppercase', color: MUT, fontWeight: 400, margin: '0 0 8px' }
   const ligne: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }
   const tuile = (n: React.ReactNode, l: string, rouge = false) => (
-    <div style={{ ...carte, padding: '11px 14px' }}><div style={{ fontSize: 22, fontWeight: 600, color: rouge ? ROUGE : '#1C1A17', lineHeight: 1.15 }}>{n}</div><div style={{ fontSize: '11.5px', color: MUT, fontWeight: 600 }}>{l}</div></div>
+    <div style={{ ...carte, padding: '11px 14px' }}><div style={{ fontSize: 22, fontWeight: 700, color: rouge ? ROUGE : '#1C1A17', lineHeight: 1.15 }}>{n}</div><div style={{ fontSize: '11.5px', color: MUT, fontWeight: 400 }}>{l}</div></div>
   )
   const coche = (ok: boolean, texte: React.ReactNode) => (
-    <div style={ligne}><span style={{ width: 14, flex: '0 0 auto', fontWeight: 600, color: ok ? VERT : ROUGE }}>{ok ? '✓' : '✗'}</span><span style={{ flex: 1 }}>{texte}</span></div>
+    <div style={ligne}><span style={{ width: 14, flex: '0 0 auto', fontWeight: 400, color: ok ? VERT : ROUGE }}>{ok ? '✓' : '✗'}</span><span style={{ flex: 1 }}>{texte}</span></div>
   )
   return (
     <div className="crm-ens" style={{ padding: '20px 24px 40px' }}>
@@ -194,9 +194,9 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
           {gestes.length === 0 && <div style={{ fontSize: '12.5px', color: MUT }}>Rien en attente : tout est à jour.</div>}
           {gestes.slice(0, 12).map((g, k) => (
             <div key={k} style={{ ...ligne, borderTop: k ? ligne.borderTop : 'none' }}>
-              <span style={{ width: 18, flex: '0 0 auto', fontWeight: 600, color: g.urgent ? ROUGE : MUT }}>{k + 1}</span>
+              <span style={{ width: 18, flex: '0 0 auto', fontWeight: 400, color: g.urgent ? ROUGE : MUT }}>{k + 1}</span>
               <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4 }}>{g.texte}</span>
-              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
+              <button type="button" onClick={g.onClick} style={{ flex: '0 0 auto', border: g.urgent ? 'none' : `1px solid ${ACCENT}`, background: g.urgent ? ACCENT : '#fff', color: g.urgent ? '#fff' : ACCENT, borderRadius: 8, padding: '4px 11px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>{g.bouton}</button>
             </div>
           ))}
           {gestes.length > 12 && <div style={{ fontSize: '11.5px', color: MUT, marginTop: 6 }}>+ {gestes.length - 12} autres</div>}
@@ -212,7 +212,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
               return (
                 <button key={l.idx} type="button" onClick={() => p.onOuvrirCandidat(l.idx)}
                   style={{ ...ligne, border: 'none', borderTop: k ? `1px solid ${LIGNE}` : 'none', width: '100%', background: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', color: '#1C1A17' }}>
-                  <span style={{ width: 26, height: 26, borderRadius: '50%', background: col, color: phaseInk(col), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 600, flex: '0 0 auto' }}>{initialesDe(l.c.name)}</span>
+                  <span style={{ width: 26, height: 26, borderRadius: '50%', background: col, color: phaseInk(col), display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 400, flex: '0 0 auto' }}>{initialesDe(l.c.name)}</span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.c.name}</b>
                     <span style={{ display: 'block', fontSize: '11px', color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.stages[i]?.name}</span>
@@ -247,7 +247,7 @@ function DetailLieu({ L, p }: { L: LieuVue; p: Parameters<typeof VueLieux>[0] })
   )
 }
 
-const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
-const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
-const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 600, background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '1px 5px', boxSizing: 'border-box' }
+const lien: React.CSSProperties = { border: 'none', background: 'none', padding: 0, color: ACCENT, fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const bouton: React.CSSProperties = { border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', flex: '0 0 auto' }
+const pastille: React.CSSProperties = { display: 'inline-block', minWidth: 20, fontSize: '10px', fontWeight: 400, background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '1px 5px', boxSizing: 'border-box' }
 export type { MotifATraiter }

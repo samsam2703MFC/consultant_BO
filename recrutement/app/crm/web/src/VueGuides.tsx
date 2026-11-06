@@ -39,10 +39,10 @@ const SEC = '#5C5852'
 const LIGNE = 'rgba(34,34,34,.1)'
 const GRIS = '#EDE7DE'
 
-const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
+const btn: React.CSSProperties = { border: '0.5px solid transparent', background: GRIS, color: '#1C1A17', borderRadius: 8, padding: '4px 10px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }
 const btnP: React.CSSProperties = { ...btn, background: ACCENT, color: '#fff' }
 const champ: React.CSSProperties = { border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: '5px 8px', fontSize: 13, fontFamily: 'inherit', background: '#fff', minWidth: 0, width: '100%' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 999, fontSize: 11.5, fontWeight: 500, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', ...(w ? { width: w } : {}) })
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, padding: '0 6px', borderRadius: 6, fontSize: 11.5, fontWeight: 400, background: bg, color: fg, whiteSpace: 'nowrap', flex: '0 0 auto', ...(w ? { width: w } : {}) })
 const B_OK = badge('#E7F1E8', VERT), B_AMB = badge('#FBF1E1', AMBRE), B_RUB = badge('#F6E8EA', ACCENT), B_GR = badge(GRIS, SEC), B_BL = badge('#E8EEF8', BLEU)
 const QUI_STYLE: Record<GdQui, React.CSSProperties> = { franchise: B_GR, atelier: B_RUB, ensemble: badge('#F3EAF6', '#6B2A86'), formateurs: B_BL }
 
@@ -85,7 +85,7 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
   if (!v) {
     return (
       <div style={{ padding: '24px 4px' }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>Guides</h1>
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }}>Guides</h1>
         <p style={{ color: erreur ? ACCENT : MUT, fontSize: 14 }}>{erreur ? <>Les guides n’ont pas pu être lus ({erreur}). <button style={btn} onClick={lire}>Réessayer</button></> : 'Lecture…'}</p>
       </div>
     )
@@ -95,7 +95,7 @@ export default function VueGuides({ onglet, onOnglet, stages, onFlash, onOuvrirF
   return (
     <div style={{ padding: '8px 4px 40px' }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 600, letterSpacing: '-.01em', flex: '1 1 auto' }}
+        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400, letterSpacing: '-.01em', flex: '1 1 auto' }}
           title="Ce qui suit la signature : qui fait quoi, le Guide pré-ouverture, le Guide des formations et compétences, l’examen et les renouvellements">Guides</h1>
         <button style={btn} onClick={lire} title="Relire">↻</button>
       </div>
@@ -185,7 +185,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
   const filtre = (l: Ligne[]) => l.filter((x) => !quiF || x.qui === quiF)
   const Tableau = ({ titre, lignes }: { titre: string; lignes: Ligne[] }) => (
     <>
-      <div style={{ padding: '8px 10px', background: '#FBF9F5', color: ACCENT, fontWeight: 500, fontSize: 13.5, borderBottom: `0.5px solid ${LIGNE}` }}>{titre}</div>
+      <div style={{ padding: '8px 10px', background: '#FBF9F5', color: ACCENT, fontWeight: 400, fontSize: 13.5, borderBottom: `0.5px solid ${LIGNE}` }}>{titre}</div>
       {filtre(lignes).map((l, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 10px', borderBottom: `0.5px solid ${LIGNE}`, fontSize: 13 }}>
           <span style={{ width: 92, flex: '0 0 auto', color: SEC }}>{l.quand}</span>
@@ -206,7 +206,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
           <button key={x.nom} onClick={() => setSel(x.nom)}
             style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 8, padding: '8px 8px', border: 0, borderRadius: 7, background: x.nom === d.nom ? '#F6EDEE' : 'transparent', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', marginBottom: 2 }}>
             <span style={{ flex: '1 1 auto', minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 13.5, fontWeight: x.nom === d.nom ? 500 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
+              <span style={{ display: 'block', fontSize: 13.5, fontWeight: x.nom === d.nom ? 400 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom}</span>
               <span style={{ display: 'block', fontSize: 11.5, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.zone || '—'}</span>
             </span>
             <span style={{ ...(x.contrat.aSigne ? B_OK : B_AMB), width: 74 }}>{x.contrat.aSigne ? 'Contrat ✓' : 'DIP'}</span>
@@ -220,7 +220,7 @@ function ParDossier({ v, stages, onFlash, onMaj, onOuvrirFiche, onGenerer, onCou
       </div>
       <div style={{ flex: '1 1 820px', minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-          <button style={{ border: 0, background: 'none', padding: 0, fontSize: 16, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }} onClick={() => onOuvrirFiche(d.nom)} title="Ouvrir la fiche">{d.nom}</button>
+          <button style={{ border: 0, background: 'none', padding: 0, fontSize: 16, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }} onClick={() => onOuvrirFiche(d.nom)} title="Ouvrir la fiche">{d.nom}</button>
           <span style={{ color: MUT, fontSize: 13 }}>{d.zone}{ouv ? ` · ouverture le ${jja(ouv)}` : ''} · {d.etapeNom}</span>
         </div>
         <div style={{ overflowX: 'auto', border: `0.5px solid ${LIGNE}`, borderRadius: 10 }}>
@@ -271,7 +271,7 @@ function Pack({ d, onFlash, onMaj }: { d: GdDossier; onFlash: (ok: boolean, m: s
   return (
     <div style={{ border: `1px solid ${d.packLe ? LIGNE : ACCENT}`, borderRadius: 10, padding: '12px 14px', marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-        <b style={{ fontWeight: 500, flex: 1 }}>Pack de signature du contrat</b>
+        <b style={{ fontWeight: 400, flex: 1 }}>Pack de signature du contrat</b>
         {d.packLe && <span style={B_OK}>✓ {jj(d.packLe)}</span>}
       </div>
       <div style={{ fontSize: 12, color: MUT, margin: '2px 0 8px' }}>{d.nom} · {d.lang === 'nl' ? 'en néerlandais' : 'en français'}</div>
@@ -296,7 +296,7 @@ function Pack({ d, onFlash, onMaj }: { d: GdDossier; onFlash: (ok: boolean, m: s
       </div>
       {apercu && (
         <div style={{ marginTop: 10, border: `0.5px solid ${LIGNE}`, borderRadius: 8, padding: 10, background: '#FBF9F5', fontSize: 12.5, whiteSpace: 'pre-wrap' }}>
-          <b style={{ fontWeight: 500 }}>{apercu.objet}</b>{'\n\n'}{apercu.corps}
+          <b style={{ fontWeight: 400 }}>{apercu.objet}</b>{'\n\n'}{apercu.corps}
         </div>
       )}
     </div>
@@ -339,7 +339,7 @@ function FormateursDossier({ d, onFlash, onMaj }: { d: GdDossier; onFlash: (ok: 
       {qr && createPortal(
         <div onClick={() => setQr(null)} style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(0,0,0,.35)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 20, textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
-            <div style={{ fontWeight: 500, marginBottom: 10 }}>{qr.nom}</div>
+            <div style={{ fontWeight: 400, marginBottom: 10 }}>{qr.nom}</div>
             <Qr url={qr.url} taille={260} />
             <div style={{ marginTop: 10 }}><button style={btn} onClick={() => copier(qr.url)}>⧉ Copier le lien</button></div>
           </div>
@@ -452,7 +452,7 @@ function GuidePreouverture({ v, onFlash, onMaj, onGenerer, stages }: {
       </div>
       <div style={{ flex: '1 1 auto', minWidth: 0 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-          <input value={t(s.titre)} onChange={(e) => majSection(s.k, { titre: setT(s.titre, e.target.value) })} style={{ ...champ, fontSize: 15, fontWeight: 500, flex: '1 1 260px', width: 'auto' }} placeholder={lang === 'nl' ? 'Titel (Nederlands)' : 'Titre'} />
+          <input value={t(s.titre)} onChange={(e) => majSection(s.k, { titre: setT(s.titre, e.target.value) })} style={{ ...champ, fontSize: 15, fontWeight: 400, flex: '1 1 260px', width: 'auto' }} placeholder={lang === 'nl' ? 'Titel (Nederlands)' : 'Titre'} />
           <div style={{ display: 'flex', gap: 2 }}>
             {(['fr', 'nl'] as const).map((l) => <button key={l} style={{ ...btn, background: lang === l ? '#1C1A17' : GRIS, color: lang === l ? '#fff' : '#1C1A17' }} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
           </div>
@@ -618,7 +618,7 @@ function Formations({ r, onR, onFlash, reseau, reseauErr, onRelireReseau }: {
         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
           {!f && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
-              <b style={{ fontWeight: 500, fontSize: 14 }}>Bloc {b.n} · {b.fr}</b>
+              <b style={{ fontWeight: 400, fontSize: 14 }}>Bloc {b.n} · {b.fr}</b>
               <span style={{ fontSize: 12.5, color: MUT }}>{b.role} · {b.fo}</span>
               <span style={{ flex: 1 }} />
               <span style={{ fontSize: 12.5, color: SEC }}>Heures prévues</span>
@@ -668,7 +668,7 @@ function FicheCompetence({ it, bloc, onPoser, reseau }: { it: FmtItemRef; bloc: 
   return (
     <div className="crm-gd-cote" style={{ width: 340, flex: '0 0 auto', border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '12px 14px' }}>
       <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT }}>{it.fo}{it.fo !== it.id ? ` · ${it.id}` : ''} · BLOC {bloc.n}</div>
-      <div style={{ fontSize: 15, fontWeight: 500, margin: '2px 0 10px' }}>{it.fr}</div>
+      <div style={{ fontSize: 15, fontWeight: 400, margin: '2px 0 10px' }}>{it.fr}</div>
       <label style={{ display: 'block', fontSize: 12, color: MUT, marginBottom: 2 }} title="Ce que le formateur VOIT pour cocher « Réussi » — il le lit dans son application et sur la fiche de validation imprimée">
         Réussi si… {it.critPropose && <span style={{ ...B_AMB, marginLeft: 4 }}>proposé</span>}
       </label>
@@ -747,11 +747,11 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
     <div className="crm-gd-exam" style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
       <div style={{ flex: '1 1 auto', minWidth: 0 }}>
         <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
-          <b style={{ fontWeight: 500 }}>Règles du parcours</b>
+          <b style={{ fontWeight: 400 }}>Règles du parcours</b>
           {[
-            { k: 'examen' as const, txt: <><b style={{ fontWeight: 500 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige le bloc 10 « Mise en route · examen » validé et signé, ses compétences bloquantes réussies</>, manque: !exam },
-            { k: 'ouverture' as const, txt: <><b style={{ fontWeight: 500 }}>{ouv ?? 'Étape « Ouverture »'}</b> : grisée tant que l’attestation de fin de formation n’est pas délivrée (toutes les compétences bloquantes réussies)</>, manque: !ouv },
-            { k: 'equipe' as const, txt: <><b style={{ fontWeight: 500 }}>Équipe formée</b> : l’ouverture attend aussi que chaque collaborateur ait validé son plan de formation</>, manque: !ouv },
+            { k: 'examen' as const, txt: <><b style={{ fontWeight: 400 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige le bloc 10 « Mise en route · examen » validé et signé, ses compétences bloquantes réussies</>, manque: !exam },
+            { k: 'ouverture' as const, txt: <><b style={{ fontWeight: 400 }}>{ouv ?? 'Étape « Ouverture »'}</b> : grisée tant que l’attestation de fin de formation n’est pas délivrée (toutes les compétences bloquantes réussies)</>, manque: !ouv },
+            { k: 'equipe' as const, txt: <><b style={{ fontWeight: 400 }}>Équipe formée</b> : l’ouverture attend aussi que chaque collaborateur ait validé son plan de formation</>, manque: !ouv },
           ].map((x) => (
             <div key={x.k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: `0.5px solid ${LIGNE}`, fontSize: 13 }}>
               <Interrupteur on={v.regles[x.k]} onClick={() => regle(x.k)} titre={v.regles[x.k] ? 'Règle active' : 'Règle éteinte'} />
@@ -790,7 +790,7 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
         {v.renouvellements.slice(0, 30).map((x, i) => (
           <div key={i} style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
-              <b style={{ fontWeight: 500, flex: 1, fontSize: 13 }}>{x.titre}</b>
+              <b style={{ fontWeight: 400, flex: 1, fontSize: 13 }}>{x.titre}</b>
               <span style={{ ...(x.jours < 0 ? B_RUB : x.jours <= 30 ? B_AMB : B_GR), width: 92 }}>{x.jours < 0 ? `dépassé ${-x.jours} j` : `dans ${x.jours > 60 ? `${Math.round(x.jours / 30)} mois` : `${x.jours} j`}`}</span>
             </div>
             <div style={{ fontSize: 12, color: MUT, marginTop: 2 }}>{x.prospect} · tous les {x.mois} mois · avant le {jja(x.echeance)}{x.formateur ? ` · ${x.formateur}` : ''}</div>

@@ -126,7 +126,7 @@ export function CampaignMap({ stores, candidates, height = 420, onSelect }: {
       <div ref={ref} style={{ height, borderRadius: 12, border: '1px solid rgba(34,34,34,.12)', zIndex: 0 }} />
       {/* Légende : une paire de couleurs par magasin — foncé = le magasin,
           clair = les candidats qui lui sont rattachés. */}
-      <div style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 500, background: 'rgba(255,255,255,.95)', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 5, fontSize: '11px', color: '#5C5852', fontWeight: 600, maxWidth: 260 }}>
+      <div style={{ position: 'absolute', left: 10, bottom: 10, zIndex: 500, background: 'rgba(255,255,255,.95)', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 5, fontSize: '11px', color: '#5C5852', fontWeight: 400, maxWidth: 260 }}>
         {stores.map((st) => {
           const pair = storeColorMap(stores).get(st.id) ?? UNLINKED
           return (
@@ -202,8 +202,8 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
 
   const row: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: '12.5px' }
   const k: React.CSSProperties = { color: '#7A736A' }
-  const v: React.CSSProperties = { fontWeight: 600, color: '#1C1A17', textAlign: 'right' }
-  const h4: React.CSSProperties = { fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 600, margin: '16px 0 8px' }
+  const v: React.CSSProperties = { fontWeight: 400, color: '#1C1A17', textAlign: 'right' }
+  const h4: React.CSSProperties = { fontSize: '11px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 400, margin: '16px 0 8px' }
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 640, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18, fontFamily: "'Gotham UI',-apple-system,system-ui,sans-serif", color: '#1C1A17' }}>
@@ -252,11 +252,11 @@ export function GeoMarkerModal({ sel, data, onClose }: { sel: GeoSelection; data
             <h3 style={h4}>Comparaison des régions</h3>
             {provList.map(([p, n]) => (
               <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '4px 0' }}>
-                <span style={{ flex: '0 0 150px', fontSize: '12px', color: p === province ? ACCENT : '#5C5852', fontWeight: p === province ? 700 : 400 }}>{p}</span>
+                <span style={{ flex: '0 0 150px', fontSize: '12px', color: p === province ? ACCENT : '#5C5852', fontWeight: p === province ? 400 : 400 }}>{p}</span>
                 <div style={{ flex: 1, height: 8, borderRadius: 8, background: '#EDE7DE', overflow: 'hidden' }}>
                   <div style={{ height: '100%', width: (n / Math.max(1, provList[0][1]) * 100) + '%', background: p === province ? ACCENT : '#C9C3B8' }} />
                 </div>
-                <span style={{ flex: '0 0 26px', textAlign: 'right', fontSize: '12px', fontWeight: 600 }}>{n}</span>
+                <span style={{ flex: '0 0 26px', textAlign: 'right', fontSize: '12px', fontWeight: 400 }}>{n}</span>
               </div>
             ))}
           </>)}
@@ -350,11 +350,11 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
   }
 
   const panel: React.CSSProperties = { background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', boxShadow: 'none' }
-  const h3: React.CSSProperties = { fontSize: '13px', fontWeight: 600, color: '#1C1A17', margin: '0 0 10px' }
+  const h3: React.CSSProperties = { fontSize: '13px', fontWeight: 400, color: '#1C1A17', margin: '0 0 10px' }
   const fsel: React.CSSProperties = { fontFamily: 'inherit', fontSize: '12.5px', color: '#5C5852', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 10px', cursor: 'pointer' }
   const th = (key: keyof GeoCandidate, label: string) => (
     <th onClick={() => setSort((s) => ({ key, dir: s.key === key ? (s.dir === 1 ? -1 : 1) : 1 }))}
-      style={{ textAlign: 'left', fontSize: '11px', letterSpacing: '.06em', textTransform: 'uppercase', color: sort.key === key ? ACCENT : '#7A736A', fontWeight: 600, padding: '6px 10px', borderBottom: '1px solid rgba(34,34,34,.1)', cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>
+      style={{ textAlign: 'left', fontSize: '11px', letterSpacing: '.06em', textTransform: 'uppercase', color: sort.key === key ? ACCENT : '#7A736A', fontWeight: 400, padding: '6px 10px', borderBottom: '1px solid rgba(34,34,34,.1)', cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}>
       {label}{sort.key === key ? (sort.dir === 1 ? ' ▲' : ' ▼') : ''}
     </th>
   )
@@ -435,7 +435,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
               <h3 style={{ ...h3, margin: 0 }}>Candidats ({sorted.length})</h3>
             </button>
             <button onClick={exportCsv} disabled={sorted.length === 0}
-              style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+              style={{ border: '1px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 14px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
               ⬇ Exporter CSV
             </button>
           </div>
@@ -446,7 +446,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
                 <tbody>
                   {sorted.map((c, i) => (
                     <tr key={i}>
-                      <td style={{ ...td, fontWeight: 600 }}>{c.name}{!c.geocoded && <span title="Adresse non géocodable — absent de la carte" style={{ marginLeft: 6, fontSize: '10px', fontWeight: 600, color: '#a97f10', background: '#FDF3DC', borderRadius: 8, padding: '1px 7px' }}>hors carte</span>}</td>
+                      <td style={{ ...td, fontWeight: 400 }}>{c.name}{!c.geocoded && <span title="Adresse non géocodable — absent de la carte" style={{ marginLeft: 6, fontSize: '10px', fontWeight: 400, color: '#a97f10', background: '#FDF3DC', borderRadius: 8, padding: '1px 7px' }}>hors carte</span>}</td>
                       <td style={td}>{(() => {
                         const st = c.storeId != null ? data.stores.find((x) => x.id === c.storeId) : undefined
                         const pair = (c.storeId != null ? storeColorMap(data.stores).get(c.storeId) : undefined) ?? UNLINKED
@@ -457,7 +457,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
                       <td style={td}>{c.distanceKm == null ? '—' : c.distanceKm + ' km'}</td>
                       <td style={td}><StageBadge idx={c.stageIdx} total={data.stageCount} /></td>
                       <td style={td}><ModulesBadge m={c.modules} /></td>
-                      <td style={{ ...td, color: c.status === 'converti' ? GREEN : c.status === 'arrêté' ? RUBY : '#5C5852', fontWeight: 600 }}>{c.status}</td>
+                      <td style={{ ...td, color: c.status === 'converti' ? GREEN : c.status === 'arrêté' ? RUBY : '#5C5852', fontWeight: 400 }}>{c.status}</td>
                       <td style={td}>{c.createdAt ? c.createdAt.slice(0, 10) : '—'}</td>
                     </tr>
                   ))}
@@ -477,7 +477,7 @@ export default function GeoSection({ campaigns }: { campaigns: Campaign[] }) {
 function StageBadge({ idx, total }: { idx?: number; total: number }) {
   if (idx == null || total <= 0) return <span style={{ color: '#B8B2A8' }}>—</span>
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 600, background: '#EDE7DE', color: '#5C5852', borderRadius: 8, padding: '2px 9px', whiteSpace: 'nowrap' }}>
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '11px', fontWeight: 400, background: '#EDE7DE', color: '#5C5852', borderRadius: 8, padding: '2px 9px', whiteSpace: 'nowrap' }}>
       {Math.min(idx + 1, total)}<span style={{ fontWeight: 400, color: '#7A736A' }}>/{total}</span>
     </span>
   )
@@ -488,8 +488,8 @@ function ModulesBadge({ m }: { m?: { done: number; total: number } | null }) {
   const ok = m.done >= m.total
   return (
     <span title={`${m.done}/${m.total} micro-module${m.total > 1 ? 's' : ''} rempli${m.done > 1 ? 's' : ''}`}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11px', fontWeight: 600, borderRadius: 8, padding: '2px 9px', whiteSpace: 'nowrap', background: ok ? '#E7F2EA' : '#FBEEEF', color: ok ? GREEN : RUBY, border: '1px solid ' + (ok ? 'rgba(26,102,41,.25)' : 'rgba(155,44,44,.25)') }}>
-      {ok ? '✓ oui' : '✗ non'}<span style={{ fontWeight: 500, opacity: .75 }}>{m.done}/{m.total}</span>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '11px', fontWeight: 400, borderRadius: 8, padding: '2px 9px', whiteSpace: 'nowrap', background: ok ? '#E7F2EA' : '#FBEEEF', color: ok ? GREEN : RUBY, border: '1px solid ' + (ok ? 'rgba(26,102,41,.25)' : 'rgba(155,44,44,.25)') }}>
+      {ok ? '✓ oui' : '✗ non'}<span style={{ fontWeight: 400, opacity: .75 }}>{m.done}/{m.total}</span>
     </span>
   )
 }
@@ -497,7 +497,7 @@ function ModulesBadge({ m }: { m?: { done: number; total: number } | null }) {
 function SectionTitle() {
   return (
     <div>
-      <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 600, margin: 0 }}>Par campagne</p>
+      <p style={{ fontSize: '11px', letterSpacing: '.16em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400, margin: 0 }}>Par campagne</p>
       <h2 style={{ fontSize: '19px', fontWeight: 400, letterSpacing: '-.01em', margin: '3px 0 0' }}>📍 Analyse de localisation</h2>
     </div>
   )
@@ -505,7 +505,7 @@ function SectionTitle() {
 function Kpi({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '13px 16px' }}>
-      <div style={{ fontSize: '22px', fontWeight: 600, letterSpacing: '-.02em', color: '#1C1A17' }}>{value}</div>
+      <div style={{ fontSize: '22px', fontWeight: 700, letterSpacing: '-.02em', color: '#1C1A17' }}>{value}</div>
       <div style={{ fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>{label}</div>
     </div>
   )
@@ -520,7 +520,7 @@ function HBars({ data, color }: { data: { label: string; value: number }[]; colo
           <div style={{ flex: 1, height: 9, borderRadius: 8, background: '#EDE7DE', overflow: 'hidden' }}>
             <div style={{ height: '100%', width: (d.value / max * 100) + '%', background: color, transition: 'width .35s ease' }} />
           </div>
-          <span style={{ flex: '0 0 30px', textAlign: 'right', fontSize: '12px', fontWeight: 600, color: '#1C1A17' }}>{d.value}</span>
+          <span style={{ flex: '0 0 30px', textAlign: 'right', fontSize: '12px', fontWeight: 400, color: '#1C1A17' }}>{d.value}</span>
         </div>
       ))}
     </div>

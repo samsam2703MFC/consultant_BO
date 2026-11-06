@@ -30,7 +30,7 @@ const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 const ACCENT = '#8D1D2C'
 const AMBRE = '#8A6215'
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '7px 9px' }
-const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '8px 14px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 export default function VariablesAnnexe({ code, zIndex = 270, onClose, onSaved }: { code: string; zIndex?: number; onClose: () => void; onSaved?: () => void }) {
   const def = ANNEXE_VARS.find((a) => a.code === code)
@@ -75,13 +75,13 @@ export default function VariablesAnnexe({ code, zIndex = 270, onClose, onSaved }
       <div style={{ background: '#fff', borderRadius: 12, width: 'min(920px, 100%)', maxHeight: 'calc(100vh - 32px)', display: 'flex', flexDirection: 'column', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '16px 20px', borderBottom: '1px solid #E6E0D8' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '16px', fontWeight: 600 }} title="Les mêmes pour chaque DIP : lues dans le certificat déposé pour l’annexe, enregistrées une fois, jamais demandées dans Générer">Variables de l’annexe {def.no} — {def.titre}</div>
+            <div style={{ fontSize: '16px', fontWeight: 400 }} title="Les mêmes pour chaque DIP : lues dans le certificat déposé pour l’annexe, enregistrées une fois, jamais demandées dans Générer">Variables de l’annexe {def.no} — {def.titre}</div>
           </div>
           <button onClick={onClose} aria-label="Fermer" style={{ width: 30, height: 30, borderRadius: 8, border: 'none', background: '#EDE7DE', cursor: 'pointer', fontSize: '15px' }}>✕</button>
         </div>
         <div style={{ padding: '14px 20px', overflowY: 'auto', flex: '1 1 auto' }}>
           {/* Les fichiers de l'annexe, lus */}
-          <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, marginBottom: 6 }}>Certificats déposés</div>
+          <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, marginBottom: 6 }}>Certificats déposés</div>
           {lu === undefined && <div style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture des certificats…</div>}
           {lu === null && <div style={{ fontSize: '12.5px', color: '#B42318' }}>⚠ Les certificats n’ont pas pu être lus.</div>}
           {lu && !lu.fichiers.length && <div style={{ fontSize: '12.5px', color: '#B42318' }}>⚠ Aucun certificat déposé pour l’annexe : Registre légal → le document → « Annexe du DIP ».</div>}
@@ -93,7 +93,7 @@ export default function VariablesAnnexe({ code, zIndex = 270, onClose, onSaved }
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: '12.5px' }}>
                     <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📄 {f.nom}</span>
                     <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: '11px', color: '#5C5852' }}>{f.lang ? f.lang.toUpperCase() : 'tous'}</span>
-                    <span style={{ width: 150, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 6px', fontSize: '11px', fontWeight: 600,
+                    <span style={{ width: 150, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 6px', fontSize: '11px', fontWeight: 400,
                       ...(f.lisible ? (Object.keys(f.champs).length ? { background: '#E7F4EC', color: '#1F7A45' } : { background: '#FBF3E6', color: AMBRE }) : { background: '#FDF0EF', color: '#B42318' }) }}
                       title={f.lisible ? undefined : 'Pas de texte dans ce PDF (un scan) : saisie à la main'}>
                       {f.lisible ? (Object.keys(f.champs).length ? `${Object.keys(f.champs).filter((k) => !k.endsWith('.nl')).length} champ(s) reconnu(s)` : 'rien reconnu') : 'scan · illisible'}
@@ -109,7 +109,7 @@ export default function VariablesAnnexe({ code, zIndex = 270, onClose, onSaved }
 
           {/* Les variables : valeur enregistrée · ce qui est lu dans le certificat */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <div style={{ flex: 1, fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>Variables</div>
+            <div style={{ flex: 1, fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }}>Variables</div>
             {aReprendre.length > 0 && <button type="button" onClick={() => setVal((v) => ({ ...v, ...Object.fromEntries(aReprendre.map((c) => [c.cle, reconnus[c.cle]])) }))} style={{ ...btn, padding: '5px 10px', fontSize: '12px' }}>↙ Reprendre tout ce qui est lu ({aReprendre.length})</button>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -5,10 +5,10 @@ import { TraductionsModele } from './Traductions'
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
 
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 6 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
-const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 const NEW_FIELD = (): FormField => ({ label: '', ftype: 'text', options: [], required: false, help: '' })
 const hasOptions = (t: FormFieldType) => t === 'choice' || t === 'multi' || t === 'dispo'
@@ -39,7 +39,7 @@ function NotifyBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
   }
   return (
     <div style={{ marginTop: 20, borderTop: '1px solid rgba(34,34,34,.08)', paddingTop: 18 }}>
-      <div style={{ fontSize: '13px', fontWeight: 600, color: '#1C1A17' }}>Notification au consultant</div>
+      <div style={{ fontSize: '13px', fontWeight: 400, color: '#1C1A17' }}>Notification au consultant</div>
       <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 3, lineHeight: 1.5 }}>
         Variables : <b>{'{nom}'}</b>, <b>{'{zone}'}</b>, <b>{'{formulaire}'}</b>, <b>{'{email}'}</b>.
       </div>
@@ -54,7 +54,7 @@ function NotifyBlock({ settings, onSaved }: { settings: AiSettings; onSaved: (s:
         </div>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12 }}>
-        <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg ? (msg.ok ? '#1A6629' : ACCENT) : 'transparent' }}>{msg?.text ?? '.'}</span>
+        <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg ? (msg.ok ? '#1A6629' : ACCENT) : 'transparent' }}>{msg?.text ?? '.'}</span>
         <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer le modèle'}</button>
       </div>
     </div>
@@ -90,13 +90,13 @@ export default function FormsBlock({ settings, onSaved }: { settings: AiSettings
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 20 }}>📝</span>
         <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: '15.5px', fontWeight: 600, color: '#1C1A17' }}>Formulaires du parcours</div>
+          <div style={{ fontSize: '15.5px', fontWeight: 400, color: '#1C1A17' }}>Formulaires du parcours</div>
         </div>
         <button style={primary} onClick={create}>+ Nouveau formulaire</button>
       </div>
 
       {msg && (
-        <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>
+        <div style={{ marginTop: 14, fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</div>
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 18 }}>
@@ -158,13 +158,13 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}
         style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 15px', cursor: 'pointer', background: open ? '#F9EEF0' : '#fff' }}>
         <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: '#1C1A17' }}>{form.name}</span>
+          <span style={{ display: 'block', fontSize: '14px', fontWeight: 400, color: '#1C1A17' }}>{form.name}</span>
           <span style={{ display: 'block', fontSize: '11.5px', color: '#7A736A', marginTop: 2 }}>
             {form.fields.length === 0 ? 'Aucune question' : `${form.fields.length} question${form.fields.length > 1 ? 's' : ''}`}
             {form.archived && ' · archivé'}
           </span>
         </span>
-        <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 600 }}>{open ? 'Fermer' : 'Modifier'}</span>
+        <span style={{ fontSize: '11px', color: '#B8B2A8', fontWeight: 400 }}>{open ? 'Fermer' : 'Modifier'}</span>
       </div>
 
       {open && (
@@ -188,7 +188,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
           <div style={{ marginTop: 14, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '12px 14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 600 }}>Voir la page du candidat</div>
+                <div style={{ fontSize: '12.5px', fontWeight: 400 }}>Voir la page du candidat</div>
               </div>
               <input style={{ ...input, flex: '0 1 240px', background: '#fff' }} type="email" value={testTo} title="Lien nominatif, émis pour cette adresse"
                 onChange={(e) => setTestTo(e.target.value)} placeholder="votre.adresse@atelierby.be" autoComplete="off" />
@@ -215,14 +215,14 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             )}
           </div>
 
-          <div style={{ fontSize: '12px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '22px 0 10px' }}>Questions</div>
+          <div style={{ fontSize: '12px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, margin: '22px 0 10px' }}>Questions</div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {fields.map((f, i) => (
               <div key={i} style={{ background: '#FBF9F5', border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, padding: '12px 13px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                  <span style={{ width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{f.ftype === 'section' ? '§' : fields.slice(0, i + 1).filter((x) => x.ftype !== 'section').length}</span>
-                  <input style={{ ...input, flex: 1, background: '#fff', ...(f.ftype === 'section' ? { fontWeight: 600, color: ACCENT } : {}) }} value={f.label} onChange={(e) => patch(i, { label: e.target.value })}
+                  <span style={{ width: 22, height: 22, flex: '0 0 auto', borderRadius: '50%', background: ACCENT, color: '#fff', fontSize: '11.5px', fontWeight: 400, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{f.ftype === 'section' ? '§' : fields.slice(0, i + 1).filter((x) => x.ftype !== 'section').length}</span>
+                  <input style={{ ...input, flex: 1, background: '#fff', ...(f.ftype === 'section' ? { fontWeight: 400, color: ACCENT } : {}) }} value={f.label} onChange={(e) => patch(i, { label: e.target.value })}
                     placeholder={f.ftype === 'section' ? 'Titre de la section — ex. Projet et moyens financiers' : 'Intitulé de la question'} />
                   <button style={btn} title="Monter" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
                   <button style={btn} title="Descendre" onClick={() => move(i, 1)} disabled={i === fields.length - 1}>↓</button>
@@ -303,7 +303,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
               return (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#FBF9F5', border: '1px dashed rgba(34,34,34,.18)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}
                   title="Pour l'activer : une question en Choix unique, Choix multiple ou Oui / Non, avec des points sur ses réponses">
-                  <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em', color: '#B8B2A8' }}>0</span>
+                  <span style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-.02em', color: '#B8B2A8' }}>0</span>
                   <div style={{ fontSize: '11.5px', color: '#7A736A', lineHeight: 1.55 }}>
                     <b style={{ color: '#1C1A17', fontSize: '12.5px' }}>Ce formulaire ne rapporte aucun point</b><br />
                     Hors classement automatique des candidats.
@@ -314,7 +314,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
             return (
               <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 12, padding: '12px 14px', marginTop: 12 }}
                 title="Un total plus bas que le seuil A ne produira jamais de candidat A.">
-                <span style={{ fontSize: '24px', fontWeight: 600, letterSpacing: '-.02em' }}>{max}</span>
+                <span style={{ fontSize: '24px', fontWeight: 700, letterSpacing: '-.02em' }}>{max}</span>
                 <div style={{ fontSize: '11.5px', color: '#7A736A', lineHeight: 1.55 }}>
                   <b style={{ color: '#1C1A17', fontSize: '12.5px' }}>Total maximum de ce formulaire</b>
                 </div>
@@ -342,7 +342,7 @@ function FormRow({ form, open, onToggle, onSaved, onDelete }: {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <button style={{ ...btn, color: ACCENT, borderColor: 'rgba(141,29,44,.3)' }} onClick={onDelete}>Supprimer le formulaire</button>
-              {msg && <span style={{ fontSize: '12.5px', fontWeight: 600, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
+              {msg && <span style={{ fontSize: '12.5px', fontWeight: 400, color: msg.ok ? '#1A6629' : ACCENT }}>{msg.text}</span>}
             </div>
             <button style={{ ...primary, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>{saving ? '…' : 'Enregistrer'}</button>
           </div>

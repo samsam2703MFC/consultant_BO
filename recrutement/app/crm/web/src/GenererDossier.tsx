@@ -35,10 +35,10 @@ const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
 const AMBRE = '#8A6215'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
-const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 500, marginBottom: 4 }
+const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 4 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '13px', color: '#1C1A17', background: '#fff', border: '1px solid rgba(34,34,34,.14)', borderRadius: 8, padding: '8px 10px' }
-const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
-const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '11px 18px', fontSize: '13.5px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }
+const btn: React.CSSProperties = { background: '#EDE7DE', border: '1px solid transparent', color: '#1C1A17', borderRadius: 8, padding: '10px 16px', fontSize: '13px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
+const primary: React.CSSProperties = { background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '11px 18px', fontSize: '13.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }
 
 type VarDossier = DocVar & { docs: string[] }
 
@@ -194,8 +194,8 @@ function ZoneDip({ opp, zones, zIndex, onClose, onSaved }: {
         style={{ position: 'relative', width: '100%', maxWidth: 'min(1180px, 94vw)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600 }}>Annexe 1 · Territoire concédé</div>
-            <div style={{ fontSize: '18px', fontWeight: 600, marginTop: 2 }}>Zone de chalandise — {nom}</div>
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400 }}>Annexe 1 · Territoire concédé</div>
+            <div style={{ fontSize: '18px', fontWeight: 400, marginTop: 2 }}>Zone de chalandise — {nom}</div>
           </div>
           <button onClick={onClose} disabled={busy} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
         </div>
@@ -836,14 +836,14 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.42)', backdropFilter: 'blur(2px)' }} />
       <div className="crm-modal-card" style={{ position: 'relative', width: '100%', maxWidth: 'min(1500px, 94vw)', height: 'min(940px, 92vh)', display: 'flex', flexDirection: 'column', background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: 22, boxShadow: '0 30px 60px -20px rgba(0,0,0,.4)', fontFamily: FONT }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flex: '0 0 auto' }}>
-          <div style={{ fontSize: '18px', fontWeight: 600, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: '18px', fontWeight: 400, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             Générer — {modele.name}{fixe ? ` · ${fixe.name}` : ''}
           </div>
           <div role="group" aria-label="Langue du document" title={`Langue du document — celle de la fiche du candidat : ${cand?.lang === 'nl' ? 'néerlandais' : cand?.lang === 'en' ? 'anglais (pas de version anglaise : français)' : 'français'}`}
             style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 7, padding: 3, gap: 2, flex: '0 0 auto' }}>
             {(['fr', 'nl'] as const).map((l) => (
               <button key={l} type="button" aria-pressed={langDoc === l} onClick={() => setLangDoc(l)}
-                style={{ border: 'none', borderRadius: 999, padding: '5px 12px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: langDoc === l ? '#fff' : 'transparent', color: langDoc === l ? '#1C1A17' : '#7A736A', boxShadow: langDoc === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
+                style={{ border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: langDoc === l ? '#fff' : 'transparent', color: langDoc === l ? '#1C1A17' : '#7A736A', boxShadow: langDoc === l ? '0 1px 2px rgba(34,34,34,.14)' : 'none' }}>
                 {l.toUpperCase()}
               </button>
             ))}
@@ -875,7 +875,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               </div>
             )}
 
-            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '2px 0 8px' }}>Variables</div>
+            <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, margin: '2px 0 8px' }}>Variables</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {vars.length === 0 && <div style={{ fontSize: '12.5px', color: '#B8B2A8' }}>Aucune variable.</div>}
               {(() => {
@@ -911,7 +911,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                     <label style={{ ...label, display: 'flex', gap: 6, alignItems: 'baseline' }} title={'Utilisée dans : ' + v.docs.join(', ')}>
                       <span style={{ flex: 1, minWidth: 0 }}>{v.label || k}{req && k !== 'deuxieme_personne' && <span style={{ color: ACCENT }}> *</span>}</span>
                       {a === null && o && (
-                        <span style={{ fontSize: '10px', color: ['lieu', 'zone', 'emplacement'].includes(src) ? ACCENT : '#7A736A', fontWeight: 600, flex: '0 0 auto' }} title={o[1]}>{o[0]}</span>
+                        <span style={{ fontSize: '10px', color: ['lieu', 'zone', 'emplacement'].includes(src) ? ACCENT : '#7A736A', fontWeight: 400, flex: '0 0 auto' }} title={o[1]}>{o[0]}</span>
                       )}
                       {docs.length > 1 && <span style={{ fontSize: '10px', color: '#B8B2A8', flex: '0 0 auto' }}>{v.docs.length > 2 ? `${v.docs.length} documents` : v.docs.join(' · ')}</span>}
                     </label>
@@ -927,7 +927,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         ? <button type="button" onClick={versEmplacement} disabled={!oppId || !onEmplacement}
                             title={!oppCand ? undefined : caEmpl ? caEmpl.quoi + (onEmplacement ? ' — modifier sur l’emplacement' : '') : 'À renseigner sur l’emplacement : son CA potentiel (bloc Réseau), sinon le CA plan de son dossier d’implantation'}
                             style={{ ...input, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', background: '#FBF9F5', cursor: oppId && onEmplacement ? 'pointer' : 'default', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(34,34,34,.1)' }}>
-                            <span style={{ flex: 1, minWidth: 0, color: vide ? ACCENT : '#1C1A17', fontWeight: vide ? 600 : 400 }}>
+                            <span style={{ flex: 1, minWidth: 0, color: vide ? ACCENT : '#1C1A17', fontWeight: vide ? 400 : 400 }}>
                               {val ? `${Math.round(nombreFr(val)).toLocaleString('fr-BE')} € HT par an` : !oppCand ? 'Candidat sans emplacement : rattachez-le d’abord' : 'À renseigner sur l’emplacement →'}
                             </span>
                             {oppId && onEmplacement && !vide && <span aria-hidden style={{ flex: '0 0 auto', width: 18, textAlign: 'center', color: '#7A736A' }}>✎</span>}
@@ -936,7 +936,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         ? <button type="button" onClick={() => versConditions(k)} disabled={!onConditions}
                             title={!onConditions ? undefined : vide ? 'À fixer dans Légal → Contrats → Conditions du contrat' : 'Modifier dans Légal → Contrats → Conditions du contrat'}
                             style={{ ...input, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', background: '#FBF9F5', cursor: onConditions ? 'pointer' : 'default', borderColor: vide ? 'rgba(141,29,44,.45)' : 'rgba(34,34,34,.1)' }}>
-                            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', color: vide ? ACCENT : '#1C1A17', fontWeight: vide ? 600 : 400 }}>{val || 'À fixer dans les Conditions du contrat →'}</span>
+                            <span style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-line', color: vide ? ACCENT : '#1C1A17', fontWeight: vide ? 400 : 400 }}>{val || 'À fixer dans les Conditions du contrat →'}</span>
                             {onConditions && !vide && <span aria-hidden style={{ flex: '0 0 auto', width: 18, textAlign: 'center', color: '#7A736A' }}>✎</span>}
                           </button>
                         : (k === 'civilite' || k === 'civilite_2')
@@ -989,8 +989,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         <button type="button" onClick={() => setPliCond((x) => !x)} title="Les mêmes pour chaque DIP : elles se règlent dans Légal → Contrats → Conditions du contrat (par lieu si besoin), rien à saisir ici"
                           style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', border: 'none', background: 'none', padding: '9px 10px', cursor: 'pointer', fontFamily: FONT, fontSize: '12.5px', color: '#1C1A17', textAlign: 'left' }}>
                           <span style={{ width: 12, flex: '0 0 auto', color: '#7A736A' }}>{pliCond ? '▸' : '▾'}</span>
-                          <span style={{ flex: 1, minWidth: 0, fontWeight: 600 }}>Conditions générales du réseau</span>
-                          <span style={{ width: 84, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...(nVide ? { background: '#FDF0EF', color: '#B42318' } : { background: '#EDE7DE', color: '#5C5852' }) }}>{nVide ? `${nVide} à fixer` : `${conds.length} ✓`}</span>
+                          <span style={{ flex: 1, minWidth: 0, fontWeight: 400 }}>Conditions générales du réseau</span>
+                          <span style={{ width: 84, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 6px', fontSize: '11px', fontWeight: 400, ...(nVide ? { background: '#FDF0EF', color: '#B42318' } : { background: '#EDE7DE', color: '#5C5852' }) }}>{nVide ? `${nVide} à fixer` : `${conds.length} ✓`}</span>
                         </button>
                         {!pliCond && <div style={{ padding: '2px 10px 10px', display: 'flex', flexDirection: 'column', gap: 9 }}>{conds.map(champ)}</div>}
                       </div>
@@ -1002,16 +1002,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
 
             {annexes.length > 0 && (
               <>
-                <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 600, margin: '18px 0 8px' }}>Annexes générées avec</div>
+                <div style={{ fontSize: '11px', letterSpacing: '.12em', textTransform: 'uppercase', color: '#7A736A', fontWeight: 400, margin: '18px 0 8px' }}>Annexes générées avec</div>
                 <div style={{ border: '1px solid rgba(34,34,34,.1)', borderRadius: 10, overflow: 'hidden' }}>
                   {docs[0]?.body.includes('data-presentation="magasin"') && (() => {
                     const e = etat(docs[0])
                     return (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: '12.5px', cursor: 'pointer', background: onglet === 0 ? '#F6EDEE' : '#fff', borderBottom: '1px solid rgba(34,34,34,.06)' }}
                         onClick={() => setOnglet(0)} title="Une page du DIP (chapitre II) : la fiche de l’emplacement en bref et ses photos">
-                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 600, color: '#7A736A' }}>·</span>
+                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 400, color: '#7A736A' }}>·</span>
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Présentation du point de vente</span>
-                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...ton(e.ton) }}>{e.txt}</span>
+                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 6px', fontSize: '11px', fontWeight: 400, ...ton(e.ton) }}>{e.txt}</span>
                         <span style={{ width: 22, flex: '0 0 auto' }} />
                       </div>
                     )
@@ -1021,9 +1021,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                     return (
                       <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', fontSize: '12.5px', cursor: 'pointer', background: onglet === i + 1 ? '#F6EDEE' : '#fff' }}
                         onClick={() => setOnglet(i + 1)}>
-                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 600, color: '#7A736A' }}>{d.annexeNo ?? '·'}</span>
+                        <span style={{ width: 22, flex: '0 0 auto', fontWeight: 400, color: '#7A736A' }}>{d.annexeNo ?? '·'}</span>
                         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name.replace(/^DIP · Annexe \d+ — /, '')}</span>
-                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 999, padding: '2px 6px', fontSize: '11px', fontWeight: 600, ...ton(e.ton) }}>{e.txt}</span>
+                        <span title={e.titre} style={{ width: 128, flex: '0 0 auto', textAlign: 'center', borderRadius: 6, padding: '2px 6px', fontSize: '11px', fontWeight: 400, ...ton(e.ton) }}>{e.txt}</span>
                         <span style={{ width: 22, flex: '0 0 auto', textAlign: 'center' }}>
                           {piecesDeLangue(d.annexes, langDoc).length > 0 && <a href={urlPiece('tf:' + piecesDeLangue(d.annexes, langDoc)[0].id)} target="_blank" rel="noreferrer" title="Ouvrir la pièce jointe dans un onglet" onClick={(ev) => ev.stopPropagation()} style={{ textDecoration: 'none' }}>👁</a>}
                         </span>
@@ -1040,7 +1040,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 8, flex: '0 0 auto' }}>
                 {docs.map((d, i) => (
                   <button key={d.id} onClick={() => setOnglet(i)} title={d.name}
-                    style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#EDE7DE', color: onglet === i ? '#fff' : '#1C1A17' }}>
+                    style={{ border: 'none', borderRadius: 8, padding: '5px 10px', fontSize: '12px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: onglet === i ? ACCENT : '#EDE7DE', color: onglet === i ? '#fff' : '#1C1A17' }}>
                     {nomCourt(d, modele)}
                   </button>
                 ))}
@@ -1061,7 +1061,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                 ...(etudeKey && sorteE ? [{ id: etudeKey, key: etudeKey, name: `${ETUDES[sorteE].long[0].toUpperCase()}${ETUDES[sorteE].long.slice(1)}${sorteE === 'pre' ? ' (Scouting)' : ''} — ${etude?.lieu ?? ''}` }] : []),
               ]
               const v = pl.length && vuePiece >= 0 ? pl[Math.min(vuePiece, pl.length - 1)] : null
-              const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 8, padding: '4px 9px', fontSize: '11.5px', fontWeight: 500, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1C1A17' : '#EDE7DE', color: actif ? '#fff' : '#1C1A17', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
+              const puce = (actif: boolean): React.CSSProperties => ({ border: 'none', borderRadius: 8, padding: '4px 9px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT, background: actif ? '#1C1A17' : '#EDE7DE', color: actif ? '#fff' : '#1C1A17', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' })
               return (
                 <>
                   {(pl.length > 0 || ANNEXE_VARS.some((a) => a.code === d?.code)) && (
@@ -1072,7 +1072,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                         const cles = av.champs.filter((c) => !c.cle.endsWith('.nl'))
                         const ok = cles.filter((c) => (duReseau[c.cle] ?? '').trim()).length
                         return <button type="button" onClick={() => setAnnexeVars(av.code)} title="Les données de l’annexe (les mêmes pour chaque DIP), lues dans le certificat"
-                          style={{ ...puce(false), fontWeight: 600, ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : {}) }}>⚙ Variables de l’annexe {ok}/{cles.length}</button>
+                          style={{ ...puce(false), fontWeight: 400, ...(ok < cles.length ? { background: '#FDF0EF', color: '#B42318' } : {}) }}>⚙ Variables de l’annexe {ok}/{cles.length}</button>
                       })()}
                       {pl.map((p, k) => (
                         <button key={p.id} onClick={() => setVuePiece(k)} style={puce(vuePiece === k || (vuePiece >= pl.length && k === pl.length - 1))} title={p.name}>
@@ -1116,16 +1116,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
         )}
         {verrou && (
-          <div style={{ fontSize: '12.5px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: '#9B2C2C', fontWeight: 600, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>
+          <div style={{ fontSize: '12.5px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: '#9B2C2C', fontWeight: 400, background: '#FCEBEC', border: '1px solid rgba(155,44,44,.25)', borderRadius: 8, padding: '8px 12px' }}>🔒 {texteVerrouDip(verrou)}</div>
         )}
         {etudeSeul && (
-          <div title={etudeSeul.titre} style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', fontWeight: 600, color: etudeSeul.ton === 'ko' ? AMBRE : etudeSeul.ton === 'ok' ? '#1A6629' : '#5C5852' }}>
+          <div title={etudeSeul.titre} style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', fontWeight: 400, color: etudeSeul.ton === 'ko' ? AMBRE : etudeSeul.ton === 'ok' ? '#1A6629' : '#5C5852' }}>
             {etudeSeul.titre ? `${etudeSeul.ton === 'ko' ? '⚠ ' : '📎 '}Annexe du contrat : ${etudeSeul.titre}` : etudeSeul.txt}
           </div>
         )}
         {(manque.length > 0 || aFaire.length > 0 || delai) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5 }}>
-            {delai && <div style={{ color: ACCENT, fontWeight: 600 }}>⚠ {delai}</div>}
+            {delai && <div style={{ color: ACCENT, fontWeight: 400 }}>⚠ {delai}</div>}
             {manqueSaisie.length > 0 && <div style={{ color: ACCENT }}>À saisir : {manqueSaisie.map((v) => v.label || v.key).join(' · ')}</div>}
             {manqueEmpl && (
               <div style={{ color: ACCENT }}>À renseigner sur l’emplacement : {oppId && onEmplacement
