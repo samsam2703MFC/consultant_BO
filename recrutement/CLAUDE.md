@@ -842,7 +842,7 @@
   (`ceo_scouting_candidate`, rendues par `GET /expansions` → `zones`, `exp_zones_retenues`, triées par score) — score en
   colonne fixe, nom, commune · CA k€ · état du lieu ; « Démarrer » crée le lieu depuis la zone (code postal = contour le
   plus proche de son centre, score, CA, `crm_expansions.cand_id` — `expansion_schema_v` 2) ; un lieu de même commune et
-  CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». Aucune zone : « Étude de faisabilité › ».
+  CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». `crm_expansions.cand_id` est un BIGINT (v3, 6 nov. 2026 : l'id d'une zone du Scouting ne tenait pas en INT, « Démarrer » répondait server_error). Aucune zone : « Étude de faisabilité › ».
   1. **Le lieu** : emplacement « Aucun » · « Rattacher… » (liste) · « ＋ Créer l'emplacement »
   (`NouvelEmplacement` prérempli, type Prospection) — JAMAIS créé d'office ; rayon 5-25 km (agences ET pub) ;
   communes et codes postaux du rayon (centres des contours `contoursCp.ts`, communes bpost) ; langue du lieu

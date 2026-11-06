@@ -44,7 +44,7 @@ function exp_schema(): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    if (setting('expansion_schema_v') === '2') return;
+    if (setting('expansion_schema_v') === '3') return;
     db()->exec("CREATE TABLE IF NOT EXISTS crm_expansions (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         nom VARCHAR(160) NOT NULL,
@@ -75,8 +75,11 @@ function exp_schema(): void
         PRIMARY KEY (expansion_id, jour)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // v2 (5 nov. 2026) : le lieu se rattache à la zone candidate retenue du Scouting dont il part.
-    try { db()->exec('ALTER TABLE crm_expansions ADD COLUMN cand_id INT UNSIGNED NULL'); } catch (Throwable $e) { /* déjà là */ }
-    setting_put('expansion_schema_v', '2');
+    try { db()->exec('ALTER TABLE crm_expansions ADD COLUMN cand_id BIGINT UNSIGNED NULL'); } catch (Throwable $e) { /* déjà là */ }
+    // v3 (6 nov. 2026) : l'identifiant d'une zone du Scouting est un BIGINT (`ceo_scouting_candidate.id`) — en INT,
+    // « Démarrer » répondait server_error (« Out of range value for column 'cand_id' »).
+    db()->exec('ALTER TABLE crm_expansions MODIFY cand_id BIGINT UNSIGNED NULL');
+    setting_put('expansion_schema_v', '3');
 }
 
 /**
