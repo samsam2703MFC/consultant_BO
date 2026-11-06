@@ -78,10 +78,14 @@ const I = {
   rdv: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', mail: 'M4 6h16v12H4zM4 7l8 6 8-6', tel: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
 }
 
+/** Lien direct du dossier (« /app/#pin=123456 », envoyé par l'équipe ou lu dans un QR) : connexion d'office, puis le PIN quitte l'adresse. */
+const PIN_LIEN = (() => { const m = /[#&]pin=(\d{6})\b/.exec(window.location.hash); return m ? m[1] : '' })()
+if (PIN_LIEN) { try { window.history.replaceState(null, '', window.location.pathname + window.location.search) } catch { /* sans historique */ } }
+
 export default function AppOuverture() {
   const [lang, setLangEtat] = useState<Lang>(langNav)
   const [vue, setVue] = useState<Vue | null>(null)
-  const [etape, setEtape] = useState<'charge' | 'pin' | 'app'>(() => (lire(CLE_JETON) ? 'charge' : 'pin'))
+  const [etape, setEtape] = useState<'charge' | 'pin' | 'app'>(() => (PIN_LIEN || lire(CLE_JETON) ? 'charge' : 'pin'))
   const [onglet, setOnglet] = useState<'frise' | 'agenda' | 'docs' | 'contact'>('frise')
   const [detail, setDetail] = useState<number | null>(null)
   const [toast, setToast] = useState('')
@@ -95,7 +99,16 @@ export default function AppOuverture() {
     else if (!vue) { setEtape('pin'); montrer(t('reseau', lang)) }
     return false
   }
-  useEffect(() => { if (etape === 'charge') void charger() }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (etape !== 'charge') return
+    if (!PIN_LIEN) { void charger(); return }
+    void (async () => {
+      const r = await appel<{ ok: boolean; token: string }>('/app/connexion', { method: 'POST', body: { pin: PIN_LIEN } })
+      if (r.d?.token) { ecrire(CLE_JETON, r.d.token); await charger(); return }
+      // Lien périmé (nouveau PIN) : une session déjà ouverte reste valable, sinon on demande le code.
+      if (!(lire(CLE_JETON) && await charger())) { setEtape('pin'); montrer(r.code === 0 ? t('reseau', lang) : r.msg || t('pinFaux', lang)) }
+    })()
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   // Relire en revenant sur l'app (l'équipe a pu changer une date) et toutes les 5 minutes.
   useEffect(() => {
     if (etape !== 'app') return

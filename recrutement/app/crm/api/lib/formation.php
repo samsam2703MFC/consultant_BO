@@ -499,6 +499,19 @@ function fmt_suivi(): array
     foreach (db()->query('SELECT id, nom, email, token FROM crm_fmt_formateurs ORDER BY nom') as $f) $formateurs[mb_strtolower((string) $f['nom'])] = $f;
     $cands = [];
     $stages = db()->query('SELECT name FROM crm_stages ORDER BY position')->fetchAll(PDO::FETCH_COLUMN);
+    // Le rétro-planning et l'agenda du dossier = l'app du countdown de son emplacement (lien direct, PIN compris).
+    $retro = [];
+    try {
+        require_once __DIR__ . '/countdown.php';
+        if (function_exists('cdn_lien_direct')) {
+            foreach (db()->query('SELECT p.id, p.prospect, p.nom, p.ouverture, p.pin, p.opp_id, (SELECT COUNT(*) FROM crm_cdn_acces a WHERE a.projet_id = p.id AND a.revoque = 0) AS appareils
+                FROM crm_cdn_projets p WHERE p.archive = 0')->fetchAll(PDO::FETCH_ASSOC) as $p) {
+                $retro[mb_strtolower((string) $p['prospect'])] = ['id' => (int) $p['id'], 'nom' => (string) $p['nom'], 'ouverture' => (string) ($p['ouverture'] ?? ''),
+                    'pin' => (string) ($p['pin'] ?? ''), 'lien' => cdn_lien_direct((string) ($p['pin'] ?? '')), 'oppId' => $p['opp_id'] === null ? null : (int) $p['opp_id'],
+                    'appareils' => (int) $p['appareils']];
+            }
+        }
+    } catch (Throwable $e) { error_log('crm formation: countdowns illisibles — ' . $e->getMessage()); }
     foreach (fmt_candidats() as $nom => $c) {
         $tok = fmt_jeton_candidat($nom);
         $noms = fmt_noms($nom, $reseau);
@@ -522,6 +535,7 @@ function fmt_suivi(): array
         }
         $cands[] = [
             'nom' => $nom, 'email' => (string) $c['email'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'],
+            'retro' => $retro[mb_strtolower($nom)] ?? null,
             'etape' => (int) $c['stage_idx'], 'etapeNom' => (string) ($stages[(int) $c['stage_idx']] ?? ''),
             'lien' => fmt_app_url('c', $tok), 'valides' => $valides, 'blocs' => $blocs,
         ] + array_intersect_key(fmt_etat_formation($nom, $vals), array_flip(['complet', 'manque', 'requis', 'acquis', 'facultatif', 'facultatifAcquis', 'continu', 'continuAcquis']));

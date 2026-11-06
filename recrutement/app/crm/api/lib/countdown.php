@@ -471,6 +471,7 @@ function cdn_projet_out(int $id, bool $app = false): ?array
         $out['pin'] = (string) ($pr['pin'] ?? '');
         $out['pinLe'] = $pr['pin_le'] ?: null;
         $out['appUrl'] = cdn_app_url();
+        $out['lienDirect'] = cdn_lien_direct((string) ($pr['pin'] ?? ''));
         $a = $pdo->prepare('SELECT id, appareil, created_at, last_seen FROM crm_cdn_acces WHERE projet_id = ? AND revoque = 0 ORDER BY COALESCE(last_seen, created_at) DESC LIMIT 20');
         $a->execute([$id]);
         $out['acces'] = array_map(fn ($r) => ['id' => (int) $r['id'], 'appareil' => (string) ($r['appareil'] ?? ''), 'le' => (string) $r['created_at'],
@@ -487,7 +488,7 @@ function cdn_projet_out(int $id, bool $app = false): ?array
         $cand = $c->fetch() ?: [];
         $lang = in_array($cand['lang'] ?? 'fr', ['fr', 'nl', 'en'], true) ? (string) $cand['lang'] : 'fr';
         $tx = cdn_textes($lang);
-        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $out['appUrl'], '{pin}' => $out['pin']];
+        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $out['lienDirect'], '{pin}' => $out['pin']];
         $out['envoi'] = ['lang' => $lang, 'email' => (string) ($cand['email'] ?? ''), 'tel' => (string) ($cand['phone'] ?? ''),
             'objet' => strtr($tx['objet'], $vars), 'corps' => strtr($tx['corps'], $vars), 'sms' => strtr($tx['sms'], $vars)];
         $ev = $pdo->prepare("SELECT MAX(created_at) FROM crm_cdn_events WHERE projet_id = ? AND point_id IS NULL AND quoi LIKE 'Accès de l''app envoyé par%' AND (? IS NULL OR created_at >= ?)");
@@ -654,6 +655,12 @@ function cdn_app_url(): string
 {
     $base = rtrim((string) setting('crm_public_url'), '/');
     return ($base !== '' ? $base : '') . '/app/';
+}
+
+/** Le lien DIRECT du dossier : l'app s'ouvre connectée (le PIN est dans le lien, lu puis retiré de l'adresse). */
+function cdn_lien_direct(string $pin): string
+{
+    return cdn_app_url() . (preg_match('/^\d{6}$/', $pin) ? '#pin=' . $pin : '');
 }
 
 /** Un PIN neuf pour le dossier (6 chiffres, unique, pas 000000 ni 123456) ; les appareils connectés sont déconnectés. */

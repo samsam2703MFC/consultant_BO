@@ -366,8 +366,22 @@ function gd_html(string $prospect, string $lang): array
         }
         $h .= "</table>\n";
     }
-    // Le rétro-planning du dossier : ses points du countdown, par date.
+    // Le rétro-planning du dossier : le code QR de son app (lien direct, PIN compris), puis ses points du countdown, par date.
     $rp = '';
+    $pin = (string) ($cd['projet']['pin'] ?? '');
+    if ($cd && preg_match('/^\d{6}$/', $pin) && function_exists('cdn_lien_direct')) {
+        $lien = cdn_lien_direct($pin);
+    }
+    if (isset($lien) && preg_match('#^https?://#', $lien)) {
+        $Q = $nl ? ['t' => 'Uw retroplanning op uw telefoon', 'p' => 'Scan deze QR-code: de app opent op uw dossier (tijdlijn, agenda, documenten) en geeft altijd de bijgewerkte stand.',
+                'adr' => 'Adres', 'pin' => 'Pincode']
+            : ['t' => 'Votre rétro-planning sur votre téléphone', 'p' => 'Scannez ce code QR : l’application s’ouvre sur votre dossier (frise, agenda, documents) et donne toujours l’état à jour.',
+                'adr' => 'Adresse', 'pin' => 'Code PIN'];
+        $rp .= '<table style="page-break-inside:avoid;break-inside:avoid;width:100%;border-collapse:collapse;margin:0 0 6mm"><tr>'
+            . '<td style="width:36mm;vertical-align:top;padding:0 5mm 0 0;border:0"><img data-qr="' . htmlspecialchars($lien, ENT_QUOTES, 'UTF-8') . '" alt="QR" style="width:32mm;height:32mm;display:block" /></td>'
+            . '<td style="vertical-align:middle;border:0"><p style="margin:0 0 2mm"><strong>' . $Q['t'] . '</strong></p><p style="margin:0 0 2mm">' . $Q['p'] . '</p>'
+            . '<p style="margin:0;font-size:9pt">' . $Q['adr'] . ($nl ? ': ' : ' : ') . $e(cdn_app_url()) . ' · ' . $Q['pin'] . ($nl ? ': ' : ' : ') . substr($pin, 0, 3) . ' ' . substr($pin, 3) . '</p></td></tr></table>' . "\n";
+    }
     if ($cd && $cd['points']) {
         $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date']));
         usort($pts, fn ($a, $b) => strcmp((string) $a['date'], (string) $b['date']));

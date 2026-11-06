@@ -5380,6 +5380,17 @@
   Acquise / À revoir (+ commentaire), remarque, photos (réduites à 1280 px JPEG), signature du formateur et
   du candidat au doigt, « Valider le bloc » grisé avec sa raison ; `#c=<jeton>` candidat — « n/10 », blocs et
   formateurs, « Mon rapport de formation (PDF) ». Jeton gardé sur l'appareil (application installée). FR | NL.
+- **Lien du candidat = son rétro-planning** (client, 6 nov. 2026 : « Candidat ne donne pas le bon lien pour le rétro-agenda
+  lié à leur emplacement » ; « le code QR doit apparaître dans l'annexe rétro-agenda du contrat ») : la colonne « Rétro-planning
+  & agenda » d'Application mobile donne le LIEN DIRECT de l'app du countdown du dossier (`cdn_lien_direct` = `/app/#pin=<PIN>`,
+  `retro` de `fmt_suivi`), son QR, ✉ (= l'envoi d'accès du countdown, e-mail + SMS), PIN et date d'ouverture dessous, « ↻ Nouveau
+  PIN » dans le QR agrandi ; sans countdown : « Créer le countdown › ». L'app (`AppOuverture.tsx`, `PIN_LIEN`) lit `#pin=`, se
+  connecte d'office et retire le PIN de l'adresse (lien périmé : une session ouverte reste valable, sinon l'écran du PIN). L'e-mail
+  et le SMS d'accès citent ce lien direct (`{lien}`). Le lien de l'application de FORMATION passe dans la ligne dépliée. **Annexe 1
+  du Guide pré-ouverture** (« Rétro-planning de l'ouverture », `data-guide="retroplanning"`) : en tête, le QR du lien direct
+  (`gd_html` : `<img data-qr="…">`, dessiné en GIF data: par `poserQr`, `api.ts`, à la lecture de `/guides/html` — wkhtmltopdf ne
+  lit pas un SVG intégré), « Votre rétro-planning sur votre téléphone », adresse et PIN ; seulement quand l'adresse publique du
+  CRM est connue. FR + NL.
 - **CRM** Suivi Candidat Franchisé → **Application mobile** (`VueAppMobile.tsx`, vue `appmobile`,
   `#/application-mobile`, barre de commande) : par candidat — copier / ✉ / QR de son application, avancement,
   « ▸ N/10 formateurs », « Rapport PDF » ; déplié, par bloc : formateur (liste des formateurs connus), e-mail

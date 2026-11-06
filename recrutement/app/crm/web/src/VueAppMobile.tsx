@@ -17,8 +17,7 @@ import { createPortal } from 'react-dom'
 import qrcode from 'qrcode-generator'
 import {
   envoyerLienFormation, lireFormation, lireReferentielFormation, nouveauLienFormation, poserFormateur, rouvrirBlocFormation,
-  suivreFormation, urlAttestationFormation, urlRapportFormation, type FmtCandidat, type FmtPhase, type FmtReferentiel, type FmtSuivi,
-} from './api'
+  suivreFormation, urlAttestationFormation, urlRapportFormation, type FmtCandidat, type FmtPhase, type FmtReferentiel, type FmtSuivi, envoyerAccesApp, nouveauPinApp } from './api'
 import type { Candidate } from './data'
 
 const ACCENT = '#8D1D2C'
@@ -40,6 +39,8 @@ export function Qr({ url, taille }: { url: string; taille: number }) {
   }, [url])
   return <span style={{ display: 'block', width: taille, height: taille, background: '#fff' }} dangerouslySetInnerHTML={{ __html: svg.replace('<svg ', `<svg width="${taille}" height="${taille}" `) }} />
 }
+
+const jj = (d: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ''); return m ? `${m[3]}/${m[2]}/${m[1]}` : '' }
 
 type Grand = { url: string; titre: string; sous: string; nouveau: () => void }
 
@@ -101,6 +102,21 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
     if (!r.d?.ok) { onFlash(false, `Nouveau lien impossible : ${r.erreur}`); return }
     setGrand(null); await lire(); onFlash(true, 'Nouveau lien créé.')
   }
+  const envoyerRetro = async (c: FmtCandidat) => {
+    if (!c.retro) return
+    if (!window.confirm(`Envoyer à ${c.nom} le lien de son rétro-planning et son PIN${c.email ? ` (e-mail à ${c.email}` : ' (pas d’e-mail sur la fiche'}, et SMS sur son mobile) ?`)) return
+    const r = await envoyerAccesApp(c.retro.id, { mail: !!c.email, sms: true })
+    if (!r.d) { onFlash(false, `Envoi impossible : ${r.erreur}`); return }
+    const ok = r.d.mail === 'ok' || r.d.sms === 'ok'
+    onFlash(ok, [r.d.mail ? `E-mail : ${r.d.mail === 'ok' ? 'parti' : r.d.mail}` : '', r.d.sms ? `SMS : ${r.d.sms === 'ok' ? 'parti' : r.d.sms}` : ''].filter(Boolean).join(' · ') || 'Rien n’est parti.')
+  }
+  const nouveauPin = async (c: FmtCandidat) => {
+    if (!c.retro) return
+    if (!window.confirm(`Nouveau PIN pour ${c.nom} ? L’ancien lien, l’ancien QR code et les téléphones connectés ne marcheront plus.`)) return
+    const r = await nouveauPinApp(c.retro.id)
+    if (!r.d) { onFlash(false, `Nouveau PIN impossible : ${r.erreur}`); return }
+    setGrand(null); await lire(); onFlash(true, 'Nouveau PIN créé — renvoyez le lien au candidat.')
+  }
   const majFormateur = async (c: FmtCandidat, n: number, nom: string, email?: string) => {
     const r = await poserFormateur(c.nom, n, nom, email)
     if (!r.d?.ok) onFlash(false, r.erreur === 'email' ? 'E-mail illisible.' : `Enregistrement impossible : ${r.erreur}`)
@@ -158,7 +174,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
         <div style={{ minWidth: 1060 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
             <span style={{ flex: '1 1 auto' }}>Candidat</span>
-            <span style={{ width: 170, flex: '0 0 auto' }}>Application du candidat</span>
+            <span style={{ width: 170, flex: '0 0 auto' }} title="Le rétro-planning et l’agenda de son ouverture (le countdown de son emplacement) : le lien ouvre l’app déjà connectée à son dossier">Rétro-planning &amp; agenda</span>
             <span style={{ width: 56, flex: '0 0 auto' }}>QR</span>
             <span style={{ width: 170, flex: '0 0 auto' }}>Avancement</span>
             <span style={{ width: 140, flex: '0 0 auto' }}>Formateurs</span>
@@ -176,14 +192,25 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                     <button onClick={() => onOuvrirFiche(c.nom)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 15, fontWeight: 400, cursor: 'pointer', color: '#1C1A17' }}>{c.nom}</button>
                     <div style={{ fontSize: 12.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[c.zone, c.etapeNom].filter(Boolean).join(' · ')}</div>
                   </div>
-                  <span style={{ width: 170, flex: '0 0 auto', display: 'flex', gap: 6 }}>
-                    <button style={btn} onClick={() => copier(c.lien)}>⧉ Copier le lien</button>
-                    <button style={btn} title={c.email ? `Envoyer le lien à ${c.email}` : 'Pas d’e-mail sur la fiche'} onClick={() => envoyer({ role: 'c', prospect: c.nom }, c.email)}>✉</button>
-                  </span>
-                  <button style={{ width: 56, flex: '0 0 auto', border: 0, background: 'none', padding: 0, cursor: 'zoom-in' }} title="Agrandir le QR code"
-                    onClick={() => setGrand({ url: c.lien, titre: `Application de ${c.nom}`, sous: 'Avancement de sa formation et rapport PDF', nouveau: () => nouveau({ role: 'c', prospect: c.nom }, c.nom) })}>
-                    <Qr url={c.lien} taille={44} />
-                  </button>
+                  {c.retro?.pin ? <>
+                    <span style={{ width: 170, flex: '0 0 auto' }}>
+                      <span style={{ display: 'flex', gap: 6 }}>
+                        <button style={btn} title={c.retro.lien} onClick={() => copier(c.retro!.lien)}>⧉ Copier le lien</button>
+                        <button style={btn} title={c.email ? `Envoyer le lien et le PIN à ${c.email} (et par SMS)` : 'Pas d’e-mail sur la fiche'} onClick={() => envoyerRetro(c)}>✉</button>
+                      </span>
+                      <span style={{ display: 'block', fontSize: 11.5, color: MUT, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        title={`Countdown « ${c.retro.nom} »`}>PIN {c.retro.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}{c.retro.ouverture ? ` · ouverture ${jj(c.retro.ouverture)}` : ''}{c.retro.appareils ? ` · ${c.retro.appareils} app.` : ''}</span>
+                    </span>
+                    <button style={{ width: 56, flex: '0 0 auto', border: 0, background: 'none', padding: 0, cursor: 'zoom-in' }} title="Agrandir le QR code"
+                      onClick={() => setGrand({ url: c.retro!.lien, titre: `Rétro-planning de ${c.nom}`, sous: `${c.retro!.nom} · frise, agenda et documents de l’ouverture`, nouveau: () => nouveauPin(c) })}>
+                      <Qr url={c.retro.lien} taille={44} />
+                    </button>
+                  </> : <>
+                    <span style={{ width: 170, flex: '0 0 auto', fontSize: 12.5, color: MUT }}>
+                      {c.retro ? 'Countdown sans PIN' : 'Pas encore de countdown'}<a href="#/parametres/countdown" style={{ display: 'block', color: ACCENT, textDecoration: 'none' }}>Créer le countdown ›</a>
+                    </span>
+                    <span style={{ width: 56, flex: '0 0 auto' }} />
+                  </>}
                   <span style={{ width: 170, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ flex: 1, height: 5, borderRadius: 3, background: '#E6E0D8', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${(c.valides / Math.max(1, c.blocs.length)) * 100}%`, background: VERT }} /></span>
                     <span style={{ width: 40, textAlign: 'right', fontSize: 13, fontVariantNumeric: 'tabular-nums' }} title={`Compétences exigées au niveau visé : ${c.acquis}/${c.requis} · formation continue : ${c.continuAcquis}/${c.continu}`}>{c.valides}/{c.blocs.length}</span>
@@ -202,6 +229,18 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                 </div>
                 {ouvert && (
                   <div style={{ margin: '0 10px 12px 22px', borderTop: `0.5px solid ${LIGNE}` }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', fontSize: 13 }}>
+                      <span style={{ flex: '1 1 auto', color: MUT }}>Son application de formation (avancement, rapport PDF)</span>
+                      <span style={{ width: 120, flex: '0 0 auto', display: 'flex', gap: 6 }}>
+                        <button style={btn} onClick={() => copier(c.lien)}>⧉ Copier</button>
+                        <button style={btn} title={c.email ? `Envoyer le lien à ${c.email}` : 'Pas d’e-mail sur la fiche'} onClick={() => envoyer({ role: 'c', prospect: c.nom }, c.email)}>✉</button>
+                      </span>
+                      <button style={{ width: 48, flex: '0 0 auto', border: 0, background: 'none', padding: 0, cursor: 'zoom-in' }} title="Agrandir le QR code"
+                        onClick={() => setGrand({ url: c.lien, titre: `Formation de ${c.nom}`, sous: 'Avancement de sa formation et rapport PDF', nouveau: () => nouveau({ role: 'c', prospect: c.nom }, c.nom) })}>
+                        <Qr url={c.lien} taille={36} />
+                      </button>
+                      <span style={{ width: 210, flex: '0 0 auto' }} />
+                    </div>
                     <div style={{ display: 'flex', gap: 12, padding: '6px 0', fontSize: 12, color: MUT }}>
                       <span style={{ flex: '1 1 auto' }}>Bloc</span>
                       <span style={{ width: 190, flex: '0 0 auto' }}>Formateur</span>

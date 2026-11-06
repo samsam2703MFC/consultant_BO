@@ -3223,7 +3223,9 @@ export const lireReferentielReseau = (frais = false) => agJson<MrReferentiel>('/
 export const lienCockpit = (r: Pick<MrReferentiel, 'cockpitFormation'>, lien = '') => r.cockpitFormation + (lien.startsWith('#') || lien === '' ? lien : lien.replace(/^\/+/, ''))
 /* ============ Application mobile : formation des candidats franchisés (lib/formation.php) ============ */
 export type FmtBlocCand = { n: number; formateur: string; source: '' | 'candidat' | 'reseau'; email: string; lien: string; valideLe: string; acquis: number; total: number; photos: number }
-export type FmtCandidat = { nom: string; email: string; lang: string; zone: string; etape: number; etapeNom: string; lien: string; valides: number; blocs: FmtBlocCand[]
+/** Le rétro-planning et l'agenda du dossier : l'app du countdown de son emplacement (lien direct, PIN compris). */
+export type FmtRetro = { id: number; nom: string; ouverture: string; pin: string; lien: string; oppId: number | null; appareils: number }
+export type FmtCandidat = { nom: string; email: string; lang: string; zone: string; etape: number; etapeNom: string; lien: string; retro: FmtRetro | null; valides: number; blocs: FmtBlocCand[]
   /** Formation initiale achevée (blocs exigés validés, compétences pré-ouverture et ouverture au niveau visé) ; sinon ce qui manque. */
   complet: boolean; manque: string[]; requis: number; acquis: number; facultatif: number; facultatifAcquis: number; continu: number; continuAcquis: number }
 export type FmtSuivi = { blocs: { n: number; titre: string; role: string; fo: string; points: number; phase: FmtPhase }[]; candidats: FmtCandidat[]; formateurs: { nom: string; email: string; lien: string }[]; adresse: string }
@@ -3280,7 +3282,20 @@ export type GdVue = {
 export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boolean; rates: number }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } }
 export const lireGuides = () => agJson<GdVue>('/guides')
 export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
-export const lireGuideHtml = (prospect: string, lang: string) => agJson<{ preouverture: string; retroplanning: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
+export const lireGuideHtml = async (prospect: string, lang: string) => {
+  const r = await agJson<{ preouverture: string; retroplanning: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
+  if (r.d) r.d = { preouverture: await poserQr(r.d.preouverture), retroplanning: await poserQr(r.d.retroplanning) }
+  return r
+}
+/** `<img data-qr="URL">` → le code QR dessiné en image (GIF en data: — wkhtmltopdf ne lit pas un SVG intégré). */
+export async function poserQr(html: string): Promise<string> {
+  if (!html.includes('data-qr="')) return html
+  const { default: qrcode } = await import('qrcode-generator')
+  const dec = (u: string) => u.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  return html.replace(/<img data-qr="([^"]+)"/g, (_m, u: string) => {
+    try { const q = qrcode(0, 'M'); q.addData(dec(u)); q.make(); return `<img src="${q.createDataURL(6, 2)}"` } catch { return '<img' }
+  })
+}
 export const ajouterGuideAuCountdown = (cles: string[]) => agJson<{ ok: boolean; ajoutes: number }>('/guides/countdown', 'POST', { cles })
 export const ecrireReglesGuides = (r: Partial<GdRegles>) => agJson<{ ok: boolean; regles: GdRegles }>('/guides/regles', 'PUT', r)
 export const packGuides = (prospect: string, docs: number[], envoyer: boolean) =>
