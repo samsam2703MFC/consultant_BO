@@ -32,17 +32,17 @@ const LIGNE = '#EDE7DE'
 export type OngletManuel = 'classeur' | 'tablettes'
 type Lang = 'fr' | 'nl'
 
-const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', boxSizing: 'border-box' }
+const btnG: React.CSSProperties = { border: '0.5px solid transparent', background: '#EDE7DE', color: '#1C1A17', borderRadius: 8, padding: '7px 13px', fontSize: 13, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', boxSizing: 'border-box' }
 const btnP: React.CSSProperties = { ...btnG, background: ACCENT, color: '#fff' }
 const btnS: React.CSSProperties = { ...btnG, padding: '4px 9px', fontSize: 12, borderRadius: 8 }
-const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' })
-const compte = (on: boolean): React.CSSProperties => ({ background: on ? 'rgba(255,255,255,.22)' : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 4, padding: '0 5px', fontSize: 11, fontWeight: 600 })
+const puce = (on: boolean): React.CSSProperties => ({ border: '0.5px solid transparent', background: on ? ACCENT : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 8, padding: '5px 10px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' })
+const compte = (on: boolean): React.CSSProperties => ({ background: on ? 'rgba(255,255,255,.22)' : '#EDE7DE', color: on ? '#fff' : '#1C1A17', borderRadius: 4, padding: '0 5px', fontSize: 11, fontWeight: 400 })
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: `1px solid ${FILET}`, borderRadius: 8, padding: '6px 9px', fontSize: 13, fontFamily: 'inherit', color: '#1C1A17', background: '#fff', outline: 'none' }
-const lbl: React.CSSProperties = { fontSize: 11, color: MUT, marginBottom: 4, fontWeight: 500 }
-const titreSec: React.CSSProperties = { fontSize: 10.5, fontWeight: 600, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, margin: 0 }
+const lbl: React.CSSProperties = { fontSize: 11, color: MUT, marginBottom: 4, fontWeight: 400 }
+const titreSec: React.CSSProperties = { fontSize: 10.5, fontWeight: 400, letterSpacing: '.12em', textTransform: 'uppercase', color: MUT, margin: 0 }
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, background: '#fff' }
-const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, borderRadius: 999, fontSize: 11, fontWeight: 600, padding: '0 6px', background: bg, color: fg, flex: '0 0 auto', width: w, boxSizing: 'border-box', whiteSpace: 'nowrap' })
-const codeTxt: React.CSSProperties = { fontSize: 11.5, fontWeight: 600, color: SEC, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, borderRadius: 6, fontSize: 11, fontWeight: 400, padding: '0 6px', background: bg, color: fg, flex: '0 0 auto', width: w, boxSizing: 'border-box', whiteSpace: 'nowrap' })
+const codeTxt: React.CSSProperties = { fontSize: 11.5, fontWeight: 400, color: SEC, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
 
 const heureCourte = (iso?: string | null) => (iso ? iso.slice(11, 16) : '')
 const dateCourte = (iso?: string | null) => (iso ? new Date(iso.replace(' ', 'T')).toLocaleDateString('fr-BE', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
@@ -118,7 +118,7 @@ export default function VueManuel({ onglet, onOnglet, stdInitial, onStd, onFlash
         title="Les standards du réseau (SOP), leurs formations et compétences — écrits et publiés dans le Cockpit › Formation, lus ici">Manuel du réseau</h1>
       <div style={{ display: 'flex', gap: 4, background: '#EDE7DE', borderRadius: 8, padding: 3 }}>
         {([['classeur', 'Classeur'], ['tablettes', 'Tablettes']] as [OngletManuel, string][]).map(([k, l]) => (
-          <button key={k} onClick={() => onOnglet(k)} style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 12.5, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit', background: onglet === k ? '#fff' : 'transparent', color: '#1C1A17', boxShadow: onglet === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
+          <button key={k} onClick={() => onOnglet(k)} style={{ border: 'none', borderRadius: 7, padding: '5px 12px', fontSize: 12.5, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', background: onglet === k ? '#fff' : 'transparent', color: '#1C1A17', boxShadow: onglet === k ? '0 1px 2px rgba(0,0,0,.08)' : 'none' }}>{l}</button>
         ))}
       </div>
       <span style={{ flex: 1 }} />
@@ -126,7 +126,7 @@ export default function VueManuel({ onglet, onOnglet, stdInitial, onStd, onFlash
         <>
           <div style={{ display: 'flex', gap: 2, background: '#EDE7DE', borderRadius: 8, padding: 2 }} title="Langue des textes du référentiel">
             {(['fr', 'nl'] as Lang[]).map((l) => (
-              <button key={l} onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 7, padding: '3px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#1C1A17' : 'transparent', color: lang === l ? '#fff' : SEC }}>{l.toUpperCase()}</button>
+              <button key={l} onClick={() => setLang(l)} style={{ border: 'none', borderRadius: 7, padding: '3px 9px', fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', background: lang === l ? '#1C1A17' : 'transparent', color: lang === l ? '#fff' : SEC }}>{l.toUpperCase()}</button>
             ))}
           </div>
           <button style={btnG} onClick={() => relire(true)} disabled={lecture} title={ref?.lu ? `Lu dans le Cockpit le ${dateHeure(ref.lu)}${ref.version ? ` · version ${ref.version}` : ''} — relire` : 'Relire le Cockpit'}>{lecture ? 'Lecture…' : '↻'}</button>
@@ -254,7 +254,7 @@ function Classeur({ r, lang, q, onQ, phase, onPhase, poste, onPoste, domaine, on
         return (
           <section key={d.code} style={{ ...carte, padding: '14px 16px 6px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
-              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 600, letterSpacing: '-.01em' }}><span style={{ color: MUT, fontWeight: 500 }}>{d.code}</span> {txt(d, lang)}</h3>
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 400, letterSpacing: '-.01em' }}><span style={{ color: MUT, fontWeight: 400 }}>{d.code}</span> {txt(d, lang)}</h3>
               <span style={{ fontSize: 12.5, color: MUT }}>{d.souscats.length} sous-catégories · {n} standard{n > 1 ? 's' : ''}</span>
             </div>
             {n > 0 && <TeteColonnes />}
@@ -265,10 +265,10 @@ function Classeur({ r, lang, q, onQ, phase, onPhase, poste, onPoste, domaine, on
                 <div key={sc.cle} style={{ borderTop: `1px solid ${FILET}`, padding: '10px 0 6px' }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0 }}>
                     <span style={{ ...codeTxt, width: 44, flex: '0 0 44px', color: MUT }}>{sc.cle}</span>
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: sansNl(sc, lang) ? SEC : '#1C1A17' }} title={[sc.description, sansNl(sc, lang) ? 'Pas encore de version néerlandaise' : ''].filter(Boolean).join(' — ')}>{txt(sc, lang)}</span>
+                    <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 400, color: sansNl(sc, lang) ? SEC : '#1C1A17' }} title={[sc.description, sansNl(sc, lang) ? 'Pas encore de version néerlandaise' : ''].filter(Boolean).join(' — ')}>{txt(sc, lang)}</span>
                     {!l.length && (
                       <span style={{ width: 116, flex: '0 0 116px', display: 'flex', justifyContent: 'flex-end' }}>
-                        <span style={{ ...badge('#FBEFD9', AMBRE, 116), fontWeight: 500 }} title={`Aucun standard n'est classé dans cette sous-catégorie : à écrire ou à classer dans le Cockpit${caches ? ` (${caches} brouillon${caches > 1 ? 's' : ''} masqué${caches > 1 ? 's' : ''})` : ''}`}>{caches ? `${caches} brouillon${caches > 1 ? 's' : ''}` : 'Aucun standard'}</span>
+                        <span style={{ ...badge('#FBEFD9', AMBRE, 116), fontWeight: 400 }} title={`Aucun standard n'est classé dans cette sous-catégorie : à écrire ou à classer dans le Cockpit${caches ? ` (${caches} brouillon${caches > 1 ? 's' : ''} masqué${caches > 1 ? 's' : ''})` : ''}`}>{caches ? `${caches} brouillon${caches > 1 ? 's' : ''}` : 'Aucun standard'}</span>
                       </span>
                     )}
                   </div>
@@ -284,7 +284,7 @@ function Classeur({ r, lang, q, onQ, phase, onPhase, poste, onPoste, domaine, on
 
       {sansSouscat.length > 0 && !domaine && (
         <section style={{ ...carte, padding: '14px 16px 6px' }}>
-          <h3 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 600 }}>Sans sous-catégorie</h3>
+          <h3 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 400 }}>Sans sous-catégorie</h3>
           <TeteColonnes />
           <div style={{ borderTop: `1px solid ${FILET}`, padding: '6px 0' }}>
             {sansSouscat.map((s) => <LigneStandard key={s.id} s={s} r={r} lang={lang} ouvert={selId === s.id} onSel={() => onSel(s.id)} ordrePhases={ordrePhases}
@@ -303,15 +303,15 @@ function CarteDomaine({ code, nom, sous, st, on, terne, onClick }: {
 }) {
   const chiffre = (n: number, l: string) => (
     <span style={{ flex: '1 1 0', minWidth: 0, background: on ? '#fff' : '#FBF9F5', borderRadius: 8, padding: '4px 0', textAlign: 'center' }}>
-      <span style={{ display: 'block', fontSize: 15, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
+      <span style={{ display: 'block', fontSize: 15, fontWeight: 400, fontVariantNumeric: 'tabular-nums', color: '#1C1A17' }}>{n}</span>
       <span style={{ display: 'block', fontSize: 10, color: MUT, letterSpacing: '.04em' }}>{l}</span>
     </span>
   )
   return (
     <button onClick={onClick} data-domaine={code || 'tous'}
       style={{ textAlign: 'left', border: `1px solid ${on ? ACCENT : FILET}`, background: on ? '#FBF6F7' : '#fff', borderRadius: 12, padding: '10px 10px 9px', cursor: 'pointer', fontFamily: 'inherit', color: '#1C1A17', opacity: terne ? 0.45 : 1, display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-      <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: on ? ACCENT : MUT }}>{sous}</span>
-      <span style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.25, minHeight: 35 }}>{nom}</span>
+      <span style={{ fontSize: 10.5, fontWeight: 400, letterSpacing: '.06em', textTransform: 'uppercase', color: on ? ACCENT : MUT }}>{sous}</span>
+      <span style={{ fontSize: 14, fontWeight: 400, lineHeight: 1.25, minHeight: 35 }}>{nom}</span>
       <span style={{ display: 'flex', gap: 5 }}>{chiffre(st.standards, 'standards')}{chiffre(st.formations, 'FO')}{chiffre(st.competences, 'comp.')}</span>
     </button>
   )
@@ -358,12 +358,12 @@ function LigneStandard({ s, r, lang, ouvert, onSel, ordrePhases, nomPhase, nomFo
               return s.phases.includes(k) ? <span key={k} style={{ ...badge(st.bg, st.fg, W.phase), padding: 0 }}>{st[lang]}</span> : <span key={k} style={{ width: W.phase, flex: `0 0 ${W.phase}px` }} />
             })}
           </span>
-          <span style={{ ...codeTxt, width: W.postes, flex: `0 0 ${W.postes}px`, fontWeight: 500 }} title={s.postes.map((p) => `${p} · ${nomPoste(p)}`).join('\n') || 'Aucun poste'}>{s.postes.join(' · ') || '—'}</span>
+          <span style={{ ...codeTxt, width: W.postes, flex: `0 0 ${W.postes}px`, fontWeight: 400 }} title={s.postes.map((p) => `${p} · ${nomPoste(p)}`).join('\n') || 'Aucun poste'}>{s.postes.join(' · ') || '—'}</span>
           <span style={{ width: W.comp, flex: `0 0 ${W.comp}px`, display: 'flex', flexDirection: 'column', minWidth: 0 }} title={s.competences.map((c) => `${c} · ${nomComp(c)}`).join('\n') || 'Aucune compétence reliée'}>
-            {s.competences.length ? s.competences.map((c) => <span key={c} style={{ ...codeTxt, fontWeight: 500 }}>{c}</span>) : <span style={{ ...codeTxt, fontWeight: 500, color: AMBRE }}>aucune compétence</span>}
+            {s.competences.length ? s.competences.map((c) => <span key={c} style={{ ...codeTxt, fontWeight: 400 }}>{c}</span>) : <span style={{ ...codeTxt, fontWeight: 400, color: AMBRE }}>aucune compétence</span>}
           </span>
           <span style={{ width: W.fo, flex: `0 0 ${W.fo}px`, display: 'flex', flexDirection: 'column', minWidth: 0 }} title={s.formations.map((c) => `${c} · ${nomFo(c)}`).join('\n') || 'Aucune formation'}>
-            {s.formations.length ? s.formations.map((c) => <span key={c} style={{ ...codeTxt, fontWeight: 500 }}>{c}</span>) : <span style={{ ...codeTxt, fontWeight: 500 }}>—</span>}
+            {s.formations.length ? s.formations.map((c) => <span key={c} style={{ ...codeTxt, fontWeight: 400 }}>{c}</span>) : <span style={{ ...codeTxt, fontWeight: 400 }}>—</span>}
           </span>
         </span>
         <span className="crm-mr-lien" style={{ width: W.lien, flex: `0 0 ${W.lien}px`, display: 'flex', justifyContent: 'flex-end' }}>
@@ -416,16 +416,16 @@ function Manques({ r, nomComp }: { r: MrReferentiel; nomComp: (c: string) => str
   const nomStd = (id: string) => { const s = r.standards.find((x) => x.id === id); return s ? `${s.code} · ${s.fr}` : id }
   const bloc = (titre: string, codes: string[], nom: (c: string) => string) => codes.length > 0 && (
     <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: AMBRE, marginBottom: 6 }}>{codes.length} {titre}</div>
+      <div style={{ fontSize: 12.5, fontWeight: 400, color: AMBRE, marginBottom: 6 }}>{codes.length} {titre}</div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-        {codes.map((c) => <span key={c} style={{ ...badge('#EDE7DE', SEC), fontWeight: 500 }} title={nom(c)}>{c}</span>)}
+        {codes.map((c) => <span key={c} style={{ ...badge('#EDE7DE', SEC), fontWeight: 400 }} title={nom(c)}>{c}</span>)}
       </div>
     </div>
   )
   if (!m.competencesSansStandard.length && !m.standardsSansCompetence.length && !m.standardsSansSouscat.length) return null
   return (
     <section style={{ ...carte, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }} title="Calculé par le Cockpit : à compléter dans le Cockpit › Formation">À compléter dans le Cockpit</h3>
+      <h3 style={{ margin: 0, fontSize: 15, fontWeight: 400 }} title="Calculé par le Cockpit : à compléter dans le Cockpit › Formation">À compléter dans le Cockpit</h3>
       {bloc('compétences sans standard', m.competencesSansStandard, nomComp)}
       {bloc('standards sans compétence', m.standardsSansCompetence, nomStd)}
       {bloc('standards sans sous-catégorie', m.standardsSansSouscat, nomStd)}
@@ -470,7 +470,7 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 1100 }}>
       <div style={{ ...carte, padding: '12px 14px', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13 }}>Adresse de l'app</span>
-        <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 500 }}>{url}</a>
+        <a href={url} target="_blank" rel="noopener" style={{ fontSize: 13, color: ACCENT, fontWeight: 400 }}>{url}</a>
         <span style={{ flex: 1 }} />
         <input value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Nom du magasin (ex. L'Atelier By Corbais)" style={{ ...champ, width: 280 }}
           onKeyDown={(e) => { if (e.key === 'Enter') creer() }} />
@@ -487,12 +487,12 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
         <div key={m.id} style={{ ...carte, padding: '14px 16px', display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 220px', minWidth: 0 }}>
             <input defaultValue={m.nom} onBlur={async (e) => { const n = e.target.value.trim(); if (n && n !== m.nom) { const r = await majMagasinMo(m.id, { nom: n }); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) } }}
-              style={{ ...champ, fontSize: 16, fontWeight: 600, border: '1px solid transparent', padding: '2px 4px' }} />
+              style={{ ...champ, fontSize: 16, fontWeight: 400, border: '1px solid transparent', padding: '2px 4px' }} />
             <div style={{ fontSize: 12, color: MUT, padding: '2px 4px' }}>Créée le {dateCourte(m.creeLe)} · {m.faitsAujourdhui} procédure(s) faite(s) aujourd'hui</div>
           </div>
           <div style={{ width: 170, flex: '0 0 170px' }}>
             <div style={lbl}>Code PIN</div>
-            <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: '.12em', fontVariantNumeric: 'tabular-nums' }}>{m.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
+            <div style={{ fontSize: 24, fontWeight: 400, letterSpacing: '.12em', fontVariantNumeric: 'tabular-nums' }}>{m.pin.replace(/(\d{3})(\d{3})/, '$1 $2')}</div>
             <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
               <button style={btnS} onClick={() => copier(m)}>⧉ Copier</button>
               <button style={btnS} onClick={async () => { if (!window.confirm(`Nouveau PIN pour « ${m.nom} » ? Les ${m.appareils.length} appareil(s) connecté(s) seront déconnectés.`)) return; const r = await nouveauPinMo(m.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>↻ Nouveau PIN</button>
@@ -502,7 +502,7 @@ function Tablettes({ vue, onVue, onFlash }: { vue: MoVue; onVue: (v: MoVue) => v
             <div style={lbl}>Appareils connectés · {m.appareils.length}</div>
             {m.appareils.length ? m.appareils.map((a) => (
               <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '4px 0', borderTop: `1px solid ${LIGNE}` }}>
-                <span style={{ width: 110, flex: '0 0 110px', fontWeight: 500 }}>{a.appareil}</span>
+                <span style={{ width: 110, flex: '0 0 110px', fontWeight: 400 }}>{a.appareil}</span>
                 <span style={{ flex: 1, color: MUT }}>depuis le {dateCourte(a.depuis)}{a.vu ? ` · vu à ${heureCourte(a.vu)}` : ''}</span>
                 <button style={btnS} onClick={async () => { const r = await deconnecterAppareilMo(a.id); if (r.d) poser(r.d.magasins); else onFlash(false, r.erreur) }}>Déconnecter</button>
               </div>

@@ -545,7 +545,7 @@ function CelStandards({ it, reseau, reseauErr }: { it: FmtItemRef; reseau: MrRef
     <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }} title={l.map((s) => `${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''}`).join('\n')}>
       {vus.map((s) => (
         <a key={s.id} href={lienCockpit(reseau, s.lien)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} title={`${s.code} · ${s.fr}${s.statut === 'brouillon' ? ' (brouillon)' : ''} — ouvrir dans le Cockpit`}
-          style={{ fontSize: 11.5, fontWeight: 600, color: s.statut === 'brouillon' ? MUT : ACCENT, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</a>
+          style={{ fontSize: 11.5, fontWeight: 400, color: s.statut === 'brouillon' ? MUT : ACCENT, textDecoration: 'none', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</a>
       ))}
       {l.length > 2 && <span style={{ fontSize: 11.5, color: SEC }}>+ {l.length - 2} autre{l.length > 3 ? 's' : ''}</span>}
     </span>
@@ -709,7 +709,7 @@ function FicheCompetence({ it, bloc, onPoser, reseau }: { it: FmtItemRef; bloc: 
           <div style={{ fontSize: 12, color: MUT, margin: '12px 0 4px' }} title="Le référentiel commun, édité dans le Cockpit › Formation">Standards du réseau</div>
           {stds.length ? stds.map((s) => (
             <a key={s.id} href={lienCockpit(reseau!, s.lien)} target="_blank" rel="noopener" style={{ display: 'flex', gap: 8, fontSize: 12.5, color: '#1C1A17', textDecoration: 'none', padding: '2px 0' }} title="Ouvrir dans le Cockpit (nouvel onglet)">
-              <span style={{ width: 112, flex: '0 0 auto', fontWeight: 600, color: s.statut === 'brouillon' ? MUT : ACCENT, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</span>
+              <span style={{ width: 112, flex: '0 0 auto', fontWeight: 400, color: s.statut === 'brouillon' ? MUT : ACCENT, fontSize: 11.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.code}</span>
               <span style={{ flex: 1, minWidth: 0 }}>{s.fr}{s.statut === 'brouillon' ? <span style={{ color: MUT }}> · brouillon</span> : null}</span>
               <span style={{ color: MUT }}>↗</span>
             </a>
