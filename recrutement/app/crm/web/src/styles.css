@@ -947,6 +947,25 @@ button, input, select, textarea { font-family: inherit; }
   .crm-mr-l { padding-top: 9px !important; padding-bottom: 9px !important; }
 }
 
+/* Guides → Guide pré-ouverture (lecture, lot 4b) : sous 1500 px « Imprimer pour un dossier » passe sous les sections,
+   le tableau des points garde la largeur ; sous 1000 px tout s'empile. */
+@media (max-width: 1500px) {
+  .crm-gd-pre { display: grid !important; grid-template-columns: 270px minmax(0, 1fr); align-items: start; }
+  .crm-gd-pre > .crm-gd-centre { grid-column: 2; grid-row: 1 / span 2; }
+  .crm-gd-pre > .crm-gd-cote { grid-column: 1; width: auto !important; }
+}
+/* Guides → Formations et compétences (lecture) : sous 1500 px la fiche de la compétence passe sous les blocs. */
+@media (min-width: 1001px) and (max-width: 1500px) {
+  .crm-gd-fmt { display: grid !important; grid-template-columns: 280px minmax(0, 1fr); align-items: start; }
+  .crm-gd-fmt > .crm-gd-centre { grid-column: 2; grid-row: 1 / span 2; }
+  .crm-gd-fmt > .crm-gd-cote { grid-column: 1; width: auto !important; }
+}
+@media (max-width: 1000px) {
+  .crm-gd-pre { grid-template-columns: minmax(0, 1fr); }
+  .crm-gd-pre > div { width: auto !important; }
+  .crm-gd-pre > .crm-gd-centre, .crm-gd-pre > .crm-gd-cote { grid-column: 1; grid-row: auto; }
+}
+
 /* Guides → Formations et compétences : sous 1000 px les blocs, le tableau et la fiche s'empilent. */
 @media (max-width: 1000px) {
   .crm-gd-fmt { flex-direction: column; align-items: stretch !important; }

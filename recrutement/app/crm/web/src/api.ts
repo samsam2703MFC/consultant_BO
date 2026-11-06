@@ -3239,7 +3239,12 @@ export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; dfr?:
   crit: string; critNl: string; critPropose: boolean; critPropFr: string; critPropNl: string
   renouv: number; renouvDefaut: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }
 export type FmtItemEdit = Partial<{ phase: FmtPhase; bloq: boolean; poles: boolean; crit: string; critNl: string; renouv: number; heures: string; fiche: string; ficheNom: string; video: string; profils: FmtProfil[] }>
+/** D'où vient un guide (lot 4b, 06/11/2026) : `cockpit` = le référentiel du Cockpit › Formation, leur éditeur (copie
+ *  périmée quand `perime`) ; `local` = repli du CRM, le Cockpit ne l'a jamais rendu. `cockpitFormation` : l'adresse du
+ *  module Formation (« Modifier dans le Cockpit ↗ »). */
+export type GuidesSource = { source: 'cockpit' | 'local'; lu: string; perime: boolean; erreur: string; cockpitFormation: string }
 export type FmtReferentiel = {
+  source?: GuidesSource
   /** Les noms des 5 pôles notés de 1 à 5, et le repère du réseau tracé sur les graphiques (0 = aucun). */
   nomsPoles: { fr: string; nl: string }[]; repere: number; phases: { k: FmtPhase; fr: string; nl: string }[]
   blocs: { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; heures: number; heuresDefaut: number; items: FmtItemRef[] }[]
@@ -3277,7 +3282,7 @@ export type GdRegles = { examen: boolean; ouverture: boolean; equipe: boolean }
 export type GdRenouv = { prospect: string; email: string; item: string; titre: string; bloc: number; mois: number; derniere: string; echeance: string; jours: number; formateur: string }
 export type GdVue = {
   dossiers: GdDossier[]; regles: GdRegles; etapes: { dip: number | null; signature: number | null; examen: number | null; ouverture: number | null }
-  guide: GdSection[]; aTrancher: string[]; modele: string[]; renouvellements: GdRenouv[]
+  guide: GdSection[]; guideSource?: GuidesSource; aTrancher: string[]; modele: string[]; renouvellements: GdRenouv[]
   qui: Record<GdQui, [string, string]>; profils: Record<FmtProfil, [string, string]>
 }
 export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boolean; rates: number }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } }
