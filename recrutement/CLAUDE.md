@@ -5391,6 +5391,14 @@
   (`gd_html` : `<img data-qr="…">`, dessiné en GIF data: par `poserQr`, `api.ts`, à la lecture de `/guides/html` — wkhtmltopdf ne
   lit pas un SVG intégré), « Votre rétro-planning sur votre téléphone », adresse et PIN ; seulement quand l'adresse publique du
   CRM est connue. FR + NL.
+- **L'app du franchisé = deux onglets, paramètres à part** (client, 6 nov. 2026 : « dans l'application, 2 onglets : 1. le
+  rétro-agenda, 2. les compétences à signer via les formations par les formateurs ; bien séparer les paramètres et les
+  agendas ») : `AppOuverture.tsx` — barre du bas **Rétro-agenda** (sous-onglets Frise · Agenda · Documents en `.seg` sous
+  l'en-tête) · **Compétences** (`Competences` → `GET /app/formation` : `fmt_vue_candidat`, la MÊME vue que l'application de
+  formation `#c=` — composant `VueCandidatFormation` exporté d'`AppFormation.tsx`, `formation.css` chargé par l'app — blocs
+  par phase, formateurs, validations, profil, rapport et attestation par le jeton de formation du candidat, rendu avec la
+  vue). La signature des blocs reste dans l'application des FORMATEURS. **Paramètres** (contact du consultant, rappels,
+  langue, déconnexion ; l'ancien onglet Contact) : bouton à droite de l'en-tête, page à part avec « ‹ Retour ».
 - **CRM** Suivi Candidat Franchisé → **Application mobile** (`VueAppMobile.tsx`, vue `appmobile`,
   `#/application-mobile`, barre de commande) : par candidat — copier / ✉ / QR de son application, avancement,
   « ▸ N/10 formateurs », « Rapport PDF » ; déplié, par bloc : formateur (liste des formateurs connus), e-mail

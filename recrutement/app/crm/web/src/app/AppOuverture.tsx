@@ -7,14 +7,18 @@
  *
  * Une seule adresse ; le code PIN du dossier ouvre une session sur l'appareil
  * (jeton gardé ici, envoyé en X-App-Token ; cookie aussi posé pour le service
- * worker). Quatre onglets : Frise (compte à rebours + points dans le temps),
- * Agenda (mois / semaine), Documents (annexes des points), Contact (son
- * consultant, rappels, langue, déconnexion). Le franchisé coche ses points et
+ * worker). Deux onglets (client, 6 nov. 2026 : « 1. le rétro-agenda, 2. les compétences à
+ * signer via les formations par les formateurs ; bien séparer les paramètres et les agendas ») :
+ * Rétro-agenda = Frise (compte à rebours + points dans le temps) · Agenda (mois / semaine) ·
+ * Documents (annexes des points) ; Compétences = sa formation (blocs validés et signés par ses
+ * formateurs, profil, rapport, attestation — lecture). Les Paramètres (son consultant, rappels,
+ * langue, déconnexion) s'ouvrent à part, par le bouton de l'en-tête. Le franchisé coche ses points et
  * leurs étapes : l'équipe le voit dans le CRM (Développement → Countdown).
  * Serveur : app/crm/api/lib/countdown.php (routes /app/*).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LIGNES, LOCALE, RESP, TYPES, t, type Cle, type Lang } from './textes'
+import { VueCandidatFormation, type VueC } from '../formation/AppFormation'
 
 const API = '../api'
 const CLE_JETON = 'atelierby.app.jeton'
@@ -71,6 +75,8 @@ const I = {
   cal: 'M5 5h14a1.5 1.5 0 0 1 1.5 1.5v12.5A1.5 1.5 0 0 1 19 20.5H5A1.5 1.5 0 0 1 3.5 19V6.5A1.5 1.5 0 0 1 5 5zM3.5 10h17M8 3v4M16 3v4',
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z',
+  reglages: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  comp: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z',
   chevL: 'M15 6l-6 6 6 6', chevR: 'M9 6l6 6-6 6',
   check: 'M5 12.5l4.5 4.5L19 7.5', flag: 'M5 21V4M5 4h11l-2 4 2 4H5',
   file: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5', out: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
@@ -86,7 +92,8 @@ export default function AppOuverture() {
   const [lang, setLangEtat] = useState<Lang>(langNav)
   const [vue, setVue] = useState<Vue | null>(null)
   const [etape, setEtape] = useState<'charge' | 'pin' | 'app'>(() => (PIN_LIEN || lire(CLE_JETON) ? 'charge' : 'pin'))
-  const [onglet, setOnglet] = useState<'frise' | 'agenda' | 'docs' | 'contact'>('frise')
+  const [section, setSection] = useState<'retro' | 'comp' | 'reglages'>('retro')
+  const [onglet, setOnglet] = useState<'frise' | 'agenda' | 'docs'>('frise')
   const [detail, setDetail] = useState<number | null>(null)
   const [toast, setToast] = useState('')
   const setLang = (l: Lang) => { setLangEtat(l); ecrire(CLE_LANG, l); document.documentElement.lang = l }
@@ -129,26 +136,45 @@ export default function AppOuverture() {
   }
   const deconnecter = async () => {
     await appel('/app/deconnexion', { method: 'POST', body: {} })
-    ecrire(CLE_JETON, ''); setVue(null); setEtape('pin'); setOnglet('frise'); setDetail(null)
+    ecrire(CLE_JETON, ''); setVue(null); setEtape('pin'); setSection('retro'); setOnglet('frise'); setDetail(null)
   }
 
   if (etape === 'charge') return <div className="charge">{t('chargement', lang)}</div>
   if (etape === 'pin' || !vue) return <EcranPin lang={lang} setLang={setLang} onOk={async () => { setEtape('charge'); await charger() }} />
 
   const pt = detail != null ? vue.points.find((p) => p.id === detail) ?? null : null
+  const aller = (k: 'retro' | 'comp') => { setSection(k); setDetail(null); window.scrollTo(0, 0) }
   return (
     <div className="ouv">
       <main className="ouv-corps">
         {pt ? <Detail p={pt} vue={vue} lang={lang} onRetour={() => setDetail(null)} onMaj={majPoint} />
-          : onglet === 'frise' ? <Frise vue={vue} lang={lang} onOuvrir={setDetail} />
-            : onglet === 'agenda' ? <Agenda vue={vue} lang={lang} onOuvrir={setDetail} />
-              : onglet === 'docs' ? <Documents vue={vue} lang={lang} onOuvrir={setDetail} />
-                : <Contact vue={vue} lang={lang} setLang={setLang} onDeconnexion={deconnecter} montrer={montrer} />}
+          : section === 'reglages' ? <>
+            <div className="app-top">
+              <button type="button" className="app-retour" onClick={() => setSection('retro')}><Ico d={I.chevL} />{t('retour', lang)}</button>
+            </div>
+            <h1 className="pg-h">{t('parametres', lang)}</h1>
+            <Contact vue={vue} lang={lang} setLang={setLang} onDeconnexion={deconnecter} montrer={montrer} />
+          </>
+          : <>
+            <Tete vue={vue} lang={lang} onReglages={() => { setSection('reglages'); window.scrollTo(0, 0) }} />
+            {section === 'retro' ? <>
+              <div className="app-seg">
+                <div className="seg" role="tablist">
+                  {([['frise', 'frise'], ['agenda', 'agenda'], ['docs', 'documents']] as const).map(([k, lib]) => (
+                    <button key={k} type="button" role="tab" aria-selected={onglet === k} className={onglet === k ? 'on' : ''} onClick={() => { setOnglet(k); window.scrollTo(0, 0) }}>{t(lib, lang)}</button>
+                  ))}
+                </div>
+              </div>
+              {onglet === 'frise' ? <Frise vue={vue} lang={lang} onOuvrir={setDetail} />
+                : onglet === 'agenda' ? <Agenda vue={vue} lang={lang} onOuvrir={setDetail} />
+                  : <Documents vue={vue} lang={lang} onOuvrir={setDetail} />}
+            </> : <Competences lang={lang} />}
+          </>}
       </main>
-      {!pt && (
-        <nav className="tabs" aria-label={t('appNom', lang)}>
-          {([['frise', I.frise, 'frise'], ['agenda', I.cal, 'agenda'], ['docs', I.folder, 'documents'], ['contact', I.chat, 'contact']] as const).map(([k, ic, lib]) => (
-            <button key={k} type="button" className={'tab' + (onglet === k ? ' on' : '')} aria-current={onglet === k ? 'page' : undefined} onClick={() => { setOnglet(k); window.scrollTo(0, 0) }}>
+      {!pt && section !== 'reglages' && (
+        <nav className="tabs tabs-2" aria-label={t('appNom', lang)}>
+          {([['retro', I.frise, 'retroAgenda'], ['comp', I.comp, 'competences']] as const).map(([k, ic, lib]) => (
+            <button key={k} type="button" className={'tab' + (section === k ? ' on' : '')} aria-current={section === k ? 'page' : undefined} onClick={() => aller(k)}>
               <Ico d={ic} />{t(lib, lang)}
             </button>
           ))}
@@ -157,6 +183,18 @@ export default function AppOuverture() {
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )
+}
+
+/* ---------- Compétences : sa formation, validée et signée par ses formateurs (lecture) ---------- */
+function Competences({ lang }: { lang: Lang }) {
+  const [v, setV] = useState<(VueC & { tok: string }) | { vide: true } | null | 'erreur'>(null)
+  useEffect(() => {
+    void appel<(VueC & { tok: string }) | { vide: true }>('/app/formation').then((r) => setV(r.d ?? 'erreur'))
+  }, [])
+  if (v === null) return <div className="vide">{t('chargement', lang)}</div>
+  if (v === 'erreur') return <div className="vide">{t('reseau', lang)}</div>
+  if ('vide' in v) return <div className="vide">{t('formationVide', lang)}</div>
+  return <VueCandidatFormation vue={v} lang={lang === 'nl' ? 'nl' : 'fr'} tok={v.tok} entete={null} />
 }
 
 /* ---------- Connexion : le code PIN du dossier ---------- */
@@ -200,12 +238,12 @@ function EcranPin({ lang, setLang, onOk }: { lang: Lang; setLang: (l: Lang) => v
 }
 
 /* ---------- En-tête commun ---------- */
-function Tete({ vue, lang }: { vue: Vue; lang: Lang }) {
+function Tete({ vue, lang, onReglages }: { vue: Vue; lang: Lang; onReglages: () => void }) {
   return (
     <div className="app-top">
       <img className="app-ic" src="../img/icone-192.png" alt="" />
       <div className="app-t"><b>{vue.projet.nom}</b><span>{t('appNom', lang)}</span></div>
-      <div className="avatar" aria-hidden="true">{(vue.moi || '?').slice(0, 1).toUpperCase()}</div>
+      <button type="button" className="avatar" aria-label={t('parametres', lang)} title={t('parametres', lang)} onClick={onReglages}><Ico d={I.reglages} /></button>
     </div>
   )
 }
@@ -300,7 +338,6 @@ function Frise({ vue, lang, onOuvrir }: { vue: Vue; lang: Lang; onOuvrir: (id: n
 
   return (
     <>
-      <Tete vue={vue} lang={lang} />
       {cd}
       <div className="pg">
         <div className="pg-top">{t('pointsFaits', lang)}<span>{faits} / {vue.points.length} · {pct} %</span></div>
@@ -522,7 +559,6 @@ function Documents({ vue, lang, onOuvrir }: { vue: Vue; lang: Lang; onOuvrir: (i
   const avec = vue.points.filter((p) => (vue.pieces[String(p.id)] ?? []).length > 0)
   return (
     <>
-      <h1 className="pg-h">{t('documents', lang)}</h1>
       {avec.length === 0 && <div className="vide">{t('aucunDoc', lang)}</div>}
       {avec.map((p) => (
         <div key={p.id} className="doc-g">
@@ -558,7 +594,6 @@ function Contact({ vue, lang, setLang, onDeconnexion, montrer }: { vue: Vue; lan
   const sousTitre = push === 'on' ? t('rappelsOn', lang) : push === 'ios' ? t('rappelsIos', lang) : push === 'refus' ? t('rappelsRefus', lang) : push === 'indispo' ? t('rappelsIndispo', lang) : ''
   return (
     <>
-      <h1 className="pg-h">{t('contact', lang)}</h1>
       <div className="carte">
         <p>{t('votreContact', lang)}</p>
         <h3>{vue.contact.nom}</h3>

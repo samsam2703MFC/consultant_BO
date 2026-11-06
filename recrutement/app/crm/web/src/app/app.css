@@ -226,3 +226,12 @@ a { color: var(--accent); }
 .charge { min-height: 100dvh; display: flex; align-items: center; justify-content: center; color: var(--ink3); font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 @media (min-width: 600px) { .tabs { border-left: 1px solid var(--line); border-right: 1px solid var(--line); } }
+
+/* Deux onglets (Rétro-agenda · Compétences), le sous-menu du rétro-agenda, les paramètres à part */
+.tabs.tabs-2 { grid-template-columns: repeat(2, 1fr); }
+.app-seg { padding: 0 20px 10px; }
+.app-seg .seg { display: flex; }
+.app-seg .seg button { flex: 1 1 0; }
+.avatar .ico { width: 18px; height: 18px; color: var(--ink2); }
+.app-retour { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 6px 0; color: var(--accent); font-size: 15px; }
+.fo-dans { padding: 0 0 8px; }

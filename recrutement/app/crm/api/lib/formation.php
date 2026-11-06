@@ -1115,6 +1115,23 @@ function fmt_vue_bloc(array $b, ?array $v, array $photos, string $formateur, boo
     ];
 }
 
+/** La formation vue par le candidat : ses blocs, formateurs, validations (application de formation ET onglet « Compétences » de son app). */
+function fmt_vue_candidat(string $p): ?array
+{
+    $st = db()->prepare('SELECT name, lang, zone FROM crm_candidates WHERE name = ? LIMIT 1');
+    $st->execute([$p]);
+    $c = $st->fetch();
+    if (!$c) return null;
+    $noms = fmt_noms($p);
+    $vals = fmt_validations($p);
+    $ph = fmt_photos_ids($p);
+    $et = fmt_etat_formation($p, $vals, (string) $c['lang'] === 'nl' ? 'nl' : 'fr');
+    return ['role' => 'c', 'nom' => $c['name'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'], 'nomsPoles' => fmt_poles(),
+        'complet' => $et['complet'], 'manque' => $et['manque'], 'requis' => $et['requis'], 'acquis' => $et['acquis'],
+        'continu' => $et['continu'], 'continuAcquis' => $et['continuAcquis'], 'facultatif' => $et['facultatif'], 'facultatifAcquis' => $et['facultatifAcquis'],
+        'blocs' => array_map(fn ($bl) => fmt_vue_bloc($bl, $vals[$bl['n']] ?? null, $ph[$bl['n']] ?? [], $noms[$bl['n']]['nom'], false), fmt_blocs())];
+}
+
 function formation_app_route(string $method, string $path): ?array
 {
     $b = in_array($method, ['POST', 'DELETE'], true) ? body() : [];
@@ -1122,21 +1139,7 @@ function formation_app_route(string $method, string $path): ?array
     $qui = fmt_porteur($t);
     if (!$qui) return ['error' => 'lien', '_code' => 403];
     if ($method === 'GET' && $path === '/formation-app/vue') {
-        if ($qui['role'] === 'c') {
-            $p = $qui['prospect'];
-            $st = db()->prepare('SELECT name, lang, zone FROM crm_candidates WHERE name = ? LIMIT 1');
-            $st->execute([$p]);
-            $c = $st->fetch();
-            if (!$c) return ['error' => 'lien', '_code' => 403];
-            $noms = fmt_noms($p);
-            $vals = fmt_validations($p);
-            $ph = fmt_photos_ids($p);
-            $et = fmt_etat_formation($p, $vals, (string) $c['lang'] === 'nl' ? 'nl' : 'fr');
-            return ['role' => 'c', 'nom' => $c['name'], 'lang' => (string) ($c['lang'] ?: 'fr'), 'zone' => (string) $c['zone'], 'nomsPoles' => fmt_poles(),
-                'complet' => $et['complet'], 'manque' => $et['manque'], 'requis' => $et['requis'], 'acquis' => $et['acquis'],
-                'continu' => $et['continu'], 'continuAcquis' => $et['continuAcquis'], 'facultatif' => $et['facultatif'], 'facultatifAcquis' => $et['facultatifAcquis'],
-                'blocs' => array_map(fn ($bl) => fmt_vue_bloc($bl, $vals[$bl['n']] ?? null, $ph[$bl['n']] ?? [], $noms[$bl['n']]['nom'], false), fmt_blocs())];
-        }
+        if ($qui['role'] === 'c') return fmt_vue_candidat($qui['prospect']) ?? ['error' => 'lien', '_code' => 403];
         $f = $qui['formateur'];
         $cands = [];
         $parBloc = [];

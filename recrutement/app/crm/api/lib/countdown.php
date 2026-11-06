@@ -1083,6 +1083,15 @@ function app_route(string $method, string $path): ?array
         cdn_piece_servir((int) $m[1], $projet);
     }
     $a = cdn_app_acces();
+    // Onglet « Compétences » : la formation du franchisé, validée et signée par ses formateurs (lecture). Le jeton de son
+    // application de formation sert aux liens du rapport et de l'attestation (nouvel onglet, sans en-tête).
+    if ($method === 'GET' && $path === '/app/formation') {
+        require_once __DIR__ . '/formation.php';
+        fmt_schema();
+        $v = fmt_vue_candidat((string) $a['nom']);
+        if (!$v) return ['vide' => true];
+        return $v + ['tok' => fmt_jeton_candidat((string) $a['nom'])];
+    }
     if ($method === 'GET' && $path === '/app/projet') {
         try { cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
         return cdn_app_vue($a);

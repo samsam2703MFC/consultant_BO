@@ -10,7 +10,7 @@
  * Le jeton est gardé sur l'appareil : l'application installée (écran d'accueil) se rouvre seule.
  * Textes fixes FR / NL ci-dessous (relus, jamais d'IA). Règles serveur : api/lib/formation.php.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 type Lang = 'fr' | 'nl'
 type Phase = 'pre' | 'ouv' | 'con'
@@ -23,7 +23,7 @@ type Validation = {
   valideLe: string; formateur: string; sigFormateur?: string; sigCandidat?: string
 }
 type Bloc = { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; items: Item[]; formateur: string; photos: number[]; validation: Validation | null }
-type VueC = { role: 'c'; nom: string; lang: string; zone: string; nomsPoles: NomPole[]; blocs: Bloc[]; complet: boolean; manque: string[]; requis: number; acquis: number; continu: number; continuAcquis: number }
+export type VueC = { role: 'c'; nom: string; lang: string; zone: string; nomsPoles: NomPole[]; blocs: Bloc[]; complet: boolean; manque: string[]; requis: number; acquis: number; continu: number; continuAcquis: number }
 type VueF = { role: 'f'; nom: string; nomsPoles: NomPole[]; candidats: { nom: string; lang: string; zone: string; blocs: Bloc[] }[] }
 
 const API = '../api'
@@ -351,50 +351,7 @@ export default function AppFormation() {
     if (cand && bloc) return <ValiderBloc cand={cand} bloc={bloc} tok={j!.t} lang={lang} noms={vue.nomsPoles} retour={() => setOuvert(null)} recharger={charger} />
   }
 
-  if (vue.role === 'c') {
-    const valides = vue.blocs.filter((b) => b.validation).length
-    const phaseBloc = (b: Bloc): Phase => b.items[0]?.phase ?? 'pre'
-    return (
-      <div className="ouv">
-        <div className="fo-top"><div><h1>{t.titreC}</h1><p>{vue.nom}{vue.zone ? ` · ${vue.zone}` : ''}</p></div>{langs}</div>
-        <div className="fo-av">
-          <div className="fo-av-n">{valides}<span>/{vue.blocs.length}</span></div>
-          <div className="fo-av-r"><span className="bar"><i style={{ width: `${(valides / Math.max(1, vue.blocs.length)) * 100}%` }} /></span>
-            <span>{t.blocs} · {vue.acquis}/{vue.requis} {t.requis} · {t.continuTxt} {vue.continuAcquis}/{vue.continu}</span></div>
-        </div>
-        {(() => {
-          const moy = moyennes(vue.blocs.flatMap((b) => (b.validation ? b.items.map((i) => b.validation!.items[i.id]) : [])))
-          return moy ? <section><div className="fo-phase">{t.profil}</div><Spider vals={moy} noms={vue.nomsPoles} lang={lang} taille={190} /></section> : null
-        })()}
-        {(['pre', 'ouv', 'con'] as Phase[]).map((ph) => {
-          const bs = vue.blocs.filter((b) => phaseBloc(b) === ph)
-          if (!bs.length) return null
-          return (
-            <section key={ph}>
-              <div className="fo-phase">{t.phases[ph]}</div>
-              <ul className="fo-liste">
-                {bs.map((b) => {
-                  const a = b.validation ? b.items.filter((i) => etatDe(b.validation!.items[i.id]) === 'acquis').length : 0
-                  return (
-                    <li key={b.n}>
-                      <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span className={b.formateur ? '' : 'rouge'}>{b.formateur || t.designer}{b.validation ? ` · ${a}/${b.items.length}` : ''}</span></div>
-                      <span className={`fo-badge ${b.validation ? 'ok' : ''}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aVenir}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          )
-        })}
-        <div className="fo-rapport">
-          {vue.complet
-            ? <a className="btn-big" href={`${API}/formation-app/attestation?t=${j!.t}`} target="_blank" rel="noreferrer">{t.attestation}</a>
-            : <div className="fo-pasfini">{t.pasFini}{vue.manque.length ? ` : ${vue.manque.join(' · ')}` : ''}</div>}
-          <a className={vue.complet ? 'fo-lien' : 'btn-big'} href={`${API}/formation-app/rapport?t=${j!.t}`} target="_blank" rel="noreferrer">{t.rapport}</a>
-        </div>
-      </div>
-    )
-  }
+  if (vue.role === 'c') return <VueCandidatFormation vue={vue} lang={lang} tok={j!.t} entete={langs} />
 
   return (
     <div className="ouv">
@@ -416,6 +373,53 @@ export default function AppFormation() {
           </ul>
         </section>
       ))}
+    </div>
+  )
+}
+
+/** La formation vue par le candidat (blocs par phase, profil, rapport, attestation) — aussi l'onglet « Compétences » de l'app d'ouverture. */
+export function VueCandidatFormation({ vue, lang, tok, entete }: { vue: VueC; lang: Lang; tok: string; entete: ReactNode | null }) {
+  const t = T[lang]
+  const valides = vue.blocs.filter((b) => b.validation).length
+  const phaseBloc = (b: Bloc): Phase => b.items[0]?.phase ?? 'pre'
+  return (
+    <div className={entete === null ? 'fo-dans' : 'ouv'}>
+      {entete !== null && <div className="fo-top"><div><h1>{t.titreC}</h1><p>{vue.nom}{vue.zone ? ` · ${vue.zone}` : ''}</p></div>{entete}</div>}
+      <div className="fo-av">
+        <div className="fo-av-n">{valides}<span>/{vue.blocs.length}</span></div>
+        <div className="fo-av-r"><span className="bar"><i style={{ width: `${(valides / Math.max(1, vue.blocs.length)) * 100}%` }} /></span>
+          <span>{t.blocs} · {vue.acquis}/{vue.requis} {t.requis} · {t.continuTxt} {vue.continuAcquis}/{vue.continu}</span></div>
+      </div>
+      {(() => {
+        const moy = moyennes(vue.blocs.flatMap((b) => (b.validation ? b.items.map((i) => b.validation!.items[i.id]) : [])))
+        return moy ? <section><div className="fo-phase">{t.profil}</div><Spider vals={moy} noms={vue.nomsPoles} lang={lang} taille={190} /></section> : null
+      })()}
+      {(['pre', 'ouv', 'con'] as Phase[]).map((ph) => {
+        const bs = vue.blocs.filter((b) => phaseBloc(b) === ph)
+        if (!bs.length) return null
+        return (
+          <section key={ph}>
+            <div className="fo-phase">{t.phases[ph]}</div>
+            <ul className="fo-liste">
+              {bs.map((b) => {
+                const a = b.validation ? b.items.filter((i) => etatDe(b.validation!.items[i.id]) === 'acquis').length : 0
+                return (
+                  <li key={b.n}>
+                    <div className="fo-l-t"><b>{titreBloc(b, lang)}</b><span className={b.formateur ? '' : 'rouge'}>{b.formateur || t.designer}{b.validation ? ` · ${a}/${b.items.length}` : ''}</span></div>
+                    <span className={`fo-badge ${b.validation ? 'ok' : ''}`}>{b.validation ? `✓ ${dateCourte(b.validation.valideLe)}` : t.aVenir}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
+      <div className="fo-rapport">
+        {vue.complet
+          ? <a className="btn-big" href={`${API}/formation-app/attestation?t=${tok}`} target="_blank" rel="noreferrer">{t.attestation}</a>
+          : <div className="fo-pasfini">{t.pasFini}{vue.manque.length ? ` : ${vue.manque.join(' · ')}` : ''}</div>}
+        <a className={vue.complet ? 'fo-lien' : 'btn-big'} href={`${API}/formation-app/rapport?t=${tok}`} target="_blank" rel="noreferrer">{t.rapport}</a>
+      </div>
     </div>
   )
 }
