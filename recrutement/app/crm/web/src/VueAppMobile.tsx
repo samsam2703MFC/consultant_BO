@@ -19,6 +19,7 @@ import {
   envoyerLienFormation, lireFormation, lireReferentielFormation, nouveauLienFormation, poserFormateur, rouvrirBlocFormation,
   suivreFormation, urlAttestationFormation, urlRapportFormation, type FmtCandidat, type FmtPhase, type FmtReferentiel, type FmtSuivi, envoyerAccesApp, nouveauPinApp } from './api'
 import type { Candidate } from './data'
+import AssistantApplication from './AssistantApplication'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -62,8 +63,10 @@ export function Interrupteur({ on, onClick, titre }: { on: boolean; onClick: () 
   )
 }
 
-export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGuides }: {
+export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGuides, smsPret = false, moi = '' }: {
   candidates: Candidate[]
+  smsPret?: boolean
+  moi?: string
   onFlash: (ok: boolean, msg: string) => void
   onOuvrirFiche: (nom: string) => void
   onGuides?: () => void
@@ -74,6 +77,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
   const [grand, setGrand] = useState<Grand | null>(null)
   const [ajout, setAjout] = useState('')
   const [q, setQ] = useState('')
+  const [assistant, setAssistant] = useState<FmtCandidat | null>(null)
   const lire = async () => {
     const r = await lireFormation()
     if (r.d) { setD(r.d); setErreur('') } else setErreur(r.erreur)
@@ -207,7 +211,8 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                     </button>
                   </> : <>
                     <span style={{ width: 170, flex: '0 0 auto', fontSize: 12.5, color: MUT }}>
-                      {c.retro ? 'Countdown sans PIN' : 'Pas encore de countdown'}<a href="#/parametres/countdown" style={{ display: 'block', color: ACCENT, textDecoration: 'none' }}>Créer le countdown ›</a>
+                      {c.retro ? 'Countdown sans PIN' : 'Pas encore de countdown'}
+                      {!c.retro && <button onClick={() => setAssistant(c)} style={{ display: 'block', border: 0, background: 'none', padding: 0, font: 'inherit', color: ACCENT, cursor: 'pointer' }}>Créer l’application ›</button>}
                     </span>
                     <span style={{ width: 56, flex: '0 0 auto' }} />
                   </>}
@@ -303,6 +308,10 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
       </div>
       <datalist id="fmt-noms">{connus.map((n) => <option key={n} value={n} />)}</datalist>
 
+      {assistant && d && (
+        <AssistantApplication cand={assistant} fiche={candidates.find((x) => x.name === assistant.nom)} suivi={d} smsPret={smsPret} moi={moi}
+          onClose={() => setAssistant(null)} onFait={() => { setAssistant(null); void lire() }} onFlash={onFlash} />
+      )}
       {grand && createPortal(
         <div onClick={() => setGrand(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 250, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, padding: 22, width: 340, maxWidth: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.25)' }}>

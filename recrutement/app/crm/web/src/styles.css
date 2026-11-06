@@ -971,3 +971,17 @@ button, input, select, textarea { font-family: inherit; }
   .crm-param-mob .crm-param-sit { width: auto; white-space: nowrap; flex: 0 0 auto; border: 1px solid #E6E0D8; background: #fff; }
   .crm-param-mob .crm-param-sit.on { border-color: #8D1D2C; }
 }
+
+/* Assistant « Créer l'application » (Application mobile) : l'aperçu passe sous le formulaire */
+@media (max-width: 1000px) {
+  .crm-aa-corps { flex-direction: column; }
+  .crm-aa-droite { width: auto !important; border-left: 0 !important; border-top: 1px solid #E6E0D8; }
+}
+@media (max-width: 760px) {
+  .crm-aa-g { grid-template-columns: 1fr !important; }
+  .crm-aa-sous, .crm-aa-et { display: none; }
+  .crm-aa-rail { justify-content: space-between; }
+  .crm-aa-rail button { flex: 0 0 auto !important; }
+  .crm-aa-cree col:last-child, .crm-aa-cree td:last-child { display: none; }
+  .crm-aa-cree td { white-space: normal !important; }
+}

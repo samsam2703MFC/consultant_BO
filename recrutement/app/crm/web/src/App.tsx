@@ -3805,7 +3805,7 @@ export default function App() {
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }} />
           )}
           {s.view === 'appmobile' && (
-            <VueAppMobile candidates={s.candidates} onFlash={showFlash}
+            <VueAppMobile candidates={s.candidates} onFlash={showFlash} smsPret={!!settings?.smsConfigured} moi={user?.name ?? ''}
               onOuvrirFiche={(nom) => { const i = s.candidates.findIndex((c) => c.name === nom); if (i >= 0) ouvrirParcours(i); else showFlash(false, `Aucune fiche « ${nom} ».`) }}
               onGuides={() => ouvrirPortailFormation('#/rfform')} />
           )}

@@ -3041,6 +3041,12 @@ export type CdnProjet = {
 }
 export const lireCountdowns = () => agJson<{ projets: CdnProjetLigne[]; modele: number; retard: number; lignes: Record<CdnLigne, string> }>('/countdown')
 export const creerCountdown = (prospect: string) => agJson<{ ok: boolean; id: number; deja?: boolean }>('/countdown/projets', 'POST', { prospect })
+/** Assistant « Créer l'application » : le countdown avec toutes ses données (lieu, nom, date, consultant, langue, PIN montré). */
+export type NouvelleApp = { prospect: string; oppId: number | null; nom: string; ouverture: string; consultant: string; contactEmail: string; contactTel: string; lang: 'fr' | 'nl' | 'en'; pin: string }
+export const creerApplication = (b: NouvelleApp) => agJson<{ ok: boolean; id: number; deja?: boolean; pin?: string; lien?: string }>('/countdown/projets', 'POST', b)
+export const pinLibre = () => agJson<{ pin: string; lien: string; appUrl: string }>('/countdown/pin-libre')
+export const apercuAcces = (p: { prospect: string; nom: string; consultant: string; lang: string; pin: string }) =>
+  agJson<{ objet: string; corps: string; sms: string; lang: string }>(`/countdown/apercu-acces?${new URLSearchParams(p).toString()}`)
 export const lireCountdown = (id: number) => agJson<CdnProjet>(`/countdown/projets/${id}`)
 export const majCountdown = (id: number, b: { ouverture?: string | null; nom?: string; consultant?: string; archive?: boolean }) => agJson<CdnProjet>(`/countdown/projets/${id}`, 'PUT', b)
 export const supprimerCountdown = (id: number) => agJson<{ ok: boolean }>(`/countdown/projets/${id}`, 'DELETE')
@@ -3059,7 +3065,7 @@ export async function deposerCdnPiece(cible: 'modele' | 'point', cibleId: number
   const fd = new FormData(); fd.append('cible', cible); fd.append('cibleId', String(cibleId)); fd.append('fichier', f)
   try { const r = await apiFetch('/countdown/pieces', { method: 'POST', body: fd }); const d = await r.json().catch(() => null); return { ok: r.ok && !!d?.ok, erreur: d?.message || d?.error || (r.ok ? '' : `HTTP ${r.status}`) } } catch { return { ok: false, erreur: 'connexion impossible' } }
 }
-export const envoyerAccesApp = (projet: number, b: { email?: string; mail: boolean; sms: boolean }) =>
+export const envoyerAccesApp = (projet: number, b: { email?: string; tel?: string; mail: boolean; sms: boolean }) =>
   agJson<CdnProjet & { mail: string | null; sms: string | null; avertissement?: string }>(`/countdown/projets/${projet}/acces`, 'POST', b)
 export const nouveauPinApp = (projet: number) => agJson<CdnProjet>(`/countdown/projets/${projet}/pin`, 'POST', {})
 export const deconnecterAppareil = (id: number) => agJson<{ ok: boolean }>(`/countdown/acces/${id}`, 'DELETE')

@@ -101,7 +101,8 @@ function cdn_schema(): void
     static $fait = false;
     if ($fait) return;
     $fait = true;
-    if (setting('cdn_schema_v') === '2') return;
+    if (setting('cdn_schema_v') === '3') return;
+    if (setting('cdn_schema_v') === '2') { cdn_schema_v3(); return; }
     $pdo = db();
     $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_modele (
@@ -156,6 +157,31 @@ function cdn_schema(): void
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY k_projet (projet_id)) $t");
     foreach ($pdo->query('SELECT id FROM crm_cdn_projets WHERE pin IS NULL')->fetchAll(PDO::FETCH_COLUMN) as $pid) cdn_pin_neuf((int) $pid);
     setting_put('cdn_schema_v', '2');
+    cdn_schema_v3();
+}
+
+/** v3 (assistant « Créer l'application », 6 nov. 2026) : langue de l'app et contact affiché, posés sur le dossier. */
+function cdn_schema_v3(): void
+{
+    $pdo = db();
+    foreach (["ALTER TABLE crm_cdn_projets ADD COLUMN lang CHAR(2) NULL", "ALTER TABLE crm_cdn_projets ADD COLUMN contact_email VARCHAR(190) NULL",
+              "ALTER TABLE crm_cdn_projets ADD COLUMN contact_tel VARCHAR(40) NULL"] as $sql) {
+        try { $pdo->exec($sql); } catch (Throwable $e) { /* déjà là */ }
+    }
+    setting_put('cdn_schema_v', '3');
+}
+
+/** Un PIN libre, proposé par l'assistant avant la création (réservé seulement à la création : pris entre-temps = un autre). */
+function cdn_pin_libre(): string
+{
+    $st = db()->prepare('SELECT COUNT(*) FROM crm_cdn_projets WHERE pin = ?');
+    for ($i = 0; $i < 40; $i++) {
+        $pin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        if (preg_match('/^(\d)\1{5}$/', $pin) || str_contains('0123456789', $pin) || str_contains('9876543210', $pin)) continue;
+        $st->execute([$pin]);
+        if (!(int) $st->fetchColumn()) return $pin;
+    }
+    throw new RuntimeException('PIN : aucun code libre');
 }
 
 /** Le modèle de départ : posé UNE fois (drapeau), jamais par-dessus des points déjà là. */
@@ -361,7 +387,7 @@ function cdn_dater(?string $ouverture, ?int $j, ?string $recJ, string $type): ar
 }
 
 /** Le projet d'un candidat signé : créé depuis le modèle (idempotent). */
-function cdn_projet_creer(string $prospect, string $par): array
+function cdn_projet_creer(string $prospect, string $par, array $o = []): array
 {
     cdn_modele_semer();
     $prospect = trim($prospect);
@@ -373,17 +399,28 @@ function cdn_projet_creer(string $prospect, string $par): array
     $c = $pdo->prepare('SELECT opp_id, zone FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
     $c->execute([$prospect]);
     $cand = $c->fetch() ?: [];
-    $opp = (int) ($cand['opp_id'] ?? 0) ?: null;
+    $opp = (int) ($o['oppId'] ?? 0) ?: ((int) ($cand['opp_id'] ?? 0) ?: null);
     $ville = '';
     if ($opp) { $o = $pdo->prepare('SELECT city FROM crm_cd_opportunities WHERE id = ?'); $o->execute([$opp]); $ville = trim((string) ($o->fetchColumn() ?: '')); }
     if ($ville === '') $ville = trim(explode('—', (string) ($cand['zone'] ?? ''))[0]);
-    $nom = "L'Atelier By" . ($ville !== '' ? ' ' . $ville : ' — ' . $prospect);
+    $nom = trim((string) ($o['nom'] ?? '')) ?: "L'Atelier By" . ($ville !== '' ? ' ' . $ville : ' — ' . $prospect);
+    $consultant = trim((string) ($o['consultant'] ?? '')) ?: $par;
+    $lang = in_array($o['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $o['lang'] : null;
+    $cEmail = filter_var(trim((string) ($o['contactEmail'] ?? '')), FILTER_VALIDATE_EMAIL) ?: null;
+    $cTel = mb_substr(trim((string) ($o['contactTel'] ?? '')), 0, 40) ?: null;
     $pdo->beginTransaction();
     try {
-        $pdo->prepare('INSERT INTO crm_cdn_projets (prospect, opp_id, nom, consultant, created_by) VALUES (?,?,?,?,?)')
-            ->execute([$prospect, $opp, mb_substr($nom, 0, 190), mb_substr($par, 0, 160), mb_substr($par, 0, 160)]);
+        $pdo->prepare('INSERT INTO crm_cdn_projets (prospect, opp_id, nom, consultant, created_by, lang, contact_email, contact_tel, ouverture) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$prospect, $opp, mb_substr($nom, 0, 190), mb_substr($consultant, 0, 160), mb_substr($par, 0, 160), $lang, $cEmail, $cTel, cdn_date_ok($o['ouverture'] ?? null)]);
         $id = (int) $pdo->lastInsertId();
-        cdn_pin_neuf($id, false);
+        // Le PIN montré par l'assistant, s'il est toujours libre ; sinon un autre.
+        $pinVoulu = (string) ($o['pin'] ?? '');
+        $pose = false;
+        if (preg_match('/^\d{6}$/', $pinVoulu)) {
+            try { $pdo->prepare('UPDATE crm_cdn_projets SET pin = ?, pin_le = NOW() WHERE id = ?')->execute([$pinVoulu, $id]); $pose = true; }
+            catch (PDOException $e) { if ((string) $e->getCode() !== '23000') throw $e; }
+        }
+        if (!$pose) cdn_pin_neuf($id, false);
         $ins = $pdo->prepare('INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
         foreach ($pdo->query('SELECT * FROM crm_cdn_modele ORDER BY position, id')->fetchAll() as $m) {
             $ins->execute([$id, (int) $m['position'], (int) $m['n'], $m['ligne'], $m['titre'], $m['type'], null,
@@ -391,6 +428,7 @@ function cdn_projet_creer(string $prospect, string $par): array
         }
         $pdo->commit();
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    if (cdn_date_ok($o['ouverture'] ?? null)) cdn_recalculer($id);
     cdn_evt($id, null, $par, 'Countdown créé depuis le modèle');
     audit_log('countdown_cree', 'countdown', $prospect, ['projet' => $id]);
     return ['ok' => true, 'id' => $id];
@@ -486,9 +524,9 @@ function cdn_projet_out(int $id, bool $app = false): ?array
         $c = $pdo->prepare('SELECT name, email, phone, lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
         $c->execute([(string) $pr['prospect']]);
         $cand = $c->fetch() ?: [];
-        $lang = in_array($cand['lang'] ?? 'fr', ['fr', 'nl', 'en'], true) ? (string) $cand['lang'] : 'fr';
+        $lang = cdn_lang_dossier($pr, $cand);
         $tx = cdn_textes($lang);
-        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $out['lienDirect'], '{pin}' => $out['pin']];
+        $vars = cdn_vars_acces($pr, $cand, $out['pin']);
         $out['envoi'] = ['lang' => $lang, 'email' => (string) ($cand['email'] ?? ''), 'tel' => (string) ($cand['phone'] ?? ''),
             'objet' => strtr($tx['objet'], $vars), 'corps' => strtr($tx['corps'], $vars), 'sms' => strtr($tx['sms'], $vars)];
         $ev = $pdo->prepare("SELECT MAX(created_at) FROM crm_cdn_events WHERE projet_id = ? AND point_id IS NULL AND quoi LIKE 'Accès de l''app envoyé par%' AND (? IS NULL OR created_at >= ?)");
@@ -738,12 +776,28 @@ function cdn_app_acces(): array
 }
 
 /** Textes de l'envoi de l'accès (fixes, relus — jamais d'IA). */
+/** Les variables du message d'accès : prénom du franchisé, nom de l'app, lien direct, PIN, consultant qui signe. */
+function cdn_vars_acces(array $pr, array $cand, string $pin): array
+{
+    $moi = trim((string) ($pr['consultant'] ?? '')) ?: 'L\'équipe';
+    return ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'],
+        '{lien}' => cdn_lien_direct((string) $pin), '{pin}' => (string) $pin, '{moi}' => $moi, '{moip}' => trim(explode(' ', $moi)[0] ?? '')];
+}
+
+/** La langue de l'app : celle posée par l'assistant, sinon celle de la fiche. */
+function cdn_lang_dossier(array $pr, array $cand): string
+{
+    $l = (string) ($pr['lang'] ?? '') ?: (string) ($cand['lang'] ?? '');
+    return in_array($l, ['fr', 'nl', 'en'], true) ? $l : 'fr';
+}
+
 function cdn_textes(string $lang): array
 {
+    // Client, 6 nov. 2026 (maquette de l'assistant « Créer l'application ») : le rétro-planning ET la formation, lien direct.
     $t = [
-        'fr' => ['objet' => 'Votre app d\'ouverture — {nom}', 'corps' => "Bonjour {prenom},\n\nVotre compte à rebours d'ouverture est prêt : tous les points à faire avant l'ouverture de {nom}, avec leurs dates et votre agenda.\n\n👉 Ouvrir mon app : {lien}\n\nVotre code PIN : {pin}\n\nSur votre téléphone, ajoutez-la à l'écran d'accueil pour recevoir les rappels.\n\nÀ très bientôt,\nL'équipe L'Atelier By", 'sms' => "Bonjour {prenom}, votre app d'ouverture L'Atelier By : {lien} - code PIN {pin}"],
-        'nl' => ['objet' => 'Uw openings-app — {nom}', 'corps' => "Beste {prenom},\n\nUw aftelling naar de opening staat klaar: alle punten vóór de opening van {nom}, met hun data en uw agenda.\n\n👉 Mijn app openen: {lien}\n\nUw pincode: {pin}\n\nVoeg ze op uw telefoon toe aan het beginscherm om de herinneringen te ontvangen.\n\nTot binnenkort,\nHet team van L'Atelier By", 'sms' => "Beste {prenom}, uw openings-app van L'Atelier By: {lien} - pincode {pin}"],
-        'en' => ['objet' => 'Your opening app — {nom}', 'corps' => "Hello {prenom},\n\nYour opening countdown is ready: every task before {nom} opens, with dates and your agenda.\n\n👉 Open my app: {lien}\n\nYour PIN code: {pin}\n\nOn your phone, add it to your home screen to receive the reminders.\n\nSee you soon,\nThe L'Atelier By team", 'sms' => "Hello {prenom}, your L'Atelier By opening app: {lien} - PIN code {pin}"],
+        'fr' => ['objet' => 'Votre application d\'ouverture — {nom}', 'corps' => "Bonjour {prenom},\n\nVotre rétro-planning d'ouverture et votre formation sont dans votre application :\n👉 {lien}\n\nSur votre téléphone, ouvrez le lien puis « Ajouter à l'écran d'accueil » pour recevoir les rappels. Votre code PIN : {pin}.\n\n{moi}\nL'Atelier By", 'sms' => "Bonjour {prenom}, votre application d'ouverture L'Atelier By : {lien} (PIN {pin}). {moip}"],
+        'nl' => ['objet' => 'Uw openingsapp — {nom}', 'corps' => "Beste {prenom},\n\nUw retroplanning naar de opening en uw opleiding staan in uw app:\n👉 {lien}\n\nOpen de link op uw telefoon en kies « Zet op beginscherm » om de herinneringen te ontvangen. Uw pincode: {pin}.\n\n{moi}\nL'Atelier By", 'sms' => "Beste {prenom}, uw openingsapp van L'Atelier By: {lien} (pincode {pin}). {moip}"],
+        'en' => ['objet' => 'Your opening app — {nom}', 'corps' => "Hello {prenom},\n\nYour opening countdown and your training are in your app:\n👉 {lien}\n\nOn your phone, open the link and choose “Add to Home Screen” to receive the reminders. Your PIN code: {pin}.\n\n{moi}\nL'Atelier By", 'sms' => "Hello {prenom}, your L'Atelier By opening app: {lien} (PIN {pin}). {moip}"],
     ];
     return $t[$lang] ?? $t['fr'];
 }
@@ -828,7 +882,26 @@ function countdown_route(string $method, string $path, array $user): ?array
     $par = (string) ($user['name'] ?? 'Équipe');
     $code = static function (array $r): array { if (isset($r['code'])) { http_response_code((int) $r['code']); unset($r['code']); } return $r; };
     if ($method === 'GET' && $path === '/countdown') return cdn_projets();
-    if ($method === 'POST' && $path === '/countdown/projets') return $code(cdn_projet_creer((string) (body()['prospect'] ?? ''), $par));
+    if ($method === 'POST' && $path === '/countdown/projets') {
+        $b = body();
+        $r = cdn_projet_creer((string) ($b['prospect'] ?? ''), $par, array_intersect_key($b, array_flip(['oppId', 'nom', 'ouverture', 'consultant', 'lang', 'contactEmail', 'contactTel', 'pin'])));
+        if (!empty($r['id']) && empty($r['deja'])) {
+            $pin = db()->prepare('SELECT pin FROM crm_cdn_projets WHERE id = ?'); $pin->execute([(int) $r['id']]);
+            $r['pin'] = (string) $pin->fetchColumn();
+            $r['lien'] = cdn_lien_direct($r['pin']);
+        }
+        return $code($r);
+    }
+    // Le message d'accès tel qu'il partira, avant la création (assistant « Créer l'application »).
+    if ($method === 'GET' && $path === '/countdown/apercu-acces') {
+        $c = db()->prepare('SELECT name, lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+        $c->execute([(string) ($_GET['prospect'] ?? '')]); $cand = $c->fetch() ?: ['name' => (string) ($_GET['prospect'] ?? '')];
+        $pr = ['prospect' => (string) ($_GET['prospect'] ?? ''), 'nom' => (string) ($_GET['nom'] ?? ''), 'consultant' => (string) ($_GET['consultant'] ?? ''), 'lang' => (string) ($_GET['lang'] ?? '')];
+        $t = cdn_textes(cdn_lang_dossier($pr, $cand));
+        $v = cdn_vars_acces($pr, $cand, preg_match('/^\d{6}$/', (string) ($_GET['pin'] ?? '')) ? (string) $_GET['pin'] : '000000');
+        return ['objet' => strtr($t['objet'], $v), 'corps' => strtr($t['corps'], $v), 'sms' => strtr($t['sms'], $v), 'lang' => cdn_lang_dossier($pr, $cand)];
+    }
+    if ($method === 'GET' && $path === '/countdown/pin-libre') { $p = cdn_pin_libre(); return ['pin' => $p, 'lien' => cdn_lien_direct($p), 'appUrl' => cdn_app_url()]; }
     if (preg_match('#^/countdown/projets/(\d+)$#', $path, $m)) {
         $id = (int) $m[1];
         if ($method === 'GET') { $o = cdn_projet_out($id); if (!$o) { http_response_code(404); return ['error' => 'introuvable']; } return $o; }
@@ -944,8 +1017,9 @@ function countdown_route(string $method, string $path, array $user): ?array
         $lien = cdn_app_url();
         $res = ['ok' => true, 'mail' => null, 'sms' => null];
         if (str_starts_with($lien, '/')) $res['avertissement'] = 'Adresse publique du CRM inconnue : ouvrez le CRM une fois en https pour qu\'elle soit retenue.';
-        $t = cdn_textes(in_array($cand['lang'] ?? 'fr', ['fr', 'nl', 'en'], true) ? (string) $cand['lang'] : 'fr');
-        $vars = ['{prenom}' => trim(explode(' ', trim((string) ($cand['name'] ?? $pr['prospect'])))[0] ?? ''), '{nom}' => (string) $pr['nom'], '{lien}' => $lien, '{pin}' => $pin];
+        $t = cdn_textes(cdn_lang_dossier($pr, $cand));
+        $vars = cdn_vars_acces($pr, $cand, $pin);
+        $tel = trim((string) ($b['tel'] ?? '')) ?: trim((string) ($cand['phone'] ?? ''));
         if (!empty($b['mail'])) {
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) $res['mail'] = 'adresse e-mail manquante';
             else {
@@ -959,8 +1033,8 @@ function countdown_route(string $method, string $path, array $user): ?array
             }
         }
         if (!empty($b['sms'])) {
-            if (trim((string) ($cand['phone'] ?? '')) === '' || !function_exists('sms_api_send')) $res['sms'] = 'aucun numéro';
-            else { $r = sms_api_send((string) $cand['phone'], strtr($t['sms'], $vars), false, true); $res['sms'] = !empty($r['ok']) ? 'ok' : ((string) ($r['error'] ?? 'échec')); }
+            if ($tel === '' || !function_exists('sms_api_send')) $res['sms'] = 'aucun numéro';
+            else { $r = sms_api_send($tel, strtr($t['sms'], $vars), false, true); $res['sms'] = !empty($r['ok']) ? 'ok' : ((string) ($r['error'] ?? 'échec')); }
         }
         cdn_evt($id, null, $par, 'Accès de l\'app envoyé' . ($res['mail'] === 'ok' ? ' par e-mail à ' . $email : '') . ($res['sms'] === 'ok' ? ($res['mail'] === 'ok' ? ' et' : '') . ' par SMS' : ''));
         audit_log('countdown_acces', 'countdown', (string) $pr['prospect'], ['mail' => $res['mail'], 'sms' => $res['sms']]);
@@ -1043,9 +1117,17 @@ function cdn_app_vue(array $a): array
         $u->execute([$o['projet']['consultant']]);
         if ($r = $u->fetch()) $contact = ['nom' => (string) $r['name'], 'email' => (string) $r['email'], 'tel' => ''];
     }
-    $l = db()->prepare('SELECT lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
-    $l->execute([(string) $o['projet']['prospect']]);
-    $lg = (string) ($l->fetchColumn() ?: '');
+    $pr = db()->prepare('SELECT lang, contact_email, contact_tel FROM crm_cdn_projets WHERE id = ?');
+    $pr->execute([(int) $a['projet']]);
+    $pp = $pr->fetch() ?: [];
+    if (!empty($pp['contact_email'])) $contact['email'] = (string) $pp['contact_email'];
+    if (!empty($pp['contact_tel'])) $contact['tel'] = (string) $pp['contact_tel'];
+    $lg = (string) ($pp['lang'] ?? '');
+    if ($lg === '') {
+        $l = db()->prepare('SELECT lang FROM crm_candidates WHERE name = ? ORDER BY id DESC LIMIT 1');
+        $l->execute([(string) $o['projet']['prospect']]);
+        $lg = (string) ($l->fetchColumn() ?: '');
+    }
     $lang = in_array($lg, ['nl', 'en'], true) ? $lg : 'fr';
     unset($o['projet']['prospect']);
     $o = cdn_traduire($o, $lang);

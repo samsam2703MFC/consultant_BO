@@ -5399,6 +5399,24 @@
   par phase, formateurs, validations, profil, rapport et attestation par le jeton de formation du candidat, rendu avec la
   vue). La signature des blocs reste dans l'application des FORMATEURS. **Paramètres** (contact du consultant, rappels,
   langue, déconnexion ; l'ancien onglet Contact) : bouton à droite de l'en-tête, page à part avec « ‹ Retour ».
+- **Assistant « Créer l'application »** (client, 6 nov. 2026 : « Pas encore de countdown — Créer le countdown › : il faut un
+  assistant qui demande toutes les données nécessaires pour créer l'application, le PIN et le lien QR code » ; maquette en
+  quatre étapes validée, « parfait, allons-y, code tout ») : « Créer l'application › » dans Application mobile ouvre
+  `AssistantApplication.tsx` (z-index 250, Échap = confirmation, plein écran au téléphone `.crm-aa-*`), aperçu du téléphone à
+  droite. 1 · Le dossier : candidat, emplacement (`oppId`, celui de la fiche d'office), nom affiché (« L'Atelier By <ville> »),
+  langue de l'app FR · NL · EN, e-mail et mobile qui recevront l'accès (fixe signalé) · 2 · L'ouverture : date (les points du
+  modèle datés depuis elle — `jAvant` SIGNÉ : -120 = J-120 —, « déjà passé » signalé), consultant référent (équipe active),
+  e-mail et téléphone affichés dans les Paramètres de l'app · 3 · Les formateurs : un par bloc (liste des formateurs connus,
+  leur e-mail repris), « Envoyer leur lien » · 4 · L'accès : PIN réservé (`GET /countdown/pin-libre`, le serveur le garde
+  s'il est toujours libre, sinon un autre — dit), lien direct, QR (« ⬇ QR code (PNG) », « 🖨 Fiche d'accès A4 » : logo, QR,
+  PIN, adresse, dans la langue de l'app), e-mail et SMS tels qu'ils partiront (`GET /countdown/apercu-acces`). RIEN n'est créé
+  avant « Créer l'application et envoyer l'accès » / « Créer sans envoyer » : `POST /countdown/projets` {prospect, oppId,
+  nom, ouverture, consultant, contactEmail, contactTel, lang, pin} (`cdn_projet_creer` + `$o`, rend `pin`, `lien`), formateurs
+  changés (`PUT /formation/formateur`), accès (`POST /countdown/projets/{id}/acces` {email, tel, mail, sms}), liens des
+  formateurs ; écran final = ce qui est fait ou pas, QR et PIN réels. `crm_cdn_projets.lang`, `contact_email`, `contact_tel`
+  (`cdn_schema_v` = 3) : langue de l'app et contact affiché (sinon la langue de la fiche, l'adresse du compte du consultant).
+  Message d'accès (`cdn_textes`, FR / NL / EN, `cdn_vars_acces`) : rétro-planning ET formation, lien DIRECT, PIN, signé du
+  consultant ({moi}, SMS {moip}).
 - **CRM** Suivi Candidat Franchisé → **Application mobile** (`VueAppMobile.tsx`, vue `appmobile`,
   `#/application-mobile`, barre de commande) : par candidat — copier / ✉ / QR de son application, avancement,
   « ▸ N/10 formateurs », « Rapport PDF » ; déplié, par bloc : formateur (liste des formateurs connus), e-mail
