@@ -35,7 +35,8 @@ declare(strict_types=1);
 const CDN_LIGNES = ['A' => 'Aménagement', 'D' => 'Administration', 'F' => 'Formations', 'C' => 'Communication'];
 const CDN_TYPES = ['T', 'R', 'J'];
 const CDN_RESP = ['franchise', 'atelier', 'ensemble'];
-const CDN_STATUTS = ['todo', 'doing', 'done'];
+/** 'na' = pas nécessaire pour CE dossier (assistant « Créer l'application ») : hors de l'app, des rappels et des retards. */
+const CDN_STATUTS = ['todo', 'doing', 'done', 'na'];
 const CDN_MAX_PIECE = 8 * 1024 * 1024;
 
 /** Les 52 points du fichier « COUNTDOWN SOMBREFFE » (Pierre Boseret, févr. 2025) :
@@ -430,8 +431,21 @@ function cdn_projet_creer(string $prospect, string $par, array $o = []): array
     } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
     if (cdn_date_ok($o['ouverture'] ?? null)) cdn_recalculer($id);
     cdn_evt($id, null, $par, 'Countdown créé depuis le modèle');
+    // Points de CE dossier déjà faits (✓, cochés avec leur note) ou pas nécessaires (✗, hors de son app), clé = id du modèle.
+    $faits = 0; $retires = 0;
+    if (!empty($o['etats']) && is_array($o['etats'])) {
+        $up = $pdo->prepare("UPDATE crm_cdn_points SET statut = ?, note = IF(? = '', note, ?), fait_le = ?, fait_par = ? WHERE projet_id = ? AND modele_id = ?");
+        foreach ($o['etats'] as $mid => $e) {
+            $k = (string) ($e['e'] ?? '');
+            if (!in_array($k, ['v', 'x'], true) || !(int) $mid) continue;
+            $note = mb_substr(trim((string) ($e['n'] ?? '')), 0, 255);
+            $up->execute([$k === 'v' ? 'done' : 'na', $note, $note, $k === 'v' ? date('Y-m-d H:i:s') : null, $k === 'v' ? mb_substr($par, 0, 160) : null, $id, (int) $mid]);
+            if ($up->rowCount()) { if ($k === 'v') $faits++; else $retires++; }
+        }
+        if ($faits || $retires) cdn_evt($id, null, $par, 'Points du dossier : ' . $faits . ' déjà fait' . ($faits > 1 ? 's' : '') . ', ' . $retires . ' pas nécessaire' . ($retires > 1 ? 's' : ''));
+    }
     audit_log('countdown_cree', 'countdown', $prospect, ['projet' => $id]);
-    return ['ok' => true, 'id' => $id];
+    return ['ok' => true, 'id' => $id, 'faits' => $faits, 'retires' => $retires];
 }
 
 /** Date d'ouverture posée / changée : les points non datés à la main suivent. */
@@ -499,6 +513,8 @@ function cdn_projet_out(int $id, bool $app = false): ?array
     $q = $pdo->prepare('SELECT * FROM crm_cdn_points WHERE projet_id = ? ORDER BY position, id');
     $q->execute([$id]);
     $rows = $q->fetchAll();
+    // L'app du franchisé ne montre pas un point « pas nécessaire » pour son dossier.
+    if ($app) $rows = array_values(array_filter($rows, fn ($r) => (string) $r['statut'] !== 'na'));
     $points = array_map(fn ($p) => cdn_point_out($p, $ouv), $rows);
     $out = [
         'projet' => ['id' => (int) $pr['id'], 'prospect' => (string) $pr['prospect'], 'oppId' => $pr['opp_id'] === null ? null : (int) $pr['opp_id'],
@@ -550,6 +566,7 @@ function cdn_projets(): array
         $tot = 0; $faits = 0; $retard = 0; $adater = 0; $prochain = null; $sept = 0; $taches = [];
         $dans7 = cdn_plus($auj, 7); $dans14 = cdn_plus($auj, 14);
         foreach ($q->fetchAll() as $p) {
+            if ((string) $p['statut'] === 'na') continue;
             $o = cdn_point_out($p, $pr['ouverture'] ?: null);
             $tot++;
             if ($o['statut'] === 'done') { $faits++; continue; }
@@ -609,7 +626,8 @@ function cdn_point_maj(int $id, array $b, string $par, bool $app = false): array
     if (array_key_exists('statut', $b) && in_array($b['statut'], CDN_STATUTS, true) && $b['statut'] !== $p['statut']) {
         $champ('statut', $b['statut']);
         if ($b['statut'] === 'done') { $champ('fait_le', date('Y-m-d H:i:s')); $champ('fait_par', mb_substr($par, 0, 160)); $journal[] = 'a marqué fait « ' . $p['titre'] . ' »'; }
-        else { $champ('fait_le', null); $champ('fait_par', null); $journal[] = ($p['statut'] === 'done' ? 'a rouvert « ' : 'a passé en cours « ') . $p['titre'] . ' »'; }
+        elseif ($b['statut'] === 'na') { $champ('fait_le', null); $champ('fait_par', null); $journal[] = 'a retiré du dossier (pas nécessaire) « ' . $p['titre'] . ' »'; }
+        else { $champ('fait_le', null); $champ('fait_par', null); $journal[] = ($p['statut'] === 'done' ? 'a rouvert « ' : ($p['statut'] === 'na' ? 'a remis dans le dossier « ' : 'a passé en cours « ')) . $p['titre'] . ' »'; }
     }
     if (array_key_exists('sousI', $b)) {
         $sous = cdn_json($p['sous']);
@@ -822,7 +840,7 @@ function cdn_passe(bool $force = false): array
         $nouveaux = 0; $retards = [];
         foreach ($q->fetchAll() as $row) {
             $p = cdn_point_out($row, $pr['ouverture'] ?: null);
-            if ($p['statut'] === 'done') continue;
+            if ($p['statut'] === 'done' || $p['statut'] === 'na') continue;
             $dates = $p['rec'] ?: ($p['date'] ? [$p['date']] : []);
             foreach ($dates as $d) {
                 $kind = $d === $j7 ? 'j7' : ($d === $j1 ? 'j1' : ($d === $auj && $p['type'] !== 'T' ? 'matin' : ''));
@@ -884,7 +902,7 @@ function countdown_route(string $method, string $path, array $user): ?array
     if ($method === 'GET' && $path === '/countdown') return cdn_projets();
     if ($method === 'POST' && $path === '/countdown/projets') {
         $b = body();
-        $r = cdn_projet_creer((string) ($b['prospect'] ?? ''), $par, array_intersect_key($b, array_flip(['oppId', 'nom', 'ouverture', 'consultant', 'lang', 'contactEmail', 'contactTel', 'pin'])));
+        $r = cdn_projet_creer((string) ($b['prospect'] ?? ''), $par, array_intersect_key($b, array_flip(['oppId', 'nom', 'ouverture', 'consultant', 'lang', 'contactEmail', 'contactTel', 'pin', 'etats'])));
         if (!empty($r['id']) && empty($r['deja'])) {
             $pin = db()->prepare('SELECT pin FROM crm_cdn_projets WHERE id = ?'); $pin->execute([(int) $r['id']]);
             $r['pin'] = (string) $pin->fetchColumn();
@@ -1183,6 +1201,7 @@ function app_route(string $method, string $path): ?array
         $st = db()->prepare('SELECT projet_id FROM crm_cdn_points WHERE id = ?'); $st->execute([$id]);
         if ((int) ($st->fetchColumn() ?: 0) !== $a['projet']) out(['error' => 'introuvable'], 404);
         $b = body();
+        if (($b['statut'] ?? '') === 'na') unset($b['statut']);   // seule l'équipe retire un point du dossier
         $r = cdn_point_maj($id, array_intersect_key($b, ['statut' => 1, 'sousI' => 1, 'ok' => 1]), $a['nom'], true);
         if (isset($r['code'])) out($r, (int) $r['code']);
         // Le CRM voit la coche : un onglet ouvert relit l'état (révision vue).

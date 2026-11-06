@@ -383,7 +383,7 @@ function gd_html(string $prospect, string $lang): array
             . '<p style="margin:0;font-size:9pt">' . $Q['adr'] . ($nl ? ': ' : ' : ') . $e(cdn_app_url()) . ' · ' . $Q['pin'] . ($nl ? ': ' : ' : ') . substr($pin, 0, 3) . ' ' . substr($pin, 3) . '</p></td></tr></table>' . "\n";
     }
     if ($cd && $cd['points']) {
-        $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date']));
+        $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date'] && $p['statut'] !== 'na'));
         usort($pts, fn ($a, $b) => strcmp((string) $a['date'], (string) $b['date']));
         if ($pts) {
             $resp = ['franchise' => GD_QUI['franchise'][$L], 'atelier' => GD_QUI['atelier'][$L], 'ensemble' => GD_QUI['ensemble'][$L]];

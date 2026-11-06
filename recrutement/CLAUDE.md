@@ -5413,7 +5413,17 @@
   avant « Créer l'application et envoyer l'accès » / « Créer sans envoyer » : `POST /countdown/projets` {prospect, oppId,
   nom, ouverture, consultant, contactEmail, contactTel, lang, pin} (`cdn_projet_creer` + `$o`, rend `pin`, `lien`), formateurs
   changés (`PUT /formation/formateur`), accès (`POST /countdown/projets/{id}/acces` {email, tel, mail, sms}), liens des
-  formateurs ; écran final = ce qui est fait ou pas, QR et PIN réels. `crm_cdn_projets.lang`, `contact_email`, `contact_tel`
+  formateurs ; écran final = ce qui est fait ou pas, QR et PIN réels.
+  **Les points de CE dossier** (client, 6 nov. 2026 : « toutes les listes avec la possibilité de mettre un ✗ ou un ✓ (déjà
+  fait) avec une note — tous les dossiers sont différents, les candidats ne doivent pas perdre de temps sur des points non
+  nécessaires » ; maquette A « tableau par ligne » retenue) : l'étape 2 liste TOUS les points du modèle (sauf le jalon
+  d'ouverture) par ligne (Administration, Aménagement…), colonnes FIXES date · J- · point · qui · état 142 (« ✓ Fait » /
+  « ✗ Non », un second clic remet à faire) · note 220 ; « tout ✓ · tout ✗ · tout à faire » par ligne ; compteurs (points du
+  modèle · à faire dans l'app · ✓ · ✗), filtres et recherche ; un point à faire déjà passé est signalé. Création : `etats`
+  {id du point du modèle: {e: 'v'|'x', n}} → ✓ = `statut` done (fait le, par, la note visible dans l'app), ✗ = **`statut`
+  'na'** (« Pas nécessaire », `CDN_STATUTS`) : le point reste dans le countdown du CRM (grisé, remis à faire depuis la liste
+  de statut) mais il est HORS de l'app (`cdn_projet_out` $app), des rappels et retards (`cdn_passe`), des chiffres et tâches
+  (`cdn_projets`) et du rétro-planning du Guide pré-ouverture (`gd_html`) ; l'app ne peut pas poser 'na'. `crm_cdn_projets.lang`, `contact_email`, `contact_tel`
   (`cdn_schema_v` = 3) : langue de l'app et contact affiché (sinon la langue de la fiche, l'adresse du compte du consultant).
   Message d'accès (`cdn_textes`, FR / NL / EN, `cdn_vars_acces`) : rétro-planning ET formation, lien DIRECT, PIN, signé du
   consultant ({moi}, SMS {moip}).

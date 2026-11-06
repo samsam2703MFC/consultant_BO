@@ -35,13 +35,14 @@ const NOM_LIGNE: Record<CdnLigne, string> = { A: 'Aménagement', D: 'Administrat
 const COUL_LIGNE: Record<CdnLigne, string> = { A: '#2E5E8C', D: '#8A5A12', F: '#3F5B4C', C: '#7A2E4A' }
 const TYPES: Record<CdnType, string> = { T: 'Tâche', R: 'Rendez-vous', J: 'Jalon' }
 const RESP: Record<CdnResp, string> = { franchise: 'Franchisé', atelier: "L'Atelier By", ensemble: 'Ensemble' }
-type Etat = 'done' | 'doing' | 'todo' | 'late' | 'undated'
+type Etat = 'done' | 'doing' | 'todo' | 'late' | 'undated' | 'na'
 const ETAT: Record<Etat, { l: string; bg: string; fg: string; bord?: string }> = {
   done: { l: 'Fait', bg: '#E7F2EA', fg: VERT },
   doing: { l: 'En cours', bg: '#F9EEF0', fg: ACCENT },
   todo: { l: 'À faire', bg: '#EDE7DE', fg: SEC },
   late: { l: 'En retard', bg: '#FDF5F5', fg: ROUGE, bord: ROUGE },
   undated: { l: 'À dater', bg: '#FBF1DE', fg: '#8A5A12' },
+  na: { l: 'Pas nécessaire', bg: '#F6F3EE', fg: '#B8B2A8' },
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -52,6 +53,7 @@ const jLabel = (d: string | null, ouv: string | null) => { if (!d || !ouv) retur
 const datesDe = (p: CdnPoint) => (p.rec?.length ? p.rec : p.date ? [p.date] : [])
 function etatDe(p: CdnPoint, auj: string): Etat {
   if (p.statut === 'done') return 'done'
+  if (p.statut === 'na') return 'na'
   const d = datesDe(p)
   if (!d.length) return 'undated'
   if (d[d.length - 1] < auj) return 'late'
@@ -181,10 +183,10 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
   const etats = useMemo(() => new Map(pts.map((x) => [x.id, etatDe(x, auj)])), [pts, auj])
   const c = useMemo(() => {
     const o = { total: pts.length, done: 0, late: 0, undated: 0, avenir: 0 }
-    for (const x of pts) { const e = etats.get(x.id)!; if (e === 'done') o.done++; else if (e === 'late') o.late++; else if (e === 'undated') o.undated++; else o.avenir++ }
+    for (const x of pts) { const e = etats.get(x.id)!; if (e === 'na') { o.total--; continue } if (e === 'done') o.done++; else if (e === 'late') o.late++; else if (e === 'undated') o.undated++; else o.avenir++ }
     return o
   }, [pts, etats])
-  const prochain = useMemo(() => pts.filter((x) => etats.get(x.id) !== 'done')
+  const prochain = useMemo(() => pts.filter((x) => etats.get(x.id) !== 'done' && etats.get(x.id) !== 'na')
     .map((x) => ({ x, d: datesDe(x).find((d) => d >= auj) })).filter((y) => y.d).sort((a, b) => (a.d! < b.d! ? -1 : 1))[0], [pts, etats, auj])
   const garde = (x: CdnPoint) => {
     const e = etats.get(x.id)!
@@ -244,6 +246,7 @@ export default function VueCountdown({ candidates, stages, projetInitial, onProj
             <option value="todo">{e === 'late' || e === 'undated' ? st.l : 'À faire'}</option>
             <option value="doing">En cours</option>
             <option value="done">Fait</option>
+            <option value="na">Pas nécessaire</option>
           </select>
         </span>
         <span style={{ width: 40, flex: '0 0 auto', textAlign: 'center', fontSize: 12, color: nP ? '#1C1A17' : '#B8B2A8' }}>{nP || '—'}</span>

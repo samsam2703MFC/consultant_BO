@@ -42,7 +42,7 @@ const badge = (bg: string, fg: string, w?: number): React.CSSProperties => ({ di
 const th: React.CSSProperties = { fontWeight: 400, color: MUT, fontSize: 11, textAlign: 'left', padding: '7px 8px', background: PAN, borderBottom: `1px solid ${LIGNE}`, whiteSpace: 'nowrap' }
 const td: React.CSSProperties = { padding: '7px 8px', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', verticalAlign: 'middle' }
 
-const ETAPES: [string, string][] = [['Le dossier', 'candidat, lieu, langue'], ['L’ouverture', 'date, consultant'], ['Les formateurs', 'onglet Compétences'], ['L’accès', 'PIN, lien, QR code']]
+const ETAPES: [string, string][] = [['Le dossier', 'candidat, lieu, langue'], ['L’ouverture', 'date, points, consultant'], ['Les formateurs', 'onglet Compétences'], ['L’accès', 'PIN, lien, QR code']]
 const PHASE: Record<string, { t: string; bg: string; fg: string }> = {
   pre: { t: 'Pré-ouverture', bg: GRIS, fg: SEC }, ouv: { t: 'Ouverture', bg: '#F6EDEE', fg: ACCENT }, con: { t: 'Continu', bg: '#E7F1E8', fg: VERT },
 }
@@ -84,6 +84,11 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
   const [opps, setOpps] = useState<Opportunity[]>([])
   const [equipe, setEquipe] = useState<Membre[]>([])
   const [modele, setModele] = useState<CdnModelePoint[] | null>(null)
+  const [lignes, setLignes] = useState<Record<string, string>>({})
+  // Les points de CE dossier : ✓ déjà fait / ✗ pas nécessaire, avec une note (clé = id du point du modèle).
+  const [etats, setEtats] = useState<Record<number, { e: '' | 'v' | 'x'; n: string }>>({})
+  const [filtreP, setFiltreP] = useState<'tous' | 'afaire' | 'v' | 'x'>('tous')
+  const [chercheP, setChercheP] = useState('')
   // 1. Le dossier
   const [oppId, setOppId] = useState<number | null>(fiche?.oppId ?? null)
   const [nom, setNom] = useState('')
@@ -112,7 +117,7 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
   useEffect(() => {
     void lireOpportunites().then((o) => setOpps((o ?? []).filter((x) => !x.archived || x.id === fiche?.oppId)))
     void listEquipe().then((e) => setEquipe(e.filter((m) => m.active)))
-    void lireCdnModele().then((r) => setModele(r.d?.points ?? []))
+    void lireCdnModele().then((r) => { setModele(r.d?.points ?? []); setLignes(r.d?.lignes ?? {}) })
     void pinLibre().then((r) => { if (r.d) { setPin(r.d.pin); setLien(r.d.lien) } })
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   const opp = opps.find((o) => o.id === oppId)
@@ -141,14 +146,22 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
   })
 
   // Les points du modèle datés depuis l'ouverture (aperçu de l'étape 2).
-  const dates = useMemo(() => {
+  // Tous les points du modèle (sauf le jalon d'ouverture), datés depuis l'ouverture ; sans « J- » = en fin de liste.
+  const tousPoints = useMemo(() => {
     if (!modele) return []
-    return modele.filter((p) => p.jAvant !== null && p.type !== 'J')
-      .map((p) => ({ p, j: Number(p.jAvant), d: ouverture ? plus(ouverture, Number(p.jAvant)) : '' }))
-      .sort((a, b) => a.j - b.j)
+    return modele.filter((p) => p.type !== 'J')
+      .map((p) => ({ p, j: p.jAvant === null ? null : Number(p.jAvant), d: ouverture && p.jAvant !== null ? plus(ouverture, Number(p.jAvant)) : '' }))
+      .sort((a, b) => (a.j ?? 9999) - (b.j ?? 9999))
   }, [modele, ouverture])
+  const ETAT0 = { e: '' as '' | 'v' | 'x', n: '' }
+  const etatDe = (id: number) => etats[id] ?? ETAT0
+  const nV = tousPoints.filter((x) => etatDe(x.p.id).e === 'v').length
+  const nX = tousPoints.filter((x) => etatDe(x.p.id).e === 'x').length
+  const nAF = tousPoints.length - nV - nX
+  // Ce que le candidat verra : tout sauf les ✗.
+  const dates = tousPoints.filter((x) => etatDe(x.p.id).e !== 'x')
   const auj = iso(new Date())
-  const passes = ouverture ? dates.filter((x) => x.d < auj).length : 0
+  const passes = ouverture ? tousPoints.filter((x) => x.d && x.d < auj && !etatDe(x.p.id).e).length : 0
   const designes = cand.blocs.filter((b) => (form[b.n]?.nom || '').trim()).length
   const formateursAvecMail = useMemo(() => {
     const m = new Map<string, string>()
@@ -164,12 +177,14 @@ export default function AssistantApplication({ cand, fiche, suivi, smsPret, moi,
     if (envoyer && mail && !emailOk(email)) { onFlash(false, 'L’adresse e-mail du candidat est illisible.'); return }
     setOccupe(true)
     const lignes: Fini['lignes'] = []
-    const r = await creerApplication({ prospect: cand.nom, oppId, nom: nom.trim(), ouverture, consultant, contactEmail: cEmail.trim(), contactTel: cTel.trim(), lang, pin })
+    const r = await creerApplication({ prospect: cand.nom, oppId, nom: nom.trim(), ouverture, consultant, contactEmail: cEmail.trim(), contactTel: cTel.trim(), lang, pin,
+      etats: Object.fromEntries(Object.entries(etats).filter(([, v]) => v.e).map(([k, v]) => [k, { e: v.e as 'v' | 'x', n: v.n.trim() }])) })
     if (!r.d?.ok) { setOccupe(false); onFlash(false, `Création impossible : ${r.erreur}`); return }
     const id = r.d.id
     const pinFinal = r.d.pin || pin
     const lienFinal = r.d.lien || lien
-    lignes.push({ ok: true, t: r.d.deja ? 'Ce dossier avait déjà un countdown : il est gardé tel quel.' : `Countdown créé : ${modele?.length ?? 0} points${ouverture ? `, datés depuis le ${jj(ouverture)}` : ', à dater'}.` })
+    lignes.push({ ok: true, t: r.d.deja ? 'Ce dossier avait déjà un countdown : il est gardé tel quel.' : `Countdown créé : ${nAF} points à faire${ouverture ? `, datés depuis le ${jj(ouverture)}` : ', à dater'}.` })
+    if (!r.d.deja && (r.d.faits || r.d.retires)) lignes.push({ ok: true, t: `Points du dossier : ${r.d.faits ?? 0} déjà fait${(r.d.faits ?? 0) > 1 ? 's' : ''} (cochés dans son app), ${r.d.retires ?? 0} pas nécessaire${(r.d.retires ?? 0) > 1 ? 's' : ''} (retirés de son app).` })
     if (pinFinal !== pin && !r.d.deja) lignes.push({ ok: true, t: `Le PIN proposé venait d’être pris : nouveau PIN ${pinLisible(pinFinal)}.` })
     // Formateurs : seulement ce qui a changé.
     let fOk = 0, fKo = 0
@@ -255,11 +270,17 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
           <div style={{ fontSize: 30, letterSpacing: '-.02em', margin: '4px 0' }}>J-{Math.max(0, joursAvant(ouverture))}</div>
           <div style={{ color: MUT, fontSize: 11, marginBottom: 8 }}>{new Date(ouverture + 'T12:00:00').toLocaleDateString('fr-BE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
         </> : <div style={{ fontSize: 22, margin: '6px 0 10px' }}>Date d’ouverture à fixer</div>}
-        {dates.slice(0, 6).map(({ p, d, j }) => (
-          <div key={p.id} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: `1px solid ${LIGNE}` }}>
-            <span style={{ color: MUT, width: 44, flex: '0 0 auto' }}>{d ? d.slice(8, 10) + '/' + d.slice(5, 7) : libJ(j)}</span><span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.titre}</span>
-          </div>
-        ))}
+        {(nV || nX) ? <div style={{ color: MUT, fontSize: 11, marginBottom: 4 }}>{nAF} points à faire{nV ? ` · ${nV} déjà faits` : ''}</div> : null}
+        {dates.slice(0, 7).map(({ p, d, j }) => {
+          const v = etatDe(p.id).e === 'v'
+          return (
+            <div key={p.id} style={{ display: 'flex', gap: 8, padding: '6px 0', borderBottom: `1px solid ${LIGNE}`, color: v ? MUT : undefined }}>
+              <span style={{ color: MUT, width: 44, flex: '0 0 auto' }}>{d ? d.slice(8, 10) + '/' + d.slice(5, 7) : j === null ? '—' : libJ(j)}</span>
+              <span style={{ minWidth: 0 }}><span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v ? '✓ ' : ''}{p.titre}</span>
+                {v && etatDe(p.id).n && <span style={{ display: 'block', fontSize: 10.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{etatDe(p.id).n}</span>}</span>
+            </div>
+          )
+        })}
       </> : <div style={{ marginTop: 12 }}>
         <div style={{ fontSize: 30 }}>{cand.valides}<span style={{ fontSize: 15, color: MUT }}>/{cand.blocs.length}</span></div>
         <div style={{ color: MUT, fontSize: 11, marginBottom: 6 }}>blocs validés</div>
@@ -336,18 +357,71 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
         <div style={{ alignSelf: 'end', color: MUT, fontSize: 12 }} title="Sans date, les points restent « à dater » ; l’équipe pose la date plus tard dans le countdown">{ouverture ? '' : 'Sans date : points à dater'}</div>
       </div>
       <div style={sep} />
-      <h3 style={h3}>Les premiers points datés</h3>
-      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: `1px solid ${LIGNE}`, borderRadius: 10 }}>
-        <colgroup><col style={{ width: 96 }} /><col style={{ width: 62 }} /><col /><col style={{ width: 106 }} /><col style={{ width: 120 }} /></colgroup>
-        <thead><tr><th style={th}>Date</th><th style={th}>J-</th><th style={th}>Point</th><th style={th}>Qui</th><th style={th} /></tr></thead>
-        <tbody>
-          {dates.slice(0, 6).map(({ p, d, j }) => (
-            <tr key={p.id}><td style={td}>{d ? jj(d) : '—'}</td><td style={td}>{libJ(j)}</td><td style={td} title={p.titre}>{p.titre}</td><td style={td}>{RESP[p.resp] ?? ''}</td>
-              <td style={td}>{d && d < auj ? <span style={badge(OR_P, OR_F, 110)}>déjà passé</span> : null}</td></tr>
-          ))}
-          <tr><td style={{ ...td, color: MUT }} colSpan={5}>{modele ? `+ ${Math.max(0, dates.length - 6)} autres points${passes ? ` · ${passes} tombe${passes > 1 ? 'nt' : ''} avant aujourd’hui` : ''}` : 'Lecture du modèle…'}</td></tr>
-        </tbody>
-      </table>
+      <h3 style={h3} title="✗ : le point n’existe pas dans son app (ni rappel ni retard). ✓ : il y est, coché d’office, avec la note.">Les points de ce dossier</h3>
+      <div style={{ display: 'flex', border: `1px solid ${LIGNE}`, borderRadius: 12, marginBottom: 12, background: '#fff' }}>
+        {([[tousPoints.length, 'points du modèle', '#1C1A17'], [nAF, 'à faire dans l’app', '#1C1A17'], [nV, '✓ déjà faits', VERT], [nX, '✗ pas nécessaires', '#B3261E']] as [number, string, string][]).map(([n, l, c], i) => (
+          <div key={l} style={{ flex: 1, padding: '9px 14px', borderLeft: i ? `1px solid ${LIGNE}` : 0 }}><div style={{ fontSize: 22, fontWeight: 700, color: c }}>{n}</div><div style={{ color: MUT, fontSize: 11.5 }}>{l}</div></div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
+        {([['tous', 'Tous', tousPoints.length], ['afaire', 'À faire', nAF], ['v', '✓ Déjà faits', nV], ['x', '✗ Pas nécessaires', nX]] as const).map(([k, l, n]) => (
+          <button key={k} onClick={() => setFiltreP(k)} style={filtreP === k ? { ...btnP, padding: '5px 10px', fontSize: 12.5 } : { ...btn, padding: '5px 10px', fontSize: 12.5 }}>{l} <span style={{ opacity: 0.7, marginLeft: 3 }}>{n}</span></button>
+        ))}
+        <span style={{ flex: 1 }} />
+        <input value={chercheP} onChange={(e) => setChercheP(e.target.value)} placeholder="Chercher un point…" style={{ ...champ, width: 220, padding: '5px 10px' }} />
+      </div>
+      {passes > 0 && <div style={{ color: OR_F, fontSize: 12.5, marginBottom: 8 }}>⚠ {passes} point{passes > 1 ? 's' : ''} à faire tombe{passes > 1 ? 'nt' : ''} avant aujourd’hui : ✓ si c’est déjà fait, ✗ s’il n’est pas nécessaire.</div>}
+      {!modele ? <div style={{ color: MUT }}>Lecture du modèle…</div> : (
+        <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: `1px solid ${LIGNE}` }}>
+          <colgroup><col style={{ width: 54 }} /><col style={{ width: 54 }} /><col /><col style={{ width: 88 }} /><col style={{ width: 142 }} /><col style={{ width: 220 }} /></colgroup>
+          <thead><tr><th style={th}>Date</th><th style={th}>J-</th><th style={th}>Point</th><th style={th}>Qui</th><th style={th}>État</th><th style={th} title="✓ : visible par le candidat dans son app · ✗ : pour l’équipe">Note</th></tr></thead>
+          <tbody>
+            {Object.keys(lignes).length ? Object.keys(lignes).map((lg) => {
+              const deLigne = tousPoints.filter((x) => x.p.ligne === lg)
+              const q = chercheP.trim().toLowerCase()
+              const vus = deLigne.filter((x) => {
+                const e = etatDe(x.p.id).e
+                return (filtreP === 'tous' || (filtreP === 'afaire' && !e) || filtreP === e) && (!q || x.p.titre.toLowerCase().includes(q))
+              })
+              if (!deLigne.length || !vus.length) return null
+              const tout = (e: '' | 'v' | 'x') => setEtats((m) => { const o = { ...m }; for (const x of deLigne) o[x.p.id] = { e, n: o[x.p.id]?.n ?? '' }; return o })
+              return [
+                <tr key={'l' + lg}><td colSpan={4} style={{ ...td, background: PAN, color: SEC, fontSize: 12 }}>{lignes[lg]} · {deLigne.length} points</td>
+                  <td colSpan={2} style={{ ...td, background: PAN, textAlign: 'right', fontSize: 12 }}>
+                    {([['v', 'tout ✓'], ['x', 'tout ✗'], ['', 'tout à faire']] as const).map(([e, l], i) => (
+                      <span key={l}>{i ? <span style={{ color: MUT }}> · </span> : null}<button onClick={() => tout(e)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', color: SEC, cursor: 'pointer' }}>{l}</button></span>
+                    ))}</td></tr>,
+                ...vus.map(({ p, d, j }) => {
+                  const st = etatDe(p.id)
+                  const poser = (e: '' | 'v' | 'x') => setEtats((m) => ({ ...m, [p.id]: { e: st.e === e ? '' : e, n: st.n } }))
+                  const gris = st.e === 'x'
+                  return (
+                    <tr key={p.id}>
+                      <td style={{ ...td, color: gris ? '#B8B2A8' : undefined }}>{d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—'}</td>
+                      <td style={{ ...td, color: gris ? '#B8B2A8' : d && d < auj && !st.e ? OR_F : undefined }}>{j === null ? '—' : libJ(j)}</td>
+                      <td style={{ ...td, color: gris ? '#B8B2A8' : st.e === 'v' ? SEC : undefined, textDecoration: gris ? 'line-through' : undefined }} title={p.titre}>{p.titre}</td>
+                      <td style={{ ...td, color: gris ? '#B8B2A8' : undefined }}>{RESP[p.resp] ?? ''}</td>
+                      <td style={{ ...td, textOverflow: 'clip' }}>
+                        <span style={{ display: 'inline-flex', border: `1px solid ${LIGNE}`, borderRadius: 7, overflow: 'hidden' }}>
+                          <button onClick={() => poser('v')} title="Déjà fait : coché d’office dans son app, avec la note"
+                            style={{ width: 60, border: 0, padding: '3px 0', fontSize: 11.5, fontFamily: 'inherit', cursor: 'pointer', background: st.e === 'v' ? '#E7F1E8' : '#fff', color: st.e === 'v' ? VERT : MUT }}>✓ Fait</button>
+                          <button onClick={() => poser('x')} title="Pas nécessaire : le point n’existe pas dans son app"
+                            style={{ width: 60, border: 0, borderLeft: `1px solid ${LIGNE}`, padding: '3px 0', fontSize: 11.5, fontFamily: 'inherit', cursor: 'pointer', background: st.e === 'x' ? '#F6E3E1' : '#fff', color: st.e === 'x' ? '#B3261E' : MUT }}>✗ Non</button>
+                        </span>
+                      </td>
+                      <td style={td}>
+                        <input value={st.n} disabled={!st.e} placeholder={st.e ? (st.e === 'v' ? 'Ex. signé le 12/10' : 'Ex. pas prévu dans ce projet') : ''}
+                          onChange={(e) => { const n = e.target.value; setEtats((m) => ({ ...m, [p.id]: { e: st.e, n } })) }}
+                          style={{ ...champ, padding: '3px 8px', fontSize: 12, background: st.e ? '#fff' : PAN, borderColor: st.e ? LIGNE : 'transparent' }} />
+                      </td>
+                    </tr>
+                  )
+                }),
+              ]
+            }) : <tr><td colSpan={6} style={{ ...td, color: MUT }}>Aucun point dans le modèle.</td></tr>}
+          </tbody>
+        </table>
+      )}
       <div style={sep} />
       <h3 style={h3} title="Ce contact s’affiche dans les Paramètres de son application">Son consultant</h3>
       <div className="crm-aa-g" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px 16px' }}>
@@ -425,7 +499,7 @@ img.q{width:80mm;height:80mm;image-rendering:pixelated}.k{color:#7a736a;font-siz
 
   function Recap() {
     const lignes: [string, string][] = [['Candidat', cand.nom], ['Emplacement', opp ? `${opp.city}${opp.spot ? ` — ${opp.spot}` : ''}` : '—'], ['App', `${nom} · ${lang.toUpperCase()}`],
-      ['Ouverture', ouverture ? `${jj(ouverture)} · J-${joursAvant(ouverture)}` : 'à fixer'], ['Points', `${modele?.length ?? '…'}${ouverture ? ' datés' : ' à dater'}${passes ? ` · ${passes} déjà passé${passes > 1 ? 's' : ''}` : ''}`],
+      ['Ouverture', ouverture ? `${jj(ouverture)} · J-${joursAvant(ouverture)}` : 'à fixer'], ['Points', `${nAF} à faire${nV ? ` · ${nV} ✓` : ''}${nX ? ` · ${nX} ✗` : ''}${ouverture ? '' : ' · à dater'}`],
       ['Consultant', consultant], ['Formateurs', `${designes} / ${cand.blocs.length} désignés${envoiFormateurs && formateursAvecMail.length ? ` · ${formateursAvecMail.length} liens` : ''}`],
       ['Accès', [mail ? 'e-mail' : '', sms ? 'SMS' : ''].filter(Boolean).join(' + ') || 'pas d’envoi']]
     return <>

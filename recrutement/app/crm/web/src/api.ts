@@ -3010,7 +3010,8 @@ export const listBiens = () => agJson<{ biens: BienLigne[] }>('/agences/biens')
 export type CdnLigne = 'A' | 'D' | 'F' | 'C'
 export type CdnType = 'T' | 'R' | 'J'
 export type CdnResp = 'franchise' | 'atelier' | 'ensemble'
-export type CdnStatut = 'todo' | 'doing' | 'done'
+/** 'na' = pas nécessaire pour ce dossier : hors de l'app du franchisé, des rappels et des retards. */
+export type CdnStatut = 'todo' | 'doing' | 'done' | 'na'
 export type CdnSous = { t: string; info: string; ok?: boolean; par?: string; le?: string }
 export type CdnLien = { l: string; u: string }
 export type CdnPiece = { id: number; nom: string; mime: string; taille: number; le: string; modele: boolean }
@@ -3042,8 +3043,10 @@ export type CdnProjet = {
 export const lireCountdowns = () => agJson<{ projets: CdnProjetLigne[]; modele: number; retard: number; lignes: Record<CdnLigne, string> }>('/countdown')
 export const creerCountdown = (prospect: string) => agJson<{ ok: boolean; id: number; deja?: boolean }>('/countdown/projets', 'POST', { prospect })
 /** Assistant « Créer l'application » : le countdown avec toutes ses données (lieu, nom, date, consultant, langue, PIN montré). */
-export type NouvelleApp = { prospect: string; oppId: number | null; nom: string; ouverture: string; consultant: string; contactEmail: string; contactTel: string; lang: 'fr' | 'nl' | 'en'; pin: string }
-export const creerApplication = (b: NouvelleApp) => agJson<{ ok: boolean; id: number; deja?: boolean; pin?: string; lien?: string }>('/countdown/projets', 'POST', b)
+export type NouvelleApp = { prospect: string; oppId: number | null; nom: string; ouverture: string; consultant: string; contactEmail: string; contactTel: string; lang: 'fr' | 'nl' | 'en'; pin: string
+  /** Points du modèle (clé = son id) : ✓ déjà fait / ✗ pas nécessaire, avec une note. */
+  etats: Record<number, { e: 'v' | 'x'; n: string }> }
+export const creerApplication = (b: NouvelleApp) => agJson<{ ok: boolean; id: number; deja?: boolean; pin?: string; lien?: string; faits?: number; retires?: number }>('/countdown/projets', 'POST', b)
 export const pinLibre = () => agJson<{ pin: string; lien: string; appUrl: string }>('/countdown/pin-libre')
 export const apercuAcces = (p: { prospect: string; nom: string; consultant: string; lang: string; pin: string }) =>
   agJson<{ objet: string; corps: string; sms: string; lang: string }>(`/countdown/apercu-acces?${new URLSearchParams(p).toString()}`)
