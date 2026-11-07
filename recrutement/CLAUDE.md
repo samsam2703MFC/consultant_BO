@@ -4269,6 +4269,16 @@
   garde `exploit` à plat ; l'onglet Exploitation, le PDF (pages 4 et 5) et le
   simulateur lisent la même structure. Le « CA de lecture » de l'éditeur ne
   sert qu'à lire les € en face des % ; chaque dossier applique les % à son plan.
+- **Le Pilotage le lit et s'y aligne** (client, 7 nov. 2026 : « le CRM fait foi ; dans le Cockpit, c'est pour voir si
+  le franchisé est dans les clous ») : route d'intégration `GET /v1/integration/recrutement/compte-resultat` (jeton de
+  service `X-Service-Token`, avant l'authentification, lecture seule) → `{pnl, enregistre, lu, modifier}` (`pnl` =
+  `crm_loc_pnl()`, `modifier` = l'adresse de ce référentiel). Budget › Paramètres › Répartition des charges du Cockpit
+  en reprend rubriques, postes (par leur CLÉ), libellés et % réseau, verrouillés là-bas, et ne garde que son « % validé »
+  réseau. Changer une clé ou retirer un poste ici se voit donc aussi au Cockpit.
+- **« Disponible pour rémunartion » corrigé** (client, 7 nov. 2026 : « corrige les fautes ») : reprise UNE fois
+  `crm_loc_pnl_faute_2026_11()` (dans `ensure_crm_loc_schema`, après `crm_loc_architecte_2026_11`, drapeau
+  `impl_pnl_faute_2026_11`, ancienne structure dans `impl_pnl_avant_faute_2026_11`) : « rémunération » dans tout
+  libellé du réglage enregistré ; clés inchangées.
 
 ## Informer tout un emplacement (e-mail et SMS groupés)
 

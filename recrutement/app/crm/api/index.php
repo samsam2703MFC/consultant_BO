@@ -6804,6 +6804,46 @@ function ensure_crm_loc_schema(): void
     crm_loc_ref_renames_2026_10();
     crm_loc_pnl_redevances_2026_11();
     crm_loc_architecte_2026_11();
+    crm_loc_pnl_faute_2026_11();
+}
+
+/**
+ * Reprise UNE fois (client, 7 nov. 2026 : « corrige les fautes ») : le sous-total « Disponible pour rémunartion »
+ * du compte de résultat réseau enregistré (`impl_pnl`) devient « Disponible pour rémunération » — partout où le mot
+ * fautif figure dans un libellé (rubrique, poste, sous-total, lignes finales). Clés inchangées (les réels des dossiers
+ * suivent). Ancienne structure dans `impl_pnl_avant_faute_2026_11` ; drapeau `impl_pnl_faute_2026_11`. Sans réglage
+ * enregistré, le défaut sert (il n'a pas la faute). La traduction NL / EN du libellé juste existe déjà
+ * (`DOSSIER_TRAD_2026_10`).
+ */
+function crm_loc_pnl_faute_2026_11(): void
+{
+    try {
+        if (setting('impl_pnl_faute_2026_11') !== null) return;
+        $raw = setting('impl_pnl');
+        $n = 0;
+        if ($raw !== null && preg_match('/r[ée]mun[ae]rtion/iu', $raw)) {
+            $d = json_decode($raw, true);
+            if (is_array($d)) {
+                $fix = static function (string $t) use (&$n): string {
+                    $u = preg_replace_callback('/(r)[ée]mun[ae]rtion/iu', fn ($m) => $m[1] . 'émunération', $t, -1, $c);
+                    $n += $c; return (string) $u;
+                };
+                foreach ($d['items'] ?? [] as $i => $it) {
+                    if (isset($it['libelle'])) $d['items'][$i]['libelle'] = $fix((string) $it['libelle']);
+                    foreach ($it['postes'] ?? [] as $j => $po) {
+                        if (isset($po['libelle'])) $d['items'][$i]['postes'][$j]['libelle'] = $fix((string) $po['libelle']);
+                    }
+                }
+                foreach (['ebitda', 'resultat'] as $k) { if (isset($d['labels'][$k])) $d['labels'][$k] = $fix((string) $d['labels'][$k]); }
+                if ($n > 0) {
+                    setting_put('impl_pnl_avant_faute_2026_11', $raw);
+                    setting_put('impl_pnl', json_encode($d, JSON_UNESCAPED_UNICODE));
+                    audit_log('implantation_pnl', 'settings', 'impl_pnl', ['reprise' => 'impl_pnl_faute_2026_11', 'corrections' => $n]);
+                }
+            }
+        }
+        setting_put('impl_pnl_faute_2026_11', json_encode(['le' => date('Y-m-d H:i:s'), 'corrections' => $n], JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('impl_pnl_faute_2026_11 : ' . $e->getMessage()); }
 }
 
 /**
@@ -13298,6 +13338,16 @@ try {
     // Entre portails (7 nov. 2026) : le Pilotage (Cockpit) lit ici ce que le Scouting du Recrutement tient —
     // positions des magasins pointées sur la carte, données d'étude saisies — au lieu de lire nos tables.
     // Jeton de service de erp_cles (en-tête X-Service-Token), lecture seule.
+    // Le Compte de résultat réseau (7 nov. 2026, client : « le CRM fait foi ; dans le Cockpit, c'est pour voir si le
+    // franchisé est dans les clous ») : la structure ET les % du référentiel d'implantation (`impl_pnl`, sinon le défaut),
+    // lus par Budget › Paramètres › Répartition des charges du Pilotage. Lecture seule, jeton de service.
+    if ($method === 'GET' && $path === '/v1/integration/recrutement/compte-resultat') {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        ensure_crm_loc_schema();
+        $base = trim((string) setting('crm_public_url'));
+        out(['pnl' => crm_loc_pnl(), 'enregistre' => setting('impl_pnl') !== null, 'lu' => date('c'),
+            'modifier' => $base !== '' ? $base . '/#/parametres/referentiel-implantation' : null]);
+    }
     if ($method === 'GET' && preg_match('#^/v1/integration/recrutement/scouting-(reseau|magasins)$#', $path, $mi)) {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         require_once __DIR__ . '/lib/scouting/socle.php';
