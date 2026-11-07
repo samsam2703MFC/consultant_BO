@@ -28,6 +28,8 @@ declare(strict_types=1);
 const CLES_NOMS = [
     // Formulaires Meta (leads) — connexion partagée avec Social (Marketing) et MétaDonnée (Pilotage)
     'meta_app_secret' => 'Meta', 'meta_page_token' => 'Meta', 'meta_verify_token' => 'Meta', 'meta_system_token' => 'Meta',
+    // la connexion commune d'avant le passage sur l'application de Social (« Revenir à l'application précédente »)
+    'meta_avant_social' => 'Meta',
     // Publicités Meta du CRM
     'meta_ads_app_secret' => 'Publicités Meta', 'meta_ads_system_token' => 'Publicités Meta',
     // Messagerie, SMS, IA, Google, DocuSign, TF Buddy, Cockpit

@@ -2054,13 +2054,13 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
   // Revenir à l'application gardée avant l'ancienne reprise de celle de Social & Ads.
   const reprise = async () => {
     const p = settings.metaPartage
-    if (!window.confirm(`Revenir à l'application Meta ${p?.avant?.appId || 'précédente'} ? Son jeton d'utilisateur système devra être recollé.`)) return
+    if (!window.confirm(`Revenir à l'application Meta ${p?.avant?.appId || 'précédente'} ? Social & Ads garde la sienne ; la connexion commune redevient l'ancienne.`)) return
     setConnexion(true); setMsg(null); setEtapes(null)
     const r = await repriseSocial(true)
     setConnexion(false)
     if (!r.ok || !r.settings) { setMsg({ ok: false, text: r.error || 'Échec.' }); return }
     onSaved(r.settings); setAppId(r.settings.metaAppId ?? ''); setSecret(''); setJeton('')
-    setMsg({ ok: true, text: "Application précédente remise — collez son jeton d'utilisateur système, Enregistrer, puis « Connecter et tester »." })
+    setMsg({ ok: true, text: "Application précédente remise — « Connecter et tester » (son jeton d'utilisateur système, s'il n'a pas été gardé, se recolle dans « Jeton »)." })
   }
   const copier = (t: string) => { void navigator.clipboard?.writeText(t) }
   const champ = (lib: React.ReactNode, el: React.ReactNode, aide?: React.ReactNode) => (
@@ -2135,6 +2135,11 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
       )}
       {partage && settings.metaConfigured && (
         <div style={{ fontSize: '12.5px', lineHeight: 1.6, marginBottom: 12 }}>
+          {partage.aReconnecter && (
+            <div style={{ color: '#9A5B00', fontWeight: 400 }} title="Une seule application Meta pour tout l'ERP : son jeton d'utilisateur système est déjà dans la connexion commune ; le CRM en tire le jeton de la Page et y abonne l'application.">
+              ⚠ Application Meta changée{partage.appSource ? ` (celle de ${partage.appSource})` : ''} : « Connecter et tester » pour y rattacher la Page et l'adresse de rappel.
+            </div>
+          )}
           {partage.systemToken
             ? <div style={{ color: '#1A6629' }} title={`Table commune erp_cles : Social (Marketing) et MétaDonnée (Pilotage) la lisent quand leurs propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
                 ✓ Connexion commune (Marketing, Pilotage) — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}

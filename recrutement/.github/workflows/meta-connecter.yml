@@ -1,0 +1,41 @@
+name: Meta — connecter l'application commune
+
+# Une seule application Meta pour l'ERP, celle de Social & Ads (7 nov. 2026). Social la publie dans erp_cles ;
+# ce workflow termine côté CRM avec tools/meta-connecter.php (stdin, aucun fichier déposé) :
+#   « etat » (défaut) = lecture seule (application commune, à qui appartiennent les jetons, abonnements) ;
+#   « connecter » = « Connecter et tester » du bloc Meta (jeton de la Page, abonnements). Aucun secret affiché.
+# À lancer à la main : Actions → « Meta — connecter l'application commune » → Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "etat = lire seulement · connecter = Connecter et tester"
+        type: choice
+        default: etat
+        options: [etat, connecter]
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: État / connexion Meta
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          M=$([ "$MODE" = "connecter" ] && echo connecter || echo etat)
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$M'" < tools/meta-connecter.php
