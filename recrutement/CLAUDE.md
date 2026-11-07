@@ -1095,7 +1095,7 @@
   · **« DIP signé » / « Contrat signé »** (client, 5 nov. 2026 : « dans Éditer, Type (affiché), rajouter DIP / Contrat
   signé ») : nouvelle valeur `dip` de `kind` (« DIP signé », NL « DIP ondertekend » ; ENUM élargi par
   `opp_ensure_market_columns`, `schema.sql`, `atelierby_db.sql`) ; « Signé » (`signed`) s'appelle « Contrat signé »
-  (NL « Contract ondertekend »). Réseau : un « DIP signé » reste en Prospection ; page franchise : en recherche.
+  (NL « Contract ondertekend »). Réseau : un « DIP signé » est rangé dans « Signé » (client, 7 nov. 2026 : « j'ai des magasins en signé qui n'apparaissent pas » — Dour et Anderlues étaient en Prospection), sous-titre « DIP signé » / « Contrat signé » à l'écran et dans l'annexe 6 ; page franchise : en recherche.
   · **Type « Ouvert »** (il s'appelait « Magasin en activité (signé) », client, 1er nov. 2026) : valeur
   `open` de `crm_cd_opportunities.kind` (l'ENUM est élargi par `opp_ensure_market_columns`,
   `schema.sql` / `atelierby_db.sql` aussi). Page franchise : pas de punaise pour lui (le magasin

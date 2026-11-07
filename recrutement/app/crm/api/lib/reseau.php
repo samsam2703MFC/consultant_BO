@@ -337,7 +337,9 @@ function reseau_vue(bool $frais = false): array
             'ouverture' => $c && !empty($c['ouverture']) ? (string) $c['ouverture'] : null, 'countdownId' => $c ? (int) $c['id'] : null,
             'candidats' => $cands[$id]['n'] ?? 0, 'etape' => isset($cands[$id]) ? $cands[$id]['etape'] + 1 : null];
         if ($kind === 'works') $travaux[] = $ligne;
-        elseif ($kind === 'signed' || $c) $signes[] = $ligne;
+        // « DIP signé » ou « Contrat signé » (client, 7 nov. 2026 : « j'ai des magasins en signé qui n'apparaissent pas ») ;
+        // le sous-titre de la ligne dit lequel.
+        elseif ($kind === 'signed' || $kind === 'dip' || $c) $signes[] = $ligne;
         elseif ((int) $o['archived'] === 0 || $retenu) $prospection[] = $ligne;
     }
     usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
