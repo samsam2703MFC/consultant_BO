@@ -350,17 +350,7 @@ function reseau_vue(bool $frais = false): array
     foreach ($valides as $k => $v) {
         if (str_starts_with((string) $k, 'opp:') && (int) substr((string) $k, 4) > 0) $parOpp[(int) substr((string) $k, 4)] = ['cp' => $v['cp'], 'potentiel' => $v['potentiel'], 'le' => $v['le']];
     }
-    // Les villes du plan d'expansion enregistrées dans le Scouting (client, 7 nov. 2026 : « rajouter en couleur mauve les
-    // villes du plan d'expansion enregistrées dans scouting ») = les zones candidates retenues (crm_scouting_candidate) ;
-    // la carte de l'écran les montre en mauve, l'annexe 6 du DIP ne les montre pas.
-    $plan = [];
-    try {
-        foreach (db()->query('SELECT id, name, commune, lat, lng, revenue, score FROM crm_scouting_candidate ORDER BY score DESC, id')->fetchAll(PDO::FETCH_ASSOC) as $z)
-            if ($z['lat'] !== null && $z['lng'] !== null)
-                $plan[] = ['id' => (int) $z['id'], 'nom' => (string) $z['name'], 'commune' => (string) $z['commune'], 'lat' => (float) $z['lat'], 'lng' => (float) $z['lng'],
-                    'ca' => (int) $z['revenue'], 'score' => (int) $z['score']];
-    } catch (Throwable $e) { /* le Scouting n'a jamais tourné : pas de table */ }
-    return ['ok' => true, 'cockpit' => is_array($stores), 'plan' => $plan, 'erreur' => $e1 ?: $e2, 'annees' => $annees, 'annee' => $an, 'moisClos' => $moisClos,
+    return ['ok' => true, 'cockpit' => is_array($stores), 'erreur' => $e1 ?: $e2, 'annees' => $annees, 'annee' => $an, 'moisClos' => $moisClos,
         'hors' => array_keys(array_filter($statuts, fn ($x) => $x === 'hors')), 'nbEtapes' => $nbEtapes, 'franchiseLue' => (bool) $shops, 'ouverts' => $ouverts, 'travaux' => $travaux, 'signes' => $signes, 'prospection' => $prospection,
         'annexe' => reseau_annexe_reglage(), 'lu' => date('Y-m-d H:i:s'),
         // CA potentiel et code postal VALIDÉS de chaque emplacement (fiche → bloc Réseau), qu'il soit

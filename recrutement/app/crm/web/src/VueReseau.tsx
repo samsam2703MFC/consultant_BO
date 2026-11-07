@@ -3,7 +3,7 @@ import { lireReseau, ecrireAnnexeReseau, listZones, type Reseau, type ZoneLieu }
 import { chargerContours, type Contour } from './contoursCp'
 import { useTableCp } from './cpBelgique'
 import { chargerPopulationCp, habitants } from './populationCp'
-import { PLAN, pointsPlan, STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
+import { STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
 
 /* Développement → Réseau (client, 1er nov. 2026 ; maquette A) : la carte des codes postaux des
  * magasins ouverts, en travaux, signés, en prospection (le Type de la fiche), puis le tableau par section. Tout est lu
@@ -15,7 +15,7 @@ const bouton: React.CSSProperties = { border: '0.5px solid transparent', backgro
 const carte: React.CSSProperties = { border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }
 const th: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, fontWeight: 400, padding: '8px 10px', textAlign: 'left', flex: '0 0 auto' }
 const COL = { exp: 200, cp: 170, pot: 104, a: 104, an: 116, dep: 108, val: 96, hab: 104, cli: 104, pen: 92 }
-const CLE_ZONES = 'atelierby.crm.reseauZones', CLE_PLAN = 'atelierby.crm.reseauPlan'
+const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
 
@@ -25,7 +25,6 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
   const [voir, setVoir] = useState<Record<Statut, boolean>>(TOUS_STATUTS)
   const [avecZones, setAvecZones] = useState(lire(CLE_ZONES) !== '0')
-  const [avecPlan, setAvecPlan] = useState(lire(CLE_PLAN) !== '0')
   const [occupe, setOccupe] = useState(false)
   const [apercu, setApercu] = useState(false)
   const [pop, setPop] = useState<Map<string, number> | null>(null)
@@ -41,11 +40,9 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
   useEffect(() => { void charger(); void chargerContours().then(setContours).catch(() => setContours([])); void listZones().then(setZones); void chargerPopulationCp().then(setPop).catch(() => setPop(new Map())) }, [])
 
   const res = d && d !== 'erreur' ? d : null
-  const svg = useMemo(() => {
-    if (!res || !contours?.length) return ''
-    const pts = pointsReseau(res, table, voir)
-    return carteReseauSvg({ points: avecPlan ? [...pts, ...pointsPlan(res, contours, pts)] : pts, zones: avecZones ? zonesReseau(res, zones, voir) : new Map(), contours, W: 1180, H: 470 })
-  }, [res, contours, zones, table, voir, avecZones, avecPlan])
+  const svg = useMemo(() => (res && contours?.length
+    ? carteReseauSvg({ points: pointsReseau(res, table, voir), zones: avecZones ? zonesReseau(res, zones, voir) : new Map(), contours, W: 1180, H: 470 })
+    : ''), [res, contours, zones, table, voir, avecZones])
 
   if (d === null) return <div style={{ padding: 30, color: MUT }}>Lecture du réseau…</div>
   if (d === 'erreur') return <div style={{ padding: 30, color: ACCENT }}>Le réseau n’a pas pu être lu. <button type="button" style={bouton} onClick={() => void charger()}>Réessayer</button></div>
@@ -161,13 +158,6 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             <i style={{ width: 10, height: 10, borderRadius: 3, background: STATUTS[s].c, display: 'inline-block' }} />{STATUTS[s].fr} <b style={{ fontWeight: 400 }}>{nb(s)}</b>
           </button>
         ))}
-        {(r.plan?.length ?? 0) > 0 && (
-          <button type="button" aria-pressed={avecPlan} onClick={() => { setAvecPlan(!avecPlan); ecrire(CLE_PLAN, avecPlan ? '0' : '1') }}
-            title={`Les villes du plan d’expansion enregistrées dans l’Étude de faisabilité (zones candidates retenues) : ${(r.plan ?? []).map((z) => z.commune || z.nom).join(', ')}`}
-            style={{ ...bouton, padding: '5px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: avecPlan ? 1 : 0.45, borderRadius: 8 }}>
-            <i style={{ width: 10, height: 10, borderRadius: 3, background: PLAN.c, display: 'inline-block' }} />{PLAN.fr} <b style={{ fontWeight: 400 }}>{r.plan?.length}</b>
-          </button>
-        )}
         {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 400, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
       </div>
       <div style={{ ...carte, padding: 6 }}>
