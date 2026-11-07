@@ -3572,7 +3572,11 @@
   l'Enseigne » (informatique, sono, visite, plans) a été RETIRÉ en v46 (client : « take off »). NL : postes et
   lignes lus dans le cache des traductions (ceux du dossier d'implantation). Générer : colonne « 🧱 N postes · X m² ».
   Sans référentiel lisible, le tableau du modèle reste. Les prix au m² (`crm_loc_ref_prix_m2`) ne sont PAS lus.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (46) + `DIP_ANCIENS`
+- **Version 47 : « huurder-uitbater » partout en néerlandais** (client, 7 nov. 2026 : « garde huurder-uitbater partout ») :
+  le locataire-gérant se dit **huurder-uitbater** dans tous les textes NL ; la citation de l'art. 11 du contrat dans le DIP
+  disait « huurder-beheerder » (l'annexe 7 disait déjà « huurder-uitbater »). Le libellé du poste P9 du référentiel du
+  Cockpit et les articles du manuel suivent.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (47) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
