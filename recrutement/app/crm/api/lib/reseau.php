@@ -193,17 +193,15 @@ function reseau_vue(bool $frais = false): array
     $perf = nl_cockpit_get('/stores/perf', $e2, $frais, 30);
     $pdo = db();
 
-    // Table `shops` du Cockpit (même serveur) : franchise et, si elle en a un, le code postal.
+    // Franchise et code postal de chaque boutique : l'API du Cockpit (/stores, champs `franchise` et `cp`),
+    // jamais sa table (7 nov. 2026). Un Cockpit d'avant ne les rend pas : franchise inconnue, CP par
+    // l'emplacement ou la ville.
     $shops = [];
-    try {
-        $cols = array_map(fn ($c) => (string) $c['Field'], $pdo->query('SHOW COLUMNS FROM shops')->fetchAll());
-        $colCp = null;
-        foreach (['postal_code', 'postcode', 'zip', 'zipcode', 'zip_code', 'cp', 'code_postal'] as $c) if (in_array($c, $cols, true)) { $colCp = $c; break; }
-        $sel = 'id' . (in_array('is_franchise', $cols, true) ? ', is_franchise' : '') . ($colCp ? ", $colCp AS cp" : '');
-        foreach ($pdo->query("SELECT $sel FROM shops") as $r) {
-            $shops[(string) $r['id']] = ['fr' => isset($r['is_franchise']) ? (int) $r['is_franchise'] === 1 : null, 'cp' => trim((string) ($r['cp'] ?? ''))];
-        }
-    } catch (Throwable $e) { /* pas de table shops ici : franchise inconnue, CP par l'emplacement ou la ville */ }
+    foreach (is_array($stores) ? $stores : [] as $st) {
+        if (!is_array($st) || !isset($st['id'])) continue;
+        $shops[(string) $st['id']] = ['fr' => array_key_exists('franchise', $st) && $st['franchise'] !== null ? (bool) $st['franchise'] : null,
+            'cp' => trim((string) ($st['cp'] ?? ''))];
+    }
 
     opp_ensure_market_columns();
     $opps = $pdo->query('SELECT id, city, spot, postal_code, revenue, archived, assigned_candidate_id, kind FROM crm_cd_opportunities ORDER BY position, id')->fetchAll();

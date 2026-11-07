@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Relecture OpenStreetMap de l'Étude de faisabilité (Scouting) : le cache
- * partagé `ceo_scouting_tile`, neuf secteurs de commerces (0 à 8) et leur
+ * partagé `crm_scouting_tile`, neuf secteurs de commerces (0 à 8) et leur
  * zoning d'activité (100 à 108).
  *
  * C'est le cron hebdomadaire du BO consultant (bin/scouting_refresh.php,

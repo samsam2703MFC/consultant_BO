@@ -72,9 +72,16 @@ function prefixe_crm_2026_10(PDO $pdo): void
             $pdo->query("SELECT RELEASE_LOCK('prefixe_crm_2026_10')");
         }
     }
-    // Une vue à l'ancien nom de chaque table renommée (lecture et écriture).
+    // Une vue à l'ancien nom de chaque table renommée (lecture et écriture) — sauf celles retirées depuis,
+    // une fois prouvé que plus rien ne les lisait (crm_vues_retirer_2026_11 du CRM, 7 nov. 2026).
+    $retirees = [];
+    try {
+        $r = json_decode((string) $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'vues_retirer_2026_11'")->fetchColumn(), true);
+        $retirees = is_array($r) && is_array($r['retirees'] ?? null) ? $r['retirees'] : [];
+    } catch (Throwable $e) { /* base neuve */ }
     $vues = 0; $erreurs = [];
     foreach (PREFIXE_CRM_TABLES as $t) {
+        if (in_array($t, $retirees, true)) continue;
         if (!isset($type[$t]) && ($type['crm_' . $t] ?? '') === 'BASE TABLE') {
             try { $pdo->exec("CREATE VIEW `$t` AS SELECT * FROM `crm_$t`"); $vues++; }
             catch (Throwable $e) { $erreurs[] = $t . ' : ' . $e->getMessage(); }

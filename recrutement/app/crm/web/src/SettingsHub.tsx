@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { ancreDe } from './route'
-import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, reprendreClesSocial, lireCles, type MetaAdsEtat, type CleIntegration } from './api'
+import { metaConnect, repriseSocial, getSettings, type MetaEtape, saveSettings, testEmail, testGcal, enableWebPush, disableWebPush, testWebPush, listSitePhotos, saveSitePhoto, deleteSitePhoto, uploadSitePhotoImage, listSiteVideos, saveSiteVideo, deleteSiteVideo, uploadLandingTeamPhoto, getOpportunities, listCampaigns, saveCampaign, deleteCampaign, type AiSettings, type GcalCalendar, type AppLocation, type SitePhoto, type SiteVideo, type LandingOfferItem, type LandingNumbers, type LandingTeamGroup, type Campaign, type CampaignSave, type CampaignConflict, testSms, linkCandidatesToOpps, type RapportLiens, apercuLeadsSansReponse, listNlTypes, reglagesNl, magasinsCockpit, lireTfbuddy, type TfbReferentiel, lireScoutingReglages, majScoutingReglages, type ScoutingReglages, lireMetaAds, reglerMetaAds, lireCles, type MetaAdsEtat, type CleIntegration } from './api'
 import { CAMPAIGN_TYPES, CAMPAIGN_PLATFORMS, CLOSURE_REASONS } from './data'
 import { coutSms } from './EcrireGroupe'
 import { TraductionsModele } from './Traductions'
@@ -1351,7 +1351,7 @@ function TfbuddyBlock() {
       : { ok: false, text: r.erreur || 'TF Buddy n’a rien renvoyé.' }
   return (
     <Section icon="🎓" title="TF Buddy — référentiel de formation" status={etat ? <Dot on={etat.ok} /> : undefined}
-      help={<>L’<b>annexe 9 du DIP</b> (programme de formation et compétences à acquérir) reprend à la génération les <b>compétences</b> et les <b>évaluations de validation</b> tenues dans TF Buddy (Franchise Buddy). Connexion par le <b>compte consultant du BO consultant</b> (BO consultant → Mon compte) : rien à saisir ici. Lecture seule, gardée 6 h ; sans réponse, l’annexe garde la liste de son modèle.</>}>
+      help={<>L’<b>annexe 9 du DIP</b> (programme de formation et compétences à acquérir) reprend à la génération les <b>compétences</b> et les <b>évaluations de validation</b> tenues dans TF Buddy (Franchise Buddy). Connexion par le <b>compte consultant de l’ERP</b>, rangé dans la table commune erp_cles (saisi dans le Cockpit → Mon compte) : rien à saisir ici. Lecture seule, gardée 6 h ; sans réponse, l’annexe garde la liste de son modèle.</>}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
         {etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture de TF Buddy…</span>}
         <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void relire()}>{busy ? 'Lecture…' : '↻ Relire TF Buddy'}</button>
@@ -1379,22 +1379,10 @@ function MetaAdsBlock() {
     if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
     poser(x.d); setMsg({ ok: !x.d.erreur, text: x.d.erreur ? 'Enregistré — Meta répond : ' + x.d.erreur : 'Enregistré et vérifié chez Meta.' })
   }
-  const reprendre = async () => {
-    if (!window.confirm('Copier l’application, la clé secrète, le jeton de l’utilisateur système, le compte publicitaire et la Page de Social & Ads dans le CRM ?')) return
-    setBusy(true); setMsg(null)
-    const x = await reprendreClesSocial()
-    setBusy(false)
-    if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
-    poser(x.d); setMsg({ ok: !x.d.erreur, text: x.d.erreur ? 'Clés reprises — Meta répond : ' + x.d.erreur : 'Clés reprises de Social & Ads et vérifiées.' })
-  }
   const j = r?.jeton
   return (
     <Section icon="📣" title="Publicités Meta" status={r ? <Dot on={r.pret} /> : undefined}
-      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés dans la base (table crm_keys) et jamais renvoyés à l’écran. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '12px 0' }}>
-        <button style={{ ...primary, opacity: busy ? 0.6 : 1 }} disabled={busy} onClick={() => void reprendre()} title="Une fois : ensuite le CRM ne lit plus rien chez Social & Ads">⇄ Reprendre les clés de Social & Ads</button>
-        {r?.reprisSocial && <span style={{ fontSize: '12.5px', color: '#5C5852' }}>reprises le {r.reprisSocial.slice(8, 10)}/{r.reprisSocial.slice(5, 7)}/{r.reprisSocial.slice(0, 4)}</span>}
-      </div>
+      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés dans la base (table erp_cles) et jamais renvoyés à l’écran. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <div><label style={label}>ID de l’application</label><input style={input} value={f.appId} onChange={(e) => setF({ ...f, appId: e.target.value })} /></div>
         <div><label style={label}>Clé secrète {r?.appSecretSet && <span style={{ color: '#1A6629' }}>· gardée</span>}</label><input style={input} type="password" placeholder={r?.appSecretSet ? '•••••• (inchangée)' : ''} value={f.appSecret} onChange={(e) => setF({ ...f, appSecret: e.target.value })} /></div>
@@ -1427,13 +1415,13 @@ function MetaAdsBlock() {
   )
 }
 
-/* ---------------- Clés d'intégration (table crm_keys) ---------------- */
+/* ---------------- Clés d'intégration (table commune erp_cles) ---------------- */
 function ClesBlock() {
   const [r, setR] = useState<{ cles: CleIntegration[]; reprise: { le?: string; passees?: string[]; echecs?: string[]; illisibles?: string[]; erreur?: string } | null } | null | undefined>(undefined)
   useEffect(() => { void lireCles().then((x) => setR(x.d)) }, [])
   return (
     <Section icon="🔐" title="Clés d’intégration" status={r ? <Dot on={r.cles.every((c) => c.lisible)} /> : undefined}
-      help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, DocuSign…) et les secrets internes sont rangés dans la base, table <b>crm_keys</b> (une ligne par clé, avec sa valeur) : la sauvegarde de la base les emporte. À l’écran, seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Intégrations.</>}>
+      help={<>Toutes les clés d’intégration (Meta, e-mail, SMS, IA, Google, TF Buddy, Cockpit, DocuSign…) et les secrets internes sont rangés dans la base, dans <b>erp_cles</b>, la table commune de l’ERP (une ligne par clé, avec sa valeur) : les portails Marketing, Pilotage et Formations y lisent les clés <b>communes</b> (Meta, e-mail, SMS, IA, Google), jamais les réglages du Recrutement. La sauvegarde de la base les emporte. À l’écran, seuls les quatre derniers caractères s’affichent. Pour changer une clé : son bloc, ici dans Connexions.</>}>
       {r === undefined ? <div style={{ fontSize: '12.5px', color: '#7A736A', marginTop: 12 }}>Lecture…</div> : !r ? <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginTop: 12 }}>Lecture impossible.</div> : (
         <div style={{ marginTop: 12 }}>
           {!!r.reprise?.illisibles?.length && <div style={{ fontSize: '12.5px', color: '#9B2C2C', marginBottom: 8 }}>⚠ Clés chiffrées par la première version, illisibles : {r.reprise.illisibles.join(', ')} — ressaisissez-les dans leur bloc.</div>}
@@ -1441,6 +1429,7 @@ function ClesBlock() {
           {r.cles.map((c) => (
             <div key={c.nom} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '5px 0', borderTop: '1px solid rgba(34,34,34,.07)', fontSize: '13px' }}>
               <span style={{ width: 200, flex: '0 0 auto', color: '#5C5852' }}>{c.integration}</span>
+              <span title={c.portail === 'commun' ? 'Clé commune : lue aussi par les autres portails' : 'Propre à ce portail'} style={{ width: 92, flex: '0 0 auto', height: 20, lineHeight: '20px', textAlign: 'center', borderRadius: 6, fontSize: '11.5px', background: c.portail === 'commun' ? '#F6E7CE' : '#EDE7DE', color: c.portail === 'commun' ? '#7A5207' : '#5C5852' }}>{({ commun: 'Commune', rec: 'Recrutement', mar: 'Marketing', pil: 'Pilotage', frm: 'Formations' } as Record<string, string>)[c.portail] ?? c.portail}</span>
               <code style={{ flex: 1, minWidth: 0, fontSize: '12.5px' }}>{c.nom}</code>
               <span style={{ width: 70, flex: '0 0 auto', textAlign: 'right' }}>{c.indice}</span>
               <span style={{ width: 96, flex: '0 0 auto', textAlign: 'right', color: '#7A736A', fontSize: '12px' }}>{c.le.slice(8, 10)}/{c.le.slice(5, 7)}/{c.le.slice(0, 4)}</span>
@@ -1466,20 +1455,20 @@ function ScoutingBlock() {
     const x = await majScoutingReglages(k)
     setBusy(false)
     if (!x.d) { setMsg({ ok: false, text: x.erreur }); return }
-    setR(x.d); setCle(''); setMsg({ ok: true, text: k ? 'Clé Google du CRM enregistrée.' : 'Clé du CRM retirée.' })
+    setR(x.d); setCle(''); setMsg({ ok: true, text: k ? 'Clé Google enregistrée.' : 'Clé Google retirée.' })
   }
-  const SOURCE: Record<string, string> = { crm: 'clé du CRM', bo: 'clé reprise du BO consultant', env: 'clé du serveur', '': '' }
+  const SOURCE: Record<string, string> = { crm: 'clé de l’ERP', env: 'clé du serveur', '': '' }
   const etat = r === undefined ? null : !r ? { ok: false, text: 'Lecture impossible.' }
     : r.google.configure ? { ok: true, text: `Google Places : ${SOURCE[r.source]} (${r.google.empreinte}) · ${r.secteurs}/9 secteurs OpenStreetMap en cache · ${r.zones} zone${r.zones > 1 ? 's' : ''} retenue${r.zones > 1 ? 's' : ''}` }
     : { ok: false, text: 'Aucune clé Google : les notes et avis des concurrents ne se lisent pas.' }
   return (
     <Section icon="🔎" title="Étude de faisabilité (Scouting)" status={etat ? <Dot on={etat.ok} /> : undefined}
-      help={<>Le module Scouting du BO consultant, <b>recopié dans le CRM</b> (Développement → Étude de faisabilité) : mêmes données (zones retenues, notes, hypothèses, cache OpenStreetMap partagés). La <b>clé Google Places</b> sert aux notes et avis des concurrents ; sans clé propre au CRM, c’est celle du BO consultant qui est reprise — enregistrez-la ici pour que le CRM n’en dépende plus.</>}>
+      help={<>Le module Scouting, <b>propre au Recrutement</b> (Développement → Étude de faisabilité) : ses zones retenues, notes, hypothèses et son cache OpenStreetMap vivent dans ses tables <b>crm_scouting_*</b> (reprises une fois du Cockpit, qui garde les siennes). La <b>clé Google Places</b> sert aux notes et avis des concurrents : c’est la clé Google commune de l’ERP (table erp_cles).</>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-        <input value={cle} onChange={(e) => setCle(e.target.value)} placeholder={r?.source === 'crm' ? 'Nouvelle clé Google (remplace)' : 'Clé Google Places du CRM'} autoComplete="off"
+        <input value={cle} onChange={(e) => setCle(e.target.value)} placeholder={r?.source === 'crm' ? 'Nouvelle clé Google (remplace)' : 'Clé Google Places'} autoComplete="off"
           style={{ flex: '1 1 260px', minWidth: 0, border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         <button style={{ ...primary, opacity: busy || !cle.trim() ? 0.6 : 1 }} disabled={busy || !cle.trim()} onClick={() => void ecrire(cle.trim())}>Enregistrer</button>
-        {r?.source === 'crm' && <button style={{ ...primary, background: '#EDE7DE', color: '#1C1A17' }} disabled={busy} onClick={() => void ecrire('')}>Retirer la clé du CRM</button>}
+        {r?.source === 'crm' && <button style={{ ...primary, background: '#EDE7DE', color: '#1C1A17' }} disabled={busy} onClick={() => void ecrire('')}>Retirer la clé</button>}
       </div>
       <div style={{ marginTop: 10 }}>{msg ? <Saved msg={msg} /> : etat ? <Saved msg={etat} /> : <span style={{ fontSize: '12.5px', color: '#7A736A' }}>Lecture…</span>}</div>
     </Section>
@@ -2062,22 +2051,16 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
     const frais = r.settings ?? await getSettings()
     if (frais && frais.metaVerifyToken !== undefined) onSaved(frais)
   }
-  // Reprendre l'application Meta de Social & Ads (ou revenir à celle d'avant) :
-  // le serveur copie les clés et garde l'ancienne connexion ; on enchaîne
-  // « Connecter et tester », qui dit aussitôt si la Page de recrutement suit.
-  const reprise = async (annuler: boolean) => {
+  // Revenir à l'application gardée avant l'ancienne reprise de celle de Social & Ads.
+  const reprise = async () => {
     const p = settings.metaPartage
-    const q = annuler
-      ? `Revenir à l'application Meta ${p?.avant?.appId || 'précédente'} ? Son jeton d'utilisateur système devra être recollé.`
-      : `Le CRM va utiliser l'application Meta de Social & Ads (${p?.socialAppId}) et son jeton d'utilisateur système, puis « Connecter et tester ». L'application actuelle${settings.metaAppId ? ` (${settings.metaAppId})` : ''} est gardée : « Revenir à l'application précédente » la remet.`
-    if (!window.confirm(q)) return
+    if (!window.confirm(`Revenir à l'application Meta ${p?.avant?.appId || 'précédente'} ? Son jeton d'utilisateur système devra être recollé.`)) return
     setConnexion(true); setMsg(null); setEtapes(null)
-    const r = await repriseSocial(annuler)
+    const r = await repriseSocial(true)
     setConnexion(false)
     if (!r.ok || !r.settings) { setMsg({ ok: false, text: r.error || 'Échec.' }); return }
     onSaved(r.settings); setAppId(r.settings.metaAppId ?? ''); setSecret(''); setJeton('')
-    if (annuler) { setMsg({ ok: true, text: "Application précédente remise — collez son jeton d'utilisateur système, Enregistrer, puis « Connecter et tester »." }); return }
-    await lancerConnexion()
+    setMsg({ ok: true, text: "Application précédente remise — collez son jeton d'utilisateur système, Enregistrer, puis « Connecter et tester »." })
   }
   const copier = (t: string) => { void navigator.clipboard?.writeText(t) }
   const champ = (lib: React.ReactNode, el: React.ReactNode, aide?: React.ReactNode) => (
@@ -2140,38 +2123,23 @@ function MetaLeadsBlock({ settings, onSaved, onVoirLeads }: { settings: AiSettin
             title="Page franchise, Facebook et Instagram : un e-mail avec le lien direct vers la fiche. Les mêmes adresses reçoivent les alertes de l’espace candidat (chatbox, micro-module validé)." />,
           'Plusieurs adresses séparées par des virgules.')}
       </div>
-      {/* Connexion partagée avec Social & Ads (table crm_meta_connexion, même
-          application Meta) : ce qu'il peut reprendre, et le dernier relais
-          de webhook — un état et son remède, pas un mode d'emploi. */}
-      {/* Social & Ads a sa propre application Meta (oct. 2026 : elle marchait
-          quand celle du CRM était bloquée) : la reprendre ici, ou revenir à
-          celle gardée avant. */}
-      {partage && ((partage.socialAppId && partage.socialAppId !== (settings.metaAppId ?? '')) || partage.avant) && (
+      {/* Connexion Meta commune (table erp_cles) : revenir à l'application gardée
+          avant l'ancienne reprise de celle de Social & Ads. */}
+      {partage?.avant && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: '12.5px', marginBottom: 10 }}>
-          {partage.socialAppId && partage.socialAppId !== (settings.metaAppId ?? '') && (
-            <>
-              <span style={{ color: '#5C5852' }}>Social & Ads utilise une autre application Meta ({partage.socialAppId})</span>
-              <button type="button" style={btn} disabled={connexion} onClick={() => void reprise(false)}
-                title="Son application, sa clé secrète et le jeton de son utilisateur système deviennent ceux du CRM, puis « Connecter et tester » : une seule application pour les deux. L'actuelle est gardée.">
-                ⇄ Reprendre la connexion de Social & Ads
-              </button>
-            </>
-          )}
-          {partage.avant && (
-            <button type="button" style={{ ...btn, color: '#5C5852' }} disabled={connexion} onClick={() => void reprise(true)}
-              title={`Gardée le ${jjmmaa(partage.avant.at)}${partage.avant.par ? ` par ${partage.avant.par}` : ''}.`}>
-              ↩ Revenir à l'application précédente{partage.avant.appId ? ` (${partage.avant.appId})` : ''}
-            </button>
-          )}
+          <button type="button" style={{ ...btn, color: '#5C5852' }} disabled={connexion} onClick={() => void reprise()}
+            title={`Gardée le ${jjmmaa(partage.avant.at)}${partage.avant.par ? ` par ${partage.avant.par}` : ''}.`}>
+            ↩ Revenir à l'application précédente{partage.avant.appId ? ` (${partage.avant.appId})` : ''}
+          </button>
         </div>
       )}
       {partage && settings.metaConfigured && (
         <div style={{ fontSize: '12.5px', lineHeight: 1.6, marginBottom: 12 }}>
           {partage.systemToken
-            ? <div style={{ color: '#1A6629' }} title={`Table crm_meta_connexion de la base partagée : Social & Ads la lit quand ses propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
-                ✓ Partagée avec Social & Ads — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}
+            ? <div style={{ color: '#1A6629' }} title={`Table commune erp_cles : Social (Marketing) et MétaDonnée (Pilotage) la lisent quand leurs propres champs sont vides.${partage.systemTokenLe ? ` Jeton gardé le ${jjmmaa(partage.systemTokenLe)}.` : ''}`}>
+                ✓ Connexion commune (Marketing, Pilotage) — jeton de l'utilisateur système {partage.systemTokenExpire ? `(expire le ${jjmmaa(partage.systemTokenExpire)})` : "(n'expire pas)"}
               </div>
-            : <div style={{ color: '#9A5B00', fontWeight: 400 }}>⚠ Social & Ads ne peut pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
+            : <div style={{ color: '#9A5B00', fontWeight: 400 }}>⚠ Les autres portails ne peuvent pas encore s'en servir : collez le jeton de l'utilisateur système dans « Jeton », Enregistrer, puis « Connecter et tester ».</div>}
           {partage.relaisSocial && (
             <div style={{ color: partage.relaisDernier && !partage.relaisDernier.ok ? '#9B2C2C' : '#5C5852' }} title={`Une application Meta n'a qu'une adresse de webhook : l'API franchise reçoit tout et relaie à Social & Ads (${partage.relaisSocial}) ce qui le concerne.`}>
               {partage.relaisDernier

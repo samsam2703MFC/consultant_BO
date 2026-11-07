@@ -77,21 +77,21 @@ function exp_schema(): void
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // v2 (5 nov. 2026) : le lieu se rattache à la zone candidate retenue du Scouting dont il part.
     try { db()->exec('ALTER TABLE crm_expansions ADD COLUMN cand_id BIGINT UNSIGNED NULL'); } catch (Throwable $e) { /* déjà là */ }
-    // v3 (6 nov. 2026) : l'identifiant d'une zone du Scouting est un BIGINT (`ceo_scouting_candidate.id`) — en INT,
+    // v3 (6 nov. 2026) : l'identifiant d'une zone du Scouting est un BIGINT (`crm_scouting_candidate.id`) — en INT,
     // « Démarrer » répondait server_error (« Out of range value for column 'cand_id' »).
     db()->exec('ALTER TABLE crm_expansions MODIFY cand_id BIGINT UNSIGNED NULL');
     setting_put('expansion_schema_v', '3');
 }
 
 /**
- * Les zones candidates retenues du Scouting (`ceo_scouting_candidate`, « Zones candidates retenues » de l'Étude de
+ * Les zones candidates retenues du Scouting (`crm_scouting_candidate`, « Zones candidates retenues » de l'Étude de
  * faisabilité) — client, 5 nov. 2026 : « dans l'assistant expansion je dois avoir les zones candidates retenues et
  * partir de celles-là ». Chacune dit le lieu de l'assistant qui en est parti (`cand_id`), s'il y en a un.
  */
 function exp_zones_retenues(): array
 {
     try {
-        $rows = db()->query('SELECT id, name, commune, arrondissement, province, lat, lng, households, revenue, score, created_at FROM ceo_scouting_candidate ORDER BY score DESC, created_at')->fetchAll(PDO::FETCH_ASSOC);
+        $rows = db()->query('SELECT id, name, commune, arrondissement, province, lat, lng, households, revenue, score, created_at FROM crm_scouting_candidate ORDER BY score DESC, created_at')->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $e) { return []; }   // le Scouting n'a jamais tourné : pas de table
     $lies = [];
     try {
@@ -107,9 +107,9 @@ function exp_zones_retenues(): array
 /**
  * GET /expansions/{id}/potentiel — l'étude de potentiel déjà faite pour ce point (client, 6 nov. 2026 : « le CA prévu et le
  * score dans un beau tableau, avec la liste des concurrents, avis Google et photos, si pas déjà récupérés » — maquette C) :
- * la zone retenue du Scouting (ceo_scouting_candidate : celle du lieu, sinon la plus proche à 2,5 km), comparée aux autres
+ * la zone retenue du Scouting (crm_scouting_candidate : celle du lieu, sinon la plus proche à 2,5 km), comparée aux autres
  * zones retenues (rang et part du meilleur), et les boulangeries du rayon (relevés OpenStreetMap du Scouting) avec ce que
- * Google en a déjà dit (note, avis, photo — ceo_scouting_competitor). Rien n'est appelé chez Google ici.
+ * Google en a déjà dit (note, avis, photo — crm_scouting_competitor). Rien n'est appelé chez Google ici.
  */
 function exp_potentiel(int $id): array
 {
@@ -119,7 +119,7 @@ function exp_potentiel(int $id): array
     $lat = $e['lat']; $lng = $e['lng']; $rayon = max(1, (int) $e['rayon']);
     $zones = [];
     try {
-        $zones = db()->query('SELECT id, name, commune, lat, lng, households, market, emprise, revenue, score, shops, strong, revenue_m2, created_at FROM ceo_scouting_candidate')->fetchAll(PDO::FETCH_ASSOC);
+        $zones = db()->query('SELECT id, name, commune, lat, lng, households, market, emprise, revenue, score, shops, strong, revenue_m2, created_at FROM crm_scouting_candidate')->fetchAll(PDO::FETCH_ASSOC);
     } catch (Throwable $ex) { /* le Scouting n'a jamais tourné */ }
     $z = null;
     foreach ($zones as $r) if ($e['candId'] !== null && (int) $r['id'] === $e['candId']) { $z = $r; break; }
@@ -158,7 +158,7 @@ function exp_potentiel(int $id): array
         foreach (ScoutingOsm::SECTEURS as $k => [$bbox]) {
             [$s, $w, $n, $est] = array_map('floatval', explode(',', $bbox));
             if ($lat + $dLat < $s || $lat - $dLat > $n || $lng + $dLng < $w || $lng - $dLng > $est) continue;
-            try { $pl = db()->query('SELECT payload FROM ceo_scouting_tile WHERE sector = ' . (int) $k)->fetchColumn(); } catch (Throwable $ex) { $pl = false; }
+            try { $pl = db()->query('SELECT payload FROM crm_scouting_tile WHERE sector = ' . (int) $k)->fetchColumn(); } catch (Throwable $ex) { $pl = false; }
             $t = $pl ? json_decode((string) $pl, true) : null;
             foreach ((array) ($t['b'] ?? []) as $b) {
                 if (!is_array($b) || !isset($b['lat'], $b['lng'], $b['id'])) continue;
@@ -173,7 +173,7 @@ function exp_potentiel(int $id): array
     if ($conc) {
         try {
             $ids = array_keys($conc);
-            $st = db()->prepare('SELECT osm_id, rating, reviews, google_json, google_at, business_status, last_review_at FROM ceo_scouting_competitor WHERE osm_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $st = db()->prepare('SELECT osm_id, rating, reviews, google_json, google_at, business_status, last_review_at FROM crm_scouting_competitor WHERE osm_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
             $st->execute($ids);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $g = $r['google_json'] !== null ? json_decode((string) $r['google_json'], true) : null;
@@ -645,7 +645,6 @@ function expansion_route(string $method, string $path, array $user): ?array
     $b = in_array($method, ['POST', 'PUT'], true) ? body() : [];
     if ($path === '/meta-ads' && $method === 'GET') return mads_etat(!empty($_GET['verifier']));
     if ($path === '/meta-ads/reglages' && $method === 'PUT') return mads_reglages($b);
-    if ($path === '/meta-ads/reprendre-social' && $method === 'POST') return mads_reprendre_social();
     if ($path === '/meta-ads/publications' && $method === 'GET') return mads_publications();
     if ($path === '/expansions' && $method === 'GET') return ['expansions' => exp_liste(), 'zones' => exp_zones_retenues(), 'meta' => mads_etat(), 'questions' => EXP_QUESTIONS, 'apport' => EXP_APPORT,
         'defaut' => ['rayon' => EXP_RAYON_DEFAUT, 'budgetJour' => EXP_BUDGET_JOUR, 'jours' => EXP_JOURS, 'inactifJours' => EXP_INACTIF_JOURS]];

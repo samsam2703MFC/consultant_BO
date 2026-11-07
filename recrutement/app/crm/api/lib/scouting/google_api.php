@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Scouting — recopié du BO consultant (consultant_BO, octobre 2026) : le CRM
  * en garde SA copie, pour toujours (client : « copie tout le module scouting
  * dans le CRM, il restera là pour toujours »). Même code, mêmes tables
- * (ceo_scouting_*, base commune) ; adaptations au CRM dans socle.php.
+ * (crm_scouting_*, base commune) ; adaptations au CRM dans socle.php.
  */
 /**
  * Connecteur Google — la réputation des fiches de magasin.
@@ -35,7 +35,7 @@ declare(strict_types=1);
  * connecteur et la même clé : le serveur interroge Places, l'écran ne saisit rien.
  *
  * La clé ne quitte jamais le serveur (même règle que la clé Anthropic et que le
- * compte ERP) : elle vit dans `ceo_app_setting`, et l'écran n'en reçoit qu'une
+ * compte ERP) : elle vit dans `erp_cles`, et l'écran n'en reçoit qu'une
  * empreinte.
  */
 final class GoogleApi
@@ -55,15 +55,11 @@ final class GoogleApi
 
     public static function config(): array
     {
-        // CRM : sa propre clé (Paramètres → Intégrations → Scouting), sinon
-        // celle du connecteur Google du BO consultant (même base), sinon
-        // celle de l'environnement.
-        $s = sc_reglage('google');
-        if (!is_array($s)) { $s = []; }
+        // La clé Google de l'ERP (erp_cles, scouting_google_key — Paramètres → Connexions → Google),
+        // sinon celle de l'environnement. Plus de repli sur le connecteur du Cockpit (7 nov. 2026).
         $cle = trim((string) (setting('scouting_google_key') ?? ''));
-        if ($cle === '') { $cle = trim((string) ($s['cle'] ?? '')); }
         if ($cle === '') { $cle = (string) (getenv('GOOGLE_API_KEY') ?: ''); }
-        return ['cle' => $cle, 'langue' => trim((string) ($s['langue'] ?? '')) ?: 'fr'];
+        return ['cle' => $cle, 'langue' => 'fr'];
     }
 
     public static function configured(): bool

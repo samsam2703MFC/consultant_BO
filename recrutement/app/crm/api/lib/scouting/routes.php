@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Scouting — recopié du BO consultant (consultant_BO, octobre 2026) : le CRM
  * en garde SA copie, pour toujours (client : « copie tout le module scouting
  * dans le CRM, il restera là pour toujours »). Même code, mêmes tables
- * (ceo_scouting_*, base commune) ; adaptations au CRM dans socle.php.
+ * (crm_scouting_*, base commune) ; adaptations au CRM dans socle.php.
  */
 const SCOUTING_TYPES = ['boulangerie', 'patisserie', 'sandwicherie', 'friterie', 'snack', 'supermarche', 'superette', 'autre'];
 
@@ -14,7 +14,7 @@ function ep_scouting(): array
 {
     // Les fiches Google prêtées à des commerces sans nom (la recherche rendait
     // le voisin) ne valent rien : on les oublie, la saisie terrain reste.
-    try { Db::exec("DELETE FROM ceo_scouting_competitor WHERE rating_source = 'google' AND name LIKE '%sans nom%'"); } catch (Throwable $e) { /* table absente */ }
+    try { Db::exec("DELETE FROM crm_scouting_competitor WHERE rating_source = 'google' AND name LIKE '%sans nom%'"); } catch (Throwable $e) { /* table absente */ }
     $competitors = array_map(fn ($r) => [
         'id' => $r['osm_id'], 'name' => $r['name'], 'commune' => $r['commune'], 'arr' => $r['arrondissement'],
         'rating' => $r['rating'] !== null ? (float) $r['rating'] : null,
@@ -29,7 +29,7 @@ function ep_scouting(): array
         'force' => isset($r['force_manuelle']) && $r['force_manuelle'] !== null ? (int) $r['force_manuelle'] : null,
         'reference' => !empty($r['reference']), 'visiteLe' => $r['visite_le'] ?? null, 'terrain' => $r['terrain'] ?? null,
         'lat' => isset($r['lat']) && $r['lat'] !== null ? (float) $r['lat'] : null, 'lng' => isset($r['lng']) && $r['lng'] !== null ? (float) $r['lng'] : null,
-    ], Db::rows('SELECT * FROM ceo_scouting_competitor'));
+    ], Db::rows('SELECT * FROM crm_scouting_competitor'));
     $candidates = array_map(fn ($r) => [
         'id' => (int) $r['id'], 'name' => $r['name'], 'commune' => $r['commune'], 'arr' => $r['arrondissement'], 'prov' => $r['province'],
         'lat' => (float) $r['lat'], 'lng' => (float) $r['lng'], 'hh' => (int) $r['households'], 'market' => (int) $r['market'],
@@ -39,13 +39,13 @@ function ep_scouting(): array
         'hyp' => isset($r['hyp_json']) && $r['hyp_json'] !== null ? json_decode((string) $r['hyp_json'], true) : null,
         'terrain' => isset($r['terrain_json']) && $r['terrain_json'] !== null ? json_decode((string) $r['terrain_json'], true) : null,
         'date' => $r['created_at'],
-    ], Db::rows('SELECT * FROM ceo_scouting_candidate ORDER BY created_at, id'));
+    ], Db::rows('SELECT * FROM crm_scouting_candidate ORDER BY created_at, id'));
     $pops = [];
-    foreach (Db::rows('SELECT ins, population FROM ceo_scouting_population') as $r) {
+    foreach (Db::rows('SELECT ins, population FROM crm_scouting_population') as $r) {
         $pops[$r['ins']] = (int) $r['population'];
     }
     $tiles = array_map(fn ($r) => ['sector' => (int) $r['sector'], 'fetchedAt' => $r['fetched_at'], 'bytes' => (int) $r['bytes']],
-        Db::rows('SELECT sector, fetched_at, LENGTH(payload) AS bytes FROM ceo_scouting_tile ORDER BY sector'));
+        Db::rows('SELECT sector, fetched_at, LENGTH(payload) AS bytes FROM crm_scouting_tile ORDER BY sector'));
     return [
         'params'      => sc_reglage('scoutingParams'),
         'google'      => GoogleApi::statut(),   // l'état du connecteur de Paramètres, jamais la clé
@@ -75,7 +75,7 @@ function scoutingReferences(): array
  * chaque magasin ouvert se compare à son CA réel — P&L mensuel du panel
  * (mac_shop_monthly_pnl), douze derniers mois clos, annualisé s'il y en a
  * moins. La position vient de la fiche Google raccordée par la réputation, lue
- * une fois puis gardée dans ceo_app_setting.scoutingReseau ; une position
+ * une fois puis gardée dans le réglage scoutingReseau (crm_settings) ; une position
  * pointée à la main sur la carte (PUT /scouting/reseau/{id}) prime.
  */
 /**
@@ -94,7 +94,7 @@ function ep_scouting_etude(): array
     $r = max(500, min(15000, $r));
     $lat = round($lat, 3); $lng = round($lng, 3);
     $cle = md5(number_format($lat, 3, '.', '') . ',' . number_format($lng, 3, '.', '') . ',' . $r);
-    $row = Db::row('SELECT fetched_at, payload FROM ceo_scouting_etude WHERE cle = ?', [$cle]);
+    $row = Db::row('SELECT fetched_at, payload FROM crm_scouting_etude WHERE cle = ?', [$cle]);
     $force = !empty($_GET['force']);
     if ($row !== null && !$force && strtotime((string) $row['fetched_at']) > time() - 45 * 86400) {
         $d = json_decode((string) $row['payload'], true);
@@ -107,7 +107,7 @@ function ep_scouting_etude(): array
     $verrou = 'scetude' . $cle;
     $pris = Db::row('SELECT GET_LOCK(?, 190) AS l', [$verrou]);
     if ($pris !== null && (int) $pris['l'] === 1 && !$force) {
-        $row2 = Db::row('SELECT fetched_at, payload FROM ceo_scouting_etude WHERE cle = ?', [$cle]);
+        $row2 = Db::row('SELECT fetched_at, payload FROM crm_scouting_etude WHERE cle = ?', [$cle]);
         if ($row2 !== null && strtotime((string) $row2['fetched_at']) > time() - 45 * 86400) {
             $d = json_decode((string) $row2['payload'], true);
             if (is_array($d)) { Db::exec('DO RELEASE_LOCK(?)', [$verrou]); $d['cache'] = true; $d['releve'] = $row2['fetched_at']; return $d; }
@@ -126,7 +126,7 @@ function ep_scouting_etude(): array
         http_response_code(502);
         return ['error' => 'OpenStreetMap injoignable depuis le serveur — ' . (ScoutingOsm::$lastError ?? 'sans détail')];
     }
-    Db::exec('INSERT INTO ceo_scouting_etude (cle, lat, lng, r, fetched_at, payload) VALUES (?,?,?,?,?,?)'
+    Db::exec('INSERT INTO crm_scouting_etude (cle, lat, lng, r, fetched_at, payload) VALUES (?,?,?,?,?,?)'
         . ' ON DUPLICATE KEY UPDATE fetched_at = VALUES(fetched_at), payload = VALUES(payload)',
         [$cle, $lat, $lng, $r, date('Y-m-d H:i:s'), json_encode($d, JSON_UNESCAPED_UNICODE)]);
     $d['cache'] = false; $d['releve'] = date('Y-m-d H:i:s');
@@ -138,7 +138,7 @@ function ep_scouting_etude(): array
  * point (entreprises, écoles, santé, administrations, formation, funéraire,
  * sport, hôtels, commerces en zoning), avec adresse, téléphone et taille.
  * Même mécanique que l'étude locale : un relevé OpenStreetMap gardé 45 jours
- * dans ceo_scouting_etude (clé préfixée), un seul relevé à la fois par point.
+ * dans crm_scouting_etude (clé préfixée), un seul relevé à la fois par point.
  */
 function ep_scouting_demarchage(): array
 {
@@ -148,7 +148,7 @@ function ep_scouting_demarchage(): array
     $r = max(1000, min(20000, $r));
     $lat = round($lat, 3); $lng = round($lng, 3);
     $cle = md5('dem|' . number_format($lat, 3, '.', '') . ',' . number_format($lng, 3, '.', '') . ',' . $r);
-    $row = Db::row('SELECT fetched_at, payload FROM ceo_scouting_etude WHERE cle = ?', [$cle]);
+    $row = Db::row('SELECT fetched_at, payload FROM crm_scouting_etude WHERE cle = ?', [$cle]);
     $force = !empty($_GET['force']);
     if ($row !== null && !$force && strtotime((string) $row['fetched_at']) > time() - 45 * 86400) {
         $d = json_decode((string) $row['payload'], true);
@@ -159,7 +159,7 @@ function ep_scouting_demarchage(): array
     $verrou = 'scdem' . $cle;
     $pris = Db::row('SELECT GET_LOCK(?, 190) AS l', [$verrou]);
     if ($pris !== null && (int) $pris['l'] === 1 && !$force) {
-        $row2 = Db::row('SELECT fetched_at, payload FROM ceo_scouting_etude WHERE cle = ?', [$cle]);
+        $row2 = Db::row('SELECT fetched_at, payload FROM crm_scouting_etude WHERE cle = ?', [$cle]);
         if ($row2 !== null && strtotime((string) $row2['fetched_at']) > time() - 45 * 86400) {
             $d = json_decode((string) $row2['payload'], true);
             if (is_array($d)) { Db::exec('DO RELEASE_LOCK(?)', [$verrou]); $d['cache'] = true; $d['releve'] = $row2['fetched_at']; return $d; }
@@ -178,7 +178,7 @@ function ep_scouting_demarchage(): array
         http_response_code(502);
         return ['error' => 'OpenStreetMap injoignable depuis le serveur — ' . (ScoutingOsm::$lastError ?? 'sans détail')];
     }
-    Db::exec('INSERT INTO ceo_scouting_etude (cle, lat, lng, r, fetched_at, payload) VALUES (?,?,?,?,?,?)'
+    Db::exec('INSERT INTO crm_scouting_etude (cle, lat, lng, r, fetched_at, payload) VALUES (?,?,?,?,?,?)'
         . ' ON DUPLICATE KEY UPDATE fetched_at = VALUES(fetched_at), payload = VALUES(payload)',
         [$cle, $lat, $lng, $r, date('Y-m-d H:i:s'), json_encode($d, JSON_UNESCAPED_UNICODE)]);
     $d['cache'] = false; $d['releve'] = date('Y-m-d H:i:s');
@@ -188,7 +188,7 @@ function ep_scouting_demarchage(): array
 /** GET /scouting/tiles/{i} — un secteur du cache OpenStreetMap partagé. */
 function ep_scouting_tile(int $sector): array
 {
-    $r = Db::row('SELECT payload FROM ceo_scouting_tile WHERE sector = ?', [$sector]);
+    $r = Db::row('SELECT payload FROM crm_scouting_tile WHERE sector = ?', [$sector]);
     if ($r === null) { http_response_code(404); return ['error' => 'secteur absent du cache']; }
     $d = json_decode($r['payload'], true);
     if (!is_array($d)) { http_response_code(500); return ['error' => 'cache illisible']; }
@@ -205,7 +205,7 @@ function wr_scouting_tile_put(int $sector): array
         http_response_code(400); return ['error' => 'secteur attendu : { t, c, b, p }'];
     }
     $ts = (int) round(((float) ($d['t'] ?? 0)) / 1000);
-    Db::exec('INSERT INTO ceo_scouting_tile (sector, fetched_at, payload) VALUES (?,?,?)'
+    Db::exec('INSERT INTO crm_scouting_tile (sector, fetched_at, payload) VALUES (?,?,?)'
         . ' ON DUPLICATE KEY UPDATE fetched_at = VALUES(fetched_at), payload = VALUES(payload)',
         [$sector, date('Y-m-d H:i:s', $ts > 0 ? $ts : time()), $raw]);
     return ['ok' => true, 'communes' => count($d['c']), 'commerces' => count($d['b'])];
@@ -263,7 +263,7 @@ function wr_scouting_competitors_put(): array
         if (!is_array($r)) { continue; }
         $id = trim((string) ($r['id'] ?? ''));
         if (!preg_match('/^[nwrm]\d{1,15}$/', $id)) { continue; }
-        $cur = Db::row('SELECT * FROM ceo_scouting_competitor WHERE osm_id = ?', [$id]);
+        $cur = Db::row('SELECT * FROM crm_scouting_competitor WHERE osm_id = ?', [$id]);
         // La qualification terrain (09/10/2026) : le type réel du commerce, une force vue sur place (0 à 100,
         // elle prime sur la note), le concurrent de référence, la visite et ce qu'on y a vu.
         $type    = array_key_exists('type', $r) ? (in_array($r['type'], SCOUTING_TYPES, true) ? $r['type'] : null) : ($cur['type'] ?? null);
@@ -281,11 +281,11 @@ function wr_scouting_competitors_put(): array
         $commune = ($r['commune'] ?? '') !== '' ? mb_substr((string) $r['commune'], 0, 120) : ($cur['commune'] ?? '');
         $arr     = ($r['arr'] ?? '') !== ''     ? mb_substr((string) $r['arr'], 0, 60)      : ($cur['arrondissement'] ?? '');
         if ($rating === null && $comment === null && $source !== 'google' && !$qualifie && !$manuel) {
-            Db::exec('DELETE FROM ceo_scouting_competitor WHERE osm_id = ?', [$id]);
+            Db::exec('DELETE FROM crm_scouting_competitor WHERE osm_id = ?', [$id]);
         } elseif ($manuel && $cur === null) {
             continue;   // un commerce ajouté à la main naît par POST /scouting/concurrents, avec sa position
         } else {
-            Db::exec('INSERT INTO ceo_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, type, force_manuelle, reference, visite_le, terrain) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+            Db::exec('INSERT INTO crm_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, type, force_manuelle, reference, visite_le, terrain) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
                 . ' ON DUPLICATE KEY UPDATE name = VALUES(name), commune = VALUES(commune), arrondissement = VALUES(arrondissement),'
                 . ' rating = VALUES(rating), reviews = VALUES(reviews), rating_source = VALUES(rating_source), comment = VALUES(comment), updated_at = VALUES(updated_at),'
                 . ' type = VALUES(type), force_manuelle = VALUES(force_manuelle), reference = VALUES(reference), visite_le = VALUES(visite_le), terrain = VALUES(terrain)',
@@ -329,15 +329,11 @@ function wr_scouting_reseau_put(string $shopId): array
     $lat = (float) ($b['lat'] ?? 0); $lng = (float) ($b['lng'] ?? 0);
     if ($lat < 49.4 || $lat > 51.6 || $lng < 2.4 || $lng > 6.5) { http_response_code(400); return ['error' => 'position hors de Belgique']; }
     $nom = magasinConnu($shopId);
-    if ($nom === null) {
-        try { $r = Db::row('SELECT name FROM shops WHERE id = ?', [$shopId]); $nom = $r['name'] ?? null; } catch (PDOException $e) { $nom = null; }
-    }
     if ($nom === null) { http_response_code(404); return ['error' => 'magasin inconnu']; }
     $pos = sc_reglage('scoutingReseau');
     if (!is_array($pos)) { $pos = []; }
     $pos[$shopId] = ['lat' => round($lat, 6), 'lng' => round($lng, 6), 'source' => 'saisie', 'le' => date('Y-m-d')];
-    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['scoutingReseau', json_encode($pos, JSON_UNESCAPED_UNICODE)]);
+    sc_reglage_put('scoutingReseau', json_encode($pos, JSON_UNESCAPED_UNICODE));
     journalAdd('CEO', 'Scouting', $nom, 'Magasin positionné sur la carte du scouting (' . round($lat, 5) . ', ' . round($lng, 5) . ')');
     return ['ok' => true, 'id' => $shopId, 'lat' => round($lat, 6), 'lng' => round($lng, 6), 'position' => 'saisie'];
 }
@@ -346,7 +342,7 @@ function wr_scouting_reseau_put(string $shopId): array
  * POST /scouting/concurrents/google — ce que Google dit d'un lot de
  * concurrents (≤ 10) pour le dossier d'implantation : la fiche (note, nombre
  * d'avis, adresse, lien), jusqu'à trois avis, une photo du lieu. Chaque
- * fiche est gardée 30 jours dans ceo_scouting_competitor (google_json) — la
+ * fiche est gardée 30 jours dans crm_scouting_competitor (google_json) — la
  * limite que Google met au stockage de son contenu — et resservie d'ici là
  * sans nouvel appel. Un concurrent sans fiche raccordée est d'abord cherché
  * par son nom près de sa position, comme pour les notes.
@@ -374,7 +370,7 @@ function wr_scouting_concurrents_google(): array
         $name = mb_substr(trim((string) ($r['name'] ?? '')), 0, 200);
         $lat = (float) ($r['lat'] ?? 0); $lng = (float) ($r['lng'] ?? 0);
         if ($name === '' || preg_match('/sans nom/iu', $name)) { $out[] = ['id' => $id, 'fiche' => false]; continue; }
-        $cur = Db::row('SELECT place_id, address, rating, reviews, rating_source, google_json, google_at, business_status, last_review_at FROM ceo_scouting_competitor WHERE osm_id = ?', [$id]);
+        $cur = Db::row('SELECT place_id, address, rating, reviews, rating_source, google_json, google_at, business_status, last_review_at FROM crm_scouting_competitor WHERE osm_id = ?', [$id]);
         // du cache, s'il a moins de 30 jours — et s'il porte déjà le signe de
         // vie (statut, dernier avis) : une fiche relevée avant qu'on le garde
         // est redemandée, sinon le dormant passerait inaperçu un mois de plus
@@ -465,7 +461,7 @@ function wr_scouting_concurrents_google(): array
         $g = ['id' => $id, 'fiche' => true, 'placeId' => $placeId, 'nom' => $f['nom'], 'adresse' => $f['adresse'], 'note' => $f['note'], 'n' => $f['avis'],
             'url' => $f['url'], 'avis' => $avis, 'photo' => $photo, 'photoAuteur' => $photoAuteur, 'le' => date('Y-m-d'),
             'statut' => $statut, 'dernierAvis' => $dernier];
-        Db::exec('INSERT INTO ceo_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, updated_at, place_id, address, google_json, google_at, business_status, last_review_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+        Db::exec('INSERT INTO crm_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, updated_at, place_id, address, google_json, google_at, business_status, last_review_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             . ' ON DUPLICATE KEY UPDATE'
             . " rating = IF(rating_source = 'manuel', rating, VALUES(rating)), reviews = IF(rating_source = 'manuel', reviews, VALUES(reviews)),"
             . " rating_source = IF(rating_source = 'manuel', rating_source, VALUES(rating_source)), updated_at = VALUES(updated_at),"
@@ -503,7 +499,7 @@ function wr_scouting_concurrents_vie(): array
     $n = max(1, min(40, (int) ($b['n'] ?? 25)));
     @set_time_limit(120);
     $fatal = '/HTTP (0|400|401|403|429|5\d\d)\b|PERMISSION_DENIED|quota|billing|API key|appel impossible/i';
-    $rows = Db::rows("SELECT osm_id, name, commune, place_id FROM ceo_scouting_competitor
+    $rows = Db::rows("SELECT osm_id, name, commune, place_id FROM crm_scouting_competitor
                        WHERE rating_source = 'google' AND business_status IS NULL AND name NOT LIKE '%sans nom%'
                        ORDER BY (place_id IS NULL OR place_id = ''), osm_id LIMIT " . $n);
     $faits = 0; $fermes = 0; $dormants = 0; $appels = 0; $erreur = null; $noms = [];
@@ -519,15 +515,15 @@ function wr_scouting_concurrents_vie(): array
             if ($res === null) {
                 $msg = GoogleApi::$lastError ?? 'réponse vide';
                 if (preg_match($fatal, $msg)) { $erreur = 'Google Places : ' . $msg; break; }
-                Db::exec("UPDATE ceo_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
+                Db::exec("UPDATE crm_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
                 $faits++; continue;
             }
             $placeId = (string) ($res['placeId'] ?? '');
             if ($placeId === '') {
-                Db::exec("UPDATE ceo_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
+                Db::exec("UPDATE crm_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
                 $faits++; continue;
             }
-            Db::exec('UPDATE ceo_scouting_competitor SET place_id = ? WHERE osm_id = ?', [mb_substr($placeId, 0, 80), $r['osm_id']]);
+            Db::exec('UPDATE crm_scouting_competitor SET place_id = ? WHERE osm_id = ?', [mb_substr($placeId, 0, 80), $r['osm_id']]);
         }
         GoogleApi::$lastError = null;
         $v = GoogleApi::vie($placeId);
@@ -536,16 +532,16 @@ function wr_scouting_concurrents_vie(): array
             $msg = GoogleApi::$lastError ?? 'réponse vide';
             if (preg_match($fatal, $msg)) { $erreur = 'Google Places : ' . $msg; break; }
             // fiche disparue chez Google (404) : elle ne reviendra pas, on le note
-            Db::exec("UPDATE ceo_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
+            Db::exec("UPDATE crm_scouting_competitor SET business_status = 'INCONNU' WHERE osm_id = ?", [$r['osm_id']]);
             $faits++; continue;
         }
         $statut = $v['statut'] !== '' ? mb_substr($v['statut'], 0, 24) : 'INCONNU';
-        Db::exec('UPDATE ceo_scouting_competitor SET business_status = ?, last_review_at = ? WHERE osm_id = ?', [$statut, $v['dernierAvis'], $r['osm_id']]);
+        Db::exec('UPDATE crm_scouting_competitor SET business_status = ?, last_review_at = ? WHERE osm_id = ?', [$statut, $v['dernierAvis'], $r['osm_id']]);
         $faits++;
         if (str_starts_with($statut, 'CLOSED')) { $fermes++; $noms[] = $r['name'] . ' (' . $r['commune'] . ') — fermé'; }
         elseif ($v['dernierAvis'] !== null && $v['dernierAvis'] < $ilYaUnAn) { $dormants++; $noms[] = $r['name'] . ' (' . $r['commune'] . ') — dernier avis ' . $v['dernierAvis']; }
     }
-    $reste = (int) (Db::row("SELECT COUNT(*) n FROM ceo_scouting_competitor WHERE rating_source = 'google' AND business_status IS NULL AND name NOT LIKE '%sans nom%'")['n'] ?? 0);
+    $reste = (int) (Db::row("SELECT COUNT(*) n FROM crm_scouting_competitor WHERE rating_source = 'google' AND business_status IS NULL AND name NOT LIKE '%sans nom%'")['n'] ?? 0);
     if ($faits > 0) {
         journalAdd('CEO', 'Scouting', 'Signe de vie', 'Signe de vie Google des concurrents — ' . $faits . ' fiches, ' . $fermes . ' fermée(s), ' . $dormants . ' sans avis depuis un an, ' . $appels . ' appels, reste ' . $reste
             . ($erreur !== null ? ' — interrompu : ' . $erreur : ''));
@@ -601,7 +597,7 @@ function wr_scouting_notes(): array
         $placeId = mb_substr((string) ($res['placeId'] ?? ''), 0, 80);
         $adresse = mb_substr((string) ($res['adresse'] ?? ''), 0, 200);
         $statut = mb_substr((string) ($res['statut'] ?? ''), 0, 24);
-        Db::exec('INSERT INTO ceo_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, place_id, address, business_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
+        Db::exec('INSERT INTO crm_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, place_id, address, business_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
             . ' ON DUPLICATE KEY UPDATE name = VALUES(name), commune = VALUES(commune), arrondissement = VALUES(arrondissement),'
             . " rating = IF(rating_source = 'manuel', rating, VALUES(rating)),"
             . " reviews = IF(rating_source = 'manuel', reviews, VALUES(reviews)),"
@@ -646,7 +642,7 @@ function wr_scouting_candidate_post(): array
         }
         $hyp = $h === [] ? null : json_encode($h);
     }
-    Db::exec('INSERT INTO ceo_scouting_candidate (id, name, commune, arrondissement, province, lat, lng, households, market, emprise, revenue, score, shops, strong, revenue_m2, zone_json, hyp_json, created_at)'
+    Db::exec('INSERT INTO crm_scouting_candidate (id, name, commune, arrondissement, province, lat, lng, households, market, emprise, revenue, score, shops, strong, revenue_m2, zone_json, hyp_json, created_at)'
         . ' VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE name = VALUES(name)', [
         $id, $name, $commune, mb_substr((string) ($b['arr'] ?? ''), 0, 60), mb_substr((string) ($b['prov'] ?? ''), 0, 60),
         (float) ($b['lat'] ?? 0), (float) ($b['lng'] ?? 0),
@@ -711,8 +707,7 @@ function wr_scouting_references_put(): array
         $out[] = $o;
         if (count($out) >= 30) { break; }
     }
-    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['scoutingReferences', json_encode($out, JSON_UNESCAPED_UNICODE)]);
+    sc_reglage_put('scoutingReferences', json_encode($out, JSON_UNESCAPED_UNICODE));
     journalAdd('CEO', 'Scouting', '—', 'Points de comparaison du scouting enregistrés — ' . count($out) . ' point' . (count($out) > 1 ? 's' : ''));
     return ['ok' => true, 'references' => $out];
 }
@@ -735,8 +730,7 @@ function wr_scouting_params_put(): array
         elseif (is_string($x)) { $out[$k] = mb_substr($x, 0, 200); }
         if (count($out) >= 80) { break; }
     }
-    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['scoutingParams', json_encode($out, JSON_UNESCAPED_UNICODE)]);
+    sc_reglage_put('scoutingParams', json_encode($out, JSON_UNESCAPED_UNICODE));
     return ['ok' => true];
 }
 
@@ -746,14 +740,11 @@ function wr_scouting_params_put(): array
  * emprise, CA, surface…), la date de l'étude, et le CA annuel prévu
  * réaliste après ouverture — celui auquel le réel se compare. Un corps vide
  * efface la saisie et rend le magasin à ses valeurs d'étude d'origine.
- * Ligne `ceo_app_setting.scoutingMagasins`, une entrée par magasin.
+ * Réglage `scoutingMagasins` (crm_settings), une entrée par magasin.
  */
 function wr_scouting_magasin_put(string $shopId): array
 {
     $nom = magasinConnu($shopId);
-    if ($nom === null) {
-        try { $r = Db::row('SELECT name FROM shops WHERE id = ?', [$shopId]); $nom = $r['name'] ?? null; } catch (PDOException $e) { $nom = null; }
-    }
     if ($nom === null) { http_response_code(404); return ['error' => 'magasin inconnu']; }
     $b = body();
     $num = static function ($v): ?float {
@@ -778,8 +769,7 @@ function wr_scouting_magasin_put(string $shopId): array
     $tous = sc_reglage('scoutingMagasins');
     if (!is_array($tous)) { $tous = []; }
     if ($o === []) { unset($tous[$shopId]); } else { $o['le'] = date('Y-m-d'); $tous[$shopId] = $o; }
-    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-        ['scoutingMagasins', json_encode($tous, JSON_UNESCAPED_UNICODE)]);
+    sc_reglage_put('scoutingMagasins', json_encode($tous, JSON_UNESCAPED_UNICODE));
     journalAdd('CEO', 'Scouting', $nom, $o === [] ? 'Données d\'étude du magasin effacées — retour aux valeurs de l\'étude' :
         'Données d\'étude du magasin saisies' . (isset($o['caPrevu']) ? ' — CA prévu réaliste ' . number_format($o['caPrevu'], 0, ',', ' ') . ' €' : ''));
     return ['ok' => true, 'id' => $shopId, 'saisie' => $o === [] ? null : $o];
@@ -788,9 +778,9 @@ function wr_scouting_magasin_put(string $shopId): array
 /** DELETE /scouting/candidates/{id} */
 function wr_scouting_candidate_delete(int $id): array
 {
-    $c = Db::row('SELECT name, commune FROM ceo_scouting_candidate WHERE id = ?', [$id]);
+    $c = Db::row('SELECT name, commune FROM crm_scouting_candidate WHERE id = ?', [$id]);
     if ($c === null) { http_response_code(404); return ['error' => 'zone inconnue']; }
-    Db::exec('DELETE FROM ceo_scouting_candidate WHERE id = ?', [$id]);
+    Db::exec('DELETE FROM crm_scouting_candidate WHERE id = ?', [$id]);
     journalAdd('CEO', 'Scouting', $c['commune'], 'Zone candidate retirée — ' . $c['name']);
     return ['ok' => true];
 }
@@ -805,7 +795,7 @@ function wr_scouting_populations_put(): array
     foreach ($pops as $ins => $pop) {
         $ins = (string) $ins; $pop = (int) $pop;
         if (!preg_match('/^\d{5}$/', $ins) || $pop <= 0) { continue; }
-        Db::exec('INSERT INTO ceo_scouting_population (ins, population, imported_at) VALUES (?,?,?)'
+        Db::exec('INSERT INTO crm_scouting_population (ins, population, imported_at) VALUES (?,?,?)'
             . ' ON DUPLICATE KEY UPDATE population = VALUES(population), imported_at = VALUES(imported_at)',
             [$ins, $pop, date('Y-m-d H:i:s')]);
         $n++;
@@ -818,7 +808,7 @@ function wr_scouting_populations_put(): array
 /**
  * POST /scouting/concurrents — un commerce absent d'OpenStreetMap, vu sur place : nom, position, commune, type,
  * et la même qualification qu'un concurrent relevé. Identifiant « m » + horodatage ; il vit dans
- * ceo_scouting_competitor avec sa position, et l'écran le mêle aux commerces relevés.
+ * crm_scouting_competitor avec sa position, et l'écran le mêle aux commerces relevés.
  */
 function wr_scouting_concurrent_post(): array
 {
@@ -834,7 +824,7 @@ function wr_scouting_concurrent_post(): array
     $comment = ($b['comment'] ?? '') === '' ? null : mb_substr((string) $b['comment'], 0, 200);
     $terrain = ($b['terrain'] ?? '') === '' ? null : mb_substr((string) $b['terrain'], 0, 500);
     $visite = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($b['visiteLe'] ?? '')) ? (string) $b['visiteLe'] : null;
-    Db::exec('INSERT INTO ceo_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, type, force_manuelle, reference, visite_le, terrain, lat, lng) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    Db::exec('INSERT INTO crm_scouting_competitor (osm_id, name, commune, arrondissement, rating, reviews, rating_source, comment, updated_at, type, force_manuelle, reference, visite_le, terrain, lat, lng) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
         [$id, $name, $commune, $arr, $rating, $rating !== null ? 0 : null, $rating !== null ? 'manuel' : null, $comment, date('Y-m-d H:i:s'), $type, $force, (int) !empty($b['reference']), $visite, $terrain, round($lat, 6), round($lng, 6)]);
     journalAdd('CEO', 'Scouting', $commune !== '' ? $commune : $name, 'Concurrent ajouté à la main — ' . $name . ' (' . $type . ')' . ($commune !== '' ? ' · ' . $commune : '') . ' · ' . number_format($lat, 4, '.', '') . ', ' . number_format($lng, 4, '.', ''));
     return ['ok' => true, 'id' => $id, 'concurrent' => ['id' => $id, 'name' => $name, 'commune' => $commune, 'arr' => $arr, 'lat' => round($lat, 6), 'lng' => round($lng, 6), 'type' => $type,
@@ -846,9 +836,9 @@ function wr_scouting_concurrent_post(): array
 function wr_scouting_concurrent_delete(string $id): array
 {
     if (!preg_match('/^m\d{1,15}$/', $id)) { http_response_code(400); return ['error' => 'identifiant « m… » attendu']; }
-    $cur = Db::row('SELECT name, commune FROM ceo_scouting_competitor WHERE osm_id = ?', [$id]);
+    $cur = Db::row('SELECT name, commune FROM crm_scouting_competitor WHERE osm_id = ?', [$id]);
     if ($cur === null) { http_response_code(404); return ['error' => 'concurrent inconnu']; }
-    Db::exec('DELETE FROM ceo_scouting_competitor WHERE osm_id = ?', [$id]);
+    Db::exec('DELETE FROM crm_scouting_competitor WHERE osm_id = ?', [$id]);
     journalAdd('CEO', 'Scouting', $cur['commune'] !== '' ? $cur['commune'] : $cur['name'], 'Concurrent ajouté à la main retiré — ' . $cur['name']);
     return ['ok' => true];
 }
@@ -879,10 +869,10 @@ function scoutingTerrainJson($t): ?string
 /** PUT /scouting/candidates/{id}/terrain — le relevé terrain d'une zone retenue ; un relevé vide l'efface. */
 function wr_scouting_candidate_terrain(int $id): array
 {
-    $cur = Db::row('SELECT id, name, commune FROM ceo_scouting_candidate WHERE id = ?', [$id]);
+    $cur = Db::row('SELECT id, name, commune FROM crm_scouting_candidate WHERE id = ?', [$id]);
     if ($cur === null) { http_response_code(404); return ['error' => 'zone candidate inconnue']; }
     $json = scoutingTerrainJson(body());
-    Db::exec('UPDATE ceo_scouting_candidate SET terrain_json = ? WHERE id = ?', [$json, $id]);
+    Db::exec('UPDATE crm_scouting_candidate SET terrain_json = ? WHERE id = ?', [$json, $id]);
     $t = $json !== null ? json_decode($json, true) : null;
     journalAdd('CEO', 'Scouting', (string) $cur['commune'], $t === null ? 'Relevé terrain effacé — ' . $cur['name']
         : 'Relevé terrain — ' . $cur['name'] . ($t['visiteLe'] !== '' ? ' · visite du ' . $t['visiteLe'] : '') . ($t['flux'] !== [] ? ' · ' . count($t['flux']) . ' axe(s) mesuré(s)' : ''));

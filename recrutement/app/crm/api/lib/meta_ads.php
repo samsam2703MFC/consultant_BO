@@ -9,10 +9,10 @@ declare(strict_types=1);
  * (socCreative), campagne → ad set → créa → pub (socAdCreate), statut et dépenses (socAdsSync).
  *
  * Clés : Paramètres → Intégrations → « Publicités Meta » — application (meta_ads_app_id), clé secrète
- * (meta_ads_app_secret, crm_keys), jeton de l'utilisateur système (meta_ads_system_token, crm_keys), Page
- * (meta_ads_page_id), compte publicitaire (meta_ads_act), DSA (bénéficiaire et payeur : ASIMA). « Reprendre
- * les clés de Social & Ads » les copie UNE fois depuis Social (mar_variable / mar_keys, clé maîtresse de
- * Social) ; ensuite le CRM ne lit plus rien chez lui.
+ * (meta_ads_app_secret), jeton de l'utilisateur système (meta_ads_system_token), Page
+ * (meta_ads_page_id), compte publicitaire (meta_ads_act), DSA (bénéficiaire et payeur : ASIMA). Les secrets vivent
+ * dans erp_cles (portail rec). Le CRM ne lit rien chez Social (l'ancien « Reprendre les clés de Social & Ads »,
+ * qui déchiffrait ses tables avec sa clé maîtresse, est retiré le 7 nov. 2026).
  *
  * Tout est créé EN PAUSE chez Meta ; « Publier » active campagne, ensemble et pub. Tests : META_GRAPH_BASE.
  */
@@ -127,84 +127,6 @@ function mads_page_token(string $pageId): string
     return $t;
 }
 
-/* --------------------------------------------------------- les clés de Social & Ads, reprises UNE fois */
-
-/** Lit les réglages Meta de Social & Ads (même base) : mar_variable / mar_keys (clé maîtresse de Social), sinon ses anciennes tables. */
-function mads_social_lire(): array
-{
-    $noms = ['meta_app_id', 'meta_app_secret', 'meta_system_token', 'meta_version', 'meta_compte_reseau', 'meta_dsa'];
-    $v = []; $source = '';
-    $json = static function (string $s) { $d = json_decode($s, true); return $d === null && $s !== 'null' ? $s : $d; };
-    $f = (string) (getenv('SOCIAL_KEYS_FILE') ?: (getenv('MAR_KEYS_FILE') ?: '/var/www/private/marketing/master.key'));
-    $c = is_readable($f) ? trim((string) @file_get_contents($f)) : '';
-    $k = strlen($c) === 64 && ctype_xdigit($c) ? hex2bin($c) : base64_decode($c, true);
-    $k = is_string($k) && strlen($k) === 32 ? $k : null;
-    $dechiffrer = static function (string $ch, string $nom) use ($k): ?string {
-        if ($k === null || strlen($ch) < 4 || $ch[2] !== ':') return null;
-        $raw = base64_decode(substr($ch, 3), true); $ad = 'mar_keys:social:' . $nom;
-        if ($raw === false) return null;
-        if (str_starts_with($ch, 'x1:') && strlen($raw) > 24 && function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')) {
-            $p = sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($raw, 24), $ad, substr($raw, 0, 24), $k);
-            return $p === false ? null : $p;
-        }
-        if (str_starts_with($ch, 'g1:') && strlen($raw) > 28) {
-            $p = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $k, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16), $ad);
-            return $p === false ? null : $p;
-        }
-        return null;
-    };
-    $in = "'" . implode("','", $noms) . "'";
-    try {
-        foreach (db()->query("SELECT name, value FROM mar_variable WHERE module = 'social' AND name IN ($in)") as $r) { $v[(string) $r['name']] = $json((string) $r['value']); $source = 'mar_variable'; }
-    } catch (Throwable $e) { /* table absente */ }
-    $illisibles = [];
-    try {
-        foreach (db()->query("SELECT name, ciphertext FROM mar_keys WHERE module = 'social' AND name IN ($in)") as $r) {
-            $p = $dechiffrer((string) $r['ciphertext'], (string) $r['name']);
-            if ($p === null) { $illisibles[] = (string) $r['name']; continue; }
-            $v[(string) $r['name']] = $json($p); $source = 'mar_keys';
-        }
-    } catch (Throwable $e) { /* table absente */ }
-    foreach (['mar_sa_parametre', 'social_parametre'] as $t) {
-        try {
-            foreach (db()->query("SELECT cle, valeur FROM $t WHERE cle IN ($in)") as $r) {
-                if (!array_key_exists((string) $r['cle'], $v) || $v[(string) $r['cle']] === '' || $v[(string) $r['cle']] === null) { $v[(string) $r['cle']] = $json((string) $r['valeur']); $source = $source ?: $t; }
-            }
-        } catch (Throwable $e) { /* table absente */ }
-    }
-    // Le compte publicitaire et la Page « marque » (ligne marque de ses boutiques)
-    try {
-        $d = json_decode((string) db()->query("SELECT data FROM mar_sa_boutique WHERE shop_id = 'marque'")->fetchColumn(), true);
-        if (is_array($d)) {
-            if (empty($v['meta_compte_reseau']) && !empty($d['ids']['ad_account_id'])) $v['meta_compte_reseau'] = (string) $d['ids']['ad_account_id'];
-            if (!empty($d['ids']['page_id'])) $v['page_id'] = (string) $d['ids']['page_id'];
-        }
-    } catch (Throwable $e) { /* table absente */ }
-    return ['valeurs' => $v, 'source' => $source, 'illisibles' => $illisibles, 'cleSocial' => $k !== null];
-}
-
-/** POST /meta-ads/reprendre-social — copie application, clé, jeton système, compte et Page de Social & Ads dans le CRM. */
-function mads_reprendre_social(): array
-{
-    $s = mads_social_lire(); $v = $s['valeurs'];
-    $app = preg_replace('/\D/', '', (string) ($v['meta_app_id'] ?? ''));
-    $sec = trim((string) ($v['meta_app_secret'] ?? '')); $tok = trim((string) ($v['meta_system_token'] ?? ''));
-    if ($app === '' || $sec === '' || $tok === '') {
-        $manque = array_keys(array_filter(['application' => $app, 'clé secrète' => $sec, 'jeton de l’utilisateur système' => $tok], static fn ($x) => $x === ''));
-        return ['error' => 'incomplet', 'message' => 'Social & Ads : ' . implode(', ', $manque) . ' introuvable(s)'
-            . ($s['illisibles'] ? ' — clés chiffrées illisibles (clé maîtresse de Social non lisible par le CRM)' : '') . '.', 'code' => 409];
-    }
-    setting_put('meta_ads_app_id', $app);
-    setting_put('meta_ads_app_secret', $sec);
-    setting_put('meta_ads_system_token', $tok);
-    if (!empty($v['meta_compte_reseau']) && trim((string) setting('meta_ads_act')) === '') setting_put('meta_ads_act', mads_act((string) $v['meta_compte_reseau']));
-    if (!empty($v['page_id']) && trim((string) setting('meta_ads_page_id')) === '') setting_put('meta_ads_page_id', preg_replace('/\D/', '', (string) $v['page_id']));
-    if (!empty($v['meta_version']) && preg_match('/^v\d+\.\d+$/', (string) $v['meta_version'])) setting_put('meta_ads_version', (string) $v['meta_version']);
-    setting_put('meta_ads_repris_social', date('Y-m-d H:i:s'));
-    if (function_exists('audit_log')) { try { audit_log('meta_ads_reprise', 'social', 'Clés Meta reprises de Social & Ads'); } catch (Throwable $e) {} }
-    return ['ok' => true, 'source' => $s['source']] + mads_etat(true);
-}
-
 /* ---------------------------------------------------------------------- état, comptes, Pages */
 
 /** L'état de la connexion : jeton (validité, permissions, expiration), comptes publicitaires, Pages. */
@@ -213,7 +135,7 @@ function mads_etat(bool $verifier = false): array
     $c = mads_config();
     $out = ['appId' => $c['appId'], 'appSecretSet' => $c['appSecret'] !== '', 'tokenSet' => $c['token'] !== '', 'pageId' => $c['pageId'], 'act' => $c['act'],
         'version' => $c['version'], 'dsaBeneficiaire' => $c['dsaB'], 'dsaPayeur' => $c['dsaP'], 'confidentialite' => $c['confidentialite'],
-        'reprisSocial' => (string) setting('meta_ads_repris_social'), 'pret' => mads_pret()];
+        'pret' => mads_pret()];
     if (!$verifier || $c['token'] === '') return $out;
     try {
         if ($c['appId'] !== '' && $c['appSecret'] !== '') {

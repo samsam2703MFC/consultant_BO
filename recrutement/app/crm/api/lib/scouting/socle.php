@@ -5,13 +5,14 @@ declare(strict_types=1);
  * Scouting — le socle CRM du module recopié du BO consultant (oct. 2026).
  *
  * Le code recopié (osm.php, google_api.php, dossier.php, pdf.php, routes.php)
- * parle à `Db::`, à `sc_reglage()` (les réglages du Scouting restent dans
- * `ceo_app_setting`, la table du BO, base commune : les deux écrans voient
- * les mêmes zones, notes et hypothèses tant que le BO existe) et à
- * `journalAdd()`. Ce fichier les donne au CRM ; le reste ne change pas.
- * Seul ajout : le CA réel des magasins du réseau vient du Cockpit (l'API
- * déjà lue par les newsletters), là où le BO le lisait dans ses propres
- * écrans P&L.
+ * parle à `Db::`, à `sc_reglage()` et à `journalAdd()`. Ce fichier les donne au CRM.
+ *
+ * Indépendant du Cockpit (client, 7 nov. 2026 : « à part les clés, tous les portails doivent être
+ * indépendants ») : ses tables sont `crm_scouting_*` (copiées UNE fois des `ceo_scouting_*` du Cockpit, qui
+ * gardent les siennes) et ses réglages (scoutingParams, scoutingReferences, scoutingReseau, scoutingMagasins)
+ * vivent dans crm_settings (copiés une fois de ceo_app_setting) — jamais plus lus ni écrits chez le Cockpit.
+ * Les magasins, leur CA et leurs fiches Google viennent de l'API du Cockpit (/stores, /stores/perf,
+ * /marketing/avis), jamais de ses tables. La clé Google est dans erp_cles (scouting_google_key).
  */
 
 require_once __DIR__ . '/osm.php';
@@ -41,12 +42,19 @@ final class Db
     }
 }
 
-/** Un réglage du Scouting (JSON de `ceo_app_setting`), comme `setting()` du BO. */
+/** Un réglage du Scouting (JSON, dans crm_settings), comme `setting()` du BO. */
 function sc_reglage(string $key, mixed $default = null): mixed
 {
-    try { $r = Db::row('SELECT value FROM ceo_app_setting WHERE `key` = ?', [$key]); }
-    catch (Throwable $e) { return $default; }
-    return $r === null ? $default : json_decode((string) $r['value'], true);
+    $v = setting($key);
+    if ($v === null) return $default;
+    $d = json_decode($v, true);
+    return $d === null && trim($v) !== 'null' ? $default : $d;
+}
+
+/** Écrit un réglage du Scouting (JSON). */
+function sc_reglage_put(string $key, string|false $json): void
+{
+    setting_put($key, $json === false ? 'null' : $json);
 }
 
 /** Le journal du BO → l'audit du CRM (qui, quoi, sur quoi). */
@@ -55,49 +63,94 @@ function journalAdd(string $actor, string $kind, ?string $project, string $messa
     audit_log('scouting', 'scouting', mb_substr((string) ($project ?? '—'), 0, 190), $message);
 }
 
-/** Le nom d'un magasin du réseau (Cockpit, sinon les tables du panel), ou null. */
+/** Le nom d'un magasin du réseau (API du Cockpit), ou null. */
 function magasinConnu(string $shopId): ?string
 {
     foreach (sc_cockpit_magasins() as $m) { if ($m['id'] === $shopId) { return $m['nom']; } }
-    foreach (['SELECT name FROM ceo_shop WHERE id = ?', 'SELECT name FROM shops WHERE id = ?'] as $q) {
-        try { $r = Db::row($q, [$shopId]); if ($r !== null) { return (string) $r['name']; } } catch (Throwable $e) { /* table absente */ }
-    }
     return null;
 }
 
-/** Les tables du Scouting (celles du BO) : créées si la base ne les a pas encore. */
+/** Les tables crm_scouting_* : copiées UNE fois de celles du Cockpit (ceo_scouting_*), sinon créées. */
 function sc_schema(): void
 {
     static $fait = false;
     if ($fait) { return; }
     $fait = true;
-    if (setting('scouting_schema_v') === '1') { return; }
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_app_setting (`key` VARCHAR(60) PRIMARY KEY, value MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_scouting_tile (sector TINYINT UNSIGNED PRIMARY KEY, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_scouting_competitor (osm_id VARCHAR(20) PRIMARY KEY,'
+    if (setting('scouting_schema_v') === '2') { return; }
+    sc_reprise_2026_11();
+    Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_tile (sector TINYINT UNSIGNED PRIMARY KEY, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_competitor (osm_id VARCHAR(20) PRIMARY KEY,'
         . " name VARCHAR(200) NOT NULL DEFAULT '', commune VARCHAR(120) NOT NULL DEFAULT '', arrondissement VARCHAR(60) NOT NULL DEFAULT '',"
         . " rating DECIMAL(2,1) NULL, reviews INT UNSIGNED NULL, rating_source ENUM('google','manuel') NULL, comment VARCHAR(200) NULL,"
         . ' updated_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_scouting_candidate (id BIGINT UNSIGNED PRIMARY KEY, name VARCHAR(200) NOT NULL,'
+    Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_candidate (id BIGINT UNSIGNED PRIMARY KEY, name VARCHAR(200) NOT NULL,'
         . ' commune VARCHAR(120) NOT NULL, arrondissement VARCHAR(60) NOT NULL, province VARCHAR(60) NOT NULL,'
         . ' lat DECIMAL(9,6) NOT NULL, lng DECIMAL(9,6) NOT NULL, households INT UNSIGNED NOT NULL, market INT UNSIGNED NOT NULL,'
         . ' emprise DECIMAL(5,4) NOT NULL, revenue INT UNSIGNED NOT NULL, score TINYINT UNSIGNED NOT NULL, shops SMALLINT UNSIGNED NOT NULL,'
         . ' strong SMALLINT UNSIGNED NOT NULL, revenue_m2 INT UNSIGNED NOT NULL, zone_json TEXT NULL, hyp_json TEXT NULL,'
         . ' created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     foreach (['zone_json', 'hyp_json', 'terrain_json'] as $col) {
-        try { Db::exec('ALTER TABLE ceo_scouting_candidate ADD COLUMN ' . $col . ' TEXT NULL'); } catch (Throwable $e) { /* déjà là */ }
+        try { Db::exec('ALTER TABLE crm_scouting_candidate ADD COLUMN ' . $col . ' TEXT NULL'); } catch (Throwable $e) { /* déjà là */ }
     }
     foreach (['type VARCHAR(16) NULL', 'force_manuelle TINYINT UNSIGNED NULL', 'reference TINYINT(1) NOT NULL DEFAULT 0', 'visite_le DATE NULL',
               'terrain VARCHAR(500) NULL', 'lat DECIMAL(9,6) NULL', 'lng DECIMAL(9,6) NULL',
               'place_id VARCHAR(80) NULL', 'address VARCHAR(200) NULL', 'google_json MEDIUMTEXT NULL', 'google_at DATETIME NULL',
               'business_status VARCHAR(24) NULL', 'last_review_at DATE NULL'] as $col) {
-        try { Db::exec('ALTER TABLE ceo_scouting_competitor ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
+        try { Db::exec('ALTER TABLE crm_scouting_competitor ADD COLUMN ' . $col); } catch (Throwable $e) { /* déjà là */ }
     }
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_scouting_etude (cle CHAR(32) PRIMARY KEY, lat DECIMAL(8,5) NOT NULL, lng DECIMAL(8,5) NOT NULL,'
+    Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_etude (cle CHAR(32) PRIMARY KEY, lat DECIMAL(8,5) NOT NULL, lng DECIMAL(8,5) NOT NULL,'
         . ' r INT UNSIGNED NOT NULL, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    Db::exec('CREATE TABLE IF NOT EXISTS ceo_scouting_population (ins CHAR(5) PRIMARY KEY, population INT UNSIGNED NOT NULL,'
+    Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_population (ins CHAR(5) PRIMARY KEY, population INT UNSIGNED NOT NULL,'
         . ' imported_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    setting_put('scouting_schema_v', '1');
+    setting_put('scouting_schema_v', '2');
+}
+
+/**
+ * Reprise UNE fois (7 nov. 2026, sous verrou) : chaque table ceo_scouting_* du Cockpit est copiée dans sa
+ * crm_scouting_* (structure et lignes), puis les réglages du Scouting et la clé Google de ceo_app_setting
+ * passent dans crm_settings / erp_cles. Rien n'est écrit chez le Cockpit ; ensuite le CRM ne lit plus rien
+ * chez lui. Bilan dans crm_settings.scouting_reprise_2026_11.
+ */
+function sc_reprise_2026_11(): void
+{
+    if (setting('scouting_reprise_2026_11') !== null) return;
+    $pdo = db();
+    if ((int) $pdo->query("SELECT GET_LOCK('scouting_reprise_2026_11', 30)")->fetchColumn() !== 1) return;
+    try {
+        if (setting('scouting_reprise_2026_11') !== null) return;
+        $bilan = ['tables' => [], 'reglages' => [], 'google' => false];
+        $type = static function (string $t) use ($pdo): string {
+            $st = $pdo->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
+            $st->execute([$t]);
+            return (string) $st->fetchColumn();
+        };
+        foreach (['tile', 'competitor', 'candidate', 'etude', 'population'] as $t) {
+            if ($type('ceo_scouting_' . $t) !== 'BASE TABLE' || $type('crm_scouting_' . $t) !== '') continue;
+            $pdo->exec("CREATE TABLE crm_scouting_$t LIKE ceo_scouting_$t");
+            $n = $pdo->exec("INSERT INTO crm_scouting_$t SELECT * FROM ceo_scouting_$t");
+            $bilan['tables'][$t] = (int) $n;
+        }
+        if ($type('ceo_app_setting') !== '') {
+            $st = $pdo->prepare('SELECT value FROM ceo_app_setting WHERE `key` = ?');
+            foreach (['scoutingParams', 'scoutingReferences', 'scoutingReseau', 'scoutingMagasins'] as $k) {
+                if (setting($k) !== null) continue;
+                $st->execute([$k]);
+                $v = $st->fetchColumn();
+                if ($v !== false && $v !== null && trim((string) $v) !== '') { setting_put($k, (string) $v); $bilan['reglages'][] = $k; }
+            }
+            if (trim((string) (setting('scouting_google_key') ?? '')) === '') {
+                $st->execute(['google']);
+                $g = json_decode((string) $st->fetchColumn(), true);
+                $cle = is_array($g) ? trim((string) ($g['cle'] ?? '')) : '';
+                if ($cle !== '' && preg_match('/^[A-Za-z0-9_-]{20,80}$/', $cle)) { setting_put('scouting_google_key', $cle); $bilan['google'] = true; }
+            }
+        }
+        setting_put('scouting_reprise_2026_11', (string) json_encode(['le' => date('Y-m-d H:i:s')] + $bilan, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) {
+        error_log('crm scouting reprise : ' . $e->getMessage());
+    } finally {
+        $pdo->query("SELECT RELEASE_LOCK('scouting_reprise_2026_11')");
+    }
 }
 
 /** Les magasins du Cockpit (id, nom, zone, ouvert le, statut), [] s'il est muet. */
@@ -128,20 +181,15 @@ function ep_scouting_reseau(): array
 {
     $err = null;
     $shops = sc_cockpit_magasins();
-    if ($shops === []) {
-        try {
-            foreach (Db::rows('SELECT id, name, city, zone, region, active, since_year FROM shops ORDER BY sort_order, id') as $r) {
-                $shops[] = ['id' => (string) $r['id'], 'nom' => (string) $r['name'], 'zone' => (string) ($r['city'] ?: ($r['zone'] ?: ($r['region'] ?: ''))),
-                    'statut' => (int) $r['active'] === 1 ? 'Ouvert' : '', 'ouvert' => !empty($r['since_year']) ? sprintf('%04d', (int) $r['since_year']) : ''];
-            }
-        } catch (Throwable $e) { /* ni Cockpit ni panel : liste vide, l'écran le dit */ }
-    }
     $pos = sc_reglage('scoutingReseau');
     if (!is_array($pos)) { $pos = []; }
+    // Les fiches Google des magasins : la réputation, lue par l'API du Cockpit (/marketing/avis).
     $fiches = [];
-    try {
-        foreach (Db::rows('SELECT shop_id, place_id FROM ceo_shop_reputation') as $r) { $fiches[(string) $r['shop_id']] = (string) $r['place_id']; }
-    } catch (Throwable $e) { /* réputation absente : positions à la main */ }
+    $rep = nl_cockpit_get('/marketing/avis', $err);
+    foreach ((array) ((is_array($rep) ? ($rep['magasins'] ?? []) : [])) as $r) {
+        if (is_array($r) && !empty($r['id']) && !empty($r['placeId'])) { $fiches[(string) $r['id']] = (string) $r['placeId']; }
+    }
+    $err = null;
     $courant = (int) date('Y') * 12 + (int) date('n') - 1;   // le mois en cours est incomplet : exclu
     $cellules = [];
     $perf = nl_cockpit_get('/stores/perf', $err);
@@ -184,8 +232,7 @@ function ep_scouting_reseau(): array
         ];
     }
     if ($modifie) {
-        Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
-            ['scoutingReseau', json_encode($pos, JSON_UNESCAPED_UNICODE)]);
+        sc_reglage_put('scoutingReseau', json_encode($pos, JSON_UNESCAPED_UNICODE));
     }
     $panier = $panierT > 0 ? ['mois' => '', 'periode' => 'mois', 'jusquau' => '', 'reseau' => round($panierCa / $panierT, 2),
         'tickets' => $panierT, 'magasins' => $paniers, 'le' => date('Y-m-d')] : null;
@@ -200,7 +247,7 @@ function ep_scouting_reseau(): array
 function scouting_route(string $method, string $path): ?array
 {
     sc_schema();
-    // La clé Google (Places) du Scouting : celle du CRM, sinon celle du BO consultant.
+    // La clé Google (Places) : erp_cles (scouting_google_key), sinon l'environnement.
     // Jamais renvoyée — son empreinte et sa source seulement.
     if ($path === '/scouting/reglages') {
         if ($method === 'PUT') {
@@ -213,12 +260,11 @@ function scouting_route(string $method, string $path): ?array
             }
         } elseif ($method !== 'GET') { return null; }
         $crm = trim((string) (setting('scouting_google_key') ?? ''));
-        $bo = sc_reglage('google');
-        $src = $crm !== '' ? 'crm' : ((is_array($bo) && trim((string) ($bo['cle'] ?? '')) !== '') ? 'bo' : (getenv('GOOGLE_API_KEY') ? 'env' : ''));
+        $src = $crm !== '' ? 'crm' : (getenv('GOOGLE_API_KEY') ? 'env' : '');
         $err = null;
-        $tuiles = (int) (Db::row('SELECT COUNT(*) n FROM ceo_scouting_tile')['n'] ?? 0);
+        $tuiles = (int) (Db::row('SELECT COUNT(*) n FROM crm_scouting_tile')['n'] ?? 0);
         return ['google' => GoogleApi::statut(), 'source' => $src, 'secteurs' => $tuiles,
-            'zones' => (int) (Db::row('SELECT COUNT(*) n FROM ceo_scouting_candidate')['n'] ?? 0)];
+            'zones' => (int) (Db::row('SELECT COUNT(*) n FROM crm_scouting_candidate')['n'] ?? 0)];
     }
     if ($method === 'GET') {
         if ($path === '/scouting') { return ep_scouting(); }

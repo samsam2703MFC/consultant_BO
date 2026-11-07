@@ -21,6 +21,14 @@ try {
 
 $reglage = [];
 try {
+    $e = [];
+    foreach ($pdo->query("SELECT cle, valeur FROM erp_cles WHERE cle IN ('tfbuddy_base', 'tfbuddy_phone', 'tfbuddy_password')") as $r) $e[(string) $r['cle']] = (string) $r['valeur'];
+    echo '  erp_cles (lu par le CRM depuis le 7 nov. 2026) : ' . ($e ? implode(', ', array_map(fn ($k) => $k . (trim($e[$k]) !== '' ? ' présent' : ' vide'), array_keys($e))) : 'aucune ligne tfbuddy_*') . "
+";
+    if (!empty($e['tfbuddy_phone'])) $reglage = ['base' => $e['tfbuddy_base'] ?? '', 'phone' => $e['tfbuddy_phone'], 'password' => $e['tfbuddy_password'] ?? ''];
+} catch (Throwable $e2) { echo '  erp_cles illisible : ' . $e2->getMessage() . "
+"; }
+if (!$reglage) try {
     $v = $pdo->query("SELECT value FROM ceo_app_setting WHERE `key` = 'panelApi'")->fetchColumn();
     $reglage = is_string($v) ? (json_decode($v, true) ?: []) : [];
     echo '  Réglage panelApi du BO (ceo_app_setting) : ' . ($v === false ? 'absent' : 'présent') . "\n";

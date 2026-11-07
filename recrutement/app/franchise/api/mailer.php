@@ -15,7 +15,7 @@ require_once __DIR__ . '/cles.php';
 if (!function_exists('setting')) {
     function setting(string $key): ?string
     {
-        if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys d'abord
+        if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // erp_cles d’abord
         try {
             $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
             $st->execute([$key]);

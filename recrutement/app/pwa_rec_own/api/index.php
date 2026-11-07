@@ -13,8 +13,9 @@
  * Le front appelle ces routes en style PATH_INFO (./api/index.php/bilan) :
  * aucune règle de réécriture Apache n'est nécessaire.
  *
- * Connexion MySQL : config.local.php local s'il existe, sinon celui du CRM
- * sur le même serveur — rien à configurer au déploiement.
+ * Connexion MySQL : SON config.local.php (posé une fois par le déploiement, copie de
+ * celui du CRM — 7 nov. 2026 : chaque application a sa propre configuration). En
+ * développement, à défaut, celui du dépôt du CRM.
  */
 
 declare(strict_types=1);
@@ -45,9 +46,8 @@ function cfg(): array
 {
     $conf = ['db' => ['host' => '127.0.0.1', 'port' => '3306', 'name' => 'atelierby_db', 'user' => 'root', 'pass' => '', 'charset' => 'utf8mb4']];
     foreach ([
-        __DIR__ . '/config.local.php',                          // réglage propre à cette app (optionnel)
-        __DIR__ . '/../../../crm/public/api/config.local.php',  // serveur : /var/www/crm/public/api
-        __DIR__ . '/../../crm/api/config.local.php',            // arborescence du dépôt (dev local)
+        __DIR__ . '/config.local.php',                          // la configuration de cette app (serveur : posée par le déploiement)
+        __DIR__ . '/../../crm/api/config.local.php',            // arborescence du dépôt (dev local seulement)
     ] as $f) {
         if (is_file($f)) {
             $local = require $f;

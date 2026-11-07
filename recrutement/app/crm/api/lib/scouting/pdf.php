@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Scouting — recopié du BO consultant (consultant_BO, octobre 2026) : le CRM
  * en garde SA copie, pour toujours (client : « copie tout le module scouting
  * dans le CRM, il restera là pour toujours »). Même code, mêmes tables
- * (ceo_scouting_*, base commune) ; adaptations au CRM dans socle.php.
+ * (crm_scouting_*, base commune) ; adaptations au CRM dans socle.php.
  */
 /** Le logo officiel de la marque, incorporé (CID dans l'email). */
 function rapLogoDataUri(): string

@@ -33,3 +33,23 @@ foreach (['crm_candidates', 'crm_messages', 'crm_notes', 'crm_fl_meta_leads', 'c
 }
 try { echo '  Jetons de questionnaire en double : ' . $pdo->query('SELECT COUNT(*) FROM (SELECT token_hash FROM crm_form_tokens GROUP BY token_hash HAVING COUNT(*) > 1) x')->fetchColumn() . "\n"; } catch (Throwable $e) { echo "  Jetons : illisible\n"; }
 try { echo '  Fiches de même nom (groupes) : ' . $pdo->query("SELECT COUNT(*) FROM (SELECT name FROM crm_candidates GROUP BY name HAVING COUNT(*) > 1) x")->fetchColumn() . "\n"; } catch (Throwable $e) {}
+// Indépendance des portails (7 nov. 2026) : la table des clés commune, les reprises, les vues de compatibilité.
+echo "  Table des clés commune (erp_cles) :\n";
+try {
+    foreach ($pdo->query('SELECT portail, SUM(secret = 1) s, SUM(secret = 0) n FROM erp_cles GROUP BY portail ORDER BY portail') as $r) echo "    portail {$r['portail']} : {$r['s']} secret(s), {$r['n']} identifiant(s)\n";
+    $noms = $pdo->query("SELECT GROUP_CONCAT(cle ORDER BY cle) FROM erp_cles WHERE portail = 'commun'")->fetchColumn();
+    echo '    noms communs : ' . ($noms ?: '—') . "\n";
+} catch (Throwable $e) { echo '    illisible : ' . $e->getMessage() . "\n"; }
+foreach (['cles_erp_2026_11', 'scouting_reprise_2026_11', 'tfbuddy_reprise_2026_11', 'vues_retirer_2026_11', 'meta_forms_social'] as $k) {
+    try {
+        $v = $pdo->query('SELECT svalue FROM crm_settings WHERE skey = ' . $pdo->quote($k))->fetchColumn();
+        echo "  $k : " . ($v === false ? 'absent' : mb_substr((string) $v, 0, 400)) . "\n";
+    } catch (Throwable $e) {}
+}
+try {
+    echo '  Tables restées chez les autres (jamais lues par le CRM après reprise) : ';
+    echo $pdo->query("SELECT GROUP_CONCAT(CONCAT(table_name, '=', table_type) ORDER BY table_name) FROM information_schema.tables WHERE table_schema = DATABASE() AND (table_name IN ('crm_keys', 'crm_meta_connexion', 'mar_keys') OR table_name LIKE 'crm\\_scouting\\_%' OR table_name LIKE 'ceo\\_scouting\\_%')")->fetchColumn() . "\n";
+    echo '  Vues de compatibilité : ' . ($pdo->query("SELECT GROUP_CONCAT(table_name ORDER BY table_name) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'VIEW'")->fetchColumn() ?: 'aucune') . "\n";
+    $ps = $pdo->query("SELECT COUNT(*) FROM performance_schema.events_statements_summary_by_digest WHERE SCHEMA_NAME = DATABASE()")->fetchColumn();
+    echo "  performance_schema (requêtes mesurées pour cette base) : $ps\n";
+} catch (Throwable $e) { echo 'illisible : ' . $e->getMessage() . "\n"; }

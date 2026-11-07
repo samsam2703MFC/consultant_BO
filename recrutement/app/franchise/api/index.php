@@ -1352,34 +1352,64 @@ function fl_setting_put(PDO $pdo, string $k, string $v): void
     } catch (Throwable $e) { error_log("setting $k: " . $e->getMessage()); }
 }
 
-/* ---- Connexion Meta partagée avec Social & Ads ----
- * La table `crm_meta_connexion` (créée et tenue par le CRM, voir
- * meta_connexion_schema) est le point de rencontre : Social & Ads y inscrit
- * l'adresse de son webhook (`relais_social`), l'API franchise y note le
- * résultat du dernier relais (`relais_dernier`, affiché dans le CRM). */
+/* ---- Connexion Meta partagée avec Social (Marketing) ----
+ * La table commune erp_cles est le point de rencontre : Social y inscrit l'adresse de son webhook
+ * (meta_relais_social), l'API franchise y note le résultat du dernier relais (meta_relais_dernier, affiché
+ * dans le CRM). Indépendance (7 nov. 2026) : l'API franchise ne lit plus la table des formulaires de Social —
+ * elle lui relaie tout lead d'un formulaire que le CRM n'a PAS validé (crm_settings.meta_forms), et Social
+ * répond quels formulaires sont les siens (`formulaires`), retenus dans crm_settings.meta_forms_social. */
 function fl_meta_connexion(PDO $pdo, string $cle): string
 {
-    try {
-        $st = $pdo->prepare('SELECT valeur FROM crm_meta_connexion WHERE cle = ?');
-        $st->execute([$cle]);
-        return trim((string) ($st->fetchColumn() ?: ''));
-    } catch (Throwable $e) { return ''; }
+    return trim((string) (cles_lire($pdo, 'meta_' . $cle) ?? ''));
 }
-/** Un formulaire de prospects créé par Social & Ads (mar_sa_meta_objet, anciennement social_meta_objet) ? Table absente : non. */
+/** Les formulaires validés par le CRM (réglage meta_forms) : id → réglage. */
+function fl_forms_valides(): array
+{
+    $r = json_decode((string) setting('meta_forms'), true);
+    return is_array($r) ? $r : [];
+}
+/** Les formulaires que Social a dits siens (appris de ses réponses au relais). */
+function fl_forms_social(): array
+{
+    $l = json_decode((string) setting('meta_forms_social'), true);
+    return is_array($l) ? array_values(array_filter(array_map('strval', $l), static fn ($x) => $x !== '')) : [];
+}
+/** Un formulaire de prospects de Social ? Jamais s'il est validé par le CRM. */
 function fl_form_social(PDO $pdo, string $formId): bool
 {
-    static $cache = [];
-    if ($formId === '') return false;
-    if (array_key_exists($formId, $cache)) return $cache[$formId];
-    // Social & Ads a renommé sa table (social_meta_objet → mar_sa_meta_objet) sans vue : les deux noms.
-    foreach (['mar_sa_meta_objet', 'social_meta_objet'] as $t) {
-        try {
-            $st = $pdo->prepare("SELECT 1 FROM $t WHERE kind = 'leadform' AND form_id = ? LIMIT 1");
-            $st->execute([$formId]);
-            if ($st->fetchColumn()) return $cache[$formId] = true;
-        } catch (Throwable $e) { /* table absente */ }
-    }
-    return $cache[$formId] = false;
+    if ($formId === '' || isset(fl_forms_valides()[$formId])) return false;
+    return in_array($formId, fl_forms_social(), true);
+}
+/**
+ * Demande à Social la liste de ses formulaires de prospects (GET …/integration/formulaires, jeton de service
+ * de erp_cles), au plus une fois par heure ; retenue dans meta_forms_social. Social muet : la dernière liste.
+ */
+function fl_forms_social_sync(PDO $pdo): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    if ((int) setting('meta_forms_social_le') > time() - 3600) return;
+    $url = fl_meta_connexion($pdo, 'relais_social');
+    if (!preg_match('#^(https?://.+)/webhook$#i', $url, $m)) return;
+    fl_setting_put($pdo, 'meta_forms_social_le', (string) time());
+    $ch = curl_init($m[1] . '/integration/formulaires');
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 4,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'X-Service-Token: ' . cles_jeton_service($pdo)]]);
+    $rep = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $d = is_string($rep) ? json_decode($rep, true) : null;
+    if ($code === 200 && is_array($d) && is_array($d['formulaires'] ?? null)) fl_forms_social_retenir($pdo, $d['formulaires']);
+    elseif ($code !== 200) error_log("meta formulaires de Social : HTTP $code");
+}
+/** Retient les formulaires que Social a dits siens (500 au plus, les derniers appris en tête). */
+function fl_forms_social_retenir(PDO $pdo, array $ids): void
+{
+    $ids = array_values(array_filter(array_map(static fn ($x) => preg_replace('/\D/', '', (string) $x), $ids), static fn ($x) => $x !== ''));
+    if (!$ids) return;
+    $l = array_values(array_unique(array_merge($ids, fl_forms_social())));
+    fl_setting_put($pdo, 'meta_forms_social', (string) json_encode(array_slice($l, 0, 500)));
 }
 /**
  * Relaie un webhook Meta à Social & Ads : le corps TEL QUEL avec la signature
@@ -1390,17 +1420,17 @@ function fl_form_social(PDO $pdo, string $formId): bool
  * 127.0.0.1 — en-tête Host d'origine en http, résolution forcée en https
  * (certificat toujours vérifié).
  */
-function fl_meta_relayer(PDO $pdo, string $brut, string $sig): void
+function fl_meta_relayer(PDO $pdo, string $brut, string $sig): ?array
 {
     $url = fl_meta_connexion($pdo, 'relais_social');
-    if ($url === '' || !preg_match('#^https?://#i', $url)) return;
+    if ($url === '' || !preg_match('#^https?://#i', $url)) return null;
     $essai = function (string $u, array $entetes = [], array $opts = []) use ($brut, $sig): array {
         $ch = curl_init($u);
         curl_setopt_array($ch, $opts + [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $brut, CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json', 'X-Hub-Signature-256: ' . $sig], $entetes)]);
         $rep = curl_exec($ch);
-        $r = [(int) curl_getinfo($ch, CURLINFO_HTTP_CODE), curl_error($ch), is_string($rep) ? mb_substr($rep, 0, 160) : ''];
+        $r = [(int) curl_getinfo($ch, CURLINFO_HTTP_CODE), curl_error($ch), is_string($rep) ? mb_substr($rep, 0, 20000) : ''];
         curl_close($ch);
         return $r;
     };
@@ -1416,13 +1446,16 @@ function fl_meta_relayer(PDO $pdo, string $brut, string $sig): void
     }
     $ok = $code >= 200 && $code < 300;
     $erreur = $ok ? '' : ($code === 0 ? ($err !== '' ? $err : 'injoignable')
-        : ($code === 401 || $code === 403 ? 'signature refusée — la clé secrète gardée par Social & Ads diffère de celle du CRM' : "HTTP $code " . trim($rep)));
+        : ($code === 401 || $code === 403 ? 'signature refusée — la clé secrète gardée par Social & Ads diffère de celle du CRM' : "HTTP $code " . mb_substr(trim($rep), 0, 160)));
     if (!$ok) error_log("meta relais social ($url): $erreur");
     try {
-        $pdo->prepare("INSERT INTO crm_meta_connexion (cle, valeur, secret, source, maj_le) VALUES ('relais_dernier', ?, 0, 'franchise', NOW())
-            ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), source = VALUES(source), maj_le = VALUES(maj_le)")
-            ->execute([(string) json_encode(['at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'code' => $code, 'erreur' => $erreur], JSON_UNESCAPED_UNICODE)]);
+        cles_ecrire($pdo, 'meta_relais_dernier', (string) json_encode(['at' => date('Y-m-d H:i:s'), 'ok' => $ok, 'code' => $code, 'erreur' => mb_substr($erreur, 0, 200)], JSON_UNESCAPED_UNICODE), 'API franchise');
     } catch (Throwable $e) { /* le journal du serveur garde la trace */ }
+    if (!$ok) return null;
+    $d = json_decode($rep, true);
+    $siens = is_array($d) && is_array($d['formulaires'] ?? null) ? array_map('strval', $d['formulaires']) : [];
+    fl_forms_social_retenir($pdo, $siens);
+    return $siens;
 }
 
 /**
@@ -2091,9 +2124,10 @@ function fl_meta_rattrapage(PDO $pdo, int $jours, bool $silencieux = false): arr
     $depuis = time() - max(1, min(90, $jours)) * 86400;
     $bilan = ['ok' => true, 'silencieux' => $silencieux, 'formulaires' => 0, 'vus' => 0, 'crees' => 0, 'existants' => 0, 'sansEmail' => 0, 'enAttente' => 0, 'deja' => 0, 'erreurs' => 0, 'error' => null];
     $forms = [];
+    fl_forms_social_sync($pdo);
     $r = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name', 'limit' => 100], $jeton);
     for ($n = 0; $r['ok'] && $n < 5; $n++) {
-        // Un formulaire créé par Social & Ads (même application Meta) n'est
+        // Un formulaire que Social a dit sien (même application Meta) n'est
         // pas une candidature : ses leads sont les siens.
         foreach ((array) ($r['data']['data'] ?? []) as $f) if (!empty($f['id']) && !fl_form_social($pdo, (string) $f['id'])) $forms[] = (string) $f['id'];
         $next = (string) ($r['data']['paging']['next'] ?? '');
@@ -2361,16 +2395,24 @@ if ($method === 'POST' && $path === '/meta/leads') {
     }
     $ev = json_decode($brut, true);
     $ids = [];
-    // Même application Meta que Social & Ads, donc une seule adresse de
-    // rappel (la nôtre) : ce qui le concerne — les leads de SES formulaires,
-    // tout autre champ que leadgen — lui est relayé (fl_meta_relayer), et
-    // n'est pas traité ici.
+    // Même application Meta que Social (Marketing), donc une seule adresse de
+    // rappel (la nôtre). Les leads d'un formulaire VALIDÉ par le CRM sont
+    // traités ici ; ceux d'un autre formulaire et tout autre champ que leadgen
+    // sont relayés à Social (fl_meta_relayer), qui répond quels formulaires sont
+    // les siens — ceux-là ne sont pas traités ici, les autres attendent leur
+    // validation (statut « attente », comme avant).
     $pourSocial = false;
+    $douteux = [];   // [form_id, leadgen_id] d'un formulaire non validé
+    $valides = fl_forms_valides();
     foreach ((array) ($ev['entry'] ?? []) as $entry) {
         foreach ((array) ($entry['changes'] ?? []) as $ch) {
             if (($ch['field'] ?? '') !== 'leadgen') { $pourSocial = true; continue; }
-            if (fl_form_social(db(), (string) ($ch['value']['form_id'] ?? ''))) { $pourSocial = true; continue; }
-            if (!empty($ch['value']['leadgen_id'])) $ids[] = (string) $ch['value']['leadgen_id'];
+            $fid = (string) ($ch['value']['form_id'] ?? '');
+            $lid = (string) ($ch['value']['leadgen_id'] ?? '');
+            if ($lid === '') continue;
+            if ($fid !== '' && isset($valides[$fid])) { $ids[] = $lid; continue; }
+            if (fl_form_social(db(), $fid)) { $pourSocial = true; continue; }
+            $pourSocial = true; $douteux[] = [$fid, $lid];
         }
     }
     // Meta attend sa réponse vite (sinon il renvoie) : on répond d'abord, on
@@ -2400,6 +2442,7 @@ if ($method === 'POST' && $path === '/meta/leads') {
     if ($pourSocial) {
         try { fl_meta_relayer(db(), $brut, (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '')); } catch (Throwable $e) { error_log('meta relais social: ' . $e->getMessage()); }
     }
+    foreach ($douteux as [$fid, $lid]) if (!fl_form_social(db(), $fid)) $ids[] = $lid;
     foreach ($ids as $id) {
         try { fl_meta_traiter(db(), $id, 'webhook'); } catch (Throwable $e) { error_log('meta lead ' . $id . ': ' . $e->getMessage()); }
     }

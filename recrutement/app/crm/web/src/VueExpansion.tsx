@@ -17,7 +17,7 @@ import 'leaflet/dist/leaflet.css'
 import {
   agencesExpansion, chercherEmailsAgences, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
   lireModeleAgences, lirePubExpansion, listerExpansions, potentielExpansion, lireGoogleConcurrents, type ExpPotentiel, type ExpConcurrent, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
-  reprendreClesSocial, smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
+  smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
   type FichierProjet, type ModeleAgences, type Opportunity, type ZoneRetenue,
   retoursLieux, type ExpRetoursLieu,
@@ -823,13 +823,6 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
     choisirMedia({ type, ref: r.ref, opp, nom: f.name })
   }
   const meta = liste.meta
-  const reprendre = async () => {
-    setOccupe('Reprise des clés…')
-    const r = await reprendreClesSocial()
-    setOccupe('')
-    if (!r.d) { onFlash(false, r.erreur); return }
-    onFlash(true, 'Clés de Social & Ads reprises dans le CRM'); onRelire()
-  }
   const creer = async () => {
     garder()
     if (!window.confirm(`Créer chez Meta (EN PAUSE) : formulaire, campagne « Recrutement · ${e.nom} », ${p.budgetJour} €/jour du ${jja(p.debut)} au ${jja(fin)} (${eur(p.budgetJour * p.jours)}), rayon ${p.rayon} km ?`)) return
@@ -863,8 +856,7 @@ function EtapePub({ e, liste, onMaj, onRemplacer, onFlash, onReglages, onRelire,
             {[!meta.tokenSet && 'jeton de l’utilisateur système', !meta.act && 'compte publicitaire', !meta.pageId && 'Page Facebook'].filter(Boolean).join(', ')} à renseigner.
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button style={btnP} disabled={!!occupe} onClick={() => void reprendre()} title="Copie une fois l'application, la clé secrète, le jeton système, le compte publicitaire et la Page de Social & Ads dans le CRM (crm_keys)">⇄ Reprendre les clés de Social & Ads</button>
-            <button style={btn} onClick={onReglages}>Paramètres → Publicités Meta</button>
+            <button style={btnP} onClick={onReglages}>Paramètres → Publicités Meta</button>
           </div>
         </div>
       )}

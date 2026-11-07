@@ -14,7 +14,7 @@
  * Données : boulangeries et communes OpenStreetMap (Overpass, 9 secteurs) ;
  * le cache des secteurs et toutes les saisies (notes, commentaires, zones
  * candidates, populations StatBel, hypothèses) sont persistés via l'API
- * (tables ceo_scouting_*) quand elle est joignable, et toujours en
+ * (tables crm_scouting_*) quand elle est joignable, et toujours en
  * localStorage (repli démo / hors ligne).
  * Notes Google : demandées au serveur (POST /scouting/notes), qui interroge
  * Places avec la clé du connecteur Google de Paramètres — la clé ne transite

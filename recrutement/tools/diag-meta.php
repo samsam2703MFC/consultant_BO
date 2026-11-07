@@ -15,7 +15,7 @@ try {
     $pdo = new PDO("mysql:host={$d['host']};port={$d['port']};dbname={$d['name']};charset=utf8mb4", $d['user'], $d['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 } catch (Throwable $e) { echo '  connexion MySQL KO : ' . $e->getMessage() . "\n"; exit; }
 
-// Clés d'intégration (crm_keys, valeur en base) : la lib du CRM déployé.
+// Clés d'intégration (erp_cles, table commune de l'ERP) : la lib du CRM déployé.
 @include_once '/var/www/crm/public/api/lib/cles.php';
 $r = function (string $k) use ($pdo): string {
     if (function_exists('cles_lire') && cles_est($k) && ($c = cles_lire($pdo, $k)) !== null) return trim($c);

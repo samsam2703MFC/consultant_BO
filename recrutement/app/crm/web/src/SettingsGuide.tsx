@@ -60,7 +60,7 @@ export const INDEX: Entree[] = [
   { label: 'Cockpit (chiffres des boutiques)', tab: 'donnees', sous: 'cockpit', keys: 'cockpit chiffres boutiques ca bo consultant api' },
   { label: 'TF Buddy (référentiel de formation)', tab: 'donnees', sous: 'tfbuddy', keys: 'tf buddy tfbuddy compétences formation évaluations' },
   { label: 'Étude de faisabilité (clé Google Places)', tab: 'donnees', sous: 'scouting', keys: 'scouting étude faisabilité google places clé concurrents' },
-  { label: "Clés d'intégration", tab: 'cles', keys: 'clés clé secret jeton crm_keys intégration' },
+  { label: "Clés d'intégration", tab: 'cles', keys: 'clés clé secret jeton erp_cles intégration' },
   { label: 'Étapes du parcours', tab: 'parcours', sous: 'etapes', keys: 'étape parcours modèle e-mail bloquant documents durée ordre phases cases à cocher délai' },
   { label: 'Qui fait quoi (consultant par étape)', tab: 'parcours', sous: 'etapes', keys: 'qui fait quoi consultant responsable étape' },
   { label: 'Traductions NL / EN des e-mails', tab: 'parcours', sous: 'etapes', where: 'Recrutement › Parcours › une étape › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },

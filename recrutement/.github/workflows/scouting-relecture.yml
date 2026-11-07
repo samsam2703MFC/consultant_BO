@@ -1,6 +1,6 @@
 name: Scouting — relecture OpenStreetMap
 
-# Le cache OpenStreetMap de l'Étude de faisabilité (table ceo_scouting_tile) :
+# Le cache OpenStreetMap de l'Étude de faisabilité (table crm_scouting_tile) :
 # neuf secteurs de commerces et leur zoning d'activité, relus chaque dimanche.
 # C'est le cron hebdomadaire que le BO consultant posait jusqu'au 31/10/2026
 # (/etc/cron.d/cockpit-scouting, bin/scouting_refresh.php), venu dans le CRM

@@ -703,10 +703,17 @@ function nl_a_preparer(): int
 
 /* ---------------------------------------------------------------- Cockpit */
 
+/**
+ * L'adresse de l'API du Cockpit (Pilotage). Dans l'ordre : COCKPIT_BASE (essais) ; l'adresse https par nom
+ * de domaine que le Cockpit publie lui-même dans erp_cles (pil_api_url, apprise d'une requête https) ; le
+ * réglage cockpit_api ; l'adresse d'avant (IP du serveur, http).
+ */
 function nl_cockpit_base(): string
 {
     $env = getenv('COCKPIT_BASE');
     if (is_string($env) && trim($env) !== '') return rtrim(trim($env), '/');
+    $pub = trim((string) setting('pil_api_url'));
+    if (preg_match('#^https://[a-z0-9.-]+\.[a-z]{2,}(:\d+)?/#i', $pub)) return rtrim($pub, '/');
     $s = trim((string) setting('cockpit_api'));
     return rtrim($s !== '' ? $s : NL_COCKPIT_DEFAUT, '/');
 }
@@ -779,7 +786,9 @@ function nl_http_get(string $url, int $delai, bool $local, int &$code, ?string &
     $port = (int) ($p['port'] ?? ($schema === 'https' ? 443 : 80));
     if ($local && ($hote === '' || $hote === '127.0.0.1' || $hote === 'localhost')) { $err = 'déjà local'; return false; }
     $cible = $url;
+    // Le jeton de service entre portails (erp_cles) : le Cockpit l'accepte à la place d'une session.
     $entetes = ['Accept: application/json'];
+    try { $entetes[] = 'X-Service-Token: ' . cles_jeton_service(db()); } catch (Throwable $e) { /* sans jeton : le Cockpit ouvert répond quand même */ }
     $resoudre = null;
     if ($local) {
         if ($schema === 'https') {
@@ -918,20 +927,21 @@ function nl_magasins(bool $frais = false): array
  * Points de vente du réseau, comptés pour le DIP (client, 31 oct. 2026 : « compter les
  * shops actifs via API ») : les boutiques ACTIVES du Cockpit (`/stores`, statut
  * « Ouvert » = `shops.active`) et, parmi elles, celles exploitées sous contrat de
- * franchise. L'API ne rend pas ce drapeau : il est lu dans la table `shops` du même
- * serveur — celle que l'API lit elle-même (`is_franchise`). Illisible = null : la
- * génération garde alors la condition du réseau, et le dit.
+ * franchise — le champ `franchise` de /stores (7 nov. 2026 : plus aucune lecture de la
+ * table `shops` du Cockpit). Absent (Cockpit d'avant) = null : la génération garde alors
+ * la condition du réseau, et le dit.
  */
 function reseau_boutiques(bool $frais = false): array
 {
     $err = null;
     $stores = nl_cockpit_get('/stores', $err, $frais, 8);
     if (!is_array($stores)) return ['ok' => false, 'erreur' => $err ?: 'Cockpit injoignable', 'pointsVente' => null, 'franchises' => null, 'boutiques' => []];
-    $fr = null;
-    try {
-        $fr = [];
-        foreach (db()->query('SELECT id, is_franchise FROM shops') as $r) $fr[(string) $r['id']] = (int) $r['is_franchise'] === 1;
-    } catch (Throwable $e) { $fr = null; }
+    $fr = [];
+    foreach ($stores as $st) {
+        if (!is_array($st) || !isset($st['id'])) continue;
+        if (!array_key_exists('franchise', $st) || $st['franchise'] === null) { $fr = null; break; }
+        $fr[(string) $st['id']] = (bool) $st['franchise'];
+    }
     $actives = [];
     foreach ($stores as $st) {
         if (!is_array($st) || ($st['status'] ?? '') !== 'Ouvert') continue;

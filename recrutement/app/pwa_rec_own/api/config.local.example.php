@@ -1,11 +1,8 @@
 <?php
 /**
- * Optionnel : ce module réutilise automatiquement le config.local.php du CRM
- * présent sur le même serveur (/var/www/crm/public/api/config.local.php) —
- * il n'y a normalement RIEN à configurer ici.
- *
- * Copiez ce fichier en `config.local.php` uniquement si ce module doit se
- * connecter avec d'autres identifiants que le CRM.
+ * La connexion de ce module : `config.local.php` à côté de index.php. Sur le
+ * serveur, le déploiement le pose UNE fois (copie de celui du CRM) puis ne le
+ * touche plus ; ce module ne lit pas la configuration d'une autre application.
  */
 return [
     'db' => [

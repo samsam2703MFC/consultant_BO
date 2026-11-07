@@ -678,18 +678,18 @@
   `window.L`, grille de population `public/geo/population_grid_2021.json`,
   neutres froids et graisses du style A, `setting()` → `sc_reglage()`. Les
   adaptations écrites à la main vivent dans **`lib/scouting/socle.php`** (classe `Db` sur la connexion du CRM,
-  `sc_reglage` = `ceo_app_setting` JSON, `journalAdd` → audit du CRM,
+  `sc_reglage` = réglage JSON de `crm_settings` (depuis le 7 nov. 2026, C2), `journalAdd` → audit du CRM,
   `magasinConnu`, `sc_schema` qui crée les tables si la base ne les a pas,
   routeur `scouting_route`) et `scouting.css` (jetons `--color-*`/`--font-*`
   du BO aux valeurs du style A, classes `btn-primary`/`btn-secondary`…).
-  · **Mêmes données que le BO** : tables `ceo_scouting_*` (tuiles OSM des 9
+  · **Ses propres données** (7 nov. 2026, C1 — avant : les mêmes que le BO) : tables `crm_scouting_*` (tuiles OSM des 9
   secteurs, concurrents et leurs notes, zones retenues, études locales,
   populations StatBel) et réglages `scoutingParams` / `scoutingReferences` /
-  `scoutingReseau` / `scoutingMagasins` de `ceo_app_setting` — base commune
+  `scoutingReseau` / `scoutingMagasins` de `crm_settings` — copiés UNE fois du Cockpit
   avec le BO, qui ne garde que deux lectures pour ses écrans Développement
   commercial et Prospection (`GET /scouting/reseau` — les positions pointées
   ICI —, `GET /scouting/demarchage`) ; le CRM crée les tables s'il est seul.
-  · **Relecture OpenStreetMap** (le cache `ceo_scouting_tile` : 9 secteurs de
+  · **Relecture OpenStreetMap** (le cache `crm_scouting_tile` : 9 secteurs de
   commerces 0–8, zoning d'activité 100–108) : venue du BO avec l'écran (son
   cron `/etc/cron.d/cockpit-scouting`, retiré). Workflow **« Scouting —
   relecture OpenStreetMap »** (`.github/workflows/scouting-relecture.yml`) :
@@ -712,7 +712,7 @@
   · **Clé Google Places** (notes, avis, signe de vie des concurrents) :
   Paramètres → Intégrations → « 🔎 Étude de faisabilité (Scouting) »
   (`scouting_google_key`, jamais renvoyée — empreinte et source) ; vide = celle
-  du connecteur Google du BO (`ceo_app_setting.google`), sinon
+  du connecteur Google du BO (plus depuis le 7 nov. 2026 : la clé de `erp_cles` seule, copiée une fois), sinon
   `GOOGLE_API_KEY`. « ⚙ Paramètres » du Scouting y mène.
   · PDF (dossier d'implantation, plan d'expansion) : wkhtmltopdf puis Chromium
   sur le serveur (`pdf.php`, la chaîne du BO, logo du CRM).
@@ -868,20 +868,20 @@
   le plus proche ; un lieu actif de même commune + CP n'est pas recréé).
   **Zones candidates retenues** (client, 5 nov. 2026 : « je dois avoir les zones candidates retenues et partir de
   celles-là pour l'assistant ») : en tête du rail, les zones retenues dans l'Étude de faisabilité
-  (`ceo_scouting_candidate`, rendues par `GET /expansions` → `zones`, `exp_zones_retenues`, triées par score) — score en
+  (`crm_scouting_candidate`, rendues par `GET /expansions` → `zones`, `exp_zones_retenues`, triées par score) — score en
   colonne fixe, nom, commune · CA k€ · état du lieu ; « Démarrer » crée le lieu depuis la zone (code postal = contour le
   plus proche de son centre, score, CA, `crm_expansions.cand_id` — `expansion_schema_v` 2) ; un lieu de même commune et
   CP déjà ouvert s'y rattache au lieu d'être dédoublé ; ensuite « Ouvrir › ». `crm_expansions.cand_id` est un BIGINT (v3, 6 nov. 2026 : l'id d'une zone du Scouting ne tenait pas en INT, « Démarrer » répondait server_error). Aucune zone : « Étude de faisabilité › ».
   **Potentiel et concurrents sur « Le lieu »** (client, 6 nov. 2026 : « le CA prévu et le score dans un beau tableau, avec
   la liste des concurrents, avis Google et photos, si pas déjà récupérés » — trois maquettes, **C retenue**) :
   `GET /expansions/{id}/potentiel` (`exp_potentiel`, LECTURE seule, aucun appel Google) — la zone retenue du Scouting
-  (`ceo_scouting_candidate` du lieu par `cand_id`, sinon la plus proche à 2,5 km) : **CA prévu HT = TTC du modèle ÷ 1,06**
+  (`crm_scouting_candidate` du lieu par `cand_id`, sinon la plus proche à 2,5 km) : **CA prévu HT = TTC du modèle ÷ 1,06**
   (le CA gardé par le Scouting est TTC — le sous-titre disait « HT » à tort, corrigé), TTC dessous, rang parmi les zones
   retenues, **score** en anneau ; « Ce qui fait le score » = ménages, marché, concurrence (boulangeries fortes : moins =
   barre pleine), emprise (gardée en fraction, rendue en %), CA au m² — chaque barre = la part de la meilleure zone retenue,
   rang « 2e/6 » en colonne fixe ; « ⤢ Voir l'étude » (`scoutingUrl`). **Concurrents** = boulangeries et pâtisseries des
-  relevés OpenStreetMap du Scouting (`ceo_scouting_tile`, seuls les secteurs qui touchent le cercle) dans le rayon du lieu,
-  la plus proche d'abord (60 au plus), avec ce que Google en a déjà dit (`ceo_scouting_competitor` : note, avis, extraits,
+  relevés OpenStreetMap du Scouting (`crm_scouting_tile`, seuls les secteurs qui touchent le cercle) dans le rayon du lieu,
+  la plus proche d'abord (60 au plus), avec ce que Google en a déjà dit (`crm_scouting_competitor` : note, avis, extraits,
   lien, statut, photo — photos des 18 plus proches seulement) : numérotés et cerclés à la couleur de leur note sur la carte
   (`CarteRayon` prop `pins` : vert ≥ 4,5 · or 4–4,5 · rouge < 4 · gris sans note) et dans la liste (colonnes fixes note ·
   avis · distance, fermé grisé) ; « Photos des concurrents · Google » en grille. Ceux que l'étude n'a pas lus :
@@ -979,40 +979,89 @@
   DSA bénéficiaire et payeur), créa `link_data` (image) ou `video_data` (vidéo) avec le bouton « S'inscrire »
   vers le formulaire, pub — TOUT EN PAUSE ; au moindre échec la campagne vide est supprimée et le formulaire
   archivé. Réglages : Paramètres → Intégrations → **« 📣 Publicités Meta »** (`#/parametres/integrations/
-  publicites-meta`) : application, clé secrète et jeton de l'utilisateur système (crm_keys, jamais renvoyés),
+  publicites-meta`) : application, clé secrète et jeton de l'utilisateur système (erp_cles, jamais renvoyés),
   compte publicitaire et Page (listes lues chez Meta après « Vérifier »), DSA (défaut ASIMA), page de
-  confidentialité ; « ⇄ Reprendre les clés de Social & Ads » (`mads_social_lire` : `mar_variable` /
-  `mar_keys` déchiffrées avec la clé maîtresse de Social — `SOCIAL_KEYS_FILE`, défaut
-  `/var/www/private/marketing/master.key` —, sinon `mar_sa_parametre` / `social_parametre` ; compte et Page
-  de sa ligne « marque », `mar_sa_boutique`) — UNE fois, ensuite le CRM ne lit plus rien chez Social.
+  confidentialité. (L'ancien « ⇄ Reprendre les clés de Social & Ads », qui déchiffrait les tables de Social
+  avec sa clé maîtresse, est RETIRÉ le 7 nov. 2026 : le CRM ne lit plus rien chez Social.)
   Essais : `META_GRAPH_BASE` (faux Graph : routes `act_88/*`, `555/leadgen_forms`, `published_posts`).
-- **Tables de Social renommées** (social_meta_objet → mar_sa_meta_objet, social_parametre → mar_variable /
-  mar_keys, sans vue) : `fl_form_social` (API franchise, relais des webhooks) lit les deux noms ;
-  `meta_social_connexion` (« ⇄ Reprendre la connexion de Social & Ads » des Formulaires) passe par
-  `mads_social_lire`.
+- **Formulaires de Social** : l'API franchise ne lit plus ses tables — Social dit lui-même quels formulaires
+  sont les siens (réponse du relais, `GET …/social/integration/formulaires`) ; voir « Connexion Meta commune ».
 
-## Clés d'intégration : table crm_keys, valeur en base (5 nov. 2026)
+## Clés : erp_cles, la table commune de tout l'ERP · portails indépendants (7 nov. 2026)
 
-- Client : « la table avec les clés d'intégration en crm_keys », puis (même jour) « les clés doivent être
-  dans la base, table avec la valeur des clés ». `lib/cles.php` — COPIE IDENTIQUE dans `app/crm/api/lib/`,
-  `app/api/`, `app/franchise/api/` (`tools/check-traduction.sh`). Table `crm_keys` : `name` (clé primaire),
-  **`value` = la clé elle-même**, `hint` (4 derniers caractères), `integration`, `updated_at/_by`. Aucun
-  fichier à garder à côté : la sauvegarde de la base emporte les clés. La valeur ne part JAMAIS au navigateur.
-- Première version du même jour : valeur chiffrée (`ciphertext` « g1: » AES-256-GCM, clé maîtresse
-  `/var/www/crm/prive/cles.key`, `CRM_KEYS_FILE`). `cles_schema` ajoute `value`, rend `ciphertext`
-  facultative et `cles_dechiffrer_tout` y écrit la valeur de chaque ligne encore chiffrée (fichier lisible) ;
-  une ligne illisible est dite (journal, écran) : la ressaisir dans son bloc.
-- Clés concernées (`CLES_NOMS`) : `meta_app_secret`, `meta_page_token`, `meta_verify_token`,
-  `meta_ads_app_secret`, `meta_ads_system_token`, `smtp_pass`, `imap_pass`, `smsapi_token`,
-  `anthropic_api_key`, `scouting_google_key`, `google_service_account_json`, `docusign_integration_key`,
-  `docusign_private_key` et les secrets internes `cron_token`, `nl_cle`, `cdn_cle`, `sms_reponse_cle`,
-  `vapid_private`. Lecture : `setting()` (CRM, espace candidat, `mailer.php` de l'API franchise),
-  `tr_setting`, `sms_reglage` demandent d'abord `cles_lire()`, puis `crm_settings`. Écriture : `setting_put`
-  d'une de ces clés → `cles_ecrire` (sa ligne de `crm_settings` est retirée). Reprise `cles_migrer` (drapeau
-  `cles_2026_11b`, bilan, appelée par `ensure_crm_marketing_schema`) : chaque clé encore dans `crm_settings`
-  passe dans `crm_keys`, relue avant d'effacer l'originale. Écran : Paramètres → Intégrations → « 🔐 Clés
-  d'intégration » (administrateur, `GET /cles` : nom, intégration, indice, date, lisible — jamais une valeur).
-- Les autres produits de la base (BO consultant, Social & Ads) ne lisent pas ces clés-là.
+- Client, 7 nov. 2026 : « les clés sont dans une table commune pour tout l'ERP ; à part les clés, tous les
+  portails doivent être indépendants ; les tables et la structure intelligibles (même préfixe) » — puis
+  « erp_cles oui, ajoute les dépôts, fais le tout » (propositions C1 à C12). Elle remplace `crm_keys` (5 nov.)
+  et le projet `master_variable_keys` du registre des portails (`consultant_BO/docs/PORTAILS.md`).
+- **`erp_cles`** (même définition dans les quatre portails, `CREATE TABLE IF NOT EXISTS`) : `cle` (clé
+  primaire), **`valeur` = la clé, en clair** (choix du client du 5 nov. : « la valeur des clés en base »),
+  `secret` (1 = jamais au navigateur ni au journal ; 0 = identifiant d'une intégration partagée), `indice`
+  (4 derniers caractères d'un secret), `portail` (`commun` = intégration partagée ; `rec` / `mar` / `pil` /
+  `frm`), `integration`, `maj_le`, `maj_par`. Le Marketing y range SES secrets chiffrés (`mar.{module}.{nom}`,
+  portail `mar`, sa migration 046) ; le Cockpit y lit les clés communes et publie les siennes.
+- **`lib/cles.php`** — COPIE IDENTIQUE dans `app/crm/api/lib/`, `app/api/`, `app/franchise/api/`
+  (`tools/check-traduction.sh`). `CLES_NOMS` = les secrets (Meta `meta_app_secret`, `meta_page_token`,
+  `meta_verify_token`, **`meta_system_token`** ; Publicités Meta ; `smtp_pass`, `imap_pass`, `smsapi_token`,
+  `anthropic_api_key`, `scouting_google_key`, Google Agenda, DocuSign, **`tfbuddy_password`**, le jeton de
+  service entre portails **`erp_jeton_service`**, les secrets internes `cron_token`, `nl_cle`, `cdn_cle`,
+  `sms_reponse_cle`, `vapid_private`) ; `CLES_PARTAGEES` = les identifiants partagés (`meta_app_id`,
+  `meta_page_id`, `meta_callback_url`, `meta_graph_version`, `meta_system_token_type/_expire`,
+  `meta_relais_social`, `meta_relais_dernier`, `smtp_host/_port/_secure/_user/_from/_from_name`,
+  `tfbuddy_base`, `tfbuddy_phone`, les adresses des API `rec_api_url` / `pil_api_url` / `mar_api_url`) ;
+  `CLES_REC` = ceux propres au Recrutement (portail `rec`), le reste est `commun`. `setting()`,
+  `tr_setting`, `sms_reglage`, `mailer.php` lisent d'abord `cles_lire()` ; `setting_put` d'un de ces noms →
+  `cles_ecrire` (la ligne de `crm_settings` est retirée ; date et auteur ne bougent que si la valeur change).
+- **Reprise UNE fois** `cles_migrer` (drapeau `cles_erp_2026_11`, sous `GET_LOCK`, faite par la première des
+  trois applications qui lit une clé — `cles_migrer_une_fois`, marque dans le dossier temporaire ; garde
+  contre l'appel imbriqué) : les lignes de `crm_keys` (une ligne encore chiffrée de la toute première version
+  est déchiffrée au passage), les réglages partagés de `crm_settings` et la connexion Meta de
+  `crm_meta_connexion` (`system_token`, `relais_social`…) passent dans `erp_cles`, chacune relue ; `crm_keys`
+  est SUPPRIMÉE si toutes ses lignes se relisent. Écran : Paramètres → Connexions → « 🔐 Clés d'intégration »
+  (administrateur, `GET /cles` : nom, **portail** — colonne FIXE de 92 px « Commune » / « Recrutement »… —,
+  intégration, indice, date, lisible ; jamais une valeur, jamais un identifiant non secret).
+- **Jeton de service entre portails** `erp_jeton_service` (`cles_jeton_service` : créé par le premier qui en a
+  besoin ; `cles_jeton_service_ok` : en-tête `X-Service-Token`, temps constant). Routes d'intégration :
+  · Recrutement → `GET /crm/api/v1/integration/recrutement/scouting-reseau|scouting-magasins` (positions des
+  magasins pointées sur la carte et données d'étude saisies — lues par le Cockpit ; AVANT l'authentification,
+  401 sans jeton) ; `rec_api_url` = `crm_public_url` + `/api` (`crm_retenir_url_publique`).
+  · Cockpit → accepte le jeton sur ses LECTURES `/stores`, `/stores/perf`, `/exploitation/pro`,
+  `/marketing/avis`, `/formation/ref|v25|referentiel|procedure` ; le CRM l'envoie sur chaque appel
+  (`nl_http_get`) et prend `pil_api_url` (https par NOM de domaine, publiée par le Cockpit) avant
+  `cockpit_api` et l'ancienne adresse IP en http (`nl_cockpit_base`) — **C10**.
+  · Social → `GET …/social/integration/formulaires` (ses formulaires de prospects).
+- **Ce que le CRM ne lit plus chez les autres** (reprises UNE fois, documentées, puis plus rien) :
+  · **C1 Scouting** : tables `crm_scouting_*` (tile, competitor, candidate, etude, population) — copiées une
+  fois des `ceo_scouting_*` du Cockpit (`sc_reprise_2026_11`, `CREATE TABLE … LIKE` + `INSERT … SELECT`,
+  drapeau `scouting_reprise_2026_11`, `scouting_schema_v` = 2), le Cockpit garde les siennes ;
+  · **C2** réglages `scoutingParams`, `scoutingReferences`, `scoutingReseau`, `scoutingMagasins` dans
+  `crm_settings` (`sc_reglage` / `sc_reglage_put`, copiés une fois de `ceo_app_setting`) ;
+  · **C4** plus aucune lecture des tables de Social (`mar_variable`, `mar_keys`, `mar_sa_*`, clé maîtresse) :
+  les boutons « ⇄ Reprendre la connexion / les clés de Social & Ads » (Formulaires, Publicités Meta,
+  Assistant expansion) et `meta_social_connexion`, `mads_social_lire`, `mads_reprendre_social` sont RETIRÉS ;
+  « ↩ Revenir à l'application précédente » reste (données du CRM) ;
+  · **C5** TF Buddy : `tfbuddy_base` / `_phone` / `_password` d'`erp_cles` (publiés par le Cockpit à
+  l'enregistrement de « Mon compte » ; copiés une fois de `panelApi`, `tfb_reprise_2026_11`) ;
+  · **C6** Google : `scouting_google_key` d'`erp_cles` seule (copiée une fois du connecteur du Cockpit), plus
+  de repli sur `ceo_app_setting.google` ;
+  · **C7** `shops` : `franchise` et `cp` de `/stores` (le Cockpit les rend) — `reseau_vue`, `reseau_boutiques` ;
+  · **C8** `ceo_shop` / `ceo_shop_reputation` : noms des magasins par `/stores`, fiches Google par
+  `/marketing/avis` (`placeId`) ;
+  · **C9** l'API franchise ne lit plus `mar_sa_meta_objet` : voir « Connexion Meta commune » ;
+  · **C12** `pwa_rec_own` a son propre `config.local.php` (posé une fois par `deploy.yml`, copie de celui du
+  CRM, jamais écrasé) et ne lit plus celui du CRM.
+- **C11 · vues de compatibilité** (`cd_*`, `fl_*`, `meta_connexion`) et table `crm_meta_connexion` :
+  `crm_vues_retirer_2026_11()` (une fois par jour, cron et `read_state`) ne les retire que PROUVÉ inutilisées —
+  aucune requête qui les nomme dans `performance_schema.events_statements_summary_by_digest` depuis 3 jours,
+  comptés depuis le premier regard ; `performance_schema` illisible OU qui ne mesure pas nos propres requêtes
+  (`crm_settings` absent des empreintes) = RIEN n'est retiré (dit). `crm_meta_connexion` est sauvegardée en
+  JSON (`meta_connexion_sauvegarde_2026_11`) avant d'être retirée ; `prefixe_crm.php` ne recrée pas une vue
+  retirée. Bilan `vues_retirer_2026_11` (diagnostic des données → `tools/diag-schema.php`, qui montre aussi
+  les lignes d'`erp_cles` par portail, les reprises et l'état de `performance_schema`). `mar_keys` (Marketing)
+  reste lue en repli jusqu'à sa suppression par le Marketing.
+- Tests faits en local (7 nov. 2026) : reprise complète rejouée sur une copie de la base (crm_keys,
+  réglages SMTP/Meta, jeton système, tables et réglages du Scouting, clé Google, compte TF Buddy) ; route
+  d'intégration (401 / 200) ; relais Meta (formulaire de Social appris de sa réponse, non traité ; validé et
+  inconnu traités) ; Social 701 tests, Marketing 615, MétaDonnée 121, Cockpit 92 — tous verts.
 
 ## Développement → Réseau et annexe 6 du DIP (1er nov. 2026)
 
@@ -1024,7 +1073,7 @@
 - **Serveur** `lib/reseau.php` (`GET /reseau[?frais=1]`, `PUT /reseau/annexe`), TOUT déduit :
   · Ouverts = boutiques « Ouvert » du Cockpit (`/stores`) ; CA = `/stores/perf` additionné par année
   civile (N-3, N-2, N-1) et « cette année » = les mois CLOS (`ytd`, comparé aux mêmes mois de N-1,
-  `ytdRef`) ; « depuis » = l'année de `opened` ; franchise / CP lus dans `shops` (même serveur) quand
+  `ytdRef`) ; « depuis » = l'année de `opened` ; franchise / CP = champs `franchise` / `cp` de `/stores` (7 nov. 2026 ; avant : la table `shops`) quand
   la colonne existe ; exploitant = `fr` du Cockpit. Une boutique est reliée à son emplacement par la
   ville (`reseau_ville`) : CA potentiel et CP de l'emplacement.
   · Les autres sections = le TYPE de la fiche (voir « Statuts du Réseau = Type de la fiche ») :
@@ -2249,71 +2298,42 @@
   franchise) : `tools/check-traduction.sh` le vérifie. Tests locaux : variable
   d'environnement `META_GRAPH_BASE` vers un faux serveur Graph.
 
-## Connexion Meta partagée avec Social & Ads (table `crm_meta_connexion`)
+## Connexion Meta commune (table `erp_cles`, lignes `meta_*`)
 
-- Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
-  (ou les mettre dans une table spécifique de la base) » ; choix : **table
-  commune**, la **MÊME application Meta**, les webhooks **relayés**. Le CRM,
-  la page franchise, le BO consultant et Social & Ads (dépôt `social`,
-  `/social`, dossier `/var/www/social`) partagent `atelierby_db`.
-- **`crm_meta_connexion`** (une ligne par clé : `cle`, `valeur`, `secret`,
-  `source`, `maj_le`, `par`) est créée et tenue par le CRM
-  (`meta_connexion_schema`, `_put`, `_get`, `_publier`, `_etat`). Clés :
-  `app_id`, `app_secret`*, `system_token`*, `system_token_type`,
-  `system_token_expire`, `page_id`, `page_token`*, `verify_token`*,
-  `webhook_url`, `graph_version` (* secret, jamais au navigateur) ;
-  `relais_social` (écrite par Social & Ads) ; `relais_dernier` (écrite par
-  l'API franchise). Publication : à chaque enregistrement du bloc Meta
-  (`PUT /settings`) et au début de « Connecter et tester » ; le **jeton de
-  l'utilisateur système** (prolongé s'il le fallait) y est gardé AVANT d'être
-  échangé contre le jeton de la Page — le CRM ne le gardait pas, or Social &
-  Ads en a besoin (Pages des boutiques, comptes publicitaires) ; le jeton de
-  Page est publié une fois confirmé. Reprise UNE fois des réglages existants :
-  `crm_meta_connexion_2026_10()` (drapeau `meta_connexion_2026_10`, appelée par
-  `ensure_crm_marketing_schema`) — sans le jeton système, jamais gardé : il
-  faut le recoller une fois puis « Connecter et tester » (l'écran le dit).
-- **Relais** : une application Meta n'a qu'UNE adresse de rappel pour les
-  Pages — celle de l'API franchise (`POST /meta/leads`). Elle relaie à
-  `relais_social` (`fl_meta_relayer`) le corps et la signature de Meta TELS
-  QUELS (Social & Ads la vérifie avec la même clé secrète) quand l'envoi
-  concerne Social & Ads : un lead d'un de SES formulaires
-  (`fl_form_social` = `social_meta_objet`, kind `leadform`) ou un autre champ
-  que `leadgen`. Ces leads-là ne sont PAS traités par le CRM (ni au webhook ni
-  au rattrapage). Adresse publique muette (même serveur) : repli par
-  127.0.0.1, en-tête Host d'origine (http ou adresse IP), résolution forcée
-  pour un https par nom. Résultat dans `relais_dernier` (signature refusée =
-  la clé secrète gardée par Social & Ads diffère).
-- Écran : Paramètres → Intégrations → Formulaires Facebook / Instagram, une
-  ligne d'état sous les champs (`metaPartage` de `/settings`) : « ✓ Partagée
-  avec Social & Ads — jeton de l'utilisateur système (expire / n'expire pas) »
-  ou « ⚠ … collez le jeton de l'utilisateur système … », puis le dernier relais.
-- Côté Social & Ads : `Meta::config()` reprend la clé du CRM quand son propre
-  champ (`social_parametre`) est VIDE (`socMetaConnexion`, `Meta::sources`,
-  « · repris du CRM » à l'écran) ; « ↺ Reprendre la connexion du CRM »
-  (`POST /parametres/cles/crm`) vide ses clés ; `socMetaRelaisInscrire()`
-  (dans `socInstall`) inscrit `url_publique` + `api/v1/social/webhook` ; son
-  webhook ignore les leads d'un formulaire qui n'est pas le sien. Il ne crée
-  pas la table.
-- **En production (29 oct. 2026), deux applications différentes** : Social &
-  Ads a la sienne (2319340498885802, jeton système valide qui n'expire pas,
-  gardée — ses champs priment), le CRM la sienne (2028736351303891, bloquée
-  par Meta en octobre). D'où **« ⇄ Reprendre la connexion de Social & Ads »**
-  (client : « fais le bouton dans le CRM »), dans la même ligne d'état, montré
-  quand son application diffère de celle du CRM : `POST
-  /meta/reprendre-social` copie son application, sa clé secrète et le jeton de
-  son utilisateur système (`meta_social_connexion()` lit `social_parametre`,
-  valeurs JSON, LECTURE seule ; incomplet = 409) dans `meta_app_id`,
-  `meta_app_secret`, `meta_page_token`, garde l'ancienne connexion dans
-  `meta_avant_social` (JSON, secrets compris, jamais renvoyés ; pas écrasée
-  par un double clic), publie, puis l'écran lance « Connecter et tester » (jeton
-  de la Page tiré du jeton système, Page et adresse de rappel abonnées — les
-  leads de Social & Ads arrivent alors par le relais). **« ↩ Revenir à
-  l'application précédente »** (`POST /meta/reprendre-social/annuler`) remet
-  application, clé et jeton de Page gardés, vide le jeton système partagé (le
-  sien n'a jamais été gardé : l'écran redemande de le coller). Côté Meta, il
-  faut que l'utilisateur système de cette application ait la Page de
-  recrutement parmi ses ressources et l'accès aux prospects : « Connecter et
-  tester » le dit sinon.
+- Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads (ou les mettre dans une table
+  spécifique de la base) » ; choix : **table commune**, la **MÊME application Meta**, les webhooks **relayés** ;
+  7 nov. 2026 : la table commune est `erp_cles` (voir « Clés : erp_cles »). Les réglages du bloc Meta SONT les
+  lignes communes (`meta_app_id`, `meta_app_secret`*, `meta_page_id`, `meta_page_token`*, `meta_verify_token`*,
+  `meta_callback_url`) ; « Connecter et tester » y garde le **jeton de l'utilisateur système**
+  (`meta_system_token`*, son type et son expiration — prolongé s'il le fallait) AVANT de l'échanger contre le
+  jeton de la Page : Social en a besoin (Pages des boutiques, comptes publicitaires). `meta_connexion_put/_get`
+  (`index.php`) écrivent et lisent ces lignes (`meta_cle_erp` : `webhook_url` → `meta_callback_url`, sinon
+  `meta_<clé>`) ; `meta_connexion_publier` ne pose plus que `meta_graph_version`. (* secret.) L'ancienne table
+  `crm_meta_connexion` a été reprise une fois (`cles_migrer`) puis attend son retrait (C11).
+- **Relais (C9)** : une application Meta n'a qu'UNE adresse de rappel pour les Pages — celle de l'API
+  franchise (`POST /meta/leads`). Les leads d'un formulaire **validé** par le CRM (`meta_forms`) y sont traités ;
+  ceux d'un autre formulaire et tout autre champ que `leadgen` sont relayés à `meta_relais_social`
+  (`fl_meta_relayer`, corps et signature de Meta TELS QUELS) — **le CRM ne lit plus la table des formulaires de
+  Social** : Social RÉPOND quels formulaires sont les siens (`formulaires`), retenus dans
+  `crm_settings.meta_forms_social` (`fl_forms_social_retenir`, 500 au plus) ; ses leads-là ne sont pas traités,
+  les autres attendent leur validation (statut « attente », comme avant). Le rattrapage horaire demande d'abord
+  la liste à Social (`fl_forms_social_sync` → `GET …/social/integration/formulaires`, jeton de service, une fois
+  par heure au plus) et saute ses formulaires. Adresse publique muette (même serveur) : repli par 127.0.0.1.
+  Résultat dans `meta_relais_dernier` (signature refusée = la clé secrète gardée par Social diffère).
+- Écran : Paramètres → Connexions → Meta, une ligne d'état sous les champs (`metaPartage` de `/settings`) :
+  « ✓ Connexion commune (Marketing, Pilotage) — jeton de l'utilisateur système (expire / n'expire pas) » ou
+  « ⚠ Les autres portails ne peuvent pas encore s'en servir : collez le jeton… », puis le dernier relais.
+- Côté Social (dépôt `marketing`, `api/social`) : `Meta::config()` prend sa propre clé (`erp_cles`,
+  `mar.social.*`, chiffrée), et la clé commune quand la sienne est VIDE (`socMetaConnexion` : lignes `meta_*`
+  de portail `commun`) ; `socMetaRelaisInscrire()` écrit `meta_relais_social` ; son webhook répond
+  `formulaires` ; « ↺ Reprendre la connexion du CRM » vide ses clés. Côté Cockpit (MétaDonnée, `mdMetaCrm`) :
+  les mêmes lignes communes, jamais écrites.
+- **En production (29 oct. 2026), deux applications différentes** : Social a la sienne (2319340498885802,
+  jeton système valide qui n'expire pas — ses champs priment), le CRM la sienne (2028736351303891, bloquée par
+  Meta en octobre). L'ancien bouton « ⇄ Reprendre la connexion de Social & Ads » (il lisait les tables de
+  Social) est RETIRÉ le 7 nov. 2026 (C4) ; **« ↩ Revenir à l'application précédente »** (`POST
+  /meta/reprendre-social/annuler`, la connexion gardée dans `meta_avant_social`) reste. Pour une seule
+  application : saisir celle de Social dans le bloc Meta du CRM (elle devient la connexion commune).
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
@@ -3652,7 +3672,7 @@
   `GET /reseau/boutiques` (`reseau_boutiques`, `lib/newsletters.php`) = les
   boutiques ACTIVES du Cockpit (`/stores`, statut « Ouvert » = `shops.active`) et,
   parmi elles, celles sous franchise — l'API ne rend pas ce drapeau : il est lu
-  dans la table `shops` du même serveur (`is_franchise`, celle que l'API lit).
+  dans le champ `franchise` de `/stores` (7 nov. 2026 ; avant : la table `shops` du Cockpit).
   Origine « Cockpit » (info-bulle : les boutiques comptées) ; Cockpit muet ou
   drapeau illisible = la condition du réseau, dit en ambre. Générer ET l'assistant.
   **Conditions du contrat** (client, 31 oct. 2026 : « un petit reload à côté du
@@ -4074,7 +4094,7 @@
 - Client, oct. 2026 : « connecte TF Buddy, toutes les données de connexion
   sont dans le BO consultant ». TF Buddy (Franchise Buddy,
   https://atelierby.tfbuddy.com/api/v1) : le CRM se connecte avec le COMPTE
-  CONSULTANT du BO consultant — réglage `panelApi` de `ceo_app_setting` (même
+  CONSULTANT de l'ERP — `tfbuddy_*` d'`erp_cles` (7 nov. 2026 ; avant : réglage `panelApi` de `ceo_app_setting`, même
   base, `{base, phone, password}`), LU, jamais écrit ni renvoyé au navigateur ;
   à défaut `PANEL_API_*`. Même connexion que le BO (`PanelApi`,
   `POST /consultant/auth/login`, jeton JWT).
@@ -5635,7 +5655,9 @@
   emplacements : `crm_cd_opportunities`, `crm_cd_candidates`…), `fl_*` →
   **`crm_fl_*`** (page franchise : `crm_fl_meta_leads`, `crm_fl_leads`…),
   `meta_connexion` → **`crm_meta_connexion`**. Les `ceo_*` (BO consultant,
-  côté TF Buddy — dont `ceo_scouting_*` et `ceo_app_setting`) NE bougent pas.
+  côté TF Buddy — dont `ceo_scouting_*` et `ceo_app_setting`) NE bougent pas (le CRM a, depuis le 7 nov. 2026,
+  ses propres `crm_scouting_*` et ne lit plus ces tables-là). Les vues aux anciens noms sont retirées dès
+  qu'elles sont prouvées inutilisées (C11, voir « Clés : erp_cles »).
   Une nouvelle table de ce dépôt commence par `crm_`.
 - **`prefixe_crm.php`** (copie IDENTIQUE dans `app/crm/api`, `app/api`,
   `app/franchise/api`, `app/pwa_rec_own/api` — `tools/check-traduction.sh`),

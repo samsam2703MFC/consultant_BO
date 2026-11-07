@@ -1398,13 +1398,13 @@ export type AiSettings = {
   metaCronOuvert?: string | null
   /** Première connexion réussie (« Connecter et tester ») ; vide = jamais. */
   metaConnecteLe?: string
-  /** Connexion partagée avec Social & Ads (table crm_meta_connexion) — jamais un secret. */
+  /** Connexion Meta commune (table erp_cles) — jamais un secret. */
   /** Adresse du portail de formation (module Formation du Cockpit). */
   portailFormation?: string
   metaPartage?: { systemToken: boolean; systemTokenLe: string; systemTokenType: string; systemTokenExpire: string; relaisSocial: string
     relaisDernier: { at: string; ok: boolean; code: number; erreur: string } | null
     /** Application Meta de Social & Ads ('' = pas de connexion complète) et celle gardée avant de la reprendre. */
-    socialAppId?: string; avant?: { appId: string; at: string; par: string } | null }
+    avant?: { appId: string; at: string; par: string } | null }
   /** Bilan du dernier rattrapage horaire lancé par le cron (null = jamais passé). */
   metaCronResult?: { at: string; ok: boolean; error?: string | null; crees?: number; erreurs?: number } | null
   /** Dernier passage du cron (/cron/fetch), « AAAA-MM-JJ HH:MM:SS » ; vide = jamais. */
@@ -2368,10 +2368,10 @@ export type MetaEtape = { titre: string; ok: boolean; detail: string }
 /** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel).
  *  `settings` : les réglages après la connexion (adresse de rappel figée, jeton
  *  de Page échangé) — absents quand elle s'arrête avant (réglages manquants, refus). */
-/** « ⇄ Reprendre la connexion de Social & Ads » (ou, `annuler`, revenir à l'application d'avant) : les réglages à jour, ou l'erreur. */
-export async function repriseSocial(annuler = false): Promise<{ ok: boolean; settings?: AiSettings; error?: string }> {
+/** « ↩ Revenir à l'application précédente » (gardée avant l'ancienne reprise de celle de Social & Ads) : les réglages à jour, ou l'erreur. */
+export async function repriseSocial(_annuler = true): Promise<{ ok: boolean; settings?: AiSettings; error?: string }> {
   try {
-    const r = await apiFetch(annuler ? '/meta/reprendre-social/annuler' : '/meta/reprendre-social', { method: 'POST' })
+    const r = await apiFetch('/meta/reprendre-social/annuler', { method: 'POST' })
     const d = await r.json().catch(() => null)
     return d && typeof d.ok === 'boolean' ? d : { ok: false, error: 'Réponse inattendue du serveur.' }
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
@@ -3159,7 +3159,7 @@ export type Expansion = { id: number; nom: string; commune: string; communeLocal
 export type ZoneRetenue = { id: number; nom: string; commune: string; arr: string; prov: string; lat: number; lng: number; menages: number; ca: number; score: number; le: string; expansionId: number | null }
 export type ExpQuestion = { key: string; label: string; options: string[] }
 export type MetaAdsEtat = { appId: string; appSecretSet: boolean; tokenSet: boolean; pageId: string; act: string; version: string
-  dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; reprisSocial: string; pret: boolean; erreur?: string; source?: string
+  dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; pret: boolean; erreur?: string; source?: string
   jeton?: { valide: boolean; type: string; expire: number; permissions: string[]; appOk: boolean; manque: string[] }
   comptes?: { id: string; nom: string; statut: number; devise: string }[]; pages?: { id: string; nom: string }[] }
 export type ExpListe = { expansions: Expansion[]; zones?: ZoneRetenue[]; meta: MetaAdsEtat; questions: Record<'fr' | 'nl', ExpQuestion[]>; apport: Record<'fr' | 'nl', ExpQuestion>
@@ -3225,7 +3225,6 @@ export const lireGoogleConcurrents = (rows: { id: string; name: string; lat: num
 export const lireMetaAds = (verifier = false) => agJson<MetaAdsEtat>('/meta-ads' + (verifier ? '?verifier=1' : ''))
 export const reglerMetaAds = (p: Partial<{ appId: string; appSecret: string; token: string; pageId: string; act: string; dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; verifier: boolean }>) =>
   agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reglages', 'PUT', p)
-export const reprendreClesSocial = () => agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reprendre-social', 'POST', {})
 export const publicationsPage = () => agJson<{ publications: ExpPublication[] }>('/meta-ads/publications')
-export type CleIntegration = { nom: string; integration: string; indice: string; le: string; par: string; lisible: boolean }
+export type CleIntegration = { nom: string; portail: string; integration: string; indice: string; le: string; par: string; lisible: boolean }
 export const lireCles = () => agJson<{ cles: CleIntegration[]; reprise: { le?: string; passees?: string[]; echecs?: string[]; illisibles?: string[]; erreur?: string } | null }>('/cles')

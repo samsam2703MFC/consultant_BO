@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Scouting — recopié du BO consultant (consultant_BO, octobre 2026) : le CRM
  * en garde SA copie, pour toujours (client : « copie tout le module scouting
  * dans le CRM, il restera là pour toujours »). Même code, mêmes tables
- * (ceo_scouting_*, base commune) ; adaptations au CRM dans socle.php.
+ * (crm_scouting_*, base commune) ; adaptations au CRM dans socle.php.
  */
 /**
  * Scouting commercial — le cache OpenStreetMap, côté serveur.
@@ -13,7 +13,7 @@ declare(strict_types=1);
  * Les boulangeries, communes et lieux peuplés de Belgique viennent d'Overpass,
  * en neuf secteurs. Interroger Overpass prend une à trois minutes par secteur :
  * l'écran ne le fait donc plus lui-même quand l'API répond. Il lit la table
- * `ceo_scouting_tile`, et c'est le serveur qui rafraîchit — chaque semaine par
+ * `crm_scouting_tile`, et c'est le serveur qui rafraîchit — chaque semaine par
  * cron (bin/scouting_refresh.php), ou à la demande, secteur par secteur
  * (POST /scouting/refresh/{n}, le bouton « Recharger les données »).
  *
@@ -201,7 +201,7 @@ final class ScoutingOsm
      * laisse les secteurs 0 à 8 intacts.
      * ------------------------------------------------------------------- */
 
-    /** Décalage des secteurs de zoning dans `ceo_scouting_tile`. */
+    /** Décalage des secteurs de zoning dans `crm_scouting_tile`. */
     public const ZONING_BASE = 100;
 
     /** Une zone plus petite que cela n'est pas un zoning : c'est une parcelle. */
@@ -275,7 +275,7 @@ final class ScoutingOsm
     public static function stocker(int $secteur, array $d): void
     {
         $ts = (int) round(((float) ($d['t'] ?? 0)) / 1000);
-        Db::exec('INSERT INTO ceo_scouting_tile (sector, fetched_at, payload) VALUES (?,?,?)'
+        Db::exec('INSERT INTO crm_scouting_tile (sector, fetched_at, payload) VALUES (?,?,?)'
             . ' ON DUPLICATE KEY UPDATE fetched_at = VALUES(fetched_at), payload = VALUES(payload)',
             [$secteur, date('Y-m-d H:i:s', $ts > 0 ? $ts : time()), json_encode($d, JSON_UNESCAPED_UNICODE)]);
     }
@@ -302,7 +302,7 @@ final class ScoutingOsm
     public static function ages(): array
     {
         $out = [];
-        foreach (Db::rows('SELECT sector, fetched_at FROM ceo_scouting_tile') as $r) {
+        foreach (Db::rows('SELECT sector, fetched_at FROM crm_scouting_tile') as $r) {
             $out[(int) $r['sector']] = strtotime((string) $r['fetched_at']) ?: 0;
         }
         return $out;

@@ -2629,21 +2629,35 @@ function doc_valeurs_ecrire(string $prospect, array $valeurs): int
 /*
  * TF Buddy (Franchise Buddy, atelierby.tfbuddy.com) — le référentiel de formation du
  * réseau (client, oct. 2026 : « connecte TF Buddy, toutes les données de connexion sont
- * dans le BO consultant »). Le CRM se connecte avec le compte consultant du BO
- * consultant : réglage `panelApi` de `ceo_app_setting` (même base), lu, jamais écrit,
- * jamais renvoyé au navigateur ; à défaut PANEL_API_*. Lecture seule : compétences
+ * dans le BO consultant »). Le CRM se connecte avec le compte consultant de l'ERP, rangé dans la
+ * table commune erp_cles (tfbuddy_base, tfbuddy_phone, tfbuddy_password — écrits par le Cockpit,
+ * « Mon compte », et repris UNE fois de son réglage panelApi le 7 nov. 2026) ; jamais renvoyé au
+ * navigateur ; à défaut PANEL_API_*. Lecture seule : compétences
  * (GET /competencies) et évaluations de validation (GET /operational-framework/trainings),
  * gardées 6 h dans `tfb_referentiel` ; TF Buddy muet = la dernière lecture, dite.
  */
 const TFB_GARDE = 21600;
 
-function tfb_config(): array
+/** Reprise UNE fois : le compte TF Buddy du réglage panelApi du Cockpit passe dans erp_cles (s'il n'y est pas). */
+function tfb_reprise_2026_11(): void
 {
-    $s = [];
+    if (setting('tfbuddy_reprise_2026_11') !== null) return;
+    setting_put('tfbuddy_reprise_2026_11', date('Y-m-d H:i:s'));
+    if (setting('tfbuddy_phone') !== null) return;
     try {
         $v = db()->query("SELECT value FROM ceo_app_setting WHERE `key` = 'panelApi'")->fetchColumn();
         $s = is_string($v) ? (json_decode($v, true) ?: []) : [];
-    } catch (Throwable $e) { /* BO consultant absent */ }
+    } catch (Throwable $e) { return; /* Cockpit absent */ }
+    foreach (['base' => 'tfbuddy_base', 'phone' => 'tfbuddy_phone', 'password' => 'tfbuddy_password'] as $k => $nom) {
+        $x = $s[$k] ?? null;
+        if (is_string($x) && trim($x) !== '') setting_put($nom, trim($x));
+    }
+}
+
+function tfb_config(): array
+{
+    tfb_reprise_2026_11();
+    $s = ['base' => setting('tfbuddy_base'), 'phone' => setting('tfbuddy_phone'), 'password' => setting('tfbuddy_password')];
     $val = static function (string $k, string $env, string $def = '') use ($s): string {
         $v = $s[$k] ?? null;
         if (is_string($v) && trim($v) !== '') return trim($v);
@@ -2685,7 +2699,7 @@ function tfb_liste($r): ?array
 function tfb_lire(): array
 {
     $c = tfb_config();
-    if ($c['phone'] === '' || $c['password'] === '') return ['erreur' => 'Compte TF Buddy du BO consultant non configuré (BO consultant → Mon compte).'];
+    if ($c['phone'] === '' || $c['password'] === '') return ['erreur' => 'Compte TF Buddy de l’ERP non configuré (Cockpit → Mon compte ; table erp_cles).'];
     [$code, $res, $err] = tfb_http('POST', $c['base'] . '/consultant/auth/login', ['phone' => $c['phone'], 'password' => $c['password']]);
     $tok = null;
     foreach ([$res['access_token'] ?? null, $res['token'] ?? null, $res['data']['access_token'] ?? null, $res['data']['token'] ?? null] as $x) {
@@ -3558,7 +3572,7 @@ function document_get(int $id): ?array
 /** Read a single setting value, or null. */
 function setting(string $key): ?string
 {
-    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // crm_keys d'abord
+    if (cles_est($key) && ($c = cles_lire(db(), $key)) !== null) return $c;   // erp_cles d’abord
     try {
         $st = db()->prepare('SELECT svalue FROM crm_settings WHERE skey = ?');
         $st->execute([$key]);
@@ -3569,11 +3583,11 @@ function setting(string $key): ?string
 
 function setting_put(string $key, string $value): void
 {
-    // Une clé d'intégration va dans crm_keys (table des clés, valeur en base) ; sa ligne de crm_settings est retirée.
+    // Une clé d’intégration (ou un réglage partagé) va dans erp_cles, la table commune de l’ERP ; sa ligne de crm_settings est retirée.
     if (cles_est($key)) {
         $par = '';
         try { $u = function_exists('crm_current_user') ? crm_current_user() : null; $par = (string) ($u['name'] ?? $u['email'] ?? ''); } catch (Throwable $e) {}
-        try { if (cles_ecrire(db(), $key, $value, $par)) return; } catch (Throwable $e) { error_log('crm keys: ' . $e->getMessage()); }
+        try { if (cles_ecrire(db(), $key, $value, $par)) return; } catch (Throwable $e) { error_log('erp_cles: ' . $e->getMessage()); }
     }
     db()->prepare('INSERT INTO crm_settings (skey, svalue) VALUES (?, ?) ON DUPLICATE KEY UPDATE svalue = VALUES(svalue)')
         ->execute([$key, $value]);
@@ -4214,122 +4228,43 @@ function meta_callback_refus(string $cb): ?string
     return null;
 }
 
-/* ---- Connexion Meta partagée (table crm_meta_connexion) ----
- * Client, oct. 2026 : « copier les connexions Meta du CRM vers Social & Ads
- * (ou les mettre dans une table spécifique de la base) » — choix : une table
- * commune, la MÊME application Meta, les webhooks relayés. Le CRM, la page
- * franchise, le BO et Social & Ads partagent atelierby_db : `crm_meta_connexion`
- * est leur point de rencontre (une ligne par clé). Le CRM y PUBLIE sa
- * connexion à chaque enregistrement du bloc Meta et à chaque « Connecter et
- * tester » — jeton de l'utilisateur système compris, qu'il ne gardait pas (il
- * n'en tirait que le jeton de la Page, qui ne suffit pas à Social & Ads :
- * Pages des boutiques, comptes publicitaires). Social & Ads la lit quand ses
- * propres champs sont vides, et y inscrit l'adresse de son webhook
- * (`relais_social`) : une application Meta n'a qu'UNE adresse de rappel pour
- * les Pages — celle de l'API franchise, qui lui relaie ce qui le concerne
- * (`fl_meta_relayer`, résultat dans `relais_dernier`).
- * Clés : app_id, app_secret*, system_token*, system_token_type,
- * system_token_expire, page_id, page_token*, verify_token*, webhook_url,
- * graph_version (* = secret : jamais renvoyé au navigateur). */
-function meta_connexion_schema(): bool
-{
-    static $ok = null;
-    if ($ok !== null) return $ok;
-    try {
-        db()->exec("CREATE TABLE IF NOT EXISTS crm_meta_connexion (
-            cle VARCHAR(48) NOT NULL PRIMARY KEY,
-            valeur TEXT NOT NULL,
-            secret TINYINT(1) NOT NULL DEFAULT 0,
-            source VARCHAR(32) NOT NULL DEFAULT '',
-            maj_le DATETIME NOT NULL,
-            par VARCHAR(120) NULL
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-        return $ok = true;
-    } catch (Throwable $e) { error_log('crm_meta_connexion: ' . $e->getMessage()); return $ok = false; }
-}
-/** Écrit une clé de la connexion partagée ; date et auteur ne bougent que si la valeur change. */
+/* ---- Connexion Meta partagée (table commune erp_cles) ----
+ * Client, oct. 2026 : une connexion Meta commune au CRM, à Social (Marketing) et à MétaDonnée (Pilotage), la
+ * MÊME application, les webhooks relayés ; 7 nov. 2026 : « les clés dans une table commune pour tout l'ERP ».
+ * Les réglages du bloc Meta SONT ces lignes communes de erp_cles (meta_app_id, meta_app_secret*, meta_page_id,
+ * meta_page_token*, meta_verify_token*, meta_callback_url) ; « Connecter et tester » y ajoute le jeton de
+ * l'utilisateur système (meta_system_token*, son type et son expiration) — Social en a besoin (Pages des
+ * boutiques, comptes publicitaires). Social y inscrit l'adresse de son webhook (meta_relais_social) : une
+ * application Meta n'a qu'UNE adresse de rappel pour les Pages, celle de l'API franchise, qui lui relaie ce qui
+ * le concerne (fl_meta_relayer, résultat dans meta_relais_dernier). (* = secret : jamais au navigateur.)
+ * L'ancienne table crm_meta_connexion a été reprise une fois (cles_migrer) puis retirée. */
+function meta_cle_erp(string $cle): string { return $cle === 'webhook_url' ? 'meta_callback_url' : 'meta_' . $cle; }
+/** Écrit une clé de la connexion partagée (vide = retirée) ; date et auteur ne bougent que si la valeur change. */
 function meta_connexion_put(string $cle, string $valeur, bool $secret = false): void
 {
-    if (!meta_connexion_schema()) return;
     $par = '';
     try { $par = (string) (crm_current_user()['name'] ?? ''); } catch (Throwable $e) { }
-    try {
-        // MySQL applique les affectations dans l'ordre : date et auteur sont
-        // comparés à l'ANCIENNE valeur, avant qu'elle ne soit remplacée.
-        db()->prepare("INSERT INTO crm_meta_connexion (cle, valeur, secret, source, maj_le, par) VALUES (?, ?, ?, 'crm', NOW(), ?)
-            ON DUPLICATE KEY UPDATE maj_le = IF(valeur <=> VALUES(valeur), maj_le, VALUES(maj_le)),
-                par = IF(valeur <=> VALUES(valeur), par, VALUES(par)),
-                valeur = VALUES(valeur), secret = VALUES(secret), source = VALUES(source)")
-            ->execute([$cle, $valeur, $secret ? 1 : 0, $par !== '' ? mb_substr($par, 0, 120) : null]);
-    } catch (Throwable $e) { error_log("crm_meta_connexion $cle: " . $e->getMessage()); }
+    try { cles_ecrire(db(), meta_cle_erp($cle), $valeur, $par); } catch (Throwable $e) { error_log("erp_cles meta $cle: " . $e->getMessage()); }
 }
-/** Une ligne de la connexion partagée (valeur, date), ou null. */
+/** Une ligne de la connexion partagée (valeur, date, portail qui l'a écrite), ou null. */
 function meta_connexion_get(string $cle): ?array
 {
-    if (!meta_connexion_schema()) return null;
-    try {
-        $st = db()->prepare('SELECT valeur, maj_le, source FROM crm_meta_connexion WHERE cle = ?');
-        $st->execute([$cle]);
-        $r = $st->fetch();
-        return $r ?: null;
-    } catch (Throwable $e) { return null; }
+    $r = cles_ligne(db(), meta_cle_erp($cle));
+    return $r ? ['valeur' => (string) $r['valeur'], 'maj_le' => (string) $r['maj_le'], 'source' => (string) $r['portail']] : null;
 }
-/**
- * Publie les réglages du bloc Meta. Le jeton de la Page n'en fait pas partie :
- * avant « Connecter et tester », le champ « Jeton » porte le plus souvent
- * celui d'un utilisateur — c'est la connexion qui publie chaque jeton sous son
- * vrai nom. Une clé secrète vide n'efface rien (comme l'écran).
- */
+/** Le bloc Meta enregistré = déjà les lignes communes ; ne reste que la version de l'API Graph. */
 function meta_connexion_publier(): void
 {
-    meta_connexion_put('app_id', (string) setting('meta_app_id'));
-    $secret = trim((string) setting('meta_app_secret'));
-    if ($secret !== '') meta_connexion_put('app_secret', $secret, true);
-    meta_connexion_put('page_id', (string) setting('meta_page_id'));
-    meta_connexion_put('verify_token', meta_verify_token(), true);
-    meta_connexion_put('webhook_url', meta_callback_stored());
     meta_connexion_put('graph_version', META_GRAPH_VERSION);
 }
-/**
- * Reprise UNE fois de la connexion existante. Après un « Connecter et
- * tester » réussi (`meta_connecte_le`), le jeton gardé est celui de la Page :
- * il est publié comme tel. Le jeton de l'utilisateur système, lui, n'a jamais
- * été gardé : il faudra le recoller (l'écran le dit).
- */
-function crm_meta_connexion_2026_10(): void
-{
-    if (setting('meta_connexion_2026_10') !== null || !meta_connexion_schema()) return;
-    setting_put('meta_connexion_2026_10', date('Y-m-d H:i:s'));
-    if (trim((string) setting('meta_app_id')) === '' && trim((string) setting('meta_page_id')) === '') return;
-    meta_connexion_publier();
-    $pt = trim((string) setting('meta_page_token'));
-    if ($pt !== '' && setting('meta_connecte_le') !== null) meta_connexion_put('page_token', $pt, true);
-}
-/**
- * La connexion Meta de Social & Ads (sa table `social_parametre`, même base,
- * valeurs en JSON) — lue, jamais écrite. Client, oct. 2026 : son application
- * marchait quand celle du CRM était bloquée par Meta ; « Reprendre la
- * connexion de Social & Ads » la copie ici. null = module absent ou connexion
- * incomplète (application, clé secrète et jeton de l'utilisateur système exigés).
- */
-function meta_social_connexion(): ?array
-{
-    // Social & Ads a renommé ses tables (social_parametre → mar_variable / mar_keys chiffrées) : la lecture
-    // de Publicités Meta (mads_social_lire) sait les lire toutes.
-    require_once __DIR__ . '/lib/meta_ads.php';
-    $v = [];
-    foreach (mads_social_lire()['valeurs'] as $k => $d) $v[(string) $k] = trim(is_scalar($d) ? (string) $d : '');
-    $c = ['appId' => preg_replace('/\D/', '', $v['meta_app_id'] ?? ''), 'appSecret' => $v['meta_app_secret'] ?? '', 'systemToken' => $v['meta_system_token'] ?? ''];
-    return in_array('', $c, true) ? null : $c;
-}
-/** La connexion gardée avant la reprise de celle de Social & Ads (« Revenir à l'application précédente »), ou null. */
+/** La connexion gardée avant l'ancienne reprise de celle de Social & Ads (« Revenir à l'application précédente »), ou null. */
 function meta_avant_social(): ?array
 {
     $d = json_decode((string) setting('meta_avant_social'), true);
     return is_array($d) && !empty($d['at']) ? $d : null;
 }
 
-/** Pour l'écran : ce que Social & Ads peut reprendre, et le dernier relais — jamais un secret. */
+/** Pour l'écran : le jeton de l'utilisateur système partagé et le dernier relais — jamais un secret. */
 function meta_connexion_etat(): array
 {
     $sys = meta_connexion_get('system_token');
@@ -4345,8 +4280,7 @@ function meta_connexion_etat(): array
         'systemTokenExpire' => $exp ? (string) $exp['valeur'] : '',
         'relaisSocial' => $relais ? (string) $relais['valeur'] : '',
         'relaisDernier' => is_array($d) ? $d : null,
-        // Application de Social & Ads (son ID seulement) et celle gardée avant de la reprendre.
-        'socialAppId' => ($soc = meta_social_connexion()) ? $soc['appId'] : '',
+        // Celle gardée avant l'ancienne reprise de la connexion de Social & Ads.
         'avant' => ($av = meta_avant_social()) ? ['appId' => (string) ($av['appId'] ?? ''), 'at' => (string) $av['at'], 'par' => (string) ($av['par'] ?? '')] : null,
     ];
 }
@@ -4371,8 +4305,11 @@ function crm_retenir_url_publique(): void
     $chemin = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
     if (!preg_match('#^(.*)/api(?:/|$)#', $chemin, $m)) return;
     $url = 'https://' . $host . rtrim($m[1], '/');
-    if (setting('crm_public_url') === $url) return;
-    try { setting_put('crm_public_url', $url); } catch (Throwable $e) { /* sans gravité */ }
+    try {
+        if (setting('crm_public_url') !== $url) setting_put('crm_public_url', $url);
+        // L'adresse de l'API du Recrutement, pour les autres portails (table commune erp_cles).
+        if (setting('rec_api_url') !== $url . '/api') setting_put('rec_api_url', $url . '/api');
+    } catch (Throwable $e) { /* sans gravité */ }
 }
 /**
  * Colonnes du journal venues avec la relecture (`reponses`, `lecteur_v`).
@@ -8918,7 +8855,7 @@ function ensure_crm_marketing_schema(): void
     static $done = false;
     if ($done) return;
     $done = true;
-    try { $b = cles_migrer(db()); if (!empty($b['erreur'])) error_log('crm keys: ' . $b['erreur']); } catch (Throwable $e) { error_log('crm keys: ' . $e->getMessage()); }
+    try { $b = cles_migrer(db()); if (!empty($b['erreur'])) error_log('erp_cles: ' . $b['erreur']); } catch (Throwable $e) { error_log('erp_cles: ' . $e->getMessage()); }
     try {
         db()->exec('CREATE TABLE IF NOT EXISTS crm_campaigns (
             id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -8962,7 +8899,6 @@ function ensure_crm_marketing_schema(): void
     crm_questionnaire_photo_2026_10();
     crm_etape1_formulaire_2026_10();
     crm_etape1_espace_2026_10();
-    crm_meta_connexion_2026_10();
     crm_sms_nl_2026_10();
     crm_sms_premier_2026_10();
     crm_dossier_trad_2026_10();
@@ -12862,6 +12798,7 @@ try {
         // en permanence alors qu'il tournait.
         $cronNow = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
         try { setting_put('cron_last_run', $cronNow); } catch (Throwable $e) { /* jamais bloquant */ }
+        try { crm_vues_retirer_2026_11(); } catch (Throwable $e) { error_log('crm vues : ' . $e->getMessage()); }
         // Plus de rappel automatique de rendez-vous (décision client). Il
         // partait 24 h avant, avec un texte écrit en dur que personne ne
         // pouvait relire ni modifier — le même reproche que les relances.
@@ -13122,6 +13059,19 @@ try {
         header('Content-Type: text/plain');
         echo 'OK';
         exit;
+    }
+    // Entre portails (7 nov. 2026) : le Pilotage (Cockpit) lit ici ce que le Scouting du Recrutement tient —
+    // positions des magasins pointées sur la carte, données d'étude saisies — au lieu de lire nos tables.
+    // Jeton de service de erp_cles (en-tête X-Service-Token), lecture seule.
+    if ($method === 'GET' && preg_match('#^/v1/integration/recrutement/scouting-(reseau|magasins)$#', $path, $mi)) {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        require_once __DIR__ . '/lib/scouting/socle.php';
+        sc_schema();
+        $pos = sc_reglage('scoutingReseau');
+        $sai = sc_reglage('scoutingMagasins');
+        out($mi[1] === 'reseau'
+            ? ['positions' => is_array($pos) ? $pos : new stdClass(), 'saisies' => is_array($sai) ? $sai : new stdClass()]
+            : ['saisies' => is_array($sai) ? $sai : new stdClass()]);
     }
     if (($method === 'POST' || $method === 'GET') && $path === '/sms/recu') {
         $cle = trim((string) setting('sms_reponse_cle'));
@@ -15771,10 +15721,10 @@ try {
         $r = expansion_route($method, $path, crm_current_user() ?? []);
         if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, $c); }
     }
-    /* --- Clés d'intégration (crm_keys, valeur en base) : la liste, jamais une valeur (administrateur) --- */
+    /* --- Clés d'intégration (erp_cles, table commune) : la liste, jamais une valeur (administrateur) --- */
     if ($method === 'GET' && $path === '/cles') {
         require_crm_admin();
-        out(['cles' => cles_liste(db()), 'reprise' => json_decode((string) setting('cles_2026_11b'), true)]);
+        out(['cles' => cles_liste(db()), 'reprise' => json_decode((string) setting('cles_erp_2026_11'), true)]);
     }
 
     /* --- Développement → Agences : agences immobilières et promoteurs --- */
@@ -16039,29 +15989,8 @@ try {
     // appartient à CETTE application-là. Tout répondait ✓ (la Page se lit,
     // les formulaires aussi, l'abonnement « réussit »)… et c'est l'Explorer
     // qui était abonné : aucun webhook ne nous parvenait jamais.
-    // « ⇄ Reprendre la connexion de Social & Ads » : son application, sa clé
-    // secrète et le jeton de son utilisateur système deviennent ceux du CRM ;
-    // l'écran lance ensuite « Connecter et tester » (qui en tire le jeton de
-    // la Page, abonne la Page et l'adresse de rappel). La connexion d'avant
-    // est GARDÉE (meta_avant_social) : « Revenir à l'application précédente ».
-    // Même ouverture que le bloc Meta (tout compte connecté).
-    if ($method === 'POST' && $path === '/meta/reprendre-social') {
-        $soc = meta_social_connexion();
-        if ($soc === null) out(['ok' => false, 'error' => "Social & Ads n'a pas de connexion Meta complète (application, clé secrète, jeton de l'utilisateur système)."], 409);
-        $u = crm_current_user();
-        // Déjà sur l'application de Social & Ads (double clic) : on ne remplace
-        // pas la sauvegarde de l'ancienne par la nouvelle.
-        if ((string) setting('meta_app_id') !== $soc['appId']) {
-            setting_put('meta_avant_social', (string) json_encode(['appId' => (string) setting('meta_app_id'), 'appSecret' => (string) setting('meta_app_secret'),
-                'pageToken' => (string) setting('meta_page_token'), 'at' => date('Y-m-d H:i:s'), 'par' => (string) ($u['name'] ?? '')], JSON_UNESCAPED_UNICODE));
-        }
-        setting_put('meta_app_id', $soc['appId']);
-        setting_put('meta_app_secret', $soc['appSecret']);
-        setting_put('meta_page_token', $soc['systemToken']);
-        meta_connexion_publier();
-        audit_log('meta_reprise_social', 'settings', 'meta', ['app' => $soc['appId']]);
-        out(['ok' => true, 'settings' => settings_public()]);
-    }
+    // « ↩ Revenir à l'application précédente » : défait l'ancienne reprise de la connexion de Social & Ads
+    // (le bouton « Reprendre » est retiré le 7 nov. 2026 : le CRM ne lit plus les tables de Social).
     if ($method === 'POST' && $path === '/meta/reprendre-social/annuler') {
         $av = meta_avant_social();
         if ($av === null) out(['ok' => false, 'error' => "Aucune connexion précédente n'est gardée."], 409);
@@ -17908,9 +17837,83 @@ try {
     out(['error' => 'server_error'], 500);
 }
 
+/**
+ * C11 de l'indépendance des portails (7 nov. 2026) : les vues de compatibilité posées par prefixe_crm.php
+ * (anciens noms cd_*, fl_*, meta_connexion → crm_*) et la table crm_meta_connexion (remplacée par erp_cles)
+ * ne sont retirées qu'une fois PROUVÉ que plus rien ne les lit : aucune requête qui les nomme dans
+ * performance_schema (events_statements_summary_by_digest) depuis 3 jours, compté depuis
+ * qu'on regarde. Pas de performance_schema lisible = rien n'est retiré (dit dans le bilan). Une fois par jour
+ * au plus (cron, premier chargement). crm_meta_connexion est sauvegardée (JSON) avant d'être retirée.
+ * Bilan : crm_settings.vues_retirer_2026_11.
+ */
+function crm_vues_retirer_2026_11(): void
+{
+    $repos = 3;   // jours sans aucune lecture avant de retirer
+    $b = json_decode((string) setting('vues_retirer_2026_11'), true);
+    $b = is_array($b) ? $b : ['depuis' => date('Y-m-d H:i:s'), 'retirees' => [], 'vues' => []];
+    if (!empty($b['fini']) || (string) ($b['vu_le'] ?? '') === date('Y-m-d')) return;
+    $b['vu_le'] = date('Y-m-d');
+    $pdo = db();
+    $cibles = array_merge(PREFIXE_CRM_TABLES, ['crm_meta_connexion']);
+    try {
+        $st = $pdo->prepare('SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (' . implode(',', array_fill(0, count($cibles), '?')) . ')');
+        $st->execute($cibles);
+        $existe = [];
+        foreach ($st->fetchAll() as $r) $existe[(string) $r['TABLE_NAME']] = (string) $r['TABLE_TYPE'];
+        // Les requêtes vues par le serveur, avec leur dernière date : un ancien nom cité = encore lu.
+        $lu = [];
+        $mesure = false;   // performance_schema enregistre-t-il vraiment ? (nos propres requêtes y figurent)
+        try {
+            foreach ($pdo->query("SELECT DIGEST_TEXT, LAST_SEEN FROM performance_schema.events_statements_summary_by_digest WHERE SCHEMA_NAME = DATABASE() AND DIGEST_TEXT IS NOT NULL") as $r) {
+                if (!$mesure && str_contains((string) $r['DIGEST_TEXT'], '`crm_settings`')) $mesure = true;
+                foreach ($cibles as $t) {
+                    if (preg_match('/`' . preg_quote($t, '/') . '`/', (string) $r['DIGEST_TEXT']) && (!isset($lu[$t]) || (string) $r['LAST_SEEN'] > $lu[$t])) $lu[$t] = (string) $r['LAST_SEEN'];
+                }
+            }
+        } catch (Throwable $e) {
+            $b['erreur'] = 'performance_schema illisible : rien n’est retiré (' . mb_substr($e->getMessage(), 0, 120) . ')';
+            setting_put('vues_retirer_2026_11', (string) json_encode($b, JSON_UNESCAPED_UNICODE));
+            return;
+        }
+        if (!$mesure) {
+            $b['erreur'] = 'performance_schema ne mesure pas les requêtes de cette base : rien n’est retiré';
+            setting_put('vues_retirer_2026_11', (string) json_encode($b, JSON_UNESCAPED_UNICODE));
+            return;
+        }
+        unset($b['erreur']);
+        $seuil = date('Y-m-d H:i:s', time() - $repos * 86400);
+        $assezLongtemps = (string) $b['depuis'] <= $seuil;
+        foreach ($cibles as $t) {
+            $type = $existe[$t] ?? '';
+            if ($type === '') { if (!in_array($t, $b['retirees'], true)) $b['retirees'][] = $t; continue; }
+            $dernier = $lu[$t] ?? '';
+            $b['vues'][$t] = $dernier !== '' ? $dernier : 'jamais vu';
+            if (!$assezLongtemps || ($dernier !== '' && $dernier > $seuil)) continue;
+            if ($t === 'crm_meta_connexion') {
+                if ($type !== 'BASE TABLE') continue;
+                if (trim((string) setting('meta_connexion_sauvegarde_2026_11')) === '') {
+                    $rows = $pdo->query('SELECT * FROM crm_meta_connexion')->fetchAll();
+                    setting_put('meta_connexion_sauvegarde_2026_11', (string) json_encode($rows, JSON_UNESCAPED_UNICODE));
+                }
+                $pdo->exec('DROP TABLE crm_meta_connexion');
+            } else {
+                if ($type !== 'VIEW') continue;   // une vraie table à l'ancien nom n'est jamais touchée ici
+                $pdo->exec('DROP VIEW `' . $t . '`');
+            }
+            $b['retirees'][] = $t;
+            unset($b['vues'][$t]);
+        }
+        if (count(array_unique($b['retirees'])) >= count($cibles)) $b['fini'] = date('Y-m-d H:i:s');
+    } catch (Throwable $e) {
+        $b['erreur'] = mb_substr($e->getMessage(), 0, 200);
+    }
+    setting_put('vues_retirer_2026_11', (string) json_encode($b, JSON_UNESCAPED_UNICODE));
+}
+
 function read_state(): array
 {
     ensure_crm_marketing_schema();
+    try { crm_vues_retirer_2026_11(); } catch (Throwable $e) { error_log('crm vues : ' . $e->getMessage()); }
     ensure_followup_schema();
     ensure_parcours_schema();
     // Questionnaires remplis depuis l'espace candidat : on les classe avant de
