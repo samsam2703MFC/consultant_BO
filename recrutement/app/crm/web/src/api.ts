@@ -1238,12 +1238,6 @@ export async function saveImplReseau(ref: Record<string, number | string>): Prom
     return r.ok ? await r.json() : null
   } catch { return null }
 }
-/* ============ Chatbox candidat ↔ consultant (crm_chat_messages) ============ */
-/** Le pouls de la chatbox (fenêtre 30 jours) pour l'écran Analyse. */
-export type ChatStats = { messages30: number; candidats30: number; duCandidat30: number; nonLus: number }
-export async function chatStats(): Promise<ChatStats | null> {
-  try { const r = await apiFetch('/chat-stats'); return r.ok ? await r.json() : null } catch { return null }
-}
 
 /* Catalogue des postes (base de l'investissement) — ouvert aux consultants connectés.
    Chaque appel renvoie le référentiel réseau complet mis à jour. */
@@ -1351,10 +1345,7 @@ export type AiSettings = {
   leadMailEnabled?: boolean; leadMailTo?: string | null
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
-  portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
-  portalN2Stage?: number
   formNotifySubject?: string; formNotifyBody?: string
-  portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[] | null
   landingNumbers?: LandingNumbers | null
   landingTeam?: LandingTeamGroup[] | null
@@ -1429,10 +1420,7 @@ export async function saveSettings(data: {
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
   leadNotifySubject?: string; leadNotifyBody?: string
-  portalSections?: { videos: boolean; badges: boolean; documents: boolean; map: boolean; investors: boolean; agenda: boolean }
-  portalN2Stage?: number
   formNotifySubject?: string; formNotifyBody?: string
-  portalContactEmail?: string; portalWhatsapp?: string
   landingOffer?: LandingOfferItem[]
   landingNumbers?: LandingNumbers
   landingTeam?: LandingTeamGroup[]

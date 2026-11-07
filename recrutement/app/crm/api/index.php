@@ -144,66 +144,6 @@ function crm_log(?int $userId, string $email, string $event): void
 
 function crm_authenticated(): bool { return !empty($_SESSION['crm_auth']); }
 
-/* ---- Vidéothèque de l'espace candidat (crm_cd_videos) -------------------------
- * Gérée depuis Paramètres → Vidéothèque. La colonne video_url (lien YouTube/
- * Vimeo/mp4) s'ajoute toute seule : sans lien, la vidéo reste « à cocher vu ». */
-function ensure_portal_videos_schema(): void
-{
-    static $done = false;
-    if ($done) return;
-    $done = true;
-    try {
-        $has = (bool) db()->query("SHOW COLUMNS FROM crm_cd_videos LIKE 'video_url'")->fetch();
-        if (!$has) db()->exec('ALTER TABLE crm_cd_videos ADD COLUMN video_url VARCHAR(500) NULL');
-    } catch (Throwable $e) { /* table absente : les routes renverront vide */ }
-}
-
-function portal_video_row(array $r): array
-{
-    return [
-        'id' => (int) $r['id'], 'position' => (int) $r['position'],
-        'title' => (string) $r['title'], 'duration' => (string) $r['duration'],
-        'url' => (string) ($r['video_url'] ?? ''),
-        'requiresN2' => (int) ($r['requires_n2'] ?? 0) === 1,
-    ];
-}
-
-/** « Mes documents » de l'espace candidat (crm_cd_documents) — gérés depuis les
- *  paramètres du CRM. La table vient du schéma portail ; on la crée si le
- *  serveur n'a jamais importé ce schéma. */
-function ensure_portal_docs_schema(): void
-{
-    static $done = false;
-    if ($done) return;
-    $done = true;
-    try {
-        db()->exec(
-            "CREATE TABLE IF NOT EXISTS crm_cd_documents (
-               id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-               position    TINYINT UNSIGNED NOT NULL,
-               title       VARCHAR(160) NOT NULL,
-               meta        VARCHAR(160) NOT NULL,
-               status      ENUM('lu','a_lire','signe') NOT NULL DEFAULT 'a_lire',
-               icon        VARCHAR(40)  NOT NULL DEFAULT 'file',
-               requires_n2 TINYINT(1)   NOT NULL DEFAULT 0,
-               legal_note  VARCHAR(255) NULL
-             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-        );
-    } catch (Throwable $e) { /* droits manquants : les routes renverront vide */ }
-}
-
-function portal_doc_row(array $r): array
-{
-    return [
-        'id' => (int) $r['id'], 'position' => (int) $r['position'],
-        'title' => (string) $r['title'], 'meta' => (string) $r['meta'],
-        'requiresN2' => (int) ($r['requires_n2'] ?? 0) === 1,
-        'legalNote' => (string) ($r['legal_note'] ?? ''),
-    ];
-}
-
-
-
 /* ---- Formulaires du parcours (crm_forms / crm_form_fields) ----------------
  * Les questions posées au candidat étaient écrites en dur dans le portail :
  * en changer une demandait un déploiement. Elles vivent maintenant en base,
@@ -1032,58 +972,6 @@ function form_replace_fields(int $formId, array $fields): void
     }
 }
 
-
-
-/* ---- Accès à l'espace candidat depuis le CRM ------------------------------
- * Un candidat encodé à la main n'a pas encore de compte portail : il est créé
- * au moment où le consultant compose l'e-mail d'accueil, pas avant. On évite
- * ainsi un espace ouvert dont personne ne connaîtrait le mot de passe.
- * Le mot de passe en clair n'est jamais stocké : il est tiré au sort ici,
- * renvoyé une seule fois au navigateur pour remplir la variable {mdp}, et
- * seule son empreinte bcrypt reste en base. */
-function crm_temp_password(): string
-{
-    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sans O/0/I/1
-    $out = '';
-    for ($i = 0; $i < 10; $i++) $out .= $alphabet[random_int(0, 31)];
-    return $out;
-}
-
-/**
- * Empreinte d'un jeton de lien direct — DOIT rester identique à cd_link_hash()
- * de app/api/index.php : le CRM écrit le jeton, le portail le vérifie.
- */
-function crm_link_hash(string $token): string
-{
-    return hash('sha256', 'link:' . trim($token));
-}
-
-/** Table des jetons du portail — créée ici si le portail n'a pas encore tourné. */
-function crm_ensure_portal_resets(): void
-{
-    static $done = false;
-    if ($done) return;
-    $done = true;
-    try {
-        db()->exec('CREATE TABLE IF NOT EXISTS crm_cd_password_resets (
-               id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-               candidate_id INT UNSIGNED NOT NULL,
-               code_hash    CHAR(64)     NOT NULL,
-               expires_at   DATETIME     NOT NULL,
-               used_at      DATETIME     NULL,
-               attempts     TINYINT UNSIGNED NOT NULL DEFAULT 0,
-               request_ip   VARCHAR(45)  NULL,
-               created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-               KEY idx_cand (candidate_id),
-               KEY idx_code (code_hash)
-             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    } catch (Throwable $e) { /* déjà créée / droits : sans gravité */ }
-    try {
-        $has = db()->query("SHOW COLUMNS FROM crm_cd_password_resets LIKE 'kind'")->fetch();
-        if (!$has) db()->exec("ALTER TABLE crm_cd_password_resets ADD COLUMN kind VARCHAR(8) NOT NULL DEFAULT 'code'");
-    } catch (Throwable $e) { /* colonne déjà là : sans gravité */ }
-}
-
 /** URL publique de l'espace candidat (réglage partagé avec la page franchise). */
 function crm_portal_url(): string
 {
@@ -1099,8 +987,6 @@ function crm_portal_url(): string
     if ($host === '') return '/espace-candidat/';
     return ($https ? 'https' : 'http') . '://' . $host . '/espace-candidat/';
 }
-
-
 
 /* ---- Réinitialisation de mot de passe consultant (crm_password_resets) ----
  * Auparavant, /reset-password acceptait n'importe quel e-mail sans preuve :
@@ -1152,8 +1038,6 @@ function crm_reset_hash(string $code): string
 {
     return hash('sha256', strtoupper(trim($code)));
 }
-
-
 
 /** Stop the request with 401 unless a still-active consultant is signed in. */
 function require_crm_auth(): void
@@ -4044,22 +3928,9 @@ function settings_public(): array
         'landingNumbers' => (function () { $v = setting('landing_numbers'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         'landingTeam'    => (function () { $v = setting('landing_team'); $d = $v ? json_decode($v, true) : null; return is_array($d) ? $d : null; })(),
         // campagnes publicitaires (montant, prestataire, emplacements) pour l'analyse du coût de recrutement
-        // espace candidat : sections visibles + contact du tableau de bord
-        'portalSections' => [
-            'videos'    => setting('portal_sec_videos') !== '0',
-            'badges'    => setting('portal_sec_badges') !== '0',
-            'documents' => setting('portal_sec_documents') !== '0',
-            'map'       => setting('portal_sec_map') !== '0',
-            'investors' => setting('portal_sec_investors') !== '0',
-            'agenda'    => setting('portal_sec_agenda') !== '0',
-        ],
-        // Étape du parcours à partir de laquelle l'espace candidat s'ouvre au Niveau 2.
-        'portalN2Stage'  => (int) (setting('portal_n2_stage') ?? 3),
         // Notification interne quand un candidat valide un micro-module.
         'formNotifySubject' => setting('form_notify_subject') ?: '',
         'formNotifyBody'    => setting('form_notify_body') ?: '',
-        'portalContactEmail' => setting('portal_contact_email') ?: '',
-        'portalWhatsapp'     => setting('portal_whatsapp') ?: '',
         'smtpConfigured' => smtp_configured(),
         // SMS : on expose l'identifiant et l'expéditeur (utiles à l'écran), et
         // seulement le FAIT qu'un jeton existe. Le jeton lui-même ne sort pas.
@@ -6552,44 +6423,6 @@ function followup_apply_vars(string $tpl, array $vars): string
     return preg_replace_callback('/\{\{?\s*([\w.-]+)\s*\}?\}/', fn ($m) => array_key_exists($m[1], $vars) ? $vars[$m[1]] : $m[0], $tpl);
 }
 
-/** Réémet un accès portail (mot de passe temporaire) pour un deeplink connecté —
- *  même logique que la route /candidates/portal-access, déclenchée par le moteur. */
-function followup_portal_password(string $email, array $c): string
-{
-    $first = trim((string) ($c['first_name'] ?? ''));
-    $last  = trim((string) ($c['last_name'] ?? ''));
-    if ($first === '' && $last === '') {
-        $whole = trim((string) ($c['name'] ?? ''));
-        $sp = mb_strpos($whole, ' ');
-        $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
-        $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
-    }
-    if ($first === '' && $last === '') return '';
-    $pw = crm_temp_password();
-    try {
-        $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
-        $st->execute([$email]);
-        $pid = $st->fetchColumn();
-        if ($pid) {
-            db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
-                ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
-        } else {
-            db()->prepare(
-                'INSERT INTO crm_cd_candidates
-                   (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
-                 VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
-            )->execute([
-                mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
-                password_hash($pw, PASSWORD_BCRYPT),
-                mb_substr(trim((string) ($c['zone'] ?? '')) ?: 'En attente', 0, 120),
-                'Automatisation',
-            ]);
-        }
-        audit_log('portal_access_issued', 'candidate', $email, ['created' => !$pid, 'via' => 'relance']);
-        return $pw;
-    } catch (Throwable $e) { return ''; }
-}
-
 /**
  * Lien du questionnaire pour un e-mail.
  *
@@ -7429,81 +7262,6 @@ function crm_loc_sync_opp(string $locId): void
     } catch (Throwable $e) { /* la synchro n'empêche jamais la sauvegarde */ }
 }
 
-/** Chatbox espace candidat ↔ CRM : la table du fil. Le portail (app/api)
- *  crée la même table de son côté — DDL identique, IF NOT EXISTS des deux
- *  côtés, donc le premier arrivé la pose et l'autre passe son chemin. */
-function ensure_crm_chat_schema(): void
-{
-    static $done = false;
-    if ($done) return;
-    db()->exec('CREATE TABLE IF NOT EXISTS crm_chat_messages (
-        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        chat_email VARCHAR(190) NOT NULL,
-        sender ENUM(\'consultant\', \'candidat\') NOT NULL,
-        sender_name VARCHAR(120) NOT NULL DEFAULT \'\',
-        body TEXT NOT NULL,
-        kind VARCHAR(24) NOT NULL DEFAULT \'text\',
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        read_by_crm TINYINT(1) NOT NULL DEFAULT 0,
-        read_by_candidat TINYINT(1) NOT NULL DEFAULT 0,
-        KEY idx_chat_email (chat_email, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
-    // Étape 2 (agent Mr Pierre) : la colonne kind arrive après coup sur les tables déjà posées.
-    try { db()->exec("ALTER TABLE crm_chat_messages ADD COLUMN kind VARCHAR(24) NOT NULL DEFAULT 'text' AFTER body"); } catch (Throwable $e) { /* déjà là */ }
-    // Questions posées par l'agent à chaque étape (une ligne = une question).
-    db()->exec('CREATE TABLE IF NOT EXISTS crm_chat_stage_questions (
-        stage_idx INT NOT NULL PRIMARY KEY,
-        questions TEXT NOT NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
-    $done = true;
-}
-
-/** Le fil complet d'un candidat, du plus ancien au plus récent. */
-function crm_chat_thread(string $email): array
-{
-    $st = db()->prepare('SELECT id, sender, sender_name, body, kind, created_at FROM crm_chat_messages WHERE chat_email = ? ORDER BY id');
-    $st->execute([$email]);
-    return array_map(fn ($r) => [
-        'id' => (int) $r['id'], 'sender' => (string) $r['sender'],
-        'senderName' => (string) $r['sender_name'], 'body' => (string) $r['body'],
-        'kind' => (string) ($r['kind'] ?? 'text'),
-        'createdAt' => (string) $r['created_at'],
-    ], $st->fetchAll());
-}
-
-/** E-mail ultra-minimal au candidat (case « prévenir par e-mail » du panneau
- *  de chat) : « Mr Pierre vous a envoyé un message » + UN bouton-lien connecté
- *  (#chat=1&u=&k= — le portail se connecte tout seul et ouvre la bulle).
- *  Envoyé seulement pour le PREMIER non-lu d'une salve, jamais un par message. */
-function chat_notify_candidate(string $email): void
-{
-    try {
-        if (!smtp_configured()) return;
-        $lien = crm_portal_url();
-        try {
-            $st = db()->prepare('SELECT * FROM crm_candidates WHERE email = ? LIMIT 1');
-            $st->execute([$email]);
-            $c = $st->fetch();
-            if ($c) {
-                $pw = followup_portal_password($email, $c);
-                if ($pw !== '') $lien = crm_portal_url() . '#chat=1&u=' . rawurlencode($email) . '&k=' . rawurlencode($pw);
-            }
-        } catch (Throwable $e) { /* lien simple sans connexion automatique */ }
-        $body = "Mr Pierre vous a envoyé un message.\n\n👉 Ouvrir la conversation : $lien";
-        $err = null;
-        smtp_send($email, 'Mr Pierre vous a envoyé un message', $body, $err, [], mail_html_for($body));
-    } catch (Throwable $e) { /* la notification ne bloque jamais le fil */ }
-}
-
-/** Les questions d'étape de l'agent (chatbox), sous forme de liste propre. */
-function crm_chat_stage_questions(int $idx): array
-{
-    $st = db()->prepare('SELECT questions FROM crm_chat_stage_questions WHERE stage_idx = ?');
-    $st->execute([$idx]);
-    $raw = (string) ($st->fetchColumn() ?: '');
-    return array_values(array_filter(array_map('trim', preg_split('/\r?\n/', $raw) ?: []), fn ($q) => $q !== ''));
-}
-
 function appt_save(?int $id, array $b, ?string $user): int
 {
     ensure_appt_meeting_schema();
@@ -7783,7 +7541,6 @@ function mail_logo_url(): string
     $u = trim((string) setting('mail_logo_url'));
     return $u !== '' ? $u : mail_base_url() . '/crm/img/logo.png';
 }
-
 
 /** @font-face Gotham (URL absolue) — pour les messageries qui chargent les polices web ;
  *  les autres retombent proprement sur la pile système via font-family. */
@@ -12376,6 +12133,52 @@ function crm_en_attente_province_2026_11(): void
     } catch (Throwable $e) { error_log('en_attente_province_2026_11: ' . $e->getMessage()); }
 }
 
+/**
+ * Bulle de discussion de l'ancien espace candidat : retirée au lot 2 de l'audit
+ * (7 nov. 2026). Les messages qu'un candidat y avait laissés SANS que l'équipe
+ * les lise ne disparaissent pas : chacun devient, UNE fois, une note au fil de sa
+ * fiche (« Message laissé dans l'ancien espace candidat »), puis est marqué lu.
+ * Bilan sans nom ni texte dans `chat_vers_fil_2026_11_bilan`.
+ */
+function crm_chat_vers_fil_2026_11(): void
+{
+    try {
+        if (setting('chat_vers_fil_2026_11') === '1') return;
+        $pdo = db();
+        $bilan = ['non_lus' => 0, 'ranges' => 0, 'sans_fiche' => 0];
+        $existe = (bool) $pdo->query("SHOW TABLES LIKE 'crm_chat_messages'")->fetch();
+        $rows = $existe ? $pdo->query("SELECT id, chat_email, body, created_at FROM crm_chat_messages
+                                         WHERE sender = 'candidat' AND read_by_crm = 0 ORDER BY id")->fetchAll() : [];
+        $bilan['non_lus'] = count($rows);
+        if ($rows) {
+            $fiche = $pdo->prepare('SELECT name FROM crm_candidates WHERE email = ? ORDER BY closed ASC, id DESC LIMIT 1');
+            $pdo->beginTransaction();
+            try {
+                $lock = $pdo->prepare('SELECT svalue FROM crm_settings WHERE skey = ? FOR UPDATE');
+                $lock->execute(['state_rev']);
+                $note = $pdo->prepare("INSERT INTO crm_messages (prospect, direction, channel, subject, body, status, tags, created_by)
+                                       VALUES (?, 'sortant', 'note', ?, ?, 'envoye', 'Espace candidat', 'Ancien espace candidat')");
+                $lu = $pdo->prepare('UPDATE crm_chat_messages SET read_by_crm = 1 WHERE id = ?');
+                foreach ($rows as $r) {
+                    $fiche->execute([strtolower(trim((string) $r['chat_email']))]);
+                    $nom = (string) ($fiche->fetchColumn() ?: '');
+                    if ($nom === '') { $bilan['sans_fiche']++; continue; }
+                    $quand = date('d/m/Y à H:i', strtotime((string) $r['created_at']) ?: time());
+                    $note->execute([$nom, "Message laissé dans l'ancien espace candidat",
+                                    "Message écrit le $quand dans la bulle de l'ancien espace candidat (jamais lu par l'équipe) :\n\n" . trim((string) $r['body'])]);
+                    $lu->execute([(int) $r['id']]);
+                    $bilan['ranges']++;
+                }
+                if ($bilan['ranges']) $pdo->exec("UPDATE crm_settings SET svalue = CAST(svalue AS UNSIGNED) + 1 WHERE skey = 'state_rev'");
+                $pdo->commit();
+            } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
+        }
+        setting_put('chat_vers_fil_2026_11_bilan', json_encode($bilan + ['at' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
+        if ($bilan['ranges']) audit_log('chat_vers_fil_2026_11', 'candidate', "{$bilan['ranges']} message(s) de l'ancienne bulle rangé(s) au fil", $bilan);
+        setting_put('chat_vers_fil_2026_11', '1');
+    } catch (Throwable $e) { error_log('chat_vers_fil_2026_11: ' . $e->getMessage()); }
+}
+
 /** Province belge d'après le code postal (déterministe, aucune API). */
 function be_province(string $zip): string
 {
@@ -13535,91 +13338,6 @@ try {
         out(['ok' => true, 'reactivated' => $done]);
     }
 
-    /* --- Chatbox (crm_chat_messages) : fil consultant ↔ candidat.
-     *     Le candidat écrit depuis la bulle de l'espace candidat ; tout arrive
-     *     ici, dans le panneau « Chat avec le candidat » de la fiche. La clé
-     *     du fil est l'e-mail du candidat (le même qui ouvre son portail). --- */
-    if ($method === 'GET' && $path === '/chat-unread') {
-        ensure_crm_chat_schema();
-        $rows = db()->query("SELECT chat_email, COUNT(*) AS n FROM crm_chat_messages WHERE sender = 'candidat' AND read_by_crm = 0 GROUP BY chat_email")->fetchAll();
-        $outv = [];
-        foreach ($rows as $r) $outv[(string) $r['chat_email']] = (int) $r['n'];
-        out(['unread' => $outv]);
-    }
-    if ($method === 'GET' && $path === '/chat-stats') {
-        // Le pouls de la chatbox pour l'écran Analyse (fenêtre de 30 jours).
-        ensure_crm_chat_schema();
-        $n = fn (string $sql) => (int) db()->query($sql)->fetchColumn();
-        out([
-            'messages30' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender_name <> 'Réponse automatique'"),
-            'candidats30' => $n("SELECT COUNT(DISTINCT chat_email) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender = 'candidat'"),
-            'duCandidat30' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE created_at >= NOW() - INTERVAL 30 DAY AND sender = 'candidat'"),
-            'nonLus' => $n("SELECT COUNT(*) FROM crm_chat_messages WHERE sender = 'candidat' AND read_by_crm = 0"),
-        ]);
-    }
-    if ($method === 'GET' && preg_match('#^/chat-questions/(\d+)$#', $path, $m)) {
-        ensure_crm_chat_schema();
-        out(['questions' => crm_chat_stage_questions((int) $m[1])]);
-    }
-    if ($method === 'PUT' && preg_match('#^/chat-questions/(\d+)$#', $path, $m)) {
-        ensure_crm_chat_schema();
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        $qs = array_values(array_filter(array_map(fn ($q) => trim((string) $q), (array) ($b['questions'] ?? [])), fn ($q) => $q !== ''));
-        db()->prepare('REPLACE INTO crm_chat_stage_questions (stage_idx, questions) VALUES (?, ?)')
-            ->execute([(int) $m[1], implode("\n", array_map(fn ($q) => mb_substr($q, 0, 500), $qs))]);
-        audit_log('chat_questions_saved', 'stage', (string) $m[1], ['n' => count($qs)]);
-        out(['questions' => crm_chat_stage_questions((int) $m[1])]);
-    }
-    if (preg_match('#^/chat/(.+)$#', $path, $m)) {
-        ensure_crm_chat_schema();
-        $email = strtolower(trim(rawurldecode($m[1])));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'bad_email'], 422);
-        if ($method === 'POST') {
-            $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-            $u = crm_current_user();
-            $kind = (string) ($b['kind'] ?? 'text');
-            // Premier non-lu d'une salve → un (seul) e-mail au candidat.
-            $stU = db()->prepare("SELECT COUNT(*) FROM crm_chat_messages WHERE chat_email = ? AND sender = 'consultant' AND read_by_candidat = 0");
-            $stU->execute([$email]);
-            $hadUnread = (int) $stU->fetchColumn();
-            if ($kind === 'dispo_request') {
-                // L'agent Mr Pierre demande au candidat quand le joindre — le portail
-                // affiche alors les chips jours / moments jusqu'à sa réponse.
-                $qui = (string) ($u['name'] ?? 'votre consultant');
-                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm) VALUES (?, 'consultant', 'Mr Pierre', ?, 'dispo_request', 1)")
-                    ->execute([$email, "$qui préfère un vrai échange de vive voix ☎️ Quand est-il le plus facile de vous joindre ? Choisissez vos jours et vos moments ci-dessous."]);
-                audit_log('chat_dispo_requested', 'candidate', $email, []);
-            } elseif ($kind === 'stage_questions') {
-                // L'agent pose les questions configurées pour l'étape, numérotées.
-                $qs = crm_chat_stage_questions((int) ($b['stageIdx'] ?? -1));
-                if (!$qs) out(['error' => 'no_questions'], 422);
-                $lbl = trim((string) ($b['stageLabel'] ?? ''));
-                $ins = db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, kind, read_by_crm) VALUES (?, 'consultant', 'Mr Pierre', ?, 'question', 1)");
-                $intro = trim((string) ($u['name'] ?? '')) !== ''
-                    ? $u['name'] . ' a préparé ' . (count($qs) > 1 ? count($qs) . ' petites questions' : 'une petite question') . ($lbl !== '' ? " pour l'étape « $lbl »" : '') . ' — répondez quand ça vous arrange.'
-                    : 'Quelques questions pour faire avancer votre dossier — répondez quand ça vous arrange.';
-                $ins->execute([$email, $intro]);
-                foreach ($qs as $i => $q) $ins->execute([$email, 'Question ' . ($i + 1) . '/' . count($qs) . ' — ' . $q]);
-                audit_log('chat_stage_questions_sent', 'candidate', $email, ['n' => count($qs)]);
-            } else {
-                $body = trim((string) ($b['body'] ?? ''));
-                if ($body === '') out(['error' => 'empty_body'], 422);
-                db()->prepare("INSERT INTO crm_chat_messages (chat_email, sender, sender_name, body, read_by_crm) VALUES (?, 'consultant', ?, ?, 1)")
-                    ->execute([$email, mb_substr((string) ($u['name'] ?? 'Consultant'), 0, 120), mb_substr($body, 0, 4000)]);
-                audit_log('chat_message_sent', 'candidate', $email, []);
-            }
-            // Case « prévenir par e-mail » du panneau (cochée par défaut) : e-mail
-            // minimal + bouton connecté, seulement au premier non-lu de la salve.
-            if (!empty($b['notify']) && $hadUnread === 0) chat_notify_candidate($email);
-        } elseif ($method !== 'GET') {
-            out(['error' => 'not_found'], 404);
-        }
-        // GET comme POST rendent le fil complet ; ouvrir le fil côté CRM
-        // acquitte les messages du candidat.
-        db()->prepare("UPDATE crm_chat_messages SET read_by_crm = 1 WHERE chat_email = ? AND sender = 'candidat' AND read_by_crm = 0")->execute([$email]);
-        out(['messages' => crm_chat_thread($email)]);
-    }
-
     /* --- Implantations (crm_loc_*) : back-office par point de vente --- */
     if ($method === 'GET' && $path === '/consultants') {
         // Noms des consultants actifs — pour la drop-liste « Responsable réseau »
@@ -14333,130 +14051,6 @@ try {
         }
     }
 
-    /* --- Accès à l'espace candidat : ouvre le compte et rend un mot de passe
-     * temporaire, pour remplir la variable {mdp} de l'e-mail d'accueil.
-     * Chaque appel remet un mot de passe neuf : un e-mail d'accueil renvoyé
-     * annule le précédent. Réservé aux consultants connectés (route située
-     * après require_crm_auth). */
-    /* --- Lien de connexion directe vers l'espace candidat.
-     *
-     * Différence essentielle avec /candidates/portal-access : celui-ci
-     * RÉINITIALISE le mot de passe à chaque appel. Ici, on n'y touche pas — le
-     * candidat garde le sien, et celui qui n'en a pas encore s'en choisira un
-     * à l'arrivée. C'est ce qui permet de mettre le lien dans un e-mail d'étape
-     * sans casser l'accès de quelqu'un qui s'était déjà organisé.
-     *
-     * Le jeton n'est stocké que haché (crm_cd_password_resets, kind='link'), avec
-     * la même mécanique d'expiration que les codes du portail. --- */
-    if ($method === 'POST' && $path === '/candidates/direct-link') {
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $email = strtolower(trim((string) ($b['email'] ?? '')));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
-        $days = max(1, min(60, (int) ($b['days'] ?? 14)));
-        $c = null;
-        try {
-            $st = db()->prepare('SELECT first_name, last_name, name, zone FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
-            $st->execute([$email]);
-            $c = $st->fetch() ?: null;
-        } catch (Throwable $e) { /* fiche absente : on se rabat sur le corps */ }
-        $first = trim((string) ($c['first_name'] ?? '')) ?: trim((string) ($b['firstName'] ?? ''));
-        $last  = trim((string) ($c['last_name'] ?? ''))  ?: trim((string) ($b['lastName'] ?? ''));
-        if ($first === '' && $last === '') {
-            $whole = trim((string) ($c['name'] ?? '')) ?: trim((string) ($b['name'] ?? ''));
-            $sp = mb_strpos($whole, ' ');
-            $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
-            $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
-        }
-        try {
-            crm_ensure_portal_resets();
-            $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
-            $st->execute([$email]);
-            $pid = (int) ($st->fetchColumn() ?: 0);
-            if ($pid <= 0) {
-                if ($first === '' && $last === '') out(['error' => 'name_required'], 422);
-                // Compte créé SANS mot de passe : le candidat le choisira à sa
-                // première visite. Un mot de passe aléatoire qu'il ne connaît
-                // pas ne servirait qu'à lui bloquer la porte plus tard.
-                db()->prepare(
-                    'INSERT INTO crm_cd_candidates
-                       (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
-                     VALUES (?,?,?,\'\',?,1,1,20,CURDATE(),?)'
-                )->execute([
-                    mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
-                    mb_substr(trim((string) ($c['zone'] ?? '')) ?: 'En attente', 0, 120),
-                    mb_substr((string) (crm_current_user()['name'] ?? 'Pierre Boseret'), 0, 120),
-                ]);
-                $pid = (int) db()->lastInsertId();
-            }
-            $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-            db()->prepare('INSERT INTO crm_cd_password_resets (candidate_id, code_hash, expires_at, request_ip, kind)
-                           VALUES (?,?,(NOW() + INTERVAL ? DAY),?,\'link\')')
-                ->execute([$pid, crm_link_hash($tok), $days, $_SERVER['REMOTE_ADDR'] ?? null]);
-        } catch (Throwable $e) {
-            error_log('crm direct-link: ' . $e->getMessage());
-            out(['error' => 'link_failed'], 500);
-        }
-        audit_log('portal_direct_link', 'candidate', $email, ['days' => $days]);
-        out(['ok' => true, 'link' => rtrim(crm_portal_url(), '/') . '/#acces=' . $tok, 'days' => $days]);
-    }
-
-    if ($method === 'POST' && $path === '/candidates/portal-access') {
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $email = strtolower(trim((string) ($b['email'] ?? '')));
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) out(['error' => 'email_invalid'], 422);
-        // On reprend l'identité de la fiche CRM : le compte portail doit porter
-        // le même nom et la même localisation que le suivi.
-        $c = null;
-        try {
-            $st = db()->prepare('SELECT first_name, last_name, name, zone FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
-            $st->execute([$email]);
-            $c = $st->fetch() ?: null;
-        } catch (Throwable $e) { /* fiche absente : on se rabat sur le corps de la requête */ }
-        $first = trim((string) ($c['first_name'] ?? '')) ?: trim((string) ($b['firstName'] ?? ''));
-        $last  = trim((string) ($c['last_name'] ?? ''))  ?: trim((string) ($b['lastName'] ?? ''));
-        if ($first === '' && $last === '') {
-            $whole = trim((string) ($c['name'] ?? '')) ?: trim((string) ($b['name'] ?? ''));
-            $sp = mb_strpos($whole, ' ');
-            $first = $sp === false ? $whole : mb_substr($whole, 0, $sp);
-            $last  = $sp === false ? '' : trim(mb_substr($whole, $sp + 1));
-        }
-        if ($first === '' && $last === '') out(['error' => 'name_required'], 422);
-        $zone = mb_substr(trim((string) ($c['zone'] ?? '')) ?: trim((string) ($b['zone'] ?? '')), 0, 120);
-        $pw = crm_temp_password();
-        $u = crm_current_user();
-        try {
-            $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
-            $st->execute([$email]);
-            $pid = $st->fetchColumn();
-            if ($pid) {
-                db()->prepare('UPDATE crm_cd_candidates SET password_hash = ? WHERE id = ?')
-                    ->execute([password_hash($pw, PASSWORD_BCRYPT), (int) $pid]);
-                $created = false;
-            } else {
-                db()->prepare(
-                    'INSERT INTO crm_cd_candidates
-                       (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
-                     VALUES (?,?,?,?,?,1,1,20,CURDATE(),?)'
-                )->execute([
-                    mb_substr($first, 0, 80), mb_substr($last, 0, 80), $email,
-                    password_hash($pw, PASSWORD_BCRYPT),
-                    $zone !== '' ? $zone : 'En attente',
-                    mb_substr((string) ($u['name'] ?? 'Pierre Boseret'), 0, 120),
-                ]);
-                $created = true;
-            }
-        } catch (Throwable $e) {
-            error_log('crm portal-access: ' . $e->getMessage());
-            out(['error' => 'portal_account_failed'], 500);
-        }
-        // Le mot de passe n'est pas journalisé : la trace note seulement qu'un
-        // accès a été délivré, et par qui.
-        audit_log('portal_access_issued', 'candidate', $email, ['created' => $created]);
-        out(['ok' => true, 'password' => $pw, 'portalUrl' => crm_portal_url(), 'created' => $created]);
-    }
-
     /* --- Bibliothèque de formulaires du parcours ------------------------
      * Un formulaire = une liste de questions. On l'enregistre en bloc (comme
      * les étapes) : le navigateur envoie l'état complet, le serveur remplace. */
@@ -14712,147 +14306,6 @@ try {
         // candidat en ligne ou dicté au téléphone : même appel, même règle.
         $r = form_score_apply($def, $values, $email, '', 'Saisie par ' . ((string) ($u['name'] ?? '') ?: 'le consultant'));
         out(['ok' => true, 'score' => $r['score'], 'tier' => $r['tier'], 'applied' => $r['applied']]);
-    }
-
-    /* --- Vidéothèque de l'espace candidat --------------------------------- */
-    if ($method === 'GET' && $path === '/portal-videos') {
-        ensure_portal_videos_schema();
-        try {
-            $rows = db()->query('SELECT * FROM crm_cd_videos ORDER BY position, id')->fetchAll();
-            out(['videos' => array_map('portal_video_row', $rows)]);
-        } catch (Throwable $e) { out(['videos' => []]); }
-    }
-    if ($method === 'POST' && $path === '/portal-videos') {
-        ensure_portal_videos_schema();
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 140);
-        if ($title === '') out(['error' => 'title_required'], 422);
-        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_cd_videos')->fetchColumn();
-        db()->prepare('INSERT INTO crm_cd_videos (position, title, duration, thumb, requires_n2, video_url) VALUES (?,?,?,?,?,?)')
-            ->execute([
-                $pos, $title,
-                mb_substr(trim((string) ($b['duration'] ?? '')), 0, 12) ?: '—',
-                'clip1.svg',                                          // vignette générique
-                !empty($b['requiresN2']) ? 1 : 0,
-                trim((string) ($b['url'] ?? '')) !== '' ? mb_substr(trim((string) $b['url']), 0, 500) : null,
-            ]);
-        audit_log('portal_video_added', 'video', $title);
-        $r = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . (int) db()->lastInsertId())->fetch();
-        out(['video' => portal_video_row($r)]);
-    }
-    if ($method === 'PUT' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
-        ensure_portal_videos_schema();
-        $vid = (int) $vm[1];
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $cur = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
-        if (!$cur) out(['error' => 'not_found'], 404);
-        // Déplacement : échange de position avec la voisine.
-        if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
-            $dir = $b['move'] === 'up' ? '<' : '>';
-            $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
-            $st = db()->prepare("SELECT id, position FROM crm_cd_videos WHERE position $dir ? ORDER BY position $ord LIMIT 1");
-            $st->execute([(int) $cur['position']]);
-            if ($n = $st->fetch()) {
-                db()->prepare('UPDATE crm_cd_videos SET position = ? WHERE id = ?')->execute([(int) $n['position'], $vid]);
-                db()->prepare('UPDATE crm_cd_videos SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
-            }
-        } else {
-            $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 140) : (string) $cur['title'];
-            if ($title === '') out(['error' => 'title_required'], 422);
-            db()->prepare('UPDATE crm_cd_videos SET title = ?, duration = ?, requires_n2 = ?, video_url = ? WHERE id = ?')
-                ->execute([
-                    $title,
-                    array_key_exists('duration', $b) ? (mb_substr(trim((string) $b['duration']), 0, 12) ?: '—') : (string) $cur['duration'],
-                    array_key_exists('requiresN2', $b) ? (!empty($b['requiresN2']) ? 1 : 0) : (int) $cur['requires_n2'],
-                    array_key_exists('url', $b) ? (trim((string) $b['url']) !== '' ? mb_substr(trim((string) $b['url']), 0, 500) : null) : ($cur['video_url'] ?? null),
-                    $vid,
-                ]);
-            audit_log('portal_video_updated', 'video', $title);
-        }
-        $r = db()->query('SELECT * FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
-        out(['video' => portal_video_row($r)]);
-    }
-    if ($method === 'DELETE' && preg_match('#^/portal-videos/(\d+)$#', $path, $vm)) {
-        ensure_portal_videos_schema();
-        $vid = (int) $vm[1];
-        $cur = db()->query('SELECT title FROM crm_cd_videos WHERE id = ' . $vid)->fetch();
-        if (!$cur) out(['error' => 'not_found'], 404);
-        try { db()->prepare('DELETE FROM crm_cd_video_progress WHERE video_id = ?')->execute([$vid]); } catch (Throwable $e) { /* fk cascade */ }
-        db()->prepare('DELETE FROM crm_cd_videos WHERE id = ?')->execute([$vid]);
-        audit_log('portal_video_deleted', 'video', (string) $cur['title']);
-        out(['ok' => true]);
-    }
-
-    /* --- « Mes documents » de l'espace candidat (crm_cd_documents) --- */
-    if ($method === 'GET' && $path === '/portal-docs') {
-        ensure_portal_docs_schema();
-        try {
-            $rows = db()->query('SELECT * FROM crm_cd_documents ORDER BY position, id')->fetchAll();
-            out(['docs' => array_map('portal_doc_row', $rows)]);
-        } catch (Throwable $e) { out(['docs' => []]); }
-    }
-    if ($method === 'POST' && $path === '/portal-docs') {
-        ensure_portal_docs_schema();
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $title = mb_substr(trim((string) ($b['title'] ?? '')), 0, 160);
-        if ($title === '') out(['error' => 'title_required'], 422);
-        $pos = (int) db()->query('SELECT COALESCE(MAX(position),0)+1 FROM crm_cd_documents')->fetchColumn();
-        db()->prepare('INSERT INTO crm_cd_documents (position, title, meta, status, icon, requires_n2, legal_note) VALUES (?,?,?,?,?,?,?)')
-            ->execute([
-                $pos, $title,
-                mb_substr(trim((string) ($b['meta'] ?? '')), 0, 160),
-                'a_lire', 'file',
-                !empty($b['requiresN2']) ? 1 : 0,
-                trim((string) ($b['legalNote'] ?? '')) !== '' ? mb_substr(trim((string) $b['legalNote']), 0, 255) : null,
-            ]);
-        audit_log('portal_doc_added', 'document', $title);
-        $r = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . (int) db()->lastInsertId())->fetch();
-        out(['doc' => portal_doc_row($r)]);
-    }
-    if ($method === 'PUT' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
-        ensure_portal_docs_schema();
-        $did = (int) $dm[1];
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        $cur = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . $did)->fetch();
-        if (!$cur) out(['error' => 'not_found'], 404);
-        // Déplacement : échange de position avec le voisin.
-        if (($b['move'] ?? '') === 'up' || ($b['move'] ?? '') === 'down') {
-            $dir = $b['move'] === 'up' ? '<' : '>';
-            $ord = $b['move'] === 'up' ? 'DESC' : 'ASC';
-            $st = db()->prepare("SELECT id, position FROM crm_cd_documents WHERE position $dir ? ORDER BY position $ord LIMIT 1");
-            $st->execute([(int) $cur['position']]);
-            if ($n = $st->fetch()) {
-                db()->prepare('UPDATE crm_cd_documents SET position = ? WHERE id = ?')->execute([(int) $n['position'], $did]);
-                db()->prepare('UPDATE crm_cd_documents SET position = ? WHERE id = ?')->execute([(int) $cur['position'], (int) $n['id']]);
-            }
-        } else {
-            $title = array_key_exists('title', $b) ? mb_substr(trim((string) $b['title']), 0, 160) : (string) $cur['title'];
-            if ($title === '') out(['error' => 'title_required'], 422);
-            db()->prepare('UPDATE crm_cd_documents SET title = ?, meta = ?, requires_n2 = ?, legal_note = ? WHERE id = ?')
-                ->execute([
-                    $title,
-                    array_key_exists('meta', $b) ? mb_substr(trim((string) $b['meta']), 0, 160) : (string) $cur['meta'],
-                    array_key_exists('requiresN2', $b) ? (!empty($b['requiresN2']) ? 1 : 0) : (int) $cur['requires_n2'],
-                    array_key_exists('legalNote', $b) ? (trim((string) $b['legalNote']) !== '' ? mb_substr(trim((string) $b['legalNote']), 0, 255) : null) : ($cur['legal_note'] ?? null),
-                    $did,
-                ]);
-            audit_log('portal_doc_updated', 'document', $title);
-        }
-        $r = db()->query('SELECT * FROM crm_cd_documents WHERE id = ' . $did)->fetch();
-        out(['doc' => portal_doc_row($r)]);
-    }
-    if ($method === 'DELETE' && preg_match('#^/portal-docs/(\d+)$#', $path, $dm)) {
-        ensure_portal_docs_schema();
-        $did = (int) $dm[1];
-        $cur = db()->query('SELECT title FROM crm_cd_documents WHERE id = ' . $did)->fetch();
-        if (!$cur) out(['error' => 'not_found'], 404);
-        db()->prepare('DELETE FROM crm_cd_documents WHERE id = ?')->execute([$did]);
-        audit_log('portal_doc_deleted', 'document', (string) $cur['title']);
-        out(['ok' => true]);
     }
 
     /* --- Micro-modules attachés aux étapes (#5) --- */
@@ -17689,19 +17142,8 @@ try {
         }
         // « adCampaigns » (ancienne liste Publicité) n'est plus écrit : ses
         // campagnes ont rejoint crm_campaigns (campaigns_absorb_ad).
-        // Espace candidat : sections visibles + contact du tableau de bord.
-        if (isset($b['portalSections']) && is_array($b['portalSections'])) {
-            foreach (['videos', 'badges', 'documents', 'map', 'investors', 'agenda'] as $sec) {
-                if (array_key_exists($sec, $b['portalSections'])) {
-                    setting_put('portal_sec_' . $sec, !empty($b['portalSections'][$sec]) ? '1' : '0');
-                }
-            }
-        }
-        if (isset($b['portalN2Stage'])) setting_put('portal_n2_stage', (string) max(1, (int) $b['portalN2Stage']));
         if (isset($b['formNotifySubject'])) setting_put('form_notify_subject', trim((string) $b['formNotifySubject']));
         if (isset($b['formNotifyBody']))    setting_put('form_notify_body', trim((string) $b['formNotifyBody']));
-        if (isset($b['portalContactEmail'])) setting_put('portal_contact_email', trim((string) $b['portalContactEmail']));
-        if (isset($b['portalWhatsapp'])) setting_put('portal_whatsapp', trim((string) $b['portalWhatsapp']));
         // Contacts utilisés comme variables dans les e-mails d'étape.
         if (isset($b['recruiterEmail'])) setting_put('recruiter_email', trim((string) $b['recruiterEmail']));
         if (isset($b['brandRepEmail']))  setting_put('brand_rep_email', trim((string) $b['brandRepEmail']));
@@ -18038,6 +17480,7 @@ function read_state(): array
     crm_opp_noms_2026_10();
     crm_opp_provinces_2026_11();
     crm_en_attente_province_2026_11();
+    crm_chat_vers_fil_2026_11();
     crm_pacte_associe_retire_2026_10();
     crm_conditions_unites_2026_11();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement

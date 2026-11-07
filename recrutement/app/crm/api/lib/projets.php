@@ -4,10 +4,8 @@
  * « par projet tous les business plans à date, les derniers plans
  * d'implantation… ça devrait ressembler à un drive, dans l'application »).
  *
- * DEUX copies identiques : app/crm/api/lib/projets.php (écran « 📁 Fichiers »
- * du CRM) et app/api/projets.php (« Documents de votre projet » de l'espace
- * candidat) — tools/check-traduction.sh échoue si elles divergent. Les deux
- * lisent la même règle : qui voit quoi, et quand un candidat « a signé ».
+ * Une seule copie depuis le retrait de l'espace candidat (lot 2 de l'audit,
+ * 7 nov. 2026) : la règle de qui reçoit quoi, et quand un candidat « a signé ».
  *
  * Un projet = un emplacement (crm_cd_opportunities.id) ; 0 = « Réseau » (modèles,
  * dossier type — jamais montré à un candidat). Six dossiers FIXES. Trois

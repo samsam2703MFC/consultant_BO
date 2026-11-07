@@ -19,10 +19,6 @@ for c in app/api/formulaires.php app/franchise/api/formulaires.php; do
 done
 echo "formulaires.php : 3 copies identiques."
 # Fichiers des projets (Drive du CRM, Documents de l'espace candidat) : deux copies.
-if ! cmp -s app/crm/api/lib/projets.php app/api/projets.php; then
-  echo "DIVERGENCE : app/api/projets.php diffère de app/crm/api/lib/projets.php — recopiez-le." >&2; exit 1
-fi
-echo "projets.php : 2 copies identiques."
 # SMS (client SMSAPI, SMS du premier e-mail, copie) : CRM et page franchise.
 if ! cmp -s app/crm/api/lib/sms.php app/franchise/api/sms.php; then
   echo "DIVERGENCE : app/franchise/api/sms.php diffère de app/crm/api/lib/sms.php — recopiez-le." >&2; exit 1

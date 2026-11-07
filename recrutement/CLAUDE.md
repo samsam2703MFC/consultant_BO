@@ -4702,8 +4702,8 @@
   au-delà de la première étape dont le nom contient « signature » (`stage_idx >
   sig`), ou parcours abouti ; arrêté sans aboutir : non ; pas d'étape
   « Signature » : personne (l'écran le dit en rouge).
-- **Règles partagées : `lib/projets.php`, DEUX copies identiques**
-  (`app/crm/api/lib/projets.php`, `app/api/projets.php` — `tools/check-traduction.sh`).
+- **Règles : `app/crm/api/lib/projets.php`** (une seule copie depuis le lot 2 de l'audit, 7 nov. 2026 : la
+  copie de l'espace candidat est partie avec lui).
 - **Stockage privé** : les fichiers déposés vivent HORS du site public
   (`/var/www/crm/prive/projets/<opp>/<32 hex>.<ext>`, créé par `deploy.yml` avec
   `sudo -n install … www-data`), à défaut sous `uploads/projets` fermé par
@@ -4735,14 +4735,8 @@
   devient « ★ Dernier » (le plus récent du dossier). Le dossier complet reprend
   TOUTES les annexes de l'implantation : l'écran conseille « 1 page » pour un
   candidat.
-- **Espace candidat** : « Documents de votre projet » (`DocumentsProjet`,
-  `views/Documents.tsx`) sur la page principale (après Emplacement, `#sec-projet`)
-  ET dans « Mes documents ». `GET /mes-fichiers` : le projet = `crm_candidates.opp_id`
-  de SA fiche (par e-mail) ; fichiers `candidats` + `signature` une fois signé ;
-  le reste verrouillé est COMPTÉ par dossier, jamais nommé (« Plans
-  d'implantation · 1 document — disponibles après la signature de votre
-  contrat ») ; rien pour un dossier arrêté. `GET /mes-fichiers/voir?ref=` sert
-  seulement ce que la liste montre. FR · NL · EN (`proj*` dans `i18n.ts`).
+- **Espace candidat** : « Documents de votre projet » et `GET /mes-fichiers` sont RETIRÉS avec l'espace
+  candidat (lot 2 de l'audit, 7 nov. 2026) ; les fichiers d'un projet partent par e-mail (« Envoyer la sélection »).
 
 ## Newsletters (types, calendrier déduit, éditeur glisser-déposer, Cockpit)
 
@@ -5643,11 +5637,24 @@
 - **RESTE** (le questionnaire en dépend) : la page publique `#q=` est servie par
   l'application de l'espace candidat (`app/web` `PublicForm`, `app/api`
   `/public/form`) à l'adresse `crm_portal_url()` / `portal_url()` ; les créneaux
-  de rendez-vous du questionnaire, la file de score, l'e-mail « micro-module
-  validé ». L'effacement RGPD continue de vider les tables `crm_cd_*` (anciens
-  comptes). Le code serveur des routes `/portal-*`, `/candidates/portal-access`,
-  `/candidates/direct-link`, de la chatbox et du profil portail reste en place
-  (plus appelé par l'écran).
+  de rendez-vous du questionnaire, la file de score, l'e-mail au consultant.
+  L'effacement RGPD continue de vider les tables `crm_cd_*` et `crm_chat_messages`
+  (anciennes données, tables gardées en base).
+- **Lot 2 de l'audit (7 nov. 2026) : tout le reste est RETIRÉ.** `app/web` = `App.tsx` (le questionnaire si
+  l'adresse porte `#q=`, sinon une page « L'espace candidat n'existe plus » FR · NL · EN, textes fixes, lien vers
+  la page franchise), `PublicForm`, `FormFields`, `LangSwitch`, `lib/api.ts` (`API_BASE` + types du formulaire),
+  `lib/i18n.ts` (seulement les textes du questionnaire), `theme.ts` ; tableau de bord, parcours, vidéos,
+  emplacements, investisseurs, documents, profil, connexion et mot de passe supprimés. `app/api/index.php` = la
+  seule route `/public/form` (GET / POST) et ses fonctions ; toute autre adresse répond **410** `gone` ; plus de
+  session PHP ; `app/api/projets.php` supprimé (et son contrôle dans `check-traduction.sh`). CRM : routes
+  `/chat*`, `/chat-stats`, `/chat-questions/*`, `/candidates/direct-link`, `/candidates/portal-access`,
+  `/portal-videos*`, `/portal-docs*` et réglages `portalSections` / `portalN2Stage` / `portalContactEmail` /
+  `portalWhatsapp` retirés, avec leurs fonctions ; la tuile « Chatbox » de l'Analyse aussi. **Bulle de discussion** :
+  les messages qu'un candidat y avait laissés sans qu'ils soient lus deviennent UNE fois une note au fil de sa fiche
+  (« Message laissé dans l'ancien espace candidat », étiquette « Espace candidat ») —
+  `crm_chat_vers_fil_2026_11()` (drapeau `chat_vers_fil_2026_11`, appelée par `read_state`, bilan sans nom
+  `chat_vers_fil_2026_11_bilan` dans le diagnostic des données). Contrôle de santé : `espace-candidat/api/public/form`
+  sans jeton → 400 `bad_token`.
 
 ## Déploiement
 
@@ -5689,6 +5696,8 @@
   types d'`api.ts` sans appelant (espace candidat, Manuel, `saveAppointment`…), 50 règles CSS qui ne visaient
   plus rien, le bouton test. Diagnostic : `tools/diag-schema.php` (moteur, collations, index, adresses mal formées
   comptées) dans « Diagnostic des données ».
+- **Audit du 7 nov. 2026 — lot 2** (client : « on passe au lot 2 ») : les lectures externes C1 à C12 (voir « Clés :
+  erp_cles ») puis l'ancien espace candidat et sa bulle de discussion (voir « L'espace candidat n'existe plus »).
 
 ## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
 

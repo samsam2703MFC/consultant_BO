@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { type Candidate, type Stage, isSuccessClosure, isConverted, stopStage, AGE_BRACKETS, PENDING_ZONE } from './data'
-import { saveSettings, chatStats, type AiSettings, type Campaign, type ChatStats } from './api'
+import { saveSettings, type AiSettings, type Campaign } from './api'
 import GeoSection from './GeoAnalysis'
 import ImmersionSection from './ImmersionStats'
 import CoutOuverture from './CoutOuverture'
@@ -45,8 +45,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
   lieux?: { id: number; label: string }[]
 }) {
   // Chatbox : le pouls des 30 derniers jours (messages, candidats actifs, non-lus).
-  const [chat, setChat] = useState<ChatStats | null>(null)
-  useEffect(() => { void chatStats().then(setChat) }, [])
   const m = useMemo(() => {
     const total = candidates.length
     const closed = candidates.filter((c) => c.closed)
@@ -176,19 +174,6 @@ export default function Analytics({ candidates, stages, settings, onSettings, ca
         <Stat label="Abandons" value={m.abandons} accent="#9B2C2C" sub={m.autoArch > 0 ? `dont ${m.autoArch} automatique${m.autoArch > 1 ? 's' : ''}` : undefined} subColor="#9B2C2C" />
         <Stat label="Taux de conversion" value={m.conv + ' %'} accent={ACCENT} />
       </div>
-
-      {/* Chatbox : activité des 30 derniers jours (l'accusé automatique est exclu). */}
-      {chat && (chat.messages30 > 0 || chat.nonLus > 0) && (
-        <div style={{ ...card, marginBottom: 16 }}>
-          <h3 style={cardTitle}>💬 Chatbox — 30 derniers jours</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-            <Stat small label="Messages échangés" value={chat.messages30} />
-            <Stat small label="Candidats ayant écrit" value={chat.candidats30} accent="#6b4420" />
-            <Stat small label="Messages de candidats" value={chat.duCandidat30} accent={ACCENT} />
-            <Stat small label="Non lus (à traiter)" value={chat.nonLus} accent={chat.nonLus > 0 ? DATA_GOLD : '#1A6629'} />
-          </div>
-        </div>
-      )}
 
       {/* Colonnes avec axe + emphase : seule l'étape la plus chargée est en rubis. */}
       <div style={card}>

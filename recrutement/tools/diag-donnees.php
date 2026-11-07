@@ -369,6 +369,10 @@ try {
     $s->execute(['en_attente_province_2026_11_bilan']);
     $b = (string) $s->fetchColumn();
     echo '  reclassement « En attente » par province : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
+    // Bulle de l'ancien espace candidat : messages non lus rangés au fil (crm_chat_vers_fil_2026_11) — comptes seulement.
+    $s->execute(['chat_vers_fil_2026_11_bilan']);
+    $b = (string) $s->fetchColumn();
+    echo '  messages non lus de l\'ancienne bulle rangés au fil : ' . ($b !== '' ? $b : 'pas encore passé (au prochain chargement du CRM)') . "\n";
     $aCp = (bool) $pdo->query("SHOW COLUMNS FROM crm_candidates LIKE 'postal_code'")->fetch();
     $r = $pdo->query("SELECT COUNT(*) AS n, SUM(closed = 0) AS ouverts" . ($aCp ? ", SUM(postal_code IS NOT NULL AND postal_code <> '') AS avec_cp" : ', 0 AS avec_cp') . "
                         FROM crm_candidates WHERE opp_id IS NULL AND (zone IS NULL OR TRIM(zone) = '' OR zone = 'En attente')")->fetch();

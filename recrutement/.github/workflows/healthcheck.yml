@@ -39,7 +39,7 @@ jobs:
           H="https://185.180.206.46"
           echo "== Pages =="
           check "$H/franchise-landing/"                "Landing franchise"            200 '<div id="root">'
-          check "$H/espace-candidat/"                  "Espace candidat"              200 '<div id="root">'
+          check "$H/espace-candidat/"                  "Questionnaire candidat (page)" 200 '<div id="root">'
           check "$H/crm/"                              "CRM"                          200 '<div id="root">'
           # Version réellement servie : le bundle JS référencé par l'index du CRM
           # doit contenir le code des badges de fraîcheur (marqueur « piste morte »).
@@ -55,7 +55,7 @@ jobs:
           check "$H/pwa_rec_own/api/index.php/session" "API suivi — session"          200 'authenticated'
           check "$H/pwa_rec_own/api/index.php/bilan"   "API suivi — bilan protégé"    401
           check "$H/franchise-landing/api/zones"       "API landing — zones"          200 'zones'
-          check "$H/espace-candidat/api/bootstrap"     "API portail — protégée"       401
+          check "$H/espace-candidat/api/public/form"   "API questionnaire — jeton exigé" 400 'bad_token'
           check "$H/crm/api/state"                     "API CRM — protégée"           401
           echo
           [ "$FAIL" = 0 ] && echo "== TOUT RÉPOND CORRECTEMENT ==" || echo "== AU MOINS UN CONTRÔLE EN ÉCHEC =="
