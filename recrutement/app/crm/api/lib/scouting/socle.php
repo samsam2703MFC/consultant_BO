@@ -70,14 +70,13 @@ function magasinConnu(string $shopId): ?string
     return null;
 }
 
-/** Les tables crm_scouting_* : copiées UNE fois de celles du Cockpit (ceo_scouting_*), sinon créées. */
+/** Les tables crm_scouting_* : créées, puis leurs lignes reprises UNE fois de celles du Cockpit (ceo_scouting_*). */
 function sc_schema(): void
 {
     static $fait = false;
     if ($fait) { return; }
     $fait = true;
     if (setting('scouting_schema_v') === '2') { return; }
-    sc_reprise_2026_11();
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_tile (sector TINYINT UNSIGNED PRIMARY KEY, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_competitor (osm_id VARCHAR(20) PRIMARY KEY,'
         . " name VARCHAR(200) NOT NULL DEFAULT '', commune VARCHAR(120) NOT NULL DEFAULT '', arrondissement VARCHAR(60) NOT NULL DEFAULT '',"
@@ -102,12 +101,13 @@ function sc_schema(): void
         . ' r INT UNSIGNED NOT NULL, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_population (ins CHAR(5) PRIMARY KEY, population INT UNSIGNED NOT NULL,'
         . ' imported_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    setting_put('scouting_schema_v', '2');
+    sc_reprise_2026_11();
+    if (setting('scouting_reprise_2026_11') !== null) setting_put('scouting_schema_v', '2');
 }
 
 /**
- * Reprise UNE fois (7 nov. 2026, sous verrou) : chaque table ceo_scouting_* du Cockpit est copiée dans sa
- * crm_scouting_* (structure et lignes), puis les réglages du Scouting et la clé Google de ceo_app_setting
+ * Reprise UNE fois (7 nov. 2026, sous verrou) : les lignes de chaque table ceo_scouting_* du Cockpit sont
+ * versées dans sa crm_scouting_* (colonnes communes, rien n'est écrasé), puis les réglages du Scouting et la clé Google de ceo_app_setting
  * passent dans crm_settings / erp_cles. Rien n'est écrit chez le Cockpit ; ensuite le CRM ne lit plus rien
  * chez lui. Bilan dans crm_settings.scouting_reprise_2026_11.
  */
@@ -124,10 +124,19 @@ function sc_reprise_2026_11(): void
             $st->execute([$t]);
             return (string) $st->fetchColumn();
         };
+        // Les tables crm_scouting_* existent déjà (sc_schema les a créées, ou une version d'avant) : leurs lignes
+        // viennent des ceo_scouting_* par les colonnes communes, sans rien écraser (INSERT IGNORE).
+        $cols = static function (string $t) use ($pdo): array {
+            $st = $pdo->prepare('SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION');
+            $st->execute([$t]);
+            return $st->fetchAll(PDO::FETCH_COLUMN);
+        };
         foreach (['tile', 'competitor', 'candidate', 'etude', 'population'] as $t) {
-            if ($type('ceo_scouting_' . $t) !== 'BASE TABLE' || $type('crm_scouting_' . $t) !== '') continue;
-            $pdo->exec("CREATE TABLE crm_scouting_$t LIKE ceo_scouting_$t");
-            $n = $pdo->exec("INSERT INTO crm_scouting_$t SELECT * FROM ceo_scouting_$t");
+            if ($type('ceo_scouting_' . $t) !== 'BASE TABLE' || $type('crm_scouting_' . $t) !== 'BASE TABLE') continue;
+            $communes = array_values(array_intersect($cols('crm_scouting_' . $t), $cols('ceo_scouting_' . $t)));
+            if (!$communes) continue;
+            $l = implode(', ', array_map(static fn ($c) => '`' . $c . '`', $communes));
+            $n = $pdo->exec("INSERT IGNORE INTO crm_scouting_$t ($l) SELECT $l FROM ceo_scouting_$t");
             $bilan['tables'][$t] = (int) $n;
         }
         if ($type('ceo_app_setting') !== '') {
