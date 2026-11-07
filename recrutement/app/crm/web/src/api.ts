@@ -236,41 +236,6 @@ export async function saveState(state: CrmState): Promise<SaveStateResult> {
   }
 }
 
-/** Ouvre (ou réinitialise) l'accès à l'espace candidat et rend le mot de passe
- *  temporaire, pour la variable {mdp} de l'e-mail d'accueil. Le serveur ne le
- *  conserve pas : c'est la seule occasion de le lire. */
-export type PortalAccess = { password: string; portalUrl: string; created: boolean }
-
-/**
- * Lien de connexion directe vers l'espace candidat. Ne touche PAS au mot de
- * passe existant — contrairement à issuePortalAccess, qui le réinitialise.
- */
-export async function directLoginLink(email: string, who?: { name?: string; zone?: string }, days = 14): Promise<string> {
-  try {
-    const r = await apiFetch('/candidates/direct-link', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, days, name: who?.name ?? '', zone: who?.zone ?? '' }),
-    })
-    if (!r.ok) return ''
-    const d = await r.json().catch(() => null)
-    return String(d?.link ?? '')
-  } catch { return '' }
-}
-export async function issuePortalAccess(email: string, fallback?: { name?: string; zone?: string }): Promise<PortalAccess | null> {
-  try {
-    const r = await apiFetch('/candidates/portal-access', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name: fallback?.name ?? '', zone: fallback?.zone ?? '' }),
-    })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    return d && typeof d.password === 'string'
-      ? { password: d.password, portalUrl: String(d.portalUrl || ''), created: !!d.created }
-      : null
-  } catch { return null }
-}
-
 // ---- Formulaires du parcours (crm_forms / crm_form_fields) ----
 // Un formulaire = une liste de questions, rattachable à une étape via le
 // micro-module « Questionnaire ». Enregistré en bloc, comme les étapes.
@@ -432,44 +397,6 @@ export async function listAnsweredForms(): Promise<Map<string, ReponseForm>> {
       out.set(`${String(a.email).toLowerCase()}|${a.formId}`, { formId: Number(a.formId), at: String(a.at ?? ''), nom: String(a.nom ?? '') }))
     return out
   } catch { return new Map() }
-}
-
-// ---- Vidéothèque de l'espace candidat (crm_cd_videos) ----
-export type PortalVideo = { id: number; position: number; title: string; duration: string; url: string; requiresN2: boolean }
-export async function listPortalVideos(): Promise<PortalVideo[]> {
-  try { const r = await apiFetch('/portal-videos'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.videos) ? d.videos : [] } catch { return [] }
-}
-export async function savePortalVideo(id: number | null, data: Partial<PortalVideo> & { move?: 'up' | 'down' }): Promise<PortalVideo | null> {
-  try {
-    const r = id == null
-      ? await apiFetch('/portal-videos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-      : await apiFetch(`/portal-videos/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    return d?.video ?? null
-  } catch { return null }
-}
-// « Mes documents » de l'espace candidat — gérés dans Paramètres.
-export type PortalDoc = { id: number; position: number; title: string; meta: string; requiresN2: boolean; legalNote: string }
-export async function listPortalDocs(): Promise<PortalDoc[]> {
-  try { const r = await apiFetch('/portal-docs'); if (!r.ok) return []; const d = await r.json(); return Array.isArray(d?.docs) ? d.docs : [] } catch { return [] }
-}
-export async function savePortalDoc(id: number | null, data: Partial<PortalDoc> & { move?: 'up' | 'down' }): Promise<PortalDoc | null> {
-  try {
-    const r = id == null
-      ? await apiFetch('/portal-docs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-      : await apiFetch(`/portal-docs/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    return d?.doc ?? null
-  } catch { return null }
-}
-export async function deletePortalDoc(id: number): Promise<boolean> {
-  try { const r = await apiFetch(`/portal-docs/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
-}
-
-export async function deletePortalVideo(id: number): Promise<boolean> {
-  try { const r = await apiFetch(`/portal-videos/${id}`, { method: 'DELETE' }); return r.ok } catch { return false }
 }
 
 // ---- Campagnes marketing (crm_campaigns) ----
@@ -1084,15 +1011,6 @@ export async function listDocTypes(): Promise<DocType[]> {
   } catch { return [] }
 }
 
-export async function addDocType(key: string, label: string): Promise<number | null> {
-  try {
-    const r = await apiFetch('/doc-types', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, label }) })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    return (d && d.id) ?? null
-  } catch { return null }
-}
-
 export async function listTemplates(): Promise<DocTemplate[]> {
   return (await lireTemplates()) ?? []
 }
@@ -1200,17 +1118,6 @@ export async function importerDocument(file: File, nom: string): Promise<{ id: n
 }
 
 /** Corrige & met en forme une annotation via l'IA. Renvoie {text} ou {error}. */
-// ---- Relances & inactivité (config par étape, héritée des défauts globaux) ----
-export type FollowupCfg = {
-  enabled?: boolean | null; delayDays?: number | null; max?: number | null; intervalDays?: number | null
-  archiveDays?: number | null; archiveReason?: string | null; subject?: string | null; body?: string | null
-  notifyConsultant?: boolean | null; businessDays?: boolean | null; runHour?: number | null
-  excludedStatuses?: string[] | null
-  /** Document de la bibliothèque joint à chaque relance. 0 = aucun (force, sans
-   *  hériter du défaut global) ; absent/null = hérité. */
-  documentId?: number | null
-}
-
 export async function followupReactivate(names: string[]): Promise<number> {
   try {
     const r = await apiFetch('/followup/reactivate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ names }) })
@@ -1419,7 +1326,6 @@ export type LandingTeamGroup = { label: string; labelNl?: string; members: Landi
 /* Campagne publicitaire (paramètres CRM) : montant dépensé, prestataire, emplacements ciblés. */
 export type AiSettings = {
   aiConfigured: boolean; aiModel: string; notePolishPrompt?: string
-  followupDefaults?: FollowupCfg
   /** Surcharges des modèles par priorité (les valeurs effectives : GET /priorities). */
   priorityTiers?: Record<string, PriorityTierEdit>
   gcalConfigured?: boolean; gcalCalendarId?: string | null; gcalCalendarId2?: string | null; gcalServiceEmail?: string; mapsApiKey?: string
@@ -1517,7 +1423,6 @@ export async function getSettings(): Promise<AiSettings> {
 }
 export async function saveSettings(data: {
   anthropicApiKey?: string; aiModel?: string; notePolishPrompt?: string
-  followupDefaults?: FollowupCfg
   priorityTiers?: Record<string, PriorityTierEdit>
   leadMailEnabled?: boolean; leadMailTo?: string
   leadAckSubject?: string; leadAckBody?: string
@@ -1667,16 +1572,6 @@ export async function saveAppointmentNotify(id: number | null, data: Partial<App
     const d = await r.json().catch(() => null)
     return { id: id ?? d?.id ?? null, notified: d?.notified ?? null }
   } catch { return { id: null, notified: null } }
-}
-export async function saveAppointment(id: number | null, data: Partial<Appointment>): Promise<number | null> {
-  try {
-    const r = id == null
-      ? await apiFetch('/appointments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-      : await apiFetch(`/appointments/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
-    if (!r.ok) return null
-    const d = await r.json().catch(() => null)
-    return id == null ? ((d && d.id) ?? null) : id
-  } catch { return null }
 }
 
 export async function deleteAppointment(id: number): Promise<boolean> {
@@ -2586,9 +2481,6 @@ export type MetaLeadLog = {
    *  null = aucune. `closed` : arrêtée ou auto-archivée. */
   fiche?: { name: string; zone: string; oppId: number | null; closed: boolean } | null
 }
-export async function metaJournal(): Promise<MetaLeadLog[]> {
-  return (await metaJournalComplet()).leads
-}
 /** Le journal et le nombre de leads (tout le journal, pas seulement les 200
  *  affichés) dont les réponses n'ont jamais été gardées. */
 export async function metaJournalComplet(): Promise<{ leads: MetaLeadLog[]; sansReponses: number }> {
@@ -3052,7 +2944,6 @@ export const apercuAcces = (p: { prospect: string; nom: string; consultant: stri
   agJson<{ objet: string; corps: string; sms: string; lang: string }>(`/countdown/apercu-acces?${new URLSearchParams(p).toString()}`)
 export const lireCountdown = (id: number) => agJson<CdnProjet>(`/countdown/projets/${id}`)
 export const majCountdown = (id: number, b: { ouverture?: string | null; nom?: string; consultant?: string; archive?: boolean }) => agJson<CdnProjet>(`/countdown/projets/${id}`, 'PUT', b)
-export const supprimerCountdown = (id: number) => agJson<{ ok: boolean }>(`/countdown/projets/${id}`, 'DELETE')
 export const ajouterCdnPoint = (projet: number, b: { ligne: CdnLigne; titre?: string }) => agJson<CdnProjet & { id: number }>(`/countdown/projets/${projet}/points`, 'POST', b)
 export const majCdnPoint = (id: number, b: Partial<Omit<CdnPoint, 'id'>> & { auto?: boolean }) => agJson<{ ok: boolean }>(`/countdown/points/${id}`, 'PUT', b)
 export const retirerCdnPoint = (id: number) => agJson<{ ok: boolean }>(`/countdown/points/${id}`, 'DELETE')
@@ -3170,66 +3061,6 @@ export async function ecrireAnnexeReseau(a: Partial<ReseauAnnexe>): Promise<Rese
   } catch { return null }
 }
 
-/* ============ Manuel opératoire (lib/manuel.php) ============ */
-export type MoEtape = { titre: string; t: string; crit: string; duree: number | null; fo: string; media: number | null; video: string }
-export type MoProcedure = {
-  id: number; code: string; titre: string; partie: string; chapitreId: number | null; chapitre: string; objectif: string
-  qui: string; postes: string[]; moment: string; heure: string; duree: number | null; signePar: string
-  etapes: MoEtape[]; formations: string[]; competence: string
-  version: number; publie: boolean; modifie: boolean; publieLe: string | null; publiePar: string; source: string
-  majLe: string | null; majPar: string; position: number
-}
-export type MoChapitre = { id: number; partie: string; nom: string; description: string; formations: string[]; position: number }
-export type MoFormation = { code: string; nom: string; mo: string; frequence: string; qui: string; par: string }
-export type MoMagasin = {
-  id: number; nom: string; storeId: number | null; pin: string; pinLe: string | null; archive: boolean; creeLe: string
-  appareils: { id: number; appareil: string; depuis: string; vu: string | null }[]; faitsAujourdhui: number
-}
-export type MoFait = { magasin: string; fin: string; signe: string; poste: string }
-export type MoVue = {
-  parties: Record<string, string>; postes: Record<string, string>; moments: Record<string, string>
-  chapitres: MoChapitre[]; procedures: MoProcedure[]; faits: Record<string, MoFait[]>
-  formations: Record<string, MoFormation>; formationsErreur: string; guide: string
-  magasins: MoMagasin[]; tfbuddy: { repris: number; fait: string }; appUrl: string
-  /** La tablette du magasin, dans le Cockpit depuis le lot 5 (mo_tablette_cockpit). */
-  tablette: string
-}
-export const lireManuel = () => agJson<MoVue>('/manuel')
-// Lot 6 (06/11/2026) : l'éditeur du Manuel opératoire (procédures, chapitres, photos, reprise TF Buddy) et la gestion des
-// tablettes ont quitté le CRM ; leurs routes répondent 410 « s'édite désormais dans le Cockpit (Manuel du réseau) ».
-export const urlMediaMo = (id: number) => `${BASE}/manuel/medias/${id}`
-export const lireBoutiquesMo = () => agJson<{ boutiques: { id: number; nom: string; statut: string }[]; erreur: string }>('/manuel/boutiques')
-/* ---- Manuel du réseau : le référentiel commun, édité dans le Cockpit › Formation, lu ici (GET /manuel/referentiel) ---- */
-export type MrPhase = { cle: string; fr: string; nl: string | null }
-export type MrPoste = { code: string; fr: string; nl: string | null }
-export type MrSouscat = { cle: string; fr: string; nl: string | null; description: string; competences: string[]; formations: string[]; checklists: string[] }
-export type MrDomaine = { code: string; fr: string; nl: string | null; souscats: MrSouscat[] }
-export type MrStandard = {
-  id: string; code: string; fr: string; nl: string | null
-  /** `publiee`, `brouillon`, ou un autre état de relecture du Cockpit (`a_valider`…). */
-  statut: string; version: string; souscat: string
-  phases: string[]; postes: string[]; competences: string[]; formations: string[]; checklists: string[]; moment: string
-  /** Relatif au module Formation du Cockpit : cockpitFormation + lien ouvre la fiche. */
-  lien: string
-}
-export type MrFormation = { code: string; fr: string; nl: string | null; controleur: string; frequence: string }
-export type MrCompetence = { code: string; famille: string; fr: string; nl: string | null; description: string; formation: string; standards: string[]
-  panel: { id: number | null; nom: string; etat: string } | null }
-export type MrReferentiel = {
-  version: string; phases: MrPhase[]; postes: MrPoste[]; domaines: MrDomaine[]; standards: MrStandard[]
-  formations: MrFormation[]; competences: MrCompetence[]; plans: { code: string; fr: string }[]
-  manques: { competencesSansStandard: string[]; standardsSansCompetence: string[]; standardsSansSouscat: string[] }
-  formationUrl: string
-  /** false = aucune copie lisible (le Cockpit n'a jamais répondu). */
-  disponible: boolean
-  /** true = la copie gardée sert (Cockpit muet) ; `erreur` dit pourquoi, `lu` de quand elle date. */
-  perime: boolean; erreur: string; lu: string
-  /** L'adresse du module Formation du Cockpit (« Modifier dans le Cockpit ↗ »). */
-  cockpitFormation: string
-}
-export const lireReferentielReseau = (frais = false) => agJson<MrReferentiel>('/manuel/referentiel' + (frais ? '?frais=1' : ''))
-/** L'adresse d'un standard dans le Cockpit (nouvel onglet) ; sans lien, le module Formation. */
-export const lienCockpit = (r: Pick<MrReferentiel, 'cockpitFormation'>, lien = '') => r.cockpitFormation + (lien.startsWith('#') || lien === '' ? lien : lien.replace(/^\/+/, ''))
 /* ============ Application mobile : formation des candidats franchisés (lib/formation.php) ============ */
 export type FmtBlocCand = { n: number; formateur: string; source: '' | 'candidat' | 'reseau'; email: string; lien: string; valideLe: string; acquis: number; total: number; photos: number }
 /** Le rétro-planning et l'agenda du dossier : l'app du countdown de son emplacement (lien direct, PIN compris). */
@@ -3305,7 +3136,6 @@ export async function poserQr(html: string): Promise<string> {
     try { const q = qrcode(0, 'M'); q.addData(dec(u)); q.make(); return `<img src="${q.createDataURL(6, 2)}"` } catch { return '<img' }
   })
 }
-export const ajouterGuideAuCountdown = (cles: string[]) => agJson<{ ok: boolean; ajoutes: number }>('/guides/countdown', 'POST', { cles })
 export const ecrireReglesGuides = (r: Partial<GdRegles>) => agJson<{ ok: boolean; regles: GdRegles }>('/guides/regles', 'PUT', r)
 export const packGuides = (prospect: string, docs: number[], envoyer: boolean) =>
   agJson<{ ok: boolean; objet?: string; corps?: string; sms?: string; docs?: GdDoc[]; email?: string; lang?: string; statut?: string; error?: string; message?: string }>('/guides/pack', 'POST', { prospect, docs, envoyer })

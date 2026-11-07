@@ -881,9 +881,3 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
     document.body,
   )
 }
-
-/** Vérification (tests) : textes fixes du référentiel de saisie sans traduction. */
-export const textesFixesManquants = () => manquesDico([
-  ...SECTIONS.flatMap((s) => [s.titre, ...s.champs.flatMap((ch) => [ch[1], ch[3]].filter((x) => x && /\p{L}/u.test(x)))]),
-  ...Object.values(OPT), ...Object.values(SOURCE_LABEL),
-])

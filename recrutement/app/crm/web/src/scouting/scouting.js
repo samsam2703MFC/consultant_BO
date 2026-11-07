@@ -874,7 +874,7 @@ export class Scouting {
     this._pv = j;
     ls.set('params', v);
     // pas d'envoi avant la relecture initiale : les défauts écraseraient la base
-    if (this.useApi() && this._pulled){ clearTimeout(this._pt); this._pt = setTimeout(() => apiWrite('PUT', '/parametres/scoutingParams', { valeur: v }), 800); }
+    if (this.useApi() && this._pulled){ clearTimeout(this._pt); this._pt = setTimeout(() => apiWrite('PUT', '/scouting/params', { valeur: v }), 800); }
   }
 
   // saisies déjà en base : elles font foi quand l'API répond

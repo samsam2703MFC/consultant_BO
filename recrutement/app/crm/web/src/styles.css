@@ -72,10 +72,9 @@ button, input, select, textarea { font-family: inherit; }
 .crm-row:hover { background: #FBF9F5 !important; }
 /* Candidat hors course (parcours arrêté) : la ligne entière passe en rouge —
    fond teinté, filet bordeaux à gauche, nom en bordeaux. */
-.crm-row-off { background: #FDF5F5; box-shadow: inset 3px 0 0 #9B2C2C; }
-.crm-row-off:hover { background: #FBEDED !important; }
+
 /* Indicateur e-mail (apricot) sur une ligne candidat — survol un peu plus soutenu. */
-.crm-mailind:hover { background: #F6D9BC !important; }
+
 .crm-card:hover { border-color: #5c5852 !important; }
 .crm-gear:hover { background: #8D1D2C !important; color: #fff !important; border-color: #8D1D2C !important; }
 .crm-gear:hover svg { stroke: #fff !important; }
@@ -86,9 +85,7 @@ button, input, select, textarea { font-family: inherit; }
 .crm-in:focus { border-color: #8D1D2C !important; background: #fff !important; }
 .crm-tab:hover { color: #1C1A17 !important; }
 .crm-menuitem:hover { background: #EDE7DE !important; }
-.crm-navtoggle::-webkit-scrollbar { height: 0; }
 
-@media (max-width: 720px) { .crm-hidecol { display: none !important; } }
 @media (max-width: 620px) { .crm-contacts-grid { grid-template-columns: 1fr !important; } }
 
 /* ---- Responsive (mobile & tablette) ---- */
@@ -118,20 +115,15 @@ button, input, select, textarea { font-family: inherit; }
 /* Grilles de formulaire : une colonne sous 560px. */
 @media (max-width: 560px) { .crm-rgrid { grid-template-columns: 1fr !important; } }
 /* En-tête : réduire les marges sur mobile. */
-@media (max-width: 640px) { .crm-topbar { padding-left: 14px !important; padding-right: 14px !important; } }
 
 /* Titre d'e-mail replié : demi-largeur (aligné gauche/droite), pleine largeur en étroit. */
-.crm-bubblehead { width: 60%; min-width: 240px; }
-@media (max-width: 760px) { .crm-bubblehead { width: 100% !important; min-width: 0 !important; } }
 
 /* Recherche globale : passe en pleine largeur sous l'en-tête sur mobile. */
-@media (max-width: 700px) {
-  .crm-search { flex: 1 0 100% !important; max-width: none !important; order: 5 !important; margin: 10px 0 0 !important; }
-}
+
 /* Modales Documents : quasi pleine largeur + padding réduit sur mobile. */
 @media (max-width: 640px) {
   .crm-modal-card { max-width: 94vw !important; padding: 18px 16px !important; }
-  .crm-doc-preview { position: static !important; }
+  
 }
 /* Modale « Générer » : formulaire à gauche, aperçu qui remplit la hauteur à droite. */
 .crm-gen-grid { display: grid; grid-template-columns: 340px 1fr; gap: 18px; flex: 1 1 auto; min-height: 0; }
@@ -142,7 +134,6 @@ button, input, select, textarea { font-family: inherit; }
   .crm-gen-form { overflow: visible !important; min-height: auto !important; }
 }
 /* Onglets de navigation : défilement fluide au doigt. */
-.crm-navtoggle { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
 
 /* ---- Vue téléphone : sections façon appli mobile ---- */
 @media (max-width: 820px) {
@@ -151,13 +142,9 @@ button, input, select, textarea { font-family: inherit; }
 }
 @media (max-width: 640px) {
   /* Candidats : lignes → cartes empilées (nom + étape pleine largeur + statut). */
-  .crm-cand-head { display: none !important; }
-  .crm-cand-row { flex-wrap: wrap !important; gap: 10px !important; padding: 14px 16px !important; }
-  .crm-cand-row > div:first-child { flex: 1 1 100% !important; }
-  .crm-cand-stage { order: 3; width: 100% !important; flex: 1 1 100% !important; }
+
   /* Priorité et statut sur la même ligne, à droite du nom. */
-  .crm-cand-prio { order: 2; width: auto !important; margin-left: auto; }
-  .crm-cand-status { order: 2; width: auto !important; }
+
   /* Emplacements : cartes empilées, actions sur leur propre ligne (cibles tactiles). */
   .crm-emp-row { flex-wrap: wrap !important; }
   .crm-emp-actions { flex: 1 1 100% !important; justify-content: flex-end !important; padding-top: 2px; }
@@ -180,21 +167,13 @@ button, input, select, textarea { font-family: inherit; }
   /* Dossiers latéraux : items plus petits. */
   .crm-msg-side-scroll button { font-size: 12px !important; padding: 7px 10px !important; }
   /* En-tête de bulle e-mail : padding et titre resserrés. */
-  .crm-messagerie .crm-bubblehead { padding: 8px 10px !important; gap: 7px !important; }
-  .crm-messagerie .crm-bubblehead > span:last-child > span:last-child { font-size: 12.5px !important; }
-  .crm-messagerie .crm-bubblehead > span:last-child > span:first-child > span { font-size: 10px !important; }
+
   /* Corps de message + composeur. */
-  .crm-bub-body { padding: 10px 12px !important; }
-  .crm-bub-body > div:first-child { font-size: 12.5px !important; }
-  .crm-composer { padding: 12px !important; }
-  .crm-composer input, .crm-composer textarea, .crm-composer select { font-size: 13px !important; padding: 9px 10px !important; }
+
   /* Archives : cartes candidats et documents resserrés. */
-  .crm-archives .crm-msg-grid > div { font-size: 13px; }
+  
   /* Avatar + menu du compte : plus compacts. */
-  .crm-acct-btn { padding: 3px 6px 3px 4px !important; gap: 6px !important; }
-  .crm-acct-avatar { width: 26px !important; height: 26px !important; font-size: 10px !important; }
-  .crm-acct-menu { min-width: 196px !important; }
-  .crm-acct-menu button { font-size: 12.5px !important; padding: 9px 10px !important; }
+
   /* Paramètres : sections et champs compacts. */
   .crm-section > div[role="button"] { padding: 12px 14px !important; gap: 10px !important; }
   .crm-section > div[role="button"] > span:first-child { font-size: 17px !important; }
@@ -204,10 +183,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-msg-actions { gap: 6px !important; }
   .crm-msg-actions button { font-size: 12px !important; padding: 7px 11px !important; }
   /* Composeur : chips de mode (E-mail / Note interne / Envoyé / Reçu) compactes. */
-  .crm-composer > div:first-child button { font-size: 11.5px !important; padding: 6px 11px !important; }
+  
   /* Archives : ligne de correspondance empilée (date + candidat, puis objet pleine largeur). */
-  .crm-corr-row { display: flex !important; flex-wrap: wrap !important; gap: 3px 10px !important; align-items: baseline !important; }
-  .crm-corr-row > span:last-child { flex: 1 1 100% !important; min-width: 0 !important; }
+
   /* Bouton flottant un peu plus petit sur téléphone. */
   .crm-fab { width: 48px !important; height: 48px !important; right: 14px !important; bottom: 16px !important; }
 }
@@ -314,8 +292,6 @@ button, input, select, textarea { font-family: inherit; }
 /* Fil d'activité par étape : la flèche pivote quand la section est ouverte,
    et le marqueur natif de <summary> est masqué. */
 .crm-app details > summary::-webkit-details-marker { display: none; }
-.crm-app details[open] > summary .crm-caret { transform: rotate(90deg); }
-.crm-app .crm-caret { transition: transform .15s ease; }
 
 /* Analyse — grille de 6 tuiles : 2 par ligne, 1 colonne en mobile. */
 .crm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -367,8 +343,6 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 1100px) { .crm-docs-edgrid { grid-template-columns: 1fr; } }
 
 /* Panneau d'étape : visionneuse de document (actions à gauche, A4 à droite). */
-.crm-stagedoc-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 900px) { .crm-stagedoc-grid { grid-template-columns: 1fr; } }
 
 /* ————— Dossier d'implantation (bouton « Enregistrer en PDF ») —————
    Aperçu à l'écran dans une surcouche sombre, A4 sous la boîte d'impression.
@@ -378,7 +352,7 @@ button, input, select, textarea { font-family: inherit; }
 .dos-wrap { position: fixed; inset: 0; z-index: 200; background: #55534E; overflow: auto; -webkit-overflow-scrolling: touch; }
 .dos-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   background: #1C1A17; padding: 11px 20px; border-bottom: 1px solid rgba(255,255,255,.12); }
-.dos-hint { text-align: center; font-size: 11px; color: rgba(255,255,255,.62); padding: 10px 20px 0; }
+
 /* Langue du dossier : état de la traduction, puis le panneau de relecture
    des libellés saisis (TraductionsModele). Écran seulement. */
 .dos-tr { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #34322E; color: rgba(255,255,255,.82);
@@ -398,7 +372,7 @@ button, input, select, textarea { font-family: inherit; }
 @media print {
   /* La surcouche EST la page imprimée : l'application et les autres zones
      d'impression (.crm-print des écrans candidat) sortent du document. */
-  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-hint, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
+  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
   body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
   body.dos-open .dos-doc { padding: 0; }
   /* Sans marge navigateur (@page { margin: 0 }, posée par DossierImpl le temps
@@ -475,7 +449,6 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Compteur dans le rail : un nombre en 11 px bordeaux poussé à droite, sans pastille pleine. */
 .crm-nav-compte { flex: 0 0 auto; margin-left: auto; font-size: 11px; font-weight: 400; color: #8D1D2C; letter-spacing: 0; text-transform: none; }
-.crm-nav-badge { flex: 0 0 auto; min-width: 20px; height: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 6px; background: #8D1D2C; color: #fff; font-size: 10.5px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; }
 
 .crm-nav-sep { flex: 1 1 auto; min-height: 14px; }
 /* Les menus du rail : un libellé en capitales (10 px, .14em) qui replie. */
@@ -546,8 +519,7 @@ button, input, select, textarea { font-family: inherit; }
    =================================================================== */
 /* Vue d'ensemble des candidats et détail d'un lieu : cartes en grille. */
 .crm-ens { max-width: 1560px; }
-.crm-ens-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
-.crm-ens-urg { grid-column: 1 / -1; }
+
 .crm-lieu-grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; }
 .crm-lieu-droite { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 /* Six indicateurs de l'Analyse : trois par ligne. */
@@ -569,8 +541,7 @@ button, input, select, textarea { font-family: inherit; }
   /* La liste des candidats / des lieux : les phrases « quoi faire » ne se coupent plus. */
   .crm-vliste { width: 420px; flex-basis: 420px; }
   /* Commencer ici · l'entonnoir · les lieux, côte à côte. */
-  .crm-ens-grille { grid-template-columns: 1.15fr 1fr 1fr; }
-  .crm-ens-urg { grid-column: auto; }
+
   /* Détail d'un lieu : gestes · candidats · le lieu lui-même. */
   .crm-lieu-droite { display: contents; }
 }
@@ -848,7 +819,7 @@ button, input, select, textarea { font-family: inherit; }
 
 /* --- Registre légal → DIP et contrat (ModelesLegaux) : deux cartes au bureau,
    une sous 1100 px ; au téléphone les lignes passent à la ligne, sans en-tête. */
-@media (max-width: 1100px) { .crm-ml-cartes { grid-template-columns: minmax(0, 1fr) !important; } }
+
 @media (max-width: 760px) {
   .crm-ml-tete { display: none !important; }
   .crm-ml-ligne { flex-wrap: wrap; row-gap: 4px; }

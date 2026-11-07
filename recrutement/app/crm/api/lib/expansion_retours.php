@@ -321,7 +321,7 @@ function exp_retour_bien(int $id, array $b): array
     $st = db()->prepare('SELECT from_addr FROM crm_messages WHERE id = ?');
     $st->execute([$msg]);
     $adr = exp_adresse((string) $st->fetchColumn());
-    $st = db()->prepare('SELECT id FROM crm_agence_contacts WHERE agence_id = ? AND LOWER(TRIM(email)) = ? LIMIT 1');
+    $st = db()->prepare('SELECT id FROM crm_agence_contacts WHERE agence_id = ? AND email = ? LIMIT 1');
     $st->execute([$t['agence'], $adr]);
     $contact = (int) $st->fetchColumn();
     $r = ag_bien_enregistrer($t['agence'], null, ['msgId' => $msg, 'contactId' => $contact ?: null, 'statut' => 'propose'] + array_intersect_key($b,

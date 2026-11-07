@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, simulerEffacement, effacerCandidat, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -92,9 +92,6 @@ import DonneesDossier from './DonneesDossier'
 import FrDateInput from './FrDateInput'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
 import RetenirCandidat from './RetenirCandidat'
-
-/** Adresse de la fiche de TEST du client (bouton temporaire « Effacer le candidat test », à retirer après le débogage). */
-const TEST_CANDIDAT_EMAIL = 'samver2703@gmail.com'
 
 const ACCENT = '#8D1D2C'
 /** Ce qui coche les cases automatiques d'une étape (`casesPour`). */
@@ -2495,27 +2492,6 @@ export default function App() {
     },
   })
   useEffect(() => { setAssistantDe((a) => (a && a.vue !== s.view ? null : a)) }, [s.view])
-  // TEMPORAIRE (client, 31 oct. 2026 : « rajouter un bouton effacer candidat test Sam, on
-  // l'effacera après le débogage ») : l'effacement RGPD de LA fiche de test en un clic,
-  // administrateur seulement — Candidats franchisés → « 🧪 Effacer le candidat test ».
-  // La même règle que « Effacer ce candidat (RGPD) » (candidat_effacement, par l'adresse).
-  const effacerCandidatTest = async () => {
-    const email = TEST_CANDIDAT_EMAIL
-    const sim = await simulerEffacement(email, '')
-    if (!sim.ok) { showFlash(false, sim.blocages[0] || sim.message || `Aucune fiche pour ${email}.`); return }
-    const n = Object.values(sim.efface).reduce((a, b) => a + b, 0)
-    const nb = sim.candidat?.fiches ?? 1
-    if (!window.confirm(`Effacer le candidat de test (${email}) : ${nb} fiche${nb > 1 ? 's' : ''}, ${n} élément${n > 1 ? 's' : ''} (fil, documents, countdown, rendez-vous…) ?\n\nRien n'est envoyé au candidat.`)) return
-    const r = await effacerCandidat(email, '')
-    if (!r.ok || !r.applique) { showFlash(false, r.message || "L'effacement a échoué ; rien n'a été modifié."); return }
-    const nom = sim.candidat?.nom ?? ''
-    fermerParcours(); setAssistantDe(null)
-    set((st) => ({ candidates: st.candidates.filter((c) => (c.email || '').trim().toLowerCase() !== email), openCand: null }))
-    if (nom) setReminders((rs) => rs.filter((x) => x.candidate !== nom))
-    setContratsRev((v) => v + 1)
-    const homonyme = r.manuel.some((m) => /aussi le nom d'une autre fiche/.test(m))
-    showFlash(true, `Candidat de test effacé (${n} élément${n > 1 ? 's' : ''}).${homonyme ? ' ⚠ Un homonyme sans cette adresse reste.' : ''}`)
-  }
   /** Venu de la génération : la condition du contrat à fixer (clé, portée). */
   const [conditionsCible, setConditionsCible] = useState<{ cle: string; portee: string; t: number } | null>(null)
   const [registreOnglet, setRegistreOnglet] = useState<OngletRegistre>(() => (routeSection('registre-legal') || (routeSection('parametres') === 'registre' && routeId('parametres') === 'dip-et-contrat' ? 'modeles' : '') || 'docs') as OngletRegistre)
@@ -3821,7 +3797,6 @@ export default function App() {
             <VueFranchises candidates={s.candidates} stages={s.stages} phases={phases} templates={templates} rev={contratsRev} {...assistantPour('franchises')}
               onOuvrir={ouvrirParcours} onArreter={(i) => { ouvrirParcours(i); ouvrirArret('stop') }} onGenerer={demanderGeneration} onCountdown={allerCountdown} onFlash={showFlash} onConditions={allerConditions}
               lieuCle={(c) => lieuDe(c).k} lieuLabel={(c) => lieuDe(c).k === SANS_LIEU ? 'Sans lieu' : lieuDe(c).label}
-              onEffacerTest={user?.role === 'admin' ? effacerCandidatTest : undefined}
               // « Pack et examen » (l'ancien écran Guides, ses onglets propres au dossier) : la vue `guides`, #/guides[/examen].
               pack={s.view === 'guides'} onPack={(oui) => set({ view: oui ? 'guides' : 'franchises', openIdx: null, openCand: null })}
               packContenu={s.view === 'guides' ? (
@@ -3910,22 +3885,27 @@ export default function App() {
                 if (!rien.length && !revenus.length) return null
                 const importes = rien.filter(importeEnSilence).length
                 const total = rien.length + revenus.length
+                // Or, comme l'onglet ✦ Nouveaux, tant qu'il y a des nouveaux à qui écrire (client, 7 nov. 2026) ;
+                // rouge seulement quand il ne reste que des e-mails revenus (une erreur à corriger).
+                const k = rien.length > 0
+                  ? { fond: '#FBF3E4', filet: 'rgba(176,121,42,.35)', fort: '#7A5207', texte: '#5E4310', plein: '#B0792A' }
+                  : { fond: '#FBEEEF', filet: 'rgba(155,44,44,.22)', fort: '#9B2C2C', texte: '#5C2A2A', plein: '#9B2C2C' }
                 return (
-                  <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#FBEEEF', border: '1px solid rgba(155,44,44,.22)', borderRadius: 12, padding: '11px 14px', marginBottom: 20 }}>
-                    <span aria-hidden style={{ flex: '0 0 auto', fontSize: 18, color: '#9B2C2C' }}>✉</span>
-                    <span style={{ flex: '1 1 320px', fontSize: '13px', lineHeight: 1.5, color: '#5C2A2A' }}>
-                      {rien.length > 0 && <><b style={{ color: '#9B2C2C' }}>{rien.length} dossier{rien.length > 1 ? 's' : ''} de la 1re étape n'{rien.length > 1 ? 'ont' : 'a'} jamais reçu le premier e-mail</b>{importes > 0 ? ` (dont ${importes} importé${importes > 1 ? 's' : ''} de Facebook en silence)` : ''}</>}
+                  <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: k.fond, border: `1px solid ${k.filet}`, borderRadius: 12, padding: '11px 14px', marginBottom: 20 }}>
+                    <span aria-hidden style={{ flex: '0 0 auto', fontSize: 18, color: k.plein }}>✉</span>
+                    <span style={{ flex: '1 1 320px', fontSize: '13px', lineHeight: 1.5, color: k.texte }}>
+                      {rien.length > 0 && <><b style={{ color: k.fort }}>{rien.length} dossier{rien.length > 1 ? 's' : ''} de la 1re étape n'{rien.length > 1 ? 'ont' : 'a'} jamais reçu le premier e-mail</b>{importes > 0 ? ` (dont ${importes} importé${importes > 1 ? 's' : ''} de Facebook en silence)` : ''}</>}
                       {rien.length > 0 && revenus.length > 0 && ' et '}
                       {revenus.length > 0 && <><b style={{ color: '#9B2C2C' }}>{revenus.length} e-mail{revenus.length > 1 ? 's sont revenus' : ' est revenu'}</b> (adresse refusée)</>}.
                     </span>
                     <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', flex: '0 0 auto' }}>
                       <button type="button" onClick={() => { setPortee('atraiter'); setFiltreMail(true) }}
                         title="La file « À traiter », réduite à ces dossiers. Un dossier en sort quand son e-mail part."
-                        style={{ border: '1px solid rgba(155,44,44,.4)', background: '#fff', color: '#9B2C2C', borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Voir {total > 1 ? `les ${total}` : 'le dossier'}</button>
+                        style={{ border: `1px solid ${k.filet}`, background: '#fff', color: k.fort, borderRadius: 8, padding: '8px 15px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>Voir {total > 1 ? `les ${total}` : 'le dossier'}</button>
                       {rien.length > 0 && (
                         <button type="button" onClick={() => setPremierGroupe(rien)}
                           title="L'e-mail « Dossier reçu » de chacun, dans sa langue, avec ses annexes et son questionnaire — vous le lisez avant que rien ne parte."
-                          style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Envoyer aux {rien.length} — aperçu d'abord</button>
+                          style={{ border: 'none', background: k.plein, color: '#fff', borderRadius: 8, padding: '9px 16px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}>✉ Envoyer aux {rien.length} — aperçu d'abord</button>
                       )}
                     </span>
                   </div>

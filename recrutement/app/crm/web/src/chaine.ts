@@ -16,7 +16,6 @@ export const CONDS_CHAINE: { v: CondChaine; l: string; titre: string }[] = [
   { v: 'deux', l: 'Si deuxième personne', titre: 'Deuxième personne = oui (deuxieme_personne, Générer du DIP)' },
   { v: 'signe', l: 'Si le contrat est signé', titre: 'L’étape « Signature » est validée' },
 ]
-export const libCond = (c: CondChaine) => CONDS_CHAINE.find((x) => x.v === c)?.l ?? c
 
 /** Ce qu'un dossier dit des conditions : ses valeurs retenues (crm_doc_valeurs) et son parcours. */
 export type DossierChaine = { pret: boolean; associe: boolean; constituee: boolean; deux: boolean; signe: boolean }

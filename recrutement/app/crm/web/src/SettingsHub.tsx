@@ -116,10 +116,6 @@ function CodeNote({ label, value, hint, href, action }: { label?: string; value?
   )
 }
 
-/** Les rubriques des Paramètres que ce composant affiche (parametres.ts) — Parcours (étapes), Référentiel
- *  implantation, Consultants et Outils de reprise vivent dans App.tsx avec leur propre état. */
-export type SettingsHubTab = Rubrique
-
 export default function SettingsHub({ settings, onSaved, rubrique: tab, sous = '', stageNames, candidates, user, isAdmin, onDocTemplatesChanged, onVoirLeads, ancre = '', onAncre }: {
   settings: AiSettings; onSaved: (s: AiSettings) => void; rubrique: Rubrique; stageNames: string[]
   /** Le sous-menu choisi (sousDe, parametres.ts) : UN bloc par page (client, 6 nov. 2026 : « paramètre › sous-paramètre »). */

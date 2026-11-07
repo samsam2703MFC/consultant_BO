@@ -245,5 +245,6 @@ function scouting_route(string $method, string $path): ?array
     if ($method === 'DELETE' && preg_match('#^/scouting/candidates/(\d+)$#', $path, $m)) { return wr_scouting_candidate_delete((int) $m[1]); }
     if ($method === 'PUT' && $path === '/scouting/populations') { return wr_scouting_populations_put(); }
     if ($method === 'PUT' && $path === '/scouting/references') { return wr_scouting_references_put(); }
+    if ($method === 'PUT' && $path === '/scouting/params') { return wr_scouting_params_put(); }
     return null;
 }

@@ -222,7 +222,7 @@ function form_photo_fiche(PDO $pdo, string $email): ?int
     $email = strtolower(trim($email));
     if ($email === '') return null;
     try {
-        $st = $pdo->prepare('SELECT id FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY closed ASC, last_activity_at DESC, id DESC LIMIT 1');
+        $st = $pdo->prepare('SELECT id FROM crm_candidates WHERE email = ? ORDER BY closed ASC, last_activity_at DESC, id DESC LIMIT 1');
         $st->execute([$email]);
         $id = $st->fetchColumn();
         return $id !== false ? (int) $id : null;

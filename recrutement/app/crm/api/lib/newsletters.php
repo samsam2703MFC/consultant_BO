@@ -1489,7 +1489,7 @@ function nl_interet_lire(PDO $pdo, string $email, int $edId, string $blocId, str
     $bloc = null;
     foreach (nl_blocs_propres($ed['blocs']) as $b) if ($b['type'] === 'interet' && $b['id'] === $blocId) $bloc = $b;
     if (!$bloc) return null;
-    $f = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY closed ASC, last_activity_at DESC LIMIT 1');
+    $f = $pdo->prepare('SELECT * FROM crm_candidates WHERE email = ? ORDER BY closed ASC, last_activity_at DESC LIMIT 1');
     $f->execute([$email]);
     $opp = null;
     $ctx = nl_contexte_propre($ed['contexte'] ?? null);

@@ -718,6 +718,29 @@ function wr_scouting_references_put(): array
 }
 
 /**
+ * PUT /scouting/params — les hypothèses du modèle (« Paramètres » du Scouting),
+ * gardées sous `scoutingParams` et relues par GET /scouting (`params`).
+ * L'écran les envoyait à /parametres/scoutingParams, une route du BO que le CRM
+ * n'a jamais eue : elles ne survivaient qu'au navigateur.
+ */
+function wr_scouting_params_put(): array
+{
+    $b = body();
+    $v = $b['valeur'] ?? null;
+    if (!is_array($v)) { http_response_code(422); return ['error' => 'valeur']; }
+    $out = [];
+    foreach ($v as $k => $x) {
+        if (!is_string($k) || !preg_match('/^[A-Za-z0-9_]{1,40}$/', $k)) { continue; }
+        if (is_int($x) || is_float($x) || is_bool($x) || $x === null) { $out[$k] = $x; }
+        elseif (is_string($x)) { $out[$k] = mb_substr($x, 0, 200); }
+        if (count($out) >= 80) { break; }
+    }
+    Db::exec('INSERT INTO ceo_app_setting VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
+        ['scoutingParams', json_encode($out, JSON_UNESCAPED_UNICODE)]);
+    return ['ok' => true];
+}
+
+/**
  * PUT /scouting/magasins/{id} — les données d'étude d'un magasin du réseau,
  * saisies à la main : ce que l'étude de marché disait (ménages, dépense,
  * emprise, CA, surface…), la date de l'étude, et le CA annuel prévu

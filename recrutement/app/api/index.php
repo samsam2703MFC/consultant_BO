@@ -90,8 +90,8 @@ function lang_for_email(string $email, bool $fresh = false): string
     if ($email === '') return 'fr';
     if (!$fresh && isset($memo[$email])) return $memo[$email];
     lang_ensure();
-    foreach (['SELECT lang FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1',
-              'SELECT lang FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1'] as $sql) {
+    foreach (['SELECT lang FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1',
+              'SELECT lang FROM crm_cd_candidates WHERE email = ? LIMIT 1'] as $sql) {
         try {
             $st = db()->prepare($sql);
             $st->execute([$email]);
@@ -117,11 +117,11 @@ function lang_save(string $email, string $lang): void
     lang_ensure();
     $changed = 0;
     try {
-        $st = db()->prepare('UPDATE crm_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?');
+        $st = db()->prepare('UPDATE crm_candidates SET lang = ? WHERE email = ?');
         $st->execute([$lang, $email]);
         $changed = $st->rowCount();
     } catch (Throwable $e) { error_log('lang crm: ' . $e->getMessage()); }
-    try { db()->prepare('UPDATE crm_cd_candidates SET lang = ? WHERE LOWER(TRIM(email)) = ?')->execute([$lang, $email]); }
+    try { db()->prepare('UPDATE crm_cd_candidates SET lang = ? WHERE email = ?')->execute([$lang, $email]); }
     catch (Throwable $e) { /* compte portail sans colonne : la fiche CRM fait foi */ }
     if ($changed > 0) {
         try { db()->exec("UPDATE crm_settings SET svalue = svalue + 1 WHERE skey = 'state_rev'"); } catch (Throwable $e) { /* sans gravité */ }
@@ -512,7 +512,7 @@ function rdv_book(int $slotId, string $email, string $name): ?array
         // Rattachement à l'espace candidat quand il en a un : son agenda doit
         // montrer le même rendez-vous que la fiche du consultant.
         try {
-            $q = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+            $q = $pdo->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
             $q->execute([$email]);
             $cid = (int) ($q->fetchColumn() ?: 0);
             if ($cid > 0) {
@@ -539,20 +539,14 @@ function rdv_record(array $slot, string $email, string $name, string $formName):
     $starts = (string) $slot['starts_at'];
     $dur = (int) ($slot['duration_min'] ?: 45);
     $when = rdv_when($slot);
+    // La table appartient au CRM (titre obligatoire, fin calculée) : l'ancienne
+    // insertion visait des colonnes qu'elle n'a pas (duration_min) et oubliait le
+    // titre — aucun rendez-vous pris par questionnaire n'arrivait dans l'agenda.
     try {
-        db()->exec(
-            'CREATE TABLE IF NOT EXISTS crm_appointments (
-               id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-               prospect VARCHAR(190) NOT NULL DEFAULT \'\',
-               starts_at DATETIME NULL,
-               duration_min SMALLINT UNSIGNED NOT NULL DEFAULT 45,
-               location VARCHAR(190) NOT NULL DEFAULT \'\',
-               status VARCHAR(20) NOT NULL DEFAULT \'prevu\',
-               created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-        );
-        db()->prepare('INSERT INTO crm_appointments (prospect, starts_at, duration_min, location, status) VALUES (?,?,?,?,\'prevu\')')
-            ->execute([mb_substr($name !== '' ? $name : $email, 0, 190), $starts, $dur, (string) $slot['location']]);
+        $qui = mb_substr($name !== '' ? $name : $email, 0, 160);
+        $ends = date('Y-m-d H:i:s', strtotime($starts) + $dur * 60);
+        db()->prepare('INSERT INTO crm_appointments (prospect, title, starts_at, ends_at, location, status, created_by) VALUES (?,?,?,?,?,\'prevu\',?)')
+            ->execute([$qui, mb_substr('Rendez-vous — ' . $qui, 0, 200), $starts, $ends, mb_substr((string) $slot['location'], 0, 200), 'Questionnaire']);
     } catch (Throwable $e) { error_log('rdv agenda: ' . $e->getMessage()); }
 
     // Note dans le fil : datée, attribuée, et lisible sans ouvrir l'agenda.
@@ -1154,7 +1148,7 @@ try {
         $done = ['ok' => true, 'message' => pl_t('forgot_done', [], (string) ($b['lang'] ?? 'fr'))];
         usleep(300000);                                   // même temps de réponse dans tous les cas
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) json_out($done);
-        $st = db()->prepare('SELECT id, first_name FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st = db()->prepare('SELECT id, first_name FROM crm_cd_candidates WHERE email = ? LIMIT 1');
         $st->execute([$email]);
         $c = $st->fetch();
         if (!$c) json_out($done);
@@ -1253,7 +1247,7 @@ try {
         $pw = (string) ($b['password'] ?? '');
         if (strlen($pw) < 8) json_out(['error' => 'weak_password', 'message' => pl_t('weak_password', [], (string) ($b['lang'] ?? 'fr'))], 422);
         usleep(300000);
-        $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE LOWER(TRIM(email)) = ? LIMIT 1');
+        $st = db()->prepare('SELECT id FROM crm_cd_candidates WHERE email = ? LIMIT 1');
         $st->execute([$email]);
         $c = $st->fetch();
         $reject = function () { json_out(['error' => 'bad_code'], 400); };
@@ -1830,7 +1824,7 @@ function derived_state(array $c): array
             // CRM a pu être encodée « Jean@… » quand le portail a « jean@… ».
             $key = strtolower(trim((string) $c['email']));
             if (!array_key_exists($key, $crmCache)) {
-                $st = db()->prepare('SELECT stage_idx, closed, closure_reason FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
+                $st = db()->prepare('SELECT stage_idx, closed, closure_reason FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
                 $st->execute([$key]);
                 $crmCache[$key] = $st->fetch() ?: null;
             }
@@ -1988,7 +1982,7 @@ function parcours(int $cid): array
         try {
             // Insensible à la casse/espaces : même normalisation que le badge
             // « Mon dossier » — les deux doivent trouver la même fiche.
-            $st = db()->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
+            $st = db()->prepare('SELECT id, stage_idx, closed FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
             $st->execute([$email]);
             if ($r = $st->fetch()) {
                 $crmId = (int) $r['id'];
@@ -2207,7 +2201,7 @@ function portail_fiche_crm(int $cid): ?array
     $mail = strtolower(trim((string) (candidate_row($cid)['email'] ?? '')));
     if ($mail === '') return null;
     try {
-        $st = db()->prepare('SELECT id, opp_id, stage_idx, closed, closure_reason FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id DESC LIMIT 1');
+        $st = db()->prepare('SELECT id, opp_id, stage_idx, closed, closure_reason FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
         $st->execute([$mail]);
         return $st->fetch() ?: null;
     } catch (Throwable $e) { return null; }

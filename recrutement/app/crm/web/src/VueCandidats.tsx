@@ -164,10 +164,10 @@ export function VueCandidats(p: {
           </div>
         )}
         {p.bandeau && (p.bandeau.rien > 0 || p.bandeau.revenus > 0) && (
-          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: '#FBEEEF', borderBottom: '1px solid rgba(155,44,44,.2)', fontSize: '12px', color: '#9B2C2C' }}>
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', ...(p.bandeau.rien > 0 ? { background: '#FBF4E4', borderBottom: '1px solid rgba(184,134,43,.3)', color: '#7A5A1C' } : { background: '#FBEEEF', borderBottom: '1px solid rgba(155,44,44,.2)', color: '#9B2C2C' }), fontSize: '12px' }}>
             <span style={{ flex: 1, lineHeight: 1.4 }}>✉ {p.bandeau.rien > 0 && <b>{p.bandeau.rien} sans 1er e-mail</b>}{p.bandeau.rien > 0 && p.bandeau.revenus > 0 && ' · '}{p.bandeau.revenus > 0 && <b>{p.bandeau.revenus} revenu{p.bandeau.revenus > 1 ? 's' : ''}</b>}</span>
-            <button type="button" onClick={p.bandeau.onVoir} style={{ ...lien, color: '#9B2C2C' }}>Voir</button>
-            {p.bandeau.rien > 0 && <button type="button" onClick={p.bandeau.onEnvoyer} style={{ border: 'none', background: '#9B2C2C', color: '#fff', borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer</button>}
+            <button type="button" onClick={p.bandeau.onVoir} style={{ ...lien, color: p.bandeau.rien > 0 ? '#7A5A1C' : '#9B2C2C' }}>Voir</button>
+            {p.bandeau.rien > 0 && <button type="button" onClick={p.bandeau.onEnvoyer} style={{ border: 'none', background: OR, color: '#fff', borderRadius: 8, padding: '4px 10px', fontSize: '11.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>Envoyer</button>}
           </div>
         )}
         <div className="crm-vliste-corps">

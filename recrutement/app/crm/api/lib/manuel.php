@@ -574,94 +574,11 @@ function mo_app_url(): string
 
 /* ---------------------------------------------------------------- écriture */
 
-function mo_code_libre(): string
-{
-    $n = 1;
-    foreach (db()->query("SELECT code FROM crm_mo_procedures WHERE code LIKE 'SOP-%'")->fetchAll(PDO::FETCH_COLUMN) as $c) {
-        if (preg_match('/^SOP-(\d+)$/', (string) $c, $m)) $n = max($n, (int) $m[1] + 1);
-    }
-    return 'SOP-' . str_pad((string) $n, 2, '0', STR_PAD_LEFT);
-}
-
 function mo_proc_lire(int $id): ?array
 {
     $st = db()->prepare('SELECT * FROM crm_mo_procedures WHERE id = ?');
     $st->execute([$id]);
     return $st->fetch() ?: null;
-}
-
-/** Enregistre le brouillon (clé absente = conservée). */
-function mo_proc_maj(int $id, array $b, string $par): array
-{
-    $r = mo_proc_lire($id);
-    if (!$r) return ['code' => 404, 'error' => 'introuvable'];
-    $set = []; $v = [];
-    $poser = static function (string $col, $val) use (&$set, &$v) { $set[] = "$col = ?"; $v[] = $val; };
-    if (array_key_exists('code', $b)) {
-        $c = strtoupper(preg_replace('/[^A-Za-z0-9\-.]/', '', (string) $b['code']));
-        if ($c === '' || strlen($c) > 20) return ['code' => 422, 'error' => 'code', 'message' => 'Le code (ex. AC-01, SOP-12) est obligatoire.'];
-        $st = db()->prepare('SELECT id FROM crm_mo_procedures WHERE code = ? AND id <> ?');
-        $st->execute([$c, $id]);
-        if ($st->fetchColumn()) return ['code' => 409, 'error' => 'code_pris', 'message' => "Le code $c est déjà pris par une autre procédure."];
-        $poser('code', $c);
-    }
-    if (array_key_exists('titre', $b)) $poser('titre', mo_txt($b['titre'], 190));
-    if (array_key_exists('partie', $b) && isset(MO_PARTIES[(string) $b['partie']])) $poser('partie', (string) $b['partie']);
-    if (array_key_exists('chapitreId', $b)) $poser('chapitre_id', is_numeric($b['chapitreId']) && (int) $b['chapitreId'] > 0 ? (int) $b['chapitreId'] : null);
-    if (array_key_exists('objectif', $b)) $poser('objectif', mo_txt($b['objectif'], 3000));
-    if (array_key_exists('qui', $b)) $poser('qui', mo_txt($b['qui'], 190));
-    if (array_key_exists('postes', $b)) $poser('postes', implode(',', mo_postes_propres($b['postes'])));
-    if (array_key_exists('moment', $b)) $poser('moment', isset(MO_MOMENTS[(string) $b['moment']]) ? (string) $b['moment'] : '');
-    if (array_key_exists('heure', $b)) $poser('heure', preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $b['heure']) ? (string) $b['heure'] : '');
-    if (array_key_exists('duree', $b)) $poser('duree', is_numeric($b['duree']) && (int) $b['duree'] > 0 ? min(600, (int) $b['duree']) : null);
-    if (array_key_exists('signePar', $b)) $poser('signe_par', mo_txt($b['signePar'], 160));
-    if (array_key_exists('competence', $b)) $poser('competence', mo_txt($b['competence'], 160));
-    if (array_key_exists('position', $b) && is_numeric($b['position'])) $poser('position', (int) $b['position']);
-    if (array_key_exists('etapes', $b)) {
-        $et = array_values(array_filter(array_map('mo_etape_propre', is_array($b['etapes']) ? $b['etapes'] : [])));
-        if (count($et) > MO_MAX_ETAPES) return ['code' => 422, 'error' => 'etapes', 'message' => 'Au plus ' . MO_MAX_ETAPES . ' étapes.'];
-        $poser('etapes', json_encode($et, JSON_UNESCAPED_UNICODE));
-    }
-    if (array_key_exists('formations', $b)) {
-        $fo = array_values(array_unique(array_filter(array_map('mo_code_fo', is_array($b['formations']) ? $b['formations'] : []))));
-        $poser('formations', json_encode($fo));
-    }
-    if ($set) {
-        $set[] = 'maj_le = NOW()'; $set[] = 'maj_par = ?'; $v[] = $par; $v[] = $id;
-        db()->prepare('UPDATE crm_mo_procedures SET ' . implode(', ', $set) . ' WHERE id = ?')->execute($v);
-    }
-    return ['ok' => true, 'procedure' => mo_proc_out(mo_proc_lire($id), mo_noms_chapitres())];
-}
-
-function mo_publier(int $id, string $par): array
-{
-    $r = mo_proc_lire($id);
-    if (!$r) return ['code' => 404, 'error' => 'introuvable'];
-    $snap = mo_instantane($r, mo_noms_chapitres());
-    if (trim($snap['titre']) === '') return ['code' => 422, 'error' => 'titre', 'message' => 'Donnez un titre à la procédure avant de la publier.'];
-    if (!$snap['etapes']) return ['code' => 422, 'error' => 'etapes', 'message' => 'Une procédure sans étape ne part pas sur les tablettes.'];
-    $version = (int) $r['version'] + 1;
-    $snap['version'] = $version;
-    $snap['publieLe'] = date('Y-m-d H:i:s');
-    db()->prepare('UPDATE crm_mo_procedures SET publie = ?, version = ?, publie_le = NOW(), publie_par = ? WHERE id = ?')
-        ->execute([json_encode($snap, JSON_UNESCAPED_UNICODE), $version, $par, $id]);
-    audit_log('manuel_publier', 'manuel', (string) $r['code'], ['version' => $version]);
-    return ['ok' => true, 'procedure' => mo_proc_out(mo_proc_lire($id), mo_noms_chapitres())];
-}
-
-/** Une photo envoyée en data: (réduite dans le navigateur) — reconnue à sa signature. */
-function mo_media_deposer(int $proc, string $data, string $nom, string $par): array
-{
-    if (!mo_proc_lire($proc)) return ['code' => 404, 'error' => 'introuvable'];
-    if (!preg_match('#^data:image/[a-z+.-]+;base64,(.+)$#s', $data, $m)) return ['code' => 422, 'error' => 'format', 'message' => 'Image illisible.'];
-    $bin = base64_decode($m[1], true);
-    if ($bin === false || strlen($bin) < 64) return ['code' => 422, 'error' => 'format', 'message' => 'Image illisible.'];
-    if (strlen($bin) > MO_MAX_MEDIA) return ['code' => 413, 'error' => 'taille', 'message' => 'Image trop lourde (3 Mo au plus).'];
-    $mime = str_starts_with($bin, "\xFF\xD8\xFF") ? 'image/jpeg' : (str_starts_with($bin, "\x89PNG") ? 'image/png' : (substr($bin, 0, 4) === 'RIFF' && substr($bin, 8, 4) === 'WEBP' ? 'image/webp' : ''));
-    if ($mime === '') return ['code' => 422, 'error' => 'format', 'message' => 'JPEG, PNG ou WebP seulement.'];
-    db()->prepare('INSERT INTO crm_mo_medias (procedure_id, nom, mime, taille, data, cree_par) VALUES (?,?,?,?,?,?)')
-        ->execute([$proc, mo_txt($nom, 190) ?: 'photo', $mime, strlen($bin), $bin, $par]);
-    return ['ok' => true, 'id' => (int) db()->lastInsertId()];
 }
 
 function mo_media_servir(int $id, ?callable $autorise = null): void
@@ -680,106 +597,9 @@ function mo_media_servir(int $id, ?callable $autorise = null): void
 
 /* ---------------------------------------------------------------- reprise TF Buddy */
 
-/**
- * Les procédures opérationnelles du panel TF Buddy (lues par le Cockpit) deviennent
- * des BROUILLONS du manuel : description → objectif, chaque section qui a un contenu
- * → une étape. Une procédure déjà reprise (source tfbuddy:<id>) n'est pas recréée.
- */
-function mo_import_tfbuddy(string $par): array
-{
-    require_once __DIR__ . '/newsletters.php';
-    $err = null;
-    $ref = nl_cockpit_get('/formation/referentiel', $err, true, 40);
-    if (!is_array($ref) || !isset($ref['procedures'])) return ['code' => 502, 'error' => 'cockpit', 'message' => 'Procédures du panel illisibles : ' . ($err ?: 'réponse vide') . '.'];
-    $pdo = db();
-    $chap = array_change_key_case($pdo->query('SELECT nom, id FROM crm_mo_chapitres')->fetchAll(PDO::FETCH_KEY_PAIR));
-    $chapDe = static function (string $cat, string $sous) use ($chap): array {
-        $c = mb_strtolower($cat . ' ' . $sous);
-        $n = match (true) {
-            str_contains($c, 'caisse') => 'caisse & gestion',
-            str_contains($c, 'hygi') || str_contains($c, 'sécurité') || str_contains($c, 'conformit') => 'hygiène & conformité',
-            str_contains($c, 'cuisson') || str_contains($c, 'production') || str_contains($c, 'traiteur') => 'production & cuissons',
-            str_contains($c, 'formation') => 'formation continue',
-            default => 'expérience client',
-        };
-        return [$chap[$n] ?? null, $n === 'formation continue' ? 'formation' : 'operationnel'];
-    };
-    $deja = 0; $faites = []; $erreurs = [];
-    $ins = $pdo->prepare('INSERT INTO crm_mo_procedures (code, titre, partie, chapitre_id, objectif, etapes, formations, source, maj_le, maj_par) VALUES (?,?,?,?,?,?,?,?, NOW(), ?)');
-    foreach ((array) $ref['procedures'] as $p) {
-        $pid = (int) ($p['id'] ?? 0);
-        if ($pid <= 0) continue;
-        $st = $pdo->prepare('SELECT id FROM crm_mo_procedures WHERE source = ?');
-        $st->execute(['tfbuddy:' . $pid]);
-        if ($st->fetchColumn()) { $deja++; continue; }
-        $e2 = null;
-        $fiche = nl_cockpit_get('/formation/procedure?id=' . $pid, $e2, true, 25);
-        $etapes = [];
-        foreach ((array) ($fiche['sections'] ?? []) as $s) {
-            $txt = trim((string) ($s['contenu'] ?? ''));
-            if (mb_strlen($txt) < 4) continue;   // sections laissées à « 1 » dans le panel
-            $etapes[] = ['titre' => mo_txt($s['titre'] ?? '', 80), 't' => mo_txt($txt, 2000), 'crit' => '', 'duree' => null, 'fo' => '', 'media' => null, 'video' => ''];
-        }
-        [$cid, $partie] = $chapDe((string) ($p['categorie'] ?? ''), (string) ($p['sousCategorie'] ?? ''));
-        try {
-            $ins->execute(['TFB-' . $pid, mo_txt($p['titre'] ?? ('Procédure ' . $pid), 190), $partie, $cid, mo_txt($p['description'] ?? '', 3000),
-                json_encode($etapes, JSON_UNESCAPED_UNICODE), '[]', 'tfbuddy:' . $pid, $par]);
-            $faites[] = 'TFB-' . $pid . ' ' . mo_txt($p['titre'] ?? '', 80);
-        } catch (Throwable $e) { $erreurs[] = 'TFB-' . $pid . ' : ' . $e->getMessage(); }
-    }
-    setting_put('mo_tfbuddy_le', date('Y-m-d H:i:s'));
-    audit_log('manuel_import_tfbuddy', 'manuel', '', ['reprises' => count($faites), 'deja' => $deja]);
-    return ['ok' => true, 'reprises' => $faites, 'deja' => $deja, 'erreurs' => $erreurs];
-}
-
 /* ---------------------------------------------------------------- magasins et PIN */
 
 function mo_hash(string $tok): string { return hash('sha256', 'mo:' . $tok); }
-
-function mo_pin_neuf(int $magasin): string
-{
-    $pdo = db();
-    for ($i = 0; $i < 40; $i++) {
-        $pin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        if (preg_match('/^(\d)\1{5}$/', $pin) || str_contains('0123456789', $pin) || str_contains('9876543210', $pin)) continue;
-        try {
-            $pdo->prepare('UPDATE crm_mo_magasins SET pin = ?, pin_le = NOW() WHERE id = ?')->execute([$pin, $magasin]);
-            $pdo->prepare('UPDATE crm_mo_acces SET revoque = 1 WHERE magasin_id = ?')->execute([$magasin]);
-            return $pin;
-        } catch (PDOException $e) {
-            if ((string) $e->getCode() !== '23000') throw $e;
-        }
-    }
-    throw new RuntimeException('PIN : aucun code libre');
-}
-
-/** L'ouverture par le PIN du magasin d'avant le lot 5 — plus appelée : POST /mo/connexion renvoie au Cockpit (mo_app_route). */
-function mo_pin_connexion(string $pin): array
-{
-    $pdo = db();
-    $ip = hash('sha256', 'mo-ip:' . (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
-    $pdo->exec('DELETE FROM crm_mo_pin_essais WHERE created_at < (NOW() - INTERVAL 7 DAY)');
-    $n = static function (string $where, array $v) use ($pdo): int { $st = $pdo->prepare("SELECT COUNT(*) FROM crm_mo_pin_essais WHERE ok = 0 AND $where"); $st->execute($v); return (int) $st->fetchColumn(); };
-    if ($n('ip_hash = ? AND created_at > (NOW() - INTERVAL 15 MINUTE)', [$ip]) >= 5) out(['error' => 'essais', 'message' => 'Trop d’essais : réessayez dans 15 minutes.'], 429);
-    if ($n('created_at > (NOW() - INTERVAL 1 HOUR)', []) >= 10 || $n('created_at > (NOW() - INTERVAL 1 DAY)', []) >= 50) {
-        out(['error' => 'essais', 'message' => 'Connexion momentanément suspendue : réessayez dans une heure.'], 429);
-    }
-    $pin = preg_replace('/\D/', '', $pin);
-    $m = null;
-    if (strlen($pin) === 6) {
-        $st = $pdo->prepare('SELECT id, archive FROM crm_mo_magasins WHERE pin = ? LIMIT 1');
-        $st->execute([$pin]);
-        $m = $st->fetch() ?: null;
-    }
-    $pdo->prepare('INSERT INTO crm_mo_pin_essais (ip_hash, ok) VALUES (?, ?)')->execute([$ip, $m && (int) $m['archive'] === 0 ? 1 : 0]);
-    if (!$m) { usleep(400000); out(['error' => 'pin', 'message' => 'Code PIN inconnu.'], 401); }
-    if ((int) $m['archive'] === 1) out(['error' => 'archive', 'message' => 'Cette tablette n’est plus active.'], 401);
-    $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
-    $appareil = preg_match('/iPad/', $ua) ? 'iPad' : (preg_match('/iPhone/', $ua) ? 'iPhone' : (preg_match('/Android/', $ua) ? 'Android' : (preg_match('/Macintosh/', $ua) ? 'Mac / iPad' : (preg_match('/Windows/', $ua) ? 'Windows' : 'Navigateur'))));
-    $pdo->prepare('INSERT INTO crm_mo_acces (magasin_id, appareil, token_hash, last_seen) VALUES (?,?,?, NOW())')->execute([(int) $m['id'], $appareil, mo_hash($tok)]);
-    return ['magasin' => (int) $m['id'], 'tok' => $tok];
-}
 
 function mo_app_acces(): array
 {

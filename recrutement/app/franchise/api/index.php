@@ -279,18 +279,6 @@ function fl_accuse_journal(array $c, array $v): string
     return $log;
 }
 
-/** Ouvre le compte espace candidat d'une adresse ; rend son mot de passe (il ne voyage que dans l'accusé). */
-function fl_compte_creer(PDO $pdo, string $first, string $last, string $email, string $zone): string
-{
-    $password = gen_password();
-    $pdo->prepare(
-        'INSERT INTO crm_cd_candidates
-           (first_name,last_name,email,password_hash,zone,level,current_step,completion,applied_on,interlocutor)
-         VALUES (?,?,?,?,?,1,2,20,CURDATE(),?)'
-    )->execute([$first, $last, $email, password_hash($password, PASSWORD_BCRYPT), $zone, 'Pierre Boseret']);
-    return $password;
-}
-
 /**
  * Le premier e-mail (« Dossier reçu ») d'un candidat DÉJÀ suivi, envoyé après
  * coup depuis le CRM (client, oct. 2026 : « je ne sais pas qui a reçu le
@@ -319,7 +307,7 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
     $email = mb_strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE)) return ['email' => $email, 'statut' => 'adresse_invalide'];
     try {
-        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id LIMIT 1');
+        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE email = ? ORDER BY id LIMIT 1');
         $st->execute([$email]);
         $f = $st->fetch();
     } catch (Throwable $e) { $f = false; }
@@ -330,7 +318,7 @@ function fl_premier_mail(PDO $pdo, string $email, string $par, bool $apercu, ?st
     if (!$apercu) {
         try {
             $st = $pdo->prepare("SELECT 1 FROM crm_messages WHERE direction = 'sortant' AND channel = 'email' AND status IN ('envoye', 'sent')
-                                    AND (LOWER(TRIM(to_addr)) = ? OR ((to_addr IS NULL OR to_addr = '') AND prospect = ?))"
+                                    AND (to_addr = ? OR ((to_addr IS NULL OR to_addr = '') AND prospect = ?))"
                                 . ($renvoi ? ' AND created_at > (NOW() - INTERVAL 24 HOUR)' : '') . ' LIMIT 1');
             $st->execute([$email, $nom]);
             if ($st->fetchColumn()) return $res + ['statut' => $renvoi ? 'recent' : 'deja'];
@@ -478,7 +466,7 @@ function lead_log(PDO $pdo, array $r): void
 function fl_sms_accuse(PDO $pdo, string $email, string $tel = ''): string
 {
     try {
-        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE LOWER(TRIM(email)) = ? ORDER BY id LIMIT 1');
+        $st = $pdo->prepare('SELECT * FROM crm_candidates WHERE email = ? ORDER BY id LIMIT 1');
         $st->execute([mb_strtolower(trim($email))]);
         $f = $st->fetch(PDO::FETCH_ASSOC);
     } catch (Throwable $e) { $f = false; }
@@ -1473,7 +1461,9 @@ function fl_meta_ensure(PDO $pdo): void
             received_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
             locked_at     DATETIME     NULL,
             processed_at  DATETIME     NULL,
-            INDEX idx_fl_meta_received (received_at)
+            INDEX idx_fl_meta_received (received_at),
+            INDEX idx_fl_meta_statut (status, form_id),
+            INDEX idx_fl_meta_email (email)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     } catch (Throwable $e) { error_log('crm_fl_meta_leads: ' . $e->getMessage()); }
     // Colonnes venues après la première mise en service :
@@ -2918,14 +2908,3 @@ function fl_enregistrer_lead(PDO $pdo, array $l): ?array
     return ['zone' => $zone, 'mails' => $mails, 'status' => $crmExisting ? 'existing' : 'created', 'crmExisting' => $crmExisting];
 }
 
-function gen_password(): string
-{
-    // Mot de passe temporaire lisible mais imprévisible : 10 signes tirés d'un
-    // alphabet sans O/0/I/1 (~50 bits). L'ancien format « atelier-4821 » ne
-    // comptait que 10 000 possibilités — tous les comptes du portail étaient
-    // ouverts à qui les essayait.
-    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    $out = '';
-    for ($i = 0; $i < 10; $i++) $out .= $alphabet[random_int(0, 31)];
-    return $out;
-}

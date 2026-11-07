@@ -226,46 +226,6 @@ function fmt_blocs_cockpit(array $blocs): array
     return $out;
 }
 
-/**
- * Enregistre la phase et le caractère bloquant de compétences (clé absente = inchangée ; valeur du référentiel = réglage
- * retiré). Plus appelée depuis le lot 6 (PUT /formation/referentiel répond 410 : l'édition est dans le Cockpit) ; gardée
- * avec le réglage `formation_referentiel`, qui reste le repli.
- */
-function fmt_reglages_ecrire(array $items): array
-{
-    $base = [];
-    foreach (require __DIR__ . '/formation_blocs.php' as $bl) foreach ($bl['items'] as $it) $base[$it['id']] = $it;
-    $reg = fmt_reglages();
-    $n = 0;
-    foreach ($items as $id => $v) {
-        $id = (string) $id;
-        if (!isset($base[$id]) || !is_array($v)) continue;
-        $cur = $reg[$id] ?? [];
-        if (array_key_exists('phase', $v)) { if (isset(FMT_PHASES[(string) $v['phase']])) $cur['phase'] = (string) $v['phase']; }
-        if (array_key_exists('bloq', $v)) $cur['bloq'] = (bool) $v['bloq'];
-        if (array_key_exists('poles', $v)) $cur['poles'] = (bool) $v['poles'];
-        // Critère « Réussi si… » (vide = retour à la proposition), renouvellement, heures, fiche, vidéo, profils.
-        if (array_key_exists('crit', $v)) { $t = mb_substr(trim((string) $v['crit']), 0, 400); if ($t === '') unset($cur['crit'], $cur['critNl']); else $cur['crit'] = $t; }
-        if (array_key_exists('critNl', $v)) { $t = mb_substr(trim((string) $v['critNl']), 0, 400); if ($t === '') unset($cur['critNl']); else $cur['critNl'] = $t; }
-        if (array_key_exists('renouv', $v)) $cur['renouv'] = max(0, min(60, (int) $v['renouv']));
-        if (array_key_exists('heures', $v)) { $t = mb_substr(trim((string) $v['heures']), 0, 12); if ($t === '') unset($cur['heures']); else $cur['heures'] = $t; }
-        foreach (['fiche', 'video'] as $k) if (array_key_exists($k, $v)) { $u = fmt_url((string) $v[$k]); if ($u === '') unset($cur[$k]); else $cur[$k] = $u; }
-        if (array_key_exists('ficheNom', $v)) { $t = mb_substr(trim((string) $v['ficheNom']), 0, 120); if ($t === '') unset($cur['ficheNom']); else $cur['ficheNom'] = $t; }
-        if (array_key_exists('profils', $v)) $cur['profils'] = array_values(array_intersect(FMT_PROFILS, (array) $v['profils']));
-        if (isset($cur['renouv']) && $cur['renouv'] === (int) (fmt_criteres()[$id][2] ?? 0)) unset($cur['renouv']);
-        if (isset($cur['profils']) && $cur['profils'] === array_values(array_intersect(FMT_PROFILS, (array) (fmt_criteres()[$id][3] ?? ['gerant'])))) unset($cur['profils']);
-        unset($cur['niv']);
-        if (($cur['phase'] ?? $base[$id]['phase']) === $base[$id]['phase']) unset($cur['phase']);
-        if ((bool) ($cur['bloq'] ?? $base[$id]['bloq']) === (bool) $base[$id]['bloq']) unset($cur['bloq']);
-        if ((bool) ($cur['poles'] ?? $base[$id]['poles']) === (bool) $base[$id]['poles']) unset($cur['poles']);
-        if ($cur) $reg[$id] = $cur; else unset($reg[$id]);
-        $n++;
-    }
-    setting_put('formation_referentiel', json_encode((object) $reg, JSON_UNESCAPED_UNICODE));
-    fmt_blocs(true);
-    return ['ok' => true, 'n' => $n];
-}
-
 /** Le résultat d'un point validé : 'acquis' (réussi) ou 'revoir' (pas réussi). Les validations d'avant
  *  (niveau atteint contre niveau visé, ou Acquise / À revoir) gardent leur état. */
 function fmt_bloq_de(array $r, array $it): bool { return array_key_exists('bloq', $r) ? (bool) $r['bloq'] : (bool) $it['bloq']; }

@@ -621,7 +621,7 @@ function exp_suivi(int $id): array
     // réponses des agences : e-mails reçus de leurs adresses depuis l'envoi
     $reponses = 0;
     try {
-        $st = db()->prepare("SELECT COUNT(DISTINCT m.id) FROM crm_messages m JOIN crm_agence_contacts c ON LOWER(m.from_addr) LIKE CONCAT('%', LOWER(c.email), '%')
+        $st = db()->prepare("SELECT COUNT(DISTINCT m.id) FROM crm_messages m JOIN crm_agence_contacts c ON m.from_addr = c.email
             JOIN crm_expansion_agences x ON x.contact_id = c.id AND x.expansion_id = ? WHERE m.direction = 'entrant' AND m.created_at > x.envoye_le AND c.email <> ''");
         $st->execute([$id]); $reponses = (int) $st->fetchColumn();
     } catch (Throwable $x) {}

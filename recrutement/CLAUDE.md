@@ -2415,8 +2415,11 @@
   (`mailRevenu` : dossier ouvert, toute étape) et **Rien reçu** (`rienRecu` :
   ouvert, ENCORE À LA 1re ÉTAPE, adresse, jamais/échec — aux étapes
   suivantes le premier contact a eu lieu autrement et l'accusé serait faux) ;
-  un nouveau lead garde « À appeler ». **Bandeau rouge** en tête du Parcours
-  tant qu'il en reste (obéit au filtre de lieu ; « dont N importés de
+  un nouveau lead garde « À appeler ». **Bandeau en tête du Parcours**, EN OR
+  comme l'onglet ✦ Nouveaux tant qu'il y a des nouveaux à qui écrire (client,
+  7 nov. 2026 : « doit être en couleur gold comme l'icône Nouveaux » — vue
+  Tableau et vue en volets), rouge seulement quand il ne reste que des e-mails
+  revenus, tant qu'il en reste (obéit au filtre de lieu ; « dont N importés de
   Facebook en silence » = note « Importé depuis », `importeEnSilence`) :
   « Voir les N » = « À traiter » + puce « Seulement : 1er e-mail jamais parti
   ou revenu ✕ » (`filtreMail`, retirée par tout changement de périmètre) ;
@@ -2665,8 +2668,9 @@
 
 ## Relances
 
-- L'ancien moteur par étape reste **éteint** (`followup_run` retourne
-  `disabled`). Une relance de parcours = un rappel posé à la main, ou par
+- L'ancien moteur par étape est **retiré** (7 nov. 2026 : `followup_run`, `followup_next`, les routes
+  `/followup/next|dry-run|run|logs|stats` et le réglage `followupDefaults` ; seule `POST /followup/reactivate`
+  reste — « Rouvrir le parcours »). Une relance de parcours = un rappel posé à la main, ou par
   « 📞 Traiter l'appel » qui en pose un selon l'issue : a répondu (libre) ·
   en attente (J+7) · pas de réponse (J+2).
 - **Une seule exception, demandée ensuite** : « Leads sans réponse »
@@ -4472,13 +4476,8 @@
   recrée pas ; une demande directe de la page franchise, si). Le script charge
   `index.php` en bibliothèque : garde `PHP_SAPI === 'cli' && CRM_CLI_LIB=1`
   juste avant le routeur (`return`). `simulation` n'écrit rien.
-- **Bouton TEMPORAIRE « 🧪 Effacer le candidat test »** (client, 31 oct. 2026 :
-  « rajouter un bouton effacer candidat test Sam, on l'effacera après le
-  débogage ») : Candidats franchisés, en-tête, administrateur seulement
-  (`onEffacerTest`, `effacerCandidatTest` dans App, adresse `TEST_CANDIDAT_EMAIL`)
-  — simulation, `window.confirm` avec les nombres, puis `effacerCandidat`
-  (la même règle), la fiche et l'assistant se ferment, l'état est filtré. **À
-  retirer une fois le débogage fini** (le bouton, la constante, la prop).
+- Le bouton TEMPORAIRE « 🧪 Effacer le candidat test » (31 oct. 2026) a été **retiré** le 7 nov. 2026 (client :
+  « retire le bouton test ») : effacer passe par la fiche → Profil → Zone sensible, ou le workflow ci-dessus.
 
 ## Remettre le dossier au DIP (31 oct. 2026)
 
@@ -5603,6 +5602,29 @@
   l'administrateur côté serveur, brouillons de la fiche liés au candidat
   (`key={w.name}`), code mort retiré (ancien moteur de relances, `tr_many`, écrans
   de l'espace candidat jamais importés), garde-fous ci-dessus.
+- **Audit du 7 nov. 2026 — lot 1** (client : « go lot 1 ») :
+  · Bugs : un rendez-vous pris en répondant à un questionnaire n'arrivait JAMAIS dans l'agenda du CRM
+  (`rdv_record`, `app/api/index.php` : colonnes `duration_min` inexistante, `title` obligatoire oublié) — il
+  s'écrit avec titre « Rendez-vous — <nom> », fin = début + durée du créneau, auteur « Questionnaire » ; les
+  hypothèses du Scouting (`scoutingParams`) partaient à `/parametres/scoutingParams`, route du BO absente du CRM
+  — `PUT /scouting/params` (`wr_scouting_params_put`).
+  · Index posés UNE fois (`crm_index_2026_11`, drapeau `index_2026_11`, bilan `index_2026_11_bilan`) : fiches par
+  nom, messagerie (fiche + sens + date, sens + canal + date, destinataire, expéditeur), notes (fiche + ordre),
+  leads Meta (statut + formulaire, e-mail ; aussi à la création de la table par l'API franchise), journal
+  (`entity_ref`), documents (fiche + nom), rendez-vous (fiche + début), jeton de questionnaire UNIQUE.
+  · Colonnes garanties sans lecture du schéma à chaque chargement : `crm_colonnes_garanties($table, $cols)` —
+  signature de la liste dans `schema_cols_<table>`, UNE lecture (SHOW COLUMNS) quand elle change (avant : une
+  requête par colonne, plus de 40 par chargement du CRM).
+  · Requêtes : production en **MySQL 8** (`utf8mb4_0900_ai_ci`, insensible à la casse ; aucune adresse stockée
+  avec espaces ou majuscules hors 17 destinataires) → `LOWER(TRIM(email)) = ?` réécrit `email = ?` (et
+  `chat_email`, `to_addr`, `IN (…)`) dans les trois API : l'index sert. Le paramètre reste mis en minuscules et
+  rogné par l'appelant. Jointures `LOWER(…) = LOWER(…)` / `LIKE '%…%'` sur l'expéditeur (`from_addr` = adresse
+  seule, minuscules) → égalité. Une NOUVELLE requête par adresse s'écrit ainsi.
+  · Code mort retiré : moteur de relances (voir « Relances »), anciennes écritures du Manuel (`mo_*`),
+  `fmt_reglages_ecrire`, `fl_compte_creer`, `gen_password`, `PortalDocsBlock` / `VideothequeBlock`, fonctions et
+  types d'`api.ts` sans appelant (espace candidat, Manuel, `saveAppointment`…), 50 règles CSS qui ne visaient
+  plus rien, le bouton test. Diagnostic : `tools/diag-schema.php` (moteur, collations, index, adresses mal formées
+  comptées) dans « Diagnostic des données ».
 
 ## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
 

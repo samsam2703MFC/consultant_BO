@@ -34,8 +34,7 @@ export type Stage = {
   remindWhatsapp?: boolean
   remindSubject?: string
   remindBody?: string
-  // Relance & inactivité : surcharges de CETTE étape — chaque clé absente/null
-  // hérite des défauts globaux (Paramètres). Voir FollowupCfg côté api.ts.
+  // Ancienne configuration de relance de l'étape (moteur retiré) : gardée telle quelle à l'aller-retour.
   fu?: Record<string, unknown> | null
   /** Étape dont la validation transforme le contact en candidat (une seule). */
   isBascule?: boolean

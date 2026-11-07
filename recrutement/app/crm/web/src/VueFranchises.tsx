@@ -51,7 +51,7 @@ type Ligne = {
 type Mode = 'etapes' | 'countdown'
 type Perimetre = 'encours' | 'ouverts' | 'tous'
 
-export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, onEffacerTest, pack = false, onPack, packContenu }: {
+export default function VueFranchises({ candidates, stages, phases, templates, rev, onOuvrir, onArreter, onGenerer, onCountdown, onFlash, lieuCle, lieuLabel, onConditions, assistant: assistantProp, onAssistant, onRecommencer, onEffacer, onEtatCivil, onDateDip, pack = false, onPack, packContenu }: {
   candidates: Candidate[]; stages: Stage[]; phases: Phase[]; templates: DocTemplate[]
   /** Avance après chaque génération : le suivi se relit. */
   rev: number
@@ -73,8 +73,6 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
   /** Nationalité / situation matrimoniale saisies dans l'assistant : écrites sur la fiche. */
   onEtatCivil?: (nom: string, patch: { nationalite?: string; situationMatrimoniale?: string }) => void
   onDateDip?: (nom: string, jour: string) => void
-  /** TEMPORAIRE (débogage) : efface la fiche de test du client en un clic (administrateur). */
-  onEffacerTest?: () => void
   /** « Pack et examen » affiché (l'ancien écran Guides : par dossier, examen et renouvellements) — tenu par App (#/guides). */
   pack?: boolean
   onPack?: (oui: boolean) => void
@@ -246,8 +244,6 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
         </div>
         <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
-        {onEffacerTest && <button type="button" onClick={() => void onEffacerTest()} title="Temporaire (débogage) : efface la fiche de test et tout son parcours — la même règle que « Effacer ce candidat (RGPD) »"
-          style={{ border: '1px solid rgba(155,44,44,.35)', borderRadius: 8, padding: '7px 12px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: '#fff', color: '#9B2C2C' }}>🧪 Effacer le candidat test</button>}
         <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
           title="L’assistant franchisé : DIP, remise, 31 jours, contrat, signature, countdown et PIN">＋ Ouvrir un dossier</button>
       </div>

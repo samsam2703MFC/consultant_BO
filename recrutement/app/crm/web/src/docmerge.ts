@@ -635,7 +635,6 @@ type BudItem = { kind: 'rubrique'; key: string; libelle: string; postes: BudPost
 type BudRef = { items: BudItem[]; labels?: { ebitda?: string } }
 let budRef: BudRef | null = null
 export const poserBudget = (r: BudRef | null) => { budRef = r && r.items?.some((i) => i.kind === 'rubrique') ? r : null }
-export const budgetPret = () => budRef !== null
 /** Traductions NL des libellés du référentiel (rubriques, postes, sous-totaux), lues dans le cache des
  *  traductions par l'appelant (`lireTraductions`) ; un libellé sans traduction reste en français. */
 let budTrad: Record<string, string> = {}
