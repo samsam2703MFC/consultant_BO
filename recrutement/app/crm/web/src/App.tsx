@@ -1095,7 +1095,7 @@ export default function App() {
       morceaux.push(boite.ok ? `${boite.added ?? 0} e-mail${(boite.added ?? 0) > 1 ? 's' : ''} reçu${(boite.added ?? 0) > 1 ? 's' : ''}` : `boîte e-mail : ${boite.error === 'network' ? 'injoignable' : boite.error}`)
       if (meta.ok) {
         const nouv = (meta.crees ?? 0)
-        morceaux.push(`${nouv} lead${nouv > 1 ? 's' : ''} Facebook${meta.enAttente ? ` · ${meta.enAttente} en attente de validation` : ''}`)
+        morceaux.push(`${nouv} lead${nouv > 1 ? 's' : ''} Facebook${nouv ? ' → ✦ Nouveaux' : ''}${meta.enAttente ? ` · ${meta.enAttente} en attente de validation` : ''}`)
       } else morceaux.push(`leads Facebook : ${meta.error || 'échec'}`)
       if (n) morceaux.push(`${n} non lu${n > 1 ? 's' : ''}`)
       showFlash(boite.ok && meta.ok, `Rafraîchi — ${morceaux.join(' · ')}`)

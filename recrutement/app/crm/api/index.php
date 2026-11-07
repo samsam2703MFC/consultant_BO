@@ -16458,9 +16458,12 @@ try {
         if (!meta_configured()) {
             out(['ok' => false, 'error' => 'Connexion Meta non réglée — Paramètres → Intégrations.', 'settings' => settings_public()]);
         }
-        // Décidé UNE fois, avant que ce passage n'écrive meta_sync_last (dont
-        // meta_cron_ouvert tire la reprise d'une installation ancienne).
-        $silencieux = meta_cron_ouvert() === null;
+        // TOUJOURS silencieux (client, 7 nov. 2026 : « rends-le silencieux, ils vont dans Nouveaux ») :
+        // un lead rattrapé par « ↻ Rafraîchir » devient une fiche sans accusé, sans SMS ni alerte ; il
+        // attend dans l'onglet ✦ Nouveaux que l'équipe envoie le premier e-mail (aperçu d'abord).
+        // Le rattrapage horaire du cron, lui, ne change pas.
+        meta_cron_ouvert();   // garde sa reprise d'une installation ancienne, avant que meta_sync_last bouge
+        $silencieux = true;
         try { $r = meta_rattrapage(3, $silencieux); } catch (Throwable $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
         $r['silencieux'] = $silencieux;
         out($r + ['settings' => settings_public()]);

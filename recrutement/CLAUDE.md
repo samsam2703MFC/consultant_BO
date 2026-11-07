@@ -59,8 +59,9 @@
   **« ↻ Rafraîchir » sous le logo** (client, 6 nov. 2026 : « un bouton en haut, en dessous du logo, qui rafraîchit les
   leads Facebook, les mails et les boîtes mails — tout ce qui a à rafraîchir ») : prop `rafraichir` de `NavLaterale`
   (`.crm-nav-rafraichir`), `toutRafraichir` (`App.tsx`) — relève IMAP (`fetchInbox`, réponses des candidats ET des
-  agences), rattrapage Meta de 3 jours (`metaRefresh`, la règle du cron, silencieux tant que la porte du cron est
-  fermée), puis `/state`, les rappels, les non lus, et remonte l'écran affiché (`rafraichi` = clé du `<main>`) pour
+  agences), rattrapage Meta de 3 jours (`metaRefresh`, TOUJOURS silencieux — client, 7 nov. 2026 : « rends-le silencieux, ils vont
+  dans Nouveaux » : un lead rattrapé devient une fiche sans accusé, SMS ni alerte et attend dans ✦ Nouveaux ; le bilan dit
+  « N leads Facebook → ✦ Nouveaux » ; le rattrapage horaire du cron, lui, prévient comme avant), puis `/state`, les rappels, les non lus, et remonte l'écran affiché (`rafraichi` = clé du `<main>`) pour
   qu'il relise ses données ; pendant une saisie (`editingRef`), ni l'état ni l'écran ne sont touchés. Bilan en message
   (« Rafraîchi — 3 e-mails reçus · 1 lead Facebook · 2 non lus »). Sous 1000 px il passe à côté du logo.
 - **Pas de textes d'aide à l'écran** (client, oct. 2026 : « Cliquez une étape
@@ -1985,10 +1986,9 @@
   oct. 2026 : « retire le rafraîchir du haut » — un seul Rafraîchir, celui de
   « Récupérer tous mes leads chez Meta ») ; le cron fait le rattrapage horaire.
   La route `POST /meta/refresh` reste : le rattrapage horaire à la main
-  (3 jours) ; SILENCIEUX tant que la porte du cron est fermée
-  (`meta_cron_ouvert()` : avant le premier import d'historique / les premiers
-  jours après la connexion), pour ne jamais écrire à d'anciens leads avant que
-  les formulaires soient validés. Il ne touche pas `meta_cron_last/_result`.
+  (3 jours) ; TOUJOURS SILENCIEUX depuis le 7 nov. 2026 (avant : tant que la
+  porte du cron était fermée, `meta_cron_ouvert()`) — les leads rattrapés vont
+  dans ✦ Nouveaux, le premier e-mail part de l'envoi groupé, aperçu d'abord. Il ne touche pas `meta_cron_last/_result`.
   · **Formulaires à valider** (`GET /meta/forms`, réglage `meta_forms` =
   `{formId: {lang, oppId}}`) — section **repliée d'office** (client : « en
   drop list ») ; son en-tête dit « N à valider » ou « ✓ tous validés » : par formulaire Meta, la **langue** (FR/NL/EN,
