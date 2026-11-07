@@ -966,11 +966,6 @@ function countdown_route(string $method, string $path, array $user): ?array
             if (array_key_exists('ouverture', $b)) { cdn_recalculer($id); cdn_evt($id, null, $par, 'Date d\'ouverture : ' . (cdn_date_ok($b['ouverture']) ? date('d/m/Y', strtotime((string) $b['ouverture'])) : 'retirée')); }
             return cdn_projet_out($id) ?? ['error' => 'introuvable'];
         }
-        if ($method === 'DELETE') {
-            if (empty($user['role']) || $user['role'] !== 'admin') { http_response_code(403); return ['error' => 'admin']; }
-            cdn_projet_supprimer($id);
-            return ['ok' => true] + cdn_projets();
-        }
         return null;
     }
     if ($method === 'POST' && preg_match('#^/countdown/projets/(\d+)/points$#', $path, $m)) {

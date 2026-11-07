@@ -219,52 +219,6 @@ function gd_modele_titres(): array
     return $out;
 }
 
-/** Ajoute au modèle du countdown (et aux countdowns ouverts) les points du guide qui n'y sont pas. */
-function gd_cdn_ajouter(array $cles, string $par): array
-{
-    require_once __DIR__ . '/countdown.php';
-    cdn_schema();
-    $pdo = db();
-    $titres = gd_modele_titres();
-    $ajouts = [];
-    foreach (gd_guide() as $s) {
-        if ($s['type'] !== 'points') continue;
-        foreach ($s['points'] as $p) {
-            if ($cles && !in_array($s['k'] . '.' . $p['k'], $cles, true)) continue;
-            if ($p['j'] === null || isset($titres[gd_cle_titre($p['titre']['fr'])])) continue;
-            $ajouts[] = $p;
-        }
-    }
-    if (!$ajouts) return ['ok' => true, 'ajoutes' => 0];
-    $ligne = ['franchise' => 'D', 'ensemble' => 'D', 'atelier' => 'D', 'formateurs' => 'F'];
-    $resp = ['franchise' => 'franchise', 'ensemble' => 'ensemble', 'atelier' => 'atelier', 'formateurs' => 'atelier'];
-    $pdo->beginTransaction();
-    try {
-        $max = (int) $pdo->query('SELECT COALESCE(MAX(position), 0) FROM crm_cdn_modele')->fetchColumn();
-        $ins = $pdo->prepare("INSERT INTO crm_cdn_modele (position, n, ligne, titre, type, j_avant, rec_j, resp, note, description, sous, liens, maj_le, maj_par) VALUES (?,0,?,?,'T',?,NULL,?,'',?,NULL,NULL,NOW(),?)");
-        $insP = $pdo->prepare("INSERT INTO crm_cdn_points (projet_id, position, n, ligne, titre, type, date, j_avant, rec_j, resp, note, description, sous, liens, modele_id) VALUES (?,?,0,?,?,'T',?,?,NULL,?,'',?,NULL,NULL,?)");
-        $projets = $pdo->query('SELECT id, ouverture FROM crm_cdn_projets WHERE archive = 0')->fetchAll();
-        foreach ($ajouts as $i => $p) {
-            $desc = $p['preuve']['fr'] !== '' ? 'Preuve à garder : ' . $p['preuve']['fr'] : '';
-            $ins->execute([$max + $i + 1, $ligne[$p['qui']], mb_substr($p['titre']['fr'], 0, 190), $p['j'], $resp[$p['qui']], $desc, mb_substr($par, 0, 120)]);
-            $mid = (int) $pdo->lastInsertId();
-            foreach ($projets as $pr) {
-                [$d] = cdn_dater($pr['ouverture'] ?: null, $p['j'], null, 'T');
-                $insP->execute([(int) $pr['id'], 9000 + $i, $ligne[$p['qui']], mb_substr($p['titre']['fr'], 0, 190), $d, $p['j'], $resp[$p['qui']], $desc, $mid]);
-                // Déjà passé à l'ajout : affiché « en retard », sans l'e-mail « en retard » à l'équipe.
-                if ($d && $d < cdn_auj()) $pdo->prepare("INSERT IGNORE INTO crm_cdn_notifs (projet_id, point_id, kind, jour, texte) VALUES (?,?,'retard',?,?)")
-                    ->execute([(int) $pr['id'], (int) $pdo->lastInsertId(), $d, 'Ajouté depuis le Guide pré-ouverture']);
-            }
-        }
-        $pdo->commit();
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        return ['ok' => false, 'error' => 'countdown', 'message' => $e->getMessage(), '_code' => 500];
-    }
-    audit_log('guide_countdown', 'countdown', 'modele', ['ajoutes' => count($ajouts)]);
-    return ['ok' => true, 'ajoutes' => count($ajouts)];
-}
-
 /** Les points à trancher du Guide (annexe 2) : les « [À CONFIRMER] » restés dans son texte. */
 function gd_a_trancher(): array
 {
@@ -683,7 +637,6 @@ function guides_route(string $method, string $path, array $user): ?array
         return mo_retire('Guide pré-ouverture', 'Pré-ouverture', '#/rfpre') + ['_code' => 410];
     }
     $b = in_array($method, ['POST', 'PUT', 'DELETE'], true) ? body() : [];
-    if ($method === 'POST' && $path === '/guides/countdown') return gd_cdn_ajouter(array_map('strval', (array) ($b['cles'] ?? [])), $qui);
     if ($method === 'PUT' && $path === '/guides/regles') {
         $r = gd_regles();
         foreach ($r as $k => $v) if (array_key_exists($k, $b)) $r[$k] = (bool) $b[$k];

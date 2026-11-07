@@ -1198,7 +1198,7 @@ function opp_row(array $r): array
         'assignedName' => (string) ($r['assigned_name'] ?? ''),
         'assignedAt' => (string) ($r['assigned_at'] ?? ''),
         // proposé dans la liste « Emplacement souhaité » de la page franchise ;
-        // ready = false tant que la migration landing-zones.sql n'est pas passée
+        // ready = false tant que la colonne on_landing manque (voir app/db/schema-reference.sql)
         'onLanding'  => (bool) ($r['on_landing'] ?? 0),
         'ready'      => array_key_exists('on_landing', $r),
         'lat'        => isset($r['lat']) && $r['lat'] !== null ? (float) $r['lat'] : null,
@@ -1548,7 +1548,7 @@ function proj_marquer_envoye(string $ref, string $dossier, string $visible): voi
     } catch (Throwable $e) {}
 }
 
-/** La colonne on_landing existe-t-elle ? (migration landing-zones.sql passée) */
+/** La colonne on_landing existe-t-elle ? (voir app/db/schema-reference.sql) */
 function opp_has_landing_flag(): bool
 {
     static $has = null;
@@ -1562,7 +1562,7 @@ function opp_has_landing_flag(): bool
     return $has;
 }
 
-/** Les colonnes lat/lng existent-elles ? (migration landing-map.sql passée) */
+/** Les colonnes lat/lng existent-elles ? (voir app/db/schema-reference.sql) */
 function opp_has_map_columns(): bool
 {
     opp_ensure_market_columns();                    // les crée au besoin
@@ -6411,7 +6411,6 @@ function ensure_followup_schema(): void
             entered_at  DATETIME NULL,                 -- entrée dans l'étape au moment de l'évènement
             payload     TEXT NULL,
             created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            INDEX idx_fu_cand (candidate),
             UNIQUE KEY uq_fu_once (candidate, stage_idx, event, reminder_no, entered_at)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     } catch (Throwable $e) { /* déjà appliquée / droits : sans gravité */ }
@@ -8868,6 +8867,44 @@ function crm_index_2026_11(): void
 }
 
 /**
+ * Index EN DOUBLE retirés une fois (audit du 7 nov. 2026, lot 3 ; relevés par tools/schema-reference.php) :
+ * un index d'une colonne dont un index composite de la même table commence par cette colonne
+ * n'apporte rien de plus et coûte à chaque écriture. Retiré SEULEMENT si l'index qui le couvre est bien là.
+ * Drapeau `index_doublons_2026_11`, bilan `index_doublons_2026_11_bilan`.
+ */
+const CRM_INDEX_DOUBLONS_2026_11 = [
+    // [table, index retiré, colonne, index qui le couvre]
+    ['crm_appointments', 'idx_crm_appts_prospect', 'prospect', 'idx_appts_pros_debut'],
+    ['crm_documents', 'idx_crm_documents_prospect', 'prospect', 'idx_doc_pros_nom'],
+    ['crm_followup_logs', 'idx_fu_cand', 'candidate', 'uq_fu_once'],
+    ['crm_messages', 'idx_crm_messages_prospect', 'prospect', 'idx_msg_pros_dir'],
+];
+function crm_index_doublons_2026_11(): void
+{
+    if (setting('index_doublons_2026_11') === '1') return;
+    $pdo = db();
+    $bilan = ['retires' => [], 'absents' => [], 'gardes' => [], 'erreurs' => []];
+    foreach (CRM_INDEX_DOUBLONS_2026_11 as [$t, $nom, $col, $couvre]) {
+        try {
+            $st = $pdo->prepare('SELECT index_name i, GROUP_CONCAT(column_name ORDER BY seq_in_index) c FROM information_schema.statistics
+                                 WHERE table_schema = DATABASE() AND table_name = ? GROUP BY index_name');
+            $st->execute([$t]);
+            $ix = [];
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $ix[$r['i']] = explode(',', strtolower((string) $r['c']));
+            if (!isset($ix[$nom])) { $bilan['absents'][] = "$t.$nom"; continue; }
+            if ($ix[$nom] !== [$col] || !isset($ix[$couvre]) || ($ix[$couvre][0] ?? '') !== $col) { $bilan['gardes'][] = "$t.$nom"; continue; }
+            $pdo->exec("ALTER TABLE `$t` DROP INDEX `$nom`");
+            $bilan['retires'][] = "$t.$nom";
+        } catch (Throwable $e) { $bilan['erreurs'][] = "$t.$nom : " . mb_substr($e->getMessage(), 0, 160); }
+    }
+    try {
+        setting_put('index_doublons_2026_11_bilan', json_encode($bilan + ['le' => date('Y-m-d H:i:s')], JSON_UNESCAPED_UNICODE));
+        if (!$bilan['erreurs']) setting_put('index_doublons_2026_11', '1');
+    } catch (Throwable $e) { /* retenté au chargement suivant */ }
+    if ($bilan['erreurs']) error_log('crm index doublons 2026-11 : ' . implode(' | ', $bilan['erreurs']));
+}
+
+/**
  * Colonnes garanties d'une table, vérifiées UNE fois par version de la liste : la signature (noms et
  * définitions) est gardée dans `schema_cols_<table>` ; tant qu'elle ne change pas, aucune lecture du
  * schéma. Sinon UNE lecture (SHOW COLUMNS) et les ALTER manquants — l'ancien contrôle faisait une
@@ -9034,6 +9071,7 @@ function ensure_crm_marketing_schema(): void
         try { setting_put('idx_cand_opp', '1'); } catch (Throwable $e) {}
     }
     crm_index_2026_11();
+    crm_index_doublons_2026_11();
 }
 
 /* ---- Rattachement candidat → emplacement ----------------------------------
@@ -14179,73 +14217,6 @@ try {
         out(['answers' => array_values($byForm)]);
     }
 
-    /* --- Dépouillement pondéré d'un contact -----------------------------
-     * Ce que voit le consultant en cliquant sur la pastille de priorité :
-     * question par question, la réponse donnée, ce qu'elle rapporte et le
-     * maximum de la question — puis le total et le palier qui en découle.
-     * Lecture seule : on relit un score, on ne reclasse personne. */
-    if ($method === 'GET' && $path === '/forms/score') {
-        ensure_forms_schema();
-        ensure_crm_marketing_schema();
-        $email = strtolower(trim((string) ($_GET['email'] ?? '')));
-        $tiers = array_map(fn ($t) => [
-            'code' => (string) $t['code'], 'label' => (string) $t['label'],
-            'minScore' => (int) $t['minScore'], 'range' => (string) $t['range'], 'action' => (string) $t['action'],
-        ], priority_tiers());
-        if ($email === '') out(['forms' => [], 'tiers' => $tiers, 'priority' => '', 'total' => 0, 'suggested' => '', 'scored' => false]);
-
-        $priority = '';
-        try {
-            $q = db()->prepare('SELECT priority FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1');
-            $q->execute([$email]);
-            $priority = (string) ($q->fetchColumn() ?: '');
-        } catch (Throwable $e) { /* colonne absente : pas de classement connu */ }
-
-        // Réponses stockées, regroupées par formulaire — même table que
-        // /forms/answers, mais on garde l'id du champ pour retrouver ses points.
-        $rows = [];
-        try {
-            $st = db()->prepare(
-                'SELECT form_id, field_id, value, submitted_at FROM crm_form_answers WHERE email = ? ORDER BY form_id, field_id'
-            );
-            $st->execute([$email]);
-            $rows = $st->fetchAll();
-        } catch (Throwable $e) { /* aucune réponse : la liste reste vide */ }
-
-        $byForm = [];
-        foreach ($rows as $r) {
-            $fid = (int) $r['form_id'];
-            $byForm[$fid]['values'][(int) $r['field_id']] = (string) ($r['value'] ?? '');
-            $at = (string) $r['submitted_at'];
-            if (!isset($byForm[$fid]['at']) || $at > $byForm[$fid]['at']) $byForm[$fid]['at'] = $at;
-        }
-
-        $out = [];
-        $total = 0;
-        $max = 0;
-        $scored = false;
-        foreach (forms_all(true) as $def) {
-            $fid = (int) $def['id'];
-            if (!isset($byForm[$fid])) continue;
-            $l = form_score_lines($def, $byForm[$fid]['values']);
-            if (!$l['detail']) continue;      // formulaire répondu mais non pondéré
-            $scored = true;
-            $total += (int) $l['score'];
-            $max += (int) $l['max'];
-            $out[] = [
-                'formId' => $fid, 'formName' => (string) $def['name'],
-                'submittedAt' => (string) ($byForm[$fid]['at'] ?? ''),
-                'score' => (int) $l['score'], 'max' => (int) $l['max'],
-                'tier' => form_score_tier((int) $l['score']), 'lines' => $l['detail'],
-            ];
-        }
-        out([
-            'forms' => $out, 'tiers' => $tiers, 'priority' => $priority,
-            'total' => $total, 'max' => $max, 'scored' => $scored,
-            'suggested' => $scored ? form_score_tier($total) : '',
-        ]);
-    }
-
     /* --- Formulaires déjà remplis, tous candidats confondus -------------
      * Alimente les pastilles du Suivi candidats : une paire (email, formulaire)
      * par premier envoi. Léger : deux colonnes, une ligne par couple. */
@@ -15385,11 +15356,6 @@ try {
     /* --- Lexique documentaire : types --- */
     if ($method === 'GET' && $path === '/doc-types') {
         out(['types' => doc_types_all()]);
-    }
-    if ($method === 'POST' && $path === '/doc-types') {
-        $b = json_decode(file_get_contents('php://input') ?: 'null', true);
-        if (!is_array($b)) out(['error' => 'bad_body'], 422);
-        out(['ok' => true, 'id' => doc_type_save($b)]);
     }
 
     /* --- Publipostage : modèles + variables --- */

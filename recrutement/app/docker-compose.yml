@@ -9,7 +9,7 @@ services:
       MYSQL_DATABASE: atelier_candidat
     volumes:
       - dbdata:/var/lib/mysql
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./db/schema-reference.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASS:-atelier_root}"]
       interval: 5s

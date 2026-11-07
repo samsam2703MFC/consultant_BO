@@ -5,15 +5,14 @@ import BlocReseau, { type ReseauEd } from './BlocReseau'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, validerReseau, retirerValidationReseau, getImplantation, localiserLieu, listZones, ecrireZone,
-  type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type Implantation, type ZoneCp, type ZoneLieu,
+  getSettings, listImplantations, validerReseau, retirerValidationReseau, localiserLieu, listZones, ecrireZone,
+  type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
 import NouvelEmplacement from './NouvelEmplacement'
 import { scoutingUrl } from './data'
 import AddressAutocomplete from './AddressAutocomplete'
-import DossierImpl, { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
-import { calculerDossier } from './implref'
+import { ChoixLangueDossier, useLangueDossier } from './DossierImpl'
 
 const ACCENT = '#8D1D2C'
 const FONT = "'Gotham UI',-apple-system,system-ui,sans-serif"
@@ -58,21 +57,8 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
   // chiffres au lieu de les ressaisir — zéro donnée redondante.
   const [impls, setImpls] = useState<ImplListItem[]>([])
-  /* Imprimer depuis la ligne : on charge le dossier d'implantation complet (la
-     liste n'en porte qu'un résumé) et on ouvre le même aperçu A4 que l'écran
-     Implantations — un seul document, deux entrées. */
-  const [print, setPrint] = useState<{ d: Implantation; mode: 'complet' | 'synthese' | 'type' } | null>(null)
-  const [printBusy, setPrintBusy] = useState<string | null>(null)
-  // FR · NL · EN : la langue dans laquelle les boutons de chaque ligne ouvrent le dossier.
+  // FR · NL · EN : la langue des dossiers (préférence du poste, lue par l'assistant du dossier d'implantation).
   const [langDos, setLangDos] = useLangueDossier()
-  const imprimer = async (implId: string, mode: 'complet' | 'synthese' | 'type') => {
-    if (printBusy) return
-    setPrintBusy(implId + mode)
-    const d = await getImplantation(implId)
-    setPrintBusy(null)
-    if (!d) { alert("Le dossier d'implantation n'a pas pu être chargé — réessayez."); return }
-    setPrint({ d, mode })
-  }
   const [showArchived, setShowArchived] = useState(false)
   const [editing, setEditing] = useState<Partial<Opportunity> | null>(null)
   // Création : l'assistant en cinq étapes (lieu, zone, projet, conditions, publication).
@@ -235,7 +221,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
       <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, overflow: 'hidden', boxShadow: 'none' }}>
         {items.some((o) => o.ready === false) && (
           <div style={{ background: '#F9EEF0', borderBottom: '1px solid rgba(141,29,44,.16)', padding: '12px 18px', fontSize: '12.5px', lineHeight: 1.5, color: '#5C5852' }}>
-            <b style={{ color: ACCENT, fontWeight: 400 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>app/db/landing-zones.sql</code> dans phpMyAdmin (emplacements de la page franchise).
+            <b style={{ color: ACCENT, fontWeight: 400 }}>Migration à passer.</b> Importez <code style={{ fontSize: '11.5px', background: '#EDE7DE', borderRadius: 4, padding: '1px 5px' }}>app/db/schema-reference.sql</code> (colonne <code style={{ fontSize: '11.5px' }}>on_landing</code> de <code style={{ fontSize: '11.5px' }}>crm_cd_opportunities</code>).
           </div>
         )}
         {lectureKo && (
@@ -458,7 +444,6 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
         </div>
       )}
       {assistant && <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setAssistant(false)} onCree={() => void load()} />}
-      {print && <DossierImpl d={print.d} c={calculerDossier(print.d)} mode={print.mode} langInitiale={langDos} onLang={setLangDos} candidats={[]} stages={[]} editePar="" onClose={() => setPrint(null)} />}
     </div>
   )
 }

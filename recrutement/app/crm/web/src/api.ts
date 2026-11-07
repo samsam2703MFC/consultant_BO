@@ -19,7 +19,7 @@ export type Opportunity = {
   // Études de marché (PDF) attachées à l'emplacement.
   marketPre?: string | null; marketFull?: string | null; marketCert?: string | null
   // onLanding : proposé dans la liste « Emplacement souhaité » de la page franchise.
-  // ready : faux tant que la migration landing-zones.sql n'a pas été passée.
+  // ready : faux tant que la colonne on_landing manque (voir app/db/schema-reference.sql).
   onLanding?: boolean; ready?: boolean
   // coordonnées pour la carte de la page franchise (migration landing-map.sql).
   lat?: number | null; lng?: number | null; mapReady?: boolean

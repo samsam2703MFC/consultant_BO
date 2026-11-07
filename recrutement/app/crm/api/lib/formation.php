@@ -1018,11 +1018,6 @@ function formation_route(string $method, string $path, array $user): ?array
     }
     if ($method === 'GET' && $path === '/formation/rapport') { fmt_rapport_pdf($prospect); }
     if ($method === 'GET' && $path === '/formation/attestation') { fmt_attestation_pdf($prospect); }
-    if ($method === 'GET' && $path === '/formation/photo') {
-        $st = db()->prepare('SELECT mime, data FROM crm_fmt_photos WHERE id = ?');
-        $st->execute([(int) ($_GET['id'] ?? 0)]);
-        fmt_servir_photo($st->fetch());
-    }
     return null;
 }
 

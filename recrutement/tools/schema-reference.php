@@ -35,13 +35,15 @@ $sql = "-- Schéma de référence de la base du Recrutement (CRM, questionnaire 
      . "-- GÉNÉRÉ par tools/schema-reference.php (workflow « Schéma de référence ») : ne pas éditer à la main.\n"
      . "-- Structure seulement, aucune donnée. Aucun DROP : rejouer ce fichier ne crée que les tables absentes.\n"
      . "-- Le code reste maître du schéma (créations et reprises sous drapeau) : ce fichier dit ce qui existe.\n\n"
-     . "SET NAMES utf8mb4;\n\n";
+     . "SET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;   -- tables rangées par nom : une clé étrangère peut viser une table plus bas\n\n";
 foreach ($tables as $t) {
     $c = (string) $pdo->query("SHOW CREATE TABLE `$t`")->fetch(PDO::FETCH_NUM)[1];
     $c = preg_replace('/\sAUTO_INCREMENT=\d+/', '', $c);
     $c = preg_replace('/^CREATE TABLE /', 'CREATE TABLE IF NOT EXISTS ', $c);
     $sql .= $c . ";\n\n";
 }
+
+$sql .= "SET FOREIGN_KEY_CHECKS = 1;\n";
 
 // Index en double : colonnes = début d'un autre index de la même table (le plus long sert aux deux).
 $ix = [];

@@ -11,7 +11,7 @@ candidate's `level` in the database and by completing the candidature form.
 
 ```
 app/
-├── db/schema.sql        MySQL schema + demo seed (run once)
+├── db/schema-reference.sql  Structure of the production database (generated, no data, no DROP)
 ├── api/                 PHP JSON API  (deploy under <docroot>/api)
 │   ├── index.php        front controller / router
 │   ├── db.php           PDO connection
@@ -65,7 +65,8 @@ docker compose up --build
 ```
 
 `docker compose` builds the React app, serves it with PHP/Apache, starts MySQL, and
-auto-loads `db/schema.sql` (schema + demo data) on first boot. Override defaults with
+auto-loads `db/schema-reference.sql` (structure only, no data) on first boot; create the first
+admin account with `php tools/premier-compte.php <email> "<Name>"` (DB_* env vars). Override defaults with
 env vars `WEB_PORT`, `DB_PASS`. Stop with `docker compose down` (add `-v` to wipe the DB).
 
 This is also the deploy path for your own server: `git clone`, then
@@ -78,11 +79,15 @@ The manual (non-Docker) setup below is equivalent, for hosts without Docker.
 ## 1. Database
 
 ```bash
-mysql -u root -p < db/schema.sql
+mysql -u root -p atelierby_db < db/schema-reference.sql
+php ../tools/premier-compte.php admin@example.be "First Admin"
 ```
 
-Creates the `atelier_candidat` database, all tables, and the demo seed. The demo
-candidate's password is `atelier` (bcrypt) — change it for production.
+Creates every table that is missing (it never drops anything). `db/schema-reference.sql` is
+GENERATED from production by `tools/schema-reference.php` (workflow « Schéma de référence ») —
+regenerate it rather than editing it. The code still creates and migrates its own tables at
+run time. `premier-compte.php` creates the first admin (only when `crm_users` is empty) and
+prints a random password.
 
 ## 2. API configuration
 

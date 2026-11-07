@@ -5732,6 +5732,7 @@
   plus rien, le bouton test. Diagnostic : `tools/diag-schema.php` (moteur, collations, index, adresses mal formées
   comptées) dans « Diagnostic des données ».
 - **Audit du 7 nov. 2026 — lot 2** (client : « on passe au lot 2 ») : les lectures externes C1 à C12 (voir « Clés :
+  erp_cles ») puis l'ancien espace candidat et sa bulle de discussion (voir « L'espace candidat n'existe plus »).
 - **Collations (7 nov. 2026, client : « on passe aux collations de la base »)** : 37 tables crm_ étaient en
   `utf8mb4_unicode_ci` (anciens fichiers SQL, CREATE TABLE qui l'imposaient), les 91 autres en `utf8mb4_0900_ai_ci`
   (défaut de la base, MySQL 8). Toutes ramenées à la collation PAR DÉFAUT DE LA BASE par **`tools/collations.php`**
@@ -5743,7 +5744,30 @@
   change pas, et les tables des autres portails (seulement comptées). **Une nouvelle table ne précise PAS de collation**
   (`DEFAULT CHARSET=utf8mb4` seul : elle prend celle de la base) ; `recherche.php` garde son `COLLATE` explicite
   (expression, sans effet sur le stockage). À relancer en simulation si une table réapparaît autrement.
-  erp_cles ») puis l'ancien espace candidat et sa bulle de discussion (voir « L'espace candidat n'existe plus »).
+- **Audit du 7 nov. 2026 — lot 3** (client : « on passe au lot 3 de l'audit » ; ce qui restait des listes A et B) :
+  · **Schéma de référence** : `app/db/schema-reference.sql` = la structure RÉELLE de la production (131 tables `crm_*` +
+  `erp_cles`), GÉNÉRÉE par `tools/schema-reference.php` (workflow « Schéma de référence », lecture seule : SHOW CREATE
+  TABLE, jamais une ligne de données ; sortie gzip + base64 coupé de « - » dans le journal, décodée ici) —
+  `CREATE TABLE IF NOT EXISTS`, `FOREIGN_KEY_CHECKS = 0` le temps du fichier, aucun DROP ni compteur AUTO_INCREMENT ;
+  rejoué deux fois sur une base vide sans erreur. Le régénérer après un changement de schéma, ne pas l'éditer. Le
+  code reste maître du schéma (créations et reprises sous drapeau). Les ANCIENS fichiers SQL sont RETIRÉS (historique
+  git) : `app/db/schema.sql`, `app/crm/db/crm_schema.sql` et ses 23 migrations, `app/deploy/atelierby_db.sql`
+  (« DROP TABLE » en tête), `purge-demo.sql` (vidait TOUS les emplacements), `portal-clean.sql`, `landing-*.sql`,
+  `integration.sql`, `messagerie-cc.sql`, `fl_schema.sql`, `verif-golive.sql` — aucun n'était lu par le code ni le
+  déploiement. `docker-compose.yml` charge le schéma de référence ; premier administrateur d'une base neuve :
+  `tools/premier-compte.php <e-mail> "<Nom>"` (seulement si `crm_users` est vide, mot de passe tiré au hasard).
+  `docs/BASE-DE-DONNEES.md` réécrit (l'ancien décrivait `fl_*`, `cd_*` et 18 tables).
+  · **Index en double retirés une fois** : `crm_index_doublons_2026_11()` (drapeau `index_doublons_2026_11`, bilan
+  `…_bilan`, appelée après `crm_index_2026_11`) — `idx_crm_appts_prospect`, `idx_crm_documents_prospect`,
+  `idx_fu_cand`, `idx_crm_messages_prospect`, chacun couvert par un composite qui commence par la même colonne
+  (retiré seulement si ce composite est bien là).
+  · **Requêtes** : les chiffres du mois de `pwa_rec_own` (`bilan_mois`) lisent un intervalle `created_at >= début AND
+  < début du mois suivant` (plus `DATE_FORMAT(created_at)`, qui rendait l'index inutile).
+  · **Code mort** : routes sans appelant `GET /forms/score`, `POST /doc-types`, `DELETE /countdown/projets/{id}`
+  (l'effacement passe par la remise au DIP / le recommencement), `GET /formation/photo`, `POST /guides/countdown` et
+  `gd_cdn_ajouter` (le Guide pré-ouverture vit dans le portail de formation) ; l'impression restée dans Emplacements
+  (les 🖨 ont rejoint l'assistant du dossier d'implantation ; le choix FR · NL · EN reste, il règle la langue des
+  dossiers). Gardés exprès : les règles de priorité A/B/C/D (la note des questionnaires s'en sert).
 
 ## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
 
@@ -5784,8 +5808,8 @@
   (`tables-orphelines-cd-*.sql.gz`, relue avant d'effacer) puis les efface ;
   une table citée par une vue ou une clé étrangère est gardée ; sauvegarde
   ratée = rien effacé ; n'arrête jamais la mise en ligne ; ensuite « rien à faire ».
-- Les fichiers SQL (`app/db/*.sql`, `app/crm/db`, `app/franchise/db`,
-  `app/deploy/atelierby_db.sql`) portent les nouveaux noms (installation neuve).
+- La structure de référence est `app/db/schema-reference.sql` (générée depuis la production, voir « Audit du
+  7 nov. 2026 — lot 3 ») ; les anciens fichiers SQL ont été retirés.
 
 ## Liens directs : #/page/section/id (oct. 2026)
 

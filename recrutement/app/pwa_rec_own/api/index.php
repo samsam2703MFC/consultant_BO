@@ -130,16 +130,19 @@ function mois_label(string $m): string
 /** Chiffres d'un mois (AAAA-MM) — uniquement des horodatages fiables. */
 function bilan_mois(PDO $pdo, string $m): array
 {
+    // Le mois en intervalle [début, début du mois suivant) : l'index sur created_at sert (DATE_FORMAT le rendait inutile).
+    $debut = $m . '-01 00:00:00';
+    $fin = date('Y-m-01 00:00:00', strtotime($m . '-01 +1 month'));
     $leads = ['count' => 0, 'byZone' => [], 'last' => []];
     try {
-        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
-        $st->execute([$m]);
+        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_leads WHERE created_at >= ? AND created_at < ?");
+        $st->execute([$debut, $fin]);
         $leads['count'] = (int) $st->fetchColumn();
-        $st = $pdo->prepare("SELECT zone, COUNT(*) n FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY zone ORDER BY n DESC");
-        $st->execute([$m]);
+        $st = $pdo->prepare("SELECT zone, COUNT(*) n FROM crm_fl_leads WHERE created_at >= ? AND created_at < ? GROUP BY zone ORDER BY n DESC");
+        $st->execute([$debut, $fin]);
         foreach ($st->fetchAll() as $r) $leads['byZone'][] = ['label' => (string) $r['zone'], 'count' => (int) $r['n']];
-        $st = $pdo->prepare("SELECT first_name, last_name, zone, created_at FROM crm_fl_leads WHERE DATE_FORMAT(created_at, '%Y-%m') = ? ORDER BY created_at DESC, id DESC LIMIT 8");
-        $st->execute([$m]);
+        $st = $pdo->prepare("SELECT first_name, last_name, zone, created_at FROM crm_fl_leads WHERE created_at >= ? AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT 8");
+        $st->execute([$debut, $fin]);
         $leads['last'] = array_map(
             fn ($r) => ['name' => trim($r['first_name'] . ' ' . mb_substr((string) $r['last_name'], 0, 1) . '.'), 'zone' => $r['zone'], 'at' => $r['created_at']],
             $st->fetchAll()
@@ -148,15 +151,15 @@ function bilan_mois(PDO $pdo, string $m): array
     }
     $newCands = 0;
     try {
-        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_candidates WHERE DATE_FORMAT(created_at, '%Y-%m') = ?");
-        $st->execute([$m]);
+        $st = $pdo->prepare("SELECT COUNT(*) FROM crm_candidates WHERE created_at >= ? AND created_at < ?");
+        $st->execute([$debut, $fin]);
         $newCands = (int) $st->fetchColumn();
     } catch (Throwable $e) {
     }
     $mails = ['in' => 0, 'out' => 0];
     try {
-        $st = $pdo->prepare("SELECT direction, COUNT(*) n FROM crm_messages WHERE DATE_FORMAT(created_at, '%Y-%m') = ? GROUP BY direction");
-        $st->execute([$m]);
+        $st = $pdo->prepare("SELECT direction, COUNT(*) n FROM crm_messages WHERE created_at >= ? AND created_at < ? GROUP BY direction");
+        $st->execute([$debut, $fin]);
         foreach ($st->fetchAll() as $r) $mails[$r['direction'] === 'entrant' ? 'in' : 'out'] = (int) $r['n'];
     } catch (Throwable $e) {
     }
