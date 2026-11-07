@@ -1033,7 +1033,7 @@
   · **C1 Scouting** : tables `crm_scouting_*` (tile, competitor, candidate, etude, population) — copiées une
   fois des `ceo_scouting_*` du Cockpit (`sc_reprise_2026_11` : tables créées d'abord avec toutes leurs colonnes,
   puis `INSERT IGNORE … SELECT` des colonnes communes — en production deux `crm_scouting_*` existaient déjà,
-  vides ; drapeau `scouting_reprise_2026_11`, `scouting_schema_v` = 2 posé seulement après), le Cockpit garde
+  vides ; drapeau `scouting_reprise_2026_11b`, `scouting_schema_v` = 3 posé seulement après), le Cockpit garde
   les siennes ;
   · **C2** réglages `scoutingParams`, `scoutingReferences`, `scoutingReseau`, `scoutingMagasins` dans
   `crm_settings` (`sc_reglage` / `sc_reglage_put`, copiés une fois de `ceo_app_setting`) ;

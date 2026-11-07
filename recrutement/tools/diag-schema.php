@@ -40,7 +40,7 @@ try {
     $noms = $pdo->query("SELECT GROUP_CONCAT(cle ORDER BY cle) FROM erp_cles WHERE portail = 'commun'")->fetchColumn();
     echo '    noms communs : ' . ($noms ?: '—') . "\n";
 } catch (Throwable $e) { echo '    illisible : ' . $e->getMessage() . "\n"; }
-foreach (['cles_erp_2026_11', 'scouting_reprise_2026_11', 'tfbuddy_reprise_2026_11', 'vues_retirer_2026_11', 'meta_forms_social'] as $k) {
+foreach (['cles_erp_2026_11', 'scouting_reprise_2026_11b', 'tfbuddy_reprise_2026_11', 'vues_retirer_2026_11', 'meta_forms_social'] as $k) {
     try {
         $v = $pdo->query('SELECT svalue FROM crm_settings WHERE skey = ' . $pdo->quote($k))->fetchColumn();
         echo "  $k : " . ($v === false ? 'absent' : mb_substr((string) $v, 0, 400)) . "\n";

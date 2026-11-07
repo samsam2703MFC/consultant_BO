@@ -76,7 +76,7 @@ function sc_schema(): void
     static $fait = false;
     if ($fait) { return; }
     $fait = true;
-    if (setting('scouting_schema_v') === '2') { return; }
+    if (setting('scouting_schema_v') === '3') { return; }
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_tile (sector TINYINT UNSIGNED PRIMARY KEY, fetched_at DATETIME NOT NULL, payload MEDIUMTEXT NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_competitor (osm_id VARCHAR(20) PRIMARY KEY,'
         . " name VARCHAR(200) NOT NULL DEFAULT '', commune VARCHAR(120) NOT NULL DEFAULT '', arrondissement VARCHAR(60) NOT NULL DEFAULT '',"
@@ -102,22 +102,22 @@ function sc_schema(): void
     Db::exec('CREATE TABLE IF NOT EXISTS crm_scouting_population (ins CHAR(5) PRIMARY KEY, population INT UNSIGNED NOT NULL,'
         . ' imported_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     sc_reprise_2026_11();
-    if (setting('scouting_reprise_2026_11') !== null) setting_put('scouting_schema_v', '2');
+    if (setting('scouting_reprise_2026_11b') !== null) setting_put('scouting_schema_v', '3');
 }
 
 /**
  * Reprise UNE fois (7 nov. 2026, sous verrou) : les lignes de chaque table ceo_scouting_* du Cockpit sont
  * versées dans sa crm_scouting_* (colonnes communes, rien n'est écrasé), puis les réglages du Scouting et la clé Google de ceo_app_setting
  * passent dans crm_settings / erp_cles. Rien n'est écrit chez le Cockpit ; ensuite le CRM ne lit plus rien
- * chez lui. Bilan dans crm_settings.scouting_reprise_2026_11.
+ * chez lui. Bilan dans crm_settings.scouting_reprise_2026_11b.
  */
 function sc_reprise_2026_11(): void
 {
-    if (setting('scouting_reprise_2026_11') !== null) return;
+    if (setting('scouting_reprise_2026_11b') !== null) return;
     $pdo = db();
-    if ((int) $pdo->query("SELECT GET_LOCK('scouting_reprise_2026_11', 30)")->fetchColumn() !== 1) return;
+    if ((int) $pdo->query("SELECT GET_LOCK('scouting_reprise_2026_11b', 30)")->fetchColumn() !== 1) return;
     try {
-        if (setting('scouting_reprise_2026_11') !== null) return;
+        if (setting('scouting_reprise_2026_11b') !== null) return;
         $bilan = ['tables' => [], 'reglages' => [], 'google' => false];
         $type = static function (string $t) use ($pdo): string {
             $st = $pdo->prepare('SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?');
@@ -154,11 +154,11 @@ function sc_reprise_2026_11(): void
                 if ($cle !== '' && preg_match('/^[A-Za-z0-9_-]{20,80}$/', $cle)) { setting_put('scouting_google_key', $cle); $bilan['google'] = true; }
             }
         }
-        setting_put('scouting_reprise_2026_11', (string) json_encode(['le' => date('Y-m-d H:i:s')] + $bilan, JSON_UNESCAPED_UNICODE));
+        setting_put('scouting_reprise_2026_11b', (string) json_encode(['le' => date('Y-m-d H:i:s')] + $bilan, JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) {
         error_log('crm scouting reprise : ' . $e->getMessage());
     } finally {
-        $pdo->query("SELECT RELEASE_LOCK('scouting_reprise_2026_11')");
+        $pdo->query("SELECT RELEASE_LOCK('scouting_reprise_2026_11b')");
     }
 }
 
