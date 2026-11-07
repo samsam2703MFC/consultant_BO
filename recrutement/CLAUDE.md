@@ -5732,6 +5732,17 @@
   plus rien, le bouton test. Diagnostic : `tools/diag-schema.php` (moteur, collations, index, adresses mal formées
   comptées) dans « Diagnostic des données ».
 - **Audit du 7 nov. 2026 — lot 2** (client : « on passe au lot 2 ») : les lectures externes C1 à C12 (voir « Clés :
+- **Collations (7 nov. 2026, client : « on passe aux collations de la base »)** : 37 tables crm_ étaient en
+  `utf8mb4_unicode_ci` (anciens fichiers SQL, CREATE TABLE qui l'imposaient), les 91 autres en `utf8mb4_0900_ai_ci`
+  (défaut de la base, MySQL 8). Toutes ramenées à la collation PAR DÉFAUT DE LA BASE par **`tools/collations.php`**
+  (workflow « Collations de la base », `collations.yml` : `simulation` = inventaire en lecture seule — collations par
+  préfixe, tables et colonnes à convertir, clés uniques, doublons après conversion comptés, clés étrangères, vues ;
+  `convertir` = structure d'avant dans `~/sauvegardes/collations-structure-*.sql` puis `ALTER TABLE … CONVERT TO`,
+  table par table, relue ; bilan `collations_2026_11_bilan`). Jamais touchées : une table qui aurait des doublons,
+  une colonne binaire (`_bin`) ou d'un autre jeu de caractères, une table liée par clé étrangère à une table qui ne
+  change pas, et les tables des autres portails (seulement comptées). **Une nouvelle table ne précise PAS de collation**
+  (`DEFAULT CHARSET=utf8mb4` seul : elle prend celle de la base) ; `recherche.php` garde son `COLLATE` explicite
+  (expression, sans effet sur le stockage). À relancer en simulation si une table réapparaît autrement.
   erp_cles ») puis l'ancien espace candidat et sa bulle de discussion (voir « L'espace candidat n'existe plus »).
 
 ## Tables de la base : tout ce dépôt sous `crm_` (31 oct. 2026)
