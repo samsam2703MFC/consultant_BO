@@ -11732,7 +11732,7 @@ function crm_stage_owner_ids($v): array
  * la remise du DIP et la signature). La fiche coche d'elle-même ce que le CRM
  * sait déjà (e-mail parti, rendez-vous posé, questionnaire rempli) ; le reste
  * se coche à la main, avec la date et le nom de qui l'a coché. */
-const JALON_TYPES = ['case', 'mail', 'rdv', 'presence', 'resume', 'remis', 'montant', 'formulaire', 'immersion'];
+const JALON_TYPES = ['case', 'mail', 'rdv', 'presence', 'resume', 'remis', 'montant', 'formulaire', 'immersion', 'franchises'];
 
 /** Clé d'une case : [a-z0-9], 12 caractères au plus (stable : l'état coché s'y rattache). */
 function crm_jalon_cle($v): string
@@ -12943,6 +12943,8 @@ try {
         // Formations à renouveler (HACCP chaque année…) : rappel 30 jours avant, 1×/jour.
         try { require_once __DIR__ . '/lib/guides.php'; gd_passe(); } catch (Throwable $e) { error_log('gd_passe: ' . $e->getMessage()); }
         try { require_once __DIR__ . '/lib/expansion.php'; exp_passe(); } catch (Throwable $e) { error_log('exp_passe: ' . $e->getMessage()); }
+        // Baux commerciaux du réseau : alertes 6 mois et 1 mois avant chaque échéance (1×/jour, dès 8 h).
+        try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
         // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
         // responsable. Relances INTERNES uniquement, jamais au candidat.
         $immersion = null;
@@ -13258,6 +13260,11 @@ try {
     }
     /* Brochure des e-mails aux agences, en lien suivi (lib/agences_suivi.php) : page publique
      * personnelle, la brochure, et le signal « vu » de la page. Jeton de 32 caractères. */
+    /* --- Appels aux franchisés : la page des deux questions (lien à jeton envoyé au franchisé, PUBLIQUE) --- */
+    if (preg_match('#^/v/([A-Za-z0-9]{8,16})$#', $path, $mv)) {
+        require_once __DIR__ . '/lib/validation_franchises.php';
+        fv_page($method, $mv[1]);
+    }
     if (str_starts_with($path, '/brochure/')) {
         require_once __DIR__ . '/lib/agences_suivi.php';
         if (ags_route_publique($method, $path)) exit;
@@ -15996,6 +16003,13 @@ try {
         else tr_store(db(), $fr, $lang, $txt, 'manuel', mb_substr((string) ($u['name'] ?? ($u['email'] ?? '')), 0, 160));
         out(['ok' => true]);
     }
+    // Fiche → « Que s'est-il passé ? » : la dictée de l'appel résumée par l'IA (rien n'est écrit ici).
+    if ($method === 'POST' && $path === '/appel/resume') {
+        require_once __DIR__ . '/lib/appel_ia.php';
+        $r = appel_resume(body());
+        $c = (int) ($r['code'] ?? 200); unset($r['code']);
+        out($r, isset($r['error']) ? $c : 200);
+    }
     if ($method === 'POST' && $path === '/notes/polish') {
         $b = json_decode(file_get_contents('php://input') ?: 'null', true);
         $text = is_array($b) ? trim((string) ($b['text'] ?? '')) : '';
@@ -16576,6 +16590,18 @@ try {
         require_once __DIR__ . '/lib/reseau.php';
         $r = reseau_route($method, $path);
         if ($r !== null) out($r, isset($r['error']) ? (int) ($r['code'] ?? 400) : 200);
+    }
+    // Fiche → case « Appels aux franchisés » : franchisés proposés, envoi, réponses.
+    if ($path === '/validation' || str_starts_with($path, '/validation/')) {
+        require_once __DIR__ . '/lib/validation_franchises.php';
+        $r = fv_route($method, $path);
+        if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, isset($r['error']) ? $c : 200); }
+    }
+    // Réseau → Échéances des baux (un bail par emplacement, dates de la loi de 1951 calculées).
+    if ($path === '/baux' || str_starts_with($path, '/baux/')) {
+        require_once __DIR__ . '/lib/baux.php';
+        $r = baux_route($method, $path);
+        if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, isset($r['error']) ? $c : 200); }
     }
     // DIP : points de vente du réseau (boutiques actives) et sous franchise.
     if ($method === 'GET' && $path === '/reseau/boutiques') {
@@ -17462,6 +17488,7 @@ function read_state(): array
     crm_jalons_correctif_2026_10();
     crm_delai_signature_31j_2026_10();
     try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
+    try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
     crm_nouveau_raz_2026_10();
     crm_arret_b2b_halle_2026_10();
     crm_opp_noms_2026_10();
@@ -17593,6 +17620,9 @@ function read_state(): array
     // Et, pour la colonne « 1er e-mail » du Parcours, ce qu'il en est advenu
     // (parti, reçu, revenu, échec, jamais) — premier_mail_etats().
     $premierMail = premier_mail_etats($pdo);
+    // Appels aux franchisés : par candidat, proposés, confirmés, avis (la case `franchises` se coche seule) — lu, jamais écrit.
+    $fvAppels = [];
+    try { require_once __DIR__ . '/lib/validation_franchises.php'; $fvAppels = fv_resumes($pdo); } catch (Throwable $e) { error_log('fv_resumes: ' . $e->getMessage()); }
 
     // Dernier SMS SUIVI envoyé à chaque fiche (accusé de l'opérateur) : jamais
     // remis = motif « 📵 SMS non délivré » du Parcours (lib/sms.php). Un SMS
@@ -17700,6 +17730,7 @@ function read_state(): array
             'reactiveMotif'  => (string) ($c['reactive_motif'] ?? ''),
             // Réponses SMS pas encore lues (null = aucune) — lu, jamais écrit.
             'smsNonLu'       => $smsNonLu[(string) $c['name']] ?? null,
+            'fvAppels'       => $fvAppels[(string) $c['name']] ?? null,
             // Dernier SMS jamais remis (null = aucun, ou remis depuis, ou numéro
             // changé depuis : l'alerte visait l'ancien) — lu, jamais écrit.
             'smsNonDelivre'  => (($ko = $smsKo[(string) $c['name']] ?? null) && ($ko['to'] === '' || $ko['to'] === sms_e164((string) ($c['phone'] ?? '')))) ? $ko : null,

@@ -3020,7 +3020,7 @@ export type ReseauValide = { cp: string; potentiel: number | null; oppId: number
 export type ReseauPropose = { cp: string; cpSource: '' | 'cockpit' | 'emplacement'; potentiel: number | null; potSource: '' | 'implantation' | 'emplacement' }
 type ReseauValidation = { cle: string; valide: ReseauValide | null; propose: ReseauPropose; clients?: number | null; statutForce?: string
   /** L'exploitant du magasin, saisi sur la fiche de l'emplacement (annexe 6 du DIP). */
-  proprietaire?: string; contactEmail?: string }
+  proprietaire?: string; contactEmail?: string; contactTel?: string }
 export type ReseauOuvert = ReseauValidation & { lie?: boolean; id: string; nom: string; ville: string; cp: string; oppId: number | null; potentiel: number | null
   ans: Record<string, number | null>; ytd: number | null; ytdRef: number | null; depuis: number | null; ouvertLe: string; franchise: boolean | null; exploitant: string; sansCockpit?: boolean }
 /** Un emplacement en travaux, signé ou en prospection (la section suit le Type de la fiche). */
@@ -3040,7 +3040,7 @@ export async function lireReseau(frais = false): Promise<Reseau | null> {
   } catch { return null }
 }
 /** Valide (ou corrige) le code postal et le CA potentiel d'une ligne du réseau ; rend le réseau relu. */
-export async function validerReseau(v: { cle: string; cp?: string; potentiel?: number | null; oppId?: number | null; storeId?: string; lienSeul?: boolean; clients?: number | null; statut?: string; proprietaire?: string; contactEmail?: string }): Promise<{ d: Reseau | null; erreur: string }> {
+export async function validerReseau(v: { cle: string; cp?: string; potentiel?: number | null; oppId?: number | null; storeId?: string; lienSeul?: boolean; clients?: number | null; statut?: string; proprietaire?: string; contactEmail?: string; contactTel?: string }): Promise<{ d: Reseau | null; erreur: string }> {
   try {
     const r = await apiFetch('/reseau/valider', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
     const d = await r.json().catch(() => null)
@@ -3231,3 +3231,62 @@ export const reglerMetaAds = (p: Partial<{ pageId: string; act: string; dsaBenef
 export const publicationsPage = () => agJson<{ publications: ExpPublication[] }>('/meta-ads/publications')
 export type CleIntegration = { nom: string; portail: string; integration: string; indice: string; le: string; par: string; lisible: boolean }
 export const lireCles = () => agJson<{ cles: CleIntegration[]; reprise: { le?: string; passees?: string[]; echecs?: string[]; illisibles?: string[]; erreur?: string } | null }>('/cles')
+
+/* ---- Réseau → Échéances des baux (un bail commercial par emplacement) ---- */
+export type BailEcheance = { cle: string; type: 'triennat' | 'indexation' | 'renouvellement' | 'fin'; date: string; echeance: string; debut?: string; libelle: string; faire: string; jours?: number }
+export type Bail = { oppId: number; lieu: string; debut: string; dureeAns: number; loyer: number | null; preavisMois: number; indexation: boolean; prevenir: boolean; note: string; par: string; le: string
+  fin: string; commence: boolean; ecoule: number; echeances: BailEcheance[]; prochaine: BailEcheance | null; demarche: BailEcheance | null; niveau: 'rouge' | 'ambre' | 'neutre'
+  alertes: { cle: string; palier: string; echeance: string; le: string }[] }
+export type Baux = { ok: boolean; baux: Bail[]; passe: { le: string; alertes: number; mails: number } | null }
+/** null = lecture impossible. */
+export async function lireBaux(): Promise<Baux | null> {
+  try {
+    const r = await apiFetch('/baux')
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? d as Baux : null
+  } catch { return null }
+}
+export type BailSaisie = { debut: string; dureeAns: number; loyer: number | null; preavisMois: number; indexation: boolean; prevenir: boolean; note: string }
+/** `debut` vide = bail retiré. */
+export async function ecrireBail(oppId: number, b: BailSaisie): Promise<{ d: Baux | null; erreur: string }> {
+  try {
+    const r = await apiFetch(`/baux/${oppId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `Échec (HTTP ${r.status}).` }
+  } catch { return { d: null, erreur: 'Serveur injoignable.' } }
+}
+
+/* ---- Fiche → résumé d'appel par l'IA (rien n'est écrit par le serveur) ---- */
+export type PropositionAppel = { note: string; cases: string[]; rappel: { quand: string; motif: string } | null
+  fiche: Record<string, string>; dossier: Record<string, string>; libelles: { fiche: Record<string, string>; dossier: Record<string, string> } }
+export async function resumerAppel(b: { nom: string; texte: string; issue: string; etape: string; cases: { k: string; label: string }[] }): Promise<{ p?: PropositionAppel; erreur?: string }> {
+  try {
+    const r = await apiFetch('/appel/resume', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { p: d.proposition as PropositionAppel }
+    return { erreur: d?.message || `Échec (HTTP ${r.status}).` }
+  } catch { return { erreur: 'Serveur injoignable.' } }
+}
+
+/* ---- Fiche → case « Appels aux franchisés » ---- */
+export type FvAvis = 'bon' | 'creuser' | 'reserve'
+export type FvAppel = { id: number; oppId: number | null; nom: string; tel: string; email: string; lieu: string; lang: string
+  envoyeLe: string; franchiseLe: string; franchiseCanal: string; relanceLe: string; appel: '' | 'oui' | 'non'; avis: '' | FvAvis; mot: string; reponduLe: string }
+export type FvFranchise = { oppId: number; nom: string; lieu: string; email: string; tel: string; mobile: boolean; lang: string }
+export type FvEtat = { ok: boolean; requis: number; appels: FvAppel[]; franchises: FvFranchise[]; smsPret: boolean
+  bilan?: { candidatMail?: string; candidatSms?: string; franchises?: Record<string, string> } }
+async function fvAppel(path: string, init?: RequestInit): Promise<{ d: FvEtat | null; erreur: string }> {
+  try {
+    const r = await apiFetch(path, init)
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { d, erreur: '' } : { d: null, erreur: d?.message || `Échec (HTTP ${r.status}).` }
+  } catch { return { d: null, erreur: 'Serveur injoignable.' } }
+}
+const fvJson = (method: string, b: unknown): RequestInit => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) })
+export const lireAppelsFranchises = (prospect: string) => fvAppel('/validation?prospect=' + encodeURIComponent(prospect))
+export const ajouterAppelsFranchises = (prospect: string, oppIds: number[], manuel?: { nom: string; tel: string; email: string; lieu: string; lang: string }) =>
+  fvAppel('/validation', fvJson('POST', { prospect, oppIds, manuel }))
+export const envoyerAppelsFranchises = (b: { prospect: string; ids: number[]; mailCandidat: boolean; smsCandidat: boolean; franchises: boolean }) =>
+  fvAppel('/validation/envoyer', fvJson('POST', b))
+export const relancerAppelFranchise = (id: number) => fvAppel(`/validation/${id}/relancer`, { method: 'POST' })
+export const retirerAppelFranchise = (id: number) => fvAppel(`/validation/${id}`, { method: 'DELETE' })

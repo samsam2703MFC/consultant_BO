@@ -3,6 +3,7 @@ import { lireReseau, ecrireAnnexeReseau, listZones, type Reseau, type ZoneLieu }
 import { chargerContours, type Contour } from './contoursCp'
 import { useTableCp } from './cpBelgique'
 import { chargerPopulationCp, habitants } from './populationCp'
+import VueBaux from './VueBaux'
 import { STATUTS, TOUS_STATUTS, lieuxDe, nbStatut, type Statut, carteReseauSvg, pointsReseau, zonesReseau, keur, periodeAn, cpDeVille, annexeReseauHtml, dateAnnexe } from './reseau'
 
 /* Développement → Réseau (client, 1er nov. 2026 ; maquette A) : la carte des codes postaux des
@@ -19,7 +20,7 @@ const CLE_ZONES = 'atelierby.crm.reseauZones'
 const lire = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const ecrire = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* poste sans stockage */ } }
 
-export default function VueReseau(p: { onEmplacement: (oppId: number) => void; onNouvelEmplacement: (v: { city: string; postalCode: string; storeId: string }) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
+export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o: 'tableau' | 'baux') => void; onEmplacement: (oppId: number) => void; onNouvelEmplacement: (v: { city: string; postalCode: string; storeId: string }) => void; onCountdown: (id: number) => void; onFlash: (ok: boolean, t: string) => void }) {
   const [d, setD] = useState<Reseau | null | 'erreur'>(null)
   const [contours, setContours] = useState<Contour[] | null>(null)
   const [zones, setZones] = useState<ZoneLieu[] | null>(null)
@@ -143,13 +144,22 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
     <div style={{ fontSize: 13, color: ENCRE }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
         <h1 style={{ fontSize: 22, fontWeight: 400, margin: 0 }} title="Les sections suivent le Type de la fiche emplacement : Ouvert (ou boutique du Cockpit reliée), En travaux, Signé, Prospection (et Disponible). Le même contenu fait l’annexe 6 du DIP.">Réseau</h1>
+        <span style={{ display: 'inline-flex', background: '#EDE7DE', borderRadius: 8, padding: 2 }}>
+          {([['tableau', 'Carte et tableau'], ['baux', 'Échéances des baux']] as const).map(([k, t]) => (
+            <button key={k} type="button" aria-pressed={p.onglet === k} onClick={() => p.onOnglet(k)}
+              style={{ border: 'none', borderRadius: 7, padding: '5px 11px', fontSize: 12.5, fontWeight: p.onglet === k ? 700 : 400, cursor: 'pointer', fontFamily: 'inherit', background: p.onglet === k ? '#fff' : 'transparent', color: ENCRE }}>{t}</button>
+          ))}
+        </span>
         <span style={{ flex: 1 }} />
+        {p.onglet === 'tableau' && <>
         <button type="button" style={bouton} disabled={occupe} onClick={() => void charger(true)} title={`Relire le Cockpit (lu le ${r.lu.slice(8, 10)}/${r.lu.slice(5, 7)} à ${r.lu.slice(11, 16)})`}>{occupe ? '…' : '↻ Cockpit'}</button>
         <button type="button" style={{ ...bouton, ...(avecZones ? { background: ACCENT, color: '#fff' } : {}) }} aria-pressed={avecZones}
           onClick={() => { setAvecZones(!avecZones); ecrire(CLE_ZONES, avecZones ? '0' : '1') }}>🗺 Zones de chalandise</button>
         <button type="button" style={bouton} onClick={exporter}>⬇ Exporter</button>
         <button type="button" style={{ ...bouton, background: ACCENT, color: '#fff' }} onClick={() => setApercu(true)}>🖨 Annexe 6 du DIP</button>
+        </>}
       </div>
+      {p.onglet === 'baux' ? <VueBaux reseau={r} onEmplacement={p.onEmplacement} /> : <>
       {r.erreur && <div style={{ fontSize: 12.5, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '8px 12px', marginBottom: 10 }}>⚠ {r.erreur}</div>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
         {(Object.keys(STATUTS) as Statut[]).map((s) => (
@@ -201,6 +211,7 @@ export default function VueReseau(p: { onEmplacement: (oppId: number) => void; o
             () => p.onEmplacement(o.oppId), 'Ouvrir la fiche de l’emplacement : Type, code postal, CA potentiel, validation')), lieuxDe(r, st).length))}
         </div>
       </div>
+      </>}
       {apercu && <ApercuAnnexe d={r} contours={contours ?? []} zones={zones} onFermer={() => setApercu(false)} onMaj={(a) => setD({ ...r, annexe: a })} onFlash={p.onFlash} />}
     </div>
   )

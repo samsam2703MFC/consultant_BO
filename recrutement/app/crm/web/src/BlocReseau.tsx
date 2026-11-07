@@ -11,7 +11,7 @@ const EtudePotentiel = lazy(() => import('./EtudePotentiel'))
  * case « Valider pour le réseau » ; le code postal est celui de la fiche. Enregistré par le MÊME
  * « Enregistrer » que la fiche (`Emplacements.save` → `validerReseau`). */
 
-export type ReseauEd = { storeId: string; potentiel: string; clients: string; proprietaire: string; contactEmail: string; statut: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
+export type ReseauEd = { storeId: string; potentiel: string; clients: string; proprietaire: string; contactEmail: string; contactTel: string; statut: string; valider: boolean; etaitValide: boolean; storeAvant: string; modifie: boolean }
 
 const SEC = '#5C5852', MUT = '#7A736A', ACCENT = '#8D1D2C', AMBRE = '#8A6215', VERT = '#1A6629'
 const champ: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: 14, color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '9px 11px' }
@@ -67,7 +67,7 @@ export default function BlocReseau(p: {
       const pot = ligne?.valide?.potentiel ?? ligne?.potentiel ?? null
       // ouverte depuis Réseau pour valider : la case est cochée d'office (le CP de la fiche doit exister)
       const cocher = !ligne?.valide && !!p.validerDefaut && !!(p.opp.postalCode ?? '').trim()
-      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', proprietaire: ligne?.proprietaire ?? '', contactEmail: ligne?.contactEmail ?? '', statut: id && r.hors?.includes(id) ? 'hors' : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
+      p.onChange({ storeId: store, potentiel: pot ? String(Math.round(pot)) : '', clients: ligne?.clients ? String(ligne.clients) : '', proprietaire: ligne?.proprietaire ?? '', contactEmail: ligne?.contactEmail ?? '', contactTel: ligne?.contactTel ?? '', statut: id && r.hors?.includes(id) ? 'hors' : '', valider: !!ligne?.valide || cocher, etaitValide: !!ligne?.valide, storeAvant: id ? store : '', modifie: cocher || (!id && !!store) || (!!id && store !== (r.ouverts.find((x) => x.oppId === id && x.id)?.id ?? '')) })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.opp.id])
@@ -151,6 +151,10 @@ export default function BlocReseau(p: {
         <label style={{ flex: '1 1 200px' }}>
           <span style={lab}>E-mail de contact</span>
           <input type="email" value={v.contactEmail} onChange={(e) => maj({ contactEmail: e.target.value.trim() })} placeholder="contact@…" style={champ} />
+        </label>
+        <label style={{ flex: '1 1 160px' }}>
+          <span style={lab} title="Fiche candidat → « Appels aux franchisés » : le candidat reçoit ce numéro, le franchisé un SMS">Téléphone (mobile)</span>
+          <input type="tel" value={v.contactTel} onChange={(e) => maj({ contactTel: e.target.value })} placeholder="0476 12 34 56" style={champ} />
         </label>
       </div>
       {v.contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.contactEmail) && <div style={{ fontSize: 12, color: AMBRE, marginTop: -6 }}>⚠ E-mail de contact illisible : il ne sera pas enregistré.</div>}

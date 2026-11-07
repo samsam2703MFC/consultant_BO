@@ -34,6 +34,7 @@ export const SECTIONS: Record<string, Record<string, string>> = {
   'manuel-du-reseau': { classeur: '', tablettes: 'tablettes' },
   guides: { dossiers: '', examen: 'examen' },
   newsletters: { calendrier: '', types: 'types', envoyees: 'envoyees', liste: 'destinataires' },
+  reseau: { tableau: '', baux: 'baux' },
   // Rubriques des Paramètres (parametres.ts) ; les anciens onglets restent LISIBLES (liens déjà envoyés) — rubriqueDe.
   parametres: { parcours: 'parcours', questionnaires: 'questionnaires', rendezvous: 'rendez-vous', campagnes: 'campagnes', franchise: 'page-franchise',
     modeles: 'modeles', miseenpage: 'mise-en-page', conditions: 'conditions-du-contrat', registre: 'registre-legal', countdown: 'countdown', referentiel: 'referentiel-implantation', email: 'e-mail', sms: 'sms', meta: 'meta', google: 'google',

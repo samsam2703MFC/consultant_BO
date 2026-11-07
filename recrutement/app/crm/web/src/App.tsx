@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -49,7 +49,7 @@ type OngletParcours = 'etapes' | 'motifs' | 'silence'
 import SettingsGuide, { rubriquesARegler, INDEX as INDEX_REGLAGES, cheminDe as cheminReglage } from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
-import PremierMailGroupe from './PremierMailGroupe'
+import PremierMailGroupe, { e164, smsMobile } from './PremierMailGroupe'
 import Visionneuse, { ongletValide, type PieceVue } from './Visionneuse'
 import { NavLaterale, type EntreeNav, type GroupeNav } from './Navigation'
 import VueAgences from './VueAgences'
@@ -62,6 +62,7 @@ import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
 import VueExpansion, { type PointExpansion } from './VueExpansion'
 import VueRetours from './VueRetours'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
+import AppelsFranchises from './AppelsFranchises'
 import VueContrats from './VueContrats'
 import VueFranchises from './VueFranchises'
 import type { DemandeGeneration } from './AssistantContrat'
@@ -87,7 +88,7 @@ import { DocumentsGeneres } from './DocumentsGeneres'
 import RemiseDip, { debutRemise } from './RemiseDip'
 import RecommencerParcours from './RecommencerParcours'
 import { ChampLocalite, ChampProvince } from './ChampLocalite'
-import { BlocPersonne2, ChampEtatCivil } from './etatCivil'
+import { BlocPersonne2, ChampEtatCivil, lireNationalite, lireSituation } from './etatCivil'
 import DonneesDossier from './DonneesDossier'
 import FrDateInput from './FrDateInput'
 import { useTableCp, infoCp, localiteDuCp, lieuDeVie, localiteAEnregistrer } from './cpBelgique'
@@ -594,6 +595,8 @@ export default function App() {
   /** Bloc des Paramètres nommé par l'adresse (#/parametres/<onglet>/<bloc>), pour l'onglet `tab`. */
   const [reglagesAncre, setReglagesAncre] = useState<{ tab: string; a: string }>(() => ({ tab: rubriqueDe(routeSection('parametres') || 'parcours', routeId('parametres')), a: routeId('parametres') }))
   const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
+  const [fvOuvert, setFvOuvert] = useState<string | null>(null)
+  const [reseauOnglet, setReseauOnglet] = useState<'tableau' | 'baux'>(() => (routeSection('reseau') === 'baux' ? 'baux' : 'tableau'))
   const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
@@ -2508,6 +2511,7 @@ export default function App() {
     if (v === 'marque') section = registreOnglet
     if (v === 'leads') section = leadsOnglet
     if (v === 'newsletters') section = nlOnglet
+    if (v === 'reseau') section = reseauOnglet
     if (v === 'settings') {
       section = settingsTab
       if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a
@@ -2551,7 +2555,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
   // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
   // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
   useEffect(() => {
@@ -2593,6 +2597,7 @@ export default function App() {
     if (v === 'marque') setRegistreOnglet((r.section || 'docs') as OngletRegistre)
     if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
     if (v === 'newsletters') setNlOnglet((r.section || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
+    if (v === 'reseau') setReseauOnglet(r.section === 'baux' ? 'baux' : 'tableau')
     if (v === 'lieux') setLieuSel(r.id || null)
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
@@ -2893,6 +2898,13 @@ export default function App() {
           const d = src.immersions.find((x) => x.decision !== 'partiel')
           if (d) return { ...base, fait: true, auto: true, detail: `évaluations rendues — ${d.decision === 'GO' ? 'GO' : d.decision === 'NOGO' ? 'NO GO' : 'avis partagés'}` }
           return reste(src.immersions.length ? "un accompagnant n'a pas encore rendu" : "pas encore de journée d'immersion")
+        }
+        case 'franchises': {
+          // Appels aux franchisés : coché tout seul à 2 appels confirmés par les franchisés (leur lien).
+          const v = c.fvAppels
+          const avis = v ? [v.bon ? `${v.bon} très bon${v.bon > 1 ? 's' : ''}` : '', v.creuser ? `${v.creuser} à creuser` : '', v.reserve ? `${v.reserve} réservé${v.reserve > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') : ''
+          if (v && v.oui >= 2) return { ...base, fait: true, auto: true, detail: `${v.oui} franchisés appelés${avis ? ' · ' + avis : ''}` }
+          return reste(v?.n ? `${v.oui} / 2 appels confirmés${avis ? ' · ' + avis : ''}` : 'aucun franchisé proposé')
         }
         case 'montant':
           return m ? { ...base, fait: true, auto: false, detail: `le ${jjmm(m.at)}${m.valeur ? ' · ' + m.valeur : ''}${m.par ? ' · ' + m.par : ''}` } : { ...base, fait: false, auto: false, detail: 'date et montant' }
@@ -3505,6 +3517,52 @@ export default function App() {
                 }
                 showFlash(true, quand ? `Appel consigné — ${w.name} revient dans la file au prochain rappel.` : `Appel consigné pour ${w.name}.`)
               }}
+              /* « Que s'est-il passé ? » → la dictée résumée par l'IA : on garde ce qu'on veut, puis
+                 UNE note « Appel » au fil (l'issue + le résumé), le rappel, les cases, la fiche, le dossier. */
+              onFranchises={() => setFvOuvert(w.name)}
+              resumeAppel={{
+                proposer: (texte, issue) => resumerAppel({ nom: w.name, texte, issue, etape: wst?.name ?? '',
+                  cases: casesEtape(w, wi).filter((x) => !x.fait && (x.type === 'case' || x.type === 'remis')).map((x) => ({ k: x.k, label: x.label })) }),
+                enregistrer: async (ch) => {
+                  if (callBusy) return false
+                  setCallBusy(true)
+                  window.setTimeout(() => setCallBusy(false), 900)
+                  const nom = w.name
+                  const par = user?.name || user?.email || 'Consultant'
+                  const r = prochainRappel.get(nom)
+                  marquerActivite(nom)
+                  const titre = ch.issue === 'repondu' ? 'Appel — le candidat a répondu.' : ch.issue === 'attente' ? 'Appel passé — en attente de sa réponse.' : 'Appel — pas de réponse.'
+                  const m = await sendMessage({ prospect: nom, direction: 'sortant', channel: 'note', subject: titre, body: ch.note ? `${titre}\n\n${ch.note}` : titre, tags: ['Appel', 'Résumé'] })
+                  if (!m.ok) { showFlash(false, `L'appel de ${nom} n'a pas pu être consigné — rien n'a été écrit.`); return false }
+                  listMessages({ prospect: nom }).then((x) => setCandMsgs(x.messages))
+                  if (r) onReminderDone(r.id)
+                  const manques: string[] = []
+                  if (ch.rappel) {
+                    const rest = await createReminder(nom, ch.rappel.quand + ':00', ch.rappel.motif || 'Prochain point')
+                    if (rest) setReminders(rest); else manques.push('le rappel')
+                  }
+                  for (const k of ch.cases) majJalon(nom, wi, k, { at: nowDb(), par, mot: 'appel' })
+                  const f = ch.fiche
+                  if (Object.keys(f).length) set((st) => ({ candidates: st.candidates.map((x) => {
+                    if (x.name !== nom) return x
+                    const y = { ...x }
+                    if (f.phone) y.phone = f.phone
+                    if (f.postalCode) y.postalCode = f.postalCode
+                    if (f.localite) y.localite = f.localite
+                    if (f.adresse) y.adresse = f.adresse
+                    if (f.naissanceDate) y.naissanceDate = f.naissanceDate
+                    if (f.naissanceLieu) y.naissanceLieu = f.naissanceLieu
+                    if (f.nationalite) y.nationalite = lireNationalite(f.nationalite)
+                    if (f.situationMatrimoniale) y.situationMatrimoniale = lireSituation(f.situationMatrimoniale)
+                    if (f.personne2Nom) y.personne2 = { ...(x.personne2 ?? {}), actif: true, nom: f.personne2Nom }
+                    return y
+                  }) }))
+                  if (Object.keys(ch.dossier).length && !(await retenirValeursDossier(nom, ch.dossier))) manques.push('les valeurs du dossier DIP')
+                  if (manques.length) showFlash(false, `Appel consigné, mais pas ${manques.join(' ni ')} — à refaire.`)
+                  else showFlash(true, `Appel consigné pour ${nom}${ch.cases.length ? ` · ${ch.cases.length} case${ch.cases.length > 1 ? 's' : ''}` : ''}${ch.rappel ? ' · rappel posé' : ''}.`)
+                  return true
+                },
+              }}
               vue={ficheVue}
               onVue={setFicheVue}
               onRouvrir={async () => {
@@ -3764,7 +3822,7 @@ export default function App() {
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
           )}
           {s.view === 'reseau' && (
-            <VueReseau onEmplacement={(id) => { setEmplDepuisReseau(true); allerEmplacement(id, null) }} onCountdown={allerCountdown} onFlash={showFlash}
+            <VueReseau onglet={reseauOnglet} onOnglet={setReseauOnglet} onEmplacement={(id) => { setEmplDepuisReseau(true); allerEmplacement(id, null) }} onCountdown={allerCountdown} onFlash={showFlash}
               onNouvelEmplacement={(v) => { setEmplNouveau(v); aller('emplacements') }} />
           )}
           {s.view === 'manuel' && (
@@ -5935,6 +5993,22 @@ export default function App() {
           onCompleted={(v) => completerLead(formLead, v)}
         />
       )}
+      {/* Case « Appels aux franchisés » : franchisés proposés, envoi, avis — la case se coche avec eux. */}
+      {fvOuvert && (() => {
+        const c = s.candidates.find((x) => x.name === fvOuvert)
+        const mobile = smsMobile(e164(c?.phone ?? ''))
+        return (
+          <AppelsFranchises key={fvOuvert} nom={fvOuvert} aMail={!!c?.email?.trim()} aMobile={mobile}
+            onFermer={() => setFvOuvert(null)} onFlash={showFlash}
+            onMaj={(d) => {
+              const n = fvOuvert
+              const t = { n: d.appels.length, oui: 0, bon: 0, creuser: 0, reserve: 0 }
+              for (const a of d.appels) { if (a.appel === 'oui') t.oui++; if (a.avis) t[a.avis]++ }
+              set((st) => ({ candidates: st.candidates.map((x) => (x.name === n ? { ...x, fvAppels: t } : x)) }))
+              rafraichirFil(n)
+            }} />
+        )
+      })()}
       {renvoiForm && cd && (
         <RenvoiQuestionnaire key={cd.name + renvoiForm.fid} cand={cd} formId={renvoiForm.fid} nom={renvoiForm.nom}
           smsPret={!!settings?.smsConfigured} mailPret={!!settings?.smtpConfigured}

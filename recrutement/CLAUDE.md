@@ -1193,6 +1193,34 @@
   `schema.sql` / `atelierby_db.sql` aussi). Page franchise : pas de punaise pour lui (le magasin
   ouvert vient de `shops`). Jamais proposé sur la page franchise (seul « Disponible »).
 
+## Réseau → Échéances des baux (7 nov. 2026)
+
+- Client : maquette 15 validée (« coder 15 · Échéances des baux : une frise de 9 ans par boutique — triennats,
+  renouvellement, indexation —, avec des alertes 6 mois et 1 mois avant chaque échéance »). Serveur `lib/baux.php`.
+- **Le bail se saisit UNE fois, sur la fiche de l'emplacement** : bloc « Bail commercial » (`BlocBail.tsx`, sous le bloc
+  Réseau d'« Éditer l'emplacement ») — prise d'effet (`FrDateInput`), durée (9 ans d'office), loyer mensuel, préavis du
+  preneur (6 mois), « Indexation annuelle », « Prévenir aussi l'exploitant » (grisé sans e-mail de contact du bloc
+  Réseau) ; enregistré par le MÊME « Enregistrer » (`Emplacements.save` → `ecrireBail`, `PUT /baux/{opp}` ; sans date
+  de prise d'effet = retiré). Table `crm_baux` (opp_id, debut, duree_ans, loyer, preavis_mois, indexation, prevenir,
+  note, par, le).
+- **Les dates de la loi de 1951 sont CALCULÉES, jamais saisies** (`baux_echeances`, une seule règle — l'écran lit ce que
+  rend le serveur) : fin de chaque triennat (effet + 3 / + 6 ans − 1 jour) et le dernier jour du préavis (« préavis
+  avant le … » = lendemain de la fin du triennat − préavis) ; demande de renouvellement entre le 18e et le 15e mois
+  avant la fin ; fin du bail ; indexation à chaque anniversaire. `baux_out` : `prochaine` (la toute prochaine),
+  `demarche` (la prochaine qui demande un geste : congé, renouvellement, fin — elle donne la couleur : rouge ≤ 31 jours,
+  ambre ≤ 6 mois), `ecoule` (position sur la frise), `fin`.
+- **Écran** : Développement → Réseau, bascule « Carte et tableau | Échéances des baux » (`#/reseau/baux`, état
+  `reseauOnglet` d'App, `SECTIONS.reseau`) → `VueBaux.tsx` : une ligne par magasin ouvert, en travaux ou signé (et tout
+  emplacement qui a un bail), le plus urgent d'abord ; colonnes FIXES magasin 200 · frise (triennats, fin en bordeaux,
+  le rond = aujourd'hui) · prochaine 150 · à faire 210 (badge à la couleur) · loyer 116 ; « N échéances dans les 6
+  mois », « N baux à renseigner » ; un clic ouvre la fiche de l'emplacement.
+- **Alertes** (`baux_passe`, une fois par jour dès 8 h — `/cron/fetch` et `read_state`, comme le countdown) : 6 mois et
+  1 mois avant chaque échéance (l'indexation : 1 mois), e-mail à l'équipe (« Prévenir à chaque nouveau lead », lien
+  `#/reseau/baux`) et à l'exploitant si sa case est cochée (texte à part, sans « [CRM] ») ; une alerte part UNE fois
+  (`crm_bail_alertes`, clé opp + échéance + palier ; le palier d'un mois marque aussi celui de six mois) ; RIEN parti
+  (e-mail non connecté) = les alertes repartiront au passage suivant ; dates du bail changées = l'historique des
+  alertes est remis à zéro. Bilan `baux_passe_bilan` ; `POST /baux/passe` (admin) force un passage.
+
 ## Estimer via le Scouting, pré-étude PDF (fiche de l'emplacement, 1er nov. 2026)
 
 - Client : « générer via le Scouting une réponse rapide du potentiel de CA ; si validation, modale
@@ -1926,6 +1954,52 @@
   Réglage : Paramètres → Étapes du parcours → l'étape → **« 5. À cocher »**
   (libellé, type, requise, ordre ; délai minimum).
 - **Grille du lieu** : voir « Liste du Parcours » (colonne parcours 252).
+
+## Fiche → résumé d'appel par l'IA (7 nov. 2026)
+
+- Client : maquette 13 validée (« vous dictez après l'appel ; l'IA propose la note, les cases à cocher, le rappel et les
+  champs de la fiche à remplir ; rien n'est écrit avant « Enregistrer » »). « 📞 Appel » → « Que s'est-il passé ? » →
+  **« 🎙 Dicter le résumé de l'appel »** ouvre `ResumeAppel.tsx` (z-index 255, Échap = elle seule, confirmation s'il y a
+  du texte) : à gauche l'issue (A répondu · En attente · Pas de réponse) et la dictée — reconnaissance vocale DU
+  NAVIGATEUR (`SpeechRecognition` / `webkitSpeechRecognition`, `fr-BE` ; sans elle, on tape) —, à droite ce que l'IA
+  propose, chaque ligne cochée d'office, corrigeable : la note du fil, les cases de l'étape (seulement celles qui se
+  cochent à la main et ne le sont pas), le rappel (date et motif), les champs de la fiche et du dossier DIP.
+- **Serveur, LECTURE SEULE** : `POST /appel/resume` (`lib/appel_ia.php`, `appel_resume`) — la clé et le modèle de
+  Paramètres → IA (`ai_key`, `ai_model`), la date du jour de Bruxelles (« jeudi » → la date), puis `appel_relire` ne
+  garde que le permis : cases de l'étape envoyées par l'écran, champs `APPEL_FICHE` (téléphone, code postal 4 chiffres,
+  localité, adresse, naissance AAAA-MM-JJ, lieu de naissance, nationalité, situation matrimoniale, deuxième personne) et
+  `APPEL_DOSSIER` (apport, associé, statut « en formation » / « constituée », dénomination, forme, fiduciaire,
+  comptable), rappel dans le futur (2 ans au plus). Crédit Anthropic épuisé : dit en clair (« consignez l'appel sans
+  résumé »). `ANTHROPIC_BASE` pour les essais (faux serveur).
+- **« Enregistrer »** (`resumeAppel.enregistrer`, App) : UNE note « Appel — … » au fil (l'issue + le résumé, étiquettes
+  « Appel, Résumé »), le rappel ouvert soldé et le nouveau posé, les cases cochées (`majJalon`, mot « appel »), la fiche
+  (`lireNationalite` / `lireSituation` : un mot reconnu devient le code de la fiche ; `personne2.nom`, interrupteur
+  allumé), le dossier (`retenirDocValeurs`) ; ce qui n'a pas pu s'écrire est dit. Sans proposition, la dictée part telle
+  quelle en note. La consignation sans IA (« Enregistrer » du panneau) ne change pas.
+
+## Fiche → case « Appels aux franchisés » (7 nov. 2026)
+
+- Client : maquette 10 validée (« le candidat reçoit les coordonnées de franchisés à appeler ; après l'appel, le
+  franchisé donne son avis en deux questions, et sa réponse coche la case de l'étape »). Nouveau type de case
+  **`franchises`** (`JALON_TYPES`, `data.ts` et `index.php`) — AUTO : cochée à **2 appels confirmés** (`FV_REQUIS`) ;
+  détail « 2 franchisés appelés · 1 très bon · 1 à creuser » (`casesPour`, lu dans `fvAppels` de `read_state` :
+  `fv_resumes`, lecture seule). À poser dans Paramètres → Étapes → l'étape → « 5. À cocher » (pas posée d'office).
+  Sur la case : « Franchisés à appeler › » / « Voir les avis › » → `AppelsFranchises.tsx` (z-index 255).
+- **Franchisés proposés** = emplacements ouverts (Type « Ouvert » ou boutique du Cockpit reliée) dont l'exploitant est
+  renseigné sur la fiche de l'emplacement, bloc Réseau : nom, e-mail et désormais **téléphone (mobile)**
+  (`crm_reseau_contact.telephone`, `contactTel` de `PUT /reseau/valider` — clé absente = conservé) ; langue = celle du
+  code postal de la boutique (Flandre → NL). « ＋ Un autre franchisé » = saisi à la main (nom, boutique, mobile,
+  e-mail, FR | NL). Table `crm_fv_appels` (prospect = NOM, opp_id, nom, tel, email, lieu, lang, jeton 12 caractères,
+  envoye_le, franchise_le + canal, relance_le, appel oui/non, avis bon · creuser · reserve, mot, repondu_le).
+- **« Envoyer »** (`POST /validation/envoyer`, cases cochées : ceux pas encore envoyés d'office) : au candidat un e-mail
+  (`msg_create`, sa langue FR/NL/EN, textes FIXES `fv_textes`) et/ou un SMS (mobile, accusé, copie de supervision) avec
+  les noms, boutiques et numéros ; à chaque franchisé un SMS (sinon un e-mail) « {candidat} (projet à {lieu}) va vous
+  appeler… 2 questions : {lien} » — `fv_prevenir_franchise` ; tout est tracé au fil (étiquette « Appels
+  franchisés »). « Relancer » renvoie le lien ; « ✕ » retire un franchisé qui n'a pas répondu.
+- **La page du lien** `GET|POST /api/v/<jeton>` (PUBLIQUE, avant l'authentification, `fv_page`, FR | NL) : 1. « Le
+  candidat vous a-t-il appelé ? » Oui / Non, 2. « Votre impression » Très bon profil · À creuser · Réservé, un mot (vu
+  seulement par l'équipe) ; GET ne change rien (antivirus de messagerie), POST enregistre (on peut répondre à nouveau),
+  pose « Avis de <franchisé> (<boutique>) : … » au fil et fait avancer `state_seen`. CSP stricte, `noindex`.
 
 ## Qui fait quoi (consultant par étape)
 

@@ -86,6 +86,8 @@ function reseau_schema(): void
     db()->exec("CREATE TABLE IF NOT EXISTS crm_reseau_contact (
         opp_id INT NOT NULL PRIMARY KEY, proprietaire VARCHAR(190) NULL, email VARCHAR(190) NULL, par VARCHAR(160) NULL,
         le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) DEFAULT CHARSET=utf8mb4");
+    // le téléphone de l'exploitant (7 nov. 2026) : les appels aux franchisés le donnent au candidat
+    crm_colonnes_garanties('crm_reseau_contact', ['telephone' => 'ADD COLUMN telephone VARCHAR(40) NULL']);
 }
 
 /** L'exploitant de chaque emplacement : [opp_id => ['proprietaire' => …, 'email' => …]]. */
@@ -93,8 +95,8 @@ function reseau_contacts(): array
 {
     reseau_schema();
     $out = [];
-    foreach (db()->query('SELECT opp_id, proprietaire, email FROM crm_reseau_contact') as $r) {
-        $out[(int) $r['opp_id']] = ['proprietaire' => (string) ($r['proprietaire'] ?? ''), 'email' => (string) ($r['email'] ?? '')];
+    foreach (db()->query('SELECT opp_id, proprietaire, email, telephone FROM crm_reseau_contact') as $r) {
+        $out[(int) $r['opp_id']] = ['proprietaire' => (string) ($r['proprietaire'] ?? ''), 'email' => (string) ($r['email'] ?? ''), 'tel' => (string) ($r['telephone'] ?? '')];
     }
     return $out;
 }
@@ -148,8 +150,12 @@ function reseau_valider(array $b): array
     if (preg_match('/^opp:(\d+)$/', $cle, $mx) && (array_key_exists('proprietaire', $b) || array_key_exists('contactEmail', $b))) {
         $pr = mb_substr(trim((string) ($b['proprietaire'] ?? '')), 0, 190);
         $em = mb_strtolower(trim((string) ($b['contactEmail'] ?? '')));
+        $te = mb_substr(trim((string) ($b['contactTel'] ?? '')), 0, 40);
         if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return ['error' => 'email', 'message' => 'E-mail de contact de l’exploitant illisible.', 'code' => 422];
-        if ($pr !== '' || $em !== '') db()->prepare('INSERT INTO crm_reseau_contact (opp_id, proprietaire, email, par, le) VALUES (?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE proprietaire = VALUES(proprietaire), email = VALUES(email), par = VALUES(par), le = NOW()')->execute([(int) $mx[1], $pr !== '' ? $pr : null, $em !== '' ? $em : null, $par]);
+        if (!array_key_exists('contactTel', $b)) {   // un appelant d'avant : le téléphone enregistré reste
+            $tq = db()->prepare('SELECT telephone FROM crm_reseau_contact WHERE opp_id = ?'); $tq->execute([(int) $mx[1]]); $te = (string) ($tq->fetchColumn() ?: '');
+        }
+        if ($pr !== '' || $em !== '' || $te !== '') db()->prepare('INSERT INTO crm_reseau_contact (opp_id, proprietaire, email, telephone, par, le) VALUES (?,?,?,?,?,NOW()) ON DUPLICATE KEY UPDATE proprietaire = VALUES(proprietaire), email = VALUES(email), telephone = VALUES(telephone), par = VALUES(par), le = NOW()')->execute([(int) $mx[1], $pr !== '' ? $pr : null, $em !== '' ? $em : null, $te !== '' ? $te : null, $par]);
         else db()->prepare('DELETE FROM crm_reseau_contact WHERE opp_id = ?')->execute([(int) $mx[1]]);
     }
     // Seul choix de la fiche : « Hors du réseau » ('hors') ; '' = la section suit le Type de l'emplacement.
@@ -297,7 +303,7 @@ function reseau_vue(bool $frais = false): array
             'ytdRef' => isset($ca[$id]['ytdRef']) ? round($ca[$id]['ytdRef']) : null,
             'depuis' => preg_match('/^(\d{4})/', $ouvert, $m) ? (int) $m[1] : null, 'ouvertLe' => $ouvert,
             'franchise' => $sh['fr'], 'exploitant' => is_string($s['fr'] ?? null) ? (string) $s['fr'] : '',
-            'proprietaire' => $o ? ($contacts[(int) $o['id']]['proprietaire'] ?? '') : '', 'contactEmail' => $o ? ($contacts[(int) $o['id']]['email'] ?? '') : '',
+            'proprietaire' => $o ? ($contacts[(int) $o['id']]['proprietaire'] ?? '') : '', 'contactEmail' => $o ? ($contacts[(int) $o['id']]['email'] ?? '') : '', 'contactTel' => $o ? ($contacts[(int) $o['id']]['tel'] ?? '') : '',
         ];
     }
     usort($ouverts, fn ($a, $b) => [$a['depuis'] ?? 9999, $a['nom']] <=> [$b['depuis'] ?? 9999, $b['nom']]);
@@ -321,7 +327,7 @@ function reseau_vue(bool $frais = false): array
         $base = ['oppId' => $id, 'cle' => 'opp:' . $id, 'nom' => $libelle($o), 'ville' => trim((string) $o['city']), 'kind' => $kind,
             'cp' => $v && $v['cp'] !== '' ? $v['cp'] : $propCp, 'potentiel' => $v && $v['potentiel'] !== null ? $v['potentiel'] : $propPot,
             'valide' => $v, 'clients' => $clients[$id] ?? null, 'statutForce' => '',
-            'proprietaire' => $contacts[$id]['proprietaire'] ?? '', 'contactEmail' => $contacts[$id]['email'] ?? '', 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
+            'proprietaire' => $contacts[$id]['proprietaire'] ?? '', 'contactEmail' => $contacts[$id]['email'] ?? '', 'contactTel' => $contacts[$id]['tel'] ?? '', 'propose' => ['cp' => $propCp, 'cpSource' => $propCp !== '' ? 'emplacement' : '', 'potentiel' => $propPot,
                 'potSource' => isset($caPlan[$id]) ? 'implantation' : ($propPot ? 'emplacement' : '')]];
         // Type « Ouvert » sans boutique du Cockpit reliée : un magasin ouvert (sans chiffres tant que
         // la boutique n'est pas reliée).

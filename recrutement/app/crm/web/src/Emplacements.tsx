@@ -2,10 +2,11 @@ import { BadgeLangue } from './langueLieu'
 import { useEffect, useRef, useState } from 'react'
 import DocumentsEmplacement from './DocumentsEmplacement'
 import BlocReseau, { type ReseauEd } from './BlocReseau'
+import BlocBail, { type BailEd } from './BlocBail'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, validerReseau, retirerValidationReseau, localiserLieu, listZones, ecrireZone,
+  getSettings, listImplantations, validerReseau, ecrireBail, retirerValidationReseau, localiserLieu, listZones, ecrireZone,
   type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
@@ -71,6 +72,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   const [busy, setBusy] = useState(false)
   // Réseau · annexe 6 du DIP : boutique du Cockpit, CA potentiel, validation (même « Enregistrer »).
   const [reseauEd, setReseauEd] = useState<ReseauEd | null>(null)
+  const [bailEd, setBailEd] = useState<BailEd | null>(null)
   const [storeNouveau, setStoreNouveau] = useState('')
   const [validerDefaut, setValiderDefaut] = useState(false)
   const [mapsKey, setMapsKey] = useState<string>('')
@@ -108,8 +110,8 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   const set = (patch: Partial<Opportunity>) => setEditing((e) => (e ? { ...e, ...patch } : e))
   const resetFiles = () => { setPhotoFile(null); setPreFile(null); setFullFile(null) }
   const openNew = () => setAssistant(true)
-  const openEdit = (o: Opportunity, reseau = false) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(''); setValiderDefaut(reseau); void chargerZone(o.id) }
-  const close = () => { setEditing(null); resetFiles(); setZoneEd(null); setReseauEd(null) }
+  const openEdit = (o: Opportunity, reseau = false) => { setEditing({ ...o }); resetFiles(); setLocMsg(null); setReseauEd(null); setBailEd(null); setStoreNouveau(''); setValiderDefaut(reseau); void chargerZone(o.id) }
+  const close = () => { setEditing(null); resetFiles(); setZoneEd(null); setReseauEd(null); setBailEd(null) }
   // Ouvert depuis Générer : l'emplacement visé s'ouvre en édition dès la première lecture.
   useEffect(() => {
     if (!editer || !lu) return
@@ -122,7 +124,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   useEffect(() => {
     if (!nouveau || !lu) return
     setEditing({ city: nouveau.city, postalCode: nouveau.postalCode, spot: '', kind: 'signed' as OppKind, archived: 1, onLanding: false } as Partial<Opportunity>)
-    resetFiles(); setLocMsg(null); setReseauEd(null); setStoreNouveau(nouveau.storeId); setValiderDefaut(true); void chargerZone(undefined)
+    resetFiles(); setLocMsg(null); setReseauEd(null); setBailEd(null); setStoreNouveau(nouveau.storeId); setValiderDefaut(true); void chargerZone(undefined)
     onEditerLu?.()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nouveau, lu])
@@ -152,12 +154,19 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
       const pot = reseauEd.potentiel.trim() ? Number(reseauEd.potentiel) : null
       const clients = reseauEd.clients.trim() ? Number(reseauEd.clients) : null
       const cle = 'opp:' + id
-      const contact = { proprietaire: reseauEd.proprietaire.trim(), contactEmail: reseauEd.contactEmail.trim() }
+      const contact = { proprietaire: reseauEd.proprietaire.trim(), contactEmail: reseauEd.contactEmail.trim(), contactTel: reseauEd.contactTel.trim() }
       const r = reseauEd.valider
         ? await validerReseau({ cle, cp: (editing.postalCode ?? '').trim(), potentiel: pot, storeId: reseauEd.storeId, clients, statut: reseauEd.storeId ? '' : reseauEd.statut, ...contact })
         : await validerReseau({ cle, storeId: reseauEd.storeId, lienSeul: true, clients, statut: reseauEd.storeId ? '' : reseauEd.statut, ...contact })
       if (!r.d) echecs.push(`Réseau : ${r.erreur}`)
       else if (!reseauEd.valider && reseauEd.etaitValide && !(await retirerValidationReseau(cle))) echecs.push('Réseau : validation non retirée')
+    }
+    // Bail commercial : le même « Enregistrer » (sans date de prise d'effet = retiré).
+    if (id != null && bailEd?.modifie && (bailEd.debut || bailEd.existait)) {
+      const r = await ecrireBail(id, { debut: bailEd.debut, dureeAns: Number(bailEd.dureeAns) || 9, loyer: bailEd.loyer ? Number(bailEd.loyer) : null,
+        preavisMois: Number(bailEd.preavisMois) || 6, indexation: bailEd.indexation, prevenir: bailEd.prevenir, note: bailEd.note })
+      if (!r.d) echecs.push(`Bail : ${r.erreur}`)
+      else setBailEd((b) => b && { ...b, modifie: false, existait: !!b.debut })
     }
     setBusy(false)
     if (echecs.length) {
@@ -405,6 +414,10 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                   set({ marketPre: r.file ?? editing.marketPre }); setPreFile(null)
                   return null
                 }} />
+            </div>
+            {/* Bail commercial : dates de la loi de 1951 calculées, alertes (Réseau → Échéances des baux) */}
+            <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', margin: '18px 0 0', paddingTop: 16 }}>
+              <BlocBail oppId={editing.id} valeur={bailEd} onChange={setBailEd} aExploitant={!!reseauEd?.contactEmail.trim()} />
             </div>
             {/* Études de marché (PDF) attachées à l'emplacement */}
             <div style={{ borderTop: '1px solid rgba(34,34,34,.08)', margin: '18px 0 0', paddingTop: 16 }}>

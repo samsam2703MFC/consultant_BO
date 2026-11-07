@@ -66,7 +66,7 @@ export type Stage = {
  * posé, questionnaire rempli, évaluations d'immersion rendues) ; les autres
  * se cochent à la main, et gardent la date et le nom de qui l'a fait. Une case
  * « requise » grise « Valider l'étape » tant qu'elle n'est pas cochée. */
-export type JalonType = 'case' | 'mail' | 'rdv' | 'presence' | 'resume' | 'remis' | 'montant' | 'formulaire' | 'immersion'
+export type JalonType = 'case' | 'mail' | 'rdv' | 'presence' | 'resume' | 'remis' | 'montant' | 'formulaire' | 'immersion' | 'franchises'
 export type Jalon = { k: string; label: string; type: JalonType; requis?: boolean }
 /** Une case cochée à la main : quand, par qui, un mot, une valeur
  *  (présence : 'present' | 'absent' ; montant : le montant saisi). */
@@ -81,6 +81,7 @@ export const JALON_TYPES: { type: JalonType; label: string; aide: string; auto?:
   { type: 'montant', label: 'Date + montant', aide: 'Une date et un montant (ex. droit d’entrée versé).' },
   { type: 'formulaire', label: 'Questionnaire rempli', aide: 'Coché tout seul quand le candidat a rempli un questionnaire.', auto: true },
   { type: 'immersion', label: 'Évaluations d’immersion', aide: 'Coché tout seul quand tous les accompagnants ont rendu leur évaluation.', auto: true },
+  { type: 'franchises', label: 'Appels aux franchisés', aide: 'Le candidat reçoit les coordonnées de franchisés du réseau ; coché tout seul quand 2 d’entre eux ont confirmé son appel.', auto: true },
 ]
 /** `type`/`subType` : notes générées par une action (ex. type 'appel',
  *  sous-type 'repondu' | 'sans_reponse') — rendues avec leur pictogramme
@@ -137,6 +138,8 @@ export type Candidate = {
   nationalite?: string; situationMatrimoniale?: string
   /** Deuxième personne du DIP (co-candidat, etatCivil.tsx) — absente = conservée, null = jamais renseignée. */
   personne2?: Personne2 | null
+  /** Appels aux franchisés : proposés, confirmés, avis (serveur, lecture seule). */
+  fvAppels?: { n: number; oui: number; bon: number; creuser: number; reserve: number } | null
   /** Formule pour devenir franchisé (1 · 2 · 3, `FORMULES`) ; null = pas encore
    *  choisie, absente = le serveur conserve la sienne. */
   formule?: Formule | null

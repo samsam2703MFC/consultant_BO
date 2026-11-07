@@ -24,7 +24,8 @@ import { BadgeLangue } from './langueLieu'
 import { clamp, isSuccessClosure, dateEtape, jjmm } from './data'
 import { ParcoursLigne } from './ParcoursLigne'
 import { CarteLead, type NoteLead } from './noteLead'
-import { smsStatutVue, libelleSmsStatut } from './api'
+import { smsStatutVue, libelleSmsStatut, type PropositionAppel } from './api'
+import ResumeAppel, { type ChoixAppel, type IssueAppel } from './ResumeAppel'
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -96,8 +97,12 @@ type Onglet = 'fil' | 'docs' | 'forms' | 'imm' | 'profil'
 export function FicheCandidat({
   c, stages, fil, docs, forms, modeles = [], generes, busy,
   onEncore, onRamener, onFormule, onStop, onCloturer, bloque = '', profil, onEcrire, onRdv, onNote, onPolir, onEpingler, onImprimerDossier, etapeArret = '', onPlanifier, onDoc, onRemplir, onRenvoyerForm, onRenvoyer, onGenerer, onRouvrir, rappel = null, onRappelTraite, vue = null, onVue, phases = [], immersion, immersionCount = 0, agendaAction, onClose,
-  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue,
+  retenir = null, qui, composeurSms, smsEnAttente = false, cases = [], onCase, delai = null, inline = false, photo, lieuLangue, resumeAppel, onFranchises,
 }: {
+  /** Case « Appels aux franchisés » : ouvre la liste des franchisés proposés et leurs avis. */
+  onFranchises?: () => void
+  /** « Que s'est-il passé ? » → dicter le résumé : l'IA propose, le parent enregistre ce qui est gardé. */
+  resumeAppel?: { proposer: (texte: string, issue: IssueAppel) => Promise<{ p?: PropositionAppel; erreur?: string }>; enregistrer: (c: ChoixAppel) => Promise<boolean> }
   /** La photo du candidat (questionnaire, ou déposée ici par le recruteur) :
    *  `url` null = pas encore de photo. Dépôt et retrait passent par le parent. */
   photo?: { url: string | null; deposer: (f: File) => void; retirer: () => void }
@@ -213,6 +218,7 @@ export function FicheCandidat({
   const [smsOuvert, setSmsOuvert] = useState(false)
   useEffect(() => { setSmsOuvert(smsEnAttente && !!composeurSms) }, [c.name])   // eslint-disable-line react-hooks/exhaustive-deps
   const [issue, setIssue] = useState<'repondu' | 'attente' | 'sans_reponse' | null>(null)
+  const [resumeOuvert, setResumeOuvert] = useState(false)
   const [quandSuite, setQuandSuite] = useState('')
   /** Une date à J+n, au format attendu par <input type="datetime-local">. */
   const dansNJours = (n: number) => {
@@ -267,6 +273,17 @@ export function FicheCandidat({
                         <button key={k} onClick={() => { setIssue(k); setQuandSuite(dansNJours(j)) }}
                           style={{ textAlign: 'left', border: '1px solid ' + (issue === k ? ACCENT : 'rgba(34,34,34,.16)'), background: issue === k ? '#F9EEF0' : '#fff', color: issue === k ? ACCENT : '#5C5852', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>{lbl}</button>
                       ))}
+                      {resumeAppel && (
+                        <button onClick={() => setResumeOuvert(true)} title="Dictez ce qui s’est dit : l’IA propose la note, les cases, le rappel et les champs de la fiche — rien n’est écrit avant « Enregistrer »"
+                          style={{ textAlign: 'left', border: '1px solid rgba(34,34,34,.16)', background: '#fff', color: '#1C1A17', borderRadius: 8, padding: '8px 11px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>🎙 Dicter le résumé de l’appel</button>
+                      )}
+                      {resumeOuvert && resumeAppel && (
+                        <ResumeAppel nom={c.name} issue={issue}
+                          cases={cases.filter((x) => !x.fait && (x.type === 'case' || x.type === 'remis')).map((x) => ({ k: x.k, label: x.label }))}
+                          onProposer={resumeAppel.proposer}
+                          onEnregistrer={async (ch) => { const ok = await resumeAppel.enregistrer(ch); if (ok) { setTraiteOuvert(false); setIssue(null); setQuandSuite('') } return ok }}
+                          onFermer={() => setResumeOuvert(false)} />
+                      )}
                       {issue && (
                         <>
                           <div style={{ fontSize: '11.5px', color: '#5C5852', marginTop: 2 }}>
@@ -397,7 +414,7 @@ export function FicheCandidat({
                 <div style={{ height: 1, background: BD, margin: '16px 0' }} />
                 <CarteACocher key={c.name + '|' + vueIdx} cases={cases} onCase={clos ? undefined : onCase} delai={delai}
                   no={vueIdx + 1} nom={etape?.name ?? ''} busy={busy}
-                  onRdv={onRdv} onRenvoyer={onRenvoyer} onEcrire={onEcrire} />
+                  onRdv={onRdv} onRenvoyer={onRenvoyer} onEcrire={onEcrire} onFranchises={onFranchises} />
               </>
             )}
             <div style={{ height: 1, background: BD, margin: '16px 0' }} />
@@ -876,7 +893,8 @@ function AvatarPhoto({ initiales, nom, url, deposer, retirer }: {
  * Une case « requise » grise « Valider l'étape » tant qu'elle ne l'est pas ;
  * le délai minimum aussi, jusqu'à sa date.
  */
-function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, onEcrire }: {
+function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, onEcrire, onFranchises }: {
+  onFranchises?: () => void
   cases: CaseEtape[]; onCase?: (k: string, a: ActionCase) => void; delai: DelaiEtape | null
   no: number; nom: string; busy?: boolean
   onRdv: () => void; onRenvoyer: () => void; onEcrire: () => void
@@ -920,6 +938,13 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
     )
   }
   const actions = (x: CaseEtape) => {
+    // Appels aux franchisés : la liste et les avis s'ouvrent toujours (fait ou non).
+    if (x.type === 'franchises' && onFranchises) return (
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+        <button onClick={onFranchises} disabled={busy} style={btn(x.fait ? undefined : ACCENT)}>{x.fait ? 'Voir les avis ›' : 'Franchisés à appeler ›'}</button>
+        {!x.fait && onCase && <button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn()} title="Cocher à la main (fait autrement)">✓ Fait</button>}
+      </div>
+    )
     if (!onCase || x.fait || (ouvert && ouvert.k === x.k)) return null
     const main = <button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn()} title="Cocher à la main (fait autrement)">✓ Fait</button>
     let b: React.ReactNode
@@ -931,7 +956,7 @@ function CarteACocher({ cases, onCase, delai, no, nom, busy, onRdv, onRenvoyer, 
       case 'resume': b = <button onClick={() => ouvrir(x.k, 'resume')} disabled={busy} style={btn(ACCENT)}>✎ Rédiger le résumé</button>; break
       case 'remis': b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Remis</button><button onClick={onEcrire} disabled={busy} style={btn()}>✉ Envoyer</button></>; break
       case 'montant': b = <button onClick={() => ouvrir(x.k, 'montant')} disabled={busy} style={btn(ACCENT)}>Saisir la date{' '}et le montant</button>; break
-      case 'formulaire': case 'immersion': b = main; break
+      case 'formulaire': case 'immersion': case 'franchises': b = main; break
       default: b = <><button onClick={() => onCase(x.k, { type: 'cocher' })} disabled={busy} style={btn(VERT)}>✓ Cocher</button><button onClick={() => ouvrir(x.k, 'mot')} disabled={busy} style={btn()}>+ un mot</button></>
     }
     return <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>{b}</div>
