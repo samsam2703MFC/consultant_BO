@@ -32,6 +32,8 @@ const CLES_NOMS = [
     'meta_avant_social' => 'Meta',
     // Publicités Meta du CRM
     'meta_ads_app_secret' => 'Publicités Meta', 'meta_ads_system_token' => 'Publicités Meta',
+    // leur application d'avant le passage sur l'application commune (celle de Social), gardée une fois
+    'meta_ads_avant_2026_11' => 'Publicités Meta',
     // Messagerie, SMS, IA, Google, DocuSign, TF Buddy, Cockpit
     'smtp_pass' => 'E-mail (SMTP)', 'imap_pass' => 'E-mail (IMAP)', 'smsapi_token' => 'SMS (SMSAPI)',
     'anthropic_api_key' => 'IA (Anthropic)', 'scouting_google_key' => 'Google Places',
@@ -57,7 +59,7 @@ const CLES_PARTAGEES = [
 ];
 
 /** Les secrets propres au Recrutement (portail `rec`) ; tout le reste est `commun`. */
-const CLES_REC = ['meta_ads_app_secret', 'meta_ads_system_token', 'imap_pass', 'google_service_account_json',
+const CLES_REC = ['meta_ads_app_secret', 'meta_ads_system_token', 'meta_ads_avant_2026_11', 'imap_pass', 'google_service_account_json',
     'docusign_integration_key', 'docusign_private_key', 'cron_token', 'nl_cle', 'cdn_cle', 'sms_reponse_cle', 'vapid_private'];
 
 function cles_est(string $nom): bool { return isset(CLES_NOMS[$nom]) || isset(CLES_PARTAGEES[$nom]); }

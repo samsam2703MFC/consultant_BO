@@ -17,6 +17,7 @@ putenv('CRM_CLI_LIB=1');
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_SERVER['REQUEST_URI'] = '/api/cli';
 require "$api/index.php";
+if (is_file("$api/lib/expansion.php")) require_once "$api/lib/expansion.php";   // les Publicités Meta (mads_*)
 if (!function_exists('meta_connecter')) { echo "index.php n'a pas rendu meta_connecter (CRM pas encore déployé ?).\n"; exit(1); }
 
 $ligne = static function (string $cle): array {
@@ -43,6 +44,17 @@ $etat = static function () use ($ligne): void {
         $i = $d['ok'] ? (array) ($d['data']['data'] ?? []) : [];
         echo "$lib : " . ($d['ok'] ? ((!empty($i['is_valid']) ? 'valide' : 'INVALIDE') . ', type ' . ($i['type'] ?? '?') . ', application ' . ($i['app_id'] ?? '?')
             . (($i['app_id'] ?? '') === $app ? ' (la commune)' : ' (UNE AUTRE)') . ', expire ' . (empty($i['expires_at']) ? 'jamais' : date('Y-m-d', (int) $i['expires_at']))) : 'lecture impossible — ' . $d['error']) . "\n";
+    }
+    // Les Publicités Meta lisent la même application (mads_config) : le jeton a-t-il le compte et la Page ?
+    if (function_exists('mads_etat')) {
+        $m = mads_etat(true);
+        $comptes = array_column((array) ($m['comptes'] ?? []), 'id');
+        $pages = array_column((array) ($m['pages'] ?? []), 'id');
+        echo 'Publicités Meta : application ' . ($m['appId'] ?: '?') . ', compte ' . ($m['act'] ?: '(aucun)')
+            . ($m['act'] !== '' ? (in_array($m['act'], $comptes, true) ? ' (accessible)' : ' (PAS parmi les comptes du jeton)') : '')
+            . ', Page ' . ($m['pageId'] ?: '(aucune)') . ($m['pageId'] !== '' ? (in_array($m['pageId'], $pages, true) ? ' (accessible)' : ' (PAS parmi les Pages du jeton)') : '')
+            . (!empty($m['jeton']['manque']) ? ', permissions manquantes : ' . implode(', ', $m['jeton']['manque']) : '')
+            . (!empty($m['erreur']) ? ' — ' . $m['erreur'] : '') . ' · ' . count($comptes) . ' compte(s) publicitaire(s) lisible(s)' . "\n";
     }
     $s = meta_graph('GET', "$app/subscriptions", [], $appTok);
     if (!$s['ok']) { echo "Abonnements de l'application : lecture impossible — {$s['error']}\n"; return; }

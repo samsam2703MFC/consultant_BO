@@ -8,10 +8,11 @@ declare(strict_types=1);
  * formulaire de prospects (socLeadformBody), image (socAdImageHash), vidéo (socAdVideo), créa
  * (socCreative), campagne → ad set → créa → pub (socAdCreate), statut et dépenses (socAdsSync).
  *
- * Clés : Paramètres → Intégrations → « Publicités Meta » — application (meta_ads_app_id), clé secrète
- * (meta_ads_app_secret), jeton de l'utilisateur système (meta_ads_system_token), Page
- * (meta_ads_page_id), compte publicitaire (meta_ads_act), DSA (bénéficiaire et payeur : ASIMA). Les secrets vivent
- * dans erp_cles (portail rec). Le CRM ne lit rien chez Social (l'ancien « Reprendre les clés de Social & Ads »,
+ * Application : la connexion Meta COMMUNE de l'ERP (lignes meta_app_id, meta_app_secret, meta_system_token
+ * d'erp_cles) — celle de Social & Ads (client, 7 nov. 2026 : « mets aussi les Publicités Meta sur l'application de
+ * Social ») ; les anciennes clés propres (meta_ads_app_id, meta_ads_app_secret, meta_ads_system_token) sont mises de
+ * côté une fois dans meta_ads_avant_2026_11 (mads_commune_2026_11). Réglages propres : Page (meta_ads_page_id),
+ * compte publicitaire (meta_ads_act), DSA (bénéficiaire et payeur : ASIMA), page de confidentialité. Le CRM ne lit rien chez Social (l'ancien « Reprendre les clés de Social & Ads »,
  * qui déchiffrait ses tables avec sa clé maîtresse, est retiré le 7 nov. 2026).
  *
  * Tout est créé EN PAUSE chez Meta ; « Publier » active campagne, ensemble et pub. Tests : META_GRAPH_BASE.
@@ -28,11 +29,13 @@ final class MadsErreur extends RuntimeException
 
 function mads_config(): array
 {
+    mads_commune_2026_11();
     $v = trim((string) setting('meta_ads_version')) ?: MADS_VERSION_DEFAUT;
     return [
-        'appId' => preg_replace('/\D/', '', (string) setting('meta_ads_app_id')),
-        'appSecret' => trim((string) setting('meta_ads_app_secret')),
-        'token' => trim((string) setting('meta_ads_system_token')),
+        // Une seule application Meta pour l'ERP : la connexion commune (celle de Social).
+        'appId' => preg_replace('/\D/', '', (string) setting('meta_app_id')),
+        'appSecret' => trim((string) setting('meta_app_secret')),
+        'token' => trim((string) setting('meta_system_token')),
         'pageId' => preg_replace('/\D/', '', (string) (setting('meta_ads_page_id') ?: setting('meta_page_id'))),
         'act' => mads_act((string) setting('meta_ads_act')),
         'version' => preg_match('/^v\d+\.\d+$/', $v) ? $v : MADS_VERSION_DEFAUT,
@@ -40,6 +43,30 @@ function mads_config(): array
         'dsaP' => trim((string) setting('meta_ads_dsa_payeur')) ?: MADS_DSA_DEFAUT,
         'confidentialite' => trim((string) setting('meta_ads_confidentialite')) ?: MADS_CONFIDENTIALITE,
     ];
+}
+
+/**
+ * Une fois (drapeau meta_ads_commune_2026_11) : les clés propres des Publicités Meta (application, clé secrète,
+ * jeton) sont gardées ensemble dans meta_ads_avant_2026_11 (erp_cles, secret, JSON) puis retirées — les
+ * publicités passent sur l'application commune. Rien n'est perdu ; rien n'est lu chez Social.
+ */
+function mads_commune_2026_11(): void
+{
+    static $fait = false;
+    if ($fait) return;
+    $fait = true;
+    if (setting('meta_ads_commune_2026_11') !== null) return;
+    $avant = ['appId' => preg_replace('/\D/', '', (string) setting('meta_ads_app_id')),
+        'appSecret' => trim((string) setting('meta_ads_app_secret')), 'token' => trim((string) setting('meta_ads_system_token'))];
+    try {
+        if (implode('', $avant) !== '') {
+            setting_put('meta_ads_avant_2026_11', (string) json_encode($avant + ['le' => date('Y-m-d H:i:s')], JSON_UNESCAPED_SLASHES));
+            if (trim((string) setting('meta_ads_avant_2026_11')) === '') return;   // pas relue : rien n'est retiré
+            foreach (['meta_ads_app_id', 'meta_ads_app_secret', 'meta_ads_system_token'] as $k) setting_put($k, '');
+            try { db()->prepare("DELETE FROM crm_settings WHERE skey IN ('meta_ads_app_id','meta_ads_app_secret','meta_ads_system_token')")->execute(); } catch (Throwable $e) { }
+        }
+        setting_put('meta_ads_commune_2026_11', (string) json_encode(['le' => date('Y-m-d H:i:s'), 'avant' => $avant['appId'], 'gardees' => implode('', $avant) !== '']));
+    } catch (Throwable $e) { error_log('meta ads commune : ' . $e->getMessage()); }
 }
 
 function mads_act(string $v): string
@@ -82,7 +109,7 @@ function mads_call(string $method, string $path, array $params = [], ?string $to
             throw new MadsErreur('limite d’appels Meta atteinte : ' . $msg, $ec, $code);
         }
         if ($code === 0) throw new MadsErreur('Meta injoignable : ' . $msg, 2, 0);
-        if ($ec === 190) $msg .= ' → le jeton de l’utilisateur système est expiré ou révoqué : collez-en un nouveau (Paramètres → Intégrations → Publicités Meta).';
+        if ($ec === 190) $msg .= ' → le jeton de l’utilisateur système est expiré ou révoqué : c’est celui de l’application commune (Social & Ads) : collez-en un nouveau dans Social, ou dans Paramètres → Connexions → Meta › Formulaires de prospects.';
         if (preg_match('/en cours de d[ée]veloppement|in development mode/iu', $msg)) $msg .= ' → passer l’application Meta en mode Live (developers.facebook.com).';
         throw new MadsErreur($msg !== '' ? $msg : 'réponse illisible de Meta', $ec, $code);
     }
@@ -133,7 +160,8 @@ function mads_page_token(string $pageId): string
 function mads_etat(bool $verifier = false): array
 {
     $c = mads_config();
-    $out = ['appId' => $c['appId'], 'appSecretSet' => $c['appSecret'] !== '', 'tokenSet' => $c['token'] !== '', 'pageId' => $c['pageId'], 'act' => $c['act'],
+    $l = cles_ligne(db(), 'meta_app_id');
+    $out = ['appId' => $c['appId'], 'appSource' => $l ? (string) ($l['maj_par'] ?? '') : '', 'appSecretSet' => $c['appSecret'] !== '', 'tokenSet' => $c['token'] !== '', 'pageId' => $c['pageId'], 'act' => $c['act'],
         'version' => $c['version'], 'dsaBeneficiaire' => $c['dsaB'], 'dsaPayeur' => $c['dsaP'], 'confidentialite' => $c['confidentialite'],
         'pret' => mads_pret()];
     if (!$verifier || $c['token'] === '') return $out;
@@ -153,12 +181,9 @@ function mads_etat(bool $verifier = false): array
     return $out;
 }
 
-/** PUT /meta-ads/reglages — clés vides = gardées (secrets), Page, compte, DSA. */
+/** PUT /meta-ads/reglages — Page, compte, DSA. L'application est la connexion commune (bloc Meta › Formulaires). */
 function mads_reglages(array $b): array
 {
-    if (isset($b['appId'])) setting_put('meta_ads_app_id', preg_replace('/\D/', '', (string) $b['appId']));
-    if (isset($b['appSecret']) && trim((string) $b['appSecret']) !== '') setting_put('meta_ads_app_secret', trim((string) $b['appSecret']));
-    if (isset($b['token']) && trim((string) $b['token']) !== '') setting_put('meta_ads_system_token', trim((string) $b['token']));
     if (isset($b['pageId'])) setting_put('meta_ads_page_id', preg_replace('/\D/', '', (string) $b['pageId']));
     if (isset($b['act'])) setting_put('meta_ads_act', mads_act((string) $b['act']));
     foreach (['dsaBeneficiaire' => 'meta_ads_dsa_beneficiaire', 'dsaPayeur' => 'meta_ads_dsa_payeur', 'confidentialite' => 'meta_ads_confidentialite'] as $k => $s)
@@ -212,7 +237,7 @@ function mads_video_vignette(string $vid): string
 function mads_publications(): array
 {
     $c = mads_config();
-    if ($c['pageId'] === '') return ['error' => 'page', 'message' => 'Page Facebook non renseignée (Paramètres → Intégrations → Publicités Meta).', 'code' => 400];
+    if ($c['pageId'] === '') return ['error' => 'page', 'message' => 'Page Facebook non renseignée (Paramètres → Connexions → Meta › Publicités).', 'code' => 400];
     try {
         $r = mads_call('GET', $c['pageId'] . '/published_posts', ['fields' => 'id,message,created_time,permalink_url,full_picture,attachments{media_type,target,media,url}', 'limit' => 25], mads_page_token($c['pageId']));
     } catch (MadsErreur $e) { return ['error' => 'meta', 'message' => $e->getMessage(), 'code' => 502]; }
@@ -293,7 +318,7 @@ function mads_locale(string $lang): ?int
 function mads_creer(array $w): array
 {
     $c = mads_config();
-    if (!mads_pret()) throw new MadsErreur('Publicités Meta non connectées : jeton, compte publicitaire et Page à renseigner (Paramètres → Intégrations → Publicités Meta).', 100);
+    if (!mads_pret()) throw new MadsErreur('Publicités Meta non connectées : jeton de l’application commune (Meta › Formulaires de prospects), compte publicitaire et Page (Meta › Publicités) à renseigner.', 100);
     $ids = ['formId' => '', 'campaignId' => '', 'adsetId' => '', 'creativeId' => '', 'adId' => ''];
     $L = $w['lang'] === 'nl' ? 'nl' : 'fr';
     $pageToken = mads_page_token($c['pageId']);

@@ -1363,12 +1363,12 @@ function TfbuddyBlock() {
 /* ---------------- Publicités Meta (Assistant expansion) ---------------- */
 function MetaAdsBlock() {
   const [r, setR] = useState<MetaAdsEtat | null | undefined>(undefined)
-  const [f, setF] = useState({ appId: '', appSecret: '', token: '', pageId: '', act: '', dsaBeneficiaire: '', dsaPayeur: '', confidentialite: '' })
+  const [f, setF] = useState({ pageId: '', act: '', dsaBeneficiaire: '', dsaPayeur: '', confidentialite: '' })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const poser = (x: MetaAdsEtat | null) => {
     setR(x)
-    if (x) setF({ appId: x.appId, appSecret: '', token: '', pageId: x.pageId, act: x.act, dsaBeneficiaire: x.dsaBeneficiaire, dsaPayeur: x.dsaPayeur, confidentialite: x.confidentialite })
+    if (x) setF({ pageId: x.pageId, act: x.act, dsaBeneficiaire: x.dsaBeneficiaire, dsaPayeur: x.dsaPayeur, confidentialite: x.confidentialite })
   }
   useEffect(() => { void lireMetaAds().then((x) => poser(x.d)) }, [])
   const verifier = async () => { setBusy(true); setMsg(null); const x = await lireMetaAds(true); setBusy(false); poser(x.d); if (!x.d) setMsg({ ok: false, text: x.erreur }) }
@@ -1382,11 +1382,12 @@ function MetaAdsBlock() {
   const j = r?.jeton
   return (
     <Section icon="📣" title="Publicités Meta" status={r ? <Dot on={r.pret} /> : undefined}
-      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec ces clés — le code vient de Social & Ads, le CRM n’en dépend plus. Les secrets sont gardés dans la base (table erp_cles) et jamais renvoyés à l’écran. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
+      help={<>Les publicités de l’<b>Assistant expansion</b> (formulaire de prospects, campagne, pub) sont créées par le CRM lui-même, avec l’<b>application Meta commune</b> de l’ERP — celle de Social & Ads : son jeton d’utilisateur système (gardé dans erp_cles, jamais renvoyé à l’écran) doit avoir le compte publicitaire et la Page parmi ses ressources. Tout est créé <b>en pause</b> ; « Publier » se fait dans l’assistant.</>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-        <div><label style={label}>ID de l’application</label><input style={input} value={f.appId} onChange={(e) => setF({ ...f, appId: e.target.value })} /></div>
-        <div><label style={label}>Clé secrète {r?.appSecretSet && <span style={{ color: '#1A6629' }}>· gardée</span>}</label><input style={input} type="password" placeholder={r?.appSecretSet ? '•••••• (inchangée)' : ''} value={f.appSecret} onChange={(e) => setF({ ...f, appSecret: e.target.value })} /></div>
-        <div><label style={label}>Jeton de l’utilisateur système {r?.tokenSet && <span style={{ color: '#1A6629' }}>· gardé</span>}</label><input style={input} type="password" placeholder={r?.tokenSet ? '•••••• (inchangé)' : ''} value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} /></div>
+        <div><label style={label} title="L’application commune de l’ERP se règle dans Connexions › Meta › Formulaires de prospects">Application Meta</label>
+          <div style={{ ...input, background: '#FBF9F5', color: r?.appId && r.tokenSet ? '#1C1A17' : '#9B2C2C' }}>
+            {r?.appId ? `${r.appId}${r.appSource ? ` · ${r.appSource}` : ''}${r.tokenSet ? '' : ' · jeton absent'}` : '⚠ connexion commune absente'}
+          </div></div>
         <div><label style={label}>Compte publicitaire</label>
           {r?.comptes?.length ? <select style={input} value={f.act} onChange={(e) => setF({ ...f, act: e.target.value })}><option value="">—</option>{r.comptes.map((c) => <option key={c.id} value={c.id}>{c.nom} ({c.id})</option>)}</select>
             : <input style={input} placeholder="act_123…" value={f.act} onChange={(e) => setF({ ...f, act: e.target.value })} />}</div>

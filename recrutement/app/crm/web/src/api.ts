@@ -3160,7 +3160,7 @@ export type Expansion = { id: number; nom: string; commune: string; communeLocal
 /** Une zone candidate retenue du Scouting (« Zones candidates retenues ») : le point de départ d'un lieu de l'assistant. */
 export type ZoneRetenue = { id: number; nom: string; commune: string; arr: string; prov: string; lat: number; lng: number; menages: number; ca: number; score: number; le: string; expansionId: number | null }
 export type ExpQuestion = { key: string; label: string; options: string[] }
-export type MetaAdsEtat = { appId: string; appSecretSet: boolean; tokenSet: boolean; pageId: string; act: string; version: string
+export type MetaAdsEtat = { appId: string; appSource?: string; appSecretSet: boolean; tokenSet: boolean; pageId: string; act: string; version: string
   dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; pret: boolean; erreur?: string; source?: string
   jeton?: { valide: boolean; type: string; expire: number; permissions: string[]; appOk: boolean; manque: string[] }
   comptes?: { id: string; nom: string; statut: number; devise: string }[]; pages?: { id: string; nom: string }[] }
@@ -3225,7 +3225,7 @@ export const potentielExpansion = (id: number) => agJson<ExpPotentiel>(`/expansi
 export const lireGoogleConcurrents = (rows: { id: string; name: string; lat: number; lng: number }[]) =>
   agJson<{ erreur?: string | null }>('/scouting/concurrents/google', 'POST', { rows })
 export const lireMetaAds = (verifier = false) => agJson<MetaAdsEtat>('/meta-ads' + (verifier ? '?verifier=1' : ''))
-export const reglerMetaAds = (p: Partial<{ appId: string; appSecret: string; token: string; pageId: string; act: string; dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; verifier: boolean }>) =>
+export const reglerMetaAds = (p: Partial<{ pageId: string; act: string; dsaBeneficiaire: string; dsaPayeur: string; confidentialite: string; verifier: boolean }>) =>
   agJson<MetaAdsEtat & { ok: boolean }>('/meta-ads/reglages', 'PUT', p)
 export const publicationsPage = () => agJson<{ publications: ExpPublication[] }>('/meta-ads/publications')
 export type CleIntegration = { nom: string; portail: string; integration: string; indice: string; le: string; par: string; lisible: boolean }

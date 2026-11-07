@@ -979,9 +979,14 @@
   DSA bénéficiaire et payeur), créa `link_data` (image) ou `video_data` (vidéo) avec le bouton « S'inscrire »
   vers le formulaire, pub — TOUT EN PAUSE ; au moindre échec la campagne vide est supprimée et le formulaire
   archivé. Réglages : Paramètres → Intégrations → **« 📣 Publicités Meta »** (`#/parametres/integrations/
-  publicites-meta`) : application, clé secrète et jeton de l'utilisateur système (erp_cles, jamais renvoyés),
-  compte publicitaire et Page (listes lues chez Meta après « Vérifier »), DSA (défaut ASIMA), page de
-  confidentialité. (L'ancien « ⇄ Reprendre les clés de Social & Ads », qui déchiffrait les tables de Social
+  publicites-meta`) : compte publicitaire et Page (listes lues chez Meta après « Vérifier »), DSA (défaut ASIMA), page de
+  confidentialité. **L'application = la connexion Meta COMMUNE** (client, 7 nov. 2026 : « mets aussi les Publicités Meta sur
+  l'application de Social ») : `mads_config` lit `meta_app_id`, `meta_app_secret`, `meta_system_token` d'erp_cles (celle de
+  Social) ; l'écran ne montre plus que « Application Meta : <id> · <qui l'a écrite> » (lecture). Les anciennes clés propres
+  (`meta_ads_app_id`, `meta_ads_app_secret`, `meta_ads_system_token`) sont mises de côté UNE fois dans
+  `meta_ads_avant_2026_11` (erp_cles, secret, JSON relu avant de les retirer ; `mads_commune_2026_11`, drapeau
+  `meta_ads_commune_2026_11`) ; `PUT /meta-ads/reglages` n'écrit plus d'application. Le workflow « Meta — connecter
+  l'application commune » (`etat`) dit aussi si le compte publicitaire et la Page sont parmi les ressources du jeton. (L'ancien « ⇄ Reprendre les clés de Social & Ads », qui déchiffrait les tables de Social
   avec sa clé maîtresse, est RETIRÉ le 7 nov. 2026 : le CRM ne lit plus rien chez Social.)
   Essais : `META_GRAPH_BASE` (faux Graph : routes `act_88/*`, `555/leadgen_forms`, `published_posts`).
 - **Formulaires de Social** : l'API franchise ne lit plus ses tables — Social dit lui-même quels formulaires
@@ -2357,6 +2362,8 @@
   l'application de Social avoir l'accès aux prospects : sinon « Connecter et tester » le dit (étape « Jeton de la Page »).
   Une fois connectée, l'API franchise reçoit les webhooks de l'application de Social (signature = sa clé secrète) et relaie
   à Social ce qui le concerne.
+  · Les **Publicités Meta** du CRM (Assistant expansion) utilisent la même application (voir « Assistant expansion et
+  Publicités Meta ») : une seule application Meta pour tout l'ERP.
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
