@@ -47,7 +47,11 @@ $compteurs = [
 ];
 foreach ($compteurs as $libelle => $sql) {
     try { printf("  %-24s : %s\n", $libelle, $pdo->query($sql)->fetchColumn()); }
-    catch (Throwable $e) { printf("  %-24s : ERREUR %s\n", $libelle, $e->getMessage()); }
+    catch (Throwable $e) {
+        // « Leads sans réponse » jamais activé : sa colonne n'existe pas encore — pas une erreur.
+        if (str_contains($e->getMessage(), "silence_closed_at")) printf("  %-24s : 0 (fonction « Leads sans réponse » jamais activée)\n", $libelle);
+        else printf("  %-24s : ERREUR %s\n", $libelle, $e->getMessage());
+    }
 }
 
 // La feuille du parcours : quelles cases et quel délai portent les étapes
