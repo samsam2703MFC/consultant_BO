@@ -2330,12 +2330,33 @@
   de portail `commun`) ; `socMetaRelaisInscrire()` écrit `meta_relais_social` ; son webhook répond
   `formulaires` ; « ↺ Reprendre la connexion du CRM » vide ses clés. Côté Cockpit (MétaDonnée, `mdMetaCrm`) :
   les mêmes lignes communes, jamais écrites.
-- **En production (29 oct. 2026), deux applications différentes** : Social a la sienne (2319340498885802,
-  jeton système valide qui n'expire pas — ses champs priment), le CRM la sienne (2028736351303891, bloquée par
-  Meta en octobre). L'ancien bouton « ⇄ Reprendre la connexion de Social & Ads » (il lisait les tables de
-  Social) est RETIRÉ le 7 nov. 2026 (C4) ; **« ↩ Revenir à l'application précédente »** (`POST
-  /meta/reprendre-social/annuler`, la connexion gardée dans `meta_avant_social`) reste. Pour une seule
-  application : saisir celle de Social dans le bloc Meta du CRM (elle devient la connexion commune).
+- **Une seule application Meta : celle de Social** (client, 7 nov. 2026 : « garde une seule application Meta, celle de
+  Social » — en production le CRM avait la sienne, 2028736351303891, bloquée par Meta ; Social la sienne, 2319340498885802,
+  jeton système valide qui n'expire pas). **Social publie** son application dans les lignes communes (`socMetaPartager`,
+  `api/social/src/meta.php` : identifiant — le sien, sinon celui que Meta donne pour son jeton —, clé secrète et jeton de
+  l'utilisateur système, déchiffrés chez lui ; RIEN n'est publié sans la preuve de Meta, `debug_token` : jeton valide et
+  de CETTE application). Une fois au premier passage (`socMetaPartagerUneFois`, drapeau `meta_partage_2026_11` du module,
+  nouvel essai une heure plus tard si Meta refuse), à nouveau quand Social enregistre un nouveau jeton alors que la
+  connexion commune est la sienne, et à la demande (`POST /parametres/cles/partager`). L'ancienne connexion commune (une
+  AUTRE application : identifiant, clé secrète, jetons de Page et système, `vers`) est gardée dans `erp_cles`
+  **`meta_avant_social`** (secret, ajouté à `CLES_NOMS`) ; le jeton de Page de l'ancienne est retiré, la Page gardée.
+  Social garde aussi sa propre copie chiffrée (ses champs priment chez lui).
+  · **Le CRM termine** par « Connecter et tester » = **`meta_connecter()`** (`index.php`, aussi appelée par
+  `tools/meta-connecter.php`) : jeton à vérifier = celui de la Page, sinon — vide, invalide ou d'une autre application —
+  celui de l'utilisateur système commun, échangé contre le jeton de la Page ; l'abonnement de l'application à l'adresse de
+  rappel GARDE ses autres champs « page » (`GET {app}/subscriptions` puis union avec `leadgen`). Réussie, elle note
+  `crm_settings.meta_connecte_app`. **`meta_a_reconnecter()`** : l'application commune n'est pas celle de la dernière
+  connexion réussie (sans trace : `meta_avant_social.vers` = l'application commune) → ligne ambre « ⚠ Application Meta
+  changée (celle de Social) : « Connecter et tester »… » dans le bloc Meta (`metaPartage.aReconnecter`, `appSource`).
+  « ↩ Revenir à l'application précédente » remet l'ancienne (jeton système compris s'il a été gardé) et demande de
+  reconnecter.
+  · Workflow **« Meta — connecter l'application commune »** (`meta-connecter.yml`, Run workflow : `etat` = lecture seule —
+  application commune et qui l'a écrite, à quelle application appartiennent les jetons, abonnements de l'application —,
+  `connecter` = `meta_connecter()`) ; aucun secret affiché.
+  · La Page de recrutement (`meta_page_id`) doit être parmi les ressources de l'utilisateur système de Social, et
+  l'application de Social avoir l'accès aux prospects : sinon « Connecter et tester » le dit (étape « Jeton de la Page »).
+  Une fois connectée, l'API franchise reçoit les webhooks de l'application de Social (signature = sa clé secrète) et relaie
+  à Social ce qui le concerne.
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 

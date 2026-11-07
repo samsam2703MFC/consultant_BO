@@ -4264,6 +4264,237 @@ function meta_avant_social(): ?array
     return is_array($d) && !empty($d['at']) ? $d : null;
 }
 
+/**
+ * « Connecter et tester » : vérifie la connexion Meta et la met en place (jeton de la Page, abonnement de la Page
+ * et de l'application à l'adresse de rappel). Rend ['ok', 'etapes']. Appelée par POST /meta/connect et par
+ * tools/meta-connecter.php (passage sur l'application de Social, 7 nov. 2026).
+ */
+function meta_connecter(): array
+{
+    // Ouvert à tout compte connecté (décision client, oct. 2026 : « laisse
+    // tout ouvert », l'équipe tient en un compte).
+    $etapes = [];
+    $page = (string) setting('meta_page_id');
+    $jeton = (string) setting('meta_page_token');
+    $appId = (string) setting('meta_app_id');
+    $secret = (string) setting('meta_app_secret');
+    $cbFixe = meta_callback_stored();
+    $cb = meta_callback_url();
+    // Le jeton à vérifier : celui de la Page, sinon celui de l'utilisateur système de la connexion commune. Une
+    // application changée (celle de Social publiée dans erp_cles) laisse un jeton de Page de l'ANCIENNE
+    // application : on repart alors du jeton de l'utilisateur système, que le CRM échange contre celui de la Page.
+    $sys = trim((string) setting('meta_system_token'));
+    if ($sys !== '' && $sys !== $jeton && $appId !== '' && $secret !== '') {
+        $d = $jeton === '' ? null : meta_graph('GET', 'debug_token', ['input_token' => $jeton], $appId . '|' . $secret);
+        $di = $d && $d['ok'] ? (array) ($d['data']['data'] ?? []) : [];
+        if ($jeton === '' || empty($di['is_valid']) || (string) ($di['app_id'] ?? '') !== $appId) $jeton = $sys;
+    }
+    $manque = array_keys(array_filter(['ID de la Page' => $page === '', 'jeton de la Page' => $jeton === '', "ID de l'application" => $appId === '', "secret de l'application" => $secret === '', 'adresse de rappel' => $cb === '']));
+    if ($manque) return ['ok' => false, 'etapes' => [['titre' => 'Réglages', 'ok' => false, 'detail' => 'À renseigner : ' . implode(', ', $manque) . '.']]];
+    meta_connexion_publier();
+    // Les réglages repartent avec le bilan : la connexion peut avoir figé
+    // l'adresse de rappel ou remplacé le jeton. Un écran resté sur
+    // l'ancien état renverrait au prochain « Enregistrer » une adresse
+    // vide — et défigerait sans le savoir celle que Meta vient de vérifier.
+    $fin = function () use (&$etapes, &$appId): array {
+        $ok = !in_array(false, array_column($etapes, 'ok'), true);
+        // L'application avec laquelle la connexion a réussi : une autre dans erp_cles (celle de Social) = à reconnecter.
+        if ($ok) setting_put('meta_connecte_app', $appId);
+        audit_log('meta_connect', 'settings', 'meta', ['ok' => $ok]);
+        return ['ok' => $ok, 'etapes' => $etapes];
+    };
+    $appTok = $appId . '|' . $secret;
+
+    // 1. Le jeton, lu par Meta avec le jeton de NOTRE application.
+    $dbg = meta_graph('GET', 'debug_token', ['input_token' => $jeton], $appTok);
+    if (!$dbg['ok']) {
+        // Clé secrète erronée, Meta indisponible… On poursuit avec le
+        // jeton tel quel, mais sans le ✓ : rien ne prouve qu'il est le bon.
+        $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Vérification impossible — ' . $dbg['error'] . " On poursuit avec le jeton tel quel, sans pouvoir garantir qu'il appartient à votre application."];
+    } else {
+        $info = (array) ($dbg['data']['data'] ?? []);
+        $type = strtoupper((string) ($info['type'] ?? ''));
+        if (empty($info['is_valid'])) {
+            $pourquoi = trim((string) ($info['error']['message'] ?? ''));
+            $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Jeton invalide ou expiré' . ($pourquoi !== '' ? " ($pourquoi)" : '') . " — générez-en un nouveau (Business Suite → Utilisateurs système → Générer un jeton, en choisissant votre application) et collez-le dans « Jeton »."];
+            return $fin();
+        }
+        if ((string) ($info['app_id'] ?? '') !== $appId) {
+            $autre = trim((string) ($info['application'] ?? ''));
+            $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Ce jeton a été créé pour une autre application (souvent « Graph API Explorer ») — régénérez-le en choisissant votre application.'
+                . ($autre !== '' ? " Application du jeton : « $autre »." : '')];
+            return $fin();
+        }
+        $scopes = array_map('strval', (array) ($info['scopes'] ?? []));
+        $absents = array_values(array_diff(['leads_retrieval', 'pages_manage_metadata', 'pages_show_list', 'pages_read_engagement', 'pages_manage_ads'], $scopes));
+        $notes = []; $alerte = false;
+        $exp = (int) ($info['expires_at'] ?? 0);
+        // Jeton d'utilisateur à durée courte (Explorateur de l'API Graph :
+        // une ou deux heures) : le CRM le prolonge lui-même avec la clé
+        // secrète de l'app (60 jours) AVANT d'en tirer le jeton de la Page,
+        // qui n'expire alors plus. Tiré du jeton court, le jeton de Page
+        // mourait avec lui le soir même — et l'étape « Étendre » du
+        // débogueur de Meta s'oubliait facilement.
+        $prolonge = false;
+        if ($type !== 'PAGE' && $exp > 0) {
+            $l = meta_graph('GET', 'oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => $appId,
+                'client_secret' => $secret, 'fb_exchange_token' => $jeton]);
+            $long = $l['ok'] ? trim((string) ($l['data']['access_token'] ?? '')) : '';
+            if ($long !== '') {
+                $jeton = $long;
+                $prolonge = true;
+                $exp = isset($l['data']['expires_in']) ? time() + (int) $l['data']['expires_in'] : 0;
+            }
+        }
+        // Le jeton de l'utilisateur (système) — prolongé s'il le fallait —
+        // rejoint la connexion partagée AVANT d'être échangé : Social &
+        // Ads en a besoin (Pages des boutiques, comptes publicitaires), le
+        // jeton de la Page qu'en tire le CRM ne lui suffit pas.
+        if ($type !== 'PAGE') {
+            meta_connexion_put('system_token', $jeton, true);
+            meta_connexion_put('system_token_type', $type);
+            meta_connexion_put('system_token_expire', $exp > 0 ? date('Y-m-d H:i:s', $exp) : '');
+        }
+        if ($type !== 'PAGE') {
+            // Ce qui compte est le jeton de PAGE qu'on va en tirer : son
+            // expiration est dite à l'étape suivante.
+            if ($prolonge) $notes[] = 'Prolongé par le CRM' . ($exp > 0 ? ' jusqu\'au ' . date('d/m/Y', $exp) : '') . ' pour en tirer un jeton de Page durable.';
+            elseif ($exp > 0) { $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . " — le CRM n'a pas pu le prolonger (clé secrète de l'application ?)."; $alerte = true; }
+            else $notes[] = "N'expire jamais.";
+        } elseif ($exp <= 0) $notes[] = "N'expire jamais.";
+        else {
+            $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . '.';
+            if ($exp - time() < 7 * 86400) { $notes[] = "⚠ Dans moins de 7 jours : préférez le jeton d'un utilisateur système, qui n'expire pas."; $alerte = true; }
+        }
+        if (!in_array('ads_management', $scopes, true)) { $notes[] = '⚠ Sans ads_management, les leads arriveront sans le nom de leur campagne.'; $alerte = true; }
+        $genre = $type === 'PAGE' ? 'Jeton de Page' : "Jeton d'utilisateur";
+        $etapes[] = $absents
+            ? ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Permission' . (count($absents) > 1 ? 's manquantes' : ' manquante') . ' : ' . implode(', ', $absents)
+                . ' — régénérez le jeton en les cochant. ' . implode(' ', $notes)]
+            : ['titre' => 'Jeton', 'ok' => true, 'alerte' => $alerte, 'detail' => "$genre de votre application, permissions requises présentes. " . implode(' ', $notes)];
+
+        // 2. Les formulaires et l'abonnement exigent un jeton de PAGE ; la
+        //    notice faisait coller celui d'un utilisateur système. On
+        //    l'échange une fois pour toutes et on l'enregistre à sa place.
+        if ($type !== 'PAGE') {
+            $x = meta_graph('GET', $page, ['fields' => 'id,name,access_token'], $jeton);
+            $pt = $x['ok'] ? trim((string) ($x['data']['access_token'] ?? '')) : '';
+            if ($pt === '') {
+                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est celui d'un utilisateur : les formulaires et l'abonnement aux leads demandent un jeton de la Page, et Meta ne l'a pas donné"
+                    . ($x['ok'] ? '' : ' (' . rtrim((string) $x['error'], '.') . ')')
+                    . ". L'utilisateur système doit avoir la Page parmi ses ressources : Meta Business Suite → Paramètres → Utilisateurs système → l'utilisateur → Attribuer des ressources → Pages → la Page (contrôle total), puis régénérez son jeton."];
+                return $fin();
+            }
+            if ($pt !== $jeton) setting_put('meta_page_token', $pt);
+            $jeton = $pt;
+            meta_connexion_put('page_token', $pt, true);
+            // C'est CE jeton que le CRM garde : son expiration est la seule
+            // qui compte pour les leads à venir.
+            $dp = meta_graph('GET', 'debug_token', ['input_token' => $pt], $appTok);
+            $pexp = $dp['ok'] ? (int) ($dp['data']['data']['expires_at'] ?? 0) : -1;
+            $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => true, 'alerte' => $pexp > 0,
+                'detail' => "Jeton d'utilisateur converti en jeton de la Page « " . (string) ($x['data']['name'] ?? $page) . ' » et enregistré à sa place.'
+                    . ($pexp === 0 ? " Il n'expire pas."
+                        : ($pexp > 0 ? ' ⚠ Il expire le ' . date('d/m/Y à H:i', $pexp) . " : collez le jeton d'un utilisateur système, ou vérifiez la clé secrète de l'application." : ''))];
+        } elseif (isset($info['profile_id']) && (string) $info['profile_id'] !== $page) {
+            $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est le jeton d'une autre Page (" . (string) $info['profile_id'] . ", pas $page) — régénérez-le pour la bonne Page, ou corrigez l'ID de la Page."];
+            return $fin();
+        }
+        if ($type === 'PAGE') meta_connexion_put('page_token', $jeton, true);
+    }
+
+    // 3. La Page.
+    $r = meta_graph('GET', $page, ['fields' => 'id,name'], $jeton);
+    $etapes[] = ['titre' => 'Page Facebook', 'ok' => $r['ok'], 'detail' => $r['ok'] ? '« ' . ($r['data']['name'] ?? $page) . ' » — le jeton y donne accès.' : $r['error']];
+    if ($r['ok']) {
+        // 4. Ses formulaires, avec leur langue : c'est elle qui devient la
+        //    langue du candidat (e-mails, espace candidat).
+        $f = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status,locale', 'limit' => 100], $jeton);
+        if (!$f['ok']) $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => false, 'detail' => $f['error']];
+        else {
+            $liste = array_values(array_filter((array) ($f['data']['data'] ?? []), 'is_array'));
+            $n = count($liste);
+            $noms = [];
+            foreach (array_slice($liste, 0, 8) as $fo) {
+                $loc = trim((string) ($fo['locale'] ?? ''));
+                $etat = strtoupper((string) ($fo['status'] ?? ''));
+                $noms[] = '« ' . trim((string) ($fo['name'] ?? ($fo['id'] ?? '?'))) . ' »' . ($loc !== '' ? " ($loc)" : '')
+                    . (in_array($etat, ['ARCHIVED', 'DELETED'], true) ? ' — archivé' : '');
+            }
+            $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => true, 'detail' => $n > 0
+                ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . ' : ' . implode(', ', $noms)
+                    . ($n > 8 ? ' et ' . ($n - 8) . ' autre' . ($n - 8 > 1 ? 's' : '') : '')
+                    . ". Validez l'emplacement et la langue de chacun dans l'onglet Leads (« Formulaires à valider ») ; sans réglage, la langue déclarée chez Meta devient celle du candidat (nl_… → néerlandais, en_… → anglais, sinon français)."
+                : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.'];
+        }
+        // 5. Abonner la Page… puis VÉRIFIER : Meta répond « success » même
+        //    quand le jeton appartient à une autre application — c'est
+        //    alors celle-là qu'il abonne. On relit donc la liste.
+        $a = meta_graph('POST', "$page/subscribed_apps", ['subscribed_fields' => 'leadgen'], $jeton);
+        if (!$a['ok']) $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => false, 'detail' => $a['error']];
+        else {
+            $v = meta_graph('GET', "$page/subscribed_apps", ['fields' => 'id,name,subscribed_fields'], $jeton);
+            $nous = null; $autres = [];
+            foreach ($v['ok'] ? (array) ($v['data']['data'] ?? []) : [] as $app) {
+                if (!is_array($app)) continue;
+                if ((string) ($app['id'] ?? '') === $appId) $nous = $app;
+                else $autres[] = '« ' . (string) ($app['name'] ?? ($app['id'] ?? '?')) . ' »';
+            }
+            $champs = $nous ? array_map(fn ($c) => is_array($c) ? (string) ($c['name'] ?? '') : (string) $c, (array) ($nous['subscribed_fields'] ?? [])) : [];
+            if (!$v['ok']) $res = [false, 'Abonnement demandé, mais impossible de le vérifier — ' . $v['error']];
+            elseif (!$nous) $res = [false, "Votre application ($appId) n'est pas parmi celles abonnées à la Page" . ($autres ? ' (' . implode(', ', $autres) . ')' : '')
+                . ' : le jeton appartient sans doute à une autre application, et aucun lead ne vous parviendra.'];
+            elseif (!in_array('leadgen', $champs, true)) $res = [false, 'Votre application est abonnée à la Page, mais pas au champ « leadgen » : aucun lead ne lui parviendra.'];
+            else $res = [true, 'La Page envoie ses nouveaux leads à votre application (abonnement « leadgen » vérifié).'];
+            $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => $res[0], 'detail' => $res[1]];
+        }
+    }
+
+    // 6. L'adresse de rappel. Proposée d'office (rien d'enregistré), elle
+    //    vient d'un en-tête Host reçu par l'API franchise — falsifiable :
+    //    on exige https et le domaine du CRM. Vérifiée par Meta, elle est
+    //    FIGÉE : le rattrapage n'utilisera plus qu'elle, et un Host forgé
+    //    plus tard sur l'API franchise ne détournera plus rien.
+    $refus = $cbFixe === '' ? meta_callback_refus($cb) : null;
+    if ($refus !== null) {
+        $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => false, 'detail' => "L'adresse proposée ($cb) n'est pas retenue : $refus. "
+            . "Saisissez l'adresse de l'API de la page franchise suivie de /meta/leads dans « Adresse de rappel », enregistrez, puis recommencez."];
+    } else {
+        // Une seule application pour l'ERP : ses autres abonnements « page » (ceux de Social) sont gardés.
+        $champsApp = ['leadgen'];
+        $ex = meta_graph('GET', "$appId/subscriptions", [], $appTok);
+        foreach ($ex['ok'] ? (array) ($ex['data']['data'] ?? []) : [] as $sub) {
+            if (!is_array($sub) || (string) ($sub['object'] ?? '') !== 'page') continue;
+            foreach ((array) ($sub['fields'] ?? []) as $c) { $n = is_array($c) ? (string) ($c['name'] ?? '') : (string) $c; if ($n !== '') $champsApp[] = $n; }
+        }
+        $champsApp = array_values(array_unique($champsApp));
+        $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => implode(',', $champsApp), 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appTok);
+        if ($s['ok'] && $cbFixe !== $cb) setting_put('meta_callback_url', $cb);
+        if ($s['ok']) meta_connexion_put('webhook_url', $cb);
+        // Première connexion réussie : dans trois jours, le rattrapage
+        // horaire ne verra plus que des leads arrivés depuis (meta_cron_ouvert).
+        if ($s['ok'] && setting('meta_connecte_le') === null) setting_put('meta_connecte_le', date('Y-m-d H:i:s'));
+        $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok']
+            ? "Meta a vérifié $cb et y enverra chaque lead." . ($cbFixe === '' ? ' Adresse retenue : le rattrapage passera désormais par elle seule.' : '')
+            : $s['error'] . " (adresse : $cb)"];
+    }
+    return $fin();
+}
+
+/**
+ * Vrai quand l'application de la connexion commune n'est pas celle avec laquelle « Connecter et tester » a réussi
+ * — Social a publié la sienne (« une seule application Meta », 7 nov. 2026). Sans trace d'une connexion réussie
+ * (avant cette règle), seule la publication de Social (meta_avant_social.vers) le dit.
+ */
+function meta_a_reconnecter(): bool
+{
+    $app = trim((string) setting('meta_app_id'));
+    if ($app === '') return false;
+    $connecte = trim((string) setting('meta_connecte_app'));
+    if ($connecte !== '') return $connecte !== $app;
+    $av = meta_avant_social();
+    return $av !== null && (string) ($av['vers'] ?? '') === $app;
+}
 /** Pour l'écran : le jeton de l'utilisateur système partagé et le dernier relais — jamais un secret. */
 function meta_connexion_etat(): array
 {
@@ -4280,6 +4511,10 @@ function meta_connexion_etat(): array
         'systemTokenExpire' => $exp ? (string) $exp['valeur'] : '',
         'relaisSocial' => $relais ? (string) $relais['valeur'] : '',
         'relaisDernier' => is_array($d) ? $d : null,
+        // L'application de la connexion commune n'est pas celle avec laquelle « Connecter et tester » a réussi
+        // (celle de Social vient d'y être publiée) : à reconnecter.
+        'aReconnecter' => meta_a_reconnecter(),
+        'appSource' => ($l = cles_ligne(db(), 'meta_app_id')) ? (string) ($l['maj_par'] ?? '') : '',
         // Celle gardée avant l'ancienne reprise de la connexion de Social & Ads.
         'avant' => ($av = meta_avant_social()) ? ['appId' => (string) ($av['appId'] ?? ''), 'at' => (string) $av['at'], 'par' => (string) ($av['par'] ?? '')] : null,
     ];
@@ -16000,203 +16235,20 @@ try {
         setting_put('meta_avant_social', '');
         meta_connexion_publier();
         if (trim((string) ($av['pageToken'] ?? '')) !== '') meta_connexion_put('page_token', (string) $av['pageToken'], true);
-        // Le jeton système partagé était celui de Social & Ads : il ne vaut pas
-        // pour l'application remise (le sien n'a jamais été gardé) — l'écran
-        // redemande de le coller.
-        foreach (['system_token' => true, 'system_token_type' => false, 'system_token_expire' => false] as $k => $sec) meta_connexion_put($k, '', $sec);
+        // Le jeton système partagé était celui de Social & Ads : il ne vaut pas pour l'application remise. Celui
+        // de l'application d'avant est remis s'il a été gardé (passage du 7 nov. 2026), sinon l'écran redemande de le coller.
+        foreach (['system_token_type' => false, 'system_token_expire' => false] as $k => $sec) meta_connexion_put($k, '', $sec);
+        meta_connexion_put('system_token', trim((string) ($av['systemToken'] ?? '')), true);
+        // L'application remise n'est plus celle de la dernière connexion : l'écran demande « Connecter et tester ».
+        setting_put('meta_connecte_app', (string) ($av['vers'] ?? '') !== '' ? (string) $av['vers'] : 'autre');
         audit_log('meta_reprise_social_annulee', 'settings', 'meta', ['app' => (string) ($av['appId'] ?? '')]);
         out(['ok' => true, 'settings' => settings_public()]);
     }
     if ($method === 'POST' && $path === '/meta/connect') {
         // Ouvert à tout compte connecté (décision client, oct. 2026 : « laisse
         // tout ouvert », l'équipe tient en un compte).
-        $etapes = [];
-        $page = (string) setting('meta_page_id');
-        $jeton = (string) setting('meta_page_token');
-        $appId = (string) setting('meta_app_id');
-        $secret = (string) setting('meta_app_secret');
-        $cbFixe = meta_callback_stored();
-        $cb = meta_callback_url();
-        $manque = array_keys(array_filter(['ID de la Page' => $page === '', 'jeton de la Page' => $jeton === '', "ID de l'application" => $appId === '', "secret de l'application" => $secret === '', 'adresse de rappel' => $cb === '']));
-        if ($manque) out(['ok' => false, 'etapes' => [['titre' => 'Réglages', 'ok' => false, 'detail' => 'À renseigner : ' . implode(', ', $manque) . '.']]]);
-        meta_connexion_publier();
-        // Les réglages repartent avec le bilan : la connexion peut avoir figé
-        // l'adresse de rappel ou remplacé le jeton. Un écran resté sur
-        // l'ancien état renverrait au prochain « Enregistrer » une adresse
-        // vide — et défigerait sans le savoir celle que Meta vient de vérifier.
-        $fin = function () use (&$etapes): void {
-            $ok = !in_array(false, array_column($etapes, 'ok'), true);
-            audit_log('meta_connect', 'settings', 'meta', ['ok' => $ok]);
-            out(['ok' => $ok, 'etapes' => $etapes, 'settings' => settings_public()]);
-        };
-        $appTok = $appId . '|' . $secret;
-
-        // 1. Le jeton, lu par Meta avec le jeton de NOTRE application.
-        $dbg = meta_graph('GET', 'debug_token', ['input_token' => $jeton], $appTok);
-        if (!$dbg['ok']) {
-            // Clé secrète erronée, Meta indisponible… On poursuit avec le
-            // jeton tel quel, mais sans le ✓ : rien ne prouve qu'il est le bon.
-            $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Vérification impossible — ' . $dbg['error'] . " On poursuit avec le jeton tel quel, sans pouvoir garantir qu'il appartient à votre application."];
-        } else {
-            $info = (array) ($dbg['data']['data'] ?? []);
-            $type = strtoupper((string) ($info['type'] ?? ''));
-            if (empty($info['is_valid'])) {
-                $pourquoi = trim((string) ($info['error']['message'] ?? ''));
-                $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Jeton invalide ou expiré' . ($pourquoi !== '' ? " ($pourquoi)" : '') . " — générez-en un nouveau (Business Suite → Utilisateurs système → Générer un jeton, en choisissant votre application) et collez-le dans « Jeton »."];
-                $fin();
-            }
-            if ((string) ($info['app_id'] ?? '') !== $appId) {
-                $autre = trim((string) ($info['application'] ?? ''));
-                $etapes[] = ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Ce jeton a été créé pour une autre application (souvent « Graph API Explorer ») — régénérez-le en choisissant votre application.'
-                    . ($autre !== '' ? " Application du jeton : « $autre »." : '')];
-                $fin();
-            }
-            $scopes = array_map('strval', (array) ($info['scopes'] ?? []));
-            $absents = array_values(array_diff(['leads_retrieval', 'pages_manage_metadata', 'pages_show_list', 'pages_read_engagement', 'pages_manage_ads'], $scopes));
-            $notes = []; $alerte = false;
-            $exp = (int) ($info['expires_at'] ?? 0);
-            // Jeton d'utilisateur à durée courte (Explorateur de l'API Graph :
-            // une ou deux heures) : le CRM le prolonge lui-même avec la clé
-            // secrète de l'app (60 jours) AVANT d'en tirer le jeton de la Page,
-            // qui n'expire alors plus. Tiré du jeton court, le jeton de Page
-            // mourait avec lui le soir même — et l'étape « Étendre » du
-            // débogueur de Meta s'oubliait facilement.
-            $prolonge = false;
-            if ($type !== 'PAGE' && $exp > 0) {
-                $l = meta_graph('GET', 'oauth/access_token', ['grant_type' => 'fb_exchange_token', 'client_id' => $appId,
-                    'client_secret' => $secret, 'fb_exchange_token' => $jeton]);
-                $long = $l['ok'] ? trim((string) ($l['data']['access_token'] ?? '')) : '';
-                if ($long !== '') {
-                    $jeton = $long;
-                    $prolonge = true;
-                    $exp = isset($l['data']['expires_in']) ? time() + (int) $l['data']['expires_in'] : 0;
-                }
-            }
-            // Le jeton de l'utilisateur (système) — prolongé s'il le fallait —
-            // rejoint la connexion partagée AVANT d'être échangé : Social &
-            // Ads en a besoin (Pages des boutiques, comptes publicitaires), le
-            // jeton de la Page qu'en tire le CRM ne lui suffit pas.
-            if ($type !== 'PAGE') {
-                meta_connexion_put('system_token', $jeton, true);
-                meta_connexion_put('system_token_type', $type);
-                meta_connexion_put('system_token_expire', $exp > 0 ? date('Y-m-d H:i:s', $exp) : '');
-            }
-            if ($type !== 'PAGE') {
-                // Ce qui compte est le jeton de PAGE qu'on va en tirer : son
-                // expiration est dite à l'étape suivante.
-                if ($prolonge) $notes[] = 'Prolongé par le CRM' . ($exp > 0 ? ' jusqu\'au ' . date('d/m/Y', $exp) : '') . ' pour en tirer un jeton de Page durable.';
-                elseif ($exp > 0) { $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . " — le CRM n'a pas pu le prolonger (clé secrète de l'application ?)."; $alerte = true; }
-                else $notes[] = "N'expire jamais.";
-            } elseif ($exp <= 0) $notes[] = "N'expire jamais.";
-            else {
-                $notes[] = 'Expire le ' . date('d/m/Y à H:i', $exp) . '.';
-                if ($exp - time() < 7 * 86400) { $notes[] = "⚠ Dans moins de 7 jours : préférez le jeton d'un utilisateur système, qui n'expire pas."; $alerte = true; }
-            }
-            if (!in_array('ads_management', $scopes, true)) { $notes[] = '⚠ Sans ads_management, les leads arriveront sans le nom de leur campagne.'; $alerte = true; }
-            $genre = $type === 'PAGE' ? 'Jeton de Page' : "Jeton d'utilisateur";
-            $etapes[] = $absents
-                ? ['titre' => 'Jeton', 'ok' => false, 'detail' => 'Permission' . (count($absents) > 1 ? 's manquantes' : ' manquante') . ' : ' . implode(', ', $absents)
-                    . ' — régénérez le jeton en les cochant. ' . implode(' ', $notes)]
-                : ['titre' => 'Jeton', 'ok' => true, 'alerte' => $alerte, 'detail' => "$genre de votre application, permissions requises présentes. " . implode(' ', $notes)];
-
-            // 2. Les formulaires et l'abonnement exigent un jeton de PAGE ; la
-            //    notice faisait coller celui d'un utilisateur système. On
-            //    l'échange une fois pour toutes et on l'enregistre à sa place.
-            if ($type !== 'PAGE') {
-                $x = meta_graph('GET', $page, ['fields' => 'id,name,access_token'], $jeton);
-                $pt = $x['ok'] ? trim((string) ($x['data']['access_token'] ?? '')) : '';
-                if ($pt === '') {
-                    $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est celui d'un utilisateur : les formulaires et l'abonnement aux leads demandent un jeton de la Page, et Meta ne l'a pas donné"
-                        . ($x['ok'] ? '' : ' (' . rtrim((string) $x['error'], '.') . ')')
-                        . ". L'utilisateur système doit avoir la Page parmi ses ressources : Meta Business Suite → Paramètres → Utilisateurs système → l'utilisateur → Attribuer des ressources → Pages → la Page (contrôle total), puis régénérez son jeton."];
-                    $fin();
-                }
-                if ($pt !== $jeton) setting_put('meta_page_token', $pt);
-                $jeton = $pt;
-                meta_connexion_put('page_token', $pt, true);
-                // C'est CE jeton que le CRM garde : son expiration est la seule
-                // qui compte pour les leads à venir.
-                $dp = meta_graph('GET', 'debug_token', ['input_token' => $pt], $appTok);
-                $pexp = $dp['ok'] ? (int) ($dp['data']['data']['expires_at'] ?? 0) : -1;
-                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => true, 'alerte' => $pexp > 0,
-                    'detail' => "Jeton d'utilisateur converti en jeton de la Page « " . (string) ($x['data']['name'] ?? $page) . ' » et enregistré à sa place.'
-                        . ($pexp === 0 ? " Il n'expire pas."
-                            : ($pexp > 0 ? ' ⚠ Il expire le ' . date('d/m/Y à H:i', $pexp) . " : collez le jeton d'un utilisateur système, ou vérifiez la clé secrète de l'application." : ''))];
-            } elseif (isset($info['profile_id']) && (string) $info['profile_id'] !== $page) {
-                $etapes[] = ['titre' => 'Jeton de la Page', 'ok' => false, 'detail' => "Ce jeton est le jeton d'une autre Page (" . (string) $info['profile_id'] . ", pas $page) — régénérez-le pour la bonne Page, ou corrigez l'ID de la Page."];
-                $fin();
-            }
-            if ($type === 'PAGE') meta_connexion_put('page_token', $jeton, true);
-        }
-
-        // 3. La Page.
-        $r = meta_graph('GET', $page, ['fields' => 'id,name'], $jeton);
-        $etapes[] = ['titre' => 'Page Facebook', 'ok' => $r['ok'], 'detail' => $r['ok'] ? '« ' . ($r['data']['name'] ?? $page) . ' » — le jeton y donne accès.' : $r['error']];
-        if ($r['ok']) {
-            // 4. Ses formulaires, avec leur langue : c'est elle qui devient la
-            //    langue du candidat (e-mails, espace candidat).
-            $f = meta_graph('GET', "$page/leadgen_forms", ['fields' => 'id,name,status,locale', 'limit' => 100], $jeton);
-            if (!$f['ok']) $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => false, 'detail' => $f['error']];
-            else {
-                $liste = array_values(array_filter((array) ($f['data']['data'] ?? []), 'is_array'));
-                $n = count($liste);
-                $noms = [];
-                foreach (array_slice($liste, 0, 8) as $fo) {
-                    $loc = trim((string) ($fo['locale'] ?? ''));
-                    $etat = strtoupper((string) ($fo['status'] ?? ''));
-                    $noms[] = '« ' . trim((string) ($fo['name'] ?? ($fo['id'] ?? '?'))) . ' »' . ($loc !== '' ? " ($loc)" : '')
-                        . (in_array($etat, ['ARCHIVED', 'DELETED'], true) ? ' — archivé' : '');
-                }
-                $etapes[] = ['titre' => 'Formulaires de prospects', 'ok' => true, 'detail' => $n > 0
-                    ? "$n formulaire" . ($n > 1 ? 's' : '') . ' lisible' . ($n > 1 ? 's' : '') . ' : ' . implode(', ', $noms)
-                        . ($n > 8 ? ' et ' . ($n - 8) . ' autre' . ($n - 8 > 1 ? 's' : '') : '')
-                        . ". Validez l'emplacement et la langue de chacun dans l'onglet Leads (« Formulaires à valider ») ; sans réglage, la langue déclarée chez Meta devient celle du candidat (nl_… → néerlandais, en_… → anglais, sinon français)."
-                    : 'Aucun formulaire sur la Page pour l’instant — la connexion fonctionnera dès le premier.'];
-            }
-            // 5. Abonner la Page… puis VÉRIFIER : Meta répond « success » même
-            //    quand le jeton appartient à une autre application — c'est
-            //    alors celle-là qu'il abonne. On relit donc la liste.
-            $a = meta_graph('POST', "$page/subscribed_apps", ['subscribed_fields' => 'leadgen'], $jeton);
-            if (!$a['ok']) $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => false, 'detail' => $a['error']];
-            else {
-                $v = meta_graph('GET', "$page/subscribed_apps", ['fields' => 'id,name,subscribed_fields'], $jeton);
-                $nous = null; $autres = [];
-                foreach ($v['ok'] ? (array) ($v['data']['data'] ?? []) : [] as $app) {
-                    if (!is_array($app)) continue;
-                    if ((string) ($app['id'] ?? '') === $appId) $nous = $app;
-                    else $autres[] = '« ' . (string) ($app['name'] ?? ($app['id'] ?? '?')) . ' »';
-                }
-                $champs = $nous ? array_map(fn ($c) => is_array($c) ? (string) ($c['name'] ?? '') : (string) $c, (array) ($nous['subscribed_fields'] ?? [])) : [];
-                if (!$v['ok']) $res = [false, 'Abonnement demandé, mais impossible de le vérifier — ' . $v['error']];
-                elseif (!$nous) $res = [false, "Votre application ($appId) n'est pas parmi celles abonnées à la Page" . ($autres ? ' (' . implode(', ', $autres) . ')' : '')
-                    . ' : le jeton appartient sans doute à une autre application, et aucun lead ne vous parviendra.'];
-                elseif (!in_array('leadgen', $champs, true)) $res = [false, 'Votre application est abonnée à la Page, mais pas au champ « leadgen » : aucun lead ne lui parviendra.'];
-                else $res = [true, 'La Page envoie ses nouveaux leads à votre application (abonnement « leadgen » vérifié).'];
-                $etapes[] = ['titre' => 'Page abonnée aux leads', 'ok' => $res[0], 'detail' => $res[1]];
-            }
-        }
-
-        // 6. L'adresse de rappel. Proposée d'office (rien d'enregistré), elle
-        //    vient d'un en-tête Host reçu par l'API franchise — falsifiable :
-        //    on exige https et le domaine du CRM. Vérifiée par Meta, elle est
-        //    FIGÉE : le rattrapage n'utilisera plus qu'elle, et un Host forgé
-        //    plus tard sur l'API franchise ne détournera plus rien.
-        $refus = $cbFixe === '' ? meta_callback_refus($cb) : null;
-        if ($refus !== null) {
-            $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => false, 'detail' => "L'adresse proposée ($cb) n'est pas retenue : $refus. "
-                . "Saisissez l'adresse de l'API de la page franchise suivie de /meta/leads dans « Adresse de rappel », enregistrez, puis recommencez."];
-        } else {
-            $s = meta_graph('POST', "$appId/subscriptions", ['object' => 'page', 'callback_url' => $cb, 'fields' => 'leadgen', 'verify_token' => meta_verify_token(), 'include_values' => 'true'], $appTok);
-            if ($s['ok'] && $cbFixe !== $cb) setting_put('meta_callback_url', $cb);
-            if ($s['ok']) meta_connexion_put('webhook_url', $cb);
-            // Première connexion réussie : dans trois jours, le rattrapage
-            // horaire ne verra plus que des leads arrivés depuis (meta_cron_ouvert).
-            if ($s['ok'] && setting('meta_connecte_le') === null) setting_put('meta_connecte_le', date('Y-m-d H:i:s'));
-            $etapes[] = ['titre' => 'Adresse de rappel', 'ok' => $s['ok'], 'detail' => $s['ok']
-                ? "Meta a vérifié $cb et y enverra chaque lead." . ($cbFixe === '' ? ' Adresse retenue : le rattrapage passera désormais par elle seule.' : '')
-                : $s['error'] . " (adresse : $cb)"];
-        }
-        $fin();
+        $r = meta_connecter();
+        out($r + ['settings' => settings_public()]);
     }
     // Rattrapage, Rafraîchir, formulaires et journal : l'écran Leads, ouvert
     // à tout compte connecté comme le bloc Meta (décision client, oct. 2026).
