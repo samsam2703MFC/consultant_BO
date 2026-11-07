@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS crm_fl_leads (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX (email),
   INDEX (created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Carrousel « En images » de la page franchise (géré depuis le CRM).
 CREATE TABLE IF NOT EXISTS crm_fl_photos (
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS crm_fl_photos (
   title_nl VARCHAR(160) NULL,
   sub_nl   VARCHAR(200) NULL,
   active   TINYINT(1)   NOT NULL DEFAULT 1
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Carrousel « En vidéo » de la page franchise (géré depuis le CRM, 1 à 5 vidéos).
 CREATE TABLE IF NOT EXISTS crm_fl_videos (
@@ -45,4 +45,4 @@ CREATE TABLE IF NOT EXISTS crm_fl_videos (
   sub_nl   VARCHAR(200) NULL,
   portrait TINYINT(1)   NOT NULL DEFAULT 0,  -- vidéo verticale (9:16)
   active   TINYINT(1)   NOT NULL DEFAULT 1
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS crm_fl_photos (
   title_nl VARCHAR(160) NULL,
   sub_nl   VARCHAR(200) NULL,
   active   TINYINT(1)   NOT NULL DEFAULT 1
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Diapositives de départ — uniquement si la table est vide.
 INSERT INTO crm_fl_photos (position, src, tint, img_w, title_fr, sub_fr, title_nl, sub_nl, active)

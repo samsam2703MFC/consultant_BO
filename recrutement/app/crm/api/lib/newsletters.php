@@ -38,7 +38,7 @@ function nl_schema(): void
         actif TINYINT(1) NOT NULL DEFAULT 1,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_editions (
         id INT AUTO_INCREMENT PRIMARY KEY,
         type_id INT NOT NULL,
@@ -57,7 +57,7 @@ function nl_schema(): void
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at DATETIME NULL,
         UNIQUE KEY uq_nl_type_cle (type_id, cle)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Images des newsletters EN BASE, servies par une route publique : une
     // image d'e-mail doit avoir une adresse absolue qui ne casse jamais
     // (le disque du serveur n'est pas toujours inscriptible).
@@ -68,7 +68,7 @@ function nl_schema(): void
         data MEDIUMBLOB NOT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uq_nl_img (cle)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // Documents des newsletters (PDF : fiche d'une formule…), EN BASE comme
     // les images, servis par une route publique à clé aléatoire.
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_docs (
@@ -79,7 +79,7 @@ function nl_schema(): void
         data MEDIUMBLOB NOT NULL,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uq_nl_doc (cle)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     // « Je suis intéressé(e) » : une ligne par adresse, édition et bloc — un
     // second clic ne réactive pas deux fois (et ne renvoie pas d'alerte).
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_interets (
@@ -90,12 +90,12 @@ function nl_schema(): void
         cand_name VARCHAR(190) NULL,
         at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE KEY uq_nl_interet (email, edition_id, bloc_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_nl_cache (
         cle VARCHAR(80) PRIMARY KEY,
         data MEDIUMTEXT NULL,
         at DATETIME NOT NULL
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     ensure_crm_marketing_schema();   // crm_candidates.nl_stop
     if (setting('nl_types_seed') === null) {
         try {

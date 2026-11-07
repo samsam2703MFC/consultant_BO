@@ -107,7 +107,7 @@ function cdn_schema(): void
     if ($v === '3') { cdn_schema_v4(); return; }
     if ($v === '2') { cdn_schema_v3(); cdn_schema_v4(); return; }
     $pdo = db();
-    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_cdn_modele (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, position INT NOT NULL DEFAULT 0, n INT NOT NULL DEFAULT 0,
         ligne CHAR(1) NOT NULL DEFAULT 'A', titre VARCHAR(190) NOT NULL, type CHAR(1) NOT NULL DEFAULT 'T',

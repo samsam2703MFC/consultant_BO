@@ -96,7 +96,7 @@ function mo_schema(): void
     $fait = true;
     if (setting('mo_schema_v') === '1') return;
     $pdo = db();
-    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    $t = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_mo_chapitres (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, partie VARCHAR(16) NOT NULL DEFAULT 'operationnel',
         nom VARCHAR(160) NOT NULL, description TEXT NULL, formations TEXT NULL, position INT NOT NULL DEFAULT 0,

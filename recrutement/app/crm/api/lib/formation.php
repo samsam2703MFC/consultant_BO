@@ -250,7 +250,7 @@ function fmt_schema(): void
         ajoute TINYINT(1) NOT NULL DEFAULT 0,
         cree_le DATETIME NOT NULL,
         UNIQUE KEY uq_fmt_suivi_tok (token)
-    ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    ) CHARACTER SET utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_fmt_formateurs (
         id INT AUTO_INCREMENT PRIMARY KEY,
         nom VARCHAR(190) NOT NULL,
@@ -259,7 +259,7 @@ function fmt_schema(): void
         cree_le DATETIME NOT NULL,
         UNIQUE KEY uq_fmt_form_nom (nom),
         UNIQUE KEY uq_fmt_form_tok (token)
-    ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    ) CHARACTER SET utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_fmt_validations (
         id INT AUTO_INCREMENT PRIMARY KEY,
         prospect VARCHAR(190) NOT NULL,
@@ -274,7 +274,7 @@ function fmt_schema(): void
         sig_candidat MEDIUMTEXT NULL,
         valide_le DATETIME NOT NULL,
         UNIQUE KEY uq_fmt_val (prospect, bloc)
-    ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    ) CHARACTER SET utf8mb4");
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_fmt_photos (
         id INT AUTO_INCREMENT PRIMARY KEY,
         prospect VARCHAR(190) NOT NULL,
@@ -283,7 +283,7 @@ function fmt_schema(): void
         data MEDIUMBLOB NOT NULL,
         cree_le DATETIME NOT NULL,
         KEY k_fmt_photo (prospect, bloc)
-    ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    ) CHARACTER SET utf8mb4");
     setting_put('formation_schema_v', '1');
 }
 

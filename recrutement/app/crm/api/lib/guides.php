@@ -111,7 +111,7 @@ function gd_schema(): void
     fmt_schema();
     if (setting('guides_schema_v') === '1') return;
     $pdo = db();
-    $t = 'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci';
+    $t = 'CHARACTER SET utf8mb4';
     $pdo->exec("CREATE TABLE IF NOT EXISTS crm_gd_equipe (
         id INT AUTO_INCREMENT PRIMARY KEY, prospect VARCHAR(190) NOT NULL, nom VARCHAR(190) NOT NULL,
         profil VARCHAR(20) NOT NULL DEFAULT 'vendeur', valide_le DATE NULL, valide_par VARCHAR(160) NULL,
