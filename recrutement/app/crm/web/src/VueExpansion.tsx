@@ -15,13 +15,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import {
-  agencesExpansion, chercherEmailsAgences, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
+  lireSuiviEnvoi, ecrireSuiviEnvoi, agencesExpansion, chercherEmailsAgences, chercherEmailsPistes, creerAgencesDepuisPistes, creerExpansions, creerPubExpansion, deposerFichierProjet, envoyerAgencesExpansion,
   lireModeleAgences, lirePubExpansion, listerExpansions, potentielExpansion, lireGoogleConcurrents, type ExpPotentiel, type ExpConcurrent, listFichiersProjet, listOpportunities, majExpansion, publicationsPage, rechercherAgences,
   smsPretAgences, statutPubExpansion, suiviExpansion, supprimerExpansion, urlBrochureAgences, urlFichierProjet,
   type EnvoiAgenceResultat, type ExpAgence, type Expansion, type ExpListe, type ExpMedia, type ExpPub, type ExpPublication, type ExpSuivi,
   type FichierProjet, type ModeleAgences, type Opportunity, type ZoneRetenue,
   retoursLieux, type ExpRetoursLieu,
 } from './api'
+import { BlocSuiviEnvoi } from './SuiviEnvoi'
 import VueRetours from './VueRetours'
 import { infoCp, useTableCp, type TableCp } from './cpBelgique'
 import { chargerContours, type Contour } from './contoursCp'
@@ -690,6 +691,8 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
   const [modele, setModele] = useState<ModeleAgences | null>(null)
   const [objet, setObjet] = useState(''); const [texte, setTexte] = useState(''); const [sms, setSms] = useState('')
   const [brochure, setBrochure] = useState(true); const [avecSms, setAvecSms] = useState(false); const [smsPret, setSmsPret] = useState(false)
+  const [suivi, setSuiviEtat] = useState(lireSuiviEnvoi)
+  const setSuivi = (v: { lien: boolean; accuse: boolean }) => { setSuiviEtat(v); ecrireSuiviEnvoi(v) }
   const [apercu, setApercu] = useState<EnvoiAgenceResultat | null>(null)
   const [envoi, setEnvoi] = useState<{ n: number; total: number; res: EnvoiAgenceResultat[] } | null>(null)
   const L2 = e.lang
@@ -707,7 +710,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
   const vars = { '{lieu}': e.communeLocale || e.commune }
   const voir = async () => {
     if (!ids.length) return
-    const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(0, 1), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms, apercu: true })
+    const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(0, 1), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms, apercu: true, ...suivi })
     if (!r.d) { onFlash(false, r.erreur); return }
     setApercu(r.d.resultats[0] ?? null)
   }
@@ -717,7 +720,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
     const res: EnvoiAgenceResultat[] = []
     setEnvoi({ n: 0, total: ids.length, res })
     for (let i = 0; i < ids.length; i += 5) {
-      const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(i, i + 5), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms })
+      const r = await envoyerAgencesExpansion({ expansionId: e.id, contacts: ids.slice(i, i + 5), lang: L2, mail: { objet, texte }, vars, brochure, sms: avecSms, smsTexte: sms, ...suivi })
       if (!r.d) { onFlash(false, r.erreur); break }
       res.push(...r.d.resultats)
       setEnvoi({ n: Math.min(i + 5, ids.length), total: ids.length, res: [...res] })
@@ -745,6 +748,7 @@ function EtapeEmail({ e, coches, onMaj, onFlash, onEnvoye, onSuite, onAgences }:
               <label style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={brochure} onChange={(ev) => { setBrochure(ev.target.checked) }} onBlur={garder} style={{ accentColor: ACCENT }} />Joindre la brochure ({L2.toUpperCase()})</label>
               <a href={urlBrochureAgences(L2)} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none' }}>👁 Brochure</a>
             </div>
+            <div style={{ marginTop: 12 }}><BlocSuiviEnvoi valeur={suivi} onChange={setSuivi} brochure={brochure} /></div>
           </div>
           <div>
             <div style={carte}>

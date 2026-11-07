@@ -851,6 +851,41 @@
   supervision (`sms_copie_numero`) ; trace `crm_messages` canal `sms` (`to_addr` = l'e-mail du contact :
   il apparaît dans le fil de l'agence, étiquettes « Agence,<nom>,SMS »). `GET /agences/sms-pret`.
 
+## Agences : accusé de lecture et brochure en lien suivi (7 nov. 2026)
+
+- Client : « est-ce qu'on peut récupérer les confirmations d'ouverture des mails des agences ? » — trois options
+  proposées (pixel invisible écarté : faux « ouvert » d'Apple Mail, Outlook qui bloque les images, consentement) ;
+  **2 et 3 combinées**, maquette validée « ok code ». Serveur `lib/agences_suivi.php`, écran `SuiviEnvoi.tsx`.
+- **Deux interrupteurs** (46 × 27, `BlocSuiviEnvoi`) dans l'Envoi des Agences ET l'étape 3 de l'Assistant expansion,
+  allumés d'office, choix du poste (`atelierby.crm.agencesSuivi`, `lireSuiviEnvoi`) ; la relance des Retours les suit.
+  `POST /agences/envoi` reçoit `lien` et `accuse` :
+  · **Brochure en lien** : pas de PDF joint ; un bouton « 👉 Voir la brochure : <lien> » (NL « Bekijk de brochure »)
+  dans l'e-mail (`ags_texte_avec_lien` : `{brochure}` dans le texte = à cet endroit ; sinon « en pièce jointe » /
+  « In bijlage » deviennent « ci-dessous » / « Hieronder » et le bouton suit ce paragraphe ; à défaut après le 2e).
+  Lien PERSONNEL par contact : `<crm_public_url>/api/brochure/<jeton 32 hex>` → page publique (FR/NL de l'envoi : logo,
+  « Pour <agence> », « Nous cherchons un local commercial à <lieu> », 150–200 m² · 10 places · 48 k€, « Voir la
+  brochure (PDF) », « Télécharger », « Proposer un bien » = mailto à l'adresse d'envoi). **Une ouverture ne compte que
+  si la page la signale en JavaScript** (`POST …/vu`, 1,5 s après l'affichage) ou si le PDF est téléchargé
+  (`…/pdf`), jamais dans les 20 s après l'envoi (`AGP_SUIVI_DELAI`, horloge de la base) ni pour un robot (User-Agent) :
+  les antivirus de messagerie ouvrent les liens tout seuls.
+  · **Accusé de lecture** : `Disposition-Notification-To` + `X-Confirm-Reading-To` et notre `Message-ID: <agp-<jeton>@…>`
+  (`ags_entetes`, posés pour CET envoi par `$GLOBALS['smtp_entetes_suivants']`, lu puis vidé par `smtp_send`). La
+  messagerie de l'agence PROPOSE de le renvoyer : « Pas d'accusé » ≠ « pas lu ». La relève IMAP reconnaît l'accusé
+  (`disposition-notification` dans l'en-tête, ou objet « Lu : / Read: / Gelezen: … ») → `ags_accuse_recu` : par
+  l'Original-Message-ID (`agp-<jeton>`), sinon le dernier envoi avec accusé à cette adresse (puis à son domaine, hors
+  domaines publics) ; noté (`lu_le`), et le message est MASQUÉ (`hidden`, étiquette « Accusé de lecture » : ce n'est pas
+  une réponse — il ne compte pas dans les Retours).
+- Tables `crm_agence_suivi` (un envoi à un contact : jeton, msg_id, contact, agence, `expansion_id`, langue, objet, lieu,
+  accuse, lien, envoye_le, lu_le, ouvertures, telechargements, première / dernière ouverture) · `crm_agence_suivi_evt`
+  (chaque accusé, ouverture, téléchargement). Drapeau `agences_suivi_v`. Route publique dans `index.php` (avant
+  l'authentification) : `/brochure/<jeton>[/vu|/pdf]`.
+- Écrans : liste des agences = colonne FIXE de 84 px (« Brochure N× » / « Lu » / « Écrit jj/mm ») ; fiche = carte
+  **« Suivi des envois »** (`SuiviAgence` : E-mail envoyé · Accusé de lecture · Brochure · Réponse, puis chaque
+  évènement) et, sous chaque contact, « Écrit le … » + badges Accusé (118 px) et Brochure (150 px, ambre « Pas
+  ouverte » après 3 jours) ; Retours agences → Par lieu = colonnes FIXES « Accusé » (104) et « Brochure » (120) après
+  Réponses, tuiles « Accusé de lecture », « Brochure ouverte », « Aucun signe ≥ 7 j » (ni réponse, ni accusé, ni
+  brochure) — `exp_retours_stats` : `lues`, `brochure`, `accuseDemande`, `lienEnvoye`, `sansSigne`.
+
 ## Assistant expansion et Publicités Meta (5 nov. 2026)
 
 - Client : « suivant les points décidés dans le plan d'expansion, envoyer les mails aux agences

@@ -788,6 +788,11 @@ function agp_envoyer(array $b): array
     $ids = array_slice(array_values(array_filter(array_map('intval', (array) ($b['contacts'] ?? [])))), 0, 10);
     if (!$ids) return ['error' => 'personne', 'message' => 'Choisissez au moins un contact.', 'code' => 422];
     $brochure = !array_key_exists('brochure', $b) || !empty($b['brochure']);
+    // Suivi (7 nov. 2026) : la brochure en LIEN personnel au lieu du PDF joint, et la demande d'accusé de lecture.
+    $lien = $brochure && !empty($b['lien']);
+    $accuse = !empty($b['accuse']);
+    require_once __DIR__ . '/agences_suivi.php';
+    ags_schema();
     // Le SMS « je vous ai envoyé un e-mail » : seulement après un e-mail PARTI, vers un mobile.
     $avecSms = !empty($b['sms']) && sms_configured();
     if ($avecSms && function_exists('msgs_canal_sms')) msgs_canal_sms();
@@ -808,27 +813,35 @@ function agp_envoyer(array $b): array
     $res = ['ok' => true, 'resultats' => []];
     foreach ($q->fetchAll() as $c) {
         [$lang, $o, $t] = agp_composer($c, $modele, $moi, $forcer, $mail, $extra);
+        $jeton = bin2hex(random_bytes(16));
+        if ($lien) $t = ags_texte_avec_lien($t, $lang, $apercu ? ags_url(str_repeat('0', 32)) : ags_url($jeton));
+        else $t = str_replace("\n\n{brochure}", '', str_replace('{brochure}', '', $t));
         $a = strtolower(trim((string) ($c['email'] ?? '')));
         $r = ['id' => (int) $c['id'], 'agence' => (string) $c['agence'], 'email' => $a, 'lang' => $lang];
         $smsTxt = $smsForce !== '' ? $smsForce : trim((string) ($modele['sms'][$lang]['texte'] ?? ''));
         $num = sms_e164((string) (($c['telephone'] ?? '') ?: ($c['atel'] ?? '')));
         $smsEtat = $num === '' ? 'sans_numero' : (sms_mobile($num) ? 'pret' : 'fixe');
-        if ($apercu) { $res['resultats'][] = $r + ['objet' => $o, 'texte' => $t, 'smsTexte' => $smsTxt, 'smsNum' => $num, 'smsEtat' => $smsEtat]; continue; }
+        if ($apercu) { $res['resultats'][] = $r + ['objet' => $o, 'texte' => $t, 'smsTexte' => $smsTxt, 'smsNum' => $num, 'smsEtat' => $smsEtat, 'lien' => $lien, 'accuse' => $accuse]; continue; }
         if ($a === '' || !filter_var($a, FILTER_VALIDATE_EMAIL)) { $res['resultats'][] = $r + ['statut' => 'sans_email']; continue; }
         if ((string) ($c['nl_stop'] ?? '') !== '' || (string) ($c['nl_choix'] ?? '') === 'non') { $res['resultats'][] = $r + ['statut' => 'exclu']; continue; }
         $pj = [];
-        if ($brochure) {
+        if ($brochure && !$lien) {
             [$pdf, $perr] = agp_brochure_pdf($lang);
             if ($pdf === null) { $res['resultats'][] = $r + ['statut' => 'echec', 'erreur' => 'Brochure : ' . $perr]; continue; }
             $pj[] = ['filename' => agp_brochure_nom($lang), 'mime' => 'application/pdf', 'data' => $pdf];
         }
         $err = null;
+        $GLOBALS['smtp_entetes_suivants'] = ags_entetes($jeton, $accuse);
         $ok = smtp_send($a, $o, $t, $err, $pj, function_exists('text_to_email_html') ? text_to_email_html($t) : null);
+        $GLOBALS['smtp_entetes_suivants'] = [];
+        $msgRow = null;
         try {
             db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, error, tags, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([null, 'sortant', 'email', $a, setting('smtp_from'), $o, $t . ($pj ? "\n\n📎 " . $pj[0]['filename'] : ''), $ok ? 'envoye' : 'echec', $ok ? null : ($err ?: 'échec SMTP'),
                     mb_substr('Agence,' . str_replace(',', ' ', (string) $c['agence']) . ',Prospection' . ($relance ? ',Relance' : ''), 0, 255), $moi]);
+            $msgRow = (int) db()->lastInsertId();
         } catch (Throwable $e) { /* la trace ne doit pas interrompre l'envoi */ }
+        if ($ok) ags_noter_envoi($jeton, $msgRow, $c, $lang, $o, (string) ($extra['{lieu}'] ?? ($c['ville'] ?? '')), $accuse, $lien, $expId);
         if ($ok) {
             db()->prepare('UPDATE crm_agence_contacts SET prospecte_le = NOW() WHERE id = ?')->execute([(int) $c['id']]);
             db()->prepare("UPDATE crm_agences SET statut = IF(statut = 'a_contacter', 'actif', statut), updated_at = NOW() WHERE id = ?")->execute([(int) $c['aid']]);

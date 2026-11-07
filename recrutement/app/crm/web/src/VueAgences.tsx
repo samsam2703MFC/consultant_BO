@@ -21,6 +21,7 @@ import {
   type Agence, type AgenceLigne, type AgenceFiche, type AgenceARattacher, type AgenceBien, type AgenceContact, type AgenceMail, type BienStatut, type AgenceType, type AgenceStatut, type Opportunity,
 } from './api'
 import NouvelEmplacement from './NouvelEmplacement'
+import { SuiviAgence, badgeAccuse, badgeBrochure } from './SuiviEnvoi'
 import { KINDS } from './Emplacements'
 
 const MUT = '#7A736A'
@@ -225,6 +226,13 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
                   </span>
                 </span>
                 <span style={badge(ty.bg, ty.fg, 74)}>{ty.label}</span>
+                <span style={{ width: 84, flex: '0 0 auto', textAlign: 'center' }}>{(() => {
+                  const sv = a.suivi
+                  if (!sv) return null
+                  if (sv.ouvertures > 0) return <span style={badge('#E6F0E8', '#3F7A52', 84)} title={`Brochure ouverte ${sv.ouvertures} fois`}>Brochure {sv.ouvertures}×</span>
+                  if (sv.luLe) return <span style={badge('#E6F0E8', '#3F7A52', 84)} title={`Accusé de lecture le ${dateCourte(sv.luLe)}`}>Lu</span>
+                  return <span style={badge('#EDE7DE', SEC, 84)} title={`Écrit le ${dateCourte(sv.envoyeLe)} : pas d’accusé, brochure pas ouverte`}>Écrit {sv.envoyeLe.slice(8, 10)}/{sv.envoyeLe.slice(5, 7)}</span>
+                })()}</span>
                 <span style={{ width: 44, flex: '0 0 auto', textAlign: 'center' }} title={nb ? `${nb} bien${nb > 1 ? 's' : ''} proposé${nb > 1 ? 's' : ''}${actifs ? ` · ${actifs} à étudier ou visité${actifs > 1 ? 's' : ''}` : ''}` : 'Aucun bien'}>
                   {nb > 0 && <span style={badge(actifs ? '#FBEBD9' : '#EDE7DE', actifs ? '#A4520F' : SEC, 40)}>🏬 {nb}</span>}
                 </span>
@@ -355,6 +363,7 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
   const [ecrire, setEcrire] = useState(false)
   const [bienForm, setBienForm] = useState<Partial<AgenceBien> | null>(null)
   const [contactForm, setContactForm] = useState<Partial<AgenceContact> | null>(null)
+  const avecSuivi = f.contacts.some((c) => c.suivi)
   const [ouvert, setOuvert] = useState<number | null>(null)
   const [emplacementPour, setEmplacementPour] = useState<AgenceBien | null>(null)
   const [occupe, setOccupe] = useState('')
@@ -455,6 +464,8 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
           })}
         </div>
 
+        <SuiviAgence contacts={f.contacts} evts={f.suivi ?? []} mails={f.mails} carte={carte} kick={kick} />
+
         {/* Contacts */}
         <div style={carte}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -468,7 +479,7 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
           }} />}
           {f.contacts.length === 0 && !contactForm && <div style={{ fontSize: '12.5px', color: MUT }}>Aucun contact.</div>}
           {f.contacts.map((c) => (
-            <div key={c.id} className="crm-ag-contact" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }}>
+            <div key={c.id} className="crm-ag-contact" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, rowGap: 6, padding: '7px 0', borderTop: `1px solid ${LIGNE}`, fontSize: '12.5px' }}>
               <span style={{ flex: '1 1 160px', minWidth: 0 }}>
                 <span style={{ display: 'block', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nomContact(c)}</span>
                 {c.fonction && <span style={{ display: 'block', fontSize: '11.5px', color: MUT }}>{c.fonction}</span>}
@@ -489,6 +500,12 @@ function FicheAgence({ f, mapsKey, onMaj, onFlash, onEtudier, onRetour, onSuppri
                 <button type="button" style={{ ...bouton, padding: '4px 8px', fontSize: '11.5px' }} title="Retirer le contact"
                   onClick={async () => { if (!window.confirm(`Retirer ${nomContact(c)} ?`)) return; await retirerContactAgence(c.id); onMaj({ ...f, contacts: f.contacts.filter((x) => x.id !== c.id) }) }}>✕</button>
               </span>
+              {avecSuivi && (() => { const x = badgeAccuse(c.suivi), y = badgeBrochure(c.suivi); return (
+                <span className="crm-ag-suivi-l" style={{ flex: '1 0 100%', display: 'flex', gap: 10, alignItems: 'center', fontSize: '11.5px', color: MUT }}>
+                  <span style={{ width: 96, flex: '0 0 auto' }}>{c.suivi ? `Écrit le ${c.suivi.envoyeLe.slice(8, 10)}/${c.suivi.envoyeLe.slice(5, 7)}` : 'Pas écrit'}</span>
+                  <span style={badge(x.bg, x.c, 118)} title={x.tip}>{x.texte}</span>
+                  <span style={badge(y.bg, y.c, 150)} title={y.tip}>{y.texte}</span>
+                </span>) })()}
             </div>
           ))}
         </div>

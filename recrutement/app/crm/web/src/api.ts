@@ -2745,12 +2745,15 @@ export async function reglagesNl(p: { cockpitApi: string }) { return nlJson<NlMa
 export type AgenceType = 'agence' | 'promoteur' | 'autre'
 export type AgenceStatut = 'actif' | 'a_contacter' | 'pause'
 export type BienStatut = 'propose' | 'a_etudier' | 'visite' | 'retenu' | 'refuse'
-export type AgenceContact = { id: number; agenceId: number; prenom: string; nom: string; fonction: string; email: string; telephone: string; lang: string; nlChoix: string; nlStop: string; notes: string; prospecteLe?: string }
+/** Suivi d'un envoi aux agences (lib/agences_suivi.php) : accusé de lecture, ouvertures de la brochure en lien. */
+export type AgenceSuivi = { envoyeLe: string; objet: string; accuse: boolean; lien: boolean; luLe: string; ouvertures: number; telechargements: number; derniereOuv: string }
+export type AgenceSuiviEvt = { sorte: 'lu' | 'page' | 'pdf'; le: string; email: string; objet: string; contact: string }
+export type AgenceContact = { id: number; agenceId: number; prenom: string; nom: string; fonction: string; email: string; telephone: string; lang: string; nlChoix: string; nlStop: string; notes: string; prospecteLe?: string; suivi?: AgenceSuivi | null }
 export type AgenceBien = { id: number; agenceId: number; contactId: number | null; titre: string; adresse: string; cp: string; ville: string; surface: number | null; loyer: number | null; prix: number | null; lien: string; statut: BienStatut; msgId: number | null; oppId: number | null; lat: number | null; lng: number | null; notes: string; par: string; creeLe: string; majLe: string }
 export type Agence = { id: number; nom: string; type: AgenceType; site: string; domaine: string; email: string; telephone: string; adresse: string; cp: string; ville: string; zone: string; statut: AgenceStatut; notes: string; creeLe: string; majLe: string }
-export type AgenceLigne = Agence & { contacts: AgenceContact[]; biens: Partial<Record<BienStatut, number>>; mails: { n: number; nonLus: number; dernier: string } }
+export type AgenceLigne = Agence & { contacts: AgenceContact[]; biens: Partial<Record<BienStatut, number>>; mails: { n: number; nonLus: number; dernier: string }; suivi?: { envoyeLe: string; luLe: string; ouvertures: number; accuse: boolean; lien: boolean } | null }
 export type AgenceMail = { id: number; sens: 'entrant' | 'sortant'; de: string; a: string; objet: string; texte: string; statut: string; erreur: string; lu: boolean; par: string; le: string }
-export type AgenceFiche = { agence: Agence; contacts: AgenceContact[]; biens: AgenceBien[]; mails: AgenceMail[] }
+export type AgenceFiche = { agence: Agence; contacts: AgenceContact[]; biens: AgenceBien[]; mails: AgenceMail[]; suivi?: AgenceSuiviEvt[] }
 export type AgenceARattacher = { cle: string; domaine: string; adresses: string[]; n: number; dernier: string; objet: string }
 export type AgenceContactNl = AgenceContact & { agence: string; agenceType: AgenceType; agenceStatut: AgenceStatut; agenceVille: string; agenceProvince?: string; agenceTel?: string }
 
@@ -2815,8 +2818,16 @@ export const smsPretAgences = () => agJson<{ pret: boolean }>('/agences/sms-pret
 export type EnvoiAgenceResultat = { id: number; agence: string; email: string; lang: string; statut?: 'envoye' | 'echec' | 'sans_email' | 'exclu'; erreur?: string | null; objet?: string; texte?: string
   /** SMS : après l'envoi, son sort ; à l'aperçu, son texte et l'état du numéro. */
   sms?: 'envoye' | 'echec' | 'fixe' | 'sans_numero' | null; smsNum?: string; smsTexte?: string; smsEtat?: 'pret' | 'fixe' | 'sans_numero' }
-export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false, sms = false) =>
-  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu, sms })
+/** Suivi de l'envoi : `lien` = brochure en lien personnel (au lieu du PDF joint), `accuse` = demande d'accusé de lecture. */
+export type SuiviEnvoi = { lien: boolean; accuse: boolean }
+export const envoyerAgences = (contacts: number[], brochure: boolean, apercu = false, sms = false, suivi: SuiviEnvoi = { lien: true, accuse: true }) =>
+  agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', { contacts, brochure, apercu, sms, ...suivi })
+/** Choix du poste pour le suivi des envois aux agences (les deux allumés d'office). */
+export function lireSuiviEnvoi(): SuiviEnvoi {
+  try { const v = JSON.parse(localStorage.getItem('atelierby.crm.agencesSuivi') || 'null'); if (v && typeof v === 'object') return { lien: v.lien !== false, accuse: v.accuse !== false } } catch { /* poste sans stockage */ }
+  return { lien: true, accuse: true }
+}
+export function ecrireSuiviEnvoi(v: SuiviEnvoi) { try { localStorage.setItem('atelierby.crm.agencesSuivi', JSON.stringify(v)) } catch { /* poste sans stockage */ } }
 export const urlBrochureAgences = (lang: 'fr' | 'nl', html = false, source?: 'fichier' | 'crm') => `${BASE}/agences/brochure?lang=${lang}${html ? '&html=1' : ''}${source ? `&source=${source}` : ''}`
 /** Le nom de la brochure jointe (celui que verra l'agence). */
 export const nomBrochureAgences = (lang: 'fr' | 'nl', source: 'fichier' | 'crm' = 'fichier') =>
@@ -3168,7 +3179,7 @@ export const majExpansion = (id: number, p: Partial<Pick<Expansion, 'nom' | 'ray
   agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}`, 'PUT', p)
 export const supprimerExpansion = (id: number) => agJson<{ ok: boolean }>(`/expansions/${id}`, 'DELETE')
 export const agencesExpansion = (id: number, cps: string[]) => agJson<{ agences: ExpAgence[]; rayon: number }>(`/expansions/${id}/agences`, 'POST', { cps })
-export const envoyerAgencesExpansion = (p: { expansionId: number; contacts: number[]; lang: 'fr' | 'nl'; mail: { objet: string; texte: string }; vars: Record<string, string>; brochure: boolean; sms: boolean; smsTexte?: string; apercu?: boolean; relance?: boolean }) =>
+export const envoyerAgencesExpansion = (p: { expansionId: number; contacts: number[]; lang: 'fr' | 'nl'; mail: { objet: string; texte: string }; vars: Record<string, string>; brochure: boolean; sms: boolean; smsTexte?: string; apercu?: boolean; relance?: boolean; lien?: boolean; accuse?: boolean }) =>
   agJson<{ ok: boolean; resultats: EnvoiAgenceResultat[] }>('/agences/envoi', 'POST', p)
 export const creerPubExpansion = (id: number) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta`, 'POST', {})
 export const statutPubExpansion = (id: number, actif: boolean) => agJson<{ ok: boolean; expansion: Expansion }>(`/expansions/${id}/meta/statut`, 'POST', { actif })
@@ -3176,7 +3187,9 @@ export const lirePubExpansion = (id: number) => agJson<{ ok: boolean; expansion:
 export const suiviExpansion = (id: number) => agJson<ExpSuivi>(`/expansions/${id}/suivi`)
 /* 5. Retours (lib/expansion_retours.php) : les réponses des agences écrites, rangées par lieu */
 export type ExpRetoursStats = { ecrites: number; envoyeLe: string; repondu: number; reponses: number; nonTraitees: number; delai: number | null; biens: number; aValider: number
-  visites: number; emplacements: number; refuses: number; sansReponse: number; relancables: number; relancees: number }
+  visites: number; emplacements: number; refuses: number; sansReponse: number; relancables: number; relancees: number
+  /** Suivi des envois : agences qui ont lu (accusé), ouvert la brochure ; aucun signe (ni réponse, ni accusé, ni brochure) ≥ 7 j. */
+  lues?: number; brochure?: number; accuseDemande?: number; lienEnvoye?: number; sansSigne?: number }
 export type ExpRetourMail = { id: number; agenceId: number; agence: string; villeAgence: string; de: string; objet: string; texte: string; lu: boolean; le: string
   etat: '' | 'rien' | 'repondu' | 'bien'; bienId: number | null }
 export type ExpBien = AgenceBien & { agence: string; villeAgence: string; parking: string; dispo: string; motif: string }

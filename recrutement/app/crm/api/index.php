@@ -7876,12 +7876,19 @@ function smtp_send(string $to, string $subject, string $bodyText, ?string &$err,
     $encName    = '=?UTF-8?B?' . base64_encode($fromName) . '?=';
     $body = str_replace(["\r\n", "\r", "\n"], "\r\n", $bodyText);   // CRLF normalisé
 
+    // En-têtes ajoutés pour CET envoi seulement (smtp_entetes_suivants) : Message-ID, accusé de lecture.
+    $extra = '';
+    foreach ((array) ($GLOBALS['smtp_entetes_suivants'] ?? []) as $l) {
+        $l = str_replace(["\r", "\n"], '', (string) $l);
+        if (preg_match('/^[A-Za-z][A-Za-z0-9-]*: .+$/', $l)) $extra .= $l . "\r\n";
+    }
+    $GLOBALS['smtp_entetes_suivants'] = [];
     $baseHeaders =
         "From: {$encName} <{$from}>\r\n" .
         "To: <{$to}>\r\n" .
         ($cc ? 'Cc: ' . implode(', ', array_map(fn ($c) => "<{$c}>", $cc)) . "\r\n" : '') .
         "Subject: {$encSubject}\r\n" .
-        'Date: ' . date('r') . "\r\n" .
+        'Date: ' . date('r') . "\r\n" . $extra .
         "MIME-Version: 1.0\r\n";
 
     // Bloc « contenu » du message : texte seul, ou alternative texte + HTML (habillage charte).
@@ -12710,13 +12717,21 @@ function imap_fetch(): array
         // NB : imap_fetchheader() n'accepte QUE FT_UID/FT_PREFETCHTEXT/FT_INTERNAL
         // (pas FT_PEEK — ValueError fatale en PHP 8). La boîte est ouverte en
         // OP_READONLY : aucun message n'est marqué comme lu de toute façon.
-        $h = imap_rfc822_parse_headers(imap_fetchheader($imap, $uid, FT_UID));
+        $hBrut = (string) imap_fetchheader($imap, $uid, FT_UID);
+        $h = imap_rfc822_parse_headers($hBrut);
         $fromAddr = !empty($h->from[0]) ? strtolower(($h->from[0]->mailbox ?? '') . '@' . ($h->from[0]->host ?? '')) : '';
         $subject = isset($h->subject) ? imap_dec((string) $h->subject) : '';
         $when = isset($h->date) ? date('Y-m-d H:i:s', strtotime((string) $h->date) ?: time()) : date('Y-m-d H:i:s');
         $body = imap_text_body($imap, (int) $uid);
         $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
         $added++;
+        // Un accusé de lecture d'un e-mail aux agences : noté sur l'envoi, le message est masqué.
+        if (stripos($hBrut, 'disposition-notification') !== false || preg_match('/^\s*(lu|lues?|read|gelezen|gelesen|confirmation de lecture)\s*:/iu', $subject)) {
+            require_once __DIR__ . '/lib/agences.php';
+            require_once __DIR__ . '/lib/agences_suivi.php';
+            $brutMdn = $hBrut . "\n" . mb_substr((string) @imap_body($imap, (int) $uid, FT_UID | FT_PEEK), 0, 200000);
+            if (ags_accuse_recu((int) db()->lastInsertId(), $fromAddr, $subject, $brutMdn, $when)) continue;
+        }
         // Un rebond (« Undelivered », « Non remis »…) : son texte BRUT, partie
         // « delivery-status » comprise, sert à retrouver l'adresse refusée.
         if (preg_match('/^(mailer-daemon|postmaster)@/i', $fromAddr) || preg_match('/undeliver|delivery status notification|non remis|non distribu|mail delivery failed|returned mail|failure notice|unzustellbar|onbestelbaar/i', $subject)) {
@@ -13202,6 +13217,12 @@ try {
             } catch (Throwable $ex) { error_log('nl stop : ' . $ex->getMessage()); }
         }
         nl_page_stop((string) ($_GET['l'] ?? 'fr'), $ok);
+    }
+    /* Brochure des e-mails aux agences, en lien suivi (lib/agences_suivi.php) : page publique
+     * personnelle, la brochure, et le signal « vu » de la page. Jeton de 32 caractères. */
+    if (str_starts_with($path, '/brochure/')) {
+        require_once __DIR__ . '/lib/agences_suivi.php';
+        if (ags_route_publique($method, $path)) exit;
     }
     /* « 🙋 Je suis intéressé(e) » d'une newsletter : GET = page de
      * confirmation (un antivirus de messagerie qui ouvre le lien ne réactive

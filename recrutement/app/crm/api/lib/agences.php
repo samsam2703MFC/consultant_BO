@@ -172,6 +172,14 @@ function ag_liste(): array
     }
     $contacts = [];
     foreach (db()->query('SELECT * FROM crm_agence_contacts ORDER BY nom, prenom')->fetchAll() as $r) $contacts[(int) $r['agence_id']][] = ag_contact_json($r);
+    // Suivi des envois : par agence, le dernier envoi, l'accusé, les ouvertures de la brochure.
+    $suivi = [];
+    try {
+        require_once __DIR__ . '/agences_suivi.php';
+        ags_schema();
+        foreach (db()->query('SELECT agence_id, MAX(envoye_le) env, MAX(lu_le) lu, SUM(ouvertures + telechargements) ouv, MAX(accuse) acc, MAX(lien) lien FROM crm_agence_suivi GROUP BY agence_id')->fetchAll() as $x)
+            $suivi[(int) $x['agence_id']] = ['envoyeLe' => (string) $x['env'], 'luLe' => (string) ($x['lu'] ?? ''), 'ouvertures' => (int) $x['ouv'], 'accuse' => (bool) $x['acc'], 'lien' => (bool) $x['lien']];
+    } catch (Throwable $e) { /* sans suivi */ }
     foreach (db()->query('SELECT * FROM crm_agences ORDER BY nom')->fetchAll() as $r) {
         $id = (int) $r['id'];
         $adr = array_values(array_filter(array_map(fn ($c) => strtolower($c['email']), $contacts[$id] ?? [])));
@@ -185,7 +193,7 @@ function ag_liste(): array
             $x = $q->fetch() ?: [];
             $m = ['n' => (int) ($x['n'] ?? 0), 'nonLus' => (int) ($x['nl'] ?? 0), 'dernier' => (string) ($x['d'] ?? '')];
         }
-        $out[] = ag_json($r) + ['contacts' => $contacts[$id] ?? [], 'biens' => (object) ($biens[$id] ?? []), 'mails' => $m];
+        $out[] = ag_json($r) + ['contacts' => $contacts[$id] ?? [], 'biens' => (object) ($biens[$id] ?? []), 'mails' => $m, 'suivi' => $suivi[$id] ?? null];
     }
     return ['agences' => $out, 'aRattacher' => ag_a_rattacher()];
 }
@@ -219,7 +227,16 @@ function ag_fiche(int $id): ?array
                 'le' => (string) $r['created_at']];
         }
     }
-    return ['agence' => ag_json($a), 'contacts' => $contacts, 'biens' => $biens, 'mails' => $mails];
+    // Suivi des envois (lib/agences_suivi.php) : le dernier envoi de chaque contact, et les évènements de l'agence.
+    $suivi = []; $evts = [];
+    try {
+        require_once __DIR__ . '/agences_suivi.php';
+        $suivi = ags_par_contact(array_map(fn ($c) => (int) $c['id'], $contacts));
+        $evts = ags_evenements($id);
+    } catch (Throwable $e) { /* sans suivi */ }
+    foreach ($contacts as &$c) $c['suivi'] = $suivi[(int) $c['id']] ?? null;
+    unset($c);
+    return ['agence' => ag_json($a), 'contacts' => $contacts, 'biens' => $biens, 'mails' => $mails, 'suivi' => $evts];
 }
 
 /** POST /agences (création) et PUT /agences/{id} : les champs présents seulement. */

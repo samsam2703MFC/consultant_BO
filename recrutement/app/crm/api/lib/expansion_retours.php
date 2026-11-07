@@ -134,7 +134,17 @@ function exp_retours_stats(): array
         if (!isset($rep[$x][$t['agence']]) || $t['le'] < $rep[$x][$t['agence']]) $rep[$x][$t['agence']] = $t['le'];
     }
     $limite = date('Y-m-d H:i:s', time() - EXP_RELANCE_JOURS * 86400);
+    // Signes de vie par lieu et agence : accusé de lecture reçu ou brochure ouverte.
+    require_once __DIR__ . '/agences_suivi.php';
+    $signe = [];
+    $parX = [];
+    try {
+        $parX = ags_par_expansion();
+        foreach (db()->query('SELECT DISTINCT expansion_id, agence_id FROM crm_agence_suivi WHERE expansion_id IS NOT NULL AND (lu_le IS NOT NULL OR ouvertures + telechargements > 0)')->fetchAll(PDO::FETCH_ASSOC) as $r)
+            $signe[(int) $r['expansion_id']][(int) $r['agence_id']] = true;
+    } catch (Throwable $e) { /* sans suivi */ }
     foreach ($s as $x => &$l) {
+        foreach (['lues', 'brochure', 'accuseDemande', 'lienEnvoye'] as $k) $l[$k] = (int) ($parX[$x][$k] ?? 0);
         $l['repondu'] = count($rep[$x] ?? []);
         $delais = [];
         foreach ($rep[$x] ?? [] as $ag => $le) if (isset($premiers[$x][$ag])) $delais[] = max(0, strtotime($le) - strtotime($premiers[$x][$ag]['le'])) / 86400;
@@ -142,6 +152,7 @@ function exp_retours_stats(): array
         foreach ($premiers[$x] ?? [] as $ag => $p) {
             if (isset($rep[$x][$ag])) continue;
             if ($p['le'] <= $limite) $l['sansReponse']++;
+            if ($p['le'] <= $limite && empty($signe[$x][$ag])) $l['sansSigne']++;
             if ($p['rel']) $l['relancees']++;
             elseif ($p['le'] <= $limite) $l['relancables']++;
         }
@@ -178,7 +189,9 @@ function exp_retours_lieux(): array
 function exp_retours_stats_vides(): array
 {
     return ['ecrites' => 0, 'envoyeLe' => '', 'repondu' => 0, 'reponses' => 0, 'nonTraitees' => 0, 'delai' => null, 'biens' => 0, 'aValider' => 0, 'visites' => 0,
-        'emplacements' => 0, 'refuses' => 0, 'sansReponse' => 0, 'relancables' => 0, 'relancees' => 0];
+        'emplacements' => 0, 'refuses' => 0, 'sansReponse' => 0, 'relancables' => 0, 'relancees' => 0,
+        // suivi des envois (lib/agences_suivi.php) : agences qui ont lu (accusé), ouvert la brochure, aucun signe ≥ 7 j
+        'lues' => 0, 'brochure' => 0, 'accuseDemande' => 0, 'lienEnvoye' => 0, 'sansSigne' => 0];
 }
 
 /** La publicité Meta d'un lieu, pour le tableau « Par lieu » : statut, prospects (leads), dépense, candidats nés de la campagne. */

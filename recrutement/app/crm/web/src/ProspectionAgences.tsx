@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   chercherEmailsPistes, contactsAgencesNl, creerAgencesDepuisPistes, ecrireModeleAgences, envoyerAgences, lireModeleAgences,
-  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences, nomBrochureAgences, deposerFichierProjet, urlFichierProjet,
+  listerPistesAgences, majPisteAgence, rechercherAgences, smsPretAgences, urlBrochureAgences, nomBrochureAgences, deposerFichierProjet, urlFichierProjet, lireSuiviEnvoi, ecrireSuiviEnvoi,
   type AgenceContactNl, type EnvoiAgenceResultat, type ModeleAgences, type PisteAgence, type PistesAgences,
 } from './api'
 import { chargerCp } from './cpBelgique'
 import { coutSms } from './EcrireGroupe'
 import { e164, smsMobile } from './PremierMailGroupe'
+import { BlocSuiviEnvoi } from './SuiviEnvoi'
 
 /*
  * Développement → Agences : prospection (client, 1er nov. 2026 : « récupérer les agences
@@ -296,6 +297,8 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const [onglet, setOnglet] = useState<'fr' | 'nl'>('fr')
   const [editBrochure, setEditBrochure] = useState(false)
   const [brochure, setBrochure] = useState(true)
+  const [suivi, setSuiviEtat] = useState(lireSuiviEnvoi)
+  const setSuivi = (v: { lien: boolean; accuse: boolean }) => { setSuiviEtat(v); ecrireSuiviEnvoi(v) }
   const [smsPret, setSmsPret] = useState<boolean | null>(null)
   const [avecSms, setAvecSms] = useState(true)
   const [modifie, setModifie] = useState(false)
@@ -359,7 +362,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
   const voirApercu = async () => {
     const c = choisis.find((x) => (x.lang === 'nl' ? 'nl' : 'fr') === onglet) ?? choisis[0]
     if (!c || !(await enregistrer())) return
-    const r = await envoyerAgences([c.id], brochure, true, sms)
+    const r = await envoyerAgences([c.id], brochure, true, sms, suivi)
     if (r.d?.resultats[0]) setApercu(r.d.resultats[0]); else setErreur(r.erreur)
   }
   const envoyer = async () => {
@@ -367,13 +370,13 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
     if (!ids.length) return
     const dejaRecents = choisis.filter(recent).length
     const mobiles = choisis.filter((c) => !exclu(c) && tel(c).etat === 'mobile').length
-    if (!window.confirm(`Envoyer l’e-mail à ${ids.length} contact${ids.length > 1 ? 's' : ''} d’agence (${nFr} en français, ${nNl} en néerlandais)${brochure ? ', brochure jointe' : ''}${sms ? `, puis un SMS aux ${mobiles} mobile${mobiles > 1 ? 's' : ''}` : ''} ?` + (dejaRecents ? `\n\n${dejaRecents} ont déjà reçu cet e-mail ces ${PROSPECTE_JOURS} derniers jours.` : ''))) return
+    if (!window.confirm(`Envoyer l’e-mail à ${ids.length} contact${ids.length > 1 ? 's' : ''} d’agence (${nFr} en français, ${nNl} en néerlandais)${brochure ? (suivi.lien ? ', brochure en lien suivi' : ', brochure jointe') : ''}${suivi.accuse ? ', accusé de lecture demandé' : ''}${sms ? `, puis un SMS aux ${mobiles} mobile${mobiles > 1 ? 's' : ''}` : ''} ?` + (dejaRecents ? `\n\n${dejaRecents} ont déjà reçu cet e-mail ces ${PROSPECTE_JOURS} derniers jours.` : ''))) return
     if (!(await enregistrer())) return
     stop.current = false
     const tous: EnvoiAgenceResultat[] = []
     for (let i = 0; i < ids.length && !stop.current; i += 5) {
       setEncours({ fait: i, total: ids.length })
-      const r = await envoyerAgences(ids.slice(i, i + 5), brochure, false, sms)
+      const r = await envoyerAgences(ids.slice(i, i + 5), brochure, false, sms, suivi)
       if (!r.d) { setErreur(r.erreur); break }
       tous.push(...r.d.resultats)
     }
@@ -502,6 +505,7 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                     {(m.source ?? 'fichier') === 'crm' && <button type="button" onClick={() => setEditBrochure((v) => !v)} style={{ ...bouton, padding: '4px 9px', fontSize: '12px' }}>{editBrochure ? '▾' : '✎'} Texte de la brochure</button>}
                   </span>
                 </div>
+                <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${LIGNE}` }}><BlocSuiviEnvoi valeur={suivi} onChange={setSuivi} brochure={brochure} /></div>
                 {(m.source ?? 'fichier') === 'crm' && <div style={{ fontSize: '12px', color: SEC, marginTop: 6 }} title="Les emplacements Disponible ou Prospection, ni archivés ni attribués, avec leur zone de chalandise">
                   {m.emplacements?.length ?? 0} emplacement{(m.emplacements?.length ?? 0) > 1 ? 's' : ''} recherché{(m.emplacements?.length ?? 0) > 1 ? 's' : ''} : {(m.emplacements ?? []).map((o) => o.ville).join(', ') || '—'}
                 </div>}
@@ -556,7 +560,8 @@ export function EnvoiAgences({ onClose, onEnvoye }: { onClose: () => void; onEnv
                   <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>Aperçu pour {apercu.agence} · {apercu.email || 'sans e-mail'} · {apercu.lang.toUpperCase()}</div>
                   <div style={{ fontWeight: 400, fontSize: '13px', marginBottom: 6 }}>{apercu.objet}</div>
                   <div style={{ whiteSpace: 'pre-wrap', fontSize: '12.5px', lineHeight: 1.5 }}>{apercu.texte}</div>
-                  {brochure && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {nomBrochureAgences(apercu.lang === 'nl' ? 'nl' : 'fr', modele?.source ?? 'fichier')}</div>}
+                  {brochure && !suivi.lien && <div style={{ marginTop: 8, fontSize: '12px', color: SEC }}>📎 {nomBrochureAgences(apercu.lang === 'nl' ? 'nl' : 'fr', modele?.source ?? 'fichier')}</div>}
+                  {suivi.accuse && <div style={{ marginTop: 8 }}><span style={{ fontSize: '11px', color: SEC, background: '#EDE7DE', borderRadius: 6, padding: '3px 8px' }}>Accusé de lecture demandé</span></div>}
                   {sms && (
                     <div style={{ marginTop: 10, borderTop: `1px solid ${LIGNE}`, paddingTop: 8 }}>
                       <div style={{ fontSize: '11px', color: MUT, marginBottom: 4 }}>SMS · {apercu.smsEtat === 'pret' ? apercu.smsNum : apercu.smsEtat === 'fixe' ? `${apercu.smsNum} est un fixe : pas de SMS` : 'aucun numéro : pas de SMS'}</div>

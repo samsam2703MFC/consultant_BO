@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   bienDepuisRetour, classerRetour, deciderBien, envoyerAgencesExpansion, listerExpansions, localiserLieu, majBien, majExpansion, repondreRetour,
-  retoursExpansion, retoursTout, smsPretAgences,
+  retoursExpansion, retoursTout, smsPretAgences, lireSuiviEnvoi,
   type AgenceBien, type BienStatut, type ExpBienTout, type Expansion, type ExpRelance, type ExpRetourTout, type ExpRetoursLieu, type ExpRetoursTout, type Opportunity,
 } from './api'
 import { bienDepuisMail, etudierBien } from './VueAgences'
@@ -141,6 +141,7 @@ export default function VueRetours({ lieu, pub, onFlash, onAgence, onEtudier, ma
     const delais = l.filter((x) => x.delai !== null)
     return { lieux: l.length, ecrites: s('ecrites'), repondu: s('repondu'), biens: s('biens'), aValider: s('aValider'), visites: s('visites'), emplacements: s('emplacements'),
       sansReponse: s('sansReponse'), relancables: s('relancables'), relancees: s('relancees'), envoyeLe: l.length === 1 ? l[0].envoyeLe : '',
+      lues: s('lues'), brochure: s('brochure'), accuseDemande: s('accuseDemande'), lienEnvoye: s('lienEnvoye'), sansSigne: s('sansSigne'),
       leads: s('leads'), depense: s('depense'), candidats: s('candidats'), pubs: l.filter((x) => x.pub).length, actives: l.filter((x) => x.pub && x.metaStatut === 'Active').length,
       delai: delais.length ? delais.reduce((t, x) => t + (x.delai ?? 0), 0) / delais.length : null }
   }, [d, lieuId])
@@ -165,9 +166,12 @@ export default function VueRetours({ lieu, pub, onFlash, onAgence, onEtudier, ma
         <div style={{ display: 'flex', flexWrap: 'wrap', background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, marginBottom: 14 }}>
           {tuile(String(stats.ecrites), 'Agences écrites', stats.envoyeLe ? `le ${jj(stats.envoyeLe)}` : `${stats.lieux} lieu${stats.lieux > 1 ? 'x' : ''}`, 0)}
           {tuile(String(stats.repondu), 'Ont répondu', `${stats.ecrites ? Math.round(stats.repondu / stats.ecrites * 100) : 0} %${stats.delai !== null ? ` · délai moyen ${stats.delai.toFixed(1).replace('.', ',')} j` : ''}`, 1)}
+          {(stats.accuseDemande > 0 || stats.lienEnvoye > 0) && tuile(String(stats.lues), 'Accusé de lecture', stats.accuseDemande ? `${Math.round(stats.lues / stats.accuseDemande * 100)} % des ${stats.accuseDemande} demandés` : 'non demandé', 11)}
+          {(stats.accuseDemande > 0 || stats.lienEnvoye > 0) && tuile(String(stats.brochure), 'Brochure ouverte', stats.lienEnvoye ? `${Math.round(stats.brochure / stats.lienEnvoye * 100)} % des ${stats.lienEnvoye} liens` : 'jointe en PDF', 12)}
           {tuile(String(stats.biens), 'Biens proposés', '', 2)}
           {tuile(String(stats.aValider), 'À valider', stats.visites ? `${stats.visites} visite${stats.visites > 1 ? 's' : ''} prévue${stats.visites > 1 ? 's' : ''}` : '', 3)}
           {tuile(String(stats.emplacements), stats.emplacements > 1 ? 'Emplacements créés' : 'Emplacement créé', '', 4)}
+          {(stats.accuseDemande > 0 || stats.lienEnvoye > 0) && tuile(String(stats.sansSigne), `Aucun signe ≥ ${d.relanceJours} j`, 'ni réponse, ni accusé, ni brochure', 13)}
           {tuile(String(stats.sansReponse), `Sans réponse ≥ ${d.relanceJours} j`, stats.relancables
             ? <button style={{ ...btn, padding: '3px 9px', marginTop: 2 }} onClick={() => (lieuId ? void ouvrirRelance(lieuId) : setOnglet('lieux'))}>↻ Relancer {lieuId ? `les ${stats.relancables}` : '…'}</button>
             : stats.relancees ? `${stats.relancees} relancée${stats.relancees > 1 ? 's' : ''}` : '', 5)}
@@ -468,11 +472,13 @@ function TableLieux({ lieux, relanceJours, onLieu, onRelancer }: { lieux: ExpRet
   const pct = (x: ExpRetoursLieu) => (x.ecrites ? Math.round(x.repondu / x.ecrites * 100) : 0)
   return (
     <div className="crm-ret-tab" style={{ overflowX: 'auto', border: `1px solid ${LIGNE}`, borderRadius: 12, background: '#fff' }}>
-      <table style={{ width: '100%', minWidth: 1250, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
-        <colgroup><col style={{ minWidth: 130 }} /><col style={{ width: 52 }} /><col style={{ width: 64 }} /><col style={{ width: 60 }} /><col style={{ width: 150 }} /><col style={{ width: 52 }} />
+      <table style={{ width: '100%', minWidth: 1480, borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <colgroup><col style={{ minWidth: 130 }} /><col style={{ width: 52 }} /><col style={{ width: 64 }} /><col style={{ width: 60 }} /><col style={{ width: 150 }} /><col style={{ width: 104 }} /><col style={{ width: 120 }} /><col style={{ width: 52 }} />
           <col style={{ width: 100 }} /><col style={{ width: 104 }} /><col style={{ width: 140 }} />
           <col style={{ width: 104 }} /><col style={{ width: 56 }} /><col style={{ width: 80 }} /><col style={{ width: 80 }} /><col style={{ width: 80 }} /></colgroup>
         <thead><tr><th style={th}>Lieu</th><th style={th}>Langue</th><th style={th}>Envoyé</th><th style={{ ...th, textAlign: 'right' }}>Écrites</th><th style={th}>Réponses</th>
+          <th style={th} title="Agences dont la messagerie a renvoyé l’accusé de lecture (sur celles à qui il a été demandé)">Accusé</th>
+          <th style={th} title="Agences qui ont ouvert la brochure en lien (sur celles qui l’ont reçue en lien)">Brochure</th>
           <th style={{ ...th, textAlign: 'right' }}>Biens</th><th style={th}>À valider</th><th style={th}>Emplacements</th><th style={th} title={`Agences sans réponse depuis ${relanceJours} jours ou plus`}>Sans réponse</th>
           <th style={{ ...th, borderLeft: `1px solid ${LIGNE}` }} title="Publicité Meta (formulaire) de l’Assistant expansion">Pub Meta</th>
           <th style={{ ...th, textAlign: 'right' }} title="Prospects du formulaire, d’après Meta">Leads</th>
@@ -487,6 +493,8 @@ function TableLieux({ lieux, relanceJours, onLieu, onRelancer }: { lieux: ExpRet
               <td style={{ ...td, textAlign: 'right' }}>{x.ecrites}</td>
               <td style={td}><span style={{ display: 'inline-block', width: 56, height: 6, background: GRIS, borderRadius: 3, overflow: 'hidden', verticalAlign: 'middle', marginRight: 8 }}>
                 <i style={{ display: 'block', height: '100%', width: `${Math.min(100, pct(x))}%`, background: ACCENT }} /></span>{x.repondu} · {pct(x)} %</td>
+              <td style={td}>{x.accuseDemande ? <span style={badge('#E6F0E8', '#3F7A52', 88)}>{x.lues ?? 0} · {Math.round((x.lues ?? 0) / x.accuseDemande * 100)} %</span> : <span style={{ color: MUT }}>—</span>}</td>
+              <td style={td}>{x.lienEnvoye ? <span style={badge('#E6F0E8', '#3F7A52', 100)}>{x.brochure ?? 0} · {Math.round((x.brochure ?? 0) / x.lienEnvoye * 100)} %</span> : <span style={{ color: MUT }}>—</span>}</td>
               <td style={{ ...td, textAlign: 'right' }}>{x.biens || '—'}</td>
               <td style={td}>{x.aValider ? <span style={badge(OR_P, OR_F, 84)}>{x.aValider} à valider</span> : <span style={{ color: MUT }}>—</span>}</td>
               <td style={td}>{x.emplacements ? <span style={badge('#E7F1E8', VERT)}>✓ {x.emplacements}</span> : <span style={{ color: MUT }}>—</span>}</td>
@@ -581,7 +589,7 @@ function RelanceAgences({ exp, liste, envoyeLe, onClose, onFlash, onFait }: {
   const [avance, setAvance] = useState('')
   useEffect(() => { void smsPretAgences().then((x) => { const p = !!x.d?.pret; setSmsPret(p); setSms(p) }) }, [])
   useEchap(onClose, !avance)
-  const base = { expansionId: exp.id, lang, mail: { objet, texte }, vars: { '{lieu}': exp.communeLocale || exp.commune, '{date}': jj(envoyeLe) }, brochure: true, relance: true } as const
+  const base = { expansionId: exp.id, mail: { objet, texte }, vars: { '{lieu}': exp.communeLocale || exp.commune, '{date}': jj(envoyeLe) }, brochure: true, relance: true as const, lang: lang as 'fr' | 'nl', ...lireSuiviEnvoi() }
   const voir = async () => {
     if (!liste[0]) return
     const x = await envoyerAgencesExpansion({ ...base, contacts: [liste[0].contactId], sms: false, apercu: true })
