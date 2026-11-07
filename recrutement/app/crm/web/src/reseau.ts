@@ -42,7 +42,26 @@ export function cpDeVille(ville: string, table: TableCp | null): string {
   return loc
 }
 
-export type PointReseau = { cp: string; statut: Statut; nom: string }
+/* Les villes du plan d'expansion enregistrées dans le Scouting (zones candidates retenues), en MAUVE sur la carte de
+ * l'écran Réseau (client, 7 nov. 2026) — jamais dans l'annexe 6 du DIP. */
+export const PLAN = { c: '#7B4FA0', bg: '#F1EAF7', fr: 'Plan d’expansion' }
+export type PointReseau = { cp: string; statut: Statut | 'plan'; nom: string }
+const couleur = (s: Statut | 'plan') => (s === 'plan' ? PLAN.c : STATUTS[s].c)
+
+/** Les villes du plan d'expansion : le code postal dont le centre est le plus proche du point (12 km au plus) ;
+ * un code postal déjà occupé par un magasin ou un emplacement du réseau garde sa couleur. */
+export function pointsPlan(d: Reseau, contours: Contour[], pris: PointReseau[]): PointReseau[] {
+  const occupe = new Set(pris.map((p) => p.cp)), out: PointReseau[] = []
+  for (const z of d.plan ?? []) {
+    let best: Contour | null = null, dmin = 12
+    for (const c of contours) {
+      const dk = Math.hypot((c.lat - z.lat) * 111, (c.lng - z.lng) * 111 * Math.cos((z.lat * Math.PI) / 180))
+      if (dk < dmin) { dmin = dk; best = c }
+    }
+    if (best && !occupe.has(best.cp)) { occupe.add(best.cp); out.push({ cp: best.cp, statut: 'plan', nom: z.commune || z.nom }) }
+  }
+  return out
+}
 /** Les points de la carte (un par magasin / emplacement qui a un code postal connu). */
 export function pointsReseau(d: Reseau, table: TableCp | null, voir: Record<Statut, boolean> = TOUS_STATUTS): PointReseau[] {
   const out: PointReseau[] = []
@@ -92,7 +111,7 @@ export function carteReseauSvg(o: { points: PointReseau[]; zones: Map<string, St
   const plein = new Map(pts.map((p) => [p.cp, p.statut]))
   const fonds = o.contours.filter(dedans).map((c) => {
     const st = plein.get(c.cp), z = o.zones.get(c.cp)
-    const fill = st ? STATUTS[st].c : z ? STATUTS[z].zone : '#E8E8ED'
+    const fill = st ? couleur(st) : z ? STATUTS[z].zone : '#E8E8ED'
     return `<path d="${chemin(c)}" fill="${fill}" stroke="#fff" stroke-width="${st ? 1 : 0.7}"/>`
   }).join('')
   // le bord extérieur de chaque zone, à la couleur de son statut
@@ -120,7 +139,7 @@ export function carteReseauSvg(o: { points: PointReseau[]; zones: Map<string, St
       }
       if (!place) place = [Math.min(x + 14, W - w - 2), y - h / 2, w, h]
       pris.push(place)
-      const [rx, ry] = place, lx = rx > x ? rx : rx + w, coul = STATUTS[p.statut].c
+      const [rx, ry] = place, lx = rx > x ? rx : rx + w, coul = couleur(p.statut)
       etiq += `<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${lx.toFixed(1)}" y2="${(ry + h / 2).toFixed(1)}" stroke="${coul}" stroke-width="1"/>`
         + `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${coul}" stroke="#fff" stroke-width="1.5"/>`
         + `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" rx="5" width="${w.toFixed(1)}" height="${h}" fill="#fff" stroke="${coul}" stroke-width="1"/>`

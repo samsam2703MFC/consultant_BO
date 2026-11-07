@@ -1166,6 +1166,12 @@
   contour de code postal qui contient son centre ; ESTIMATION (contours de Voronoï), dite au survol.
   Clients / mois : « à chiffrer » (aucune source encore) ; pénétration = clients ÷ habitants dès qu'ils
   existeront. Export CSV : habitants et codes postaux de la zone.
+  · **Villes du plan d'expansion en mauve** (client, 7 nov. 2026 : « rajouter en couleur mauve les villes du plan
+  d'expansion enregistrées dans scouting ») : les zones candidates retenues de l'Étude de faisabilité
+  (`crm_scouting_candidate`, rendues par `GET /reseau` → `plan`) — le code postal dont le centre est le plus proche
+  (12 km au plus, `pointsPlan`, `reseau.ts`) plein en mauve `PLAN` (#7B4FA0) avec son étiquette ; un code déjà occupé
+  par le réseau garde sa couleur. Puce « Plan d'expansion N » (cache / montre, choix du poste
+  `atelierby.crm.reseauPlan`, villes au survol). Écran seulement : jamais dans l'annexe 6 du DIP ni dans le tableau.
   · **Clients uniques par mois = estimation saisie sur la fiche** (client : « le % doit se retrouver
   dans le tableau ») : champ « Clients uniques par mois (estimation) » du bloc Réseau (`BlocReseau`,
   `ReseauEd.clients`), table `crm_reseau_clients` (opp_id, clients ; serveur seul), `clients` de

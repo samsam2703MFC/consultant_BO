@@ -3029,7 +3029,9 @@ export type ReseauAnnexe = { ouverture: boolean; recherche: boolean }
 export type Reseau = { ok: boolean; hors?: number[]; cockpit: boolean; erreur: string | null; annees: number[]; annee: number; moisClos: number; nbEtapes: number
   franchiseLue: boolean; ouverts: ReseauOuvert[]; travaux: ReseauLieu[]; signes: ReseauLieu[]; prospection: ReseauLieu[]; annexe: ReseauAnnexe; lu: string
   /** CA potentiel et code postal validés de chaque emplacement (clé = son id), dans une section ou non. */
-  valides?: Record<string, { cp: string; potentiel: number | null; le: string }> }
+  valides?: Record<string, { cp: string; potentiel: number | null; le: string }>
+  /** Les villes du plan d'expansion enregistrées dans le Scouting (zones candidates retenues) : en mauve sur la carte de l'écran. */
+  plan?: { id: number; nom: string; commune: string; lat: number; lng: number; ca: number; score: number }[] }
 /** null = lecture impossible. */
 export async function lireReseau(frais = false): Promise<Reseau | null> {
   try {
