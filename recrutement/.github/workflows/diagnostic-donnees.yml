@@ -79,6 +79,9 @@ jobs:
           echo "— Réseau : boutiques du Cockpit, emplacements reliés, validations (lecture seule) —"
           $SSH 'php -f /dev/stdin' < tools/diag-reseau.php || echo "  (lecture impossible)"
           echo
+          echo "— Schéma : moteur, collations, index, adresses mal formées (comptées) —"
+          $SSH 'php -f /dev/stdin' < tools/diag-schema.php || echo "  (lecture impossible)"
+          echo
           echo "— Dernières erreurs PHP —"
           $SSH 'tail -n 200 /var/log/apache2/ip-catchall-ssl-error.log 2>/dev/null | grep -iE "php|fatal" | tail -12' \
             || echo "  (journal illisible)"
