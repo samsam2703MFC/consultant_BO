@@ -63,9 +63,20 @@ if ($c && imap_disponible()) {
         $dossiers = [];
         foreach (preg_split('/\r?\n/', $rep) as $l) if (preg_match('/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (?:"((?:[^"\\\\]|\\\\.)*)"|(\S+))$/i', trim($l), $m) && stripos($m[1], 'noselect') === false) $dossiers[] = $m[2] !== '' ? stripcslashes($m[2]) : $m[3];
         echo '  Dossiers de la boîte : ' . count($dossiers) . "\n";
+        echo '  Domaine de l\'adresse d\'envoi : ' . substr(strrchr((string) setting('smtp_from'), '@') ?: '', 1) . ' · serveur IMAP : ' . $c['host'] . "\n";
         foreach ($dossiers as $f) {
-            [$ok] = imapc_cmd($imap, 'EXAMINE ' . imapc_chaine($f));
+            [$ok, $rx] = imapc_cmd($imap, 'EXAMINE ' . imapc_chaine($f));
             if (!$ok) continue;
+            $exists = preg_match('/^\* (\d+) EXISTS/mi', $rx, $mx) ? (int) $mx[1] : -1;
+            [$okA, $ra] = imapc_cmd($imap, 'UID SEARCH ALL');
+            $tousUid = [];
+            foreach (preg_split('/\r?\n/', $ra) as $l) if (preg_match('/^\* SEARCH\s*(.*)$/i', trim($l), $mm)) foreach (preg_split('/\s+/', trim($mm[1])) as $u) if (ctype_digit($u)) $tousUid[] = (int) $u;
+            $plusRecent = '-';
+            if ($tousUid) {
+                [, $rd] = imapc_cmd($imap, 'UID FETCH ' . max($tousUid) . ' (INTERNALDATE)');
+                if (preg_match('/INTERNALDATE "([^"]+)"/i', $rd, $md)) $plusRecent = date('Y-m-d', strtotime($md[1]) ?: 0);
+            }
+            echo sprintf("    %-28s total=%d (EXISTS %d) · le plus récent arrivé le %s · recherche %s\n", mb_substr($f, 0, 28), count($tousUid), $exists, $plusRecent, $okA ? 'ok' : 'REFUSÉE');
             $ids = imapc_chercher($imap, time() - 30 * 86400);
             $ag = 0; $agManq = 0; $manq = 0; $mdnHdr = 0; $mdnVrai = 0;
             foreach ($ids as $uid) {
