@@ -244,8 +244,8 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '14.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
+            <div className="crm-emp-txt" style={{ flex: 1, minWidth: 0 }}>
+              <div className="crm-emp-nom" style={{ fontSize: '14.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
               <div style={{ fontSize: '12px', color: '#7A736A', marginTop: 2 }}>{[o.surface, o.completion].filter(Boolean).join(' · ') || '—'}{o.archived && !o.assignedCandidateId ? ' · archivé' : ''}</div>
             </div>
             {/* Langue du lieu : colonne de largeur FIXE (les badges restent alignés d'une ligne à l'autre). */}
@@ -256,7 +256,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
               const empl = (o.nature ?? 'emplacement') !== 'zone'
               const impl = impls.find((x) => x.oppId === o.id)
               return (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flex: '0 0 auto', width: 300 }}>
+                <span className="crm-emp-nature" style={{ display: 'inline-flex', alignItems: 'center', gap: 10, flex: '0 0 auto', width: 300 }}>
                   <button role="switch" aria-checked={empl} onClick={() => void basculerNature(o)}
                     title={empl ? 'Emplacement précis : il a son dossier d’implantation. Cliquer pour en faire une zone de développement.' : 'Zone de développement (province, région…) : pas de dossier d’implantation. Cliquer pour en faire un emplacement précis.'}
                     style={{ position: 'relative', width: 46, height: 27, flex: '0 0 auto', borderRadius: 999, border: 'none', cursor: 'pointer', background: empl ? ACCENT : '#E6E0D8', transition: 'background .15s' }}>

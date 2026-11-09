@@ -164,8 +164,8 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
             title="Chaque candidat a son application (avancement, rapport) ; chaque formateur a UN lien pour tous ses blocs et tous ses candidats : il y valide les compétences, ajoute des photos et signe avec le candidat.">Application mobile</h1>
           <div style={{ color: MUT, fontSize: 13.5 }}>Formation des candidats franchisés · {d.candidats.length} dossier{d.candidats.length > 1 ? 's' : ''}</div>
         </div>
-        <input placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 200 }} />
-        <select value={ajout} onChange={(e) => setAjout(e.target.value)} style={{ ...champ, width: 220 }} title="Un candidat qui n’a pas encore atteint l’étape « Signature »">
+        <input className="crm-am-filtre" placeholder="Rechercher" value={q} onChange={(e) => setQ(e.target.value)} style={{ ...champ, width: 200 }} />
+        <select className="crm-am-filtre" value={ajout} onChange={(e) => setAjout(e.target.value)} style={{ ...champ, width: 220 }} title="Un candidat qui n’a pas encore atteint l’étape « Signature »">
           <option value="">Ajouter un candidat…</option>
           {ajoutables.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
@@ -175,8 +175,8 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
       {sansAdresse && <div style={{ color: ACCENT, fontSize: 13, marginBottom: 10 }}>⚠ L’adresse publique du CRM n’est pas encore connue : les liens seront complets dès la prochaine connexion au CRM en https.</div>}
 
       <div style={{ overflowX: 'auto' }}>
-        <div style={{ minWidth: 1060 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
+        <div className="crm-am-table" style={{ minWidth: 1060 }}>
+          <div className="crm-am-tete" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
             <span style={{ flex: '1 1 auto' }}>Candidat</span>
             <span style={{ width: 170, flex: '0 0 auto' }} title="Le rétro-planning et l’agenda de son ouverture (le countdown de son emplacement) : le lien ouvre l’app déjà connectée à son dossier">Rétro-planning &amp; agenda</span>
             <span style={{ width: 56, flex: '0 0 auto' }}>QR</span>
@@ -191,8 +191,8 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
             const basculer = () => setOuverts((s) => { const n = new Set(s); if (n.has(c.nom)) n.delete(c.nom); else n.add(c.nom); return n })
             return (
               <div key={c.nom} style={{ borderBottom: `0.5px solid ${LIGNE}` }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px' }}>
-                  <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                <div className="crm-am-ligne" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 10px' }}>
+                  <div className="crm-am-nom" style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <button onClick={() => onOuvrirFiche(c.nom)} style={{ border: 0, background: 'none', padding: 0, font: 'inherit', fontSize: 15, fontWeight: 400, cursor: 'pointer', color: '#1C1A17' }}>{c.nom}</button>
                     <div style={{ fontSize: 12.5, color: MUT, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[c.zone, c.etapeNom].filter(Boolean).join(' · ')}</div>
                   </div>
@@ -216,14 +216,14 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                     </span>
                     <span style={{ width: 56, flex: '0 0 auto' }} />
                   </>}
-                  <span style={{ width: 170, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="crm-am-avance" style={{ width: 170, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span style={{ flex: 1, height: 5, borderRadius: 3, background: '#E6E0D8', overflow: 'hidden' }}><i style={{ display: 'block', height: '100%', width: `${(c.valides / Math.max(1, c.blocs.length)) * 100}%`, background: VERT }} /></span>
                     <span style={{ width: 40, textAlign: 'right', fontSize: 13, fontVariantNumeric: 'tabular-nums' }} title={`Compétences exigées au niveau visé : ${c.acquis}/${c.requis} · formation continue : ${c.continuAcquis}/${c.continu}`}>{c.valides}/{c.blocs.length}</span>
                   </span>
                   <span style={{ width: 140, flex: '0 0 auto' }}>
                     <button style={btn} onClick={basculer} aria-expanded={ouvert}>{ouvert ? '▾' : '▸'} {designes}/{c.blocs.length} formateurs</button>
                   </span>
-                  <span style={{ width: 230, flex: '0 0 auto', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
+                  <span className="crm-am-actions" style={{ width: 230, flex: '0 0 auto', display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                     <a href={urlRapportFormation(c.nom)} target="_blank" rel="noreferrer" style={{ ...btn, textDecoration: 'none', display: 'inline-block' }}>Rapport PDF</a>
                     {c.complet
                       ? <a href={urlAttestationFormation(c.nom)} target="_blank" rel="noreferrer" title="La preuve de fin de formation initiale : tous les blocs validés et signés, toutes les compétences au niveau visé — le rapport détaillé en annexe"
@@ -233,8 +233,8 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                   </span>
                 </div>
                 {ouvert && (
-                  <div style={{ margin: '0 10px 12px 22px', borderTop: `0.5px solid ${LIGNE}` }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', fontSize: 13 }}>
+                  <div className="crm-am-detail" style={{ margin: '0 10px 12px 22px', borderTop: `0.5px solid ${LIGNE}` }}>
+                    <div className="crm-am-sa" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', fontSize: 13 }}>
                       <span style={{ flex: '1 1 auto', color: MUT }}>Son application de formation (avancement, rapport PDF)</span>
                       <span style={{ width: 120, flex: '0 0 auto', display: 'flex', gap: 6 }}>
                         <button style={btn} onClick={() => copier(c.lien)}>⧉ Copier</button>
@@ -244,9 +244,9 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                         onClick={() => setGrand({ url: c.lien, titre: `Formation de ${c.nom}`, sous: 'Avancement de sa formation et rapport PDF', nouveau: () => nouveau({ role: 'c', prospect: c.nom }, c.nom) })}>
                         <Qr url={c.lien} taille={36} />
                       </button>
-                      <span style={{ width: 210, flex: '0 0 auto' }} />
+                      <span className="crm-am-vide" style={{ width: 210, flex: '0 0 auto' }} />
                     </div>
-                    <div style={{ display: 'flex', gap: 12, padding: '6px 0', fontSize: 12, color: MUT }}>
+                    <div className="crm-am-tete" style={{ display: 'flex', gap: 12, padding: '6px 0', fontSize: 12, color: MUT }}>
                       <span style={{ flex: '1 1 auto' }}>Bloc</span>
                       <span style={{ width: 190, flex: '0 0 auto' }}>Formateur</span>
                       <span style={{ width: 200, flex: '0 0 auto' }}>E-mail</span>
@@ -257,17 +257,17 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                     {c.blocs.map((b) => {
                       const info = d.blocs.find((x) => x.n === b.n)
                       return (
-                        <div key={b.n} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0', borderTop: `0.5px solid ${LIGNE}` }}>
-                          <span style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5 }} title={info ? `${info.role} · ${info.fo} · ${info.points} points à valider` : ''}>
+                        <div key={b.n} className="crm-am-bloc" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0', borderTop: `0.5px solid ${LIGNE}` }}>
+                          <span className="crm-am-bnom" style={{ flex: '1 1 auto', minWidth: 0, fontSize: 13.5 }} title={info ? `${info.role} · ${info.fo} · ${info.points} points à valider` : ''}>
                             {b.n}. {info?.titre}<span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{info && <span style={{ color: PHASE_COUL[info.phase].fg }}>{PHASE_COUL[info.phase].titre}</span>} · {info?.role}</span>
                           </span>
-                          <span style={{ width: 190, flex: '0 0 auto' }}>
+                          <span className="crm-am-champ" style={{ width: 190, flex: '0 0 auto' }}>
                             <input key={`${c.nom}-${b.n}-${b.formateur}`} list="fmt-noms" defaultValue={b.formateur} placeholder="à désigner"
                               style={{ ...champ, borderColor: b.formateur ? LIGNE : 'rgba(141,29,44,.35)' }}
                               onBlur={(e) => { const v = e.target.value.trim(); if (v !== b.formateur) majFormateur(c, b.n, v) }}
                               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
                           </span>
-                          <span style={{ width: 200, flex: '0 0 auto' }}>
+                          <span className="crm-am-champ" style={{ width: 200, flex: '0 0 auto' }}>
                             <input key={`${c.nom}-${b.n}-${b.formateur}-${b.email}`} type="email" defaultValue={b.email} disabled={!b.formateur} placeholder={b.formateur ? 'e-mail du formateur' : ''}
                               style={{ ...champ, opacity: b.formateur ? 1 : 0.5 }} title="Une adresse par formateur : elle vaut pour tous ses blocs et tous ses candidats"
                               onBlur={(e) => { const v = e.target.value.trim(); if (b.formateur && v !== b.email) majFormateur(c, b.n, b.formateur, v) }}
@@ -287,7 +287,7 @@ export default function VueAppMobile({ candidates, onFlash, onOuvrirFiche, onGui
                               </button>
                             )}
                           </span>
-                          <span style={{ width: 210, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span className="crm-am-valid" style={{ width: 210, flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: 6 }}>
                             {b.valideLe ? <>
                               <span style={{ display: 'inline-flex', alignItems: 'center', height: 22, padding: '0 8px', borderRadius: 6, background: '#E7F1E8', color: VERT, fontSize: 12 }}
                                 title={`${b.acquis} acquis sur ${b.total} · ${b.photos} photo${b.photos > 1 ? 's' : ''} · signé par le formateur et le candidat`}>✓ {dateCourte(b.valideLe)} · {b.acquis}/{b.total}</span>

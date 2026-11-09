@@ -173,10 +173,10 @@ export default function VueAgences({ mapsKey, onEtudier, onNewsletter, detailMob
       {envoi && <EnvoiAgences onClose={() => { setEnvoi(false); void recharger() }} onEnvoye={(n) => setFlash(`E-mail envoyé à ${n} agence${n > 1 ? 's' : ''}.`)} />}
       <section className="crm-vliste" aria-label="Agences">
         <div style={{ padding: '14px 14px 10px', borderBottom: `1px solid ${LIGNE}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap', rowGap: 8 }}>
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }} title="Agences immobilières et promoteurs : leurs contacts, les biens qu’ils proposent, les e-mails échangés">Agences</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{liste?.length ?? ''}</span>
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
               <button type="button" onClick={() => setTrouver(true)} style={{ ...bouton, padding: '5px 9px' }} title="Chercher les agences immobilières sur Google, commune par commune, et créer leurs fiches">🔎 Trouver</button>
               <button type="button" onClick={() => setEnvoi(true)} style={{ ...bouton, padding: '5px 9px' }} title="Un e-mail type (FR ou NL selon l’agence) avec la brochure « locaux recherchés » en PDF">✉ Envoi</button>
               <button type="button" onClick={onNewsletter} style={{ ...bouton, padding: '5px 9px' }} title="La newsletter « Nos nouvelles localisations » aux contacts des agences">Newsletter</button>

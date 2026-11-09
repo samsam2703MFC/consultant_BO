@@ -101,7 +101,7 @@ export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o:
   const ligne = (cle: string, nom: React.ReactNode, cellules: React.ReactNode, onClick?: () => void, titre?: string) => (
     <div key={cle} onClick={onClick} title={titre} className="crm-res-ligne"
       style={{ display: 'flex', alignItems: 'center', padding: '9px 0', borderTop: '1px solid #EDE7DE', fontSize: 13, cursor: onClick ? 'pointer' : 'default' }}>
-      <span style={{ flex: '1 1 auto', minWidth: 180, padding: '0 10px' }}>{nom}</span>{cellules}
+      <span className="crm-res-mag" style={{ flex: '1 1 auto', minWidth: 180, padding: '0 10px' }}>{nom}</span>{cellules}
     </div>
   )
   // Habitants de la zone de chalandise (sinon du code postal du lieu) ; clients uniques par mois :
@@ -171,14 +171,14 @@ export default function VueReseau(p: { onglet: 'tableau' | 'baux'; onOnglet: (o:
         {aValider > 0 && <span style={{ fontSize: 12, fontWeight: 400, color: AMBRE, background: '#FBEBD9', borderRadius: 8, padding: '5px 10px' }} title="Code postal et CA potentiel à valider dans la fiche de chaque emplacement (un clic sur la ligne)">{aValider} à valider</span>}
       </div>
       <div style={{ ...carte, padding: 6 }}>
-        {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
+        {svg ? <div className="crm-res-carte" dangerouslySetInnerHTML={{ __html: svg }} /> : <div style={{ padding: 40, color: MUT, textAlign: 'center' }}>{contours === null ? 'Chargement de la carte…' : 'Carte indisponible.'}</div>}
       </div>
       {sansCp.length > 0 && <div style={{ fontSize: 12, color: AMBRE, marginTop: 6 }}>⚠ Pas sur la carte (code postal inconnu) : {sansCp.join(', ')} — renseignez le code postal de l’emplacement.</div>}
 
       <div style={{ ...carte, marginTop: 16, overflowX: 'auto' }}>
         <div style={{ minWidth: 1600 }}>
           <div style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}` }}>
-            <span style={{ ...th, flex: '1 1 auto', minWidth: 180 }}>Magasin</span>
+            <span className="crm-res-mag" style={{ ...th, flex: '1 1 auto', minWidth: 180 }}>Magasin</span>
             <span style={{ ...th, width: COL.exp }} title="Propriétaire / exploitant et e-mail de contact, saisis sur la fiche de l’emplacement (bloc Réseau)">Exploitant</span>
             <span style={{ ...th, width: COL.cp }}>Code postal</span>
             <span style={{ ...th, width: COL.pot, textAlign: 'right' }} title="CA plan du dossier d’implantation, sinon CA prévu de l’emplacement">CA potentiel</span>

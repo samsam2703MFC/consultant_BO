@@ -28,6 +28,17 @@
 .crm-scout > .sc-root { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 @media (max-width: 1000px) { .crm-scout { height: calc(100vh - 110px); padding: 10px; } }
 @media (max-width: 760px) { .crm-scout { height: calc(100vh - 120px - env(safe-area-inset-bottom)); padding: 8px; } }
+/* Téléphone (client, 9 nov. 2026 : « illisible sur mobile ») : la carte en haut sur toute la largeur, les deux
+   panneaux DESSOUS, le tout défile — côte à côte, la carte n'avait que 130 px et rien ne se lisait. */
+@media (max-width: 760px) {
+  .sc-haut { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sc-corps { flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .sc-carte { order: -1; flex: 0 0 60vh !important; min-height: 60vh; min-width: 0 !important; }
+  .sc-gauche, .sc-droite { width: auto !important; flex: 0 0 auto !important; min-width: 0 !important; overflow-y: visible !important;
+    border-left: none !important; border-right: none !important; border-top: 0.5px solid var(--color-border-tertiary) !important; }
+  .sc-legende { width: 156px !important; padding: 8px 10px !important; max-height: 46vh; overflow-y: auto; }
+  .sc-etat { right: 14px; }
+}
 
 .sc-root { font-family: var(--font-ui); color: var(--color-text); }
 .sc-root .btn-primary { background: var(--color-primary); color: #fff; border: none; border-radius: 9px; padding: 9px 14px;

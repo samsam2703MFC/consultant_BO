@@ -641,13 +641,13 @@ export class Scouting {
     this.el = document.createElement('div');
     this.el.className = 'sc-root';
     this.el.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;background:var(--color-bg);font-family:var(--font-ui);color:var(--color-text);border:0.5px solid var(--color-border-tertiary);border-radius:12px;overflow:hidden;position:relative';
-    this.el.innerHTML = '<div data-sc-part="top" style="flex:0 0 auto"></div>'
-      + '<div style="flex:1;display:flex;min-height:0;position:relative">'
-      + '<div data-sc-part="left" id="sc-left" class="sc-scroll" style="width:296px;flex:0 1 296px;min-width:236px;background:var(--color-surface);border-right:0.5px solid var(--color-border-tertiary);overflow-y:auto;padding:16px;box-sizing:border-box"></div>'
-      + '<div style="flex:1 1 auto;position:relative;min-width:320px"><div id="scout-map" style="position:absolute;inset:0;background:#EAE4DC"></div>'
+    this.el.innerHTML = '<div data-sc-part="top" class="sc-haut" style="flex:0 0 auto"></div>'
+      + '<div class="sc-corps" style="flex:1;display:flex;min-height:0;position:relative">'
+      + '<div data-sc-part="left" id="sc-left" class="sc-scroll sc-gauche" style="width:296px;flex:0 1 296px;min-width:236px;background:var(--color-surface);border-right:0.5px solid var(--color-border-tertiary);overflow-y:auto;padding:16px;box-sizing:border-box"></div>'
+      + '<div class="sc-carte" style="flex:1 1 auto;position:relative;min-width:320px"><div id="scout-map" style="position:absolute;inset:0;background:#EAE4DC"></div>'
       + '<div id="scout-map2" class="sc-panneau" style="left:33.34%;right:33.33%"></div><div id="scout-map3" class="sc-panneau" style="left:66.67%;right:0"></div>'
       + '<div data-sc-part="mapui"></div></div>'
-      + '<div data-sc-part="right" id="sc-right" class="sc-scroll" style="width:336px;flex:0 1 336px;min-width:260px;background:var(--color-surface);border-left:0.5px solid var(--color-border-tertiary);overflow-y:auto;padding:16px;box-sizing:border-box"></div>'
+      + '<div data-sc-part="right" id="sc-right" class="sc-scroll sc-droite" style="width:336px;flex:0 1 336px;min-width:260px;background:var(--color-surface);border-left:0.5px solid var(--color-border-tertiary);overflow-y:auto;padding:16px;box-sizing:border-box"></div>'
       + '<div data-sc-part="overlays" style="display:contents"></div>'
       + '</div><div data-sc-part="modal"></div>';
     this.parts = {};

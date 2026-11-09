@@ -153,6 +153,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-emp-row { flex-wrap: wrap !important; }
   .crm-emp-actions { flex: 1 1 100% !important; justify-content: flex-end !important; padding-top: 2px; }
   .crm-emp-actions button { padding: 9px 14px !important; }
+  .crm-emp-nom { white-space: normal !important; overflow-wrap: anywhere; }
+  .crm-emp-txt { flex: 1 1 calc(100% - 80px) !important; }
+  .crm-emp-nature { width: auto !important; flex: 1 1 auto !important; }
   /* La note rapide s'ouvre en « bottom sheet » collée en bas. */
   .crm-sheet { width: 100vw !important; }
 }
@@ -970,4 +973,49 @@ button, input, select, textarea { font-family: inherit; }
   .crm-aa-rail button { flex: 0 0 auto !important; }
   .crm-aa-cree col:last-child, .crm-aa-cree td:last-child { display: none; }
   .crm-aa-cree td { white-space: normal !important; }
+}
+
+/* Réseau → Échéances des baux au téléphone (9 nov. 2026) : chaque bail en carte — magasin et « à faire » en haut,
+   la frise sur toute la largeur, puis la prochaine échéance et le loyer. */
+@media (max-width: 760px) {
+  .crm-bx-table { min-width: 0 !important; }
+  .crm-bx-tete { display: none !important; }
+  .crm-bx-ligne { flex-wrap: wrap; row-gap: 8px; }
+  .crm-bx-nom { order: 1; width: auto !important; flex: 1 1 0 !important; }
+  .crm-bx-faire { order: 2; width: 170px !important; }
+  .crm-bx-faire > span:first-child { width: 150px !important; white-space: normal !important; }
+  .crm-bx-frise { order: 3; flex: 0 0 100% !important; min-width: 0 !important; padding: 0 10px !important; box-sizing: border-box; }
+  .crm-bx-proch { order: 4; width: auto !important; flex: 1 1 0 !important; }
+  .crm-bx-loyer { order: 5; }
+}
+
+/* Paramètres → Parcours → « Qui fait quoi » au téléphone : le nom et le nombre sur une ligne, les étapes dessous. */
+@media (max-width: 760px) {
+  .crm-qfq-ligne { flex-wrap: wrap; row-gap: 6px; }
+  .crm-qfq-nom { width: auto !important; flex: 1 1 0 !important; min-width: 0; }
+  .crm-qfq-puces { flex: 0 0 100% !important; }
+}
+
+/* Suivi candidat franchisé → Application mobile au téléphone (9 nov. 2026) : chaque candidat en carte — nom, puis
+   rétro-planning et QR, avancement, formateurs et documents ; chaque bloc déplié en carte aussi. */
+@media (max-width: 760px) {
+  .crm-am-filtre { width: 100% !important; }
+  .crm-am-table { min-width: 0 !important; }
+  .crm-am-tete, .crm-am-vide { display: none !important; }
+  .crm-am-ligne, .crm-am-bloc, .crm-am-sa { flex-wrap: wrap; row-gap: 8px; }
+  .crm-am-nom, .crm-am-bnom { flex: 0 0 100% !important; }
+  .crm-am-avance { flex: 1 1 100% !important; width: auto !important; }
+  .crm-am-actions { width: auto !important; flex: 1 1 auto !important; justify-content: flex-start !important; }
+  .crm-am-detail { margin-left: 0 !important; margin-right: 0 !important; }
+  .crm-am-champ { flex: 1 1 140px !important; width: auto !important; }
+  .crm-am-valid { width: auto !important; flex: 1 1 auto !important; }
+  .crm-am-sa > span:first-child { flex: 0 0 100% !important; }
+}
+
+/* Développement → Réseau au téléphone (9 nov. 2026) : la carte garde une taille lisible (elle défile de côté) et la
+   colonne Magasin reste en place quand le tableau défile. */
+@media (max-width: 760px) {
+  .crm-res-carte { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .crm-res-carte > svg { min-width: 760px; }
+  .crm-res-mag { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 130px !important; max-width: 150px; box-shadow: 1px 0 0 #EDE7DE; }
 }

@@ -4397,17 +4397,17 @@ export default function App() {
                       <div style={{ background: '#fff', border: '1px solid rgba(34,34,34,.1)', borderRadius: 12, padding: '16px 18px', marginBottom: 14 }}>
                         <div style={{ fontSize: '14.5px', fontWeight: 400, marginBottom: 12 }} title="Chaque étape se confie à un ou plusieurs consultants : engrenage de l'étape → « Qui s'en occupe ».">👤 Qui fait quoi</div>
                         {parMembre.map(({ m, etapes }) => (
-                          <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
-                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 400, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#1C1A17' : '#7A736A' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
+                          <div key={m.id} className="crm-qfq-ligne" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
+                            <span className="crm-qfq-nom" style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 400, paddingTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: m.active ? '#1C1A17' : '#7A736A' }}>{m.name}{m.active ? '' : ' (inactif)'}</span>
                             <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#7A736A', paddingTop: 5 }}>{etapes.length} étape{etapes.length > 1 ? 's' : ''}</span>
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{etapes.map(({ st, i }) => puce(i, st.name))}</div>
+                            <div className="crm-qfq-puces" style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{etapes.map(({ st, i }) => puce(i, st.name))}</div>
                           </div>
                         ))}
                         {sans.length > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
-                            <span style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 400, paddingTop: 4, color: '#8A6215' }}>Personne de désigné</span>
+                          <div className="crm-qfq-ligne" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '8px 0', borderTop: '1px solid rgba(34,34,34,.07)' }}>
+                            <span className="crm-qfq-nom" style={{ flex: '0 0 auto', width: 170, fontSize: '13px', fontWeight: 400, paddingTop: 4, color: '#8A6215' }}>Personne de désigné</span>
                             <span style={{ flex: '0 0 auto', width: 64, fontSize: '11.5px', color: '#7A736A', paddingTop: 5 }}>{sans.length} étape{sans.length > 1 ? 's' : ''}</span>
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{sans.map(({ st, i }) => puce(i, st.name))}</div>
+                            <div className="crm-qfq-puces" style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>{sans.map(({ st, i }) => puce(i, st.name))}</div>
                           </div>
                         )}
                       </div>

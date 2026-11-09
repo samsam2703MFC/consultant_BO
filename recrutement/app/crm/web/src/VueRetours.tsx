@@ -193,7 +193,7 @@ export default function VueRetours({ lieu, pub, onFlash, onAgence, onEtudier, ma
               .map((l) => <option key={l.id} value={l.id}>{l.nom}</option>)}
           </select>
         )}
-        {onglet !== 'pub' && onglet !== 'lieux' && <input value={cherche} onChange={(ev) => setCherche(ev.target.value)} placeholder="🔎 Agence, objet, adresse…" style={{ ...champ, width: 230 }} />}
+        {onglet !== 'pub' && onglet !== 'lieux' && <input value={cherche} onChange={(ev) => setCherche(ev.target.value)} placeholder="🔎 Rechercher…" title="Agence, objet, adresse" style={{ ...champ, width: 230 }} />}
       </div>
       {!d && !erreur && onglet !== 'pub' && <div style={{ color: MUT }}>Lecture…</div>}
       {d && onglet === 'reponses' && <TableReponses mails={mails} tous={d} lieu={lieu} onMaj={lire} onFlash={onFlash} onAgence={onAgence} onBiens={() => setOnglet('biens')} />}

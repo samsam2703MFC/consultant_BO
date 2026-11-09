@@ -242,7 +242,7 @@ export default function VueFranchises({ candidates, stages, phases, templates, r
             title="Par dossier : qui fait quoi après le DIP et le contrat, pack de signature, formateurs, équipe — puis examen et renouvellements"
             style={{ border: 'none', borderRadius: 7, padding: '6px 13px', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', background: pack ? '#fff' : 'transparent', fontWeight: 400, color: '#1C1A17' }}>Pack et examen</button>}
         </div>
-        <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher un nom, un lieu…" aria-label="Rechercher un candidat franchisé"
+        <input type="search" value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="Rechercher…" title="Un nom, un lieu" aria-label="Rechercher un candidat franchisé"
           style={{ width: 230, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '7px 10px', fontSize: 13, fontFamily: 'inherit' }} />
         <button type="button" onClick={() => setAssistant('')} style={{ border: 'none', borderRadius: 8, padding: '8px 14px', fontSize: 13, fontWeight: 400, fontFamily: 'inherit', cursor: 'pointer', background: ACCENT, color: '#fff' }}
           title="L’assistant franchisé : DIP, remise, 31 jours, contrat, signature, countdown et PIN">＋ Ouvrir un dossier</button>

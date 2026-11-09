@@ -73,7 +73,7 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les locaux proposés par les agences et promoteurs, de la proposition à l’emplacement retenu">Biens proposés</h1>
         <span style={{ fontSize: 13, color: MUT }}>{biens?.length ?? ''}</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Adresse, ville, agence…" aria-label="Chercher un bien"
+          <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Rechercher…" title="Adresse, ville, agence" aria-label="Chercher un bien"
             style={{ width: 210, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
           <select value={agence} onChange={(e) => setAgence(Number(e.target.value))} aria-label="Agence"
             style={{ border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 8px', fontSize: 12.5, fontFamily: 'inherit', background: '#fff', maxWidth: 200 }}>

@@ -50,8 +50,8 @@ export default function VueBaux(p: { reseau: Reseau; onEmplacement: (oppId: numb
         {d.passe && <span style={{ fontSize: 11.5, color: MUT }} title="Alertes 6 mois et 1 mois avant chaque échéance (l’indexation : 1 mois), à l’équipe et à l’exploitant si sa case est cochée">Alertes vérifiées le {dateBe(d.passe.le.slice(0, 10))}</span>}
       </div>
       <div style={{ border: `1px solid ${FILET}`, borderRadius: 12, background: '#fff', overflowX: 'auto' }}>
-        <div style={{ minWidth: 1100 }}>
-          <div style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}`, background: '#FBF9F5' }}>
+        <div className="crm-bx-table" style={{ minWidth: 1100 }}>
+          <div className="crm-bx-tete" style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${FILET}`, background: '#FBF9F5' }}>
             <span style={{ ...th, width: COL.nom }}>Magasin</span>
             <span style={{ ...th, flex: '1 1 auto' }} title="Prise d’effet → triennats → fin ; le rond = aujourd’hui">Bail</span>
             <span style={{ ...th, width: COL.proch }}>Prochaine</span>
@@ -77,13 +77,13 @@ function LigneBail(p: { l: Ligne; b: Bail | null; onClick: () => void }) {
     return Math.max(0, Math.min(1, (Date.parse(iso) - t0) / Math.max(1, t1 - t0)))
   }
   return (
-    <div onClick={p.onClick} title={b ? 'Ouvrir la fiche de l’emplacement (bloc « Bail commercial »)' : 'Renseigner le bail sur la fiche de l’emplacement'} className="crm-res-ligne"
+    <div onClick={p.onClick} title={b ? 'Ouvrir la fiche de l’emplacement (bloc « Bail commercial »)' : 'Renseigner le bail sur la fiche de l’emplacement'} className="crm-res-ligne crm-bx-ligne"
       style={{ display: 'flex', alignItems: 'center', padding: '12px 0', borderTop: '1px solid #EDE7DE', fontSize: 13, cursor: 'pointer', color: ENCRE }}>
-      <span style={{ width: COL.nom, flex: '0 0 auto', padding: '0 10px', minWidth: 0 }}>
+      <span className="crm-bx-nom" style={{ width: COL.nom, flex: '0 0 auto', padding: '0 10px', minWidth: 0 }}>
         <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.nom}</div>
         <div style={{ fontSize: 11.5, color: MUT }}>{b ? (b.commence ? `depuis le ${dateBe(b.debut)}` : `effet au ${dateBe(b.debut)}`) : l.sous}</div>
       </span>
-      <span style={{ flex: '1 1 auto', padding: '0 14px', minWidth: 220 }}>
+      <span className="crm-bx-frise" style={{ flex: '1 1 auto', padding: '0 14px', minWidth: 220 }}>
         {b ? (
           <span style={{ position: 'relative', display: 'block', height: 22 }}>
             <span style={{ position: 'absolute', left: 0, right: 0, top: 9, height: 4, borderRadius: 2, background: '#EDE7DE' }} />
@@ -94,14 +94,14 @@ function LigneBail(p: { l: Ligne; b: Bail | null; onClick: () => void }) {
           </span>
         ) : <span style={{ fontSize: 12, color: AMBRE }}>Bail à renseigner sur la fiche de l’emplacement</span>}
       </span>
-      <span style={{ width: COL.proch, flex: '0 0 auto', padding: '0 10px', color: b ? niv.c : MUT }} title={b?.demarche?.libelle ?? ''}>
+      <span className="crm-bx-proch" style={{ width: COL.proch, flex: '0 0 auto', padding: '0 10px', color: b ? niv.c : MUT }} title={b?.demarche?.libelle ?? ''}>
         {b?.demarche ? <>{dateBe(b.demarche.date)}<div style={{ fontSize: 11, color: MUT }}>{b.demarche.jours != null ? (b.demarche.jours === 0 ? 'aujourd’hui' : `dans ${b.demarche.jours} j`) : ''}</div></> : b ? 'bail terminé' : '—'}
       </span>
-      <span style={{ width: COL.faire, flex: '0 0 auto', padding: '0 10px' }}>
+      <span className="crm-bx-faire" style={{ width: COL.faire, flex: '0 0 auto', padding: '0 10px' }}>
         {b?.demarche && <span title={b.demarche.libelle} style={{ display: 'block', width: COL.faire - 20, boxSizing: 'border-box', textAlign: 'center', fontSize: 11, borderRadius: 6, padding: '3px 6px', background: niv.bg, color: niv.c, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.demarche.faire}</span>}
         {b?.prochaine && b.prochaine.type === 'indexation' && b.prochaine.cle !== b.demarche?.cle && <div style={{ fontSize: 11, color: MUT, marginTop: 3, textAlign: 'center' }}>{b.prochaine.faire}</div>}
       </span>
-      <span style={{ width: COL.loyer, flex: '0 0 auto', padding: '0 10px', textAlign: 'right', color: SEC, fontVariantNumeric: 'tabular-nums' }}>{b?.loyer != null ? `${Math.round(b.loyer).toLocaleString('fr-BE')} €` : '—'}</span>
+      <span className="crm-bx-loyer" style={{ width: COL.loyer, flex: '0 0 auto', padding: '0 10px', textAlign: 'right', color: SEC, fontVariantNumeric: 'tabular-nums' }}>{b?.loyer != null ? `${Math.round(b.loyer).toLocaleString('fr-BE')} €` : '—'}</span>
     </div>
   )
 }

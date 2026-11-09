@@ -204,7 +204,7 @@ export default function SettingsGuide({ settings, stages, onGo }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1 1 340px', minWidth: 0 }}>
           <input
-            value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage — « sms », « redevance », « créneau »…"
+            value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un réglage…" title="Par exemple « sms », « redevance », « créneau »"
             aria-label="Rechercher un réglage" onKeyDown={(e) => { if (e.key === 'Escape') setQ('') }}
             style={{
               width: '100%', boxSizing: 'border-box', border: '1px solid #E6E0D8', background: '#fff',
