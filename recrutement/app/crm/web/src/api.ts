@@ -1679,6 +1679,15 @@ export async function listMessages(opts?: { prospect?: string; hidden?: boolean 
 }
 
 /** Relève la boîte de réception (IMAP) et journalise les e-mails reçus. */
+/** Les passes de fond du cron (countdown, baux, relances, leads sans réponse, Meta…) — lancées par « ↻ Rafraîchir ». */
+export async function lancerPasses(): Promise<{ ok: boolean; relances?: number; clotures?: number }> {
+  try {
+    const r = await apiFetch('/passes', { method: 'POST' })
+    const d = await r.json().catch(() => null)
+    return r.ok && d?.ok ? { ok: true, relances: d.relances, clotures: d.clotures } : { ok: false }
+  } catch { return { ok: false } }
+}
+
 export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetched?: number; error?: string }> {
   try {
     // La relève prend 150 e-mails par passage : on enchaîne tant qu'il en reste (6 passages au plus).

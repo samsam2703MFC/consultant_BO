@@ -914,6 +914,13 @@
   (`Disposition-Notification-To`, Outlook) était prise pour un accusé et MASQUÉE. `ags_accuse_recu` suit la même règle.
 - La relève ne tourne que sur « ↻ Rafraîchir », l'ouverture de la Messagerie (et son intervalle) — le cron
   `/cron/fetch` n'est toujours pas installé chez l'hébergeur (0 appel).
+- **« ↻ Rafraîchir » fait aussi le travail du cron** (client, 9 nov. 2026 : « faire tourner avec bouton rafraîchir ») :
+  après la relève et le rattrapage Meta, `POST /passes` → **`crm_passes(false)`** = les passes de `/cron/fetch` sauf la
+  relève (vues de compatibilité, textes du DIP, countdown, renouvellements, Publicités Meta, baux, relances
+  d'immersion, leads sans réponse, sonde / relecture / leads en attente Meta) — PAS le rattrapage Meta horaire qui
+  prévient (le bouton fait déjà le sien, silencieux). Le cron appelle `crm_passes(true)`. Chaque passe garde sa cadence
+  (1×/jour, 1×/heure) : cliquer souvent ne refait rien. `passes_last_run` = dernier passage. Bilan du bouton :
+  « N relances envoyées », « N dossiers clôturés sans réponse », « tâches de fond : échec ».
 - Diagnostic : workflow « Diagnostic des réponses des agences » (`diag-agences-mails.yml`,
   `tools/diag-agences-mails.php`, lecture seule, NOMBRES seulement) — relève, dossiers de la boîte (e-mails d'agences
   par dossier, jamais relevés), e-mails d'agences en base (visibles, masqués, comptés dans Retours), PHP du serveur.

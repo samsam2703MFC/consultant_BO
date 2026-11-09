@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -1084,6 +1084,9 @@ export default function App() {
     setEnRafraichi(true)
     try {
       const [boite, meta] = await Promise.all([fetchInbox(), metaRefresh()])
+      // Puis ce que ferait le cron (pas installé chez l'hébergeur) : après la relève, pour qu'une réponse
+      // reçue compte comme signe de vie avant les relances « leads sans réponse ».
+      const passes = await lancerPasses()
       const saisie = editingRef.current
       const [etat, rest, n] = await Promise.all([saisie ? Promise.resolve(null) : getState(), listReminders(), unreadMessages()])
       if (etat) applyIfChanged(etat)
@@ -1097,8 +1100,11 @@ export default function App() {
         const nouv = (meta.crees ?? 0)
         morceaux.push(`${nouv} lead${nouv > 1 ? 's' : ''} Facebook${nouv ? ' → ✦ Nouveaux' : ''}${meta.enAttente ? ` · ${meta.enAttente} en attente de validation` : ''}`)
       } else morceaux.push(`leads Facebook : ${meta.error || 'échec'}`)
+      if (passes.ok && passes.relances) morceaux.push(`${passes.relances} relance${passes.relances > 1 ? 's' : ''} envoyée${passes.relances > 1 ? 's' : ''}`)
+      if (passes.ok && passes.clotures) morceaux.push(`${passes.clotures} dossier${passes.clotures > 1 ? 's' : ''} clôturé${passes.clotures > 1 ? 's' : ''} sans réponse`)
+      if (!passes.ok) morceaux.push('tâches de fond : échec')
       if (n) morceaux.push(`${n} non lu${n > 1 ? 's' : ''}`)
-      showFlash(boite.ok && meta.ok, `Rafraîchi — ${morceaux.join(' · ')}`)
+      showFlash(boite.ok && meta.ok && passes.ok, `Rafraîchi — ${morceaux.join(' · ')}`)
     } finally { setEnRafraichi(false) }
   }
   // Arriver sur le Parcours relit l'état : on y revient justement pour voir

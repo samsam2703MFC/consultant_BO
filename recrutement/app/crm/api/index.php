@@ -12695,6 +12695,83 @@ function imap_dec(string $s): string
     return imapc_decoder_entete($s);
 }
 
+/**
+ * Les passes de fond (ce que fait le cron `/cron/fetch`, sauf la relève IMAP) : vues de compatibilité, textes du DIP,
+ * countdown, renouvellements de formation, Publicités Meta, baux, relances d'immersion, leads sans réponse, Meta
+ * (rattrapage horaire — cron seulement —, sonde, relecture, leads en attente). Appelée aussi par « ↻ Rafraîchir »
+ * (`POST /passes`, client, 9 nov. 2026 : « faire tourner avec bouton rafraîchir ») : le cron n'est pas installé chez
+ * l'hébergeur. Chaque passe garde sa propre cadence (une fois par jour, par heure…) : appeler souvent ne refait rien.
+ */
+function crm_passes(bool $cron, string $cronNow): array
+{
+    try { crm_vues_retirer_2026_11(); } catch (Throwable $e) { error_log('crm vues : ' . $e->getMessage()); }
+    // Plus de rappel automatique de rendez-vous (décision client). Il
+    // partait 24 h avant, avec un texte écrit en dur que personne ne
+    // pouvait relire ni modifier — le même reproche que les relances.
+    $reminders = 0;
+    // Textes du DIP et du contrat : la nouvelle version de la lib est posée
+    // sans attendre qu'on ouvre Documents (le premier passage après un
+    // déploiement ; ensuite, une lecture de réglage et rien d'autre).
+    try { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); } catch (Throwable $e) { /* jamais bloquant */ }
+    // Countdown d'ouverture : notifications J-7 / J-1 / matin et e-mail des retards (1×/jour, dès 8 h).
+    try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
+    // Formations à renouveler (HACCP chaque année…) : rappel 30 jours avant, 1×/jour.
+    try { require_once __DIR__ . '/lib/guides.php'; gd_passe(); } catch (Throwable $e) { error_log('gd_passe: ' . $e->getMessage()); }
+    try { require_once __DIR__ . '/lib/expansion.php'; exp_passe(); } catch (Throwable $e) { error_log('exp_passe: ' . $e->getMessage()); }
+    // Baux commerciaux du réseau : alertes 6 mois et 1 mois avant chaque échéance (1×/jour, dès 8 h).
+    try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
+    // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
+    // responsable. Relances INTERNES uniquement, jamais au candidat.
+    $immersion = null;
+    try { $immersion = immersion_relances(); } catch (Throwable $e) { /* jamais bloquant */ }
+    // Leads sans réponse : une relance à J+7, clôture à J+14.
+    $leads = null;
+    try { $leads = lead_silence_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
+    // Formulaires Facebook : rattrapage des leads dont le webhook se serait
+    // perdu — au plus une fois par heure, sur les trois derniers jours.
+    // Pas avant que l'historique soit réglé (meta_cron_ouvert) : il le
+    // prendrait pour des leads en direct.
+    // Pas depuis le bouton : « ↻ Rafraîchir » fait déjà son propre rattrapage SILENCIEUX (metaRefresh).
+    if ($cron) try {
+        $der = strtotime((string) setting('meta_cron_last')) ?: 0;
+        if (meta_configured() && time() - $der >= 3600 && meta_cron_ouvert() !== null) {
+            setting_put('meta_cron_last', date('Y-m-d H:i:s'));
+            try { $mr = meta_rattrapage(3, false); } catch (Throwable $e) { $mr = ['ok' => false, 'error' => $e->getMessage()]; }
+            // Le bilan est gardé : jeté, un rattrapage qui échoue toutes
+            // les heures ne se voyait nulle part.
+            setting_put('meta_cron_result', json_encode([
+                'at' => $cronNow, 'ok' => !empty($mr['ok']),
+                'error' => isset($mr['error']) && $mr['error'] !== null && $mr['error'] !== '' ? (string) $mr['error'] : null,
+                'crees' => (int) ($mr['crees'] ?? 0), 'erreurs' => (int) ($mr['erreurs'] ?? 0),
+            ], JSON_UNESCAPED_UNICODE));
+        }
+    } catch (Throwable $e) { /* jamais bloquant */ }
+    // Sonde Meta : au plus un passage par heure (meta_sonde.at) ; e-mail à
+    // l'équipe seulement quand l'état change.
+    try {
+        $sd = json_decode((string) setting('meta_sonde'), true);
+        $der = is_array($sd) ? (strtotime((string) ($sd['at'] ?? '')) ?: 0) : 0;
+        if (trim((string) setting('meta_app_id')) !== '' && time() - $der >= 3600) meta_sonde_passer();
+    } catch (Throwable $e) { error_log('meta sonde : ' . $e->getMessage()); }
+    // Leads à relire (sans e-mail lus par une lecture plus ancienne,
+    // réponses jamais gardées) : un passage SILENCIEUX par heure — une
+    // adresse retrouvée devient une fiche sans attendre qu'on clique.
+    try {
+        $der = strtotime((string) setting('meta_relire_last')) ?: 0;
+        if (meta_configured() && time() - $der >= 3600 && meta_a_relire() > 0) {
+            setting_put('meta_relire_last', date('Y-m-d H:i:s'));
+            meta_appel_franchise('/meta/relire', ['silencieux' => true]);
+        }
+    } catch (Throwable $e) { /* jamais bloquant */ }
+    // Leads en attente d'un formulaire validé depuis (écran Leads fermé
+    // avant la fin, validation d'un autre poste) : repris ici.
+    try {
+        if (meta_attente_validee() > 0) meta_traiter_attente();
+    } catch (Throwable $e) { /* jamais bloquant */ }
+    try { setting_put('passes_last_run', $cronNow); } catch (Throwable $e) { /* jamais bloquant */ }
+    return ['immersion' => $immersion, 'leads' => $leads];
+}
+
 /** Fetch recent INBOX e-mails, log new ones as incoming, matched to prospects. */
 function imap_fetch(): array
 {
@@ -12927,69 +13004,8 @@ try {
         // en permanence alors qu'il tournait.
         $cronNow = (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s');
         try { setting_put('cron_last_run', $cronNow); } catch (Throwable $e) { /* jamais bloquant */ }
-        try { crm_vues_retirer_2026_11(); } catch (Throwable $e) { error_log('crm vues : ' . $e->getMessage()); }
-        // Plus de rappel automatique de rendez-vous (décision client). Il
-        // partait 24 h avant, avec un texte écrit en dur que personne ne
-        // pouvait relire ni modifier — le même reproche que les relances.
-        $reminders = 0;
-        // Textes du DIP et du contrat : la nouvelle version de la lib est posée
-        // sans attendre qu'on ouvre Documents (le premier passage après un
-        // déploiement ; ensuite, une lecture de réglage et rien d'autre).
-        try { ensure_template_files_table(); ensure_doc_templates_v2(); crm_dip_maj(); } catch (Throwable $e) { /* jamais bloquant */ }
-        // Countdown d'ouverture : notifications J-7 / J-1 / matin et e-mail des retards (1×/jour, dès 8 h).
-        try { require_once __DIR__ . '/lib/countdown.php'; cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
-        // Formations à renouveler (HACCP chaque année…) : rappel 30 jours avant, 1×/jour.
-        try { require_once __DIR__ . '/lib/guides.php'; gd_passe(); } catch (Throwable $e) { error_log('gd_passe: ' . $e->getMessage()); }
-        try { require_once __DIR__ . '/lib/expansion.php'; exp_passe(); } catch (Throwable $e) { error_log('exp_passe: ' . $e->getMessage()); }
-        // Baux commerciaux du réseau : alertes 6 mois et 1 mois avant chaque échéance (1×/jour, dès 8 h).
-        try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
-        // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
-        // responsable. Relances INTERNES uniquement, jamais au candidat.
-        $immersion = null;
-        try { $immersion = immersion_relances(); } catch (Throwable $e) { /* jamais bloquant */ }
-        // Leads sans réponse : une relance à J+7, clôture à J+14.
-        $leads = null;
-        try { $leads = lead_silence_run(false); } catch (Throwable $e) { /* jamais bloquant */ }
-        // Formulaires Facebook : rattrapage des leads dont le webhook se serait
-        // perdu — au plus une fois par heure, sur les trois derniers jours.
-        // Pas avant que l'historique soit réglé (meta_cron_ouvert) : il le
-        // prendrait pour des leads en direct.
-        try {
-            $der = strtotime((string) setting('meta_cron_last')) ?: 0;
-            if (meta_configured() && time() - $der >= 3600 && meta_cron_ouvert() !== null) {
-                setting_put('meta_cron_last', date('Y-m-d H:i:s'));
-                try { $mr = meta_rattrapage(3, false); } catch (Throwable $e) { $mr = ['ok' => false, 'error' => $e->getMessage()]; }
-                // Le bilan est gardé : jeté, un rattrapage qui échoue toutes
-                // les heures ne se voyait nulle part.
-                setting_put('meta_cron_result', json_encode([
-                    'at' => $cronNow, 'ok' => !empty($mr['ok']),
-                    'error' => isset($mr['error']) && $mr['error'] !== null && $mr['error'] !== '' ? (string) $mr['error'] : null,
-                    'crees' => (int) ($mr['crees'] ?? 0), 'erreurs' => (int) ($mr['erreurs'] ?? 0),
-                ], JSON_UNESCAPED_UNICODE));
-            }
-        } catch (Throwable $e) { /* jamais bloquant */ }
-        // Sonde Meta : au plus un passage par heure (meta_sonde.at) ; e-mail à
-        // l'équipe seulement quand l'état change.
-        try {
-            $sd = json_decode((string) setting('meta_sonde'), true);
-            $der = is_array($sd) ? (strtotime((string) ($sd['at'] ?? '')) ?: 0) : 0;
-            if (trim((string) setting('meta_app_id')) !== '' && time() - $der >= 3600) meta_sonde_passer();
-        } catch (Throwable $e) { error_log('meta sonde : ' . $e->getMessage()); }
-        // Leads à relire (sans e-mail lus par une lecture plus ancienne,
-        // réponses jamais gardées) : un passage SILENCIEUX par heure — une
-        // adresse retrouvée devient une fiche sans attendre qu'on clique.
-        try {
-            $der = strtotime((string) setting('meta_relire_last')) ?: 0;
-            if (meta_configured() && time() - $der >= 3600 && meta_a_relire() > 0) {
-                setting_put('meta_relire_last', date('Y-m-d H:i:s'));
-                meta_appel_franchise('/meta/relire', ['silencieux' => true]);
-            }
-        } catch (Throwable $e) { /* jamais bloquant */ }
-        // Leads en attente d'un formulaire validé depuis (écran Leads fermé
-        // avant la fin, validation d'un autre poste) : repris ici.
-        try {
-            if (meta_attente_validee() > 0) meta_traiter_attente();
-        } catch (Throwable $e) { /* jamais bloquant */ }
+        $p = crm_passes(true, $cronNow);
+        $reminders = 0; $immersion = $p['immersion']; $leads = $p['leads'];
         if (!imap_configured()) out(['ok' => true, 'reminders' => $reminders, 'immersion' => $immersion, 'leads' => $leads, 'imap' => 'not_configured']);
         $r = imap_fetch();
         if (is_array($r)) { $r['reminders'] = $reminders; $r['immersion'] = $immersion; $r['leads'] = $leads; }
@@ -16844,6 +16860,12 @@ try {
     }
     if ($method === 'GET' && $path === '/messages') {
         out(['messages' => msgs_all($_GET), 'smtpConfigured' => smtp_configured(), 'imapConfigured' => imap_configured()]);
+    }
+    if ($method === 'POST' && $path === '/passes') {
+        @set_time_limit(120);
+        $p = crm_passes(false, (new DateTime('now', new DateTimeZone('Europe/Brussels')))->format('Y-m-d H:i:s'));
+        $l = is_array($p['leads'] ?? null) ? $p['leads'] : [];
+        out(['ok' => true, 'relances' => (int) ($l['relances'] ?? $l['relanced'] ?? 0), 'clotures' => (int) ($l['clotures'] ?? $l['closed'] ?? 0)]);
     }
     if ($method === 'POST' && $path === '/messages/fetch') {
         out(imap_fetch());
