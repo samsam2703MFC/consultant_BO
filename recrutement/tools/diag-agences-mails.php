@@ -44,45 +44,46 @@ echo '  Adresse d\'envoi = utilisateur IMAP : ' . ($deEnvoi !== '' && $deEnvoi =
 
 // 1. Relève
 echo "\n  — Relève IMAP —\n";
-echo '  imap_enabled=' . (setting('imap_enabled') === '1' ? 'oui' : 'NON') . ' · extension imap dans PHP=' . (function_exists('imap_open') ? 'oui' : 'NON') . ' · configurée=' . (imap_configured() ? 'oui' : 'NON') . "\n";
+echo '  imap_enabled=' . (setting('imap_enabled') === '1' ? 'oui' : 'NON') . ' · client IMAP du CRM (TLS)=' . (imap_disponible() ? 'oui' : 'NON') . ' · configurée=' . (imap_configured() ? 'oui' : 'NON') . "\n";
+echo '  Dernière relève : ' . (setting('imap_dernier') ?: 'jamais (depuis ce correctif)') . "\n";
 echo '  Dernier passage du cron : ' . (setting('cron_last_run') ?: 'jamais') . "\n";
 echo '  Dernier e-mail entrant relevé (base) : ' . ($pdo->query("SELECT MAX(created_at) FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND ext_uid IS NOT NULL")->fetchColumn() ?: '-') . "\n";
 echo '  E-mails entrants relevés sur 30 jours (base) : ' . $n("SELECT COUNT(*) FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND ext_uid IS NOT NULL AND created_at > NOW() - INTERVAL 30 DAY") . "\n";
 
-// 2. La boîte
+// 2. La boîte (client IMAP du CRM, lib/imap_client.php : lecture seule)
 $c = imap_cfg();
-if ($c && function_exists('imap_open')) {
-    $base = sprintf('{%s:%d/imap/ssl/novalidate-cert}', $c['host'], $c['port']);
-    $imap = @imap_open($base . 'INBOX', $c['user'], $c['pass'], OP_READONLY, 1);
-    if (!$imap) { echo '  Connexion IMAP impossible : ' . mb_substr((string) imap_last_error(), 0, 120) . "\n"; }
+if ($c && imap_disponible()) {
+    require_once "$api/lib/imap_client.php";
+    $imap = imapc_ouvrir($c['host'], $c['port'], $c['user'], $c['pass']);
+    if (!is_array($imap)) { echo '  Connexion IMAP impossible : ' . mb_substr((string) $imap, 0, 120) . "\n"; }
     else {
         $seen = [];
         foreach ($pdo->query('SELECT ext_uid FROM crm_messages WHERE ext_uid IS NOT NULL') as $r) $seen[(string) $r['ext_uid']] = true;
-        $since = 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"';
-        $dossiers = imap_list($imap, $base, '*') ?: [];
+        [, $rep] = imapc_cmd($imap, 'LIST "" "*"');
+        $dossiers = [];
+        foreach (preg_split('/\r?\n/', $rep) as $l) if (preg_match('/^\* LIST \(([^)]*)\) (?:"[^"]*"|NIL) (?:"((?:[^"\\\\]|\\\\.)*)"|(\S+))$/i', trim($l), $m) && stripos($m[1], 'noselect') === false) $dossiers[] = $m[2] !== '' ? stripcslashes($m[2]) : $m[3];
         echo '  Dossiers de la boîte : ' . count($dossiers) . "\n";
         foreach ($dossiers as $f) {
-            $nomDossier = imap_utf7_decode(substr($f, strlen($base))) ?: substr($f, strlen($base));
-            if (!@imap_reopen($imap, $f, OP_READONLY)) continue;
-            $ids = imap_search($imap, $since, SE_UID) ?: [];
+            [$ok] = imapc_cmd($imap, 'EXAMINE ' . imapc_chaine($f));
+            if (!$ok) continue;
+            $ids = imapc_chercher($imap, time() - 30 * 86400);
             $ag = 0; $agManq = 0; $manq = 0; $mdnHdr = 0; $mdnVrai = 0;
             foreach ($ids as $uid) {
-                $h = (string) imap_fetchheader($imap, $uid, FT_UID);
-                $p = imap_rfc822_parse_headers($h);
-                $from = !empty($p->from[0]) ? strtolower(($p->from[0]->mailbox ?? '') . '@' . ($p->from[0]->host ?? '')) : '';
+                [, $rh] = imapc_cmd($imap, "UID FETCH $uid (BODY.PEEK[HEADER])");
+                $from = imapc_adresse(imapc_entete($rh, 'From'));
                 $connu = isset($seen[$c['host'] . ':' . $c['user'] . ':' . $uid]);
-                if (!$connu && $nomDossier === 'INBOX') $manq++;
+                if (!$connu && strtoupper($f) === 'INBOX') $manq++;
                 if (!$estAgence($from)) continue;
                 $ag++;
                 if (!$connu) $agManq++;
-                if (stripos($h, 'disposition-notification') !== false) $mdnHdr++;
-                if (preg_match('/report-type\s*=\s*"?disposition-notification/i', $h)) $mdnVrai++;
+                if (stripos($rh, 'disposition-notification') !== false) $mdnHdr++;
+                if (preg_match('/report-type\s*=\s*"?disposition-notification/i', $rh)) $mdnVrai++;
             }
-            echo sprintf("    %-28s 30 j=%-5d dont agences=%-4d", mb_substr($nomDossier, 0, 28), count($ids), $ag)
-                . ($nomDossier === 'INBOX' ? sprintf(' · jamais relevés=%d (dont agences=%d) · 40 relevés au plus par passage', $manq, $agManq) : '')
-                . ($ag ? sprintf(' · en-tête « disposition-notification »=%d (vrais accusés=%d)', $mdnHdr, $mdnVrai) : '') . "\n";
+            echo sprintf("    %-28s 30 j=%-5d dont agences=%-4d", mb_substr($f, 0, 28), count($ids), $ag)
+                . (strtoupper($f) === 'INBOX' ? sprintf(' · jamais relevés=%d (dont agences=%d)', $manq, $agManq) : '')
+                . ($ag ? sprintf(' · « disposition-notification »=%d (vrais accusés=%d)', $mdnHdr, $mdnVrai) : '') . "\n";
         }
-        imap_close($imap);
+        imapc_fermer($imap);
     }
 } else echo "  (boîte non lue : relève non configurée)\n";
 

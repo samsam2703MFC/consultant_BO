@@ -3961,7 +3961,7 @@ function settings_public(): array
         'recruiterEmail' => setting('recruiter_email') ?: 'franchise@atelierby.be',
         'brandRepEmail'  => setting('brand_rep_email') ?: '',
         'brandRepName'   => setting('brand_rep_name') ?: '',
-        'imapAvailable'  => function_exists('imap_open'),
+        'imapAvailable'  => imap_disponible(),
         'imapEnabled'    => setting('imap_enabled') === '1',
         'imapConfigured' => imap_configured(),
         'imapHost'       => setting('imap_host'),
@@ -12679,61 +12679,36 @@ function imap_cfg(): ?array
 
 function imap_configured(): bool
 {
-    return function_exists('imap_open') && imap_cfg() !== null;
+    return imap_disponible() && imap_cfg() !== null;
+}
+
+/** La relève parle IMAP elle-même (lib/imap_client.php) : il lui faut seulement TLS (openssl). */
+function imap_disponible(): bool
+{
+    return function_exists('stream_socket_client') && extension_loaded('openssl');
 }
 
 /** Decode a MIME-encoded header to UTF-8. */
 function imap_dec(string $s): string
 {
-    $out = '';
-    foreach (imap_mime_header_decode($s) as $p) {
-        $cs = strtolower((string) $p->charset);
-        $out .= ($cs && $cs !== 'default' && $cs !== 'utf-8')
-            ? (string) @mb_convert_encoding((string) $p->text, 'UTF-8', (string) $p->charset)
-            : (string) $p->text;
-    }
-    return $out;
-}
-
-/** Extract a text/plain body (fallback stripped HTML) without marking as read. */
-function imap_text_body($imap, int $uid): string
-{
-    $struct = imap_fetchstructure($imap, $uid, FT_UID);
-    $decode = function ($data, $enc) {
-        if ($enc === 3) return base64_decode((string) $data);
-        if ($enc === 4) return quoted_printable_decode((string) $data);
-        return (string) $data;
-    };
-    if (empty($struct->parts)) {
-        return trim(mb_substr($decode(imap_body($imap, $uid, FT_UID | FT_PEEK), $struct->encoding ?? 0), 0, 20000));
-    }
-    $plain = null; $html = null;
-    foreach ($struct->parts as $i => $p) {
-        $no = (string) ($i + 1);
-        $sub = strtoupper((string) ($p->subtype ?? ''));
-        if (($p->type ?? -1) === 0 && $sub === 'PLAIN' && $plain === null) $plain = $no;
-        if (($p->type ?? -1) === 0 && $sub === 'HTML' && $html === null) $html = $no;
-    }
-    $part = $plain ?? $html;
-    if ($part === null) return '';
-    $pp = $struct->parts[(int) $part - 1] ?? null;
-    $txt = $decode(imap_fetchbody($imap, $uid, $part, FT_UID | FT_PEEK), $pp->encoding ?? 0);
-    if ($part === $html) $txt = (string) preg_replace('/\s+/', ' ', strip_tags($txt));
-    return trim(mb_substr($txt, 0, 20000));
+    require_once __DIR__ . '/lib/imap_client.php';
+    return imapc_decoder_entete($s);
 }
 
 /** Fetch recent INBOX e-mails, log new ones as incoming, matched to prospects. */
 function imap_fetch(): array
 {
-    if (!function_exists('imap_open')) out(['error' => 'imap_unavailable'], 400);
+    if (!imap_disponible()) out(['error' => 'imap_unavailable'], 400);
     $c = imap_cfg();
     if (!$c) out(['error' => 'imap_not_configured'], 400);
+    require_once __DIR__ . '/lib/imap_client.php';
+    @set_time_limit(90);
 
     backfill_incoming_prospects();      // rattache les reçus déjà en base aux candidats liés depuis
 
-    $mbox = sprintf('{%s:%d/imap/ssl/novalidate-cert}INBOX', $c['host'], $c['port']);
-    $imap = @imap_open($mbox, $c['user'], $c['pass'], OP_READONLY, 1);
-    if (!$imap) out(['error' => 'imap_login_failed', 'detail' => mb_substr((string) imap_last_error(), 0, 200)], 502);
+    $imap = imapc_ouvrir($c['host'], $c['port'], $c['user'], $c['pass']);
+    if (!is_array($imap)) out(['error' => 'imap_login_failed', 'detail' => mb_substr((string) $imap, 0, 200)], 502);
+    try { setting_put('imap_dernier', date('Y-m-d H:i:s')); } catch (Throwable $e) { /* jamais bloquant */ }
 
     $byEmail = [];
     foreach (db()->query("SELECT name, email FROM crm_candidates WHERE email IS NOT NULL AND email <> ''") as $r) {
@@ -12746,7 +12721,12 @@ function imap_fetch(): array
     // IMAP_LOT par passage (le reste au passage suivant : `restants`). Avant : les 40 plus RÉCENTS
     // seulement — quand plus de 40 e-mails arrivaient entre deux relèves (rebonds, accusés, réponses
     // d'agences après un envoi groupé), les plus anciens n'étaient jamais relevés.
-    $tous = imap_search($imap, 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"', SE_UID) ?: [];
+    // Fenêtre : 30 jours, ou depuis le dernier e-mail relevé s'il est plus ancien (rattrapage après une
+    // interruption — la relève s'était arrêtée le 6 août 2026), 120 jours au plus.
+    $depuis = time() - 30 * 86400;
+    $dernier = (string) (db()->query("SELECT MAX(created_at) FROM crm_messages WHERE direction = 'entrant' AND channel = 'email' AND ext_uid IS NOT NULL")->fetchColumn() ?: '');
+    if ($dernier !== '' && ($t = strtotime($dernier)) && $t - 86400 < $depuis) $depuis = max(time() - 120 * 86400, $t - 86400);
+    $tous = imapc_chercher($imap, $depuis);
     $ids = array_values(array_filter($tous, fn ($u) => !isset($seen[$c['host'] . ':' . $c['user'] . ':' . $u])));
     sort($ids);
     $restants = max(0, count($ids) - IMAP_LOT);
@@ -12755,18 +12735,19 @@ function imap_fetch(): array
     $ins = db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, ext_uid, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $added = 0;
     $bruts = [];
-    foreach ($ids as $uid) {
+    $debut = time();
+    foreach ($ids as $i => $uid) {
+        if (time() - $debut > 45) { $restants += count($ids) - $i; break; }   // la requête ne doit pas expirer : la suite au passage suivant
         $key = $c['host'] . ':' . $c['user'] . ':' . $uid;
         if (isset($seen[$key])) continue;
-        // NB : imap_fetchheader() n'accepte QUE FT_UID/FT_PREFETCHTEXT/FT_INTERNAL
-        // (pas FT_PEEK — ValueError fatale en PHP 8). La boîte est ouverte en
-        // OP_READONLY : aucun message n'est marqué comme lu de toute façon.
-        $hBrut = (string) imap_fetchheader($imap, $uid, FT_UID);
-        $h = imap_rfc822_parse_headers($hBrut);
-        $fromAddr = !empty($h->from[0]) ? strtolower(($h->from[0]->mailbox ?? '') . '@' . ($h->from[0]->host ?? '')) : '';
-        $subject = isset($h->subject) ? imap_dec((string) $h->subject) : '';
-        $when = isset($h->date) ? date('Y-m-d H:i:s', strtotime((string) $h->date) ?: time()) : date('Y-m-d H:i:s');
-        $body = imap_text_body($imap, (int) $uid);
+        $brut = imapc_message($imap, (int) $uid);
+        if ($brut === '') continue;
+        [$hBrut, $corpsBrut] = imapc_couper($brut);
+        $fromAddr = imapc_adresse(imapc_entete($hBrut, 'From'));
+        $subject = imap_dec(imapc_entete($hBrut, 'Subject'));
+        $d = imapc_entete($hBrut, 'Date');
+        $when = date('Y-m-d H:i:s', ($d !== '' ? strtotime($d) : false) ?: time());
+        $body = imapc_texte($brut);
         $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
         $added++;
         // Un accusé de lecture d'un e-mail aux agences : noté sur l'envoi, le message est masqué.
@@ -12776,16 +12757,15 @@ function imap_fetch(): array
         if (imap_est_accuse($hBrut, $subject)) {
             require_once __DIR__ . '/lib/agences.php';
             require_once __DIR__ . '/lib/agences_suivi.php';
-            $brutMdn = $hBrut . "\n" . mb_substr((string) @imap_body($imap, (int) $uid, FT_UID | FT_PEEK), 0, 200000);
-            if (ags_accuse_recu((int) db()->lastInsertId(), $fromAddr, $subject, $brutMdn, $when)) continue;
+            if (ags_accuse_recu((int) db()->lastInsertId(), $fromAddr, $subject, mb_substr($brut, 0, 200000), $when)) continue;
         }
         // Un rebond (« Undelivered », « Non remis »…) : son texte BRUT, partie
         // « delivery-status » comprise, sert à retrouver l'adresse refusée.
         if (preg_match('/^(mailer-daemon|postmaster)@/i', $fromAddr) || preg_match('/undeliver|delivery status notification|non remis|non distribu|mail delivery failed|returned mail|failure notice|unzustellbar|onbestelbaar/i', $subject)) {
-            $bruts[(int) db()->lastInsertId()] = mb_substr((string) @imap_body($imap, (int) $uid, FT_UID | FT_PEEK), 0, 400000);
+            $bruts[(int) db()->lastInsertId()] = mb_substr($corpsBrut, 0, 400000);
         }
     }
-    imap_close($imap);
+    imapc_fermer($imap);
     // Les rebonds relevés ici rejoignent la fiche de l'adresse refusée.
     rebonds_rattacher($bruts);
     if ($added > 0) { try { webpush_broadcast(); } catch (Throwable $e) { /* push best-effort */ } }

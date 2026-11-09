@@ -886,6 +886,33 @@
   Réponses, tuiles « Accusé de lecture », « Brochure ouverte », « Aucun signe ≥ 7 j » (ni réponse, ni accusé, ni
   brochure) — `exp_retours_stats` : `lues`, `brochure`, `accuseDemande`, `lienEnvoye`, `sansSigne`.
 
+## Relève des e-mails reçus : client IMAP du CRM (9 nov. 2026)
+
+- Client : « j'ai des réponses de mail des agences mais je les vois pas ». Cause (diagnostic du 9 nov.) : le serveur web
+  est passé en **PHP 8.4** fin août 2026 ; l'extension `imap` a quitté PHP 8.4 (PECL) et seul `php8.1-imap` était
+  installé → `imap_open` n'existait plus, AUCUN e-mail n'était relevé depuis le **6 août 2026** (réponses des
+  candidats, des agences, rebonds, accusés). 116 e-mails aux agences partis, 0 réponse en base.
+- **`lib/imap_client.php`** : le CRM parle IMAP lui-même (TLS par `stream_socket_client`, certificat non vérifié comme
+  avant) — `imapc_ouvrir` (LOGIN, **EXAMINE** : lecture seule, rien n'est marqué lu), `imapc_chercher` (UID SEARCH
+  SINCE), `imapc_message` (UID FETCH BODY.PEEK[]<0.800000>), puis la lecture du message ici : `imapc_entete`,
+  `imapc_decoder_entete` (iconv), `imapc_adresse`, `imapc_texte` (première partie text/plain, sinon text/html sans
+  balises ; base64 / quoted-printable ; jeu de caractères → UTF-8). Plus AUCUNE fonction `imap_*` de PHP :
+  `imap_disponible()` (= openssl) remplace `function_exists('imap_open')` (`imapAvailable` de `/settings`).
+- `imap_fetch` relève **tous** les e-mails pas encore relevés (clé `ext_uid` = hôte:utilisateur:UID), les plus
+  anciens d'abord, 150 par passage (`IMAP_LOT`, 45 s au plus), `restants` rendu ; `fetchInbox` (`api.ts`) enchaîne
+  jusqu'à 6 passages. Avant : les 40 plus RÉCENTS seulement — au-delà de 40 e-mails entre deux relèves (rebonds et
+  réponses après un envoi groupé), les plus anciens n'étaient jamais relevés. Fenêtre : 30 jours, ou depuis le dernier
+  e-mail relevé moins un jour s'il est plus ancien (rattrapage), **120 jours au plus**. `imap_dernier` = dernière relève.
+- **Accusé de lecture = un VRAI accusé seulement** (`imap_est_accuse` : `report-type=disposition-notification` /
+  `message/disposition-notification`, ou l'objet « Lu : / Read: / Gelezen: … ») — avant, la seule présence de
+  « disposition-notification » dans les en-têtes suffisait : une réponse d'agence qui DEMANDE elle-même un accusé
+  (`Disposition-Notification-To`, Outlook) était prise pour un accusé et MASQUÉE. `ags_accuse_recu` suit la même règle.
+- La relève ne tourne que sur « ↻ Rafraîchir », l'ouverture de la Messagerie (et son intervalle) — le cron
+  `/cron/fetch` n'est toujours pas installé chez l'hébergeur (0 appel).
+- Diagnostic : workflow « Diagnostic des réponses des agences » (`diag-agences-mails.yml`,
+  `tools/diag-agences-mails.php`, lecture seule, NOMBRES seulement) — relève, dossiers de la boîte (e-mails d'agences
+  par dossier, jamais relevés), e-mails d'agences en base (visibles, masqués, comptés dans Retours), PHP du serveur.
+
 ## Assistant expansion et Publicités Meta (5 nov. 2026)
 
 - Client : « suivant les points décidés dans le plan d'expansion, envoyer les mails aux agences
