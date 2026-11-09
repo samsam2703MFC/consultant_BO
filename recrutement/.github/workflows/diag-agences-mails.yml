@@ -1,0 +1,32 @@
+name: Diagnostic des réponses des agences (lecture seule)
+
+# Où sont les réponses des agences ? Relève IMAP, dossiers de la boîte, e-mails en base.
+# tools/diag-agences-mails.php part par stdin, ne fait que lire et n'affiche que des nombres.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lire (aucune écriture)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          SSH="ssh -i $HOME/.ssh/id_deploy -p ${SSH_PORT:-22} $SSH_USER@$SSH_HOST"
+          $SSH 'php -f /dev/stdin' < tools/diag-agences-mails.php
+          echo "— Relèves à la main (POST /messages/fetch) dans les journaux courants —"
+          $SSH 'grep -h "messages/fetch" /var/log/apache2/*access*.log 2>/dev/null | awk "{print \$4, \$9}" | tail -8; echo "  total : $(grep -h "messages/fetch" /var/log/apache2/*access*.log 2>/dev/null | wc -l)"; echo "  cron/fetch : $(grep -h "cron/fetch" /var/log/apache2/*access*.log 2>/dev/null | wc -l) appel(s)"' || true
