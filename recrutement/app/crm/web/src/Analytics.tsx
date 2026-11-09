@@ -403,13 +403,30 @@ function Bars({ data, color = DATA_HUE, money, pct, grayLabels, empty }: {
   )
 }
 
+/** Vrai sous 760 px (téléphone), suivi au redimensionnement. */
+function useEtroit(): boolean {
+  const q = '(max-width: 760px)'
+  const [v, setV] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const f = () => setV(m.matches)
+    m.addEventListener('change', f)
+    return () => m.removeEventListener('change', f)
+  }, [])
+  return v
+}
+
 /** Colonnes verticales : axe gradué, grille discrète, emphase automatique sur
  *  le maximum (rubis) — le reste en retrait, le « non renseigné » en gris. */
 function Cols({ data, color = DATA_HUE, pale = DATA_PALE, height = 190, empty }: {
   data: { label: string; value: number; gray?: boolean }[]; color?: string; pale?: string; height?: number; empty?: string
 }) {
+  const etroit = useEtroit()
   const max = Math.max(...data.map((d) => d.value), 0)
   if (max === 0) return <div style={{ fontSize: '12.5px', color: '#B8B2A8', padding: '6px 0' }}>{empty ?? 'Aucune donnée.'}</div>
+  // Téléphone : plus de six colonnes ne tiennent pas (libellés des étapes empilés les uns sur les autres) —
+  // les mêmes chiffres en barres couchées, le libellé lisible à gauche (client, 9 nov. 2026).
+  if (etroit && data.length > 6) return <Bars data={data} color={color} grayLabels={data.filter((d) => d.gray).map((d) => d.label)} empty={empty} />
   const step = max <= 4 ? 1 : Math.ceil(max / 3)
   const top = Math.ceil(max / step) * step
   const ticks: number[] = []

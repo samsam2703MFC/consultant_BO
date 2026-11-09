@@ -209,7 +209,7 @@ export default function Newsletters(p: {
                   const du = occ.filter((o) => Number(o.date.slice(5, 7)) === i + 1)
                   return (
                     <div key={m} style={{ display: 'flex', gap: 18, padding: '12px 0', borderBottom: `1px solid ${LIGNE}`, alignItems: 'flex-start' }}>
-                      <span style={{ width: 96, flex: '0 0 auto', fontSize: 13, fontWeight: 400, paddingTop: 3, color: du.length ? '#1C1A17' : PALE, textTransform: 'capitalize' }}>{m}</span>
+                      <span className="crm-nl-mois" style={{ width: 96, flex: '0 0 auto', fontSize: 13, fontWeight: 400, paddingTop: 3, color: du.length ? '#1C1A17' : PALE, textTransform: 'capitalize' }}>{m}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         {du.length === 0 ? <span style={{ color: PALE, fontSize: 13 }}>—</span> : du.map((o) => {
                           const t = typeDe(o.typeId)
@@ -223,9 +223,9 @@ export default function Newsletters(p: {
                               <span style={{ width: 8, height: 8, borderRadius: '50%', flex: '0 0 auto', background: st.puce, border: st.bord ? `1.5px solid ${st.bord}` : 'none', boxSizing: 'border-box' }} />
                               <span style={{ width: 24, flex: '0 0 auto', textAlign: 'center', fontSize: 14 }}>{mono(t?.icone) || '✉'}</span>
                               <span style={{ width: 22, flex: '0 0 auto', fontSize: 12, color: MUT, textAlign: 'right' }}>{Number(o.date.slice(8, 10))}</span>
-                              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.titre}</span>
+                              <span className="crm-nl-titre" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.titre}</span>
                               <span className="crm-nl-quand" style={{ width: 150, flex: '0 0 auto', fontSize: 12, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{quandCourt(t, o)}</span>
-                              <span style={{ width: 96, flex: '0 0 auto', textAlign: 'right', fontSize: 12.5, fontWeight: o.statut === 'a_preparer' ? 400 : 400, color: st.fg }}>
+                              <span className="crm-nl-statut" style={{ width: 96, flex: '0 0 auto', textAlign: 'right', fontSize: 12.5, fontWeight: o.statut === 'a_preparer' ? 400 : 400, color: st.fg }}>
                                 {enCours ? '…' : o.statut === 'envoyee' && o.envoyes ? `envoyée · ${o.envoyes}` : st.label}
                               </span>
                             </button>

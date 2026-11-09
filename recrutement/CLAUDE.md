@@ -83,7 +83,10 @@
   du CRM sont dessinés AU TRAIT, dans la couleur du texte, par **Noto Emoji**
   (OFL, `src/fonts/NotoEmoji-*.woff2`) rangée DANS la famille `'Gotham UI'` par
   `unicode-range` (`styles.css`) — toute pile qui commence par `'Gotham UI'` en
-  profite, rien à changer ailleurs. Deux morceaux : `NotoEmoji-crm` (ceux du
+  profite, rien à changer ailleurs. **Leurs `@font-face` portent les MÊMES graisses
+  que Gotham UI** (400 et 700, une déclaration chacune) : déclarés en `100 900`,
+  Chromium les rangeait dans un autre groupe et ne les chargeait jamais — tous les
+  emoji sortaient en couleur (relevé au téléphone, 9 nov. 2026). Deux morceaux : `NotoEmoji-crm` (ceux du
   code + quelques courants, ~85 Ko, chargé d'office) et `NotoEmoji-autres`
   (chargé seulement quand un texte saisi en contient) ; les flèches restent au
   texte. **Jamais de U+FE0F** (le sélecteur invisible de « ✉️ », « ⚠️ »…) : le
@@ -630,6 +633,14 @@
 - Localisations : sans lieu choisi, le détail du premier lieu ne s'ajoute plus
   sous la liste (sous 1000 px, le détail REMPLACE la liste).
 - Champs à 16 px au téléphone : sinon iOS zoome à chaque saisie.
+- **Lisibilité au téléphone, 9 nov. 2026** (client, capture de la Messagerie : « certaines vues et fonctions sont
+  illisibles sur mobile ») : **Messagerie** — sous 820 px, UNE liste déroulante (`.crm-msg-dossier-mob` : Dossiers ·
+  Étiquettes · Prospects qui ont des messages, avec leurs nombres) remplace les colonnes qui défilaient de côté ;
+  « Auto : 10 s » et « Relever les e-mails » restent au bureau (`.crm-msg-auto`, `.crm-msg-relever`) ; recherche
+  « Rechercher… » (le dossier au survol). **Analyse** — `Cols` (colonnes verticales) passe en barres couchées (`Bars`)
+  sous 760 px dès qu'il y a plus de six colonnes (`useEtroit`) : les noms des 14 étapes s'empilaient. **Newsletters →
+  Calendrier** — mois en colonne de 64 px, titre de l'édition sur plusieurs lignes (`.crm-nl-mois`, `.crm-nl-titre`,
+  `.crm-nl-statut`). Contrôle : Playwright 390 × 844, un écran après l'autre.
 - **Installable sur l'écran d'accueil** : `public/manifest.webmanifest`
   (« Atelier CRM », plein écran `standalone`), icônes `public/img/icone-*.png`
   et `apple-touch-icon.png` (le « A » blanc sur bordeaux de l'onglet),

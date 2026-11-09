@@ -258,8 +258,8 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
             {smtpConfigured ? 'E-mail connecté' : 'E-mail non connecté'}
           </span>
           <button style={{ ...btn(), opacity: refreshing ? 0.6 : 1 }} disabled={refreshing} onClick={refreshNow} title="Actualiser la boîte maintenant">{refreshing ? '⟳ Actualisation…' : '⟳ Actualiser'}</button>
-          <button style={{ ...btn(), color: '#7A736A', fontWeight: 400 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Connexions → E-mail">⟳ Auto : {pollSeconds}s</button>
-          {imapConfigured && <button style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
+          <button className="crm-msg-auto" style={{ ...btn(), color: '#7A736A', fontWeight: 400 }} onClick={openSettings} title="Intervalle d'actualisation — se règle dans Paramètres → Connexions → E-mail">⟳ Auto : {pollSeconds}s</button>
+          {imapConfigured && <button className="crm-msg-relever" style={{ ...btn(), opacity: fetching ? 0.6 : 1 }} disabled={fetching} onClick={relever}>{fetching ? 'Relève…' : '⭳ Relever les e-mails'}</button>}
           <button style={btn()} onClick={openSettings}>⚙ E-mail</button>
         </div>
       </div>
@@ -269,10 +269,35 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
         <div className="crm-msg-side" style={{ background: '#fff', border: '1px solid rgba(34,34,34,.09)', borderRadius: 12, overflow: 'hidden' }}>
           <div style={{ padding: '12px 12px 4px' }}>
             <button onClick={() => setCompose({ prospect: selected && !'@#—'.includes(selected[0]) ? selected : '' })}
-              style={{ ...primary, width: '100%', padding: '12px 16px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: '0 6px 18px -8px rgba(141,29,44,.55)' }}>
+              style={{ ...primary, width: '100%', padding: '12px 16px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
               Nouveau message
             </button>
+          </div>
+          {/* Téléphone : UNE liste déroulante (dossiers, étiquettes, prospects) à la place des colonnes qui défilaient
+              de côté, coupées et illisibles (client, 9 nov. 2026). Pas d'emoji dans un <option>. */}
+          <div className="crm-msg-dossier-mob" style={{ padding: '4px 12px 12px' }}>
+            <select value={selected} onChange={(e) => goFolder(e.target.value)} aria-label="Dossier"
+              style={{ ...input, width: '100%', padding: '10px 12px', fontSize: 16 }}>
+              <optgroup label="Dossiers">
+                <option value="@recus">Boîte de réception{unreadCount ? ` · ${unreadCount} non lus` : ''}</option>
+                <option value="@nonlus">Non lus{unreadCount ? ` · ${unreadCount}` : ''}</option>
+                <option value="@envoyes">Envoyés · {nEnvoyes}</option>
+                <option value="@etapes">Étapes · {nEtapes}</option>
+                <option value="">Tous les échanges · {messages.length}</option>
+                {prospects.general > 0 && <option value="—">Sans prospect · {prospects.general}</option>}
+                <option value="@masques">Masqués · {hiddenMsgs.length}</option>
+              </optgroup>
+              {allTags.length > 0 && (
+                <optgroup label="Étiquettes">
+                  {allTags.map((t) => <option key={t} value={'#' + t}>{t}</option>)}
+                </optgroup>
+              )}
+              <optgroup label="Prospects">
+                {prospects.list.filter((p) => p.count > 0).map((p) => <option key={p.name} value={p.name}>{p.name} · {p.count}</option>)}
+                {selected && !'@#—'.includes(selected[0]) && !prospects.list.some((p) => p.count > 0 && p.name === selected) && <option value={selected}>{selected}</option>}
+              </optgroup>
+            </select>
           </div>
           <div className="crm-msg-side-scroll" style={{ maxHeight: 560, overflowY: 'auto' }}>
             <SideGroup title="Dossiers">
@@ -324,7 +349,7 @@ export default function Messagerie({ candidates, user, onUnread, initialProspect
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', borderBottom: '1px solid rgba(34,34,34,.08)', flexWrap: 'wrap' }}>
                 <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 160 }}>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B8B2A8" strokeWidth={2.2} strokeLinecap="round" style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)' }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                  <input style={{ ...input, padding: '9px 12px 9px 32px', fontSize: '13px', borderRadius: 8 }} placeholder={`Rechercher dans « ${folderLabel} »…`} value={search} onChange={(e) => setSearch(e.target.value)} />
+                  <input style={{ ...input, padding: '9px 12px 9px 32px', fontSize: '13px', borderRadius: 8 }} placeholder="Rechercher…" title={`Rechercher dans « ${folderLabel} »`} value={search} onChange={(e) => setSearch(e.target.value)} />
                 </div>
                 <span style={{ fontSize: '11.5px', color: '#B8B2A8', fontWeight: 400, whiteSpace: 'nowrap' }}>{rows.length} message{rows.length > 1 ? 's' : ''}</span>
                 {unreadCount > 0 && <button style={{ ...btn(), padding: '5px 11px', fontSize: '11.5px' }} onClick={markAll}>✓ Tout marquer lu</button>}
