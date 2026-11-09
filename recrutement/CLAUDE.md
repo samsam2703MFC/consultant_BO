@@ -892,6 +892,11 @@
   est passé en **PHP 8.4** fin août 2026 ; l'extension `imap` a quitté PHP 8.4 (PECL) et seul `php8.1-imap` était
   installé → `imap_open` n'existait plus, AUCUN e-mail n'était relevé depuis le **6 août 2026** (réponses des
   candidats, des agences, rebonds, accusés). 116 e-mails aux agences partis, 0 réponse en base.
+  · **Et surtout** (même diagnostic, une fois la boîte lisible) : la boîte OVH de l'adresse d'envoi (ssl0.ovh.net,
+  MX de atelierby.be toujours chez OVH) ne contient que 22 e-mails, le plus récent arrivé le **6 août 2026** — les
+  e-mails reçus depuis n'y RESTENT pas (redirection OVH sans copie locale, ou un logiciel de messagerie en POP qui les
+  efface du serveur). Remède côté client : OVH Manager → E-mails → l'adresse → Redirections « conserver une copie »,
+  ou le logiciel en IMAP / « laisser une copie sur le serveur ». Le CRM ne peut relever que ce qui est dans la boîte.
 - **`lib/imap_client.php`** : le CRM parle IMAP lui-même (TLS par `stream_socket_client`, certificat non vérifié comme
   avant) — `imapc_ouvrir` (LOGIN, **EXAMINE** : lecture seule, rien n'est marqué lu), `imapc_chercher` (UID SEARCH
   SINCE), `imapc_message` (UID FETCH BODY.PEEK[]<0.800000>), puis la lecture du message ici : `imapc_entete`,
