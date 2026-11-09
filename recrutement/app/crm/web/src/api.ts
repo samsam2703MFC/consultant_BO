@@ -1681,10 +1681,19 @@ export async function listMessages(opts?: { prospect?: string; hidden?: boolean 
 /** Relève la boîte de réception (IMAP) et journalise les e-mails reçus. */
 export async function fetchInbox(): Promise<{ ok: boolean; added?: number; fetched?: number; error?: string }> {
   try {
-    const r = await apiFetch('/messages/fetch', { method: 'POST' })
-    const d = await r.json().catch(() => null)
-    if (r.ok && d?.ok) return { ok: true, added: d.added, fetched: d.fetched }
-    return { ok: false, error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || `HTTP ${r.status}` }
+    // La relève prend 150 e-mails par passage : on enchaîne tant qu'il en reste (6 passages au plus).
+    let added = 0, fetched = 0
+    for (let i = 0; i < 6; i++) {
+      const r = await apiFetch('/messages/fetch', { method: 'POST' })
+      const d = await r.json().catch(() => null)
+      if (!(r.ok && d?.ok)) {
+        if (i > 0) break
+        return { ok: false, error: (d && (d.error + (d.detail ? ' — ' + d.detail : ''))) || `HTTP ${r.status}` }
+      }
+      added += d.added ?? 0; fetched += d.fetched ?? 0
+      if (!d.restants) break
+    }
+    return { ok: true, added, fetched }
   } catch { return { ok: false, error: 'network' } }
 }
 

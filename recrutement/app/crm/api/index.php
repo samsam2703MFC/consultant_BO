@@ -12742,9 +12742,15 @@ function imap_fetch(): array
     $seen = [];
     foreach (db()->query("SELECT ext_uid FROM crm_messages WHERE ext_uid IS NOT NULL") as $r) $seen[(string) $r['ext_uid']] = true;
 
-    $ids = imap_search($imap, 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"', SE_UID) ?: [];
-    rsort($ids);
-    $ids = array_slice($ids, 0, 40);
+    // Tous les e-mails des 30 derniers jours que le CRM n'a pas encore relevés, les plus anciens d'abord,
+    // IMAP_LOT par passage (le reste au passage suivant : `restants`). Avant : les 40 plus RÉCENTS
+    // seulement — quand plus de 40 e-mails arrivaient entre deux relèves (rebonds, accusés, réponses
+    // d'agences après un envoi groupé), les plus anciens n'étaient jamais relevés.
+    $tous = imap_search($imap, 'SINCE "' . date('d-M-Y', time() - 30 * 86400) . '"', SE_UID) ?: [];
+    $ids = array_values(array_filter($tous, fn ($u) => !isset($seen[$c['host'] . ':' . $c['user'] . ':' . $u])));
+    sort($ids);
+    $restants = max(0, count($ids) - IMAP_LOT);
+    $ids = array_slice($ids, 0, IMAP_LOT);
 
     $ins = db()->prepare('INSERT INTO crm_messages (prospect, direction, channel, to_addr, from_addr, subject, body, status, ext_uid, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
     $added = 0;
@@ -12764,7 +12770,10 @@ function imap_fetch(): array
         $ins->execute([$byEmail[$fromAddr] ?? null, 'entrant', 'email', null, $fromAddr ?: null, mb_substr($subject, 0, 255), $body, 'recu', $key, $when]);
         $added++;
         // Un accusé de lecture d'un e-mail aux agences : noté sur l'envoi, le message est masqué.
-        if (stripos($hBrut, 'disposition-notification') !== false || preg_match('/^\s*(lu|lues?|read|gelezen|gelesen|confirmation de lecture)\s*:/iu', $subject)) {
+        // Seulement un VRAI accusé (multipart/report « disposition-notification », ou objet « Lu : … ») :
+        // une réponse dont l'expéditeur DEMANDE un accusé (en-tête Disposition-Notification-To, fréquent
+        // chez les agences sous Outlook) était prise pour un accusé et masquée.
+        if (imap_est_accuse($hBrut, $subject)) {
             require_once __DIR__ . '/lib/agences.php';
             require_once __DIR__ . '/lib/agences_suivi.php';
             $brutMdn = $hBrut . "\n" . mb_substr((string) @imap_body($imap, (int) $uid, FT_UID | FT_PEEK), 0, 200000);
@@ -12780,7 +12789,16 @@ function imap_fetch(): array
     // Les rebonds relevés ici rejoignent la fiche de l'adresse refusée.
     rebonds_rattacher($bruts);
     if ($added > 0) { try { webpush_broadcast(); } catch (Throwable $e) { /* push best-effort */ } }
-    return ['ok' => true, 'fetched' => count($ids), 'added' => $added];
+    return ['ok' => true, 'fetched' => count($ids), 'added' => $added, 'restants' => $restants];
+}
+
+const IMAP_LOT = 150;
+
+/** Un accusé de lecture (MDN, RFC 8098) : le type du message, ou l'objet « Lu : / Read: / Gelezen: … ». */
+function imap_est_accuse(string $brut, string $sujet): bool
+{
+    return (bool) preg_match('/report-type\s*=\s*"?disposition-notification|content-type:\s*message\/disposition-notification/i', $brut)
+        || (bool) preg_match('/^\s*(lu|lues?|read|gelezen|gelesen|confirmation de lecture)\s*:/iu', $sujet);
 }
 
 // Outils en ligne de commande (tools/*.php envoyés par un workflow, ex. « Effacer un

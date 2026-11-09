@@ -125,7 +125,8 @@ function ags_accuse_recu(int $msgRow, string $de, string $sujet, string $brut, s
             $st->execute([strtolower($m[1])]);
             $s = $st->fetch() ?: null;
         }
-        $estMdn = stripos($brut, 'disposition-notification') !== false || preg_match('/^\s*(lu|lues?|read|gelezen|gelesen|confirmation de lecture)\s*:/iu', $sujet);
+        $estMdn = function_exists('imap_est_accuse') ? imap_est_accuse($brut, $sujet)
+            : (bool) preg_match('/report-type\s*=\s*"?disposition-notification|content-type:\s*message\/disposition-notification|^\s*(lu|lues?|read|gelezen|gelesen|confirmation de lecture)\s*:/imu', $brut . "\n" . $sujet);
         if (!$estMdn) return false;
         if (!$s && $de !== '') {
             // l'objet « Lu : <objet> » venu de l'adresse écrite (ou de son domaine, hors domaines publics)
