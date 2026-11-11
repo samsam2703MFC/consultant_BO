@@ -16,9 +16,9 @@ export type SousRubrique = { k: string; label: string; tip?: string }
 export type ItemRubrique = { k: Rubrique; label: string; admin?: boolean; tip: string; sous?: SousRubrique[] }
 export const FAMILLES: { titre: string; items: ItemRubrique[] }[] = [
   { titre: 'Recrutement', items: [
-    { k: 'parcours', label: 'Parcours', tip: 'Étapes (e-mails, SMS, pièces, cases à cocher), phases, qui fait quoi, motifs d’arrêt, leads sans réponse',
+    { k: 'parcours', label: 'Parcours', tip: 'Étapes (e-mails, SMS, pièces, cases à cocher), phases, qui fait quoi, motifs d’arrêt, arrivée d’un lead',
       sous: [{ k: 'etapes', label: 'Étapes, phases & qui fait quoi' }, { k: 'motifs', label: 'Motifs d’arrêt', tip: 'La liste proposée quand on arrête un parcours' },
-        { k: 'silence', label: 'Leads sans réponse', tip: 'Relance à J+7 puis clôture à J+14 des leads restés muets (éteint par défaut)' }] },
+        { k: 'arrivee', label: 'Arrivée d’un lead', tip: 'Ce qui part (ou non) tout seul quand un lead arrive' }] },
     { k: 'questionnaires', label: 'Questionnaires', tip: 'Formulaires envoyés aux candidats, pondération, traductions' },
     { k: 'rendezvous', label: 'Rendez-vous', tip: 'Créneaux proposés, lieux et responsables de site',
       sous: [{ k: 'creneaux', label: 'Créneaux proposés' }, { k: 'lieux', label: 'Lieux & responsables de site' }] },
@@ -81,7 +81,7 @@ export function rubriqueDe(t: string, ancre = ''): Rubrique {
     case 'general':
       if (/campagne/.test(a)) return 'campagnes'
       if (/lieux|creneau|rendez/.test(a)) return 'rendezvous'
-      if (/motif|silence|sans-reponse/.test(a)) return 'parcours'
+      if (/motif|silence|sans-reponse|arrivee/.test(a)) return 'parcours'
       return 'contacts'
     case 'integrations':
       if (/sms/.test(a)) return 'sms'
@@ -113,7 +113,7 @@ export function sousDe(r: Rubrique, ancre = ''): string {
     : r === 'meta' ? [[/publicite/, 'publicites']]
     : r === 'donnees' ? [[/tf-?buddy/, 'tfbuddy'], [/scouting|faisabilite/, 'scouting']]
     : r === 'contacts' ? [[/notif/, 'notifications']]
-    : r === 'parcours' ? [[/motif/, 'motifs'], [/silence|sans-reponse/, 'silence']]
+    : r === 'parcours' ? [[/motif/, 'motifs'], [/silence|sans-reponse|arrivee/, 'arrivee']]
     : []
   for (const [re, k] of t) if (re.test(a)) return k
   return it.sous[0].k

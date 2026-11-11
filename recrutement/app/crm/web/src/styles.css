@@ -1025,3 +1025,19 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ann-champs { grid-template-columns: 1fr !important; }
   .crm-ann-grille { grid-template-columns: 1fr !important; }
 }
+
+/* Localisations → Par province (11 nov. 2026) : au téléphone la ligne passe sur deux lignes — le nom, puis les colonnes. */
+@media (max-width: 760px) {
+  .crm-lp { padding: 14px 12px 32px !important; }
+  .crm-lp-th { display: none !important; }
+  .crm-lp-tr { flex-wrap: wrap; row-gap: 4px; padding-top: 7px !important; padding-bottom: 7px !important; }
+  .crm-lp-nm { flex: 1 1 100% !important; }
+  .crm-lp-note { display: none; }
+  .crm-lp-btn { width: auto !important; margin-left: auto; }
+  .crm-lp-c { width: auto !important; text-align: left !important; font-size: 12px; }
+  .crm-lp-nb::after { content: ' ' attr(data-l); color: #7A736A; }
+  .crm-lp-zero, .crm-lp-ag { display: none !important; }
+  .crm-lp-sc { gap: 8px !important; }
+  .crm-lp-sc > span { width: auto !important; }
+  .crm-lp-cand { flex-wrap: wrap; padding-left: 14px !important; }
+}

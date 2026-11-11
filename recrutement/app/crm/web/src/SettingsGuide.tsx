@@ -65,7 +65,7 @@ export const INDEX: Entree[] = [
   { label: 'Qui fait quoi (consultant par étape)', tab: 'parcours', sous: 'etapes', keys: 'qui fait quoi consultant responsable étape' },
   { label: 'Traductions NL / EN des e-mails', tab: 'parcours', sous: 'etapes', where: 'Recrutement › Parcours › une étape › 2. Envois', keys: 'traduction langue néerlandais anglais nl en' },
   { label: "Motifs d'arrêt du parcours", tab: 'parcours', sous: 'motifs', keys: 'arrêt abandon motif raison clôture stop' },
-  { label: 'Leads sans réponse (relance J+7, clôture J+14)', tab: 'parcours', sous: 'silence', keys: 'relance suivi inactivité rappel automatique délai lead silence' },
+  { label: 'Arrivée d’un lead (e-mail et SMS automatiques)', tab: 'parcours', sous: 'arrivee', keys: 'accusé automatique arrivée lead nouveau e-mail sms relance' },
   { label: 'Formulaires & pondération', tab: 'questionnaires', keys: 'formulaire questionnaire question points pondération score public lien test' },
   { label: 'Créneaux de rendez-vous', tab: 'rendezvous', sous: 'creneaux', keys: 'créneau créneaux horaire disponibilité agenda rendez-vous' },
   { label: 'Lieux de rendez-vous & responsables de site', tab: 'rendezvous', sous: 'lieux', keys: 'lieu rendez-vous adresse entretien visio bureau couleur responsable site' },

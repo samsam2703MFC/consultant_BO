@@ -539,7 +539,11 @@ function lead_mails(PDO $pdo, array $v): array
     // votre demande, on vous rappelle sous 48 h » serait faux. Seule exception :
     // un compte espace candidat vient d'être ouvert — son mot de passe ne
     // voyage QUE dans cet e-mail.
-    $accuse = !$existant || !empty($v['accountCreated']);
+    // Client, 11 nov. 2026 : « retire l'envoi par mail automatique des candidats ». L'accusé (et son SMS) ne part
+    // plus tout seul : le lead attend dans ✦ Nouveaux et son premier e-mail part de l'envoi groupé, aperçu d'abord
+    // (fl_premier_mail, qui n'appelle pas cette fonction). Réglage CRM « Arrivée d'un lead » (lead_accuse_auto,
+    // éteint d'office) pour le rallumer. L'alerte à l'équipe, elle, part toujours.
+    $accuse = (!$existant || !empty($v['accountCreated'])) && setting('lead_accuse_auto') === '1';
     $lang = tr_lang($v['lang'] ?? 'fr');
     if ($accuse) {
         // Accusé unique = e-mail de la 1re étape « Dossier reçu » (fin du doublon

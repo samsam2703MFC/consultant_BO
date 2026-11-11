@@ -57,6 +57,8 @@ export function VueLieux(p: {
   onRenvoyerEtape1?: (k: string) => void
   onCarte: () => void
   onGerer: () => void
+  /** « 🗂 Par province » : province › arrondissement › localité, score et CA du Scouting. */
+  onProvinces?: () => void
   onImplantation: (id: string) => void
   /** « 📁 Fichiers » du lieu : business plans, plans, études, devis, photos. */
   onFichiers?: (oppId: number) => void
@@ -80,6 +82,7 @@ export function VueLieux(p: {
             <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }}>Localisations</h1>
             <span style={{ fontSize: '12px', color: MUT }}>{p.lieux.filter((l) => !l.sansLieu).length}</span>
             <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 10 }}>
+              {p.onProvinces && <button type="button" onClick={p.onProvinces} style={lien} title="Province › arrondissement › localité, score et CA du Scouting">🗂 Par province</button>}
               <button type="button" onClick={p.onCarte} style={lien}>🗺 Carte</button>
               <button type="button" onClick={p.onGerer} style={lien}>✎ Gérer</button>
             </span>

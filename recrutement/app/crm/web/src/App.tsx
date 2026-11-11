@@ -45,7 +45,7 @@ import { estNoteLead, lireNoteLead, GrilleReponses, type NoteLead } from './note
 import SettingsHub from './SettingsHub'
 import { FAMILLES, RUBRIQUES, rubriqueDe, sousDe, SOUS_PAR_ANCRE, type Rubrique } from './parametres'
 import RechercheGlobale, { type EcranCherchable } from './RechercheGlobale'
-type OngletParcours = 'etapes' | 'motifs' | 'silence'
+type OngletParcours = 'etapes' | 'motifs' | 'arrivee'
 import SettingsGuide, { rubriquesARegler, INDEX as INDEX_REGLAGES, cheminDe as cheminReglage } from './SettingsGuide'
 import FormFillModal from './FormFill'
 import ApercuAccuse from './ApercuAccuse'
@@ -72,6 +72,7 @@ import type { CibleScouting } from './VueScouting'
 const VueScouting = lazy(() => import('./VueScouting'))
 import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee } from './VueCandidats'
 import { VueLieux, type LieuVue } from './VueLieux'
+import { VueProvinces } from './VueProvinces'
 import { VueEtape, type DossierEtape } from './VueEtape'
 import { VueNouveaux } from './VueNouveaux'
 import { listImmersions, listImplantations, mailsEtapes, retirerAnnexeEtape, smsPremierMail, envoyerSmsPremierMail, raisonSmsPremier, telLisible, libelleSmsStatut, type ImmersionDay, type ImplListItem, type FichierProjet, type SmsPremier } from './api'
@@ -597,6 +598,7 @@ export default function App() {
   const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
   const [fvOuvert, setFvOuvert] = useState<string | null>(null)
   const [reseauOnglet, setReseauOnglet] = useState<'tableau' | 'baux'>(() => (routeSection('reseau') === 'baux' ? 'baux' : 'tableau'))
+  const [lieuxOnglet, setLieuxOnglet] = useState<'liste' | 'provinces'>(() => (routeSection('localisations') === 'provinces' ? 'provinces' : 'liste'))
   const [biensOnglet, setBiensOnglet] = useState<'tableau' | 'annonces'>(() => (routeSection('biens-proposes') === 'annonces' ? 'annonces' : 'tableau'))
   const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
@@ -2520,6 +2522,7 @@ export default function App() {
     if (v === 'newsletters') section = nlOnglet
     if (v === 'reseau') section = reseauOnglet
     if (v === 'biens') section = biensOnglet
+    if (v === 'lieux') section = lieuxOnglet === 'provinces' ? 'provinces' : ''
     if (v === 'settings') {
       section = settingsTab
       if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a
@@ -2563,7 +2566,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuxOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
   // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
   // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
   useEffect(() => {
@@ -2607,7 +2610,7 @@ export default function App() {
     if (v === 'newsletters') setNlOnglet((r.section || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
     if (v === 'reseau') setReseauOnglet(r.section === 'baux' ? 'baux' : 'tableau')
     if (v === 'biens') setBiensOnglet(r.section === 'annonces' ? 'annonces' : 'tableau')
-    if (v === 'lieux') setLieuSel(r.id || null)
+    if (v === 'lieux') { setLieuSel(r.id || null); setLieuxOnglet(r.section === 'provinces' ? 'provinces' : 'liste') }
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
@@ -3914,7 +3917,17 @@ export default function App() {
             />
           )}
           {/* ---- LOCALISATIONS : chaque lieu et ce qu'il faut faire pour le développer ---- */}
-          {s.view === 'lieux' && (
+          {s.view === 'lieux' && lieuxOnglet === 'provinces' && (
+            <VueProvinces
+              candidates={s.candidates} opportunities={s.opportunities} stages={s.stages} phases={phases}
+              oppDe={oppDe} lieuDe={(c) => lieuDe(c).label}
+              onOuvrirCandidat={(i) => ouvrirParcours(i)}
+              onOuvrirLieu={(k) => { setLieuSel(k); setLieuDetailMobile(true); setLieuxOnglet('liste') }}
+              onFlash={(t) => showFlash(false, t)}
+              onListe={() => setLieuxOnglet('liste')}
+            />
+          )}
+          {s.view === 'lieux' && lieuxOnglet === 'liste' && (
             <VueLieux
               lieux={lieuxVue}
               selection={lieuSel && lieuxVue.some((l) => l.k === lieuSel) ? lieuSel : lieuxVue[0]?.k ?? null}
@@ -3927,6 +3940,7 @@ export default function App() {
               onRenvoyerEtape1={(k) => setRenvoiE1(k)}
               onCarte={() => aller('locations')}
               onGerer={() => aller('emplacements')}
+              onProvinces={() => setLieuxOnglet('provinces')}
               onImplantation={(id) => { if (id) setImplAssistant({ implId: id }); else aller('emplacements') }}
               onFichiers={(id) => { setProjetSel(id); aller('fichiers') }}
               onCampagnes={() => allerReglages('campagnes')}
@@ -4679,11 +4693,11 @@ export default function App() {
               {s.openIdx === 0 && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#EDE7DE', border: '1px solid rgba(107,68,32,.18)', borderRadius: 10, padding: '10px 13px', marginBottom: 14 }}>
                   <span style={{ flex: '1 1 260px', fontSize: '12.5px', color: '#6b4420', lineHeight: 1.5 }}>
-                    Part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram).
+                    {settings?.leadAccuseAuto ? <>Part <b>tout seul</b> à chaque nouvelle demande (page franchise, Facebook / Instagram).</> : <>Part depuis ✦ Nouveaux → « Envoyer aux N — aperçu d'abord » : plus rien ne part tout seul.</>}
                   </span>
                   <button onClick={() => setApercuAccuseOuvert(true)} title="Ce que reçoit le candidat, dans sa langue, annexes comprises"
                     style={{ flex: '0 0 auto', border: '1px solid ' + ACCENT, background: '#fff', color: ACCENT, borderRadius: 8, padding: '8px 16px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    👁 Voir l'e-mail automatique
+                    👁 Voir le premier e-mail
                   </button>
                 </div>
               )}

@@ -906,6 +906,34 @@
   Réponses, tuiles « Accusé de lecture », « Brochure ouverte », « Aucun signe ≥ 7 j » (ni réponse, ni accusé, ni
   brochure) — `exp_retours_stats` : `lues`, `brochure`, `accuseDemande`, `lienEnvoye`, `sansSigne`.
 
+## Localisations → « Par province » : province › arrondissement › localité, score et CA du Scouting (11 nov. 2026)
+
+- Client : « diviser, pour les candidats et les emplacements, les provinces, ensuite arrondissement, ensuite localité ;
+  sur un bouton directement dans cette liste, générer un score et un CA via le Scouting, avec édition ou correction
+  manuelle possible » ; maquettes a (arbre) et b (localité dépliée, fenêtre de correction) validées, « ok code tout ».
+- **Écran** `VueProvinces.tsx` : Localisations → « 🗂 Par province » (`#/localisations/par-province`, état `lieuxOnglet`
+  d'App, `SECTIONS.localisations`) ; « ◧ Liste des lieux » revient aux volets. Afficher Candidats et emplacements ·
+  Candidats · Emplacements ; Déplier Provinces · Arrondissements · Localités ; recherche (déplie ce qu'elle trouve).
+  Colonnes FIXES : candidats 72 · emplacements 96 · score 58 (rectangle : vert ≥ 65, ambre ≥ 50, rouge dessous) ·
+  CA / an HT 104 · Scouting 158. Une localité dépliée montre ses EMPLACEMENTS (Type en colonne de 96 px, score et CA
+  propres) et ses CANDIDATS (badge d'étape, nom, lieu ; un clic ouvre la fiche). Au téléphone : nom, puis « 2 cand. ·
+  1 empl. », score, CA, bouton (`.crm-lp-*`).
+- **Tout est déduit** : localité = la COMMUNE du code postal (table bpost) ; un candidat est rangé par l'emplacement qu'il
+  vise (`oppDe`), son propre code postal quand il vise une zone (« Province de … ») ou rien, sinon « Sans localité » ;
+  un emplacement (ni archivé ni zone) par son code postal, sinon sa ville. Arrondissement = code INS de la commune :
+  `arrondissements.data.ts` (GÉNÉRÉ par `tools/arrondissements-be.py` depuis `tools/fixtures/communes-ins.csv` —
+  Wikidata — et la table bpost, ne pas éditer ; chargé à la demande), province = celle du code postal.
+- **Scouting** : « ⚡ Estimer » (localité ou emplacement), « ⚡ Estimer les N » (province : celles pas encore estimées),
+  « ⚡ Estimer tout le réseau » (action principale), « ↻ » relance, « ■ Arrêter ». Une file, UNE à la fois, par le moteur
+  du Scouting (`etudierZone`, `moteurScouting.ts`) : la commune = tous ses codes postaux ; un emplacement = sa zone de
+  chalandise, sinon sa position, sinon son code postal ; relu jusqu'à ce que le Scouting ne bouge plus (12 s au plus).
+- **Serveur** `lib/localites.php` : `crm_localite_estim` (clé `c:<commune>` / `o:<id>` ; Scouting : score, CA TTC / HT
+  = TTC ÷ 1,06, ménages, concurrents, codes, date, qui ; correction : score, CA HT, motif, date, qui ; drapeau
+  `localites_schema_v`). `GET /localites/estimations`, `PUT /localites/estimations` {cle, scouting} ou {cle, manuel}
+  (`manuel: null` = retirée). **La correction l'emporte et relancer le Scouting ne l'écrase pas.** Un clic sur score / CA
+  ouvre la fenêtre (z-index 250, Échap) : la valeur du Scouting, score, CA HT, pourquoi, « ↺ Valeur du Scouting ».
+  Audit `localite_correction`.
+
 ## Biens proposés → « Annonces trouvées » : les sites des agences (11 nov. 2026)
 
 - Client : « un récupérateur d'annonces avec photos — chercher les annonces pertinentes et en créer des fiches » ;
@@ -1953,7 +1981,7 @@
   lisible — paramètre, sous-paramètre ; audit complet de la logique et de la visibilité ») : toute rubrique qui portait
   plusieurs blocs a ses sous-menus (`sous` de `FAMILLES`) et la page n'en montre qu'UN, ouvert d'office, sans repli
   (`SettingsHub` prop `sous`, contexte `seul` de `Section`) — Parcours (Étapes, phases & qui fait quoi · Motifs d'arrêt ·
-  Leads sans réponse) · Rendez-vous (Créneaux proposés · Lieux & responsables de site) · Page franchise (Offre, chiffres &
+  Arrivée d'un lead) · Rendez-vous (Créneaux proposés · Lieux & responsables de site) · Page franchise (Offre, chiffres &
   équipe · Carrousel photos · Carrousel vidéos) · Mise en page (Documents · E-mails) · Meta (Formulaires de prospects ·
   Publicités) · Données du réseau (Cockpit · TF Buddy · Étude de faisabilité) · Contacts & notifications (Contacts ·
   Notifications). Le sous-menu est dans l'adresse (`#/parametres/meta/publicites` ; `sousDe`, `SOUS_PAR_ANCRE`,
@@ -2629,12 +2657,16 @@
   ne répond « inchangé » que si les deux concordent. Une fiche EXISTANTE
   modifiée hors CRM (note, langue, activité) fait toujours avancer `state_rev`.
 - **Cron** : `GET /cron/fetch` (toutes les 5 min, chez l'hébergeur) porte le
-  rattrapage Meta horaire, les leads sans réponse et les relances d'immersion.
+  rattrapage Meta horaire et les relances d'immersion (les leads sans réponse sont retirés, 11 nov. 2026).
   Il note `cron_last_run` ; le bloc Meta dit en rouge s'il ne tourne plus
   (> 2 h) et affiche l'échec du dernier rattrapage automatique (`meta_cron_result`).
-- « Leads sans réponse » : ne compte comme réponse qu'un message entrant
-  POSTÉRIEUR au premier e-mail (+60 s) ; et un dossier n'est clôturé qu'après
-  avoir effectivement reçu sa relance.
+- **Arrivée d'un lead : rien ne part tout seul au candidat** (client, 11 nov. 2026 : « retire l'envoi par mail
+  automatique des candidats » ; maquette validée) — l'accusé « Dossier reçu » (et le SMS qui le suit) d'un NOUVEAU lead
+  (page franchise, Meta direct) ne part que si le réglage `lead_accuse_auto` vaut '1' (`lead_mails`, API franchise ;
+  ÉTEINT d'office). L'équipe est toujours prévenue ; le lead attend dans ✦ Nouveaux, le premier e-mail part de l'envoi
+  groupé (aperçu d'abord). Paramètres → Recrutement → Parcours → **« Arrivée d'un lead »** (`ArriveeLeadBlock`,
+  `leadAccuseAuto` de `/settings`) : deux interrupteurs — l'e-mail « Dossier reçu » tout seul, et le SMS tout seul
+  (`smsPremierAuto`, grisé quand l'e-mail est éteint). Les anciennes ancres « leads sans réponse » y mènent.
 
 ## Premier e-mail de contact — qui l'a reçu, qui ne l'a pas reçu
 
@@ -2935,16 +2967,9 @@
   reste — « Rouvrir le parcours »). Une relance de parcours = un rappel posé à la main, ou par
   « 📞 Traiter l'appel » qui en pose un selon l'issue : a répondu (libre) ·
   en attente (J+7) · pas de réponse (J+2).
-- **Une seule exception, demandée ensuite** : « Leads sans réponse »
-  (`lead_silence_run`). Un lead resté à la PREMIÈRE étape qui n'a jamais
-  donné signe de vie reçoit UNE relance du même e-mail à J+7, puis son
-  dossier se clôture à J+14 (motif paramétrable). **Éteint par défaut** —
-  Paramètres → Paramètres généraux → « ⏳ Leads sans réponse », avec un
-  bouton de simulation qui nomme les dossiers concernés sans rien envoyer.
-- Tout signe de vie l'arrête : message entrant, questionnaire rempli,
-  rendez-vous, rappel ouvert, étape franchie, activité postérieure au
-  premier e-mail. En cas d'erreur de lecture on considère qu'il a répondu :
-  **on ne clôture jamais dans le doute.**
+- « Leads sans réponse » (`lead_silence_run` : relance du 1er e-mail à J+7, clôture à J+14) est **RETIRÉ** (client,
+  11 nov. 2026 : « retire aussi la relance ») — fonctions, route `/leads-silence/apercu`, réglages `lead_silence*`
+  (restés en base, plus lus) et son passage dans `crm_passes`. Ne pas le remettre.
 - Visible à deux endroits : colonne « Rappel » du Parcours (triable) et
   carte « Prochaine étape » de la fiche. Les rappels échus (ou du jour)
   remontent en plus dans **Parcours → « À traiter »** (badge « Rappel échu »,

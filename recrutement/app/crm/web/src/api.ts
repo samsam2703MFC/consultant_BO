@@ -1362,7 +1362,8 @@ export type AiSettings = {
   // Phases du parcours : tranches d'étapes nommées et colorées (Paramètres → Étapes).
   phases?: Phase[]
   /** Leads sans réponse : une relance, puis une clôture. */
-  leadSilence?: { on: boolean; relance: number; cloture: number; motif: string; notify: boolean }
+  /** L'e-mail « Dossier reçu » part-il tout seul à l'arrivée d'un lead ? (éteint d'office depuis le 11 nov. 2026) */
+  leadAccuseAuto?: boolean
   // Templates d'e-mails prédéfinis à l'arrêt du parcours (facultatif ; défauts front sinon).
   closureTemplates?: { name: string; subject: string; body: string; nl?: { subject: string; body: string }; en?: { subject: string; body: string } }[]
   dsConfigured?: boolean; dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string
@@ -1438,7 +1439,7 @@ export async function saveSettings(data: {
   costFixed?: number; costSignature?: number; costAds?: number; costFairs?: number
   closureReasons?: string[]
   phases?: Phase[]
-  leadSilence?: { on?: boolean; relance?: number; cloture?: number; motif?: string; notify?: boolean }
+  leadAccuseAuto?: boolean
   dsIntegrationKey?: string; dsUserId?: string; dsAccountId?: string; dsBaseUri?: string; dsAuthBase?: string; dsPrivateKey?: string
   metaAppId?: string; metaAppSecret?: string; metaPageId?: string; metaPageToken?: string; metaCallbackUrl?: string
   /** Seuls les formulaires envoyés changent ; « langue de Meta + aucun » est gardé
@@ -2357,20 +2358,6 @@ export async function submitImmersion(data: {
   } catch { return 'Connexion impossible. Réessayez dans un instant.' }
 }
 
-/**
- * Ce que le prochain passage ferait, sans rien envoyer ni clôturer.
- * Un réglage qui décide de fermer des dossiers doit pouvoir se regarder
- * avant d'être allumé.
- */
-export async function apercuLeadsSansReponse(): Promise<{ relances: number; clotures: number; candidats: { nom: string; action: string; jours: number }[] } | null> {
-  try {
-    const r = await apiFetch('/leads-silence/apercu')
-    if (!r.ok) return null
-    const d = await r.json()
-    return { relances: Number(d?.relances ?? 0), clotures: Number(d?.clotures ?? 0), candidats: Array.isArray(d?.candidats) ? d.candidats : [] }
-  } catch { return null }
-}
-
 /* ---- Formulaires Facebook / Instagram (Meta Lead Ads) ---- */
 export type MetaEtape = { titre: string; ok: boolean; detail: string }
 /** Vérifie la Page et le jeton, abonne la Page et l'application (adresse de rappel).
@@ -2932,6 +2919,18 @@ export const ecrireCriteresAnnonces = (c: AnnonceCriteres) => agJson<{ ok: boole
 export const creerBienAnnonce = (id: number, b: Partial<AgenceBien> & { parking?: string; dispo?: string; expansionId?: number | null; photos: number[] }) =>
   agJson<{ ok: boolean; bien: AgenceBien; photos: number; photosRatees: number }>(`/annonces/${id}/bien`, 'POST', b)
 export const urlPhotoAnnonce = (id: number, i: number, l = 900) => `${BASE}/annonces/${id}/photo/${i}?l=${l}`
+
+/* ============ Localisations par province : score et CA du Scouting, corrections (lib/localites.php) ============ */
+export type LocEstimation = {
+  cle: string
+  scouting: { score: number | null; caTtc: number | null; caHt: number | null; menages: number | null; concurrents: number | null; codes: number | null; le: string; par: string } | null
+  manuel: { score: number | null; caHt: number | null; motif: string; le: string; par: string } | null
+}
+export const lireEstimationsLocalites = () => agJson<{ estimations: Record<string, LocEstimation> }>('/localites/estimations', 'GET')
+export const ecrireEstimationScouting = (cle: string, e: { score: number; caTtc: number; menages: number; concurrents: number; codes: number }) =>
+  agJson<{ ok: boolean; estimation: LocEstimation }>('/localites/estimations', 'PUT', { cle, scouting: e })
+export const ecrireCorrectionLocalite = (cle: string, m: { score: number | null; caHt: number | null; motif: string } | null) =>
+  agJson<{ ok: boolean; estimation: LocEstimation }>('/localites/estimations', 'PUT', { cle, manuel: m })
 
 /* ============ Countdown d'ouverture (lib/countdown.php) ============ */
 export type CdnLigne = 'A' | 'D' | 'F' | 'C'
