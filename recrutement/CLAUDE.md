@@ -740,6 +740,18 @@
   (rayon, dépense, emprise, sensibilité, passage, seuil, données). `peindreCa()` : une seule image (canvas → `L.imageOverlay`,
   lignes espacées en Mercator), opacité 0,62, sous les autres tracés ; couleur `couleurCa` (`CA_ROUGE` 500 000 →
   `CA_VERT` 1 500 000, du rouge au vert) ; légende en tête. Un clic sur la carte évalue toujours le point.
+  · **Plan d'expansion « Mes zones candidates »** (client, 11 nov. 2026 : « faire un plan d'expansion aussi avec les zones
+  candidates, sélectionnées avec l'aide de la map — choix en toggle » ; maquette validée) : bascule en tête du plan
+  « Automatique · N par province | Mes zones candidates · N » (`planSource` 'auto' | 'cand', choix du poste
+  `atelierby.scouting.planSource`, `setSourcePlan`). En « cand », `planSelectionCandidates()` = TOUTES les zones retenues
+  (`state.candidates`, `crm_scouting_candidate`) des provinces cochées (et de l'arrondissement filtré), au score — ni plafond
+  par province, ni écart minimum, ni seuil ; province = celle gardée à l'ajout, sinon la commune la plus proche
+  (`provCodeDe`). Même document, PDF FR | NL, CSV et « ✦ Assistant expansion » ; titre, sous-titre et méthode propres
+  (`titreCand`, `sousCand`, `methodeCand`, `scouting-plan-i18n.js`). Sur la carte : le bouton de la fiche s'appelle
+  « ＋ Retenir comme zone candidate » (déjà retenue à 300 m près : « ✓ Zone candidate nº N · Plan d'expansion › »), les zones
+  retenues sont des ronds verts NUMÉROTÉS dans l'ordre du plan (`candidatesOrdre`), et l'onglet « CA potentiel » porte
+  l'encart « Mes zones candidates · N » (les 5 premières, « Plan d'expansion › » = le plan en mode cand,
+  `ouvrirPlanCandidates`).
 - **Agences** (vue `agences`, `VueAgences.tsx`, `api/lib/agences.php`, routes
   `/agences*`) : liste au milieu, fiche à droite (comme Localisations ; sous
   1000 px la fiche remplace la liste).

@@ -273,6 +273,13 @@ export function renderMapUi(c, x){
     <div style="font-size:11px;color:var(--color-text-muted);line-height:1.4">Un clic évalue un point dans son rayon ; les outils à gauche dessinent la zone — cercle, polygone, rectangle, isochrone.</div>
   </div>
 
+  ${c.candEncart ? `
+  <div class="sc-cand-encart" style="position:absolute;bottom:14px;right:12px;z-index:500;background:var(--color-surface);border:0.5px solid var(--color-border-tertiary);border-radius:12px;padding:10px 14px;width:268px;font-size:12px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:${c.candEncart.n ? 6 : 0}px"><span style="flex:1">Mes zones candidates · ${c.candEncart.n}</span>${c.candEncart.n ? `<button ${x.A(c.candEncart.plan)} style="border:0;background:none;padding:0;color:var(--color-primary);font:inherit;font-size:12px;cursor:pointer">Plan d’expansion ›</button>` : ''}</div>
+    ${c.candEncart.lignes.map(l => `<div ${x.A(l.aller)} style="display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer" title="Voir sur la carte"><span style="width:20px;height:20px;border-radius:50%;background:#1b5e20;color:#fff;font-size:10px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto">${l.num}</span><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.nom)}</span><span style="color:var(--color-text-muted);white-space:nowrap">${esc(l.ca)}</span></div>`).join('')}
+    ${c.candEncart.autres ? `<div style="color:var(--color-text-muted);font-size:11px;margin-top:2px">+ ${c.candEncart.autres} autre${c.candEncart.autres > 1 ? 's' : ''}</div>` : ''}
+    ${c.candEncart.n ? '' : `<div style="color:var(--color-text-muted);font-size:11px">Aucune zone retenue.</div>`}
+  </div>` : ''}
   <div class="sc-etat" style="position:absolute;bottom:14px;left:14px;z-index:500;background:var(--color-surface);border:0.5px solid var(--color-border-tertiary);border-radius:10px;padding:8px 12px;font-size:11px;color:var(--color-text-muted)">${live('statsLine', esc, c)}</div>
 
   ${c.wiz.fait && !c.wiz.etape ? `
@@ -321,7 +328,8 @@ export function renderRight(c, x){
     <div style="font-size:11px;color:var(--color-text-muted);margin-bottom:14px">${esc(c.selCaDetail)}</div>
     ${c.selDisque ? `<div style="font-size:11px;line-height:1.5;color:var(--color-text);background:var(--color-background-secondary);border-radius:8px;padding:9px 11px;margin-bottom:14px">${esc(c.selDisque)}</div>` : ''}
 
-    <button ${x.A(c.addCandidate)} class="btn-primary" style="width:100%;padding:10px">Ajouter aux candidats</button>
+    ${c.selRetenue ? `<div style="display:flex;align-items:center;gap:8px;border:0.5px solid var(--color-border-tertiary);border-radius:8px;padding:9px 12px;font-size:12px;color:#1b5e20">✓ Zone candidate nº${c.selRetenue.num}<button ${x.A(c.selRetenue.plan)} class="btn-secondary" style="margin-left:auto;padding:4px 9px;font-size:11px">Plan d’expansion ›</button></div>`
+      : `<button ${x.A(c.addCandidate)} class="btn-primary" style="width:100%;padding:10px" title="L’ajouter aux zones candidates : elle entre dans le plan d’expansion « Mes zones candidates »">＋ Retenir comme zone candidate</button>`}
     <button ${x.A(c.ouvrirDossier)} class="btn-secondary" style="width:100%;padding:9px;margin-top:8px;font-size:12px">Éditer le dossier d'implantation</button>
 
     <div style="display:flex;align-items:baseline;justify-content:space-between;margin:20px 0 4px">
@@ -918,6 +926,9 @@ function renderPlan(c, x){
     <div style="position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--color-surface);border-bottom:0.5px solid var(--color-border-tertiary);flex:0 0 auto;flex-wrap:wrap">
       <div class="t-section-title" style="font-size:16px">Plan d'expansion</div>
       <div style="font-size:11px;color:var(--color-text-muted);white-space:nowrap">${d.enCours ? 'temps de route en cours…' : `${d.nPts} ouverture${d.nPts > 1 ? 's' : ''} · ${esc(Math.round(d.total).toLocaleString('fr-BE'))} €`}</div>
+      <div class="sc-seg sc-plan-source" role="group" aria-label="D’où viennent les ouvertures du plan">
+        ${d.sources.map(o => `<button ${x.A(o.go)} class="${o.on ? 'on' : ''}" title="${esc(o.tip)}" aria-pressed="${o.on ? 'true' : 'false'}">${esc(o.nom)}</button>`).join('')}
+      </div>
       <div style="position:relative">
         <button ${x.A(ps.toggle)} class="btn-secondary" style="${btn};display:inline-flex;align-items:center;gap:6px${ps.ouvert ? ';border-color:var(--color-primary);color:var(--color-primary)' : ''}" aria-expanded="${ps.ouvert ? 'true' : 'false'}">Provinces : <b style="font-weight:600">${esc(ps.label)}</b><span style="font-size:9px">▾</span></button>
         ${ps.ouvert ? provListe(ps, x, esc) : ''}
@@ -945,7 +956,8 @@ function renderPlan(c, x){
     </div>
     <div id="sc-plan" class="sc-scroll" style="flex:1;overflow:auto;padding:18px 16px 28px">
       <style>${DOSS_CSS}</style>
-      ${d.aucuneProv ? `<div class="sc-doss" style="text-align:center;padding:48px 24px"><div class="t-section-title" style="font-size:16px">Aucune province cochée</div><div class="mut" style="font-size:12.5px;margin-top:10px">Ouvrez la liste « Provinces » et cochez celles du plan — une seule suffit pour un plan de province.</div></div>`
+      ${d.sansCandidates ? `<div class="sc-doss" style="text-align:center;padding:48px 24px"><div class="t-section-title" style="font-size:16px">Aucune zone candidate dans le plan</div><div class="mut" style="font-size:12.5px;margin-top:10px">${esc(d.sansCandidates)}</div></div>`
+        : d.aucuneProv ? `<div class="sc-doss" style="text-align:center;padding:48px 24px"><div class="t-section-title" style="font-size:16px">Aucune province cochée</div><div class="mut" style="font-size:12.5px;margin-top:10px">Ouvrez la liste « Provinces » et cochez celles du plan — une seule suffit pour un plan de province.</div></div>`
         : d.enCours ? `<div class="sc-doss sc-attente" style="text-align:center;padding:48px 24px">
         <div class="t-section-title" style="font-size:16px">Temps de route en cours…</div>
         <div style="font-size:12.5px;margin-top:10px">${d.calc ? `${d.calc.examinees} zone${d.calc.examinees > 1 ? 's' : ''} examinée${d.calc.examinees > 1 ? 's' : ''} · ${d.calc.retenues} retenue${d.calc.retenues > 1 ? 's' : ''} · ${d.calc.appels} appel${d.calc.appels > 1 ? 's' : ''} au service de routage` : 'préparation'}</div>

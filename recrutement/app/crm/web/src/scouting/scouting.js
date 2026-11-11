@@ -619,6 +619,9 @@ export class Scouting {
       planRoute: true, planSel: null, planCalc: null,
       // Le CA annuel estimé minimum d'une ouverture du plan (0 = aucun).
       planCaMin: 0,
+      // D'où viennent les ouvertures du plan (client, 11 nov. 2026) : « auto » = les meilleures zones de chaque province,
+      // « cand » = les zones candidates retenues sur la carte (« Retenir comme zone candidate »). Choix du poste.
+      planSource: (typeof localStorage !== 'undefined' && (() => { try { return localStorage.getItem('atelierby.scouting.planSource') } catch (e) { return null } })()) === 'cand' ? 'cand' : 'auto',
       // La langue du document (fr / nl), la page affichée (« synthese » ou le
       // code d'une province), la liste des provinces dépliée, les réglages en
       // cours d'édition dans la modale (null = fermée) et les cartes des pages
@@ -1664,9 +1667,11 @@ export class Scouting {
     if (this.raster) this.raster._peindre();
     (this.rasters || []).forEach(r => r._peindre());
     this.el.classList.toggle('sc-dessine', (s.tool || 'point') !== 'point');
-    s.candidates.forEach(c => {
-      L.circleMarker([c.lat, c.lng], { renderer: this.vecR, radius: 6, color: '#1b5e20', weight: 2, fillColor: '#FAC775', fillOpacity: 1 })
-        .bindPopup('<div class="sc-pop"><b>' + esc(c.name) + '</b><br>CA estimé : ' + fmtEur(c.ca) + '</div>').addTo(this.gSel);
+    // Les zones candidates retenues, numérotées dans l'ordre du plan « Mes zones candidates » (au score).
+    this.candidatesOrdre().forEach((c, i) => {
+      L.marker([c.lat, c.lng], { zIndexOffset: 800, icon: L.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11],
+        html: '<div style="width:22px;height:22px;border-radius:50%;background:#1b5e20;border:2px solid #fff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-family:inherit;box-sizing:border-box">' + (i + 1) + '</div>' }) })
+        .bindPopup('<div class="sc-pop"><b>' + (i + 1) + ' · ' + esc(c.name) + '</b><br>Score ' + c.score + ' · CA estimé : ' + fmtEur(c.ca) + '</div>').addTo(this.gSel);
     });
   }
 
@@ -2239,6 +2244,7 @@ export class Scouting {
   // tout le pays, et la clé qui dit si la sélection par la route est à jour.
   planSelection(){
     const s = this.state;
+    if (s.planSource === 'cand') return this.planSelectionCandidates();
     const N = Math.max(1, Math.min(10, s.planN || 5)), seuil = !!s.planSeuil;
     const minutes = Math.max(0, +s.planEcart || 0), ecartKm = minutes * 45 / 60;
     const ouverts = (s.magasins || []).filter(m => m.ouvert && m.lat != null && m.lng != null)
@@ -2254,6 +2260,45 @@ export class Scouting {
     const cut = minutes / 60 * 140;
     const cle = route ? [this._top5Key, N, seuil, caMin, minutes, !!s.planReseau, ouverts.map(m => m.lat.toFixed(4) + ',' + m.lng.toFixed(4)).join(';')].join('#') : '';
     return { N: N, seuil: seuil, caMin: caMin, minutes: minutes, ecartKm: ecartKm, cut: cut, ouverts: ouverts, groupes: groupes, cands: cands, route: route, cle: cle };
+  }
+
+  // La province d'une zone retenue : son nom (gardé à l'ajout), sinon la commune la plus proche.
+  provCodeDe(c){
+    const p = PROV.find(x => x.name === c.prov || x.code === c.prov);
+    if (p) return p.code;
+    let best = null, dm = Infinity;
+    (this.state.communes || []).forEach(m => { const d = dist(c.lat, c.lng, m.lat, m.lng); if (d < dm){ dm = d; best = m; } });
+    return best ? best.prov : '';
+  }
+
+  // Le plan en mode « Mes zones candidates » : TOUTES les zones retenues des provinces cochées (et de l'arrondissement
+  // filtré), dans l'ordre du score — ni plafond par province, ni écart minimum, ni seuil : c'est l'équipe qui les a choisies.
+  planSelectionCandidates(){
+    const s = this.state, shops = this.shops();
+    const ouverts = (s.magasins || []).filter(m => m.ouvert && m.lat != null && m.lng != null)
+      .map(m => ({ lat: +m.lat, lng: +m.lng, nom: m.nom || m.name || '', fixe: true }));
+    const parCode = {};
+    (s.candidates || []).forEach(c => {
+      if (c.lat == null || c.lng == null) return;
+      const code = this.provCodeDe(c);
+      if (!code || !s.prov[code]) return;
+      if (s.arr !== 'all' && c.arr && c.arr !== s.arr) return;
+      (parCode[code] || (parCode[code] = [])).push({ commune: c.commune || c.name || '', arr: c.arr || '', lat: +c.lat, lng: +c.lng,
+        score: +c.score || 0, ca: +c.ca || 0, hh: +c.hh || 0, n: +c.n || 0, emprise: c.emprise != null ? +c.emprise : 0, candId: c.id, date: c.date || '' });
+    });
+    const groupes = PROV.filter(p => parCode[p.code]).map(p => ({ code: p.code, prov: p.name,
+      communes: (s.communes || []).filter(c => c.prov === p.code).length, shops: shops.filter(x => x.prov === p.code).length,
+      zones: parCode[p.code].sort((a, b) => (b.score - a.score) || (b.ca - a.ca)) }));
+    const cands = [];
+    groupes.forEach(g => g.zones.forEach(z => cands.push(Object.assign({ prov: g.prov, code: g.code }, z))));
+    cands.sort((a, b) => (b.score - a.score) || (b.ca - a.ca));
+    return { N: 1000, seuil: false, caMin: 0, minutes: 0, ecartKm: 0, cut: 0, ouverts: ouverts, groupes: groupes, cands: cands, route: false, cle: '', source: 'cand' };
+  }
+
+  setSourcePlan(v){
+    try { localStorage.setItem('atelierby.scouting.planSource', v); } catch (e) { /* stockage refusé */ }
+    this.oublierPdf('planPdf');
+    this.setPlan({ planSource: v, planSel: null, planCalc: null, planOnglet: 'synthese' });
   }
 
   planDonnees(){
@@ -2322,14 +2367,15 @@ export class Scouting {
     const H = t.hyp;
     return {
       t: t, lang: t.lang, enCours: enCours, calc: s.planCalc, route: P.route, cut: cut,
-      titre: t.titre(tous.length, nProv),
+      source: P.source || 'auto',
+      titre: P.source === 'cand' ? t.titreCand(tous.length, nProv) : t.titre(tous.length, nProv),
       date: f.date(),
       N: N, seuil: seuil, minScore: s.minScore, caMin: caMin, caMinTxt: caMinTxt, minutes: minutes, ecartes: ecartes, ecartTxt: ecartTxt,
       total: total, hhTot: hhTot, nPts: tous.length, nProv: nProv, caReseau: caReseau, nReseau: reseau.length,
-      sousTitre: [t.parProvMax(N), seuil ? t.scoreMin(s.minScore) : t.sansScore].join(' · ') + caMinTxt + (minutes ? ' · ' + t.ecartCourt(minutes) : ''),
+      sousTitre: P.source === 'cand' ? t.sousCand : [t.parProvMax(N), seuil ? t.scoreMin(s.minScore) : t.sansScore].join(' · ') + caMinTxt + (minutes ? ' · ' + t.ecartCourt(minutes) : ''),
       resume: [
         [t.rCa, f.eur(total), t.parSemaine(f.eur(total / 52))],
-        [t.rOuv, String(tous.length), t.parProvMax(N) + (seuil ? ', ' + t.scoreMin(s.minScore) : '') + caMinTxt + (ecartKm > 0 ? ' · ' + t.entreElles(minutes) + (P.route ? t.parRoute : '') + (ecartes ? ' · ' + t.ecartees(ecartes) : '') : '')],
+        [t.rOuv, String(tous.length), P.source === 'cand' ? t.sousCand : t.parProvMax(N) + (seuil ? ', ' + t.scoreMin(s.minScore) : '') + caMinTxt + (ecartKm > 0 ? ' · ' + t.entreElles(minutes) + (P.route ? t.parRoute : '') + (ecartes ? ' · ' + t.ecartees(ecartes) : '') : '')],
         [t.rMen, f.nf(hhTot), tous.length ? t.parPoint(f.nf(hhTot / tous.length)) : ''],
         caReseau ? [t.rRes, f.eur(caReseau), t.resAjout(reseau.length, Math.round(total / caReseau * 100))] : [t.rMoy, tous.length ? f.eur(total / tous.length) : '—', t.surM2(s.surface)]
       ],
@@ -2340,7 +2386,7 @@ export class Scouting {
       selHh: selHh, selN: selN, selDens: selDens,
       classement: tous.slice().sort((a, b) => b.ca - a.ca).slice(0, 10),
       carteNote: t.carteNote,
-      methode: t.methode({ R: R, N: N, seuil: seuil, minScore: s.minScore, caMin: caMin ? f.eur(caMin) : '', ecartTxt: ecartTxt, ecartes: ecartes }),
+      methode: P.source === 'cand' ? t.methodeCand({ R: R }) : t.methode({ R: R, N: N, seuil: seuil, minScore: s.minScore, caMin: caMin ? f.eur(caMin) : '', ecartTxt: ecartTxt, ecartes: ecartes }),
       hypotheses: [
         [H.depense, H.parAn(f.eur(s.spend))], [H.passage, f.pct(s.passage, 0)], [H.surface, s.surface + ' m²'],
         [H.emprise, s.emprise > 0 ? H.imposee(f.pct(s.emprise, 0)) : H.calculee(f.pct(s.empriseMax, 0))], [H.compK, String(s.compK).replace('.', ',')],
@@ -2481,7 +2527,13 @@ export class Scouting {
       .concat(d.provinces.map(p => ({ k: p.code, nom: (PROV.find(x => x.code === p.code) || {}).name || p.nom, n: p.lignes.length, on: onglet === p.code, go: () => self.ongletPlan(p.code) })));
     const pCour = onglet !== 'synthese' ? d.provinces.find(p => p.code === onglet) : null;
     const etoiles = v => (+v).toFixed(1).replace('.', ',') + ' ★';
-    const resume = [
+    const nCand = (s.candidates || []).length;
+    const resume = d.source === 'cand' ? [
+      nCand + ' zone' + (nCand > 1 ? 's' : '') + ' candidate' + (nCand > 1 ? 's' : '') + ' retenue' + (nCand > 1 ? 's' : '') + ' sur la carte',
+      d.nPts + ' dans les provinces cochées',
+      'dans l’ordre du score',
+      'rayon ' + s.radius.toFixed(1).replace('.', ',') + ' km · concurrent dès ' + etoiles(s.weak) + ' · fort dès ' + etoiles(s.thresh)
+    ] : [
       d.N + ' par province au plus',
       d.seuil ? 'score ≥ ' + s.minScore : 'sans score minimum',
       d.caMin ? 'CA ≥ ' + fmtEur(d.caMin) : 'sans CA minimum',
@@ -2494,6 +2546,10 @@ export class Scouting {
     return Object.assign(d, {
       img: s.planImg, busy: s.planBusy, fichier: s.planPdf || null, cartesBusy: s.planCartesBusy, onglet: onglet, onglets: onglets,
       cartes: s.planCartes, provSel: provSel, resumeReglages: resume,
+      sources: [['auto', 'Automatique · ' + (s.planN || 5) + ' par province', 'Les meilleures zones de chaque province cochée, au score'],
+        ['cand', 'Mes zones candidates · ' + nCand, 'Les zones retenues sur la carte (« Retenir comme zone candidate »), dans les provinces cochées']]
+        .map(([k, nom, tip]) => ({ k: k, nom: nom, tip: tip, on: (s.planSource || 'auto') === k, go: () => self.setSourcePlan(k) })),
+      sansCandidates: d.source === 'cand' && !d.nPts ? (nCand ? 'Aucune de vos ' + nCand + ' zones candidates n’est dans les provinces cochées.' : 'Aucune zone candidate retenue : sur la carte (ou l’onglet « CA potentiel »), cliquez un point puis « Retenir comme zone candidate ».') : '',
       arrFiltre: s.arr !== 'all' ? { nom: s.arr, retirer: () => self.setPlan({ arr: 'all' }) } : null,
       aucuneProv: !cochees.length,
       langues: LANGUES.map(([code, nom]) => ({ code: code, nom: nom, on: s.planLang === code, go: () => self.setLangPlan(code) })),
@@ -4668,6 +4724,12 @@ export class Scouting {
     else this.evaluate(+c.lat, +c.lng);
   }
 
+  // Les zones candidates dans l'ordre du plan « Mes zones candidates » : le score, puis le CA.
+  candidatesOrdre(){ return (this.state.candidates || []).filter(c => c.lat != null && c.lng != null).slice().sort((a, b) => ((+b.score || 0) - (+a.score || 0)) || ((+b.ca || 0) - (+a.ca || 0))); }
+  // La zone affichée dans la fiche est-elle déjà retenue ? (à 300 m près)
+  candidateDe(x){ if (!x) return null; const l = this.candidatesOrdre(); const i = l.findIndex(c => dist(x.lat, x.lng, +c.lat, +c.lng) < 0.3); return i < 0 ? null : { c: l[i], num: i + 1 }; }
+  ouvrirPlanCandidates(){ this.setSourcePlan('cand'); this.ouvrirPlan(); }
+
   addCandidate(){
     const s = this.state, x = s.sel, self = this;
     if (!x) return;
@@ -4687,7 +4749,7 @@ export class Scouting {
     ls.set('cand', list);
     if (this.useApi()) apiWrite('POST', '/scouting/candidates', c);
     this.setState({ candidates: list });
-    this.notify('Zone ajoutée aux candidats — ' + x.commune + ' · ' + fmtEur(x.ca));
+    this.notify('Zone candidate retenue — ' + x.commune + ' · ' + fmtEur(x.ca) + ' : elle entre dans le plan « Mes zones candidates »');
   }
 
   removeCandidate(c){
@@ -5466,6 +5528,13 @@ export class Scouting {
         };
       }) : [],
       addCandidate: () => self.addCandidate(),
+      selRetenue: (() => { const r = self.candidateDe(s.sel); return r ? { num: r.num, plan: () => self.ouvrirPlanCandidates() } : null; })(),
+      // Sur la carte du CA potentiel : l'encart des zones retenues et le lien vers le plan « Mes zones candidates ».
+      candEncart: s.view === 'map' && s.layers.caHeat && !s.plan && !s.dossier ? (() => {
+        const l = self.candidatesOrdre();
+        return { n: l.length, plan: () => self.ouvrirPlanCandidates(), lignes: l.slice(0, 5).map((c, i) => ({ num: i + 1, nom: c.commune || c.name, ca: fmtEur(c.ca),
+          aller: () => { if (self.map) self.map.setView([+c.lat, +c.lng], 12); self.candEval(c); } })), autres: Math.max(0, l.length - 5) };
+      })() : null,
       exportCsv: () => self.exportCsv(),
       nCandidates: s.candidates.length,
       noCandidates: s.candidates.length === 0,
