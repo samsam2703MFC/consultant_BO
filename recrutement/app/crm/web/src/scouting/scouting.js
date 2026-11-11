@@ -179,6 +179,7 @@ const villeMagasin = n => { const m = /\s[-–—]\s([^-–—]+)$/.exec(n || ''
 const nomMagasin = n => 'magasin de ' + (villeMagasin(n) || 'réseau');
 const ISO_CHOIX = [['auto10', '10 min en voiture'], ['auto15', '15 min en voiture'], ['auto20', '20 min en voiture'], ['pedestrian15', '15 min à pied']];
 const LEAFLET_DIR = 'assets/vendor/leaflet/';
+const CA_ROUGE = 500000, CA_VERT = 1500000;   // carte du CA potentiel : rouge en dessous, vert au-dessus
 const GRID_URL = 'geo/population_grid_2021.json';   // grille 1 km² du recensement 2021 (StatBel, diffusion Eurostat)
 const LS = 'ceo_scouting';
 
@@ -1630,6 +1631,7 @@ export class Scouting {
       });
     } catch (e) { console.error('[scouting] zones prioritaires', e); }
     else if (this.gPrio._map){ try { this.map.removeLayer(this.gPrio); } catch (e) { /* déjà retiré */ } }
+    this.peindreCa();
     this.gHeat.clearLayers();
     if (s.layers.heat) try {
       if (!this.gHeat._map) this.map.addLayer(this.gHeat);
@@ -1805,6 +1807,106 @@ export class Scouting {
   filteredCommunes(){
     const s = this.state;
     return s.communes.filter(c => s.prov[c.prov] && (s.arr === 'all' || c.arr === s.arr) && c.hh >= s.minHh);
+  }
+
+  /* ---------- carte du CA potentiel de toute la Belgique (11 nov. 2026) ----------
+   * Client : « dans la carte, un onglet où la carte de Belgique est la heat map du
+   * CA par an (suivant la concurrence et les calculs), de rouge < 500 000 € à vert
+   * + de 1 500 000 € ». Chaque maille d'environ 1,5 km reçoit le CA du MODÈLE au
+   * point (la même règle qu'evaluate : ménages du rayon × dépense × emprise
+   * réduite par la concurrence, ÷ (1 − passage)) ; peint en une seule image posée
+   * sur la carte, lignes espacées en Mercator pour tomber juste. Calculée une
+   * fois par jeu d'hypothèses (mémorisée), seulement là où des gens habitent. */
+  grilleCa(){
+    const g = this._grid, s = this.state;
+    if (!g || !s.communes.length) return null;
+    const R = s.radius;
+    const key = [R, s.spend, s.passage, s.emprise, s.empriseMax, s.compK, s.hhSize, s.thresh, s.weak, this._rev, s.bakeries.length].join('|');
+    if (this._caKey === key) return this._caVal;
+    let S = 90, N = -90, W = 180, E = -180;
+    Object.keys(g.buckets).forEach(k => g.buckets[k].forEach(c => {
+      if (c[0] < S) S = c[0]; if (c[0] > N) N = c[0]; if (c[1] < W) W = c[1]; if (c[1] > E) E = c[1];
+    }));
+    if (!(N > S)) return null;
+    S -= 0.01; N += 0.01; W -= 0.015; E += 0.015;
+    const shops = this.shops();
+    const kLng = 111 * Math.cos((S + N) / 2 * Math.PI / 180);
+    const bLat = Math.max(R, 0.5) / 111, bLng = Math.max(R, 0.5) / kLng, bucket = {};
+    shops.forEach(x => { const k = Math.floor(x.lat / bLat) + ',' + Math.floor(x.lng / bLng); (bucket[k] || (bucket[k] = [])).push(x); });
+    const eMax = (s.empriseMax || 30) / 100;
+    const merc = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360));
+    const yS = merc(S), yN = merc(N);
+    const cols = Math.round((E - W) * kLng / 1.5), rows = Math.round((N - S) * 111 / 1.5);
+    const val = new Float32Array(cols * rows);   // 0 = personne n'habite là
+    let n = 0, max = 0;
+    for (let i = 0; i < rows; i++){
+      const y = yN - (i + 0.5) / rows * (yN - yS);
+      const lat = (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * 180 / Math.PI;
+      for (let j = 0; j < cols; j++){
+        const lng = W + (j + 0.5) / cols * (E - W);
+        if (this.householdsIn(lat, lng, 0.9) < 1) continue;    // hors du territoire habité
+        const hh = this.householdsIn(lat, lng, R);
+        const bi = Math.floor(lat / bLat), bj = Math.floor(lng / bLng);
+        let load = 0;
+        for (let a = bi - 1; a <= bi + 1; a++) for (let b = bj - 1; b <= bj + 1; b++){
+          const l = bucket[a + ',' + b]; if (!l) continue;
+          for (let q = 0; q < l.length; q++){
+            const d = dist(lat, lng, l[q].lat, l[q].lng);
+            if (d <= R) load += this.strength(l[q]) * (1 - d / R * 0.6) * (this.isStrong(l[q]) ? 1.5 : 1);
+          }
+        }
+        const auto = Math.max(0.04, Math.min(eMax, eMax / (1 + (s.compK || 0.22) * load)));
+        const emprise = s.emprise > 0 ? s.emprise / 100 : auto;
+        const ca = hh * s.spend * emprise / (1 - s.passage / 100);
+        val[i * cols + j] = Math.max(1, ca); n++; if (ca > max) max = ca;
+      }
+    }
+    this._caKey = key;
+    this._caVal = { S: S, N: N, W: W, E: E, cols: cols, rows: rows, val: val, n: n, max: max, url: null };
+    return this._caVal;
+  }
+
+  // rouge sous 500 000 €, vert au-delà de 1 500 000 €, du rouge au vert entre les deux
+  couleurCa(ca){
+    const t = Math.max(0, Math.min(1, (ca - CA_ROUGE) / (CA_VERT - CA_ROUGE)));
+    return 'hsl(' + Math.round(t * 120) + ',68%,' + Math.round(46 - 8 * t) + '%)';
+  }
+
+  peindreCa(){
+    const s = this.state;
+    if (!s.layers.caHeat){
+      if (this.gCa && this.gCa._map){ try { this.map.removeLayer(this.gCa); } catch (e) { /* déjà retiré */ } }
+      return;
+    }
+    try {
+      const gc = this.grilleCa();
+      if (!gc) return;
+      if (!gc.url){
+        const cv = document.createElement('canvas');
+        cv.width = gc.cols; cv.height = gc.rows;
+        const ctx = cv.getContext('2d');
+        for (let i = 0; i < gc.rows; i++) for (let j = 0; j < gc.cols; j++){
+          const v = gc.val[i * gc.cols + j];
+          if (!v) continue;
+          ctx.fillStyle = this.couleurCa(v);
+          ctx.fillRect(j, i, 1, 1);
+        }
+        gc.url = cv.toDataURL('image/png');
+        if (this.gCa){ try { this.map.removeLayer(this.gCa); } catch (e) { /* déjà retiré */ } this.gCa = null; }
+      }
+      if (!this.gCa){
+        this.gCa = L.imageOverlay(gc.url, [[gc.S, gc.W], [gc.N, gc.E]], { opacity: 0.62, interactive: false, className: 'sc-ca-img' });
+      }
+      if (!this.gCa._map) this.gCa.addTo(this.map);
+      this.gCa.bringToBack();
+    } catch (e) { console.error('[scouting] carte du CA', e); }
+  }
+
+  // l'onglet « CA potentiel » : la carte, toute la Belgique, la heat map seule allumée en plus des réglages courants
+  ouvrirCarteCa(){
+    this._scroll['sc-table'] = 0;
+    this.setState({ view: 'map', compare: false, layers: Object.assign({}, this.state.layers, { caHeat: true, heat: false }) });
+    setTimeout(() => { try { if (this.map){ this.map.invalidateSize(); this.map.fitBounds([[49.49, 2.54], [51.51, 6.41]]); } } catch (e) { /* carte non prête */ } }, 60);
   }
 
   /* ---------- population : grille 1 km² du recensement 2021 ---------- */
@@ -5123,7 +5225,7 @@ export class Scouting {
       minHh: s.minHh, slideMinHh: this.slide('minHh', v => parseInt(v, 10)), setMinHh: e => self.setState({ minHh: parseInt(e.target.value, 10) }),
       radius: s.radius, slideRadius: this.slide('radius', parseFloat), setRadius: e => self.setParam({ radius: parseFloat(e.target.value) }),
       thresh: s.thresh, slideThresh: this.slide('thresh', parseFloat), setThresh: e => self.setParam({ thresh: parseFloat(e.target.value) }),
-      layersPlus: [['prio', 'Zones prioritaires'], ['zoning', 'Zoning d\'activité'], ['heat', 'Densité de ménages'], ['roads', 'Axes pendulaires']]
+      layersPlus: [['prio', 'Zones prioritaires'], ['zoning', 'Zoning d\'activité'], ['heat', 'Densité de ménages'], ['caHeat', 'CA potentiel par an'], ['roads', 'Axes pendulaires']]
         .map(([k, name]) => ({ name: name, on: !!s.layers[k], toggle: layerToggle(k) })),
       layersMinus: [['excl', 'Zones d\'exclusion'], ['shops', 'Boulangeries concurrentes'], ['cluster', 'Regrouper les points au dézoom']]
         .map(([k, name]) => ({ name: name, on: !!s.layers[k], toggle: layerToggle(k) })),
@@ -5253,7 +5355,11 @@ export class Scouting {
         return 'Clique le point de départ : la zone atteignable est calculée sur les routes.';
       })(),
       effacerZone: () => { self.cancelDraw(); self.setState({ sel: null }); },
-      legend: [
+      legend: (s.layers.caHeat ? [
+        { color: self.couleurCa(CA_VERT), label: 'CA estimé ≥ ' + fmtEur(CA_VERT) + ' / an' },
+        { color: self.couleurCa((CA_ROUGE + CA_VERT) / 2), label: 'Autour de ' + fmtEur((CA_ROUGE + CA_VERT) / 2) },
+        { color: self.couleurCa(CA_ROUGE), label: 'CA estimé < ' + fmtEur(CA_ROUGE) + ' / an' }
+      ] : []).concat([
         { color: R_COL.high, label: 'Note 4,5 et plus' },
         { color: R_COL.mid, label: 'Note 3,5 – 4,5' },
         { color: R_COL.low, label: 'Note inférieure à 3,5' },
@@ -5263,7 +5369,7 @@ export class Scouting {
         { color: '#1b5e20', label: 'Zone prioritaire — score élevé' },
         { color: '#FAC775', label: 'Zone candidate retenue' },
         { color: 'rgba(107,122,143,.5)', label: 'Zoning d\'activité, de commerce, de vente' }
-      ],
+      ]),
       ville: s.ville,
       setVille: e => self.setState({ ville: e.target.value }),
       // Entrée ouvre la première trouvée : la liste est juste dessous, mais on
@@ -5460,13 +5566,17 @@ export class Scouting {
       hasZoneCol: !!x,
 
       /* ----- vues tabulaires ceo_ ----- */
-      views: [['map', 'Carte'], ['zones', 'Zones candidates'], ['concurrents', 'Concurrents'], ['arrondissements', 'Arrondissements'], ['top5', 'Top 5 par province']]
-        .map(([k, label]) => ({
-          label: label,
-          color: s.view === k ? 'var(--color-primary)' : 'var(--color-text-muted)',
-          border: s.view === k ? 'var(--color-primary)' : 'transparent',
-          go: () => { self._scroll['sc-table'] = 0; self.setState({ view: k, compare: false }); }
-        })),
+      views: [['map', 'Carte'], ['caHeat', 'CA potentiel'], ['zones', 'Zones candidates'], ['concurrents', 'Concurrents'], ['arrondissements', 'Arrondissements'], ['top5', 'Top 5 par province']]
+        .map(([k, label]) => {
+          const on = k === 'caHeat' ? s.view === 'map' && !!s.layers.caHeat : k === 'map' ? s.view === 'map' && !s.layers.caHeat : s.view === k;
+          return {
+            label: label,
+            color: on ? 'var(--color-primary)' : 'var(--color-text-muted)',
+            border: on ? 'var(--color-primary)' : 'transparent',
+            go: k === 'caHeat' ? () => self.ouvrirCarteCa()
+              : () => { self._scroll['sc-table'] = 0; self.setState(k === 'map' ? { view: k, compare: false, layers: Object.assign({}, s.layers, { caHeat: false }) } : { view: k, compare: false }); }
+          };
+        }),
       isZones: s.view === 'zones',
       isConc: s.view === 'concurrents',
       isArr: s.view === 'arrondissements',

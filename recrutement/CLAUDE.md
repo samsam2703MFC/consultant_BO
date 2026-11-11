@@ -731,6 +731,15 @@
   `#scouting=lat,lng` / `#scouting=&cp=…` → `localiserLieu`) : la carte
   attend la fin du chargement (2 min au plus) puis `evaluate(lat, lng)`.
   · Barre de commande : « Étude de faisabilité », « Agences ».
+  · **Onglet « CA potentiel »** (client, 11 nov. 2026 : « dans la carte, un onglet où la carte de Belgique est la heat map du
+  CA par an, suivant la concurrence et les calculs, de rouge < 500 000 € à vert + de 1 500 000 € ») : entre « Carte » et
+  « Zones candidates » ; ouvre la carte sur toute la Belgique avec la couche `caHeat` (aussi dans « Ce que la carte montre »
+  → « CA potentiel par an »). `grilleCa()` (`scouting.js`) : une maille d'environ 1,5 km sur l'emprise de la grille de
+  population, seulement là où des gens habitent ; CA TTC du MODÈLE au point = la règle d'`evaluate` (ménages du rayon ×
+  dépense × emprise réduite par les concurrents du rayon, forts × 1,5, ÷ (1 − passage)) ; mémorisée par jeu d'hypothèses
+  (rayon, dépense, emprise, sensibilité, passage, seuil, données). `peindreCa()` : une seule image (canvas → `L.imageOverlay`,
+  lignes espacées en Mercator), opacité 0,62, sous les autres tracés ; couleur `couleurCa` (`CA_ROUGE` 500 000 →
+  `CA_VERT` 1 500 000, du rouge au vert) ; légende en tête. Un clic sur la carte évalue toujours le point.
 - **Agences** (vue `agences`, `VueAgences.tsx`, `api/lib/agences.php`, routes
   `/agences*`) : liste au milieu, fiche à droite (comme Localisations ; sous
   1000 px la fiche remplace la liste).
