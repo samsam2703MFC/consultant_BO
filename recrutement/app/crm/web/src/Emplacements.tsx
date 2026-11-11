@@ -11,6 +11,7 @@ import {
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
 import NewsletterEmplacements, { candidatsRelies } from './NewsletterEmplacements'
+import AssistantEmplacements from './AssistantEmplacements'
 import { useGeoBe } from './geoBe'
 import type { Candidate, Phase } from './data'
 import NouvelEmplacement from './NouvelEmplacement'
@@ -45,7 +46,7 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau, candidates, oppDe, nEtapes, phases, onFlash, onEditeurNl }: {
+export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau, candidates, oppDe, nEtapes, phases, onFlash, onEditeurNl, smsPret, moi }: {
   onOpenImplantation?: (implId: string) => void
   /** L'assistant du dossier d'implantation d'un emplacement précis (interrupteur « Emplacement » de la ligne). */
   onAssistant?: (oppId: number) => void
@@ -63,6 +64,8 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   phases?: Phase[]
   onFlash?: (ok: boolean, t: string) => void
   onEditeurNl?: (editionId: number) => void
+  smsPret?: boolean
+  moi?: string
 }) {
   const [items, setItems] = useState<Opportunity[]>([])
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
@@ -116,6 +119,7 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   const geo = useGeoBe()
   const [coches, setCoches] = useState<Set<number>>(new Set())
   const [nlPour, setNlPour] = useState<Opportunity[] | null>(null)
+  const [assistantNl, setAssistantNl] = useState(false)
   const [valides, setValides] = useState<Record<string, unknown> | null>(null)
   useEffect(() => { if (candidates) void lireReseau().then((r) => setValides(r?.valides ?? {})) }, [])
   const load = () => Promise.all([lireOpportunites().then((o) => { setLu(true); setLectureKo(o === null); if (o) setItems(o) }), listImplantations().then(setImpls)])
@@ -251,6 +255,10 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: '12.5px', color: '#5C5852', cursor: 'pointer' }}>
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Voir les archivés
           </label>
+          {candidates && oppDe && (
+            <button type="button" onClick={() => setAssistantNl(true)} title="Générer de nouveaux emplacements, les valider et prévenir les candidats (e-mail, SMS)"
+              style={{ ...btn(), padding: '10px 16px', fontSize: '13.5px' }}>✦ Assistant nouveaux emplacements</button>
+          )}
           <button onClick={openNew} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: ACCENT, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 18px', fontSize: '13.5px', fontWeight: 400, cursor: 'pointer', fontFamily: FONT }}>+ Ajouter un emplacement</button>
         </div>
       </div>
@@ -511,6 +519,11 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
         </div>
       )}
       {assistant && <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setAssistant(false)} onCree={() => void load()} />}
+      {assistantNl && candidates && oppDe && (
+        <AssistantEmplacements opportunities={items} candidates={candidates} oppDe={oppDe} nEtapes={nEtapes ?? 14} phases={phases ?? []} kinds={KINDS}
+          smsPret={!!smsPret} moi={moi ?? ''} onFerme={() => { setAssistantNl(false); void load(); void lireReseau().then((r) => setValides(r?.valides ?? {})) }}
+          onFlash={(ok, t) => (onFlash ? onFlash(ok, t) : window.alert(t))} onMaj={() => void load()} />
+      )}
       {nlPour && geo && candidates && oppDe && (
         <NewsletterEmplacements opps={nlPour} geo={geo} candidates={candidates} oppDe={oppDe} nEtapes={nEtapes ?? 14} phases={phases ?? []}
           onFerme={() => setNlPour(null)} onFlash={(ok, t) => (onFlash ? onFlash(ok, t) : window.alert(t))}

@@ -1071,3 +1071,11 @@ button, input, select, textarea { font-family: inherit; }
   .crm-nle-loc { display: none !important; }
   .crm-nle-th span:nth-child(3) { display: none; }
 }
+
+/* Assistant nouveaux emplacements (11 nov. 2026) : au téléphone, en-têtes de colonnes masqués, lignes repliées. */
+@media (max-width: 760px) {
+  .crm-aem-th { display: none !important; }
+  .crm-aem-tr, .crm-aem-tr > div { flex-wrap: wrap; }
+  .crm-aem-src { display: none !important; }
+  .crm-aem-pied > * { flex: 1 1 auto; }
+}

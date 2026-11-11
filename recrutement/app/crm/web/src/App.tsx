@@ -4247,7 +4247,7 @@ export default function App() {
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
           {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => setImplAssistant({ implId })} onAssistant={(oppId) => setImplAssistant({ oppId })}
             candidates={s.candidates} oppDe={oppDe} nEtapes={s.stages.length} phases={phases} onFlash={showFlash}
-            onEditeurNl={(id) => { setNlOuvrir(id); aller('newsletters') }} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
+            onEditeurNl={(id) => { setNlOuvrir(id); aller('newsletters') }} smsPret={!!settings?.smsConfigured} moi={user?.name ?? ''} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} onEmplacement={allerEmplacement} />}
 

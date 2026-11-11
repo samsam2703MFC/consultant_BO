@@ -1028,6 +1028,29 @@
   « Ouvrir dans l'éditeur › » ouvre cette édition dans Newsletters (prop `ouvrirEdition` de `Newsletters`, état `nlOuvrir`
   d'App) pour la retoucher avant l'envoi. Bilan : envoyés, échecs, non traduits, écartés, déjà reçue.
 
+## Emplacements → « ✦ Assistant nouveaux emplacements » (11 nov. 2026)
+
+- Client : « un assistant : générer les nouveaux emplacements, valider les nouveaux emplacements, envoyer une newsletter
+  aux candidats (avec ou sans SMS) » ; maquette validée (« oui code le »). Bouton à côté de « + Ajouter un emplacement »
+  (Gérer les emplacements) → `AssistantEmplacements.tsx` (portail z-index 230, rail de 4 étapes, Échap / ✕ demandent
+  confirmation dès qu'un emplacement est créé — il reste dans la liste).
+  1. **Générer** : propositions des annonces « dans les critères » (`criteresDe`), des zones candidates du Scouting
+  (`GET /expansions` → `zones` ; CA HT = TTC ÷ 1,06) et des biens « Retenu » sans emplacement (`/agences/biens`), filtrables
+  par source, plus « ＋ À la main » par code postal ; colonnes fixes (source · surface · loyer · score · CA HT · « Déjà là ? »).
+  Un code postal qui a déjà un emplacement (non archivé, pas une zone) ou un autre lieu coché (« même code postal ») n'est
+  pas recréé. Type à la création : Prospection (d'office) ou Disponible. « Créer » = `saveOpportunity` (nature emplacement,
+  CA prévu = le CA proposé) ; un bien d'agence reçoit son `oppId`.
+  2. **Valider** : code postal, zone de chalandise (« à tracer » se fait dans Éditer — avertissement, pas un blocage), CA
+  potentiel HT (champ ; « ⚡ Estimer (Scouting) » = `etudierZone` sur le code postal), score, pré-étude (« 📄 Créer le PDF » =
+  `pdfZone` puis `market-file` slot pre), « Valider » = `validerReseau` (la case du bloc Réseau ; exige code postal et CA).
+  3. **Newsletter** : `useNlLieux` / `NlReglages` / `NlApercu` (`NewsletterEmplacements.tsx`, LA même fenêtre que le ✉ des
+  emplacements) sur les seuls emplacements validés, plus **« Prévenir aussi par SMS »** (grisé sans SMS connecté) : textes
+  FIXES FR / NL / EN `SMS_EMPLACEMENT` modifiables ({prenom} {ville} {moi}), compteur `coutSms`, colonne SMS des
+  destinataires (mobile · « ⚠ fixe » · « sans mobile », `e164` / `smsMobile`), aperçu en bulle.
+  4. **Envoyer** : récapitulatif (créés, validés, e-mails par langue, portée, SMS) → e-mails par la route des newsletters
+  (édition ponctuelle du type), PUIS les SMS (`POST /sms`, étiquettes « Newsletter, Nouvel emplacement » : fil de la fiche,
+  copie de supervision, accusé) aux mobiles dont l'e-mail est parti ; bilan e-mails + SMS.
+
 ## Relève des e-mails reçus : client IMAP du CRM (9 nov. 2026)
 
 - Client : « j'ai des réponses de mail des agences mais je les vois pas ». Cause (diagnostic du 9 nov.) : le serveur web
