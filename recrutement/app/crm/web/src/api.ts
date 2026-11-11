@@ -2914,8 +2914,24 @@ export async function deposerLegalDoc(id: number, f: File, lang: 'fr' | 'nl' = '
 }
 
 /* ---- Développement → Biens proposés (toutes agences) ---- */
-export type BienLigne = AgenceBien & { agence: string; agenceType: AgenceType }
+export type BienLigne = AgenceBien & { agence: string; agenceType: AgenceType; photoId?: number | null; photos?: number }
 export const listBiens = () => agJson<{ biens: BienLigne[] }>('/agences/biens')
+export const urlPhotoBien = (id: number) => `${BASE}/annonces/bien-photo/${id}`
+
+/* ---- Biens proposés → Annonces trouvées (lib/annonces.php : les sites des agences) ---- */
+export type AnnonceStatut = 'nouvelle' | 'ignoree' | 'creee'
+export type Annonce = { id: number; agenceId: number; agence: string; url: string; titre: string; texte: string; adresse: string; cp: string; ville: string
+  surface: number | null; loyer: number | null; parking: number | null; dispo: string; photos: number; statut: AnnonceStatut; bienId: number | null; vuLe: string; majLe: string }
+export type AnnonceCriteres = { surfMin: number; surfMax: number; loyerMax: number; parkingMin: number; rayon: number }
+export type AnnonceSite = { id: number; nom: string; luLe: string; etat: string; trouvees: number }
+export type AnnonceLecture = { agenceId: number; agence?: string; etat: string; pages?: number; trouvees: number; nouvelles: number }
+export const listerAnnonces = () => agJson<{ annonces: Annonce[]; criteres: AnnonceCriteres; sites: AnnonceSite[]; derniere: string }>('/annonces')
+export const chercherAnnonces = (agenceId: number) => agJson<{ ok: boolean; site: AnnonceLecture }>('/annonces/chercher', 'POST', { agenceId })
+export const statutAnnonce = (id: number, statut: 'nouvelle' | 'ignoree') => agJson<{ ok: boolean }>(`/annonces/${id}/statut`, 'POST', { statut })
+export const ecrireCriteresAnnonces = (c: AnnonceCriteres) => agJson<{ ok: boolean; criteres: AnnonceCriteres }>('/annonces/criteres', 'PUT', c)
+export const creerBienAnnonce = (id: number, b: Partial<AgenceBien> & { parking?: string; dispo?: string; expansionId?: number | null; photos: number[] }) =>
+  agJson<{ ok: boolean; bien: AgenceBien; photos: number; photosRatees: number }>(`/annonces/${id}/bien`, 'POST', b)
+export const urlPhotoAnnonce = (id: number, i: number, l = 900) => `${BASE}/annonces/${id}/photo/${i}?l=${l}`
 
 /* ============ Countdown d'ouverture (lib/countdown.php) ============ */
 export type CdnLigne = 'A' | 'D' | 'F' | 'C'

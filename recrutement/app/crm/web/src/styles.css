@@ -1019,3 +1019,9 @@ button, input, select, textarea { font-family: inherit; }
   .crm-res-carte > svg { min-width: 760px; }
   .crm-res-mag { position: sticky; left: 0; z-index: 1; background: #fff; min-width: 130px !important; max-width: 150px; box-shadow: 1px 0 0 #EDE7DE; }
 }
+
+/* Biens proposés → Annonces trouvées au téléphone (11 nov. 2026) : les champs de « Créer la fiche du bien » sur une colonne. */
+@media (max-width: 760px) {
+  .crm-ann-champs { grid-template-columns: 1fr !important; }
+  .crm-ann-grille { grid-template-columns: 1fr !important; }
+}

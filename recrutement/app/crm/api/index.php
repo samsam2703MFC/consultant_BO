@@ -12720,6 +12720,8 @@ function crm_passes(bool $cron, string $cronNow): array
     try { require_once __DIR__ . '/lib/expansion.php'; exp_passe(); } catch (Throwable $e) { error_log('exp_passe: ' . $e->getMessage()); }
     // Baux commerciaux du réseau : alertes 6 mois et 1 mois avant chaque échéance (1×/jour, dès 8 h).
     try { require_once __DIR__ . '/lib/baux.php'; baux_passe(); } catch (Throwable $e) { error_log('baux_passe: ' . $e->getMessage()); }
+    // Annonces des sites des agences : un site pas relu depuis 24 h, une fois par heure au plus.
+    try { require_once __DIR__ . '/lib/annonces.php'; ann_passe(); } catch (Throwable $e) { error_log('ann_passe: ' . $e->getMessage()); }
     // Fiches d'immersion non rendues : J+1 à l'accompagnant, J+3 au
     // responsable. Relances INTERNES uniquement, jamais au candidat.
     $immersion = null;
@@ -15477,6 +15479,14 @@ try {
     if (str_starts_with($path, '/agences')) {
         require_once __DIR__ . '/lib/agences.php';
         $r = agences_route($method, $path);
+        if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Biens proposés → Annonces trouvées : les commerces à louer des sites des agences --- */
+    if (str_starts_with($path, '/annonces')) {
+        if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+        require_once __DIR__ . '/lib/annonces.php';
+        $r = annonces_route($method, $path);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
     }
 

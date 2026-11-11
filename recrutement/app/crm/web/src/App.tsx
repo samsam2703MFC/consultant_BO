@@ -597,6 +597,7 @@ export default function App() {
   const [leadsOnglet, setLeadsOnglet] = useState<'journal' | 'tri'>(() => (routeSection('leads') || 'journal') as 'journal' | 'tri')
   const [fvOuvert, setFvOuvert] = useState<string | null>(null)
   const [reseauOnglet, setReseauOnglet] = useState<'tableau' | 'baux'>(() => (routeSection('reseau') === 'baux' ? 'baux' : 'tableau'))
+  const [biensOnglet, setBiensOnglet] = useState<'tableau' | 'annonces'>(() => (routeSection('biens-proposes') === 'annonces' ? 'annonces' : 'tableau'))
   const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
@@ -2518,6 +2519,7 @@ export default function App() {
     if (v === 'leads') section = leadsOnglet
     if (v === 'newsletters') section = nlOnglet
     if (v === 'reseau') section = reseauOnglet
+    if (v === 'biens') section = biensOnglet
     if (v === 'settings') {
       section = settingsTab
       if (reglagesAncre.tab === settingsTab) id = reglagesAncre.a
@@ -2561,7 +2563,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
   // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
   // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
   useEffect(() => {
@@ -2604,6 +2606,7 @@ export default function App() {
     if (v === 'leads') setLeadsOnglet((r.section || 'journal') as 'journal' | 'tri')
     if (v === 'newsletters') setNlOnglet((r.section || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
     if (v === 'reseau') setReseauOnglet(r.section === 'baux' ? 'baux' : 'tableau')
+    if (v === 'biens') setBiensOnglet(r.section === 'annonces' ? 'annonces' : 'tableau')
     if (v === 'lieux') setLieuSel(r.id || null)
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
@@ -3824,7 +3827,7 @@ export default function App() {
               detailMobile={agDetailMobile} onDetailMobile={setAgDetailMobile} ouvrir={agenceOuvrir} onSel={setAgenceSel} />
           )}
           {s.view === 'biens' && (
-            <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint}
+            <VueBiens mapsKey={settings?.mapsApiKey ?? ''} onEtudier={etudierPoint} onglet={biensOnglet} onOnglet={setBiensOnglet}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }} />
           )}
           {s.view === 'reseau' && (

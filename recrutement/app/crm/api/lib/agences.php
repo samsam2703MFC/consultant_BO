@@ -282,6 +282,8 @@ function ag_supprimer(int $id): void
     $st = db()->prepare('SELECT nom FROM crm_agences WHERE id = ?');
     $st->execute([$id]);
     $nom = (string) ($st->fetchColumn() ?: '');
+    try { db()->prepare('DELETE p FROM crm_agence_bien_photos p JOIN crm_agence_biens b ON b.id = p.bien_id WHERE b.agence_id = ?')->execute([$id]); } catch (Throwable $e) { /* pas de photos */ }
+    try { db()->prepare('DELETE FROM crm_annonces WHERE agence_id = ?')->execute([$id]); db()->prepare('DELETE FROM crm_annonce_sites WHERE agence_id = ?')->execute([$id]); } catch (Throwable $e) { /* pas d'annonces */ }
     db()->prepare('DELETE FROM crm_agence_biens WHERE agence_id = ?')->execute([$id]);
     db()->prepare('DELETE FROM crm_agence_contacts WHERE agence_id = ?')->execute([$id]);
     db()->prepare('DELETE FROM crm_agences WHERE id = ?')->execute([$id]);
@@ -464,7 +466,10 @@ function agences_route(string $method, string $path): ?array
             if (!$ag) { http_response_code(404); return ['error' => 'not_found']; }
             return $code(ag_bien_enregistrer($ag, (int) $m[1], body()));
         }
-        if ($method === 'DELETE') { db()->prepare('DELETE FROM crm_agence_biens WHERE id = ?')->execute([(int) $m[1]]); return ['ok' => true]; }
+        if ($method === 'DELETE') {
+            try { db()->prepare('DELETE FROM crm_agence_bien_photos WHERE bien_id = ?')->execute([(int) $m[1]]); db()->prepare("UPDATE crm_annonces SET statut = 'nouvelle', bien_id = NULL WHERE bien_id = ?")->execute([(int) $m[1]]); } catch (Throwable $e) { /* pas de photos */ }
+            db()->prepare('DELETE FROM crm_agence_biens WHERE id = ?')->execute([(int) $m[1]]); return ['ok' => true];
+        }
     }
     if ($method === 'POST' && preg_match('#^/agences/(\d+)/ecrire$#', $path, $m)) return $code(ag_ecrire((int) $m[1], body()));
     if ($method === 'POST' && preg_match('#^/agences/(\d+)/lu$#', $path, $m)) {
@@ -477,7 +482,13 @@ function agences_route(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/agences/biens') {
         // le tableau de tous les biens proposés, toutes agences confondues
         $q = db()->query('SELECT b.*, a.nom AS agence, a.type AS agence_type FROM crm_agence_biens b JOIN crm_agences a ON a.id = b.agence_id ORDER BY b.updated_at DESC');
-        return ['biens' => array_map(fn ($r) => ag_bien_json($r) + ['agence' => (string) $r['agence'], 'agenceType' => (string) $r['agence_type']], $q->fetchAll())];
+        // la première photo du bien (venue d'une annonce : Biens proposés → Annonces trouvées)
+        $photos = [];
+        try {
+            foreach (db()->query('SELECT bien_id, MIN(id) AS id, COUNT(*) AS n FROM crm_agence_bien_photos GROUP BY bien_id')->fetchAll() as $p) $photos[(int) $p['bien_id']] = [(int) $p['id'], (int) $p['n']];
+        } catch (Throwable $e) { /* table pas encore créée */ }
+        return ['biens' => array_map(fn ($r) => ag_bien_json($r) + ['agence' => (string) $r['agence'], 'agenceType' => (string) $r['agence_type'],
+            'photoId' => $photos[(int) $r['id']][0] ?? null, 'photos' => $photos[(int) $r['id']][1] ?? 0], $q->fetchAll())];
     }
     if ($method === 'GET' && $path === '/agences/contacts') {
         // pour la newsletter « nouvelles localisations » : chaque contact avec son agence

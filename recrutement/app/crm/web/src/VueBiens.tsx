@@ -8,7 +8,8 @@
  * prérempli ; le bien passe « Retenu »), et le nom de l'agence ouvre sa fiche.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { listBiens, majBien, type BienLigne, type BienStatut, type Opportunity } from './api'
+import { listBiens, majBien, urlPhotoBien, type BienLigne, type BienStatut, type Opportunity } from './api'
+import VueAnnonces from './VueAnnonces'
 import { STATUTS_BIEN, etudierBien } from './VueAgences'
 import NouvelEmplacement from './NouvelEmplacement'
 import { KINDS } from './Emplacements'
@@ -22,8 +23,11 @@ const bouton: React.CSSProperties = { border: '0.5px solid transparent', backgro
 const eur = (n: number | null) => (n == null ? '' : n.toLocaleString('fr-BE') + ' €')
 const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
+export default function VueBiens({ mapsKey, onEtudier, onAgence, onglet = 'tableau', onOnglet }: {
   mapsKey: string
+  /** « Tableau des biens » ou « Annonces trouvées » (les sites des agences, VueAnnonces). */
+  onglet?: 'tableau' | 'annonces'
+  onOnglet?: (o: 'tableau' | 'annonces') => void
   onEtudier: (lat: number, lng: number) => void
   /** Ouvre la fiche de l'agence (écran Agences). */
   onAgence: (id: number) => void
@@ -37,7 +41,9 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
   const [occupe, setOccupe] = useState(0)
   const [emplacementPour, setEmplacementPour] = useState<BienLigne | null>(null)
   const [flash, setFlash] = useState('')
-  useEffect(() => { void listBiens().then((r) => { setBiens(r.d?.biens ?? null); setErreur(r.erreur) }) }, [])
+  const [nAnnonces, setNAnnonces] = useState<number | null>(null)
+  const lireBiens = () => { void listBiens().then((r) => { setBiens(r.d?.biens ?? null); setErreur(r.erreur) }) }
+  useEffect(lireBiens, [])
   useEffect(() => { if (!flash) return; const t = window.setTimeout(() => setFlash(''), 4500); return () => window.clearTimeout(t) }, [flash])
 
   const agences = useMemo(() => {
@@ -71,8 +77,7 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 400 }} title="Les locaux proposés par les agences et promoteurs, de la proposition à l’emplacement retenu">Biens proposés</h1>
-        <span style={{ fontSize: 13, color: MUT }}>{biens?.length ?? ''}</span>
-        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        {onglet === 'tableau' && <span style={{ marginLeft: 'auto', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <input value={cherche} onChange={(e) => setCherche(e.target.value)} placeholder="🔍 Rechercher…" title="Adresse, ville, agence" aria-label="Chercher un bien"
             style={{ width: 210, maxWidth: '100%', border: '1px solid rgba(34,34,34,.16)', borderRadius: 8, padding: '6px 9px', fontSize: 12.5, fontFamily: 'inherit' }} />
           <select value={agence} onChange={(e) => setAgence(Number(e.target.value))} aria-label="Agence"
@@ -84,8 +89,18 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
             style={{ ...bouton, padding: '6px 10px', fontSize: 12.5, ...(refuses ? { background: ACCENT, color: '#fff' } : {}) }}>
             Refusés <span style={{ opacity: .75, marginLeft: 3 }}>{vus.filter((b) => b.statut === 'refuse').length}</span>
           </button>
-        </span>
+        </span>}
       </div>
+      <div role="tablist" style={{ display: 'flex', gap: 4, borderBottom: '1px solid #E6E0D8', margin: '0 0 14px', overflowX: 'auto' }}>
+        {([['tableau', `Tableau des biens · ${biens?.length ?? '…'}`], ['annonces', `Annonces trouvées${nAnnonces != null ? ` · ${nAnnonces}` : ''}`]] as ['tableau' | 'annonces', string][]).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={onglet === k} onClick={() => onOnglet?.(k)}
+            title={k === 'annonces' ? 'Les commerces à louer lus sur les sites des agences (à trier)' : undefined}
+            style={{ border: 'none', background: 'none', padding: '8px 14px', fontFamily: 'inherit', fontSize: 13, fontWeight: 400, cursor: 'pointer', whiteSpace: 'nowrap',
+              color: onglet === k ? ACCENT : MUT, borderBottom: `2px solid ${onglet === k ? ACCENT : 'transparent'}`, marginBottom: -1 }}>{l}</button>
+        ))}
+      </div>
+      {onglet === 'annonces' && <VueAnnonces onEtudier={onEtudier} onAgence={onAgence} onCompte={setNAnnonces} onBienCree={lireBiens} />}
+      {onglet === 'tableau' && <>
       {flash && <div style={{ fontSize: 12.5, color: '#9B2C2C', marginBottom: 10 }}>⚠ {flash}</div>}
       {erreur && <div style={{ fontSize: 13, color: '#9B2C2C', marginBottom: 10 }}>⚠ Les biens n'ont pas pu être lus ({erreur}).</div>}
       {biens === null && !erreur && <div style={{ fontSize: 13, color: MUT }}>Lecture des biens…</div>}
@@ -107,6 +122,12 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
                 {l.map((b) => (
                   <article key={b.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', String(b.id)); e.dataTransfer.effectAllowed = 'move' }}
                     style={{ background: '#fff', border: `1px solid ${LIGNE}`, borderRadius: 12, padding: '10px 11px', marginBottom: 8, cursor: 'grab' }}>
+                    {b.photoId ? (
+                      <div style={{ position: 'relative', height: 96, margin: '-10px -11px 8px', borderRadius: '12px 12px 0 0', overflow: 'hidden', background: '#EDE7DE' }}>
+                        <img src={urlPhotoBien(b.photoId)} alt="" loading="lazy" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        {(b.photos ?? 0) > 1 && <span style={{ position: 'absolute', left: 6, top: 6, background: 'rgba(28,26,23,.72)', color: '#fff', borderRadius: 6, padding: '2px 6px', fontSize: 10.5 }}>📷 {b.photos}</span>}
+                      </div>
+                    ) : null}
                     <div style={{ fontSize: 13, fontWeight: 400, lineHeight: 1.3 }}>{b.titre || b.adresse || [b.cp, b.ville].join(' ')}</div>
                     <div style={{ fontSize: 11.5, color: MUT, marginTop: 2 }}>{[b.titre ? b.adresse : '', [b.cp, b.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 6, fontSize: 12, color: SEC }}>
@@ -143,6 +164,7 @@ export default function VueBiens({ mapsKey, onEtudier, onAgence }: {
             if (r.d) majLocal(r.d.bien)
           }} />
       )}
+      </>}
     </div>
   )
 }

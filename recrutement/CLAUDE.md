@@ -906,6 +906,50 @@
   Réponses, tuiles « Accusé de lecture », « Brochure ouverte », « Aucun signe ≥ 7 j » (ni réponse, ni accusé, ni
   brochure) — `exp_retours_stats` : `lues`, `brochure`, `accuseDemande`, `lienEnvoye`, `sansSigne`.
 
+## Biens proposés → « Annonces trouvées » : les sites des agences (11 nov. 2026)
+
+- Client : « un récupérateur d'annonces avec photos — chercher les annonces pertinentes et en créer des fiches » ;
+  maquette validée, « ok code la maquette avec les sites des agences ». Immoweb, Zimmo et Immovlan interdisent et bloquent
+  la récupération automatique : **seuls les sites des agences déjà en fiche (`crm_agences.site`) sont lus**.
+- **Serveur** `lib/annonces.php` (`annonces_route`, routes `/annonces*` branchées dans `index.php`) — lecture d'un site
+  (`ann_lire_site`, 40 s et 14 pages d'annonce au plus) : l'accueil, ses pages de liste qui parlent de commerce ou de
+  location (`ann_listes`, la page 2 d'une liste paginée), puis son `sitemap.xml` ; les liens du même site classés
+  (`ann_candidates` : commerce, location, identifiant ; vente, appartement, contact… écartés) ; chaque page d'annonce
+  lue (`ann_analyser`) : schema.org (JSON-LD), Open Graph, puis le texte — titre, adresse, CP, ville, surface (« m² »
+  près de « surface / oppervlakte »), loyer (montant en € près de « loyer / huur / mois », jamais les charges ni la
+  garantie), parking (« 14 places de parking », « 6 parkeerplaatsen »), disponibilité, photos (15 au plus, logos et
+  icônes écartés). On ne garde qu'un **COMMERCE À LOUER** (une vente seule, un appartement sont écartés) qui dit au
+  moins sa surface ou son loyer. Lecture prudente `ann_http` = la règle d'`agp_lire_page` (http/https, ports 80/443,
+  IP publique épinglée, redirections à la main ; `AGP_LOCAL_OK=1` pour les essais locaux).
+- Tables `crm_annonces` (clé = l'adresse de la page, `url_h` ; statut `nouvelle` · `ignoree` · `creee`, `bien_id`),
+  `crm_annonce_sites` (dernière lecture d'un site : état ok · aucune · illisible · sans_site, pages, trouvées),
+  `crm_agence_bien_photos` (photos d'un bien, EN BASE, JPEG ≤ 1600 px) ; drapeau `annonces_schema_v`. Critères
+  `annonces_criteres` {surfMin 150, surfMax 200, loyerMax 4000, parkingMin 10, rayon 15} (`PUT /annonces/criteres`).
+- Routes : `GET /annonces` (annonces, critères, sites) · `POST /annonces/chercher` {agenceId} (un site par appel) ·
+  `POST /annonces/{id}/statut` · `POST /annonces/{id}/bien` (`ann_creer_bien` : le bien de l'agence par
+  `ag_bien_enregistrer`, parking, disponibilité, `expansion_id`, position, puis les photos COCHÉES — 8 au plus —
+  téléchargées, réduites et gardées en base ; l'annonce passe « creee ») · `GET /annonces/{id}/photo/{i}?l=` (la photo
+  servie par le CRM, réduite, cache du dossier temporaire 7 jours) · `GET /annonces/bien-photo/{id}`. `GET
+  /agences/biens` rend `photoId` / `photos` (vignette sur la carte du tableau). Supprimer un bien retire ses photos et
+  remet son annonce « à trier » ; supprimer une agence retire ses annonces.
+- Tâche de fond : `ann_passe()` dans `crm_passes` (cron et « ↻ Rafraîchir ») — au plus une fois par heure, le site pas
+  relu depuis 24 h le plus ancien (15 s).
+- **Écran** : Biens proposés → onglets « Tableau des biens · N » | « Annonces trouvées · N » (`#/biens-proposes/annonces`,
+  état `biensOnglet` d'App) → `VueAnnonces.tsx` : « ↻ Chercher maintenant » (les sites un par un, « Lecture de « … »… n /
+  N », « ■ Arrêter »), bandeau RECHERCHE (critères cliquables → `EditeurCriteres`, « 📍 Autour des lieux de l'Assistant
+  expansion · 15 km » = seulement les annonces proches d'un lieu, une annonce sans code postal reste ; « Sites des N
+  agences connues » → la liste des sites lus, colonnes fixes, « ↻ » par site), puces À trier · Dans les critères
+  (surface et loyer dans les critères, parking pas trop petit — inconnu accepté) · Fiches créées · Ignorées, recherche,
+  lieu, tri (récentes / plus proches d'un lieu). Carte : photo, « 📷 N photos », « Nouvelle » (48 h), titre, adresse,
+  distance au lieu le plus proche (centre du code postal, `centreDuCp`), surface · loyer · parking, TROIS badges de
+  92 px (`criteresDe` : vert dans le critère, ambre hors critère, rouge loyer trop cher, gris inconnu), source, « ＋ Créer
+  la fiche » · « Voir l'annonce ↗ » · « Ignorer » / « ↺ Remettre ». **« Créer la fiche du bien »** (`CreerFicheAnnonce`,
+  portail z-index 250, Échap, plein écran au téléphone) : grande photo et vignettes à cocher (6 d'office, 8 au plus),
+  texte de l'annonce, champs préremplis et corrigeables (titre, adresse, CP, ville, surface, loyer, parking,
+  disponibilité, lieu de l'Assistant expansion — le plus proche à 2 × le rayon d'office —, statut), lien, « N critères sur
+  3 » et le score / CA du lieu ; « Annuler » · « Créer seulement » · « Créer le bien et l'étudier 🔎 » (`etudierBien`).
+  Rien n'est créé tout seul.
+
 ## Relève des e-mails reçus : client IMAP du CRM (9 nov. 2026)
 
 - Client : « j'ai des réponses de mail des agences mais je les vois pas ». Cause (diagnostic du 9 nov.) : le serveur web
