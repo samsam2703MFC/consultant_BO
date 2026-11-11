@@ -81,6 +81,9 @@ export default function Newsletters(p: {
   /** L'onglet affiché, piloté par l'adresse (#/newsletters/types…) ; onOnglet le signale. */
   onglet?: 'types' | 'calendrier' | 'envoyees' | 'liste'
   onOnglet?: (o: 'types' | 'calendrier' | 'envoyees' | 'liste') => void
+  /** Une édition à ouvrir dans l'éditeur à l'arrivée (Emplacements → « Ouvrir dans l'éditeur › ») ; onOuvertLu la consomme. */
+  ouvrirEdition?: number | null
+  onOuvertLu?: () => void
 }) {
   const [ongletI, setOngletI] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(p.onglet ?? 'calendrier')
   const onglet = p.onglet ?? ongletI
@@ -136,6 +139,13 @@ export default function Newsletters(p: {
     setBusy('')
     if (ed) setCible({ kind: 'edition', edition: ed })
   }
+  useEffect(() => {
+    if (!p.ouvrirEdition) return
+    const id = p.ouvrirEdition
+    p.onOuvertLu?.()
+    void getNlEdition(id).then((ed) => { if (ed) setCible({ kind: 'edition', edition: ed }); else p.onFlash(false, 'L’édition n’a pas pu être ouverte.') })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.ouvrirEdition])
   const creerPonctuelle = async (t: NlType) => {
     setPonctuelle(false)
     const r = await creerNlEdition({ typeId: t.id, cle: 'libre', date: new Date().toISOString().slice(0, 10) })

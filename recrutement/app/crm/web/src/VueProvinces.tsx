@@ -17,6 +17,7 @@ import type { Candidate, Phase, Stage } from './data'
 import { clamp } from './data'
 import { BadgeEtape } from './VueCandidats'
 import { useTableCp, type InfoCp, type TableCp } from './cpBelgique'
+import { useArrondissements } from './geoBe'
 
 const ACCENT = '#8D1D2C'
 const MUT = '#7A736A'
@@ -33,21 +34,6 @@ type Arr = { nom: string; locs: Loc[] }
 type Prov = { nom: string; arrs: Arr[] }
 
 const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-
-/** Commune → nom de l'arrondissement (chargé à la demande : ~10 Ko). */
-let arrCache: Map<string, string> | null = null
-function useArrondissements(): Map<string, string> | null {
-  const [m, setM] = useState(arrCache)
-  useEffect(() => {
-    if (arrCache) return
-    void import('./arrondissements.data').then((d) => {
-      const x = new Map<string, string>()
-      for (const e of d.ARR_COMMUNES.split(';')) { const [c, n] = e.split('|'); if (c) x.set(c, d.ARRONDISSEMENTS_BE[Number(n)] ?? '') }
-      arrCache = x; setM(x)
-    })
-  }, [])
-  return m
-}
 
 /** Valeur affichée : la correction de l'équipe, sinon le Scouting. */
 const valeur = (e: LocEstimation | undefined) => ({

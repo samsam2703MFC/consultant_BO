@@ -1,15 +1,18 @@
 import { BadgeLangue } from './langueLieu'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DocumentsEmplacement from './DocumentsEmplacement'
 import BlocReseau, { type ReseauEd } from './BlocReseau'
 import BlocBail, { type BailEd } from './BlocBail'
 import {
   listOpportunities, lireOpportunites, saveOpportunity, archiveOpportunity, libererOpportunity, deleteOpportunity,
   uploadOpportunityPhoto, uploadOpportunityMarketFile, clearOpportunityMarketFile,
-  getSettings, listImplantations, validerReseau, ecrireBail, retirerValidationReseau, localiserLieu, listZones, ecrireZone,
+  getSettings, listImplantations, lireReseau, validerReseau, ecrireBail, retirerValidationReseau, localiserLieu, listZones, ecrireZone,
   type Opportunity, type OppKind, type EtudeSlot, type ImplListItem, type ZoneCp, type ZoneLieu,
 } from './api'
 import ZoneChalandise from './ZoneChalandise'
+import NewsletterEmplacements, { candidatsRelies } from './NewsletterEmplacements'
+import { useGeoBe } from './geoBe'
+import type { Candidate, Phase } from './data'
 import NouvelEmplacement from './NouvelEmplacement'
 import { scoutingUrl } from './data'
 import AddressAutocomplete from './AddressAutocomplete'
@@ -42,7 +45,7 @@ const h1: React.CSSProperties = { fontSize: '30px', fontWeight: 400, letterSpaci
 const label: React.CSSProperties = { display: 'block', fontSize: '12px', color: '#5C5852', fontWeight: 400, marginBottom: 6 }
 const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fontFamily: FONT, fontSize: '14px', color: '#1C1A17', background: '#FBF9F5', border: '1px solid rgba(34,34,34,.12)', borderRadius: 10, padding: '10px 12px' }
 
-export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau }: {
+export default function Emplacements({ onOpenImplantation, onAssistant, editer, onEditerLu, nouveau, depuisReseau, candidates, oppDe, nEtapes, phases, onFlash, onEditeurNl }: {
   onOpenImplantation?: (implId: string) => void
   /** L'assistant du dossier d'implantation d'un emplacement précis (interrupteur « Emplacement » de la ligne). */
   onAssistant?: (oppId: number) => void
@@ -53,6 +56,13 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   /** Ouvert depuis Développement → Réseau : la case « Valider pour le réseau » est cochée d'office. */
   depuisReseau?: boolean
   onEditerLu?: () => void
+  /** Newsletter aux candidats d'un ou plusieurs emplacements (ville · arrondissement · province). */
+  candidates?: Candidate[]
+  oppDe?: (c: Candidate) => Opportunity | null
+  nEtapes?: number
+  phases?: Phase[]
+  onFlash?: (ok: boolean, t: string) => void
+  onEditeurNl?: (editionId: number) => void
 }) {
   const [items, setItems] = useState<Opportunity[]>([])
   // Dossiers d'implantation reliés (crm_loc_opp_id) : la modale lit leurs
@@ -102,6 +112,12 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
   // vide de départ affichait « Aucun emplacement » le temps de la requête.
   const [lectureKo, setLectureKo] = useState(false)
   const [lu, setLu] = useState(false)
+  // Newsletter : emplacements cochés, validation « Réseau » de chaque fiche (null = pas encore lue)
+  const geo = useGeoBe()
+  const [coches, setCoches] = useState<Set<number>>(new Set())
+  const [nlPour, setNlPour] = useState<Opportunity[] | null>(null)
+  const [valides, setValides] = useState<Record<string, unknown> | null>(null)
+  useEffect(() => { if (candidates) void lireReseau().then((r) => setValides(r?.valides ?? {})) }, [])
   const load = () => Promise.all([lireOpportunites().then((o) => { setLu(true); setLectureKo(o === null); if (o) setItems(o) }), listImplantations().then(setImpls)])
   useEffect(() => { void load() }, [])
   // Clé Google Maps (Paramètres) → active la recherche d'adresse géolocalisée.
@@ -209,6 +225,18 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
 
   // Un emplacement attribué est archivé pour les propositions, mais reste visible ici : c'est un succès, pas un placard.
   const visible = items.filter((o) => (showArchived ? true : !o.archived || !!o.assignedCandidateId))
+  // Newsletter (client, 11 nov. 2026) : un emplacement précis doit être VALIDÉ pour le réseau (code postal et CA,
+  // fiche → bloc Réseau) ; une zone (province, région) s'écrit sans. Nombre de candidats = ceux de son arrondissement.
+  const nlActif = !!(candidates && oppDe && geo)
+  const nlValide = (o: Opportunity) => o.nature === 'zone' || !!(valides && (valides as Record<string, unknown>)[String(o.id)])
+  const nCandArr = useMemo(() => {
+    const m = new Map<number, number>()
+    if (!candidates || !oppDe || !geo) return m
+    for (const o of items) m.set(o.id, candidatsRelies(geo, [o], 'arr', candidates, oppDe, false).length)
+    return m
+  }, [items, candidates, oppDe, geo])
+  const cochesOpps = items.filter((o) => coches.has(o.id))
+  const nCoches = cochesOpps.length && geo && candidates && oppDe ? candidatsRelies(geo, cochesOpps, 'arr', candidates, oppDe, false).length : 0
   const previewUrl = photoFile ? URL.createObjectURL(photoFile) : (editing?.photo || null)
 
   return (
@@ -239,10 +267,23 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
             <button type="button" onClick={() => void load()} style={{ border: 'none', background: 'none', padding: 0, color: '#8D1D2C', fontWeight: 400, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit' }}>Réessayer</button>
           </div>
         )}
+        {nlActif && cochesOpps.length > 0 && (
+          <div className="crm-emp-selbar" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', background: '#F6EDEE', borderBottom: '1px solid rgba(141,29,44,.16)', color: ACCENT, fontSize: 13, flexWrap: 'wrap' }}>
+            <span style={{ flex: 1, minWidth: 0 }}>{cochesOpps.length} emplacement{cochesOpps.length > 1 ? 's' : ''} sélectionné{cochesOpps.length > 1 ? 's' : ''} · {cochesOpps.map((o) => o.city).join(', ')}</span>
+            <button type="button" onClick={() => setCoches(new Set())} style={{ ...btn(), color: '#5C5852' }}>Tout désélectionner</button>
+            <button type="button" onClick={() => setNlPour(cochesOpps)} style={{ ...btn(), background: ACCENT, color: '#fff', borderColor: ACCENT }}>✉ Newsletter aux candidats de ces lieux · {nCoches}</button>
+          </div>
+        )}
         {!lu && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#7A736A', fontSize: '13.5px' }}>Lecture des emplacements…</div>}
         {lu && !lectureKo && visible.length === 0 && <div style={{ padding: '28px 22px', textAlign: 'center', color: '#B8B2A8', fontSize: '13.5px' }}>Aucun emplacement.</div>}
         {visible.map((o, i) => (
           <div key={o.id} className="crm-emp-row" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '13px 18px', borderTop: i ? '1px solid rgba(34,34,34,.06)' : 'none', opacity: o.archived && !o.assignedCandidateId ? 0.55 : 1 }}>
+            {nlActif && (
+              <input type="checkbox" className="crm-emp-cb" aria-label={`Choisir ${o.city}`} checked={coches.has(o.id)} disabled={!nlValide(o)}
+                title={nlValide(o) ? 'Choisir pour une newsletter' : 'Validez d’abord le code postal et le CA potentiel (Éditer → Réseau)'}
+                onChange={(e) => setCoches((s) => { const n = new Set(s); if (e.target.checked) n.add(o.id); else n.delete(o.id); return n })}
+                style={{ width: 16, height: 16, flex: '0 0 auto', accentColor: ACCENT, cursor: nlValide(o) ? 'pointer' : 'default' }} />
+            )}
             <span className="crm-emp-photo" style={{ width: 52, height: 52, flex: '0 0 auto', borderRadius: 10, background: o.photo ? `center/cover no-repeat url("${o.photo}")` : '#EDE7DE', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8B2A8', fontSize: '10px' }}>{o.photo ? '' : 'photo'}</span>
             <div className="crm-emp-txt" style={{ flex: 1, minWidth: 0 }}>
               <div className="crm-emp-nom" style={{ fontSize: '14.5px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{o.city} — {o.spot}</div>
@@ -273,10 +314,18 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
             {/* Colonnes de largeur FIXE quel que soit l'état de l'emplacement
                 (règle client) : statut, « Sur le site », actions — chaque colonne
                 existe sur chaque ligne, vide s'il n'y a rien à y mettre. */}
-            <span style={{ width: 150, flex: '0 0 auto', display: 'flex', justifyContent: 'center' }}>
+            <span style={{ width: 150, flex: '0 0 auto', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               {o.assignedCandidateId
                 ? <span title={`Attribué le ${(o.assignedAt || '').slice(0, 10)} — fermé aux autres candidats · ${o.assignedName || ''}`} style={{ fontSize: '11px', fontWeight: 400, color: '#1A6629', background: '#E7F2EA', borderRadius: 8, padding: '4px 11px', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>★ {o.assignedName || 'Attribué'}</span>
                 : <span style={kindStyle(o.kind)}>{kindLabel(o.kind)}</span>}
+              {/* Réseau (validé ou non) et candidats de son arrondissement : sous le type, sans colonne de plus */}
+              {nlActif && (
+                <span className="crm-emp-nl" style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#7A736A' }}
+                  title="Code postal et CA potentiel validés pour le réseau (Éditer → Réseau) · candidats de son arrondissement (dossiers ouverts)">
+                  {o.nature !== 'zone' && <span style={{ color: valides === null ? '#B8B2A8' : nlValide(o) ? '#3F7A52' : '#B0792A' }}>{valides === null ? '…' : nlValide(o) ? '✓ validé' : 'à valider'} · </span>}
+                  {nCandArr.get(o.id) ?? 0} candidat{(nCandArr.get(o.id) ?? 0) > 1 ? 's' : ''}
+                </span>
+              )}
             </span>
             <span style={{ width: 104, flex: '0 0 auto' }}>
               {o.kind === 'avail' && !o.archived && (
@@ -289,7 +338,12 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
                 </label>
               )}
             </span>
-            <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto', width: 226, justifyContent: 'flex-end' }}>
+            <div className="crm-emp-actions" style={{ display: 'flex', gap: 6, flex: '0 0 auto', width: nlActif ? 266 : 226, justifyContent: 'flex-end', alignItems: 'center' }}>
+              {nlActif && (
+                <button type="button" disabled={!nlValide(o)} onClick={() => setNlPour([o])} aria-label={`Newsletter aux candidats de ${o.city}`}
+                  title={nlValide(o) ? 'Newsletter aux candidats de la ville, de l’arrondissement ou de la province' : 'Validez d’abord le code postal et le CA potentiel (Éditer → Réseau)'}
+                  style={{ width: 34, height: 32, flex: '0 0 auto', borderRadius: 8, border: `1px solid ${nlValide(o) ? ACCENT : '#E6E0D8'}`, background: '#fff', color: nlValide(o) ? ACCENT : '#B8B2A8', cursor: nlValide(o) ? 'pointer' : 'default', fontSize: 15, fontFamily: 'inherit', padding: 0 }}>✉</button>
+              )}
               <button onClick={() => openEdit(o)} style={btn()}>Éditer</button>
               {o.assignedCandidateId
                 ? <button onClick={() => void liberer(o)} title="Rouvrir l'emplacement aux candidats" style={btn()}>Libérer</button>
@@ -457,6 +511,11 @@ export default function Emplacements({ onOpenImplantation, onAssistant, editer, 
         </div>
       )}
       {assistant && <NouvelEmplacement kinds={KINDS} mapsKey={mapsKey} onClose={() => setAssistant(false)} onCree={() => void load()} />}
+      {nlPour && geo && candidates && oppDe && (
+        <NewsletterEmplacements opps={nlPour} geo={geo} candidates={candidates} oppDe={oppDe} nEtapes={nEtapes ?? 14} phases={phases ?? []}
+          onFerme={() => setNlPour(null)} onFlash={(ok, t) => (onFlash ? onFlash(ok, t) : window.alert(t))}
+          onEditeur={onEditeurNl ? (id) => { setNlPour(null); onEditeurNl(id) } : undefined} />
+      )}
     </div>
   )
 }

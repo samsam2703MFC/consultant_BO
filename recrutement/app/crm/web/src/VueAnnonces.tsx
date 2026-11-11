@@ -4,16 +4,20 @@
  * une carte par annonce (photo, surface, loyer, parking, distance au lieu de l'Assistant expansion le plus proche,
  * trois critères en badges de largeur fixe), « ＋ Créer la fiche » (le bien de l'agence, photos cochées copiées),
  * « Voir l'annonce ↗ », « Ignorer ». Rien n'est créé tout seul.
+ * Rangées TOUJOURS par province puis arrondissement (client, 11 nov. 2026, maquette validée) : filtres en puces Province ›
+ * Arrondissement › Ville, une carte par province, un en-tête par arrondissement, une LIGNE par annonce avec son carrousel
+ * de photos et des colonnes de largeur fixe (surface · loyer · parking · localité — score et CA du Scouting · actions).
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  listerAnnonces, chercherAnnonces, statutAnnonce, ecrireCriteresAnnonces, creerBienAnnonce, urlPhotoAnnonce, listerExpansions,
-  type Annonce, type AnnonceCriteres, type AnnonceSite, type Expansion, type BienStatut, type AgenceBien,
+  listerAnnonces, chercherAnnonces, statutAnnonce, ecrireCriteresAnnonces, creerBienAnnonce, urlPhotoAnnonce, listerExpansions, lireEstimationsLocalites,
+  type Annonce, type AnnonceCriteres, type AnnonceSite, type Expansion, type BienStatut, type AgenceBien, type LocEstimation,
 } from './api'
 import { STATUTS_BIEN, etudierBien } from './VueAgences'
 import { chargerContours, type Contour } from './contoursCp'
 import { centreDuCp } from './carteZone'
+import { useGeoBe, SANS_LIEU } from './geoBe'
 
 const MUT = '#7A736A'
 const SEC = '#5C5852'
@@ -84,6 +88,12 @@ export default function VueAnnonces({ onEtudier, onAgence, onCompte, onBienCree 
   const [editCrit, setEditCrit] = useState(false)
   const [voirSites, setVoirSites] = useState(false)
   const [creer, setCreer] = useState<Annonce | null>(null)
+  const geo = useGeoBe()
+  const [est, setEst] = useState<Record<string, LocEstimation>>({})
+  const [fProv, setFProv] = useState('')
+  const [fArr, setFArr] = useState('')
+  const [fVille, setFVille] = useState('')
+  const [replies, setReplies] = useState<Set<string>>(new Set())
 
   const relire = async () => {
     const r = await listerAnnonces()
@@ -94,6 +104,7 @@ export default function VueAnnonces({ onEtudier, onAgence, onCompte, onBienCree 
     void relire()
     void chargerContours().then(setContours).catch(() => setContours([]))
     void listerExpansions().then((r) => setExpansions(r.d?.expansions ?? []))
+    void lireEstimationsLocalites().then((r) => setEst(r.d?.estimations ?? {}))
   }, [])
   useEffect(() => { onCompte?.((annonces ?? []).filter((a) => a.statut === 'nouvelle').length) }, [annonces, onCompte])
 
@@ -125,6 +136,36 @@ export default function VueAnnonces({ onEtudier, onAgence, onCompte, onBienCree 
   const vues = base.filter((a) => filtre === 'trier' ? a.statut === 'nouvelle' : filtre === 'criteres' ? a.statut === 'nouvelle' && criteresDe(a, crit).dans
     : filtre === 'creees' ? a.statut === 'creee' : a.statut === 'ignoree')
   if (tri === 'proche') vues.sort((x, y) => (procheDe(x)?.d ?? 1e9) - (procheDe(y)?.d ?? 1e9))
+
+  // Province › arrondissement › ville de chaque annonce (code postal, sinon nom de la ville) : la règle de geoBe.ts
+  const ouA = (a: Annonce) => {
+    const i = geo?.infoDe(a.cp, a.ville)
+    return i ? { prov: i.province || SANS_LIEU, arr: geo!.arrDe(i.commune), ville: i.commune } : { prov: SANS_LIEU, arr: SANS_LIEU, ville: SANS_LIEU }
+  }
+  const compter = (l: Annonce[], k: 'prov' | 'arr' | 'ville') => { const m = new Map<string, number>(); for (const a of l) { const v = ouA(a)[k]; m.set(v, (m.get(v) ?? 0) + 1) } return m }
+  const frTri = (a: string, b: string) => Number(a === SANS_LIEU) - Number(b === SANS_LIEU) || a.localeCompare(b, 'fr')
+  const nProv = compter(vues, 'prov')
+  const dansProv = vues.filter((a) => !fProv || ouA(a).prov === fProv)
+  const nArr = compter(dansProv, 'arr')
+  const dansArr = dansProv.filter((a) => !fArr || ouA(a).arr === fArr)
+  const nVille = compter(dansArr, 'ville')
+  const listees = dansArr.filter((a) => !fVille || ouA(a).ville === fVille)
+  const provsPuces = [...new Set([...(geo?.provinces ?? []), ...nProv.keys()])].sort(frTri)
+  const groupes = (() => {
+    const m = new Map<string, Map<string, Annonce[]>>()
+    for (const a of listees) {
+      const o = ouA(a)
+      if (!m.has(o.prov)) m.set(o.prov, new Map())
+      const pa = m.get(o.prov)!
+      if (!pa.has(o.arr)) pa.set(o.arr, [])
+      pa.get(o.arr)!.push(a)
+    }
+    return [...m.entries()].sort((a, b) => frTri(a[0], b[0])).map(([prov, pa]) => ({ prov, arrs: [...pa.entries()].sort((a, b) => frTri(a[0], b[0])) }))
+  })()
+  const estDe = (ville: string) => { const e = est['c:' + ville]; return { score: e?.manuel?.score ?? e?.scouting?.score ?? null, ca: e?.manuel?.caHt ?? e?.scouting?.caHt ?? null } }
+  const deArr = (n: string) => n === SANS_LIEU || n === 'Arrondissement inconnu' ? n : `Arrondissement ${/^[AEIOUYÉÈ]/i.test(n) ? 'd’' : 'de '}${n}`
+  const choisirProv = (v: string) => { setFProv(v); setFArr(''); setFVille('') }
+  const choisirArr = (v: string) => { setFArr(v); setFVille('') }
 
   const chercher = async () => {
     const liste = sites.filter((s) => s.id)
@@ -222,51 +263,67 @@ export default function VueAnnonces({ onEtudier, onAgence, onCompte, onBienCree 
         <div style={{ fontSize: 13, color: MUT }}>{annonces.length === 0 ? '« ↻ Chercher maintenant » lit les sites des agences.' : 'Aucune annonce ici.'}</div>
       )}
 
-      <div className="crm-ann-grille" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
-        {vues.map((a) => {
-          const c = criteresDe(a, crit)
-          const pr = procheDe(a)
-          const nouvelle = a.statut === 'nouvelle' && Date.now() - Date.parse(a.vuLe.replace(' ', 'T')) < 48 * 3600e3
-          return (
-            <article key={a.id} style={{ background: '#fff', border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ height: 160, position: 'relative', background: '#EDE7DE' }}>
-                {a.photos > 0 && <img src={urlPhotoAnnonce(a.id, 0, 640)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }} />}
-                {a.photos === 0 && <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: FAINT, fontSize: 12 }}>Pas de photo</div>}
-                {a.photos > 0 && <span style={{ position: 'absolute', left: 10, top: 10, background: 'rgba(28,26,23,.72)', color: '#fff', borderRadius: 6, padding: '3px 8px', fontSize: 11 }}>📷 {a.photos} photo{a.photos > 1 ? 's' : ''}</span>}
-                {nouvelle && <span style={{ position: 'absolute', right: 10, top: 10, background: '#B0792A', color: '#fff', borderRadius: 6, padding: '3px 8px', fontSize: 11 }}>Nouvelle</span>}
-                {a.statut === 'creee' && <span style={{ position: 'absolute', right: 10, top: 10, ...TONS.ok, borderRadius: 6, padding: '3px 8px', fontSize: 11 }}>✓ Fiche créée</span>}
-              </div>
-              <div style={{ padding: '12px 14px', flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                <div style={{ fontSize: 13.5, lineHeight: 1.3 }}>{a.titre}</div>
-                <div style={{ fontSize: 12, color: MUT }}>
-                  {[a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Adresse à lire dans l’annonce'}
-                  {pr && <> · <span style={{ color: ACCENT }}>{pr.d.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} km de {pr.lieu.nom}</span></>}
+      {geo && vues.length > 0 && (
+        <div style={{ background: '#fff', border: `1px solid ${FILET}`, borderRadius: 12, padding: '12px 14px 4px', marginBottom: 14 }}>
+          {(fProv || fArr || fVille) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 12, color: SEC }}>
+              Filtre : {[fProv, fArr, fVille].filter(Boolean).join(' › ')}
+              <span style={{ flex: 1 }} />
+              <button type="button" onClick={() => choisirProv('')} style={{ border: 'none', background: 'none', padding: 0, color: ACCENT, fontFamily: 'inherit', fontSize: 12, cursor: 'pointer' }}>✕ Tout effacer</button>
+            </div>
+          )}
+          <LignePuces titre="Province" tous="Toutes" n={vues.length} actif={fProv} onChoix={choisirProv}
+            items={provsPuces.map((p) => [p, nProv.get(p) ?? 0] as [string, number])} />
+          <LignePuces titre="Arrondissement" tous="Tous" n={dansProv.length} actif={fArr} onChoix={choisirArr}
+            items={[...nArr.entries()].sort((a, b) => frTri(a[0], b[0]))} />
+          <LignePuces titre="Ville" tous="Toutes" n={dansArr.length} actif={fVille} onChoix={setFVille}
+            items={[...nVille.entries()].sort((a, b) => frTri(a[0], b[0]))} />
+        </div>
+      )}
+      {groupes.length > 1 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -6, marginBottom: 8 }}>
+          <button type="button" style={{ ...btn, padding: '5px 10px', fontSize: 12 }}
+            onClick={() => setReplies(replies.size ? new Set() : new Set(groupes.map((g) => g.prov)))}>{replies.size ? 'Tout déplier' : 'Tout replier'}</button>
+        </div>
+      )}
+
+      {groupes.map((g) => {
+        const toutes = g.arrs.flatMap(([, l]) => l)
+        const crit_ = toutes.filter((a) => criteresDe(a, crit).dans).length
+        const nv = toutes.filter((a) => estNouvelle(a)).length
+        const ferme = replies.has(g.prov)
+        return (
+          <section key={g.prov} style={{ background: '#fff', border: `1px solid ${FILET}`, borderRadius: 12, marginBottom: 12, overflow: 'hidden' }}>
+            <button type="button" className="crm-ann-prov" aria-expanded={!ferme}
+              onClick={() => setReplies((s) => { const n = new Set(s); if (n.has(g.prov)) n.delete(g.prov); else n.add(g.prov); return n })}
+              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', padding: '12px 16px', background: '#FBF9F5', border: 'none', borderBottom: ferme ? 'none' : `1px solid ${FILET}`, fontFamily: 'inherit', cursor: 'pointer', textAlign: 'left', color: '#1C1A17' }}>
+              <span style={{ width: 12, color: MUT, flex: '0 0 auto' }}>{ferme ? '▸' : '▾'}</span>
+              <span className="crm-ann-pnom" style={{ flex: '0 0 240px', fontSize: 15, color: g.prov === SANS_LIEU ? SEC : '#1C1A17' }}>{g.prov}</span>
+              <span style={{ flex: '0 0 110px', fontSize: 12, color: SEC }}>{toutes.length} annonce{toutes.length > 1 ? 's' : ''}</span>
+              <span className="crm-ann-pcrit" style={{ flex: '0 0 140px', fontSize: 12, color: crit_ ? '#3F7A52' : MUT }}>{g.prov === SANS_LIEU ? 'code postal illisible' : `${crit_} dans les critères`}</span>
+              <span style={{ width: 96, flex: '0 0 auto' }}>{nv > 0 && <span style={{ ...badge('am', 96), background: '#F7D9C4', color: '#8A4413', display: 'inline-block' }}>{nv} nouvelle{nv > 1 ? 's' : ''}</span>}</span>
+              <span style={{ flex: 1 }} />
+              {g.prov !== SANS_LIEU && <span className="crm-ann-parr" style={{ fontSize: 12, color: MUT }}>{g.arrs.length} arrondissement{g.arrs.length > 1 ? 's' : ''}</span>}
+            </button>
+            {!ferme && g.arrs.map(([arr, liste]) => {
+              const coms = [...new Set(liste.map((a) => ouA(a).ville))].map((v) => ({ v, s: estDe(v).score })).filter((x) => x.s != null).sort((a, b) => (b.s ?? 0) - (a.s ?? 0)).slice(0, 4)
+              return (
+                <div key={arr}>
+                  {g.prov !== SANS_LIEU && (
+                    <div className="crm-ann-arr" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 16px 9px 40px', borderBottom: '1px solid rgba(34,34,34,.06)', fontSize: 11.5, letterSpacing: '.06em', textTransform: 'uppercase', color: SEC }}>
+                      {deArr(arr)} <span style={{ textTransform: 'none', letterSpacing: 0, color: MUT }}>· {liste.length} annonce{liste.length > 1 ? 's' : ''}</span>
+                      <span style={{ flex: 1 }} />
+                      {coms.length > 0 && <span className="crm-ann-arrsc" style={{ textTransform: 'none', letterSpacing: 0, color: MUT }} title="Localisations › Par province">Score des localités : {coms.map((x) => `${x.v} ${x.s}`).join(' · ')}</span>}
+                    </div>
+                  )}
+                  {liste.map((a) => <LigneAnnonce key={a.id} a={a} crit={crit} proche={procheDe(a)} loc={g.prov === SANS_LIEU ? null : { ville: ouA(a).ville, ...estDe(ouA(a).ville) }}
+                    onCreer={() => setCreer(a)} onStatut={(s) => void changerStatut(a, s)} onAgence={onAgence} />)}
                 </div>
-                <div style={{ display: 'flex', gap: 14, fontSize: 12.5 }}>
-                  <span>{a.surface ? `${nb(a.surface)} m²` : '— m²'}</span>
-                  <span>{a.loyer ? `${nb(a.loyer)} €/mois` : '— €/mois'}</span>
-                  <span>🅿 {a.parking != null ? `${a.parking} places` : '—'}</span>
-                </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <span style={badge(c.s[0])}>{c.s[1]}</span><span style={badge(c.l[0])}>{c.l[1]}</span><span style={badge(c.p[0])}>{c.p[1]}</span>
-                </div>
-                <div style={{ fontSize: 11, color: FAINT }}>
-                  Site de l’agence · <button type="button" onClick={() => onAgence(a.agenceId)} style={{ border: 'none', background: 'none', padding: 0, color: FAINT, fontSize: 11, fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{a.agence}</button> · vue {ilYa(a.vuLe)}
-                </div>
-                <div style={{ display: 'flex', gap: 6, marginTop: 'auto', paddingTop: 4 }}>
-                  {a.statut === 'creee'
-                    ? <span style={{ ...btn, flex: 1, textAlign: 'center', color: '#3F7A52', cursor: 'default' }}>Bien dans le tableau</span>
-                    : <button type="button" style={{ ...btn, flex: 1, borderColor: ACCENT, color: ACCENT }} onClick={() => setCreer(a)}>＋ Créer la fiche</button>}
-                  <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ ...btn, textDecoration: 'none' }}>Voir l’annonce ↗</a>
-                  {a.statut === 'nouvelle' && <button type="button" style={btn} onClick={() => void changerStatut(a, 'ignoree')}>Ignorer</button>}
-                  {a.statut === 'ignoree' && <button type="button" style={btn} onClick={() => void changerStatut(a, 'nouvelle')}>↺ Remettre</button>}
-                </div>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+              )
+            })}
+          </section>
+        )
+      })}
 
       {creer && (
         <CreerFicheAnnonce annonce={creer} crit={crit} lieux={lieux} pos={posDe.get(creer.id) ?? null} proche={procheDe(creer)}
@@ -282,6 +339,114 @@ export default function VueAnnonces({ onEtudier, onAgence, onCompte, onBienCree 
             } else setBilan(`Fiche créée : « ${bien.titre} » est dans le tableau des biens.`)
           }} />
       )}
+    </div>
+  )
+}
+
+const estNouvelle = (a: Annonce) => a.statut === 'nouvelle' && Date.now() - Date.parse(a.vuLe.replace(' ', 'T')) < 48 * 3600e3
+
+/** Une ligne de filtres : « Toutes » puis chaque valeur avec son nombre ; une valeur à 0 est grisée. */
+function LignePuces({ titre, tous, n, items, actif, onChoix }: { titre: string; tous: string; n: number; items: [string, number][]; actif: string; onChoix: (v: string) => void }) {
+  return (
+    <div className="crm-ann-fl" style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+      <span className="crm-ann-fll" style={{ flex: '0 0 118px', fontSize: 10.5, letterSpacing: '.08em', textTransform: 'uppercase', color: MUT, alignSelf: 'flex-start', paddingTop: 7 }}>{titre}</span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+      <button type="button" style={puce(!actif)} aria-pressed={!actif} onClick={() => onChoix('')}>{tous} <span style={{ opacity: .75 }}>{n}</span></button>
+      {items.map(([v, c]) => (
+        <button key={v} type="button" className={!c && actif !== v ? 'crm-ann-zero' : undefined} disabled={!c && actif !== v} aria-pressed={actif === v} onClick={() => onChoix(actif === v ? '' : v)}
+          style={{ ...puce(actif === v), ...(!c && actif !== v ? { color: FAINT, background: 'transparent', cursor: 'default' } : {}) }}>
+          {v} <span style={{ opacity: .75 }}>{c}</span>
+        </button>
+      ))}
+      </span>
+    </div>
+  )
+}
+
+/** Le carrousel des photos d'une annonce : la grande photo, ‹ ›, « n / N », et les vignettes dessous. */
+function Carrousel({ a }: { a: Annonce }) {
+  const [i, setI] = useState(0)
+  const n = a.photos
+  const nouvelle = estNouvelle(a)
+  const debut = Math.max(0, Math.min(i - 2, n - 5))
+  const fleche = (g: boolean): React.CSSProperties => ({ position: 'absolute', top: '50%', transform: 'translateY(-50%)', [g ? 'left' : 'right']: 8, width: 30, height: 30, borderRadius: '50%', border: 'none', background: 'rgba(255,255,255,.92)', color: '#1C1A17', fontSize: 16, lineHeight: '30px', padding: 0, cursor: 'pointer', boxShadow: '0 1px 3px rgba(0,0,0,.18)', fontFamily: 'inherit' })
+  return (
+    <div className="crm-ann-car" style={{ flex: '0 0 300px', width: 300 }}>
+      <div style={{ position: 'relative', height: 168, borderRadius: 8, overflow: 'hidden', background: '#EDE7DE' }}>
+        {n > 0
+          ? <img key={i} src={urlPhotoAnnonce(a.id, i, 640)} alt={`Photo ${i + 1} sur ${n}`} loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden' }} />
+          : <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: FAINT, fontSize: 12 }}>Pas de photo</div>}
+        {n > 1 && <>
+          <button type="button" aria-label="Photo précédente" style={fleche(true)} onClick={() => setI((i - 1 + n) % n)}>‹</button>
+          <button type="button" aria-label="Photo suivante" style={fleche(false)} onClick={() => setI((i + 1) % n)}>›</button>
+        </>}
+        {n > 0 && <span style={{ position: 'absolute', right: 8, bottom: 8, background: 'rgba(28,26,23,.72)', color: '#fff', borderRadius: 6, padding: '3px 7px', fontSize: 11 }}>{i + 1} / {n}</span>}
+        {nouvelle && <span style={{ position: 'absolute', left: 8, top: 8, background: '#F7D9C4', color: '#8A4413', borderRadius: 6, padding: '3px 8px', fontSize: 11 }}>Nouvelle</span>}
+        {a.statut === 'creee' && <span style={{ position: 'absolute', left: 8, top: 8, ...TONS.ok, borderRadius: 6, padding: '3px 8px', fontSize: 11 }}>✓ Fiche créée</span>}
+      </div>
+      {n > 1 && (
+        <div style={{ display: 'flex', gap: 5, marginTop: 6 }}>
+          {Array.from({ length: Math.min(5, n) }, (_, k) => debut + k).map((k) => (
+            <button key={k} type="button" aria-label={`Photo ${k + 1}`} onClick={() => setI(k)}
+              style={{ flex: 1, height: 38, padding: 0, border: 'none', borderRadius: 5, overflow: 'hidden', cursor: 'pointer', background: '#EDE7DE', opacity: k === i ? 1 : .6, outline: k === i ? `2px solid ${ACCENT}` : 'none', outlineOffset: -2 }}>
+              <img src={urlPhotoAnnonce(a.id, k, 160)} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Une annonce sur UNE ligne : carrousel, texte, puis des colonnes de largeur fixe (règle des badges alignés). */
+function LigneAnnonce({ a, crit, proche, loc, onCreer, onStatut, onAgence }: {
+  a: Annonce; crit: AnnonceCriteres; proche: { lieu: Lieu; d: number } | null
+  loc: { ville: string; score: number | null; ca: number | null } | null
+  onCreer: () => void; onStatut: (s: 'nouvelle' | 'ignoree') => void; onAgence: (id: number) => void
+}) {
+  const c = criteresDe(a, crit)
+  const col = (lab: string, v: string, t: [Ton, string]) => (
+    <div className="crm-ann-col" style={{ flex: '0 0 96px', width: 96, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <span style={{ fontSize: 10.5, color: MUT, textTransform: 'uppercase', letterSpacing: '.06em' }}>{lab}</span>
+      <span style={{ fontSize: 14 }}>{v}</span>
+      <span style={badge(t[0], 96)} title={t[1]}>{t[0] === 'ok' ? '✓ critère' : t[0] === 'ko' ? 'trop cher' : t[0] === 'am' ? 'hors critère' : 'inconnu'}</span>
+    </div>
+  )
+  const sc = loc?.score ?? null
+  const extrait = (a.texte || '').replace(/\s+/g, ' ').trim().slice(0, 180)
+  return (
+    <div className="crm-ann-row" style={{ display: 'flex', alignItems: 'stretch', gap: 16, padding: '14px 16px 14px 40px', borderBottom: '1px solid rgba(34,34,34,.06)' }}>
+      <Carrousel a={a} />
+      <div className="crm-ann-droite" style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: '12px 16px' }}>
+      <div className="crm-ann-info" style={{ flex: '1 1 260px', minWidth: 0, alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 5, paddingTop: 2 }}>
+        <div style={{ fontSize: 15, lineHeight: 1.3 }}>{a.titre}</div>
+        <div style={{ fontSize: 12.5, color: SEC }}>{[a.adresse, [a.cp, a.ville].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Adresse à lire dans l’annonce'}</div>
+        {proche && <div style={{ fontSize: 12.5, color: ACCENT }}>{proche.d.toLocaleString('fr-BE', { maximumFractionDigits: 1 })} km de {proche.lieu.nom}</div>}
+        {extrait && <div style={{ fontSize: 12, color: MUT, lineHeight: 1.45, maxWidth: 520 }}>{extrait}{a.texte.length > 180 ? '…' : ''}</div>}
+        <div style={{ fontSize: 11.5, color: MUT, marginTop: 'auto', paddingTop: 4 }}>
+          Site de l’agence · <button type="button" onClick={() => onAgence(a.agenceId)} style={{ border: 'none', background: 'none', padding: 0, color: SEC, fontSize: 11.5, fontFamily: 'inherit', cursor: 'pointer', textDecoration: 'underline' }}>{a.agence}</button> · vue {ilYa(a.vuLe)}
+        </div>
+      </div>
+      <div className="crm-ann-cols" style={{ display: 'flex', gap: 14, flex: '0 0 auto' }}>
+        {col('Surface', a.surface ? `${nb(a.surface)} m²` : '—', c.s)}
+        {col('Loyer / mois', a.loyer ? `${nb(a.loyer)} €` : '—', c.l)}
+        {col('Parking', a.parking != null ? `${a.parking} place${a.parking > 1 ? 's' : ''}` : '—', c.p)}
+        <div className="crm-ann-col" style={{ flex: '0 0 104px', width: 104, display: 'flex', flexDirection: 'column', gap: 4 }} title={loc ? `${loc.ville} — score et CA de Localisations › Par province` : ''}>
+          <span style={{ fontSize: 10.5, color: MUT, textTransform: 'uppercase', letterSpacing: '.06em' }}>Localité</span>
+          <span style={{ ...badge(sc == null ? 'neu' : sc >= 65 ? 'ok' : sc >= 50 ? 'am' : 'ko', 58), color: sc == null ? FAINT : undefined }}>{sc ?? '—'}</span>
+          <span style={{ fontSize: 12, color: SEC }}>{loc?.ca != null ? `${nb(Math.round(loc.ca / 1000))} k€ HT/an` : loc ? 'à estimer' : ''}</span>
+        </div>
+      </div>
+      <div className="crm-ann-act" style={{ flex: '0 0 172px', width: 172, display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 2 }}>
+        {a.statut === 'creee'
+          ? <span style={{ ...btn, textAlign: 'center', color: '#3F7A52', cursor: 'default' }}>Bien dans le tableau</span>
+          : <button type="button" style={{ ...btn, borderColor: ACCENT, color: ACCENT }} onClick={onCreer}>＋ Créer la fiche</button>}
+        <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ ...btn, textDecoration: 'none', textAlign: 'center' }}>Voir l’annonce ↗</a>
+        {a.statut === 'nouvelle' && <button type="button" style={btn} onClick={() => onStatut('ignoree')}>Ignorer</button>}
+        {a.statut === 'ignoree' && <button type="button" style={btn} onClick={() => onStatut('nouvelle')}>↺ Remettre</button>}
+      </div>
+      </div>
     </div>
   )
 }

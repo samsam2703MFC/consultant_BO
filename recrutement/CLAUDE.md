@@ -989,6 +989,44 @@
   disponibilité, lieu de l'Assistant expansion — le plus proche à 2 × le rayon d'office —, statut), lien, « N critères sur
   3 » et le score / CA du lieu ; « Annuler » · « Créer seulement » · « Créer le bien et l'étudier 🔎 » (`etudierBien`).
   Rien n'est créé tout seul.
+- **Rangées par province › arrondissement › ville** (client, 11 nov. 2026, maquette validée : « toujours trier par province
+  puis arrondissement, une ligne et un carrousel pour chaque proposition », puis « des boutons filtre province, ensuite
+  arrondissement, ensuite ville ») : TOUJOURS (pas de bascule). Lieu d'une annonce = `geoBe.ts` (`useGeoBe` : table bpost
+  par code postal, sinon nom de commune ou de localité ; arrondissement = code INS, `arrondissements.data.ts` — la règle
+  partagée avec Localisations › Par province et la newsletter des Emplacements) ; illisible = « Sans localisation », en
+  dernier. Trois lignes de filtres en puces (`LignePuces`) : Province (toutes, grisées à 0 — masquées au téléphone,
+  `.crm-ann-zero`) › Arrondissement (ceux de la province choisie) › Ville (ceux de l'arrondissement), chaque puce avec son
+  nombre, « Filtre : … › … » et « ✕ Tout effacer ». Une carte par province (repliable, « Tout replier / déplier » : nombre,
+  dans les critères, nouvelles en colonnes fixes), un en-tête par arrondissement (« Score des localités : Wavre 72 · … »,
+  `crm_localite_estim`), puis une LIGNE par annonce (`LigneAnnonce`) : `Carrousel` (photo 300 × 168, ‹ ›, « n / N », vignettes
+  dessous), titre, adresse, distance, extrait, agence ; colonnes FIXES Surface · Loyer / mois · Parking (96 px, valeur +
+  badge du critère) · Localité (104 px : score et CA HT de la commune, « à estimer ») · actions (172 px). Les colonnes passent
+  sous le texte quand la place manque (`.crm-ann-droite` en flex-wrap) ; au téléphone, une carte (`.crm-ann-*`).
+
+## Emplacements → newsletter aux candidats de la ville, de l'arrondissement ou de la province (11 nov. 2026)
+
+- Client : « dans les emplacements, une icône envoyer newsletter (suivant template) aux candidats reliés à l'arrondissement,
+  la ville ou la province liés à un ou plusieurs emplacements validés » ; maquette validée (« ok code les deux maquettes »).
+- **Gérer les emplacements** (`Emplacements.tsx`, props `candidates`, `oppDe`, `nEtapes`, `phases`, `onFlash`,
+  `onEditeurNl` passées par App) : une case par ligne, et sous le badge de type « ✓ validé / à valider · N candidats »
+  (`.crm-emp-nl` ; N = candidats de son ARRONDISSEMENT, dossiers ouverts) ; « ✉ » en tête des actions. **Un emplacement
+  précis doit être validé pour le réseau** (code postal et CA, fiche → bloc Réseau : `GET /reseau` → `valides`) — sinon
+  case et ✉ grisés, avec la raison ; une zone (province, région) s'écrit sans. Dès qu'une case est cochée, barre bordeaux
+  « N emplacements sélectionnés · … » + « ✉ Newsletter aux candidats de ces lieux · N ».
+- **Fenêtre** `NewsletterEmplacements.tsx` (portail z-index 250, Échap, plein écran au téléphone) : type de newsletter
+  (les types actifs de l'écran Newsletters ; d'office celui qui parle d'emplacement / localisation) · Candidats reliés =
+  La ville · L'arrondissement (d'office) · La province, chacun avec son nombre, « Dossiers arrêtés aussi » · ce que couvre
+  chaque emplacement (commune · arrondissement · province ; deux lieux de la même zone = « même zone ») · destinataires
+  cochés d'office (colonnes fixes : localité · étape · langue · état Reçoit / Ne reçoit pas / Désabonné(e) / Sans e-mail —
+  les trois derniers jamais cochables ; une fiche « retirée » de la liste de diffusion n'apparaît pas) · à droite l'aperçu
+  FR | NL (`POST /nl/apercu` sur les blocs du type, contexte = les villes ; `apercuEtroit`). Relié = `candidatsRelies` :
+  la commune du candidat (`lieuCandidat`, `geoBe.ts` — l'emplacement qu'il vise, sinon son code postal / sa localité, sinon
+  son lieu saisi ; la règle de Par province) dans la zone, OU un candidat qui vise l'un de ces emplacements.
+- **Envoi** : une édition PONCTUELLE du type (`POST /nl/editions`, cle `libre`, titre « <type> — <villes> », contexte
+  {lieu, ville, oppId}) créée au premier geste (test, éditeur ou envoi), puis `envoyerNl` par lots de 40 — la route des
+  newsletters (sa langue, « Ne pas envoyer » et désabonnés écartés, trace au fil). « M'envoyer un test » ;
+  « Ouvrir dans l'éditeur › » ouvre cette édition dans Newsletters (prop `ouvrirEdition` de `Newsletters`, état `nlOuvrir`
+  d'App) pour la retoucher avant l'envoi. Bilan : envoyés, échecs, non traduits, écartés, déjà reçue.
 
 ## Relève des e-mails reçus : client IMAP du CRM (9 nov. 2026)
 

@@ -601,6 +601,7 @@ export default function App() {
   const [lieuxOnglet, setLieuxOnglet] = useState<'liste' | 'provinces'>(() => (routeSection('localisations') === 'provinces' ? 'provinces' : 'liste'))
   const [biensOnglet, setBiensOnglet] = useState<'tableau' | 'annonces'>(() => (routeSection('biens-proposes') === 'annonces' ? 'annonces' : 'tableau'))
   const [nlOnglet, setNlOnglet] = useState<'types' | 'calendrier' | 'envoyees' | 'liste'>(() => (routeSection('newsletters') || 'calendrier') as 'types' | 'calendrier' | 'envoyees' | 'liste')
+  const [nlOuvrir, setNlOuvrir] = useState<number | null>(null)
   /** Ouvre Paramètres sur un onglet : chaque réglage n'existe qu'à un endroit,
    *  les écrans y renvoient au lieu d'en garder une copie. */
   /** Paramètres : une rubrique, ou un ancien onglet (« integrations »…) et son bloc — `rubriqueDe` (parametres.ts). */
@@ -3912,6 +3913,7 @@ export default function App() {
               etapeSig={etapeSignature}
               onFlash={showFlash}
               onglet={nlOnglet} onOnglet={setNlOnglet}
+              ouvrirEdition={nlOuvrir} onOuvertLu={() => setNlOuvrir(null)}
               onAPreparer={setNlAPreparer}
               onReglages={() => allerReglages('donnees')}
             />
@@ -4243,7 +4245,9 @@ export default function App() {
             </div>
           )}
           {s.view === 'emplacements' && <VuesLieux vue="emplacements" onVue={(v) => set({ view: v, openIdx: null, openCand: null })} />}
-          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => setImplAssistant({ implId })} onAssistant={(oppId) => setImplAssistant({ oppId })} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
+          {s.view === 'emplacements' && <Emplacements onOpenImplantation={(implId) => setImplAssistant({ implId })} onAssistant={(oppId) => setImplAssistant({ oppId })}
+            candidates={s.candidates} oppDe={oppDe} nEtapes={s.stages.length} phases={phases} onFlash={showFlash}
+            onEditeurNl={(id) => { setNlOuvrir(id); aller('newsletters') }} editer={emplEditer} nouveau={emplNouveau} depuisReseau={emplDepuisReseau} onEditerLu={() => { setEmplEditer(null); setEmplNouveau(null); setEmplDepuisReseau(false) }} />}
 
           {s.view === 'documents' && <Documents candidates={s.candidates} stages={s.stages} user={user?.name ?? ''} onReglages={(t) => allerReglages(t)} onConditions={allerConditions} onFiche={completerFiche} onEmplacement={allerEmplacement} />}
 

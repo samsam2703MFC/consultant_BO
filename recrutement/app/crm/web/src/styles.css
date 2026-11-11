@@ -1024,6 +1024,23 @@ button, input, select, textarea { font-family: inherit; }
 @media (max-width: 760px) {
   .crm-ann-champs { grid-template-columns: 1fr !important; }
   .crm-ann-grille { grid-template-columns: 1fr !important; }
+  /* une annonce = une carte : le carrousel en haut, le texte, les colonnes, puis les boutons */
+  .crm-ann-row { flex-wrap: wrap; padding: 12px !important; gap: 10px !important; }
+  .crm-ann-car { flex: 1 1 100% !important; width: 100% !important; }
+  .crm-ann-droite { flex: 1 1 100% !important; }
+  .crm-ann-info { flex: 1 1 100% !important; }
+  .crm-ann-cols { flex: 1 1 100% !important; flex-wrap: wrap; gap: 10px !important; }
+  .crm-ann-col { flex: 1 1 40% !important; width: auto !important; }
+  .crm-ann-act { flex: 1 1 100% !important; width: auto !important; flex-direction: row !important; flex-wrap: wrap; }
+  .crm-ann-act > * { flex: 1 1 auto; }
+  .crm-ann-prov { flex-wrap: wrap; gap: 6px 10px !important; }
+  .crm-ann-pnom { flex: 1 1 70% !important; }
+  .crm-ann-pcrit, .crm-ann-parr { flex: 0 0 auto !important; }
+  .crm-ann-arr { padding-left: 14px !important; flex-wrap: wrap; }
+  .crm-ann-arrsc { flex: 1 1 100%; }
+  .crm-ann-fl { flex-wrap: wrap; }
+  .crm-ann-zero { display: none !important; }
+  .crm-ann-fll { flex: 1 1 100% !important; padding-top: 0 !important; }
 }
 
 /* Localisations → Par province (11 nov. 2026) : au téléphone la ligne passe sur deux lignes — le nom, puis les colonnes. */
@@ -1040,4 +1057,17 @@ button, input, select, textarea { font-family: inherit; }
   .crm-lp-sc { gap: 8px !important; }
   .crm-lp-sc > span { width: auto !important; }
   .crm-lp-cand { flex-wrap: wrap; padding-left: 14px !important; }
+}
+
+/* Emplacements → newsletter aux candidats (11 nov. 2026) : au téléphone la fenêtre s'empile (réglages, destinataires,
+   puis l'aperçu) ; la colonne Localité des destinataires se retire. */
+@media (max-width: 900px) {
+  .crm-nle-corps { flex-direction: column; }
+  .crm-nle-d { flex: 1 1 auto !important; border-left: none !important; border-top: 1px solid #E6E0D8; border-bottom-left-radius: 12px; }
+  .crm-nle-zone { flex-wrap: wrap; }
+  .crm-nle-zone > span:first-child { flex: 1 1 100% !important; }
+}
+@media (max-width: 760px) {
+  .crm-nle-loc { display: none !important; }
+  .crm-nle-th span:nth-child(3) { display: none; }
 }
