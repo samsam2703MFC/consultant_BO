@@ -436,6 +436,11 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-fav-on .crm-nav-rond, .crm-nav-fav-on:hover .crm-nav-rond { background: #8D1D2C; border-color: #8D1D2C; color: #fff; }
 .crm-nav-fav-or .crm-nav-rond { background: #F6E7CE; border-color: #F6E7CE; color: #7A5207; }
 .crm-nav-fav-or.crm-nav-fav-on .crm-nav-rond { background: #B0792A; border-color: #B0792A; color: #fff; }
+/* « Questionnaires » remplis à lire (client, nov. 2026) : le vert du badge « 📝 Nouveau », comme Nouveaux est doré. */
+.crm-nav-fav-vert .crm-nav-rond { background: #E5F0E7; border-color: #E5F0E7; color: #1A6629; }
+.crm-nav-fav-vert .crm-nav-rbadge { background: #1A6629; }
+.crm-nav-fav-vert.crm-nav-fav-on .crm-nav-rond, .crm-nav-fav-vert.crm-nav-fav-on:hover .crm-nav-rond { background: #1A6629; border-color: #1A6629; color: #fff; }
+.crm-nav-fav-vert.crm-nav-fav-on .crm-nav-flbl { color: #1A6629; }
 .crm-nav-fav:focus-visible { outline: none; }
 .crm-nav-fav:focus-visible .crm-nav-rond { outline: 2px solid #8D1D2C; outline-offset: 2px; }
 .crm-nav-rbadge { position: absolute; top: -5px; right: -8px; min-width: 19px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 6px; background: #8D1D2C; color: #fff; font-size: 10.5px; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }
@@ -568,6 +573,11 @@ button, input, select, textarea { font-family: inherit; }
 .crm-nav-or .crm-nav-compte { color: #B0792A; }
 .crm-nav-or.crm-nav-on, .crm-nav-or.crm-nav-on:hover { background: #F6E7CE; color: #7A5207; }
 .crm-nav-or.crm-nav-on svg { color: #7A5207; }
+.crm-nav-vert { color: #1A6629; }
+.crm-nav-vert svg { color: #1A6629; }
+.crm-nav-vert:hover { background: #E5F0E7; }
+.crm-nav-vert .crm-nav-compte { color: #1A6629; }
+.crm-nav-vert.crm-nav-on, .crm-nav-vert.crm-nav-on:hover { background: #E5F0E7; color: #1A6629; }
 
 /* ---- « 📁 Fichiers » : projets · contenu · aperçu (Fichiers.tsx) ---- */
 .crm-fich { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -644,6 +654,7 @@ button, input, select, textarea { font-family: inherit; }
   .crm-ong-on { color: #8D1D2C; }
   .crm-ong-or { color: #B8862B; }
   .crm-ong-or.crm-ong-on { color: #8A5F12; }
+  .crm-ong-vert { color: #1A6629; }
   .crm-ong-ic { position: relative; display: inline-flex; }
   .crm-ong-ic svg { width: 22px; height: 22px; }
   .crm-ong-lbl { font-size: 10.5px; font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1078,4 +1089,10 @@ button, input, select, textarea { font-family: inherit; }
   .crm-aem-tr, .crm-aem-tr > div { flex-wrap: wrap; }
   .crm-aem-src { display: none !important; }
   .crm-aem-pied > * { flex: 1 1 auto; }
+}
+
+/* « Questionnaires » du rail : au téléphone, la question passe au-dessus de la réponse. */
+@media (max-width: 760px) {
+  .crm-qv-ligne { flex-direction: column; gap: 3px !important; }
+  .crm-qv-q { width: auto !important; font-size: 12px; }
 }

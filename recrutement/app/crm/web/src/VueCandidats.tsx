@@ -21,9 +21,11 @@ const ACCENT = '#8D1D2C'
 export const OR = '#B8862B'
 const MUT = '#7A736A'
 const LIGNE = 'rgba(34,34,34,.1)'
+/** Le vert de l'entrée « Questionnaires » du rail (celui du badge « 📝 Nouveau »). */
+const VERT_Q = '#1A6629'
 
 export type LigneCand = { c: Candidate; idx: number; motif: MotifATraiter | null }
-export type Portee = 'atraiter' | 'nouveaux' | 'vivants' | 'dormants' | 'tous' | 'arretes'
+export type Portee = 'atraiter' | 'nouveaux' | 'questionnaires' | 'vivants' | 'dormants' | 'tous' | 'arretes'
 /** Questionnaires par lieu : chaque dossier OUVERT du lieu et ce qu'il a rempli. */
 export type FormsLieu = {
   k: string; label: string
@@ -74,15 +76,18 @@ export function VueCandidats(p: {
   detail: React.ReactNode
   /** Le volet de droite porte la fiche (pas de marge, pas de défilement à lui). */
   detailFiche: boolean
+  /** Entrée verte « Questionnaires » du rail : à lire / tous les remplis (30 jours), et ce que chacun a rempli. */
+  quest?: { vue: 'alire' | 'tous'; onVue: (v: 'alire' | 'tous') => void; n: { alire: number; tous: number }; info: (c: Candidate) => { nom: string; quand: string } | null }
 }) {
   const [aide, setAide] = useState(false)
   const N = p.stages.length
   const nouveaux = p.portee === 'nouveaux'
+  const quest = p.portee === 'questionnaires' ? p.quest ?? null : null
   // Séparateurs : par étape (la liste est classée ainsi), sauf « À traiter »
   // (une file) et « Nouveaux » (tous à l'étape 1 : par geste à faire).
   const groupeDe = (c: Candidate): string => nouveaux ? (groupeNouveau(c) ?? '') : String(clamp(c.stageIdx, N))
   const titreGroupe = (g: string): string => nouveaux ? GROUPES_NOUVEAU[g as keyof typeof GROUPES_NOUVEAU]?.label ?? '' : `Étape ${+g + 1} · ${p.stages[+g]?.name ?? ''}`
-  const groupes = p.portee !== 'atraiter'
+  const groupes = p.portee !== 'atraiter' && !quest
   const parGroupe = new Map<string, number>()
   if (groupes) for (const l of p.lignes) { const g = groupeDe(l.c); parGroupe.set(g, (parGroupe.get(g) ?? 0) + 1) }
   let derniere = ''
@@ -93,7 +98,9 @@ export function VueCandidats(p: {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             {nouveaux
               ? <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400, color: OR }}>✦ Nouveaux</h1>
-              : <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }}>Candidats</h1>}
+              : quest
+                ? <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400, color: VERT_Q }}>Questionnaires</h1>
+                : <h1 style={{ margin: 0, fontSize: 18, fontWeight: 400 }}>Candidats</h1>}
             <span style={{ fontSize: '12px', color: MUT }}>{p.lignes.length}</span>
             <button type="button" onClick={() => setAide((v) => !v)} aria-expanded={aide} title="Comment lire cette liste ?"
               style={{ width: 22, height: 22, borderRadius: '50%', border: '1px solid rgba(34,34,34,.2)', background: aide ? '#1C1A17' : '#fff', color: aide ? '#fff' : MUT, fontSize: 12, fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>?</button>
@@ -109,8 +116,23 @@ export function VueCandidats(p: {
           )}
           <input value={p.cherche} onChange={(e) => p.onCherche(e.target.value)} placeholder="🔍 Nom, e-mail, téléphone, note…" aria-label="Chercher un candidat"
             style={{ ...champ, width: '100%', boxSizing: 'border-box', marginBottom: 8, background: '#FBF9F5' }} />
+          {quest && (
+            <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+              {(['alire', 'tous'] as const).map((k) => {
+                const on = quest.vue === k
+                return (
+                  <button key={k} type="button" onClick={() => quest.onVue(k)} aria-pressed={on}
+                    title={k === 'alire' ? 'Questionnaires remplis, et rien n’a bougé sur le dossier depuis — le plus récent en haut. Un dossier en sort au premier geste : appel consigné, note, e-mail, étape.' : 'Tous les questionnaires remplis ces 30 derniers jours, dossiers ouverts'}
+                    style={{ flex: '1 1 0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: '1px solid ' + (on ? VERT_Q : 'transparent'), background: on ? VERT_Q : '#EDE7DE', color: on ? '#fff' : '#5C5852', borderRadius: 8, padding: '6px 8px', fontSize: '12.5px', fontWeight: 400, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    {k === 'alire' ? 'À lire' : 'Tous les remplis'}
+                    <span style={{ fontSize: '11px', borderRadius: 6, padding: '0 6px', background: on ? 'rgba(255,255,255,.25)' : '#fff', color: on ? '#fff' : MUT }}>{quest.n[k]}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
           {/* Les deux listes qu'on travaille, en puces ; les autres derrière « Plus ». */}
-          <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+          {!quest && <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
             {(['atraiter', 'vivants'] as const).map((k) => {
               const on = p.portee === k
               const rouge = k === 'atraiter' && p.compteurs.atraiter > 0
@@ -123,14 +145,14 @@ export function VueCandidats(p: {
                 </button>
               )
             })}
-            <select value={p.portee === 'atraiter' || p.portee === 'vivants' || nouveaux ? '' : p.portee} onChange={(e) => { if (e.target.value) p.onPortee(e.target.value as Portee) }} aria-label="Autres listes"
+            <select value={p.portee === 'atraiter' || p.portee === 'vivants' || nouveaux || quest ? '' : p.portee} onChange={(e) => { if (e.target.value) p.onPortee(e.target.value as Portee) }} aria-label="Autres listes"
               style={{ ...champ, flex: '1 1 0', fontWeight: 400, color: p.portee === 'atraiter' || p.portee === 'vivants' || nouveaux ? MUT : ACCENT, borderColor: p.portee === 'atraiter' || p.portee === 'vivants' || nouveaux ? 'rgba(34,34,34,.16)' : ACCENT }}>
               <option value="">Plus…</option>
               <option value="dormants">Dormants · sans nouvelles ({p.compteurs.dormants})</option>
               <option value="tous">Tous ({p.compteurs.tous})</option>
               <option value="arretes">Arrêtés ({p.compteurs.arretes})</option>
             </select>
-          </div>
+          </div>}
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <select value={p.lieuFiltre} onChange={(e) => p.onLieu(e.target.value)} aria-label="Lieu" style={{ ...champ, flex: '1 1 auto' }}>
               <option value="">Tous les lieux</option>
@@ -171,7 +193,7 @@ export function VueCandidats(p: {
           </div>
         )}
         <div className="crm-vliste-corps">
-          {p.lignes.length === 0 && <div style={{ padding: 18, fontSize: '12.5px', color: MUT }}>{p.cherche.trim() ? `Personne ne correspond à « ${p.cherche.trim()} ».` : p.portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : nouveaux ? '✓ Le premier e-mail est parti à tous les nouveaux.' : 'Aucun dossier ici.'}</div>}
+          {p.lignes.length === 0 && <div style={{ padding: 18, fontSize: '12.5px', color: MUT }}>{p.cherche.trim() ? `Personne ne correspond à « ${p.cherche.trim()} ».` : p.portee === 'atraiter' ? 'Rien à traiter — tout est à jour.' : nouveaux ? '✓ Le premier e-mail est parti à tous les nouveaux.' : quest ? (quest.vue === 'alire' ? '✓ Aucun questionnaire à lire.' : 'Aucun questionnaire rempli ces 30 derniers jours.') : 'Aucun dossier ici.'}</div>}
           {p.lignes.map((l) => {
             const { c } = l
             const i = clamp(c.stageIdx, N)
@@ -179,6 +201,7 @@ export function VueCandidats(p: {
             const sep = groupes && gr !== derniere
             derniere = gr
             const lieu = p.lieuCourt(c)
+            const qi = quest ? quest.info(c) : null
             const on = p.selection === l.idx
             return (
               <div key={l.idx}>
@@ -189,11 +212,13 @@ export function VueCandidats(p: {
                     </button>)}
                 <button type="button" onClick={() => p.onOuvrir(l.idx)} className={'crm-vit' + (on ? ' crm-vit-on' : '')} aria-current={on || undefined}>
                   {/* Une seule couleur porte un sens sur la ligne : celle de l'étape, à droite. */}
-                  <span style={{ width: 32, height: 32, borderRadius: '50%', background: on ? '#8D1D2C' : '#E6E0D8', color: on ? '#fff' : '#5C5852', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 400, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
+                  <span style={{ width: 32, height: 32, borderRadius: '50%', background: on ? (quest ? VERT_Q : '#8D1D2C') : '#E6E0D8', color: on ? '#fff' : '#5C5852', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 400, flex: '0 0 auto' }}>{initialesDe(c.name)}</span>
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: '13px', fontWeight: 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: c.closed ? MUT : '#1C1A17' }}>{c.name}</span>
-                    <span title={lieu} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>{lieu}</span>
+                    <span title={qi ? `${lieu} · ${qi.nom}` : lieu} style={{ display: 'block', fontSize: '11.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: MUT }}>{qi ? `${lieu} · ${qi.nom}` : lieu}</span>
                   </span>
+                  {/* Colonne FIXE : quand le questionnaire a été rempli. */}
+                  {quest && <span style={{ flex: '0 0 auto', width: 78, textAlign: 'right', fontSize: '11px', color: VERT_Q, whiteSpace: 'nowrap' }}>{qi?.quand ?? ''}</span>}
                   {/* Colonne FIXE : la langue du lieu visé. */}
                   <span style={{ flex: '0 0 auto', width: 46, display: 'inline-flex', justifyContent: 'center' }}>{(() => { const x = p.lieuLangue?.(c); return x ? <BadgeLangue cp={x.cp} nom={x.nom} /> : null })()}</span>
                   {/* Colonne FIXE : l'étape, et « Nouveau » dessous (règle client : badges alignés). */}

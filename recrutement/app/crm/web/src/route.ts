@@ -15,7 +15,7 @@
  * #candidat=…&form=…, #analyse/<tuile>, #scouting=…, #immersion=…
  */
 
-/** Écran ↔ nom dans l'adresse. `parcours` + périmètre « nouveaux » = #/nouveaux. */
+/** Écran ↔ nom dans l'adresse. `parcours` + périmètre « nouveaux » = #/nouveaux ; « questionnaires » = #/questionnaires[/tous]. */
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
@@ -27,6 +27,7 @@ export const PAGES: Record<string, string> = {
 /** Onglets (sections) de chaque écran : valeur interne → nom dans l'adresse ('' = l'onglet par défaut). */
 export const SECTIONS: Record<string, Record<string, string>> = {
   candidats: { vivants: '', atraiter: 'a-traiter', dormants: 'dormants', tous: 'tous', arretes: 'arretes' },
+  questionnaires: { alire: '', tous: 'tous' },
   emplacements: { emplacements: '', locations: 'carte' },
   contrats: { suivi: '', conditions: 'conditions' },
   'registre-legal': { docs: '', modeles: 'dip-et-contrat' },

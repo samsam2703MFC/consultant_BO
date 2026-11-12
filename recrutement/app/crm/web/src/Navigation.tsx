@@ -38,7 +38,7 @@ const lireReplies = (): string[] => { try { const v = JSON.parse(localStorage.ge
 /** Une action rapide du rail (sous les ronds) : ＋ Candidat, Note, Commande. */
 export type ActionNav = { k: string; label: string; icone: React.ReactNode; onClick: () => void; titre?: string }
 /** Libellé court sous un rond (la place est comptée). */
-const COURT: Record<string, string> = { lieux: 'Lieux', rendezvous: 'Agenda', messagerie: 'Messages' }
+const COURT: Record<string, string> = { lieux: 'Lieux', rendezvous: 'Agenda', messagerie: 'Messages', questionnaires: 'Questionnaires' }
 
 export type EntreeNav = {
   k: string
@@ -52,6 +52,8 @@ export type EntreeNav = {
   titre?: string
   /** Entrée dorée (« Nouveaux », client oct. 2026). */
   or?: boolean
+  /** Entrée verte (« Questionnaires » remplis à lire, client nov. 2026). */
+  vert?: boolean
 }
 
 const Icone = ({ children }: { children: React.ReactNode }) => (
@@ -61,7 +63,7 @@ const Icone = ({ children }: { children: React.ReactNode }) => (
 function Entree({ e }: { e: EntreeNav }) {
   return (
     <button type="button" onClick={e.onClick} title={e.titre} aria-current={e.actif ? 'page' : undefined}
-      className={'crm-nav-it' + (e.or ? ' crm-nav-or' : '') + (e.actif ? ' crm-nav-on' : '')}>
+      className={'crm-nav-it' + (e.or ? ' crm-nav-or' : '') + (e.vert ? ' crm-nav-vert' : '') + (e.actif ? ' crm-nav-on' : '')}>
       <Icone>{e.icone}</Icone>
       <span className="crm-nav-lbl">{e.label}</span>
       {!!e.badge && e.badge > 0 && <span className="crm-nav-compte">{e.badge > 99 ? '99+' : e.badge}</span>}
@@ -73,7 +75,7 @@ function Entree({ e }: { e: EntreeNav }) {
 function Rond({ e }: { e: EntreeNav }) {
   return (
     <button type="button" onClick={e.onClick} title={e.titre || e.label} aria-current={e.actif ? 'page' : undefined}
-      className={'crm-nav-fav' + (e.actif ? ' crm-nav-fav-on' : '') + (e.or ? ' crm-nav-fav-or' : '')}>
+      className={'crm-nav-fav' + (e.actif ? ' crm-nav-fav-on' : '') + (e.or ? ' crm-nav-fav-or' : '') + (e.vert ? ' crm-nav-fav-vert' : '')}>
       <span className="crm-nav-rond">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{e.icone}</svg>
         {!!e.badge && e.badge > 0 && <span className="crm-nav-rbadge">{e.badge > 99 ? '99+' : e.badge}</span>}
@@ -84,7 +86,7 @@ function Rond({ e }: { e: EntreeNav }) {
 }
 
 export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexion, onglets = ['parcours', 'nouveaux', 'leads', 'messagerie'],
-  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'lieux'], actions = [], rafraichir }: {
+  favoris = ['parcours', 'nouveaux', 'messagerie', 'leads', 'rendezvous', 'questionnaires'], actions = [], rafraichir }: {
   /** Les menus du rail : Recrutement, Développement. */
   groupes: GroupeNav[]
   /** Entrées de second rang, en bas : implantations, réglages, aide. */
@@ -186,7 +188,7 @@ export function NavLaterale({ groupes, bas, recherche, utilisateur, onDeconnexio
     <nav className="crm-tabbar" aria-label="Écrans">
       {enBas.map((e) => (
         <button key={e.k} type="button" onClick={() => { setPlus(false); e.onClick() }} aria-current={e.actif && !plus ? 'page' : undefined}
-          className={'crm-ong' + (e.or ? ' crm-ong-or' : '') + (e.actif && !plus ? ' crm-ong-on' : '')}>
+          className={'crm-ong' + (e.or ? ' crm-ong-or' : '') + (e.vert ? ' crm-ong-vert' : '') + (e.actif && !plus ? ' crm-ong-on' : '')}>
           <span className="crm-ong-ic"><Icone>{e.icone}</Icone>{!!e.badge && e.badge > 0 && <span className="crm-ong-badge">{e.badge > 99 ? '99+' : e.badge}</span>}</span>
           <span className="crm-ong-lbl">{e.label}</span>
         </button>

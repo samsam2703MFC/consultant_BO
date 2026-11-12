@@ -49,7 +49,7 @@
   trois maquettes, **A « raccourcis en tête » retenue**) : `Navigation.tsx` / `.crm-nav*` — rail BLANC de **280 px** (élargi le 6 nov. 2026, client : « élargir le rail de gauche ») ;
   logo (26 px de haut), « RECRUTEMENT & DÉVELOPPEMENT » en bordeaux, recherche ; puis les écrans les plus ouverts
   en RONDS de 44 px, trois par ligne, nom dessous et pastille (prop `favoris` : Candidats · Nouveaux (or) ·
-  Messages · Leads · Agenda · Lieux ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
+  Messages · Leads · Agenda · Questionnaires (vert, depuis le 12 nov. 2026 — il remplace Lieux, qui reste dans le menu) ; le rond de l'écran affiché en bordeaux plein) ; trois actions rapides
   (prop `actions` : « ＋ Candidat » = Nouveau candidat, « Note » = note rapide, « Aller à » = barre de commande) ;
   puis les menus, DÉPLIÉS d'office comme avant le rail A (client, 6 nov. 2026 : « revenir au rail précédent
   (fonctionnement) », puis « garder les 6 et déplier » — un titre replie son menu, choix du poste
@@ -222,6 +222,26 @@
   un clic ouvre les trois formules avec leur explication, « Retirer la
   formule ». `choisirFormule` (`App.tsx`) l'enregistre et pose une note au fil
   (étiquette « Formule » : la nouvelle, l'ancienne, qui).
+
+## Rail → « Questionnaires » remplis à lire (12 nov. 2026)
+
+- Client : « lorsqu'un candidat a rempli son questionnaire, je dois le voir dans le rail, comme quand on a des nouveaux
+  candidats » ; trois maquettes, **B retenue** (un rond vert dans les raccourcis + l'entrée du menu).
+- **Rail** : entrée verte « Questionnaires » juste sous ✦ Nouveaux (`EntreeNav.vert`, `.crm-nav-vert`) et rond vert dans
+  les raccourcis (`.crm-nav-fav-vert`, à la place de « Lieux »), pastille = questionnaires **à lire**, tous lieux
+  (`questTotal`) ; barre de commande « Questionnaires ». Téléphone : dans « Plus » (`.crm-ong-vert`).
+- C'est le périmètre `questionnaires` de l'écran Candidats (comme `nouveaux`) : `#/questionnaires` (à lire) ·
+  `#/questionnaires/tous` (`SECTIONS.questionnaires`, état `questVue`). **À lire = la règle du badge « 📝 Nouveau »**
+  (`formulaireBadge` → `nouveau` : rempli, rien n'a bougé sur le dossier depuis, 30 jours au plus, dossier ouvert —
+  `questALire`) : il en sort au premier geste (appel consigné, note, e-mail, étape). « Tous les remplis » = un
+  questionnaire rempli ces 30 derniers jours, dossier ouvert (`questRempli`). Le plus récemment rempli en haut.
+- Liste du milieu : le lieu · le nom du questionnaire, « il y a 2 h » en colonne FIXE de 78 px (vert). À droite
+  (`VueQuestionnaires.tsx`, `ReponsesVolet`) : les réponses du candidat choisi (sinon le premier), le questionnaire le
+  plus récent d'abord (onglets s'il en a rempli plusieurs), photo, « 📅 Mettre à l'agenda » d'un créneau, `tel:` et
+  « Ouvrir la fiche › » — on agit sur la fiche (règle « une seule surface »). Sous 1280 px un clic ouvre la fiche ET la
+  fenêtre des réponses (`openAnswers`).
+- « Mettre à l'agenda » (`actionAgenda`) n'est plus proposé sur une date de naissance ni sur une date passée de plus
+  de 30 jours (il proposait un rendez-vous en 1985).
 
 ## Une seule surface pour le parcours : la fiche candidat
 

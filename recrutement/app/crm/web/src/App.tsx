@@ -71,6 +71,7 @@ import type { CibleScouting } from './VueScouting'
 // le Scouting (6 000 lignes recopiées du BO) ne se charge qu'à l'ouverture de l'écran
 const VueScouting = lazy(() => import('./VueScouting'))
 import { VueCandidats, VueEnsemble, type FormsLieu, type LigneCand, type Portee } from './VueCandidats'
+import { ReponsesVolet } from './VueQuestionnaires'
 import { VueLieux, type LieuVue } from './VueLieux'
 import { VueProvinces } from './VueProvinces'
 import { VueEtape, type DossierEtape } from './VueEtape'
@@ -405,7 +406,7 @@ const SANS_LIEU = '\u0000sans-lieu'
 
 /** L'écran que désigne un lien `#/…` (route.ts) ; null = inconnu. */
 function vueDeRoute(r: Route): View | null {
-  if (r.page === 'nouveaux') return 'parcours'
+  if (r.page === 'nouveaux' || r.page === 'questionnaires') return 'parcours'
   if (r.page === 'emplacements') return r.section === 'locations' ? 'locations' : 'emplacements'
   const v = (Object.keys(PAGES) as View[]).find((k) => PAGES[k] === r.page && k !== 'locations')
   return v ?? null
@@ -1449,6 +1450,21 @@ export default function App() {
     return { etat: 'rempli', fait, total, titre: `Rempli.\n${lignes.join('\n')}` }
   }
 
+  /** La réponse la plus récente d'un candidat (tous questionnaires). */
+  const derniereReponse = (c: Candidate): ReponseForm | null => {
+    const em = (c.email ?? '').trim().toLowerCase()
+    return em ? formulairesDe.get(em)?.[0] ?? null : null
+  }
+  const derniereReponseMs = (c: Candidate): number => { const r = derniereReponse(c); return r ? quandMs(r.at) : NaN }
+  /** « Questionnaires » du rail (client, nov. 2026) — À lire = la règle du badge « 📝 Nouveau » : rempli, rien n'a bougé depuis. */
+  const questALire = (c: Candidate): boolean => !c.closed && !c.autoArchived && formulaireBadge(c)?.etat === 'nouveau'
+  /** Tous les remplis : un questionnaire rempli ces 30 derniers jours, dossier ouvert. */
+  const questRempli = (c: Candidate): boolean => {
+    if (c.closed || c.autoArchived) return false
+    const t = derniereReponseMs(c)
+    return Number.isFinite(t) && horloge - t < 30 * 86400000
+  }
+
   /**
    * « Renvoyer l'étape 1 » : pourquoi un dossier n'est PAS coché d'office
    * (client, oct. 2026 — règles validées : étape 1 seulement, questionnaire
@@ -2360,7 +2376,11 @@ export default function App() {
   /** Périmètre de la liste : ce qui attend un geste (ex-Accueil), ce qu'on
    *  travaille, ce qui dort, tout l'ouvert, ou les dossiers arrêtés
    *  (ex-Archives). */
-  const [portee, setPorteeEtat] = useState<Portee>(() => (ROUTE_INITIALE?.page === 'nouveaux' ? 'nouveaux' : (routeSection('candidats') || 'vivants') as Portee))
+  const [portee, setPorteeEtat] = useState<Portee>(() => (ROUTE_INITIALE?.page === 'nouveaux' ? 'nouveaux' : ROUTE_INITIALE?.page === 'questionnaires' ? 'questionnaires' : (routeSection('candidats') || 'vivants') as Portee))
+  /** Entrée verte « Questionnaires » : à lire (rien n'a bougé depuis) ou tous les remplis des 30 derniers jours. */
+  const [questVue, setQuestVue] = useState<'alire' | 'tous'>(() => (ROUTE_INITIALE?.page === 'questionnaires' && ROUTE_INITIALE.section === 'tous' ? 'tous' : 'alire'))
+  /** Le candidat dont les réponses sont montrées à droite (null = le premier de la liste). */
+  const [questSel, setQuestSel] = useState<number | null>(null)
   /** « Voir les N » du bandeau du 1er e-mail : la file « À traiter » réduite
    *  aux dossiers qui n'ont rien reçu ou dont l'e-mail est revenu. Changer de
    *  périmètre l'enlève. */
@@ -2395,6 +2415,7 @@ export default function App() {
     if (portee === 'atraiter') return motifs[idx] != null && (!filtreMail || rienRecu(c) || mailRevenu(c))
     // Onglet doré « Nouveaux » : la 1re étape, sans premier e-mail reçu.
     if (portee === 'nouveaux') return groupeNouveau(c) != null
+    if (portee === 'questionnaires') return questVue === 'alire' ? questALire(c) : questRempli(c)
     const arrete = !!c.closed || !!c.autoArchived
     if (portee === 'arretes') return arrete
     if (arrete) return false
@@ -2447,6 +2468,8 @@ export default function App() {
     }
     // « Nouveaux » : par geste (envoyer, corriger, demander), puis celui qui
     // attend depuis le plus longtemps — l'ordre de « À traiter ».
+    // « Questionnaires » : le plus récemment rempli en haut.
+    if (portee === 'questionnaires') return base.sort((x, y) => (derniereReponseMs(y.c) || 0) - (derniereReponseMs(x.c) || 0))
     if (portee === 'nouveaux') {
       const rang = (c: Candidate) => GROUPES_NOUVEAU[groupeNouveau(c) ?? 'adresse'].rang
       return base.sort((x, y) => (rang(x.c) - rang(y.c)) || ((arriveeDossier(x.c) || 0) - (arriveeDossier(y.c) || 0)))
@@ -2468,7 +2491,7 @@ export default function App() {
       return a - b
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche, filtreMail])
+  }, [s.candidates, s.opportunities, motifs, triCle, prochainRappel, portee, lieuFiltre, cherche, filtreMail, questVue, formulairesDe, horloge])
 
   /* ---- Refonte « visuel 3 » (client, oct. 2026) : menu à gauche, liste au
      milieu, détail à droite ; « le plus avancé = l'étape la plus haute » ; à
@@ -2515,7 +2538,7 @@ export default function App() {
   const routeCourante = (): Route => {
     const v = s.view
     let page = PAGES[v] ?? 'candidats', section = '', id = ''
-    if (v === 'parcours') { if (portee === 'nouveaux') page = 'nouveaux'; else section = portee }
+    if (v === 'parcours') { if (portee === 'nouveaux') page = 'nouveaux'; else if (portee === 'questionnaires') { page = 'questionnaires'; section = questVue } else section = portee }
     if (v === 'locations' || v === 'emplacements') section = v
     if (v === 'contrats') section = contratsOnglet
     if (v === 'marque') section = registreOnglet
@@ -2567,7 +2590,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuxOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuxOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet, questVue])
   // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
   // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
   useEffect(() => {
@@ -2597,7 +2620,10 @@ export default function App() {
     const v = vueDeRoute(r)
     if (!v) return
     dernierEcran.current = cleEcran(r)
-    if (v === 'parcours') setPortee(r.page === 'nouveaux' ? 'nouveaux' : ((r.section || 'vivants') as Portee))
+    if (v === 'parcours') {
+      setPortee(r.page === 'nouveaux' ? 'nouveaux' : r.page === 'questionnaires' ? 'questionnaires' : ((r.section || 'vivants') as Portee))
+      if (r.page === 'questionnaires') setQuestVue(r.section === 'tous' ? 'tous' : 'alire')
+    }
     if (v === 'settings') {
       const rb = rubriqueDe(r.section || 'parcours', r.id); setSettingsTab(rb); setReglagesAncre({ tab: rb, a: r.id })
       if (rb === 'parcours') setParcoursOnglet(sousDe('parcours', r.id) as OngletParcours)
@@ -2672,22 +2698,27 @@ export default function App() {
   const lignesClassees = useMemo((): LigneCand[] => {
     const N = s.stages.length
     const base = lignes.filter(({ c }) => etapeFiltre == null || clamp(c.stageIdx, N) === etapeFiltre)
-    if (portee === 'atraiter' || portee === 'nouveaux') return base
+    if (portee === 'atraiter' || portee === 'nouveaux' || portee === 'questionnaires') return base
     return [...base].sort((a, b) => (clamp(b.c.stageIdx, N) - clamp(a.c.stageIdx, N)) || ((bouge(b.c) || 0) - (bouge(a.c) || 0)))
   }, [lignes, etapeFiltre, portee, s.stages.length])
+  /** « Questionnaires » : le candidat dont les réponses sont à droite — celui cliqué s'il est encore dans la liste, sinon le premier. */
+  const questChoisi = portee === 'questionnaires'
+    ? (questSel != null && lignesClassees.some((l) => l.idx === questSel) ? questSel : lignesClassees[0]?.idx ?? null)
+    : null
   /** Compteurs des périmètres — ils obéissent au filtre de lieu, comme la liste. */
   const compteurs = useMemo((): Record<Portee, number> => {
-    let atraiter = 0, nouveaux = 0, vivants = 0, dormants = 0, arretes = 0
+    let atraiter = 0, nouveaux = 0, questionnaires = 0, vivants = 0, dormants = 0, arretes = 0
     s.candidates.forEach((c, i) => {
       if (lieuFiltre && lieuDe(c).k !== lieuFiltre) return
       if (motifs[i] != null) atraiter++
       if (groupeNouveau(c)) nouveaux++
+      if (questALire(c)) questionnaires++
       if (c.closed || c.autoArchived) { arretes++; return }
       if (estVivant(c, prochainRappel.has(c.name))) vivants++; else dormants++
     })
-    return { atraiter, nouveaux, vivants, dormants, tous: vivants + dormants, arretes }
+    return { atraiter, nouveaux, questionnaires, vivants, dormants, tous: vivants + dormants, arretes }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.candidates, s.opportunities, motifs, prochainRappel, lieuFiltre])
+  }, [s.candidates, s.opportunities, motifs, prochainRappel, lieuFiltre, formulairesDe, horloge])
   /** Les lieux du périmètre choisi, pour la liste déroulante « 📍 Lieu ». */
   const lieuxOptions = useMemo(() => {
     const m = new Map<string, { k: string; label: string; n: number }>()
@@ -2773,8 +2804,11 @@ export default function App() {
    * toujours celle qu'on ne teste pas qui se met à mentir.
    */
   const actionAgenda = (candidat: string, r: { label: string; value: string; ftype?: string }) => {
+    // Une date de naissance n'est pas un créneau (elle proposait « Mettre à l'agenda » en 1985).
+    if (/naissance|geboorte|birth/i.test(r.label)) return null
     const creneau = lireCreneau(r.value, r.ftype)
     if (!creneau) return null
+    if (creneau.date < new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10)) return null
     // Déjà posé ? On compare à la minute : c'est ce qui empêche le doublon
     // quand deux consultants ouvrent la même fiche.
     const debut = creneau.heure ? `${creneau.date} ${creneau.heure}` : null
@@ -3063,19 +3097,31 @@ export default function App() {
   /** Tous lieux confondus, comme la pastille de Candidats. */
   const nouveauxTotal = useMemo(() => s.candidates.filter((c) => groupeNouveau(c) != null).length, [s.candidates])
   const allerNouveaux = () => { setPortee('nouveaux'); setEtapeFiltre(null); setCherche(''); aller('parcours') }
+  /** Tous lieux confondus : les questionnaires remplis à lire. */
+  const questTotal = useMemo(() => s.candidates.filter(questALire).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.candidates, formulairesDe, horloge])
+  const questTous = useMemo(() => s.candidates.filter((c) => (!lieuFiltre || lieuDe(c).k === lieuFiltre) && questRempli(c)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [s.candidates, formulairesDe, horloge, lieuFiltre])
+  const allerQuestionnaires = () => { setPortee('questionnaires'); setQuestSel(null); setEtapeFiltre(null); setCherche(''); aller('parcours') }
   /** L'adresse de la photo d'un candidat (par son nom), null s'il n'en a pas. */
   const photoDe = (nom: string): string | null => {
     const c = s.candidates.find((x) => x.name === nom)
     return c?.photoAt ? urlPhotoCandidat(nom, c.photoAt) : null
   }
   const navEntrees: EntreeNav[] = [
-    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours' && portee !== 'nouveaux', onClick: () => { if (portee === 'nouveaux') setPortee('vivants'); aller('parcours') }, badge: motifs.filter((m) => m != null).length,
+    { k: 'parcours', label: 'Candidats', actif: s.view === 'parcours' && portee !== 'nouveaux' && portee !== 'questionnaires', onClick: () => { if (portee === 'nouveaux' || portee === 'questionnaires') setPortee('vivants'); aller('parcours') }, badge: motifs.filter((m) => m != null).length,
       titre: 'Les candidats, le plus avancé en haut — la pastille compte ceux qui attendent un geste',
       icone: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" /></> },
     // Onglet doré (client, oct. 2026) : les nouveaux à qui envoyer le premier e-mail.
     { k: 'nouveaux', label: 'Nouveaux', or: true, actif: s.view === 'parcours' && portee === 'nouveaux', onClick: allerNouveaux, badge: nouveauxTotal,
       titre: 'Les nouveaux dossiers à qui le premier e-mail n’est pas encore parti (ou est revenu)',
       icone: <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9L12 2.5z" /> },
+    // Onglet vert (client, nov. 2026 — maquette B) : les questionnaires remplis à lire.
+    { k: 'questionnaires', label: 'Questionnaires', vert: true, actif: s.view === 'parcours' && portee === 'questionnaires', onClick: allerQuestionnaires, badge: questTotal,
+      titre: 'Les questionnaires que les candidats viennent de remplir — à lire : rien n’a bougé sur le dossier depuis',
+      icone: <><path d="M9 3h6v3H9z" /><path d="M9 4.5H6.5A1.5 1.5 0 0 0 5 6v14a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 20V6a1.5 1.5 0 0 0-1.5-1.5H15" /><path d="m9 14 2 2 4-4" /></> },
     { k: 'lieux', label: 'Localisations', actif: s.view === 'lieux', onClick: () => aller('lieux'),
       titre: 'Chaque lieu : ses candidats et ce qu’il faut faire pour le développer',
       icone: <><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0Z" /><circle cx="12" cy="10" r="3" /></> },
@@ -3741,8 +3787,15 @@ export default function App() {
             return (
               <VueCandidats
                 lignes={lignesClassees}
-                selection={ficheInline ? wizCand : null}
-                onOuvrir={(i) => ouvrirParcours(i)}
+                selection={ficheInline ? (wizCand ?? (portee === 'questionnaires' ? questChoisi : null)) : null}
+                onOuvrir={(i) => {
+                  // « Questionnaires » : un clic montre ses réponses à droite ; sans la place, la fiche et ses réponses.
+                  if (portee !== 'questionnaires') { ouvrirParcours(i); return }
+                  if (ficheInline) { if (wizCand != null) fermerParcours(); setQuestSel(i); return }
+                  const c = s.candidates[i], r = c ? derniereReponse(c) : null
+                  ouvrirParcours(i)
+                  if (c && r) void openAnswers(c.name, c.email ?? '', r.formId)
+                }}
                 stages={s.stages} phases={phases}
                 portee={portee} onPortee={setPortee} compteurs={compteurs}
                 lieux={lieuxOptions} lieuFiltre={lieuFiltre} onLieu={setLieuFiltre}
@@ -3752,14 +3805,28 @@ export default function App() {
                 onEcrire={(fiches) => setGroupe({ titre: lieuFiltre && lieuFiltre !== SANS_LIEU && fiches.length ? lieuDe(fiches[0]).label : 'la sélection', fiches })}
                 onRenvoyerEtape1={() => setRenvoiE1(lieuFiltre)}
                 onTableau={() => { fermerParcours(); setVueTableau(true) }}
-                bandeau={portee !== 'nouveaux' && (rien.length || revenus) ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
+                bandeau={portee !== 'nouveaux' && portee !== 'questionnaires' && (rien.length || revenus) ? { rien: rien.length, revenus, onVoir: () => { setPortee('atraiter'); setFiltreMail(true) }, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 barreNouveaux={portee === 'nouveaux' ? { envoyer: rien.length, onEnvoyer: () => setPremierGroupe(rien) } : null}
                 filtreMail={portee === 'atraiter' && filtreMail} onFiltreMail={setFiltreMail}
                 lieuCourt={lieuCourt}
                 lieuLangue={lieuLangueDe}
                 estNouveau={(c) => estNouveauDossier(c, horloge)}
+                quest={{
+                  vue: questVue, onVue: (v) => { setQuestVue(v); setQuestSel(null) }, n: { alire: compteurs.questionnaires, tous: questTous },
+                  info: (c) => { const r = derniereReponse(c); return r ? { nom: r.nom || `Formulaire n° ${r.formId}`, quand: ilYa(quandMs(r.at), horloge) } : null },
+                }}
                 detailFiche={ficheInline && wizCand != null}
-                detail={ficheInline && wizCand != null ? ficheEl(true) : portee === 'nouveaux' ? (
+                detail={ficheInline && wizCand != null ? ficheEl(true) : portee === 'questionnaires' ? (() => {
+                  const c = questChoisi != null ? s.candidates[questChoisi] : null
+                  if (!c) return <div style={{ padding: '22px 26px', fontSize: 13, color: '#7A736A' }}>{questVue === 'alire' ? '✓ Aucun questionnaire à lire.' : 'Aucun questionnaire rempli ces 30 derniers jours.'}</div>
+                  const i = clamp(c.stageIdx, s.stages.length)
+                  return (
+                    <ReponsesVolet key={c.name} c={c} rev={answeredForms.size} aLire={questALire(c)} photo={photoDe(c.name)}
+                      sousTitre={[lieuCourt(c), `étape ${i + 1}/${s.stages.length} · ${s.stages[i]?.name ?? ''}`].filter(Boolean).join(' · ')}
+                      action={(a) => actionAgenda(c.name, a)}
+                      onFiche={() => ouvrirParcours(questChoisi!)} />
+                  )
+                })() : portee === 'nouveaux' ? (
                   <VueNouveaux etape={s.stages[0]?.name ?? 'Dossier reçu'} horloge={horloge}
                     dossiers={lignesClassees.map(({ c, idx }) => ({ c, idx, groupe: groupeNouveau(c)! })).filter((d) => d.groupe)}
                     onOuvrir={(i) => ouvrirParcours(i)}
@@ -3999,7 +4066,7 @@ export default function App() {
               <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', marginBottom: 22 }}>
                 <div>
                   <p style={eyebrow}>Candidats</p>
-                  <h1 style={h1}>{lignes.length} {portee === 'nouveaux' ? (lignes.length > 1 ? 'nouveaux sans 1er e-mail' : 'nouveau sans 1er e-mail') : portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
+                  <h1 style={h1}>{lignes.length} {portee === 'nouveaux' ? (lignes.length > 1 ? 'nouveaux sans 1er e-mail' : 'nouveau sans 1er e-mail') : portee === 'questionnaires' ? (questVue === 'alire' ? (lignes.length > 1 ? 'questionnaires à lire' : 'questionnaire à lire') : (lignes.length > 1 ? 'questionnaires remplis' : 'questionnaire rempli')) : portee === 'atraiter' ? (lignes.length > 1 ? 'dossiers à traiter' : 'dossier à traiter') : portee === 'dormants' ? (lignes.length > 1 ? 'dossiers dormants' : 'dossier dormant') : portee === 'arretes' ? (lignes.length > 1 ? 'dossiers arrêtés' : 'dossier arrêté') : portee === 'tous' ? 'parcours' : 'parcours en cours'}</h1>
                   {/* Le périmètre AVANT le tri : sur dix contacts, huit ne
                       donnent jamais suite. Les garder dans la même liste que
                       les dossiers qu'on travaille vidait la liste de son sens. */}
@@ -5782,6 +5849,7 @@ export default function App() {
             }
             case 'goto-atraiter': setPortee('atraiter'); set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-nouveaux': allerNouveaux(); break
+            case 'goto-questionnaires': allerQuestionnaires(); break
             case 'renvoi-etape1': setRenvoiE1(s.view === 'parcours' ? lieuFiltre : ''); break
             case 'goto-parcours': set({ view: 'parcours', openIdx: null, openCand: null }); break
             case 'goto-fichiers': set({ view: 'fichiers', openIdx: null, openCand: null }); break
