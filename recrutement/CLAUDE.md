@@ -3934,7 +3934,18 @@
   le locataire-gérant se dit **huurder-uitbater** dans tous les textes NL ; la citation de l'art. 11 du contrat dans le DIP
   disait « huurder-beheerder » (l'annexe 7 disait déjà « huurder-uitbater »). Le libellé du poste P9 du référentiel du
   Cockpit et les articles du manuel suivent.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (47) + `DIP_ANCIENS`
+- **Version 48 : consultation hebdomadaire de suivi en visio** (client, 14 nov. 2026 : « une consultation hebdomadaire en
+  visio est obligatoire et ensuite souhaitée toutes les semaines, entre 10 et 40 min maximum, faite par un ou plusieurs des
+  consultants dans une logique de suivi de vos demandes ») — DIP, chapitre III « 6 – Consultation hebdomadaire de suivi en
+  visioconférence » (après « 5 – Contrôles », renvoie à l'art. 4.4.4) et contrat **article 4.4.4** « Consultation
+  hebdomadaire de suivi » (après 4.4.3 : un ou plusieurs consultants, suivi des demandes du Franchisé, durée, obligatoire puis
+  souhaitée, créneau fixé en concertation et reporté dans la même semaine). Deux variables du groupe « Ouverture et
+  accompagnement » des Conditions du contrat (réseau, adaptables par lieu) : `visio_duree` (« de dix (10) à quarante (40)
+  minutes au maximum », NL « van tien (10) tot maximaal veertig (40) minuten ») et `visio_periode_obligatoire` (« de la
+  signature du Contrat jusqu'à la fin de la période de lancement visée à l'article 4.5 du Contrat » — CHOIX PAR DÉFAUT, le
+  client n'a pas dit quand elle cesse d'être obligatoire). Pas ajoutée à la liste de l'art. 12.1.2 (manquements résiliables),
+  ni à l'annexe 17 (coût) ni à l'annexe 18 (ce n'est pas un contrôle). FR + NL, NL à relire.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (48) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
