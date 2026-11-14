@@ -3943,9 +3943,13 @@
   accompagnement » des Conditions du contrat (réseau, adaptables par lieu) : `visio_duree` (« de dix (10) à quarante (40)
   minutes au maximum », NL « van tien (10) tot maximaal veertig (40) minuten ») et `visio_periode_obligatoire` (« de la
   signature du Contrat jusqu'à la fin de la période de lancement visée à l'article 4.5 du Contrat » — CHOIX PAR DÉFAUT, le
-  client n'a pas dit quand elle cesse d'être obligatoire). Pas ajoutée à la liste de l'art. 12.1.2 (manquements résiliables),
-  ni à l'annexe 17 (coût) ni à l'annexe 18 (ce n'est pas un contrôle). FR + NL, NL à relire.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (48) + `DIP_ANCIENS`
+  client n'a pas dit quand elle cesse d'être obligatoire). Ni à l'annexe 17 (coût) ni à l'annexe 18 (ce n'est pas un
+  contrôle). FR + NL, NL à relire.
+- **Version 49 : la visio dans l'article 12.1.2** (client, 14 nov. 2026 : « oui ajoute-le à l'article 12.1.2 ») — la liste
+  des manquements résiliables avec mise en demeure (contrat 12.1.2 ET sa citation dans le DIP) cite « article 4.4.4 …
+  pendant la période où elle est obligatoire » ; 4.4.4 dit que l'absence RÉPÉTÉE pendant cette période est un manquement au
+  sens de 12.1.2 (après, la visio reste souhaitée, sans sanction). FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (49) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

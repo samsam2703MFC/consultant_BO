@@ -357,6 +357,7 @@ return [
 <li><em>article 4.4.1 du Contrat relatif à l’assistance informatique et les données ;</em></li>
 <li><em>article 4.4.2 du Contrat relatif à l’animation du Réseau ;</em></li>
 <li><em>article 4.4.3 du Contrat relatif aux visites et enquêtes ;</em></li>
+<li><em>article 4.4.4 du Contrat relatif à la consultation hebdomadaire de suivi, pendant la période où elle est obligatoire ;</em></li>
 <li><em>article 4.5 du Contrat relatif à la période de lancement ;</em></li>
 <li><em>article 5.1.1 du Contrat relatif au respect général de l’image de la Marque et du Savoir-Faire ;</em></li>
 <li><em>article 5.1.2 du Contrat relatif aux ventes et à la promotion des ventes ;</em></li>
@@ -1191,7 +1192,7 @@ DIPHTML,
 <p>Le Franchisé accepte, dans l’intérêt du Réseau et de l’exploitation du Point de Vente, que le Franchiseur puisse procéder si bon lui semble à des enquêtes auprès des clients du Point de Vente au moyen de tous questionnaires, et selon tous moyens habituels en pareille matière, soit, sans que cette liste soit exhaustive, par sondage, enquête téléphonique, questionnaire adressé par courrier y compris électronique ou formulaire en ligne sur le réseau Internet.</p>
 <p class="dip-l3"><u>4.4.4 Consultation hebdomadaire de suivi</u></p>
 <p>Une consultation de suivi en visioconférence est organisée chaque semaine entre le Franchisé et un ou plusieurs consultants du Franchiseur, dans une logique de suivi des demandes du Franchisé (questions d’exploitation, résultats, plan d’action, besoins de formation). Elle dure {{ visio_duree }}.</p>
-<p>La participation du Franchisé est obligatoire {{ visio_periode_obligatoire }}. Au-delà, la consultation hebdomadaire reste souhaitée pendant toute la durée du Contrat : le Franchisé s’efforce d’y participer chaque semaine.</p>
+<p>La participation du Franchisé est obligatoire {{ visio_periode_obligatoire }} ; pendant cette période, l’absence répétée du Franchisé constitue un manquement au sens de l’article 12.1.2. Au-delà, la consultation hebdomadaire reste souhaitée pendant toute la durée du Contrat : le Franchisé s’efforce d’y participer chaque semaine.</p>
 <p>Le Franchiseur fixe le créneau de la consultation en concertation avec le Franchisé ; un créneau qui ne peut être tenu est reporté, dans la mesure du possible, dans la même semaine.</p>
 <h4>4.5 Période de lancement</h4>
 <p class="dip-l3"><u>4.5.1 Objet</u></p>
@@ -1490,6 +1491,7 @@ DIPHTML,
 <li>article 4.4.1 du Contrat relatif à l’assistance informatique et les données ;</li>
 <li>article 4.4.2 du Contrat relatif à l’animation du Réseau ;</li>
 <li>article 4.4.3 du Contrat relatif aux visites et enquêtes ;</li>
+<li>article 4.4.4 du Contrat relatif à la consultation hebdomadaire de suivi, pendant la période où elle est obligatoire ;</li>
 <li>article 4.5 du Contrat relatif à la période de lancement ;</li>
 <li>article 5.1.1 du Contrat relatif au respect général de l’image de la Marque et du Savoir-Faire ;</li>
 <li>article 5.1.2 du Contrat relatif aux ventes et à la promotion des ventes ;</li>

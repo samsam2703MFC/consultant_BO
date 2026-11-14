@@ -365,6 +365,7 @@ return [
 <li><em>artikel 4.4.1 van de Overeenkomst betreffende de IT-bijstand en de gegevens;</em></li>
 <li><em>artikel 4.4.2 van de Overeenkomst betreffende de animatie van het Netwerk;</em></li>
 <li><em>artikel 4.4.3 van de Overeenkomst betreffende de bezoeken en onderzoeken;</em></li>
+<li><em>artikel 4.4.4 van de Overeenkomst betreffende de wekelijkse opvolgingsconsultatie, tijdens de periode waarin ze verplicht is;</em></li>
 <li><em>artikel 4.5 van de Overeenkomst betreffende de lanceringsperiode;</em></li>
 <li><em>artikel 5.1.1 van de Overeenkomst betreffende de algemene eerbiediging van het imago van het Merk en van de Knowhow;</em></li>
 <li><em>artikel 5.1.2 van de Overeenkomst betreffende de verkoop en de verkoopbevordering;</em></li>
@@ -1175,7 +1176,7 @@ NLHTML,
 <p>De Franchisenemer aanvaardt, in het belang van het Netwerk en van de exploitatie van het Verkooppunt, dat de Franchisegever naar eigen goeddunken enquêtes kan houden bij de klanten van het Verkooppunt door middel van alle vragenlijsten en volgens alle in dergelijke aangelegenheden gebruikelijke middelen, zoals, zonder dat deze opsomming exhaustief is, een peiling, een telefonische enquête, een per post of elektronisch verzonden vragenlijst of een onlineformulier op het internet.</p>
 <p class="dip-l3"><u>4.4.4 Wekelijkse opvolgingsconsultatie</u></p>
 <p>Elke week wordt een opvolgingsconsultatie per videoconferentie georganiseerd tussen de Franchisenemer en een of meer consultants van de Franchisegever, met het oog op de opvolging van de vragen van de Franchisenemer (exploitatievragen, resultaten, actieplan, opleidingsnoden). Ze duurt {{ visio_duree }}.</p>
-<p>De deelname van de Franchisenemer is verplicht {{ visio_periode_obligatoire }}. Daarna blijft de wekelijkse consultatie gedurende de hele looptijd van de Overeenkomst gewenst: de Franchisenemer spant zich in om er elke week aan deel te nemen.</p>
+<p>De deelname van de Franchisenemer is verplicht {{ visio_periode_obligatoire }}; tijdens die periode vormt herhaalde afwezigheid van de Franchisenemer een tekortkoming in de zin van artikel 12.1.2. Daarna blijft de wekelijkse consultatie gedurende de hele looptijd van de Overeenkomst gewenst: de Franchisenemer spant zich in om er elke week aan deel te nemen.</p>
 <p>De Franchisegever legt het tijdstip van de consultatie vast in overleg met de Franchisenemer; een tijdstip dat niet kan worden gehouden, wordt zo mogelijk binnen dezelfde week verplaatst.</p>
 <h4>4.5 Lanceringsperiode</h4>
 <p class="dip-l3"><u>4.5.1 Voorwerp</u></p>
@@ -1474,6 +1475,7 @@ NLHTML,
 <li>artikel 4.4.1 van de Overeenkomst betreffende de informaticabijstand en de gegevens;</li>
 <li>artikel 4.4.2 van de Overeenkomst betreffende de animatie van het Netwerk;</li>
 <li>artikel 4.4.3 van de Overeenkomst betreffende de bezoeken en onderzoeken;</li>
+<li>artikel 4.4.4 van de Overeenkomst betreffende de wekelijkse opvolgingsconsultatie, tijdens de periode waarin ze verplicht is;</li>
 <li>artikel 4.5 van de Overeenkomst betreffende de lanceringsperiode;</li>
 <li>artikel 5.1.1 van de Overeenkomst betreffende de algemene eerbiediging van het imago van het Merk en van de Knowhow;</li>
 <li>artikel 5.1.2 van de Overeenkomst betreffende de verkoop en de verkoopbevordering;</li>
