@@ -453,6 +453,21 @@ try {
         if (in_array($po['key'] ?? '', ['royalties_pct', 'marketing_pct'], true)) printf("  %-34s %s %%\n", (string) ($po['libelle'] ?? ''), (string) ($po['pct'] ?? ''));
 } catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
 
+echo "\n=== Compte de résultat réseau : structure complète enregistrée (impl_pnl) ===\n";
+try {
+    $p = json_decode((string) $pdo->query("SELECT svalue FROM crm_settings WHERE skey = 'impl_pnl'")->fetchColumn(), true);
+    if (!is_array($p)) echo "  aucun réglage enregistré : le défaut du code sert\n";
+    else {
+        foreach ($p['items'] ?? [] as $it) {
+            if (($it['kind'] ?? '') === 'rubrique') {
+                printf("  [rubrique] %s\n", (string) ($it['libelle'] ?? ''));
+                foreach (($it['postes'] ?? []) as $po) printf("      %-28s %-46s %6s %%%s\n", (string) ($po['key'] ?? ''), mb_substr((string) ($po['libelle'] ?? ''), 0, 46), (string) ($po['pct'] ?? ''), ($po['special'] ?? '') ? '  (' . $po['special'] . ')' : '');
+            } else printf("  [sous-total] %s = %s - %s\n", (string) ($it['libelle'] ?? ''), (string) ($it['a'] ?? ''), (string) ($it['b'] ?? ''));
+        }
+        printf("  lignes finales : %s · %s\n", (string) ($p['labels']['ebitda'] ?? 'EBITDA'), (string) ($p['labels']['resultat'] ?? ''));
+    }
+} catch (Throwable $e) { echo '  ERREUR ' . $e->getMessage() . "\n"; }
+
 echo "\n=== Concordance des montants : Conditions du contrat (réseau) et dossier d'implantation (référentiel) ===\n";
 try {
     $cles = ['droit_entree', 'acompte_droit_entree', 'redevance_marque', 'redevance_assistance', 'redevance_marketing',
