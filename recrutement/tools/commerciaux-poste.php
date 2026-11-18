@@ -97,7 +97,7 @@ if ($mode === 'deplacer' || $mode === 'deplacer-simulation') {
             $o = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE email = ? AND status IN ('ok', 'existant') AND form_id NOT IN ($in)");
             $o->execute([$email, ...$ids]);
             if ((int) $o->fetchColumn() > 0) $raisons[] = 'autre formulaire Meta';
-            try { $o = $pdo->prepare('SELECT COUNT(*) FROM crm_fl_leads WHERE email = ?'); $o->execute([$email]); if ((int) $o->fetchColumn() > 0) $raisons[] = 'demande par la page franchise'; } catch (Throwable $e) { /* table absente */ }
+            try { $o = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_leads WHERE email = ? AND source = 'franchise-landing'"); $o->execute([$email]); if ((int) $o->fetchColumn() > 0) $raisons[] = 'demande par la page franchise'; } catch (Throwable $e) { /* table absente */ }
         }
         if ($fi) { $o = $pdo->prepare('SELECT COUNT(*) FROM crm_cd_opportunities WHERE assigned_candidate_id = ?'); $o->execute([(int) $fi['id']]); if ((int) $o->fetchColumn() > 0) $raisons[] = 'retenu pour un emplacement'; }
         $retirer = $fi && !$raisons;
