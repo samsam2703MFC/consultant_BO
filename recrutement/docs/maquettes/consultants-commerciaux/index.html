@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette · Consultants commerciaux</title>
+<style>
+:root{--ink:#1c1a17;--m2:#5c5852;--m:#7a736a;--f:#B8B2A8;--paper:#faf7f2;--pan:#FBF9F5;--chip:#EDE7DE;--line:#e6e0d8;--bx:#8D1D2C;--vert:#3f7a52;--or:#B0792A;--orp:#F6E7CE;--rouge:#b3261e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.45 -apple-system,"Segoe UI",Inter,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;font-weight:400;margin:0 0 4px}.sous{color:var(--m);margin:0 0 22px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--bx);font-weight:700;margin:34px 0 10px}
+.ecran{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.barre{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.barre .t{font-size:17px}.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 11px;color:var(--m2);font-size:12.5px;white-space:nowrap}
+.btn.p{background:var(--bx);border-color:var(--bx);color:#fff}
+.puce{display:inline-block;border-radius:6px;padding:2px 8px;font-size:11.5px;background:var(--chip);color:var(--m2);white-space:nowrap}
+.puce.v{background:#E3EFE6;color:var(--vert)}.puce.o{background:var(--orp);color:#7A5207}.puce.b{background:#F6EDEE;color:var(--bx)}.puce.r{background:#FBE9E7;color:var(--rouge)}
+.grid{display:grid;grid-template-columns:240px 1fr;min-height:420px}
+.rail{background:var(--pan);border-right:1px solid var(--line);padding:14px 12px;font-size:13px}
+.rail .g{font-size:10px;letter-spacing:.08em;color:var(--f);text-transform:uppercase;margin:12px 0 4px}
+.rail .e{padding:5px 8px;border-radius:9px;color:var(--m2);display:flex}.rail .e span{margin-left:auto;color:var(--bx)}
+.rail .e.on{background:#F6EDEE;color:var(--bx);font-weight:700}.rail .neuf{font-size:10px;background:var(--orp);color:#7A5207;border-radius:4px;padding:0 5px;margin-left:6px}
+.corps{padding:16px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;color:var(--m);font-weight:400;background:var(--pan);border-bottom:1px solid var(--line);padding:6px 8px}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right;white-space:nowrap}
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:22px;font-weight:700}.kpi small{color:var(--m)}
+.kpi .s{font-size:11px;color:var(--vert)}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:14px}.bloc{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.bloc h3{font-size:13px;margin:0 0 8px;font-weight:700}
+.lbl{color:var(--m);font-size:11.5px;margin:8px 0 3px}.champ{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:#fff}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:4px 0}.chk i{flex:0 0 14px;height:14px;border:1px solid var(--m2);border-radius:3px;margin-top:2px}.chk i.on{background:var(--bx);border-color:var(--bx)}
+.inter{display:inline-block;width:34px;height:20px;border-radius:10px;background:var(--bx);position:relative;vertical-align:middle}.inter:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.inter.off{background:var(--chip)}.inter.off:after{right:auto;left:2px}
+.etapes{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.etapes span{border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px;color:var(--m2)}
+.etapes span.f{background:#E3EFE6;border-color:#E3EFE6;color:var(--vert)}.etapes span.c{background:var(--bx);border-color:var(--bx);color:#fff}
+.q{background:var(--orp);border-radius:12px;padding:12px 16px;margin-top:10px}.q ol{margin:6px 0 0 18px;padding:0}.q li{margin:4px 0}
+.tel{width:300px;border:1px solid var(--line);border-radius:28px;padding:16px;background:var(--paper);margin:0 auto}
+.tel .gros{display:block;width:100%;margin:6px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;text-align:left;font-size:14px}
+.note{font-size:12px;color:var(--m);margin:8px 0 0}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.rail{display:none}.deux{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<h1>Recrutement des consultants commerciaux · maquette</h1>
+<p class="sous">Proposition à valider avant le code : un poste relié à un formulaire Meta, la fiche du consultant, sa feuille de mission (rémunération comprise) et le suivi de son travail.</p>
+
+<h2>1 · Le poste et son formulaire Meta</h2>
+<div class="ecran"><div class="grid">
+ <div class="rail">
+  <div class="g">Recrutement</div>
+  <div class="e">Candidats <span>14</span></div><div class="e">✦ Nouveaux <span>3</span></div><div class="e">Leads</div>
+  <div class="e on">Consultants <span>4</span><b class="neuf">nouveau</b></div>
+  <div class="g">Développement</div><div class="e">Agences</div><div class="e">Emplacements</div>
+ </div>
+ <div class="corps">
+  <div class="barre" style="padding:0 0 12px;border:none"><span class="t">Consultants · postes</span><span class="sp"></span><span class="btn">＋ Nouveau poste</span></div>
+  <div class="bloc" style="margin-bottom:12px">
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:15px">Commercial B2B & bureaux</b><span class="puce">FR · NL</span><span class="puce v">Ouvert</span><span class="sp"></span><span class="btn">✎ Annonce</span><span class="btn">⚙ Feuille de mission type</span></div>
+   <p style="margin:8px 0;color:var(--m2)">« Nous cherchons un commercial francophone et néerlandophone qui développe les clients B2B et les bureaux, et les engage à commander sur notre site web. »</p>
+   <table><tr><th>Formulaire Meta relié</th><th>Langue</th><th class="n">Candidatures</th><th class="n">À appeler</th><th class="n">En mission</th></tr>
+    <tr><td>Recrutement commercial B2B — FR</td><td><span class="puce">FR</span></td><td class="n">9</td><td class="n">2</td><td class="n">1</td></tr>
+    <tr><td>Commerciële medewerker B2B — NL</td><td><span class="puce">NL</span></td><td class="n">5</td><td class="n">1</td><td class="n">0</td></tr></table>
+  </div>
+  <table><tr><th style="width:26%">Candidat</th><th>Étape</th><th>Langues</th><th>Province</th><th>Arrivé</th><th></th></tr>
+   <tr><td>Julie M.</td><td><span class="puce b">En mission</span></td><td>FR · NL</td><td>Brabant wallon</td><td>02/11</td><td class="n"><span class="btn">Suivi ›</span></td></tr>
+   <tr><td>Tom V.</td><td><span class="puce o">Entretien</span></td><td>NL</td><td>Vlaams-Brabant</td><td>08/11</td><td class="n"><span class="btn">Fiche ›</span></td></tr>
+   <tr><td>Karim B.</td><td><span class="puce">À appeler</span></td><td>FR</td><td>Hainaut</td><td>16/11</td><td class="n"><span class="btn">Fiche ›</span></td></tr></table>
+  <p class="note">Côté Leads → « Formulaires à valider », chaque formulaire reçoit un <b>usage</b> : « Candidat franchisé » (comme aujourd'hui) ou « Poste : Commercial B2B & bureaux ». Les leads d'un formulaire de poste arrivent ici, jamais dans les candidats franchisés ; pas d'e-mail « Dossier reçu » de franchise.</p>
+ </div></div></div>
+
+<h2>2 · La fiche du consultant</h2>
+<div class="ecran"><div class="corps">
+ <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b style="font-size:17px">Julie M.</b><span class="puce">FR · NL</span><span class="puce b">En mission depuis le 10/11</span><span class="sp"></span><span class="btn">📞 Appeler</span><span class="btn">✉ Écrire</span></div>
+ <div class="etapes"><span class="f">✓ Reçu</span><span class="f">✓ Appelé</span><span class="f">✓ Entretien</span><span class="f">✓ Mission signée</span><span class="c">En mission</span><span>Fin de mission</span></div>
+ <div class="deux">
+  <div class="bloc"><h3>Ses réponses au formulaire Meta</h3>
+   <table><tr><td style="color:var(--m)">Expérience en vente B2B</td><td>5 ans, fournitures de bureau</td></tr><tr><td style="color:var(--m)">Langues</td><td>Français, néerlandais</td></tr><tr><td style="color:var(--m)">Statut</td><td>Indépendant complémentaire</td></tr><tr><td style="color:var(--m)">Zone</td><td>Brabant wallon, Bruxelles</td></tr></table></div>
+  <div class="bloc"><h3>Mission</h3>
+   <table><tr><td style="color:var(--m)">Feuille de mission</td><td>✓ signée le 10/11 · <u>PDF</u></td></tr><tr><td style="color:var(--m)">Territoire</td><td>Brabant wallon · Bruxelles</td></tr><tr><td style="color:var(--m)">Application téléphone</td><td>Lien + PIN envoyés · 1 appareil</td></tr><tr><td style="color:var(--m)">Rémunération du mois</td><td><b>1 240 €</b> (calculée, à valider)</td></tr></table></div>
+ </div>
+ <p class="note">Onglets dessous : Fil (notes, e-mails, SMS) · Feuille de mission · Suivi de son travail · Rémunération.</p>
+</div></div>
+
+<h2>3 · La feuille de mission (et la rémunération)</h2>
+<div class="ecran"><div class="deux" style="padding:16px">
+ <div>
+  <div class="lbl">Missions</div>
+  <div class="chk"><i class="on"></i>Prospecter les entreprises et bureaux du territoire (petit-déjeuner, réunions, cadeaux d'affaires)</div>
+  <div class="chk"><i class="on"></i>Les inscrire comme clients professionnels sur le site web et les amener à commander</div>
+  <div class="chk"><i class="on"></i>Créer et suivre les vouchers des entreprises</div>
+  <div class="chk"><i class="on"></i>Demander les catalogues imprimés pour ses prospects</div>
+  <div class="chk"><i></i>Grosses commandes saisonnières (cougnous, fêtes de fin d'année)</div>
+  <div class="lbl">Territoire</div><div class="champ">Brabant wallon · Région de Bruxelles-Capitale <span style="color:var(--m)">(provinces / arrondissements)</span></div>
+  <div class="lbl">Langues · Statut · Durée</div><div class="champ">FR + NL · indépendant · 6 mois renouvelables · début 10/11/2026</div>
+  <div class="lbl">Objectifs (indicatifs)</div><div class="champ">20 sociétés visitées / mois · 6 inscrites sur le site · 2 000 € de CA B2B / mois au 3e mois</div>
+ </div>
+ <div>
+  <div class="lbl">Rémunération — on additionne les blocs allumés</div>
+  <table>
+   <tr><td><span class="inter"></span></td><td>Fixe mensuel</td><td class="n"><span class="champ">… €</span></td></tr>
+   <tr><td><span class="inter"></span></td><td>Commission sur le CA HT des sociétés apportées, pendant <span class="champ" style="padding:1px 6px">12</span> mois</td><td class="n"><span class="champ">… %</span></td></tr>
+   <tr><td><span class="inter"></span></td><td>Prime par société inscrite qui passe sa 1re commande</td><td class="n"><span class="champ">… €</span></td></tr>
+   <tr><td><span class="inter off"></span></td><td>Prime par voucher utilisé</td><td class="n"><span class="champ">… €</span></td></tr>
+   <tr><td><span class="inter off"></span></td><td>Frais de déplacement (km ou forfait)</td><td class="n"><span class="champ">… €</span></td></tr>
+   <tr><td><span class="inter off"></span></td><td>Plafond mensuel</td><td class="n"><span class="champ">… €</span></td></tr>
+  </table>
+  <div class="bloc" style="margin-top:12px;background:var(--pan)"><b>Exemple calculé sur le mois écoulé</b><br>6 sociétés inscrites · 4 300 € de CA B2B apporté → <b>montant dû affiché ici</b>, puis « Valider la rémunération du mois ».</div>
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><span class="btn">👁 Aperçu FR | NL</span><span class="btn">⬇ PDF</span><span class="btn p">Générer et envoyer à signer</span></div>
+  <p class="note">La feuille de mission est un modèle de Paramètres → Documents (comme le DIP) : ses variables = ces champs, version FR et NL.</p>
+ </div>
+</div></div>
+
+<h2>4 · Le suivi de son travail</h2>
+<div class="ecran"><div class="corps">
+ <div class="barre" style="padding:0 0 12px;border:none"><span class="t">Julie M. · suivi</span><span class="puce">Novembre 2026</span><span class="sp"></span><span class="btn">Ce mois · 3 mois · Depuis le début</span><span class="btn">⬇ Exporter</span></div>
+ <div class="cartes">
+  <div class="kpi"><b>18</b><small>sociétés visitées</small><div class="s">objectif 20</div></div>
+  <div class="kpi"><b>6</b><small>inscrites sur le site</small><div class="s">4 ont commandé</div></div>
+  <div class="kpi"><b>9</b><small>vouchers créés</small><div class="s">5 utilisés</div></div>
+  <div class="kpi"><b>7</b><small>catalogues demandés</small><div class="s">5 livrés</div></div>
+  <div class="kpi"><b>4 300 €</b><small>CA B2B apporté (HT)</small></div>
+  <div class="kpi"><b>1 240 €</b><small>rémunération due</small></div>
+ </div>
+ <div class="deux">
+  <div class="bloc"><h3>Sociétés visitées</h3>
+   <table><tr><th>Date</th><th>Société</th><th>Ville</th><th>Résultat</th></tr>
+    <tr><td>17/11</td><td>Cabinet Lemaire</td><td>Wavre</td><td><span class="puce v">Inscrite · a commandé</span></td></tr>
+    <tr><td>16/11</td><td>Immo Centre</td><td>Ottignies</td><td><span class="puce o">À recontacter</span></td></tr>
+    <tr><td>14/11</td><td>Garage Delvaux</td><td>Gembloux</td><td><span class="puce">Pas intéressé</span></td></tr></table></div>
+  <div>
+   <div class="bloc" style="margin-bottom:12px"><h3>Vouchers</h3>
+    <table><tr><th>Code</th><th>Société</th><th class="n">Valeur</th><th class="n">Utilisé</th></tr>
+     <tr><td>LEMAIRE10</td><td>Cabinet Lemaire</td><td class="n">10 %</td><td class="n">3×</td></tr>
+     <tr><td>IMMO5</td><td>Immo Centre</td><td class="n">5 €</td><td class="n">—</td></tr></table></div>
+   <div class="bloc"><h3>Catalogues demandés</h3>
+    <table><tr><th>Société</th><th class="n">Nb</th><th>Langue</th><th>État</th></tr>
+     <tr><td>Cabinet Lemaire</td><td class="n">25</td><td>FR</td><td><span class="puce v">Livré 12/11</span></td></tr>
+     <tr><td>Immo Centre</td><td class="n">10</td><td>FR</td><td><span class="puce o">À imprimer</span></td></tr></table></div>
+  </div>
+ </div>
+</div></div>
+
+<h2>5 · Ce qu'il saisit sur son téléphone</h2>
+<div class="ecran"><div class="deux" style="padding:16px;align-items:center">
+ <div class="tel">
+  <div style="font-size:12px;color:var(--m)">L'Atelier By · Julie</div><b style="font-size:18px">Novembre</b>
+  <div style="color:var(--m2);margin:4px 0 8px">18 visites · 6 inscrites · 9 vouchers</div>
+  <span class="gros">🏢 J'ai visité une société</span><span class="gros">🎟 Créer un voucher</span><span class="gros">📚 Demander des catalogues</span><span class="gros">📋 Mes sociétés · ma rémunération</span>
+ </div>
+ <div><p>Une application comme celle du countdown : <b>un lien + un code PIN</b>, installable sur l'écran d'accueil, FR | NL. Chaque saisie (visite, voucher, demande de catalogue) arrive tout de suite dans le suivi du CRM. Une demande de catalogue prévient l'équipe par e-mail.</p>
+ <p class="note">Rien n'oblige à passer par le téléphone : l'équipe peut aussi tout saisir depuis la fiche.</p></div>
+</div></div>
+
+<div class="q"><b>À trancher avant le code</b><ol>
+ <li><b>Rémunération</b> : quels blocs et quels montants ? (fixe, % du CA des sociétés apportées et pendant combien de mois, prime par société inscrite, par voucher…)</li>
+ <li><b>« Inscrite sur le site » et le CA B2B</b> : le webshop / le Cockpit savent-ils dire quelle société a commandé et pour combien ? Si oui, le CRM les lit (avec le code voucher ou le nom de la société) ; sinon on les saisit à la main.</li>
+ <li><b>Vouchers</b> : le consultant les crée librement dans le CRM, ou ils doivent exister dans la caisse / le webshop (qui les crée) ?</li>
+ <li><b>Catalogues</b> : qui les imprime et les livre (l'équipe, une imprimerie, la boutique la plus proche) ?</li>
+ <li><b>Étapes du recrutement</b> : Reçu · Appelé · Entretien · Mission signée · En mission · Fin de mission — d'accord ?</li>
+</ol></div>
+</div></body></html>
