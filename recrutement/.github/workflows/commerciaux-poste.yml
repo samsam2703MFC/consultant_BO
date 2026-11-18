@@ -1,0 +1,53 @@
+name: Commerciaux — poste et formulaire Meta
+
+# Recrutement → Commerciaux (tools/commerciaux-poste.php, envoyé par stdin — aucun fichier déposé).
+# « liste » : postes et formulaires Meta de la Page avec leur réglage (lecture seule, aucun nom ni adresse).
+# « creer » : crée le poste du secteur (ou le reprend), y relie les formulaires donnés, et les leads en attente
+# de ces formulaires deviennent des candidatures. À lancer à la main : Actions → Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "liste = lire seulement · creer = créer le poste et relier les formulaires"
+        type: choice
+        default: liste
+        options: [liste, creer]
+      secteur:
+        description: "Secteur du poste (mode creer), ex. Brabant wallon"
+        required: false
+        default: ""
+      formulaires:
+        description: "N° des formulaires Meta, séparés par des virgules (mode creer)"
+        required: false
+        default: ""
+
+jobs:
+  poste:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Postes et formulaires
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          MODE: ${{ inputs.mode }}
+          SECTEUR: ${{ inputs.secteur }}
+          FORMS: ${{ inputs.formulaires }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Seuls des caractères sûrs atteignent la ligne de commande distante.
+          M=$([ "$MODE" = "creer" ] && echo creer || echo liste)
+          SEC=$(printf '%s' "$SECTEUR" | tr -cd 'A-Za-z0-9 .·-' | cut -c1-120)
+          F=$(printf '%s' "$FORMS" | tr -cd '0-9,' | cut -c1-400)
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$M' '$SEC' '$F'" < tools/commerciaux-poste.php
