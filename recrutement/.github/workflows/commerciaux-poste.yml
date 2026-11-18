@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "liste = lire seulement · creer = créer le poste et relier les formulaires"
+        description: "liste = lire · creer = créer le poste et relier · deplacer-simulation / deplacer = leads devenus fiches franchisées → candidatures"
         type: choice
         default: liste
-        options: [liste, creer]
+        options: [liste, creer, deplacer-simulation, deplacer]
       secteur:
         description: "Secteur du poste (mode creer), ex. Brabant wallon"
         required: false
@@ -47,7 +47,7 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           # Seuls des caractères sûrs atteignent la ligne de commande distante.
-          M=$([ "$MODE" = "creer" ] && echo creer || echo liste)
+          case "$MODE" in creer|deplacer|deplacer-simulation) M="$MODE" ;; *) M=liste ;; esac
           SEC=$(printf '%s' "$SECTEUR" | tr -cd 'A-Za-z0-9 .·-' | cut -c1-120)
           F=$(printf '%s' "$FORMS" | tr -cd '0-9,' | cut -c1-400)
           ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "php /dev/stdin '$M' '$SEC' '$F'" < tools/commerciaux-poste.php

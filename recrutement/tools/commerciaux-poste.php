@@ -4,6 +4,7 @@
  * formulaire Meta »). Envoyé au serveur par le workflow « Commerciaux — poste et formulaire Meta » (stdin) :
  *   php /dev/stdin liste
  *   php /dev/stdin creer "<secteur>" "<id formulaire>[,<id>…]" ["<titre>"]
+ *   php /dev/stdin deplacer-simulation|deplacer "" "<id formulaire>[,<id>…]"   (leads devenus fiches franchisées → candidatures)
  * « liste » (lecture seule) : les postes, les formulaires de la Page (lus chez Meta, sinon tirés du journal des
  * leads) avec leur réglage et le nombre de leads par statut — jamais un nom ni une adresse.
  * « creer » : le poste (repris s'il existe déjà, même titre et même secteur), puis chaque formulaire relié à ce poste
@@ -58,7 +59,85 @@ if ($mode === 'liste') {
     $formulaires();
     exit(0);
 }
-if ($mode !== 'creer') { echo "Mode inconnu : $mode (liste | creer).\n"; exit(1); }
+if ($mode === 'deplacer' || $mode === 'deplacer-simulation') {
+    // Les leads de formulaires de POSTE arrivés AVANT le lien comme fiches de candidats franchisés deviennent des
+    // candidatures au poste du formulaire. La fiche franchisée est retirée quand elle n'appartient qu'à ce lead
+    // (arrêtée, encore à la 1re étape, aucune autre demande — page franchise ou autre formulaire —, pas retenue) :
+    // ses notes passent au fil de la candidature, puis l'effacement du CRM (candidat_effacement) SANS pierre
+    // tombale (ce n'est pas une demande RGPD) ; sinon la fiche reste, la candidature est créée quand même.
+    $appliquer = $mode === 'deplacer';
+    $ids = array_values(array_unique(array_filter(array_map(fn ($x) => preg_replace('/\D/', '', $x), explode(',', (string) ($argv[3] ?? ''))))));
+    if (!$ids) { echo "N° de formulaires requis.\n"; exit(1); }
+    $cfg = meta_forms_cfg();
+    echo 'Mode : ' . ($appliquer ? 'DÉPLACER' : 'simulation (rien n’est écrit)') . "\n\n";
+    $masque = static function (string $e): string { [$u, $d] = array_pad(explode('@', strtolower($e), 2), 2, ''); return mb_substr($u, 0, 2) . '***@' . $d; };
+    $in = implode(',', array_fill(0, count($ids), '?'));
+    $st = $pdo->prepare("SELECT * FROM crm_fl_meta_leads WHERE form_id IN ($in) AND status IN ('ok', 'existant') ORDER BY COALESCE(created_time, received_at)");
+    $st->execute($ids);
+    $leads = $st->fetchAll();
+    echo count($leads) . " lead(s) devenus fiches franchisées.\n";
+    $bilan = ['candidatures' => 0, 'fichesRetirees' => 0, 'fichesGardees' => 0, 'sansPoste' => 0];
+    foreach ($leads as $l) {
+        $posteId = (int) ($cfg[(string) $l['form_id']]['poste'] ?? 0);
+        if ($posteId <= 0) { $bilan['sansPoste']++; echo "  lead {$l['leadgen_id']} : formulaire sans poste — ignoré\n"; continue; }
+        $email = strtolower(trim((string) $l['email']));
+        $rep = [];
+        foreach ((array) json_decode((string) ($l['reponses'] ?? ''), true) as $r) {
+            if (is_array($r) && trim((string) ($r['valeur'] ?? '')) !== '') $rep[] = trim((string) ($r['label'] ?? '')) . ' : ' . trim((string) $r['valeur']);
+        }
+        // La fiche franchisée de cette adresse, et peut-elle partir ?
+        $fiches = [];
+        if ($email !== '') { $f = $pdo->prepare('SELECT id, name, stage_idx, closed, lang FROM crm_candidates WHERE email = ?'); $f->execute([$email]); $fiches = $f->fetchAll(); }
+        $raisons = [];
+        if (count($fiches) !== 1) $raisons[] = count($fiches) . ' fiche(s)';
+        $fi = $fiches[0] ?? null;
+        if ($fi && (int) $fi['stage_idx'] > 0) $raisons[] = 'au-delà de l’étape 1';
+        if ($fi && (int) $fi['closed'] !== 1) $raisons[] = 'dossier ouvert';
+        if ($email !== '') {
+            $o = $pdo->prepare("SELECT COUNT(*) FROM crm_fl_meta_leads WHERE email = ? AND status IN ('ok', 'existant') AND form_id NOT IN ($in)");
+            $o->execute([$email, ...$ids]);
+            if ((int) $o->fetchColumn() > 0) $raisons[] = 'autre formulaire Meta';
+            try { $o = $pdo->prepare('SELECT COUNT(*) FROM crm_fl_leads WHERE email = ?'); $o->execute([$email]); if ((int) $o->fetchColumn() > 0) $raisons[] = 'demande par la page franchise'; } catch (Throwable $e) { /* table absente */ }
+        }
+        if ($fi) { $o = $pdo->prepare('SELECT COUNT(*) FROM crm_cd_opportunities WHERE assigned_candidate_id = ?'); $o->execute([(int) $fi['id']]); if ((int) $o->fetchColumn() > 0) $raisons[] = 'retenu pour un emplacement'; }
+        $retirer = $fi && !$raisons;
+        printf("  lead %s · %s · %s → candidature ; fiche franchisée : %s\n", $l['leadgen_id'], $email !== '' ? $masque($email) : '(sans e-mail)', $l['form_name'] ?: '?',
+            $retirer ? 'RETIRÉE' : 'gardée (' . implode(', ', $raisons ?: ['aucune']) . ')');
+        if (!$appliquer) { $bilan['candidatures']++; $retirer ? $bilan['fichesRetirees']++ : $bilan['fichesGardees']++; continue; }
+
+        $plateforme = strtolower((string) $l['platform']) === 'instagram' ? 'Instagram' : 'Facebook';
+        $rc = rc_lead_enregistrer($pdo, $posteId, ['nom' => (string) ($l['name'] ?: ($fi['name'] ?? '')), 'email' => $email, 'telephone' => (string) ($l['phone'] ?? ''),
+            'lang' => (string) ($fi['lang'] ?? 'fr'), 'source' => $plateforme, 'formName' => (string) $l['form_name'], 'leadgenId' => (string) $l['leadgen_id'],
+            'reponses' => $rep, 'arrivee' => (string) ($l['created_time'] ?: $l['received_at']), 'par' => 'Reprise (GitHub)']);
+        if (!in_array($rc['statut'], ['nouveau', 'existant', 'deja'], true)) { echo "    ⚠ candidature non créée ({$rc['statut']})\n"; continue; }
+        $bilan['candidatures']++;
+        if ($retirer) {
+            $notes = $pdo->prepare('SELECT body, author, date_label FROM crm_notes WHERE candidate_id = ? ORDER BY position, id');
+            try { $notes->execute([(int) $fi['id']]); $n = $notes->fetchAll(); } catch (Throwable $e) { $n = []; }
+            $txt = "Reprise de la fiche de candidat franchisé (arrivé par ce formulaire avant qu’il soit relié au poste), retirée des candidats franchisés.";
+            foreach ($n as $x) $txt .= "\n\n— " . trim((string) ($x['author'] ?? '')) . ' · ' . (string) ($x['date_label'] ?? '') . "\n" . trim((string) $x['body']);
+            rc_fil($pdo, (int) $rc['id'], 'note', mb_substr($txt, 0, 60000), 'Reprise (GitHub)');
+            $journal = $pdo->prepare('SELECT leadgen_id, name, email, phone, reponses FROM crm_fl_meta_leads WHERE email = ?');
+            $journal->execute([$email]);
+            $garde = $journal->fetchAll();
+            $r = candidat_effacement($email, (string) $fi['name'], true);
+            if (empty($r['applique'])) { echo '    ⚠ fiche non retirée : ' . ($r['message'] ?? implode(', ', (array) ($r['blocages'] ?? []))) . "\n"; $bilan['fichesGardees']++; }
+            else {
+                // Pas une demande RGPD : la pierre tombale part, le journal des leads retrouve ses coordonnées.
+                $pdo->prepare('DELETE FROM crm_erased WHERE email_sha = ?')->execute([hash('sha256', $email)]);
+                $u = $pdo->prepare('UPDATE crm_fl_meta_leads SET name = ?, email = ?, phone = ?, reponses = ? WHERE leadgen_id = ?');
+                foreach ($garde as $g) $u->execute([$g['name'], $g['email'], $g['phone'], $g['reponses'], $g['leadgen_id']]);
+                $bilan['fichesRetirees']++;
+            }
+        } else $bilan['fichesGardees']++;
+        $pdo->prepare("UPDATE crm_fl_meta_leads SET status = 'poste', error = ? WHERE leadgen_id = ?")
+            ->execute(['Candidature au poste « ' . $rc['poste'] . ' » — CRM → Commerciaux (reprise).', $l['leadgen_id']]);
+    }
+    echo "\nBilan : " . json_encode($bilan, JSON_UNESCAPED_UNICODE) . "\n\n";
+    $postes();
+    exit(0);
+}
+if ($mode !== 'creer') { echo "Mode inconnu : $mode (liste | creer | deplacer-simulation | deplacer).\n"; exit(1); }
 
 $secteur = mb_substr(trim((string) ($argv[2] ?? '')), 0, 200);
 $ids = array_values(array_unique(array_filter(array_map(fn ($x) => preg_replace('/\D/', '', $x), explode(',', (string) ($argv[3] ?? ''))))));
