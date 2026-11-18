@@ -2762,7 +2762,13 @@
   repris, formulaires reliés, leads en attente → candidatures ; les leads déjà devenus des fiches franchisées sont
   comptés, pas déplacés). 18 nov. 2026 : poste #1 « Commercial B2B & bureaux — Brabant wallon » créé, les trois
   formulaires « RECRUTEMENT B2B HALLE » (FR, NL, v1) y sont reliés (choix du client), 7 leads en attente sont devenus des
-  candidatures ; les 13 leads arrivés avant comme fiches franchisées (arrêtées en oct. 2026) n'ont pas été déplacés.
+  candidatures. Puis (client : « déplace les 13 aussi ») mode `deplacer` (`deplacer-simulation` d'abord) : chaque lead de
+  ces formulaires devenu fiche franchisée → candidature au poste (réponses du journal, notes de la fiche copiées au fil) ;
+  la fiche franchisée est retirée par `candidat_effacement` SANS pierre tombale (`crm_erased` retirée, journal Meta
+  restauré, statut `poste`) seulement si elle n'appartient qu'à ce lead (arrêtée, étape 1, pas d'autre formulaire Meta,
+  pas de demande page franchise — `crm_fl_leads.source = 'franchise-landing'` : les leads Meta s'y écrivent aussi avec la
+  source « facebook » —, pas retenue). Fait le 18 nov. 2026 : 13 candidatures, 12 fiches retirées, 1 gardée (dossier
+  ouvert, aussi venu d'un formulaire franchise) ; le poste compte 20 candidatures.
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
