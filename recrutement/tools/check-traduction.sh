@@ -24,6 +24,11 @@ if ! cmp -s app/crm/api/lib/sms.php app/franchise/api/sms.php; then
   echo "DIVERGENCE : app/franchise/api/sms.php diffère de app/crm/api/lib/sms.php — recopiez-le." >&2; exit 1
 fi
 echo "sms.php : 2 copies identiques."
+# Recrutement des commerciaux (schéma + arrivée d'une candidature venue d'un formulaire Meta) : CRM et page franchise.
+if ! cmp -s app/crm/api/lib/commerciaux_leads.php app/franchise/api/commerciaux_leads.php; then
+  echo "DIVERGENCE : app/franchise/api/commerciaux_leads.php diffère de app/crm/api/lib/commerciaux_leads.php — recopiez-le." >&2; exit 1
+fi
+echo "commerciaux_leads.php : 2 copies identiques."
 # Tables regroupées sous crm_ (migration à la première requête) : quatre copies, et db.php en trois.
 for c in app/api/prefixe_crm.php app/franchise/api/prefixe_crm.php app/pwa_rec_own/api/prefixe_crm.php; do
   if ! cmp -s app/crm/api/prefixe_crm.php "$c"; then echo "DIVERGENCE : $c diffère de app/crm/api/prefixe_crm.php — recopiez-le." >&2; exit 1; fi

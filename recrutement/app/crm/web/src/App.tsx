@@ -27,7 +27,7 @@ import CommandBar, { type Command } from './CommandBar'
 import { lireRoute, ecrireRoute, PAGES, PAGES_ASSISTANT, type Route } from './route'
 import Compose, { type ComposeChoice } from './Compose'
 import ImporterPiece from './ImporterPiece'
-import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
+import { formPublicLink, getState, STATE_UNCHANGED, saveState, saveAppointmentNotify, currentStateRev, getSession, logout, setUnauthorizedHandler, listOpportunities, geocodeOpportunities, listAppointments, getSettings, saveSettings, sendMessage, sendSms, unreadMessages, listStageFiles, stageAttachments, uploadStageFile, setStageFileLang, deleteStageFile, listMessages, listTemplates, lireTemplates, listDocuments, saveDocument, preparerPdf, sendToDocuSign, globalSearch, locationText, listCampaigns, createCandidate, renameCandidate, APPT_TYPES, apptTypeLabel, listStageModules, saveStageModule, deleteStageModule, remapStages, listForms, listFormAnswers, listAnsweredForms, STAGE_MODULE_KINDS, stageModuleKind, polishNote, resumerAppel, retenirDocValeurs as retenirValeursDossier, followupReactivate, fetchInbox, lancerPasses, metaRefresh, listReminders, reminderDone, createReminder, metaLead, metaLierLead, listEquipe, rcCompte, marquerSmsLu, listNlTypes, choixListeNl, localiserLieu, lireLegalDocs, retoursLieux, type Membre, type MetaLeadDetail, type MetaLeadLog, type Reminder, type CrmUser, type DocItem, type Opportunity, type AiSettings, type StageFile, type Message, type DocTemplate, type Appointment, type SearchResult, type AppLocation, type Campaign, type StageModule, type StageModuleKey, type CrmForm, type FormAnswerSet, type MailAttachment, type ReponseForm } from './api'
 import { chargerBudget, chargerTfbuddy } from './tfbuddy'
 import { resolveDocValues, missingRequired, applyLayout, withDocBreaks, applyMailLayout, apercuEtroit, textToEmailHtml, mailLinkLabel, mailLinkColors, effectiveVars, sanitizeDocHtml, expandDocCharts, corpsModele, nomModele, rendreDoc, langDocDe } from './docmerge'
 import LoginGate from './LoginGate'
@@ -61,6 +61,7 @@ import VueAppMobile from './VueAppMobile'
 import VueGuides, { raisonGuides, type OngletGuides } from './VueGuides'
 import VueExpansion, { type PointExpansion } from './VueExpansion'
 import VueRetours from './VueRetours'
+import VueCommerciaux from './VueCommerciaux'
 import RenvoiQuestionnaire from './RenvoiQuestionnaire'
 import AppelsFranchises from './AppelsFranchises'
 import VueContrats from './VueContrats'
@@ -104,7 +105,7 @@ type SourcesCases = {
   forms: { formName: string; submittedAt: string }[]
   immersions: ImmersionDay[]
 }
-type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion' | 'retours'
+type View = 'parcours' | 'lieux' | 'fichiers' | 'leads' | 'newsletters' | 'locations' | 'emplacements' | 'documents' | 'rendezvous' | 'messagerie' | 'analyse' | 'settings' | 'implantations' | 'scouting' | 'agences' | 'biens' | 'reseau' | 'countdown' | 'appmobile' | 'guides' | 'franchises' | 'contrats' | 'marque' | 'manuel' | 'expansion' | 'retours' | 'commerciaux'
 
 // ---- onglets du back office « Paramètres » (#3) ----
 type SettingsTab = Rubrique
@@ -809,8 +810,12 @@ export default function App() {
   useEffect(() => { if (user) void lireLegalDocs().then((r) => { if (r.d) setLegalRenouveler(r.d.aRenouveler) }) }, [user])
   // Développement → Retours agences : la pastille du rail = réponses d'agences à traiter + biens à valider
   const [expAValider, setExpAValider] = useState(0)
+  // Recrutement → Commerciaux : candidatures « Reçu » (pastille du rail) et la candidature ouverte (#/commerciaux/<id>).
+  const [rcATraiter, setRcATraiter] = useState(0)
+  const [rcSel, setRcSel] = useState<number | null>(() => /^\d+$/.test(routeId('commerciaux')) ? Number(routeId('commerciaux')) : null)
   const lireExpAValider = () => { void retoursLieux().then((r) => { if (r.d) setExpAValider(r.d.lieux.reduce((t, l) => t + l.aValider + l.nonTraitees, 0)) }) }
   useEffect(() => { if (user) lireExpAValider() }, [user])
+  useEffect(() => { if (user) void rcCompte().then(setRcATraiter) }, [user])
   useEffect(() => { if (user) void lireCountdowns().then((r) => { if (r.d) setCdnRetard(r.d.retard) }) }, [user])
 
   // Lien `#scouting=lat,lng` (ou `#scouting=&cp=1480`) : l'Étude de faisabilité
@@ -2559,6 +2564,7 @@ export default function App() {
     }
     if (v === 'lieux' && lieuSel) id = lieuSel
     if (v === 'agences' && agenceSel) id = String(agenceSel)
+    if (v === 'commerciaux' && rcSel != null) id = String(rcSel)
     if (v === 'fichiers' && projetSel != null) id = String(projetSel)
     if (v === 'countdown' && cdnSel != null) id = cdnSel === 0 ? 'modele' : String(cdnSel)
     if (v === 'manuel') { section = mnOnglet; if (mnStd && mnOnglet === 'classeur') id = mnStd }
@@ -2590,7 +2596,7 @@ export default function App() {
     else history.replaceState(history.state, '', url)
     dernierEcran.current = cleEcran(r)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuxOnglet, lieuSel, agenceSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet, questVue])
+  }, [user, s.view, portee, settingsTab, reglagesAncre, contratsOnglet, leadsOnglet, nlOnglet, reseauOnglet, biensOnglet, lieuxOnglet, lieuSel, agenceSel, rcSel, projetSel, cdnSel, mnOnglet, mnStd, gdOnglet, s.openCand, s.candidates, registreOnglet, assistantDe, refPartie, parcoursOnglet, questVue])
   // Conditions du contrat, Registre légal et Countdown vivent dans les Paramètres (client, 6 nov. 2026) : les
   // anciens chemins (liens, raccourcis, barre de commande, #/registre-legal, #/countdown/1) y mènent.
   useEffect(() => {
@@ -2638,6 +2644,7 @@ export default function App() {
     if (v === 'reseau') setReseauOnglet(r.section === 'baux' ? 'baux' : 'tableau')
     if (v === 'biens') setBiensOnglet(r.section === 'annonces' ? 'annonces' : 'tableau')
     if (v === 'lieux') { setLieuSel(r.id || null); setLieuxOnglet(r.section === 'provinces' ? 'provinces' : 'liste') }
+    if (v === 'commerciaux') setRcSel(/^\d+$/.test(r.id) ? Number(r.id) : null)
     if (v === 'agences' && /^\d+$/.test(r.id)) { setAgenceOuvrir({ id: Number(r.id), n: Date.now() }); setAgDetailMobile(true) }
     if (v === 'fichiers' && /^\d+$/.test(r.id)) setProjetSel(Number(r.id))
     if (v === 'countdown') setCdnSel(r.id === 'modele' ? 0 : /^\d+$/.test(r.id) ? Number(r.id) : null)
@@ -3129,6 +3136,9 @@ export default function App() {
       titre: 'Le Drive des projets : business plans, plans d’implantation, études, devis, photos de chaque lieu',
       icone: <path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z" /> },
     { k: 'leads', label: 'Leads', actif: s.view === 'leads', onClick: allerLeads, icone: <path d="M3 4h18l-7 8.5V19l-4 2v-8.5L3 4z" /> },
+    { k: 'commerciaux', label: 'Commerciaux', actif: s.view === 'commerciaux', onClick: () => aller('commerciaux'), badge: rcATraiter,
+      titre: 'Le recrutement des commerciaux : un poste par secteur relié à son formulaire Meta, les candidatures, les entrevues, la feuille de mission — la pastille compte les candidatures à traiter',
+      icone: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></> },
     { k: 'rendezvous', label: 'Rendez-vous', actif: s.view === 'rendezvous', onClick: () => aller('rendezvous'), icone: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></> },
     { k: 'messagerie', label: 'Messagerie', actif: s.view === 'messagerie', onClick: () => { setMsgFocus(null); aller('messagerie') }, badge: unread,
       icone: <><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" /><path d="m22 6-10 7L2 6" /></> },
@@ -3888,6 +3898,9 @@ export default function App() {
               onEtudier={etudierPoint} onAValider={setExpAValider}
               onAgence={(id) => { setAgenceOuvrir({ id, n: Date.now() }); setAgDetailMobile(true); aller('agences') }}
               onReglages={() => { setReglagesAncre({ tab: 'meta', a: 'publicites-meta' }); allerReglages('meta') }} />
+          )}
+          {s.view === 'commerciaux' && (
+            <VueCommerciaux onFlash={showFlash} onCompte={setRcATraiter} sel={rcSel} onSel={setRcSel} onLeads={allerLeads} />
           )}
           {s.view === 'retours' && (
             <VueRetours onFlash={showFlash} onEtudier={etudierPoint} mapsKey={settings?.mapsApiKey ?? ''} onCompte={setExpAValider}
@@ -5862,6 +5875,7 @@ export default function App() {
             case 'goto-scouting': set({ view: 'scouting', openIdx: null, openCand: null }); break
             case 'goto-expansion': set({ view: 'expansion', openIdx: null, openCand: null }); break
             case 'goto-retours': set({ view: 'retours', openIdx: null, openCand: null }); break
+            case 'goto-commerciaux': set({ view: 'commerciaux', openIdx: null, openCand: null }); break
             case 'goto-agences': setAgDetailMobile(false); set({ view: 'agences', openIdx: null, openCand: null }); break
             case 'goto-biens': set({ view: 'biens', openIdx: null, openCand: null }); break
             case 'goto-reseau': set({ view: 'reseau', openIdx: null, openCand: null }); break
@@ -7478,6 +7492,7 @@ const LARGEUR_PARCOURS = 1240
  *  faits de phrases et de champs, restent plus étroits pour se lire. */
 const LARGEUR_VUE: Partial<Record<View, number>> = {
   parcours: LARGEUR_PARCOURS,
+  commerciaux: 1560,
   biens: 1640,
   reseau: 1480,
   countdown: 1560,

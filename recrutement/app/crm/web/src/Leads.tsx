@@ -73,6 +73,8 @@ const META_STATUT: Record<string, [string, string, string]> = {
   // Formulaire non validé (« Formulaires à valider ») : pas de fiche ; le lead
   // attend, réponses gardées, et devient une fiche à la validation.
   attente: ['en attente', '#FFF4E0', '#9A5B00'],
+  // Formulaire relié à un poste de commercial : une candidature (Recrutement → Commerciaux), pas une fiche.
+  poste: ['→ Commerciaux', '#F6EDEE', '#8D1D2C'],
   recu: ['en cours', '#EEF3FA', '#2E5E8C'],
   encours: ['en cours', '#EEF3FA', '#2E5E8C'],
 }
@@ -240,7 +242,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
   useEffect(() => { rechargerJournal() }, [version])  // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- Formulaires à valider ---------- */
-  const [data, setData] = useState<{ forms: MetaForm[]; emplacements: MetaEmplacement[] } | null>(null)
+  const [data, setData] = useState<{ forms: MetaForm[]; emplacements: MetaEmplacement[]; postes: { id: number; titre: string; label: string }[] } | null>(null)
   const [lecture, setLecture] = useState(false)
   const [erreurForms, setErreurForms] = useState<string | null>(null)
   /** Meta muet : liste tirée du journal des leads (dit en ambre). */
@@ -276,17 +278,17 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     const nChoix: Record<string, MetaFormCfg> = {}
     const nPerdu: Record<string, string | null> = {}
     for (const f of r.forms) {
-      nRef[f.id] = f.saved ? { lang: f.lang, oppId: f.oppId } : null
+      nRef[f.id] = f.saved ? { lang: f.lang, oppId: f.oppId, poste: f.poste ?? null } : null
       // Jamais validé : l'emplacement que son nom désigne est PRÉREMPLI, rien
       // n'est retenu avant « Valider ».
-      nChoix[f.id] = !f.saved && f.suggestion ? { lang: f.lang, oppId: f.suggestion.oppId } : { lang: f.lang, oppId: f.oppId }
+      nChoix[f.id] = !f.saved && f.suggestion ? { lang: f.lang, oppId: f.suggestion.oppId, poste: null } : { lang: f.lang, oppId: f.oppId, poste: f.poste ?? null }
       nPerdu[f.id] = f.oppPerdu ?? null
     }
     // Relire la liste ne jette pas ce qu'on était en train de régler : les
     // lignes retouchées et toujours listées gardent leur saisie.
     const gardees = [...toucheRef.current].filter((id) => id in nChoix && choixRef.current[id])
     for (const id of gardees) nChoix[id] = choixRef.current[id]
-    setData({ forms: r.forms, emplacements: r.emplacements })
+    setData({ forms: r.forms, emplacements: r.emplacements, postes: r.postes })
     setRef(nRef); setChoix(nChoix); setPerdu(nPerdu); setTouche(new Set(gardees)); setInactifs(new Set())
     setMsgForms(gardees.length ? { ok: true, text: `Liste relue chez Meta — ${gardees.length} ${pl(gardees.length, 'modification non validée conservée', 'modifications non validées conservées')}.` } : null)
   }
@@ -298,8 +300,8 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     const r = ref[f.id] ?? null
     if (/^en/i.test(f.locale) && c.lang === '') return 'langue'
     if (r === null) return 'nouveau'
-    if (r.lang !== c.lang || (r.oppId ?? null) !== (c.oppId ?? null)) return 'modifie'
-    if (perdu[f.id] && c.oppId === null) return 'perdu'
+    if (r.lang !== c.lang || (r.oppId ?? null) !== (c.oppId ?? null) || (r.poste ?? null) !== (c.poste ?? null)) return 'modifie'
+    if (perdu[f.id] && c.oppId === null && !c.poste) return 'perdu'
     return 'valide'
   }
   const archive = (f: MetaForm) => f.status === 'ARCHIVED' || f.status === 'DELETED'
@@ -363,11 +365,11 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
     // et dit lequel n'est plus actif — la saisie reste à valider.
     const refuses = ids.filter((id) => (metaFormsRefus ?? []).includes(id))
     const faits = ids.filter((id) => !refuses.includes(id) && reg[id])
-    setRef((prev) => { const n = { ...prev }; for (const id of faits) n[id] = { lang: reg[id].lang, oppId: reg[id].oppId ?? null }; return n })
+    setRef((prev) => { const n = { ...prev }; for (const id of faits) n[id] = { lang: reg[id].lang, oppId: reg[id].oppId ?? null, poste: reg[id].poste ?? null }; return n })
     setChoix((prev) => {
       const n = { ...prev }
-      for (const id of faits) n[id] = { lang: reg[id].lang, oppId: reg[id].oppId ?? null }
-      for (const id of refuses) n[id] = { lang: envoi[id].lang, oppId: null }
+      for (const id of faits) n[id] = { lang: reg[id].lang, oppId: reg[id].oppId ?? null, poste: reg[id].poste ?? null }
+      for (const id of refuses) n[id] = { lang: envoi[id].lang, oppId: null, poste: null }
       return n
     })
     // L'équipe a tranché : l'avertissement « n'est plus actif » s'efface, quel
@@ -590,7 +592,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           {/* Langue laissée à Meta alors que Meta dit « anglais » : le cas des
               formulaires français déclarés en_US. */}
           {st === 'langue' && <span style={{ display: 'block', color: '#B4690E', fontSize: '11.5px', lineHeight: 1.4 }}>Déclaré en anglais chez Meta — langue à choisir.</span>}
-          {perdu[f.id] && c.oppId === null && (
+          {perdu[f.id] && c.oppId === null && !c.poste && (
             <span style={{ display: 'block', color: '#9B2C2C', fontSize: '11.5px', lineHeight: 1.4 }}>« {perdu[f.id]} » n'est plus actif (archivé ou attribué) : ses leads n'y vont plus — choisissez un autre emplacement.</span>
           )}
           {suggere && <span style={{ display: 'block', color: '#9A5B00', fontSize: '11.5px', lineHeight: 1.4 }}>Emplacement suggéré d'après le nom : {f.suggestion!.label} — à confirmer.</span>}
@@ -601,9 +603,17 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
           <option value="">Langue de Meta ({f.metaLang})</option>
           {META_LANGUES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <select aria-label={`Emplacement du formulaire ${f.name}`} style={{ ...sel, width: 220 }} value={c.oppId ?? ''} onChange={(e) => changer(f.id, { oppId: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">— aucun —</option>
-          {data!.emplacements.map((o) => <option key={o.id} value={o.id} disabled={inactifs.has(o.id)}>{o.label}{inactifs.has(o.id) ? ' (plus actif)' : ''}</option>)}
+        {/* Emplacement (candidats franchisés) OU poste de commercial (Recrutement → Commerciaux) : un seul choix. */}
+        <select aria-label={`Emplacement ou poste du formulaire ${f.name}`} style={{ ...sel, width: 220 }} value={c.poste ? `p:${c.poste}` : c.oppId != null ? `o:${c.oppId}` : ''}
+          title={c.poste ? 'Ses leads deviennent des candidatures à ce poste (Commerciaux), jamais des candidats franchisés' : undefined}
+          onChange={(e) => { const v = e.target.value; changer(f.id, v.startsWith('p:') ? { oppId: null, poste: Number(v.slice(2)) } : { oppId: v ? Number(v.slice(2)) : null, poste: null }) }}>
+          <option value="">— aucun emplacement —</option>
+          <optgroup label="Candidats franchisés · emplacement">
+            {data!.emplacements.map((o) => <option key={o.id} value={`o:${o.id}`} disabled={inactifs.has(o.id)}>{o.label}{inactifs.has(o.id) ? ' (plus actif)' : ''}</option>)}
+          </optgroup>
+          {data!.postes.length > 0 && <optgroup label="Recrutement d’un commercial · poste">
+            {data!.postes.map((x) => <option key={x.id} value={`p:${x.id}`}>Poste : {x.label}</option>)}
+          </optgroup>}
         </select>
         {(f.attente ?? 0) > 0
           ? <span title={`${f.attente} ${pl(f.attente!, 'lead arrivé', 'leads arrivés')} sans être ${pl(f.attente!, 'devenu candidat', 'devenus candidats')} : ${ref[f.id] ? 'création des fiches en cours' : 'ils le deviennent à la validation'}`} style={pill(96, '#FFF4E0', '#9A5B00')}>⏸ {f.attente} en attente</span>
@@ -654,6 +664,7 @@ export default function Leads({ settings, onSettings, candidates, lieux, onFormu
         : l.fiche ? <>Sa fiche n'est pas encore chargée dans cet onglet — <button type="button" style={lien} onClick={() => { rechargerJournal(); onFichesChangees() }}>Actualiser</button>.</>
         : l.status === 'sans_email' ? 'Pas de fiche : sans adresse e-mail.'
         : l.status === 'erreur' || l.status === 'recu' || l.status === 'encours' ? 'Pas encore de fiche : relu au prochain rattrapage.'
+        : l.status === 'poste' ? (l.error || 'Candidature à un poste de commercial — Recrutement → Commerciaux.')
         : l.status === 'attente' ? 'Pas de fiche : son formulaire n’est pas validé.'
         : 'Aucune fiche pour cette adresse.'
       corps = <div style={{ fontSize: '12.5px', color: '#7A736A', lineHeight: 1.5 }}>{pourquoi}</div>

@@ -1697,6 +1697,21 @@ function fl_meta_alerte_sans_email(array $d): string
  *
  * @return string adresses effectivement prévenues ('' = personne)
  */
+/** Nouvelle candidature à un poste de commercial : l'équipe (« Prévenir à chaque nouveau lead ») reçoit le lien. */
+function fl_rc_alerte(PDO $pdo, string $poste, string $nom, int $id, string $plateforme, string $email, string $tel): void
+{
+    if (setting('lead_mail_enabled') === '0' || !smtp_configured()) return;
+    $base = rtrim((string) setting('crm_public_url'), '/');
+    $sujet = "[CRM] Candidature commercial — $poste : " . ($nom !== '' ? $nom : 'sans nom');
+    $corps = "Une candidature vient d'arriver pour le poste « $poste » (formulaire $plateforme).\n\n"
+        . '· Nom : ' . ($nom !== '' ? $nom : '—') . "\n· E-mail : " . ($email !== '' ? $email : '—') . "\n· Téléphone : " . ($tel !== '' ? $tel : '—') . "\n"
+        . ($base !== '' ? "\n👉 Ouvrir la candidature : $base/#/commerciaux/$id\n" : "\nCRM → Commerciaux.\n");
+    foreach (array_filter(array_map('trim', explode(',', setting('lead_mail_to') ?: 'franchise@atelierby.be'))) as $addr) {
+        $err = null;
+        if (!smtp_send($addr, $sujet, $corps, $err, [], mail_html_for($corps))) error_log("candidature commercial → $addr : " . ($err ?: 'échec SMTP'));
+    }
+}
+
 function fl_meta_alerte_formulaire(array $d): string
 {
     if (setting('lead_mail_enabled') === '0' || !smtp_configured()) return '';
@@ -1933,6 +1948,29 @@ function fl_meta_traiter(PDO $pdo, string $leadId, string $via, bool $silencieux
             if ($prevenus !== '') $fin('attente', ['error' => $texte . " Équipe prévenue ($prevenus)."]);
         }
         return 'attente';
+    }
+    // Formulaire relié à un POSTE (recrutement des commerciaux, client 18 nov. 2026) : le lead devient une
+    // candidature à ce poste (CRM → Commerciaux), jamais un candidat franchisé — pas de fiche, pas d'accusé
+    // « Dossier reçu ». Un lead sans e-mail y entre aussi (le téléphone suffit pour le rappeler).
+    $posteId = (int) ($reglage['poste'] ?? 0);
+    if ($posteId > 0) {
+        require_once __DIR__ . '/commerciaux_leads.php';
+        try {
+            $rc = rc_lead_enregistrer($pdo, $posteId, ['nom' => $nom, 'email' => $email, 'telephone' => $phone, 'lang' => $lang,
+                'source' => $plateforme, 'formName' => $formName, 'leadgenId' => $leadId, 'reponses' => $reponses, 'arrivee' => $arrivee,
+                'par' => 'Formulaire ' . $plateforme]);
+        } catch (Throwable $e) {
+            error_log('meta poste: ' . $e->getMessage());
+            return $fin('erreur', ['error' => 'Candidature au poste non enregistrée (base de données) — retentée au prochain rattrapage.']);
+        }
+        if ($rc['statut'] === 'poste_absent') {
+            $brut = json_encode(['lead' => $lead, 'form_name' => $formName, 'form_locale' => $localeForm, 'pub' => $pub], JSON_UNESCAPED_UNICODE);
+            $fin('attente', $journal + ['error' => "Formulaire $nomForm relié à un poste supprimé : choisissez-en un autre (Leads → Formulaires à valider).", 'brut' => $brut !== false ? $brut : null]);
+            return 'attente';
+        }
+        if ($rc['statut'] === 'nouveau' && !$silencieux) fl_rc_alerte($pdo, $rc['poste'], $nom, (int) $rc['id'], $plateforme, $email, $phone);
+        $fin('poste', $journal + ['error' => "Candidature au poste « {$rc['poste']} » — CRM → Commerciaux."]);
+        return 'ok';
     }
     if ($email === '') {
         // Statut TERMINAL, pas « erreur » : le relire ne fera pas apparaître

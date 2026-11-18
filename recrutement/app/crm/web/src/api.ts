@@ -2431,7 +2431,7 @@ export async function metaRefresh(): Promise<MetaBilan> {
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
 /** Réglage d'un formulaire : '' = la langue déclarée chez Meta ; oppId = emplacement (crm_cd_opportunities). */
-export type MetaFormCfg = { lang: '' | 'fr' | 'nl' | 'en'; oppId: number | null }
+export type MetaFormCfg = { lang: '' | 'fr' | 'nl' | 'en'; oppId: number | null; poste?: number | null }
 /** Un formulaire de prospects de la Page, tel que Meta le décrit, avec son réglage. */
 export type MetaForm = {
   id: string; name: string
@@ -2440,6 +2440,8 @@ export type MetaForm = {
   /** Locale déclarée chez Meta (nl_BE, en_US…) et la langue CRM qu'elle donne. */
   locale: string; metaLang: 'fr' | 'nl' | 'en'
   lang: MetaFormCfg['lang']; oppId: number | null
+  /** Formulaire de recrutement d'un commercial : ses leads deviennent des candidatures à ce poste (Commerciaux). */
+  poste?: number | null
   /** Un réglage est enregistré pour ce formulaire. */
   saved: boolean
   /** Emplacement enregistré puis archivé, attribué ou supprimé : ignoré désormais. */
@@ -2452,11 +2454,11 @@ export type MetaForm = {
 /** Emplacement proposable à un formulaire (non archivé), libellé « Ville — lieu ». */
 export type MetaEmplacement = { id: number; label: string; city: string; status: string; kind: string; onLanding: boolean }
 /** Formulaires de la Page lus chez Meta + emplacements proposables, en un appel. */
-export async function metaForms(): Promise<{ ok: true; forms: MetaForm[]; emplacements: MetaEmplacement[]; avertissement?: string | null } | { ok: false; error: string }> {
+export async function metaForms(): Promise<{ ok: true; forms: MetaForm[]; emplacements: MetaEmplacement[]; postes: { id: number; titre: string; label: string }[]; avertissement?: string | null } | { ok: false; error: string }> {
   try {
     const r = await apiFetch('/meta/forms')
     const d = await r.json().catch(() => null)
-    if (d?.ok === true && Array.isArray(d.forms)) return { ok: true, forms: d.forms, emplacements: Array.isArray(d.emplacements) ? d.emplacements : [], avertissement: d.avertissement ?? null }
+    if (d?.ok === true && Array.isArray(d.forms)) return { ok: true, forms: d.forms, emplacements: Array.isArray(d.emplacements) ? d.emplacements : [], postes: Array.isArray(d.postes) ? d.postes : [], avertissement: d.avertissement ?? null }
     return { ok: false, error: String(d?.error || 'Réponse inattendue du serveur.') }
   } catch { return { ok: false, error: 'Serveur injoignable.' } }
 }
@@ -3323,3 +3325,39 @@ export const envoyerAppelsFranchises = (b: { prospect: string; ids: number[]; ma
   fvAppel('/validation/envoyer', fvJson('POST', b))
 export const relancerAppelFranchise = (id: number) => fvAppel(`/validation/${id}/relancer`, { method: 'POST' })
 export const retirerAppelFranchise = (id: number) => fvAppel(`/validation/${id}`, { method: 'DELETE' })
+
+/* ---------------- Recrutement → Commerciaux (postes reliés à un formulaire Meta, lib/commerciaux.php) ---------------- */
+export type RcEtape = 'recu' | 'mail' | 'tel' | 'entrevue' | 'contrat' | 'engage' | 'ecarte'
+export type RcRemu = { mode: 'fixe' | 'commission' | 'mixte'; fixe: number | null; fixeUnite: 'mois' | 'heure' | 'jour'; pct: number | null; base: 'apporte' | 'secteur'; pendantMois: number; primeClient: number | null; frais: string; plafond: number | null }
+export type RcMission = { contrat: string; secteur: string; langues: string; debut: string; dureeMois: number; heures: string; missions: string[]; remu: RcRemu; objectifs: string; conditions: string }
+export type RcPoste = { id: number; titre: string; secteur: string; langues: string; annonce: string; statut: 'ouvert' | 'pourvu' | 'ferme'; missionType: RcMission; creeLe: string; formulaires: { id: string; nom: string; lang: string }[] }
+export type RcCandidat = { id: number; posteId: number | null; nom: string; email: string; telephone: string; lang: string; etape: RcEtape; motif: string; source: string; formName: string; reponses: string[]; mission: RcMission | null; missionEnvoyeLe: string; signeLe: string; creeLe: string; majLe: string; derniere: string; entrevue: string }
+export type RcFil = { id: number; type: string; texte: string; par: string; le: string }
+export type RcEntrevue = { id: number; quand: string; lieu: string; avec: string; statut: 'prevue' | 'faite' | 'annulee'; avis: '' | 'favorable' | 'reserve' | 'defavorable'; notes: string }
+export type RcListe = { postes: RcPoste[]; candidats: RcCandidat[]; etapes: Record<RcEtape, string>; contrats: Record<string, string> }
+export type RcDetail = { candidat: RcCandidat; fil: RcFil[]; entrevues: RcEntrevue[] }
+async function rcAppel<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
+  try {
+    const r = await apiFetch(path, body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const d = await r.json().catch(() => null)
+    if (r.ok && d?.ok) return { d: d as T, erreur: '' }
+    return { d: null, erreur: String(d?.message || d?.error || `Erreur ${r.status}`) }
+  } catch { return { d: null, erreur: 'Serveur injoignable.' } }
+}
+export const rcLire = () => rcAppel<RcListe>('/commerciaux')
+export const rcCompte = async () => (await rcAppel<{ n: number }>('/commerciaux/compte')).d?.n ?? 0
+export const rcPosteEcrire = (p: Partial<RcPoste>, id?: number) => rcAppel<RcListe & { id: number }>(id ? `/commerciaux/postes/${id}` : '/commerciaux/postes', id ? 'PUT' : 'POST', p)
+export const rcPosteSupprimer = (id: number) => rcAppel<RcListe>(`/commerciaux/postes/${id}`, 'DELETE')
+export const rcCandidatAjouter = (c: { nom: string; email: string; telephone: string; lang: string; posteId: number | null; source: string }) => rcAppel<RcListe & { id: number; statut: string }>('/commerciaux/candidats', 'POST', c)
+export const rcDetail = (id: number) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}`)
+export const rcModifier = (id: number, p: Record<string, unknown>) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}`, 'PUT', p)
+export const rcEffacer = (id: number) => rcAppel<RcListe>(`/commerciaux/candidats/${id}`, 'DELETE')
+export const rcNote = (id: number, texte: string) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/note`, 'POST', { texte })
+export const rcAppelConsigne = (id: number, issue: string, note: string) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/appel`, 'POST', { issue, note })
+export const rcEntrevue = (id: number, e: { quand: string; lieu: string; avec: string }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/entrevues`, 'POST', e)
+export const rcEntrevueMaj = (eid: number, e: Partial<RcEntrevue>) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'PUT', e)
+export const rcEntrevueRetirer = (eid: number) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'DELETE')
+export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: { k: string; objet: string; texte: string }[] }>(`/commerciaux/candidats/${id}/modeles`)
+export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: string }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
+/** Adresse de la feuille de mission en PDF (session exigée : ouverte dans le même navigateur). */
+export const rcMissionUrl = (id: number, lang: string, dl = false) => `${BASE}/commerciaux/candidats/${id}/mission?lang=${lang}${dl ? '&dl=1' : ''}&t=${Date.now()}`

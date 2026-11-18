@@ -19,7 +19,7 @@
 export const PAGES: Record<string, string> = {
   parcours: 'candidats', lieux: 'localisations', fichiers: 'fichiers', leads: 'leads',
   rendezvous: 'rendez-vous', messagerie: 'messagerie', newsletters: 'newsletters', documents: 'documents',
-  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', guides: 'guides', expansion: 'assistant-expansion', retours: 'retours-agences', franchises: 'franchises', manuel: 'manuel-du-reseau',
+  analyse: 'analyse', scouting: 'etude-de-faisabilite', agences: 'agences', biens: 'biens-proposes', reseau: 'reseau', countdown: 'countdown', appmobile: 'application-mobile', guides: 'guides', expansion: 'assistant-expansion', retours: 'retours-agences', commerciaux: 'commerciaux', franchises: 'franchises', manuel: 'manuel-du-reseau',
   emplacements: 'emplacements', locations: 'emplacements', implantations: 'implantations',
   contrats: 'contrats', marque: 'registre-legal', settings: 'parametres',
 }

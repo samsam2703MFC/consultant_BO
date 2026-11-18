@@ -4782,6 +4782,8 @@ function meta_forms_cfg(): array
         $out[$id] = [
             'lang' => in_array($f['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $f['lang'] : '',
             'oppId' => is_numeric($f['oppId'] ?? null) && (int) $f['oppId'] > 0 ? (int) $f['oppId'] : null,
+            // Formulaire de recrutement d'un commercial : ses leads deviennent des candidatures à ce poste (Commerciaux).
+            'poste' => is_numeric($f['poste'] ?? null) && (int) $f['poste'] > 0 ? (int) $f['poste'] : null,
         ];
     }
     return $out;
@@ -4939,6 +4941,7 @@ function meta_forms_liste(): array
             'metaLang' => meta_lang($locale),
             'lang' => $reg['lang'] ?? '',
             'oppId' => $opp,
+            'poste' => $reg['poste'] ?? null,
             // Un réglage existe pour ce formulaire (sinon : suggestion à confirmer).
             'saved' => $reg !== null,
             'oppPerdu' => $perdu,
@@ -4947,7 +4950,8 @@ function meta_forms_liste(): array
             'attente' => $attente[$id]['n'] ?? 0,
         ];
     }
-    return ['ok' => true, 'forms' => $forms, 'emplacements' => $emplacements, 'avertissement' => $avertissement];
+    require_once __DIR__ . '/lib/commerciaux.php';
+    return ['ok' => true, 'forms' => $forms, 'emplacements' => $emplacements, 'postes' => rc_postes_choix(), 'avertissement' => $avertissement];
 }
 
 /** Jeton du endpoint cron de relève (généré une fois). */
@@ -16377,6 +16381,12 @@ try {
         $r = fv_route($method, $path);
         if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, isset($r['error']) ? $c : 200); }
     }
+    // Recrutement → Commerciaux : postes (reliés à un formulaire Meta), candidatures, entrevues, feuille de mission.
+    if ($path === '/commerciaux' || str_starts_with($path, '/commerciaux/')) {
+        require_once __DIR__ . '/lib/commerciaux.php';
+        $r = rc_route($method, $path);
+        if ($r !== null) { $c = (int) ($r['code'] ?? 200); unset($r['code']); out($r, isset($r['error']) ? $c : 200); }
+    }
     // Réseau → Échéances des baux (un bail par emplacement, dates de la loi de 1951 calculées).
     if ($path === '/baux' || str_starts_with($path, '/baux/')) {
         require_once __DIR__ . '/lib/baux.php';
@@ -16846,6 +16856,14 @@ try {
                 if (!preg_match('/^\d{1,40}$/', $fid) || !is_array($f)) continue;
                 $lang = in_array($f['lang'] ?? '', ['fr', 'nl', 'en'], true) ? (string) $f['lang'] : '';
                 $opp = is_numeric($f['oppId'] ?? null) ? (int) $f['oppId'] : 0;
+                $poste = is_numeric($f['poste'] ?? null) ? (int) $f['poste'] : 0;
+                if ($poste > 0) {
+                    // Formulaire d'un poste de commercial : pas d'emplacement ; un poste inconnu n'est pas retenu.
+                    require_once __DIR__ . '/lib/commerciaux.php';
+                    if (!isset(array_column(rc_postes_choix(), 'titre', 'id')[$poste])) { $formsRefus[] = $fid; continue; }
+                    $forms[$fid] = ['lang' => $lang, 'oppId' => null, 'poste' => $poste];
+                    continue;
+                }
                 if ($opp > 0 && !isset($actifs[$opp])) { $formsRefus[] = $fid; continue; }
                 $forms[$fid] = ['lang' => $lang, 'oppId' => $opp > 0 ? $opp : null];
             }

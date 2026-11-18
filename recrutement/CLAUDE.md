@@ -1718,7 +1718,7 @@
 
 - **Menu latéral** (refonte « visuel 3 », voir la section suivante) : deux
   menus (voir « Portail Recrutement & Développement ») — RECRUTEMENT :
-  **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Rendez-vous · Messagerie · Newsletters · Documents ·
+  **Candidats · ✦ Nouveaux (doré) · Localisations · 📁 Fichiers · Leads · Commerciaux · Rendez-vous · Messagerie · Newsletters · Documents ·
   Analyse** ; DÉVELOPPEMENT : **Étude de faisabilité · Assistant expansion · Agences · Biens proposés · Emplacements · Réseau** (le référentiel d'implantation est dans Paramètres) ;
   LÉGAL : **Contrats** ; SUIVI CANDIDAT FRANCHISÉ : **Candidats franchisés · Application mobile · Portail de formation ↗** (Registre légal, Conditions du contrat et
   Countdown sont dans les Paramètres depuis le 6 nov. 2026 — voir « Paramètres : un réglage, un seul endroit ») ; plus de groupe EXPLOITATION (voir « Guides, Manuel du réseau et Tablettes : dans le portail de formation ») ; en bas : Paramètres, Aide, puis le
@@ -2697,6 +2697,65 @@
   à Social ce qui le concerne.
   · Les **Publicités Meta** du CRM (Assistant expansion) utilisent la même application (voir « Assistant expansion et
   Publicités Meta ») : une seule application Meta pour tout l'ERP.
+
+## Recrutement → Commerciaux : postes reliés à un formulaire Meta (18 nov. 2026)
+
+- Client : « adapter le CRM pour le recrutement des consultants commerciaux : poste lié à un forms Meta — un commercial
+  FR / NL qui développe les B2B et les bureaux, qui les engage sur le site web ; créer la feuille de mission, la
+  rémunération (fixe, %, mixte, CA apporté, pendant xx temps), type de contrat (B2B, flexi…) ; recrutement simple et
+  lean mais avec étapes, mail, contact tél, entrevues, contrat ; plusieurs commerciaux, un par secteur » ; maquette
+  `docs/maquettes/consultants-commerciaux/` validée (« ok code la maquette »). **Le CRM ne fait que le RECRUTEMENT** :
+  le suivi de son travail (sociétés visitées, vouchers, catalogues — imprimés par la marque) se fait dans le Cockpit et
+  dans son application, pas ici. « Commerciaux » (pas « Consultants » : ce mot désigne les comptes de l'équipe).
+- **Rail RECRUTEMENT → « Commerciaux »** (après Leads ; vue `commerciaux`, `#/commerciaux[/<id candidature>]`, état
+  `rcSel` d'App ; barre de commande « Commerciaux » ; pastille = candidatures à l'étape « Reçu », `GET /commerciaux/compte`
+  au chargement, `onCompte`). `VueCommerciaux.tsx` : les **postes** en cartes (titre, secteur, langues, statut Ouvert ·
+  Pourvu · Fermé, compteurs, formulaires Meta reliés — sinon « Relier › » vers Leads ; un clic filtre la liste,
+  « ✎ » = la fenêtre du poste avec son annonce et sa **feuille de mission type**) ; la **liste** rangée par étape
+  (badge 86 px · nom + secteur · langue 34 px · date 44 px ; « Écartés · N » replié) ; la **fiche** à droite (sous
+  1100 px elle remplace la liste, `.crm-rc-*`) : poste (liste), e-mail / téléphone (`tel:`), « ✎ Coordonnées » (nom,
+  e-mail, téléphone, langue), les étapes en boutons (un clic pose l'étape, rien n'est envoyé), « ✉ E-mail » · « 📞
+  Appeler » · « Consigner un appel » · « 📅 Entrevue » · « 📝 Feuille de mission » · « Écarter » (motif + « Écarter
+  sans e-mail » ou « E-mail de réponse → ») / « Reprendre » ; blocs Feuille de mission (contrat, rémunération en une
+  ligne `remuResume`, PDF FR | NL, « Envoyer par e-mail », « Contrat signé le » → étape Engagé), Entrevues (statut
+  prévue · faite · annulée, avis favorable · réservé · défavorable, compte rendu), réponses au formulaire, Fil (notes)
+  et « Effacer la candidature » (RGPD : fil et entrevues partent avec). Fenêtres en portail, z-index 250, Échap.
+- **Étapes** `recu` · `mail` · `tel` · `entrevue` · `contrat` · `engage` · `ecarte` (`RC_ETAPES`) : un e-mail parti
+  passe « E-mail », un appel « A répondu » passe « Contact tél. », une entrevue planifiée « Entrevue », la feuille de
+  mission envoyée « Contrat », la date de signature « Engagé » — sans jamais reculer (`rc_avancer`) ; le modèle
+  « Réponse négative » envoyé passe « Écarté ».
+- **E-mails** : modèles FIXES FR / NL (`rc_modeles`, jamais d'IA ; EN → FR) composés pour la personne — merci / quand
+  vous appeler · invitation à l'entrevue (date et lieu de la dernière entrevue prévue, `rc_date_texte`) · envoi de la
+  feuille de mission (le PDF joint dans SA langue) · réponse négative — modifiables avant l'envoi, « Message libre » ;
+  `smtp_send` direct, tracés au fil de la candidature (pas dans `crm_messages`).
+- **Feuille de mission** (JSON `crm_rc_candidats.mission`, `rc_mission_propre` ; départ = la feuille type du poste) :
+  type de contrat `RC_CONTRATS` (indépendant B2B · agent commercial · flexi-job · salarié CDI · CDD · étudiant), secteur,
+  langues, début, durée en mois (0 = indéterminée), temps de travail, missions (liste ; les cinq par défaut ont leur
+  version NL écrite, une mission tapée reste telle quelle), **rémunération** : mode fixe · commission · mixte, fixe
+  (par mois · heure · jour presté — heure d'office pour flexi et étudiant), commission % sur le CA HT des clients
+  apportés ou de ceux du secteur, pendant N mois depuis la 1re commande de chaque client (0 = toute la mission), prime
+  par nouveau client, plafond, frais ; objectifs, conditions particulières. PDF `GET /commerciaux/candidats/{id}/mission
+  ?lang=fr|nl[&dl=1]` (`rc_mission_html` → `docpdf_rendre`, tableaux et blocs pour wkhtmltopdf, une page, cadre de
+  signatures) — elle accompagne le contrat du type retenu, qui seul engage les parties (dit dans le PDF).
+- **Serveur** `lib/commerciaux.php` (`rc_route`, routes `/commerciaux*`) + **`lib/commerciaux_leads.php`** (COPIE
+  IDENTIQUE dans `app/franchise/api/`, `tools/check-traduction.sh` : schéma `rc_schema` et `rc_lead_enregistrer`). Tables
+  `crm_rc_postes` (titre, secteur, langues, annonce, statut, mission_type) · `crm_rc_candidats` (poste_id, nom, email,
+  telephone, lang, etape, motif, source, form_name, leadgen_id UNIQUE, reponses, mission, mission_envoye_le, signe_le) ·
+  `crm_rc_fil` · `crm_rc_entrevues`. Routes : `GET /commerciaux`, `GET /commerciaux/compte`, `POST|PUT|DELETE
+  /commerciaux/postes[/{id}]` (un poste qui a des candidatures ne se supprime pas : 409, le fermer), `POST
+  /commerciaux/candidats`, `GET|PUT|DELETE /commerciaux/candidats/{id}` (PUT : nom, email, telephone, lang, posteId,
+  etape + motif, mission, signeLe), `GET …/modeles`, `GET …/mission`, `POST …/note|appel|entrevues|mail`, `PUT|DELETE
+  /commerciaux/entrevues/{id}`. Audit `commercial_poste`, `commercial_efface`.
+- **Formulaire Meta → poste** : Leads → « Formulaires à valider », la liste d'emplacement porte un second groupe
+  « Recrutement d'un commercial · poste » (valeur `p:<id>`) ; réglage `meta_forms[formId] = {lang, oppId: null, poste}`
+  (`meta_forms_cfg`, `PUT /settings` refuse un poste inconnu → `metaFormsRefus` ; `GET /meta/forms` rend `postes`).
+  `fl_meta_traiter` (API franchise), après le contrôle du formulaire validé : un formulaire de poste fait du lead une
+  **candidature** à ce poste (`rc_lead_enregistrer` : nom, e-mail, téléphone, langue du formulaire, plateforme,
+  réponses ; même lead = rien ; même adresse déjà candidate au même poste = une ligne au fil), statut **`poste`** au
+  journal (« → Commerciaux » dans Leads), JAMAIS une fiche de candidat franchisé ni un « Dossier reçu » ; un lead sans
+  e-mail y entre aussi. Poste supprimé entre-temps : le lead attend (« attente »). Nouvelle candidature (hors import
+  silencieux) : e-mail « [CRM] Candidature commercial — <poste> : <nom> » aux adresses de « Prévenir à chaque nouveau
+  lead », lien `#/commerciaux/<id>` (`fl_rc_alerte`).
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
