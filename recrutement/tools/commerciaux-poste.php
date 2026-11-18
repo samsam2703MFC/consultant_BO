@@ -78,7 +78,7 @@ else {
     $pdo->prepare('INSERT INTO crm_rc_postes (titre, secteur, langues, annonce, statut, mission_type, par) VALUES (?, ?, ?, ?, ?, ?, ?)')
         ->execute([$titre, $secteur, 'fr,nl', $annonce, 'ouvert', json_encode($mt, JSON_UNESCAPED_UNICODE), 'GitHub']);
     $posteId = (int) $pdo->lastInsertId();
-    audit_log('commercial_poste', 'crm_rc_postes', (string) $posteId, ['titre' => $titre, 'secteur' => $secteur, 'via' => 'github'], ['name' => 'GitHub', 'email' => '', 'role' => 'admin']);
+    audit_log('commercial_poste', 'crm_rc_postes', (string) $posteId, ['titre' => $titre, 'secteur' => $secteur, 'via' => 'github'], ['id' => null, 'name' => 'GitHub', 'email' => '', 'role' => 'admin']);
     echo "Poste créé : #$posteId\n";
 }
 
