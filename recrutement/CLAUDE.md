@@ -2756,6 +2756,13 @@
   e-mail y entre aussi. Poste supprimé entre-temps : le lead attend (« attente »). Nouvelle candidature (hors import
   silencieux) : e-mail « [CRM] Candidature commercial — <poste> : <nom> » aux adresses de « Prévenir à chaque nouveau
   lead », lien `#/commerciaux/<id>` (`fl_rc_alerte`).
+- **Depuis GitHub** : workflow « Commerciaux — poste et formulaire Meta » (`commerciaux-poste.yml` →
+  `tools/commerciaux-poste.php` par SSH/stdin) — `liste` (lecture seule : postes, formulaires de la Page avec leur
+  réglage et leurs leads par statut, « ★ » = nom de recrutement) · `creer` (secteur, n° de formulaires : poste créé ou
+  repris, formulaires reliés, leads en attente → candidatures ; les leads déjà devenus des fiches franchisées sont
+  comptés, pas déplacés). 18 nov. 2026 : poste #1 « Commercial B2B & bureaux — Brabant wallon » créé, les trois
+  formulaires « RECRUTEMENT B2B HALLE » (FR, NL, v1) y sont reliés (choix du client), 7 leads en attente sont devenus des
+  candidatures ; les 13 leads arrivés avant comme fiches franchisées (arrêtées en oct. 2026) n'ont pas été déplacés.
 
 ## Note d'arrivée d'un lead Meta, lisible sur la fiche
 
