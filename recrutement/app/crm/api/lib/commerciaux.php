@@ -413,7 +413,48 @@ function rc_modeles(int $id): array
         $o[] = ['id' => (int) $m['id'], 'k' => (string) ($m['base'] ?? ''), 'nom' => (string) $m['nom'], 'suite' => (string) $m['suite'],
             'mission' => (bool) $m['mission'], 'canal' => (string) ($m['canal'] ?? 'mail')] + $x;
     }
-    return ['ok' => true, 'lang' => $c['lang'] === 'nl' ? 'nl' : 'fr', 'modeles' => $o];
+    $lang = $c['lang'] === 'nl' ? 'nl' : 'fr';
+    return ['ok' => true, 'lang' => $lang, 'modeles' => $o, 'smsApres' => rc_sms_apres_texte($c, $lang)];
+}
+
+/**
+ * Le SMS qui suit l'e-mail (client, 19 nov. 2026 : « envoyer avec le mail un SMS — Pierre, regarde dans tes spams »),
+ * la règle des Agences et du premier e-mail franchise. Texte FIXE FR / NL, tout en GSM-7 (apostrophe droite) : 1 SMS.
+ */
+const RC_SMS_APRES_MAIL = [
+    'fr' => "Bonjour {prenom}, je vous ai envoyé un e-mail. S'il n'est pas visible, regardez dans vos spams. Merci, {moi}",
+    'nl' => 'Goedendag {prenom}, ik heb u een e-mail gestuurd. Niet gezien? Kijk dan even in uw spam. Bedankt, {moi}',
+];
+
+function rc_sms_apres_texte(array $c, string $lang): string
+{
+    $v = rc_variables($c, $lang);
+    $moi = $v['moi'] === 'L’Atelier By' ? "L'Atelier By" : $v['moi'];
+    return rc_remplir(RC_SMS_APRES_MAIL[$lang] ?? RC_SMS_APRES_MAIL['fr'], ['prenom' => $v['prenom'], 'moi' => $moi]);
+}
+
+/** Le HTML de l'e-mail tel qu'il part : la mise en page e-mail des Paramètres (logo, pied), sinon le corps seul. */
+function rc_mail_html(string $texte, string $lang): string
+{
+    if (function_exists('mail_html_for')) {
+        $h = mail_html_for($texte, $lang);
+        if ($h !== null) return $h;
+    }
+    return text_to_email_html($texte, $lang);
+}
+
+/**
+ * L'aperçu de la fenêtre « E-mail à … » : l'e-mail rendu en HTML, comme il partira, et le questionnaire relié.
+ * {questionnaire} y devient un lien d'EXEMPLE (aucun jeton créé : le vrai lien n'est posé qu'à l'envoi).
+ */
+function rc_mail_apercu(array $c, array $b): array
+{
+    $lang = $c['lang'] === 'nl' ? 'nl' : 'fr';
+    $fid = rc_quest_form($c);
+    $texte = trim((string) ($b['texte'] ?? ''));
+    $exemple = rtrim((string) crm_portal_url(), '/') . '/#q=exemple';
+    $texte = str_replace('{questionnaire}', $exemple, $texte);
+    return ['ok' => true, 'lang' => $lang, 'formId' => $fid, 'html' => $texte === '' ? '' : rc_mail_html($texte, $lang)];
 }
 
 /** Un texte écrit pour une candidature redevient générique : son nom, son prénom, le poste, le secteur, mon prénom. */
@@ -770,6 +811,8 @@ function rc_mail_groupe(array $b, string $par): array
     }
     if (!function_exists('smtp_configured') || !smtp_configured()) return ['error' => 'smtp', 'message' => 'E-mail non connecté (Paramètres → Connexions → E-mail).', 'code' => 422];
     $envoyes = 0; $echecs = [];
+    $avecSms = !empty($b['sms']) && sms_configured();
+    $smsEnvoyes = 0; $smsSans = [];
     foreach ($ids as $id) {
         $c = rc_cand($id);
         if (!$c) continue;
@@ -779,16 +822,23 @@ function rc_mail_groupe(array $b, string $par): array
         [$texte, $garde, $qerr] = rc_poser_questionnaire($c, $x['texte'], $par);
         if ($qerr !== '') { $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => $qerr]; continue; }
         $err = null;
-        if (!smtp_send((string) $c['email'], $x['objet'], $texte, $err, [], text_to_email_html($texte, $x['lang']))) {
+        if (!smtp_send((string) $c['email'], $x['objet'], $texte, $err, [], rc_mail_html($texte, $x['lang']))) {
             $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => $err ?: 'échec SMTP'];
             continue;
         }
         rc_fil(db(), $id, 'mail', '✉ ' . $x['objet'] . ' · envoi groupé' . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $garde, $par);
         rc_apres_envoi($id, $suite, false, $par);
         $envoyes++;
+        // « + SMS » : « je vous ai envoyé un e-mail, regardez dans vos spams », dans sa langue, à un mobile seulement.
+        if ($avecSms) {
+            [$num, $raison] = rc_mobile($c);
+            if ($num === '') { $smsSans[] = ['id' => $id, 'nom' => $nom, 'raison' => $raison]; continue; }
+            $r = rc_sms_envoyer($c, rc_sms_apres_texte($c, $x['lang']), null, $par, ' · après l’e-mail groupé');
+            if ($r['ok']) $smsEnvoyes++; else $smsSans[] = ['id' => $id, 'nom' => $nom, 'raison' => $r['error']];
+        }
     }
     if ($envoyes && $modeleId) rc_modele_servi($modeleId);
-    return ['ok' => true, 'envoyes' => $envoyes, 'echecs' => $echecs];
+    return ['ok' => true, 'envoyes' => $envoyes, 'echecs' => $echecs, 'smsEnvoyes' => $smsEnvoyes, 'smsSans' => $smsSans];
 }
 
 /* ---------------- feuille de mission (PDF) ---------------- */
@@ -1089,14 +1139,22 @@ function rc_route(string $method, string $path): ?array
         [$texte, $garde, $qerr] = rc_poser_questionnaire($c, $texte, $par);
         if ($qerr !== '') return ['error' => 'questionnaire', 'message' => 'E-mail non parti : ' . $qerr . '.', 'code' => 422];
         $err = null;
-        $ok = smtp_send($c['email'], $objet, $texte, $err, $pj, text_to_email_html($texte, $c['lang'] === 'nl' ? 'nl' : 'fr'));
+        $ok = smtp_send($c['email'], $objet, $texte, $err, $pj, rc_mail_html($texte, $c['lang'] === 'nl' ? 'nl' : 'fr'));
         if (!$ok) return ['error' => 'envoi', 'message' => 'E-mail non parti : ' . ($err ?: 'échec SMTP'), 'code' => 502];
         $tpl = is_numeric($b['modele'] ?? null) ? rc_modele((int) $b['modele']) : null;
         rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $garde, $par);
         if ($tpl) rc_modele_servi((int) $tpl['id']);
         rc_apres_envoi($id, $tpl ? (string) $tpl['suite'] : 'mail', (bool) $pj, $par);
-        return rc_detail($id);
+        // Le SMS « regardez dans vos spams » ne part qu'APRÈS un e-mail parti.
+        $smsTxt = trim((string) ($b['sms'] ?? ''));
+        $smsRes = null;
+        if ($smsTxt !== '') {
+            $smsRes = sms_configured() ? rc_sms_envoyer(rc_cand($id) ?: $c, mb_substr($smsTxt, 0, 1000), null, $par, ' · après l’e-mail')
+                : ['ok' => false, 'error' => 'SMS non connecté'];
+        }
+        return rc_detail($id) + ($smsRes === null ? [] : ['sms' => $smsRes]);
     }
+    if ($method === 'POST' && $act === 'apercu') return rc_mail_apercu($c, body());
     if ($method === 'POST' && $act === 'sms') {
         $b = body();
         $texte = trim((string) ($b['texte'] ?? ''));

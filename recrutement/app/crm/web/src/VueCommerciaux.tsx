@@ -3,9 +3,12 @@ import { createPortal } from 'react-dom'
 import FrDateInput from './FrDateInput'
 import FrDateTimeInput from './FrDateTimeInput'
 import { coutSms } from './EcrireGroupe'
+import ApercuQuestionnaire from './ApercuQuestionnaire'
+import { apercuEtroit } from './docmerge'
+import type { Lang } from './langue'
 import { e164, smsMobile } from './PremierMailGroupe'
 import {
-  rcLire, rcDetail, rcQuestLu, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe, rcSms, rcSmsGroupe,
+  rcLire, rcDetail, rcQuestLu, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcMailApercu, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe, rcSms, rcSmsGroupe,
   rcPosteEcrire, rcPosteSupprimer, rcCandidatAjouter, rcMissionUrl,
   type RcListe, type RcCandidat, type RcDetail, type RcPoste, type RcMission, type RcEtape, type RcEntrevue, type RcModele, type RcModeleCompose, type RcGroupeTexte, type RcQuest,
 } from './api'
@@ -163,7 +166,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
   const [ecartesOuverts, setEcartesOuverts] = useState(false)
   const [posteEd, setPosteEd] = useState<Partial<RcPoste> | null>(null)
   const [nouveau, setNouveau] = useState<{ nom: string; email: string; telephone: string; lang: string; posteId: number | null; source: string } | null>(null)
-  const [mail, setMail] = useState<{ modeles: RcModeleCompose[]; id: number | 'libre'; objet: string; texte: string; mission: boolean; repli: boolean; sauver: string | null } | null>(null)
+  const [mail, setMail] = useState<{ modeles: RcModeleCompose[]; id: number | 'libre'; objet: string; texte: string; mission: boolean; repli: boolean; sauver: string | null; smsApres: boolean; smsTexte: string } | null>(null)
   const [gerer, setGerer] = useState<'mail' | 'sms' | null>(null)
   const [groupe, setGroupe] = useState<RcCandidat[] | null>(null)
   const [sms, setSms] = useState<{ modeles: RcModeleCompose[]; id: number | 'libre'; texte: string; repli: boolean; sauver: string | null } | null>(null)
@@ -224,8 +227,10 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
     const mods = r.d.modeles.filter((x) => x.canal !== 'sms')
     // « quest » = le premier modèle qui envoie le questionnaire.
     const m = (k === 'quest' ? mods.find((x) => x.texte.includes('{questionnaire}')) : mods.find((x) => x.k === k)) ?? mods[0]
-    setMail(m ? { modeles: mods, id: m.id, objet: m.objet, texte: m.texte, mission: avecMission || (m.mission && !!c.mission), repli: m.repli, sauver: null }
-      : { modeles: [], id: 'libre', objet: '', texte: '', mission: avecMission, repli: false, sauver: null })
+    // Le SMS « regardez dans vos spams » suit l'e-mail, coché d'office quand il peut partir (mobile, SMS connecté).
+    const sm = { smsApres: !raisonSms(c), smsTexte: r.d.smsApres ?? '' }
+    setMail(m ? { modeles: mods, id: m.id, objet: m.objet, texte: m.texte, mission: avecMission || (m.mission && !!c.mission), repli: m.repli, sauver: null, ...sm }
+      : { modeles: [], id: 'libre', objet: '', texte: '', mission: avecMission, repli: false, sauver: null, ...sm })
   }
 
   /** Pourquoi un SMS ne peut pas partir à cette candidature ('' = il peut). */
@@ -522,6 +527,20 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
       {mail && c && (() => {
         const choisi = mail.id === 'libre' ? null : mail.modeles.find((x) => x.id === mail.id) ?? null
         const trous = trousDe(`${mail.objet}\n${mail.texte}`)
+        const rSms = raisonSms(c)
+        const avecSms = mail.smsApres && !rSms
+        const coutSmsMail = coutSms(mail.smsTexte)
+        const envoyerMail = async () => {
+          setOccupe(true)
+          const r = await rcMail(c.id, { objet: mail.objet, texte: mail.texte, mission: mail.mission, modele: mail.id, ...(avecSms ? { sms: mail.smsTexte } : {}) })
+          setOccupe(false)
+          if (!r.d) { p.onFlash(false, r.erreur); return }
+          setDet(r.d)
+          void charger()
+          setMail(null)
+          if (r.d.sms && !r.d.sms.ok) p.onFlash(false, `E-mail envoyé, mais le SMS n’est pas parti : ${r.d.sms.error ?? '?'}`)
+          else p.onFlash(true, r.d.sms ? 'E-mail et SMS envoyés.' : 'E-mail envoyé.')
+        }
         const enregistrer = async () => {
           if (!mail.sauver?.trim()) return
           const l = c.lang === 'nl' && (!choisi || !choisi.repli) ? 'Nl' : 'Fr'
@@ -529,11 +548,11 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
             suite: choisi?.suite ?? 'mail', mission: mail.mission })
           if (!r.d) { p.onFlash(false, r.erreur); return }
           const m2 = await rcModeles(c.id)
-          setMail({ ...mail, modeles: m2.d?.modeles ?? mail.modeles, id: r.d.id, sauver: null })
+          setMail({ ...mail, modeles: m2.d?.modeles.filter((x) => x.canal !== 'sms') ?? mail.modeles, id: r.d.id, sauver: null })
           p.onFlash(true, l === 'Nl' ? 'Modèle enregistré (texte néerlandais repris aussi en français : à traduire dans « Modèles d’e-mail »).' : 'Modèle enregistré.')
         }
         return (
-        <Fenetre titre={`E-mail à ${c.nom || c.email}`} onClose={() => setMail(null)} pied={<>
+        <Fenetre large titre={`E-mail à ${c.nom || c.email}`} onClose={() => setMail(null)} pied={<>
           {mail.sauver === null
             ? <button type="button" style={{ ...btn, marginRight: 'auto' }} title="Le texte redevient générique : son nom, son prénom, le poste deviennent des variables" onClick={() => setMail({ ...mail, sauver: choisi && mail.id !== 'libre' ? `${choisi.nom} (2)` : '' })}>＋ Enregistrer comme modèle</button>
             : <span style={{ display: 'flex', gap: 6, marginRight: 'auto', alignItems: 'center' }}>
@@ -542,8 +561,10 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
                 <button type="button" style={{ ...btn, border: 'none' }} aria-label="Annuler" onClick={() => setMail({ ...mail, sauver: null })}>✕</button>
               </span>}
           <button type="button" style={btn} onClick={() => setMail(null)}>Annuler</button>
-          <button type="button" style={btnP} disabled={occupe || !mail.objet.trim() || !mail.texte.trim()} onClick={() => void agir(() => rcMail(c.id, { objet: mail.objet, texte: mail.texte, mission: mail.mission, modele: mail.id }), 'E-mail envoyé.').then((ok) => { if (ok) setMail(null) })}>
-            {occupe ? 'Envoi…' : 'Envoyer'}</button></>}>
+          <button type="button" style={btnP} disabled={occupe || !mail.objet.trim() || !mail.texte.trim() || (avecSms && !mail.smsTexte.trim())} onClick={() => void envoyerMail()}>
+            {occupe ? 'Envoi…' : avecSms ? 'Envoyer l’e-mail + SMS' : 'Envoyer'}</button></>}>
+          <div className="crm-rc-mailcols">
+          <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
             <label style={{ flex: 1 }}><span style={lbl}>Modèle</span>
               <select style={champ} value={String(mail.id)} onChange={(e) => {
@@ -567,8 +588,19 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 13, color: c.mission ? ENCRE : FAINT }} title={c.mission ? '' : 'Préparez d’abord la feuille de mission'}>
             <input type="checkbox" checked={mail.mission} disabled={!c.mission} onChange={(e) => setMail({ ...mail, mission: e.target.checked })} />
             Joindre la feuille de mission (PDF, {c.lang === 'nl' ? 'néerlandais' : 'français'})</label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 13, color: rSms ? FAINT : ENCRE }} title={rSms || 'Part juste après l’e-mail, au mobile de la candidature'}>
+            <input type="checkbox" checked={avecSms} disabled={!!rSms} onChange={(e) => setMail({ ...mail, smsApres: e.target.checked })} />
+            + SMS après l’e-mail{rSms ? ` — ${rSms}` : ` (${e164(c.telephone)})`}</label>
+          {avecSms && <>
+            <textarea style={{ ...champ, minHeight: 64, marginTop: 6 }} value={mail.smsTexte} onChange={(e) => setMail({ ...mail, smsTexte: e.target.value })} aria-label="Texte du SMS" />
+            <div style={{ fontSize: 11.5, color: coutSmsMail.parts > 1 ? OR : MUT, marginTop: 3 }}>{[...mail.smsTexte].length} caractères · {coutSmsMail.parts} SMS</div>
+          </>}
           {choisi && (mail.mission || choisi.suite) && <div style={{ fontSize: 12, color: MUT, marginTop: 8 }}>
             À l’envoi, la candidature passe « {mail.mission ? liste.etapes.contrat : liste.etapes[choisi.suite as RcEtape] ?? choisi.suite} ».</div>}
+          </div>
+          <ApercuMail candId={c.id} objet={mail.objet} texte={mail.texte} lang={c.lang === 'nl' ? 'nl' : 'fr'} prenom={(c.nom || '').trim().split(/\s+/)[0] ?? ''}
+            mission={mail.mission} sms={avecSms ? mail.smsTexte : ''} />
+          </div>
         </Fenetre>
         )
       })()}
@@ -727,6 +759,67 @@ function EditeurTexte(p: { t: RcGroupeTexte; set: (t: RcGroupeTexte) => void; la
 }
 
 /** « Modèles d'e-mail » : les modèles de l'équipe, en FR et NL, l'étape après l'envoi, la feuille de mission jointe. */
+/**
+ * À droite de la fenêtre « E-mail à … » (client, 19 nov. 2026 : « montrer le mail en HTML, plus le questionnaire
+ * relié ») : l'e-mail rendu par le serveur tel qu'il partira (mise en page e-mail, boutons « 👉 »), dans la langue de
+ * la candidature, et le questionnaire dont il porte le lien, tel que le candidat le lira. Relu 0,5 s après la frappe.
+ */
+function ApercuMail(p: { candId: number; objet: string; texte: string; lang: Lang; prenom: string; mission: boolean; sms: string }) {
+  const [d, setD] = useState<{ html: string; formId: number } | null>(null)
+  const [err, setErr] = useState('')
+  const [vue, setVue] = useState<'mail' | 'q'>('mail')
+  useEffect(() => {
+    let vivant = true
+    const t = setTimeout(() => {
+      void rcMailApercu(p.candId, { objet: p.objet, texte: p.texte }).then((r) => {
+        if (!vivant) return
+        if (r.d) { setD({ html: r.d.html, formId: r.d.formId }); setErr('') } else setErr(r.erreur)
+      })
+    }, 500)
+    return () => { vivant = false; clearTimeout(t) }
+  }, [p.candId, p.objet, p.texte])
+  const lien = p.texte.includes('{questionnaire}')
+  const fid = d?.formId ?? 0
+  const v = vue === 'q' && fid > 0 ? 'q' : 'mail'
+  const onglet = (k: 'mail' | 'q', l: string) => (
+    <button type="button" role="tab" aria-selected={v === k} onClick={() => setVue(k)}
+      style={{ ...btn, padding: '5px 12px', fontSize: 12, ...(v === k ? { background: BX, borderColor: BX, color: '#fff' } : {}) }}>{l}</button>
+  )
+  return (
+    <div className="crm-rc-apercu">
+      <div role="tablist" aria-label="Aperçu" style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+        {onglet('mail', '✉ E-mail')}
+        {fid > 0 && onglet('q', '📝 Questionnaire')}
+        <span style={{ marginLeft: 'auto', fontSize: 11.5, color: MUT }}>{p.lang === 'nl' ? 'Néerlandais' : 'Français'}</span>
+      </div>
+      {err && <div style={{ fontSize: 12, color: ROUGE }}>Aperçu impossible : {err}</div>}
+      {v === 'mail' && <>
+        <div style={{ border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', background: '#fff' }}>
+          <div style={{ padding: '8px 12px', borderBottom: `1px solid ${FILET}`, background: PAN, fontSize: 12.5 }}>
+            <span style={{ color: MUT }}>Objet : </span>{p.objet || <span style={{ color: FAINT }}>—</span>}
+            {p.mission && <div style={{ color: MUT, marginTop: 2 }}>📎 Feuille de mission (PDF)</div>}
+          </div>
+          {d?.html
+            ? <iframe title="Aperçu de l’e-mail" srcDoc={apercuEtroit(d.html)} sandbox="" style={{ width: '100%', height: '52vh', border: 'none', display: 'block', background: '#fff' }} />
+            : <div style={{ padding: 16, fontSize: 12.5, color: MUT }}>{d ? 'Le texte est vide.' : 'Préparation de l’aperçu…'}</div>}
+        </div>
+        {lien && <div style={{ fontSize: 11.5, color: MUT, marginTop: 6 }} title="Le vrai lien, personnel et valable 60 jours, est posé à l’envoi">Le bouton du questionnaire mène ici à un lien d’exemple.</div>}
+        {lien && fid === 0 && d && <div style={{ fontSize: 12, color: ROUGE, marginTop: 6 }}>⚠ Aucun questionnaire relié à ce poste : l’e-mail ne partira pas.</div>}
+        {p.sms && <div style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11.5, color: MUT, marginBottom: 4 }}>Puis le SMS</div>
+          <div style={{ display: 'inline-block', maxWidth: '85%', background: '#EDE7DE', borderRadius: 12, padding: '8px 12px', fontSize: 13, color: ENCRE, whiteSpace: 'pre-wrap' }}>{p.sms}</div>
+        </div>}
+      </>}
+      {v === 'q' && <>
+        {!lien && <div style={{ fontSize: 12, color: OR, marginBottom: 6 }}>⚠ Le lien {'{questionnaire}'} n’est pas dans le texte : ce questionnaire ne part pas avec cet e-mail.</div>}
+        <div style={{ border: `1px solid ${FILET}`, borderRadius: 12, padding: 12, maxHeight: '60vh', overflowY: 'auto', background: '#fff' }}>
+          <ApercuQuestionnaire formId={fid} lang={p.lang} prenom={p.prenom} />
+        </div>
+      </>}
+    </div>
+  )
+}
+
 function ModelesFenetre(p: { etapes: Record<RcEtape, string>; canal: 'mail' | 'sms'; onClose: () => void; onFlash: (ok: boolean, t: string) => void }) {
   const [tous, setListe] = useState<RcModele[] | null>(null)
   const [canal, setCanal] = useState<'mail' | 'sms'>(p.canal)
@@ -824,6 +917,8 @@ function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>
   const [coches, setCoches] = useState<Set<number>>(() => proposes('mail'))
   const [apercu, setApercu] = useState<{ objet: string; texte: string; lang: string; repli: boolean; nom: string } | null>(null)
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null)
+  /** « + SMS » après l'e-mail groupé : « je vous ai envoyé un e-mail, regardez dans vos spams » (mobiles seulement). */
+  const [smsApres, setSmsApres] = useState(p.smsPret)
   const modeles = tous.filter((m) => (m.canal ?? 'mail') === canal)
   const choisir = (k: 'mail' | 'sms', liste: RcModele[]) => {
     const l = liste.filter((m) => (m.canal ?? 'mail') === k)
@@ -846,19 +941,24 @@ function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>
   const sms = canal === 'sms'
   const envoyer = async () => {
     if (!confirm(`Envoyer ce ${sms ? 'SMS' : 'e-mail'} à ${ids.length} candidature${ids.length > 1 ? 's' : ''} ?`)) return
-    let envoyes = 0; const echecs: string[] = []
+    let envoyes = 0, smsN = 0; const echecs: string[] = [], smsKo: string[] = []
+    const avecSms = !sms && smsApres && p.smsPret
     setEnvoi({ fait: 0, total: ids.length })
     for (let i = 0; i < ids.length; i += 10) {
       const lot = ids.slice(i, i + 10)
-      const r = sms ? await rcSmsGroupe(lot, modeleId, t) : await rcMailGroupe(lot, modeleId, t)
+      const r = sms ? await rcSmsGroupe(lot, modeleId, t) : await rcMailGroupe(lot, modeleId, t, false, avecSms)
       if (!r.d) { echecs.push(`${ids.length - i} non envoyés : ${r.erreur}`); break }
       envoyes += r.d.envoyes
+      const ds = r.d as { smsEnvoyes?: number; smsSans?: { nom: string; raison: string }[] }
+      smsN += ds.smsEnvoyes ?? 0
+      smsKo.push(...(ds.smsSans ?? []).map((e) => `${e.nom} (${e.raison})`))
       echecs.push(...r.d.echecs.map((e) => `${e.nom} (${e.raison})`))
       setEnvoi({ fait: Math.min(i + 10, ids.length), total: ids.length })
     }
     setEnvoi(null)
     const mot = sms ? 'SMS' : `e-mail${envoyes > 1 ? 's' : ''}`
-    p.onFini(`${envoyes} ${mot} envoyé${envoyes > 1 ? 's' : ''}${echecs.length ? ` · non partis : ${echecs.join(', ')}` : ''}.`, !echecs.length)
+    const smsTxt = avecSms ? ` · ${smsN} SMS${smsKo.length ? ` (sans SMS : ${smsKo.join(', ')})` : ''}` : ''
+    p.onFini(`${envoyes} ${mot} envoyé${envoyes > 1 ? 's' : ''}${smsTxt}${echecs.length ? ` · non partis : ${echecs.join(', ')}` : ''}.`, !echecs.length)
     p.onClose()
   }
   return (
@@ -921,6 +1021,13 @@ function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>
           </div>
           <EditeurTexte t={t} set={(x) => { setT(x); setApercu(null) }} lang={lang} setLang={setLang} hauteur={200} sms={sms} />
           {nl > 0 && !t.texteNl.trim() && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ Pas de version néerlandaise : les {nl} néerlandophones recevront le français.</div>}
+          {!sms && (() => {
+            const mob = p.cands.filter((x) => coches.has(x.id) && !raison(x, 'sms')).length
+            return <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 13, color: p.smsPret ? ENCRE : FAINT }}
+              title={p.smsPret ? 'Après chaque e-mail parti : « je vous ai envoyé un e-mail, regardez dans vos spams », dans sa langue, à un mobile' : 'SMS non connecté (Paramètres → Connexions → SMS)'}>
+              <input type="checkbox" checked={smsApres && p.smsPret} disabled={!p.smsPret || !!envoi} onChange={(e) => setSmsApres(e.target.checked)} />
+              + SMS après l’e-mail{p.smsPret ? ` · ${mob} mobile${mob > 1 ? 's' : ''} sur ${ids.length}` : ''}</label>
+          })()}
           {!sms && modele?.mission && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>La feuille de mission n’est jamais jointe à un envoi groupé (elle est personnelle).</div>}
           {modele && modele.suite && modele.suite !== 'contrat' && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>À l’envoi, chaque candidature passe « {p.etapes[modele.suite as RcEtape]} ».</div>}
           {apercu && (

@@ -2782,6 +2782,22 @@
   lien `#/commerciaux/<id>`) à « Prévenir à chaque nouveau lead » — ni score, ni rappel, ni fiche franchise. Langue de
   la page : `crm_rc_candidats.lang` (3e lecture de `lang_for_email`). Effacer la candidature retire ses réponses et
   ses liens de questionnaire commercial.
+- **Aperçu HTML et questionnaire dans « E-mail à … »** (client, 19 nov. 2026 : « montrer le mail en HTML, plus le
+  questionnaire relié ») : la fenêtre passe sur deux colonnes (`.crm-rc-mailcols`, empilées sous 900 px) — à droite
+  `ApercuMail` (`VueCommerciaux.tsx`) : onglet « ✉ E-mail » = l'e-mail rendu par le serveur TEL QU'IL PART
+  (`POST /commerciaux/candidats/{id}/apercu` {objet, texte} → `rc_mail_apercu` : `rc_mail_html` = la mise en page
+  e-mail des Paramètres via `mail_html_for`, sinon le corps seul ; `{questionnaire}` = un lien d'EXEMPLE `#q=exemple`,
+  aucun jeton créé), relu 0,5 s après la frappe, objet et pièce jointe au-dessus, puis la bulle du SMS ; onglet
+  « 📝 Questionnaire » = `ApercuQuestionnaire` (le questionnaire du poste, dans la langue de la candidature), avertit si
+  `{questionnaire}` n'est pas dans le texte. Les envois (seul et groupé) partent désormais avec la même mise en page
+  (`rc_mail_html`). **« + SMS après l'e-mail »** (client, même jour : « envoyer avec le mail un SMS — Pierre, regarde
+  dans tes spams ») : case cochée d'office quand un SMS peut partir (`raisonSms` : SMS connecté, mobile), texte FIXE
+  modifiable `RC_SMS_APRES_MAIL` FR / NL (« Bonjour {prenom}, je vous ai envoyé un e-mail. S'il n'est pas visible,
+  regardez dans vos spams. Merci, {moi} », GSM-7, 1 SMS ; composé par `rc_sms_apres_texte`, rendu `smsApres` par
+  `GET …/modeles`), compteur `coutSms` ; `POST …/mail` reçoit `sms` et l'envoie APRÈS l'e-mail parti
+  (`rc_sms_envoyer` : copie de supervision, fil « · après l'e-mail ») — échec dit (`sms` de la réponse). « ✉ Écrire
+  aux N » → onglet E-mail : même case (« N mobiles sur M »), `mail-groupe` {sms: true} : le SMS dans la langue de
+  chacun, après chaque e-mail parti, mobiles seulement (`smsEnvoyes`, `smsSans` au bilan).
 - **Feuille de mission** (JSON `crm_rc_candidats.mission`, `rc_mission_propre` ; départ = la feuille type du poste) :
   type de contrat `RC_CONTRATS` (indépendant B2B · agent commercial · flexi-job · salarié CDI · CDD · étudiant), secteur,
   langues, début, durée en mois (0 = indéterminée), temps de travail, missions (liste ; les cinq par défaut ont leur

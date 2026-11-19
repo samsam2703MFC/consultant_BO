@@ -1107,3 +1107,11 @@ button, input, select, textarea { font-family: inherit; }
   .crm-rc-retour { display: inline-block !important; }
 }
 @media (max-width: 900px) { .crm-rc-mission { grid-template-columns: 1fr !important; } }
+
+/* Commerciaux → « E-mail à … » : le formulaire à gauche, l'e-mail rendu et le questionnaire à droite (19 nov. 2026). */
+.crm-rc-mailcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.crm-rc-apercu { position: sticky; top: 0; }
+@media (max-width: 900px) {
+  .crm-rc-mailcols { grid-template-columns: minmax(0, 1fr); }
+  .crm-rc-apercu { position: static; }
+}

@@ -3364,9 +3364,13 @@ export const rcEntrevueRetirer = (eid: number) => rcAppel<RcDetail>(`/commerciau
 export type RcModeleCompose = { id: number; k: string; nom: string; suite: string; mission: boolean; canal: 'mail' | 'sms'; objet: string; texte: string; lang: string; repli: boolean }
 /** Un modèle d'e-mail de l'équipe, tel qu'il s'édite (variables entre accolades). */
 export type RcModele = { id: number; nom: string; objetFr: string; texteFr: string; objetNl: string; texteNl: string; suite: string; mission: boolean; base: string; uses: number; usedAt: string; par: string; majLe: string; canal: 'mail' | 'sms' }
-export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: RcModeleCompose[] }>(`/commerciaux/candidats/${id}/modeles`)
+export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: RcModeleCompose[]; smsApres?: string }>(`/commerciaux/candidats/${id}/modeles`)
 /** `modele` = l'id du modèle servi, ou 'libre'. */
-export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: number | 'libre' }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
+export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: number | 'libre'; sms?: string }) =>
+  rcAppel<RcDetail & { sms?: { ok: boolean; error?: string; to?: string } }>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
+/** L'e-mail rendu en HTML tel qu'il partira ({questionnaire} = un lien d'exemple) et le questionnaire relié. */
+export const rcMailApercu = (id: number, m: { objet: string; texte: string }) =>
+  rcAppel<{ lang: string; formId: number; html: string }>(`/commerciaux/candidats/${id}/apercu`, 'POST', m)
 export const rcModelesTous = () => rcAppel<{ modeles: RcModele[]; variables: string[] }>('/commerciaux/modeles')
 /** Création (sans id) ou modification ; `candId` : le texte est rendu générique (son nom, son prénom… redeviennent des variables). */
 export const rcModeleEcrire = (m: Partial<RcModele> & { candId?: number }, id?: number) =>
@@ -3378,8 +3382,9 @@ export const rcSms = (id: number, m: { texte: string; modele: number | 'libre' }
 export const rcSmsGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false) =>
   rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
     '/commerciaux/sms-groupe', 'POST', { ids, modeleId, texteFr: t.texteFr, texteNl: t.texteNl, apercu })
-export const rcMailGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false) =>
-  rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
-    '/commerciaux/mail-groupe', 'POST', { ids, modeleId, ...t, apercu })
+export const rcMailGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false, sms = false) =>
+  rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; smsEnvoyes?: number; smsSans?: { id: number; nom: string; raison: string }[];
+    apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
+    '/commerciaux/mail-groupe', 'POST', { ids, modeleId, ...t, apercu, sms })
 /** Adresse de la feuille de mission en PDF (session exigée : ouverte dans le même navigateur). */
 export const rcMissionUrl = (id: number, lang: string, dl = false) => `${BASE}/commerciaux/candidats/${id}/mission?lang=${lang}${dl ? '&dl=1' : ''}&t=${Date.now()}`
