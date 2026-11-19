@@ -2724,10 +2724,28 @@
   passe « E-mail », un appel « A répondu » passe « Contact tél. », une entrevue planifiée « Entrevue », la feuille de
   mission envoyée « Contrat », la date de signature « Engagé » — sans jamais reculer (`rc_avancer`) ; le modèle
   « Réponse négative » envoyé passe « Écarté ».
-- **E-mails** : modèles FIXES FR / NL (`rc_modeles`, jamais d'IA ; EN → FR) composés pour la personne — merci / quand
-  vous appeler · invitation à l'entrevue (date et lieu de la dernière entrevue prévue, `rc_date_texte`) · envoi de la
-  feuille de mission (le PDF joint dans SA langue) · réponse négative — modifiables avant l'envoi, « Message libre » ;
-  `smtp_send` direct, tracés au fil de la candidature (pas dans `crm_messages`).
+- **E-mails** : `smtp_send` direct, tracés au fil de la candidature (pas dans `crm_messages`) ; modèles de l'équipe
+  (voir « Modèles d'e-mail de l'équipe » ci-dessous), modifiables avant l'envoi, « Message libre ».
+- **Modèles d'e-mail de l'équipe** (client, 19 nov. 2026 : « intégrer la possibilité d'envoyer un mail avec templates dans
+  les candidats commerciaux ») : table `crm_rc_modeles` (nom unique, objet + texte FR requis, NL facultatif — objet ET
+  texte, ou rien —, `suite` = l'étape où passe la candidature à l'envoi : '' · mail · tel · entrevue · contrat · ecarte,
+  `mission` = feuille de mission jointe d'office, `uses` / `used_at` : le dernier servi en tête). Les quatre e-mails
+  fixes d'avant y sont posés UNE fois (`RC_MODELES_BASE`, colonne `base` merci · entrevue · mission · refus, drapeau
+  `rc_modeles_2026_11`), modifiables. Variables `{prenom}` `{nom}` `{poste}` `{secteur}` `{date_entrevue}`
+  `{lieu_entrevue}` (dernière entrevue prévue, sinon « [date et heure] » — l'écran dit « ⚠ À compléter ») `{moi}` ;
+  « Bonjour {prenom}, » sans prénom → « Bonjour, » (`rc_remplir`). Composition `rc_composer` : NL si la candidature est
+  néerlandophone ET le modèle a sa version NL, sinon le français (`repli`, dit en ambre) — jamais d'IA. Écran :
+  « Modèles d'e-mail » (en-tête) et « ✎ Modèles » des fenêtres → `ModelesFenetre` (liste, FR | NL, variables à insérer
+  au curseur, étape après l'envoi, feuille jointe) ; fenêtre « E-mail » de la fiche : liste des modèles + « Message
+  libre », « ＋ Enregistrer comme modèle » (le texte redevient générique : `rc_generaliser` — son nom, son prénom, le
+  poste, le secteur, mon prénom en fin de ligne). **« ✉ Écrire aux N »** (en-tête : les candidatures en cours de la
+  liste affichée ; « ✉ » sur chaque séparateur d'étape) → `GroupeFenetre` : destinataires cochés d'office (sauf
+  écartés et sans e-mail, colonnes fixes langue 34 · étape 86), modèle, FR | NL, « 👁 Aperçu » (composé pour le
+  premier coché), envoi par lots de 10 (`POST /commerciaux/mail-groupe` {ids ≤ 20, modeleId, objetFr, texteFr, objetNl,
+  texteNl, apercu}) ; jamais de feuille de mission dans un envoi groupé (un modèle « contrat » y vaut « E-mail »).
+  Chaque envoi au fil (« · envoi groupé · modèle « … » »). Routes `GET|POST /commerciaux/modeles`,
+  `PUT|DELETE /commerciaux/modeles/{id}` ; `POST …/candidats/{id}/mail` reçoit `modele` = l'id (ou 'libre'). Les
+  fenêtres de l'écran s'empilent : Échap ne ferme que celle du dessus (`PILE`).
 - **Feuille de mission** (JSON `crm_rc_candidats.mission`, `rc_mission_propre` ; départ = la feuille type du poste) :
   type de contrat `RC_CONTRATS` (indépendant B2B · agent commercial · flexi-job · salarié CDI · CDD · étudiant), secteur,
   langues, début, durée en mois (0 = indéterminée), temps de travail, missions (liste ; les cinq par défaut ont leur

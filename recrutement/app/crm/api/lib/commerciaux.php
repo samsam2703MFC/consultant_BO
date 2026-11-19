@@ -191,39 +191,225 @@ function rc_date_texte(string $dt, string $lang): string
     return $j[(int) date('w', $t)] . ' ' . (int) date('j', $t) . ' ' . $m[(int) date('n', $t) - 1] . ' ' . ($lang === 'fr' ? 'à ' : 'om ') . $h;
 }
 
-/** Les modèles d'e-mail d'une candidature, composés pour elle (FR ou NL selon sa langue ; EN → FR). */
+/*
+ * Modèles d'e-mail de l'équipe (client, 19 nov. 2026 : « intégrer la possibilité d'envoyer un mail avec templates
+ * dans les candidats commerciaux »). Table crm_rc_modeles : un nom, l'objet et le texte en FR (et en NL, facultatif),
+ * l'étape où passe la candidature après l'envoi (`suite`) et la feuille de mission jointe d'office. Variables :
+ * {prenom} {nom} {poste} {secteur} {date_entrevue} {lieu_entrevue} {moi}. Les quatre e-mails d'avant (merci,
+ * entrevue, feuille de mission, réponse négative) sont posés UNE fois comme modèles (drapeau rc_modeles_2026_11,
+ * colonne `base`), modifiables comme les autres. Jamais d'IA : une candidature néerlandophone reçoit la version NL
+ * du modèle, sinon la française (dit à l'écran).
+ */
+const RC_VARIABLES = ['prenom', 'nom', 'poste', 'secteur', 'date_entrevue', 'lieu_entrevue', 'moi'];
+const RC_MODELES_BASE = [
+    ['merci', 'Merci — quand vous appeler ?', 'mail', 0,
+        'Votre candidature — {poste}', "Bonjour {prenom},\n\nMerci pour votre candidature au poste « {poste} ». Nous aimerions en parler avec vous au téléphone.\n\nQuand pouvons-nous vous appeler ? Répondez simplement à cet e-mail avec deux ou trois moments qui vous conviennent.\n\nBien à vous,\n{moi}\nL’Atelier By",
+        'Uw sollicitatie — {poste}', "Beste {prenom},\n\nBedankt voor uw sollicitatie voor de functie « {poste} ». We bespreken dit graag telefonisch met u.\n\nWanneer mogen we u bellen? Antwoord gewoon op deze e-mail met twee of drie momenten die u passen.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
+    ['entrevue', 'Invitation à une entrevue', 'entrevue', 0,
+        'Entrevue — {poste}', "Bonjour {prenom},\n\nMerci pour notre échange. Nous vous proposons une entrevue le {date_entrevue} ({lieu_entrevue}).\n\nPouvez-vous nous confirmer votre présence en répondant à cet e-mail ?\n\nBien à vous,\n{moi}\nL’Atelier By",
+        'Gesprek — {poste}', "Beste {prenom},\n\nBedankt voor ons gesprek. We stellen u een afspraak voor op {date_entrevue} ({lieu_entrevue}).\n\nKunt u uw aanwezigheid bevestigen door op deze e-mail te antwoorden?\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
+    ['mission', 'Envoi de la feuille de mission', 'contrat', 1,
+        'Votre feuille de mission — {poste}', "Bonjour {prenom},\n\nVous trouverez en pièce jointe votre feuille de mission : le secteur, les missions, le type de contrat et la rémunération dont nous avons parlé.\n\nRelisez-la tranquillement et dites-nous si tout est correct ; nous préparerons ensuite le contrat à signer.\n\nBien à vous,\n{moi}\nL’Atelier By",
+        'Uw opdrachtomschrijving — {poste}', "Beste {prenom},\n\nIn bijlage vindt u uw opdrachtomschrijving: de sector, de taken, het type overeenkomst en de vergoeding die we besproken hebben.\n\nLees ze rustig na en laat ons weten of alles klopt; daarna bereiden we de overeenkomst voor om te ondertekenen.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
+    ['refus', 'Réponse négative', 'ecarte', 0,
+        'Votre candidature — {poste}', "Bonjour {prenom},\n\nMerci pour l’intérêt que vous portez à L’Atelier By et pour le temps que vous nous avez consacré. Nous ne donnerons pas suite à votre candidature pour le poste « {poste} ».\n\nNous vous souhaitons beaucoup de succès dans vos projets.\n\nBien à vous,\n{moi}\nL’Atelier By",
+        'Uw sollicitatie — {poste}', "Beste {prenom},\n\nBedankt voor uw interesse in L’Atelier By en voor de tijd die u ons gegeven hebt. We gaan niet verder met uw sollicitatie voor de functie « {poste} ».\n\nWe wensen u veel succes met uw projecten.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
+];
+
+function rc_modeles_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    db()->exec("CREATE TABLE IF NOT EXISTS crm_rc_modeles (
+        id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(120) NOT NULL, objet_fr VARCHAR(200) NOT NULL DEFAULT '',
+        texte_fr TEXT NULL, objet_nl VARCHAR(200) NOT NULL DEFAULT '', texte_nl TEXT NULL, suite VARCHAR(12) NOT NULL DEFAULT 'mail',
+        mission TINYINT NOT NULL DEFAULT 0, base VARCHAR(16) NULL, uses INT NOT NULL DEFAULT 0, used_at DATETIME NULL,
+        par VARCHAR(160) NULL, maj_le DATETIME NULL) DEFAULT CHARSET=utf8mb4");
+    if ((string) setting('rc_modeles_2026_11') !== '') return;
+    if ((int) db()->query('SELECT COUNT(*) FROM crm_rc_modeles')->fetchColumn() === 0) {
+        $st = db()->prepare('INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, base, par, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
+        foreach (RC_MODELES_BASE as [$k, $nom, $suite, $mi, $ofr, $tfr, $onl, $tnl]) $st->execute([$nom, $ofr, $tfr, $onl, $tnl, $suite, $mi, $k, 'Modèle de départ']);
+    }
+    setting_put('rc_modeles_2026_11', date('c'));
+}
+
+function rc_modele_out(array $m): array
+{
+    return ['id' => (int) $m['id'], 'nom' => (string) $m['nom'], 'objetFr' => (string) $m['objet_fr'], 'texteFr' => (string) ($m['texte_fr'] ?? ''),
+        'objetNl' => (string) $m['objet_nl'], 'texteNl' => (string) ($m['texte_nl'] ?? ''), 'suite' => (string) $m['suite'],
+        'mission' => (bool) $m['mission'], 'base' => (string) ($m['base'] ?? ''), 'uses' => (int) $m['uses'], 'usedAt' => (string) ($m['used_at'] ?? ''),
+        'par' => (string) ($m['par'] ?? ''), 'majLe' => (string) ($m['maj_le'] ?? '')];
+}
+
+/** Tous les modèles, le dernier servi en tête (puis le plus servi, puis le nom). */
+function rc_modeles_tous(): array
+{
+    rc_modeles_schema();
+    return array_map('rc_modele_out', db()->query('SELECT * FROM crm_rc_modeles ORDER BY used_at IS NULL, used_at DESC, uses DESC, nom')->fetchAll());
+}
+
+function rc_modele(int $id): ?array
+{
+    rc_modeles_schema();
+    $st = db()->prepare('SELECT * FROM crm_rc_modeles WHERE id = ?');
+    $st->execute([$id]);
+    return $st->fetch() ?: null;
+}
+
+/** Les valeurs des variables pour une candidature, dans sa langue (fr | nl). */
+function rc_variables(array $c, string $lang): array
+{
+    $p = db()->prepare('SELECT titre, secteur FROM crm_rc_postes WHERE id = ?');
+    $p->execute([(int) $c['poste_id']]);
+    $poste = $p->fetch() ?: ['titre' => '', 'secteur' => ''];
+    $e = db()->prepare("SELECT quand, lieu FROM crm_rc_entrevues WHERE cand_id = ? AND statut = 'prevue' ORDER BY quand DESC LIMIT 1");
+    $e->execute([(int) $c['id']]);
+    $ent = $e->fetch();
+    return [
+        'prenom' => trim(explode(' ', trim((string) $c['nom']))[0] ?? ''),
+        'nom' => trim((string) $c['nom']),
+        'poste' => (string) $poste['titre'],
+        'secteur' => (string) $poste['secteur'],
+        'date_entrevue' => $ent ? rc_date_texte((string) $ent['quand'], $lang) : ($lang === 'fr' ? '[date et heure]' : '[datum en uur]'),
+        'lieu_entrevue' => $ent && trim((string) $ent['lieu']) !== '' ? (string) $ent['lieu'] : ($lang === 'fr' ? '[lieu ou lien de la visio]' : '[plaats of videolink]'),
+        'moi' => trim(explode(' ', rc_user())[0] ?? '') ?: 'L’Atelier By',
+    ];
+}
+
+/** Remplace les variables ; « Bonjour {prenom}, » sans prénom devient « Bonjour, ». */
+function rc_remplir(string $t, array $v): string
+{
+    foreach ($v as $k => $x) $t = str_replace('{' . $k . '}', $x, $t);
+    return preg_replace('/[ \t]+([,.;:!?])/u', '$1', $t);
+}
+
+/** Un modèle composé pour une candidature : sa langue (NL si la version NL existe, sinon le français, `repli`). */
+function rc_composer(array $m, array $c): array
+{
+    $veut = $c['lang'] === 'nl' ? 'nl' : 'fr';
+    $lang = $veut === 'nl' && trim((string) ($m['texte_nl'] ?? '')) !== '' && trim((string) $m['objet_nl']) !== '' ? 'nl' : 'fr';
+    $v = rc_variables($c, $lang);
+    return ['objet' => rc_remplir((string) $m['objet_' . $lang], $v), 'texte' => rc_remplir((string) ($m['texte_' . $lang] ?? ''), $v),
+        'lang' => $lang, 'repli' => $lang !== $veut];
+}
+
+/** Les modèles composés pour une candidature (fenêtre « E-mail » de la fiche). */
 function rc_modeles(int $id): array
 {
     $c = rc_cand($id);
     if (!$c) return ['error' => 'introuvable', 'code' => 404];
-    $lang = $c['lang'] === 'nl' ? 'nl' : 'fr';
-    $p = db()->prepare('SELECT titre, secteur FROM crm_rc_postes WHERE id = ?');
-    $p->execute([(int) $c['poste_id']]);
-    $poste = $p->fetch() ?: ['titre' => '', 'secteur' => ''];
-    $prenom = trim(explode(' ', trim((string) $c['nom']))[0] ?? '');
-    $moi = trim(explode(' ', rc_user())[0] ?? '') ?: 'L’Atelier By';
-    $e = db()->prepare("SELECT quand, lieu FROM crm_rc_entrevues WHERE cand_id = ? AND statut = 'prevue' ORDER BY quand DESC LIMIT 1");
-    $e->execute([$id]);
-    $ent = $e->fetch();
-    $quand = $ent ? rc_date_texte((string) $ent['quand'], $lang) : ($lang === 'fr' ? '[date et heure]' : '[datum en uur]');
-    $lieu = $ent && trim((string) $ent['lieu']) !== '' ? (string) $ent['lieu'] : ($lang === 'fr' ? '[lieu ou lien de la visio]' : '[plaats of videolink]');
-    $titre = (string) $poste['titre'];
-    $bonjour = $lang === 'fr' ? 'Bonjour' . ($prenom !== '' ? " $prenom" : '') . ',' : 'Beste' . ($prenom !== '' ? " $prenom" : '') . ',';
-    $sig = $lang === 'fr' ? "Bien à vous,\n$moi\nL’Atelier By" : "Met vriendelijke groeten,\n$moi\nL’Atelier By";
-    $M = $lang === 'fr' ? [
-        'merci' => ["Votre candidature — $titre", "$bonjour\n\nMerci pour votre candidature au poste « $titre ». Nous aimerions en parler avec vous au téléphone.\n\nQuand pouvons-nous vous appeler ? Répondez simplement à cet e-mail avec deux ou trois moments qui vous conviennent.\n\n$sig"],
-        'entrevue' => ["Entrevue — $titre", "$bonjour\n\nMerci pour notre échange. Nous vous proposons une entrevue le $quand ($lieu).\n\nPouvez-vous nous confirmer votre présence en répondant à cet e-mail ?\n\n$sig"],
-        'mission' => ["Votre feuille de mission — $titre", "$bonjour\n\nVous trouverez en pièce jointe votre feuille de mission : le secteur, les missions, le type de contrat et la rémunération dont nous avons parlé.\n\nRelisez-la tranquillement et dites-nous si tout est correct ; nous préparerons ensuite le contrat à signer.\n\n$sig"],
-        'refus' => ["Votre candidature — $titre", "$bonjour\n\nMerci pour l’intérêt que vous portez à L’Atelier By et pour le temps que vous nous avez consacré. Nous ne donnerons pas suite à votre candidature pour le poste « $titre ».\n\nNous vous souhaitons beaucoup de succès dans vos projets.\n\n$sig"],
-    ] : [
-        'merci' => ["Uw sollicitatie — $titre", "$bonjour\n\nBedankt voor uw sollicitatie voor de functie « $titre ». We bespreken dit graag telefonisch met u.\n\nWanneer mogen we u bellen? Antwoord gewoon op deze e-mail met twee of drie momenten die u passen.\n\n$sig"],
-        'entrevue' => ["Gesprek — $titre", "$bonjour\n\nBedankt voor ons gesprek. We stellen u een afspraak voor op $quand ($lieu).\n\nKunt u uw aanwezigheid bevestigen door op deze e-mail te antwoorden?\n\n$sig"],
-        'mission' => ["Uw opdrachtomschrijving — $titre", "$bonjour\n\nIn bijlage vindt u uw opdrachtomschrijving: de sector, de taken, het type overeenkomst en de vergoeding die we besproken hebben.\n\nLees ze rustig na en laat ons weten of alles klopt; daarna bereiden we de overeenkomst voor om te ondertekenen.\n\n$sig"],
-        'refus' => ["Uw sollicitatie — $titre", "$bonjour\n\nBedankt voor uw interesse in L’Atelier By en voor de tijd die u ons gegeven hebt. We gaan niet verder met uw sollicitatie voor de functie « $titre ».\n\nWe wensen u veel succes met uw projecten.\n\n$sig"],
-    ];
+    rc_modeles_schema();
     $o = [];
-    foreach ($M as $k => [$objet, $texte]) $o[] = ['k' => $k, 'objet' => $objet, 'texte' => $texte];
-    return ['ok' => true, 'lang' => $lang, 'modeles' => $o];
+    foreach (db()->query('SELECT * FROM crm_rc_modeles ORDER BY used_at IS NULL, used_at DESC, uses DESC, nom')->fetchAll() as $m) {
+        $x = rc_composer($m, $c);
+        $o[] = ['id' => (int) $m['id'], 'k' => (string) ($m['base'] ?? ''), 'nom' => (string) $m['nom'], 'suite' => (string) $m['suite'],
+            'mission' => (bool) $m['mission']] + $x;
+    }
+    return ['ok' => true, 'lang' => $c['lang'] === 'nl' ? 'nl' : 'fr', 'modeles' => $o];
+}
+
+/** Un texte écrit pour une candidature redevient générique : son nom, son prénom, le poste, le secteur, mon prénom. */
+function rc_generaliser(string $t, array $c): string
+{
+    $v = rc_variables($c, $c['lang'] === 'nl' ? 'nl' : 'fr');
+    foreach (['nom', 'poste', 'secteur'] as $k) if (mb_strlen($v[$k]) >= 3) $t = str_replace($v[$k], '{' . $k . '}', $t);
+    if (mb_strlen($v['prenom']) >= 3) $t = preg_replace('/(?<![\p{L}{])' . preg_quote($v['prenom'], '/') . '(?![\p{L}}])/u', '{prenom}', $t);
+    if ($v['moi'] !== 'L’Atelier By') $t = preg_replace('/^' . preg_quote($v['moi'], '/') . '$/mu', '{moi}', $t);
+    return $t;
+}
+
+/** Enregistre un modèle (création ou modification ; clé absente = conservée). */
+function rc_modele_ecrire(int $id, array $b): array
+{
+    rc_modeles_schema();
+    $m = $id ? rc_modele($id) : null;
+    if ($id && !$m) return ['error' => 'introuvable', 'message' => 'Modèle introuvable.', 'code' => 404];
+    $val = fn (string $k, string $col, int $max) => array_key_exists($k, $b) ? mb_substr(trim((string) $b[$k]), 0, $max) : (string) ($m[$col] ?? '');
+    $nom = $val('nom', 'nom', 120);
+    $ofr = $val('objetFr', 'objet_fr', 200); $tfr = $val('texteFr', 'texte_fr', 20000);
+    $onl = $val('objetNl', 'objet_nl', 200); $tnl = $val('texteNl', 'texte_nl', 20000);
+    // « Enregistrer comme modèle » depuis un e-mail composé pour quelqu'un : le texte redevient générique.
+    if (!empty($b['candId']) && ($c = rc_cand((int) $b['candId']))) {
+        foreach (['ofr', 'tfr', 'onl', 'tnl'] as $k) $$k = rc_generaliser($$k, $c);
+    }
+    $suite = array_key_exists('suite', $b) ? (in_array($b['suite'], ['', 'mail', 'tel', 'entrevue', 'contrat', 'ecarte'], true) ? (string) $b['suite'] : 'mail') : (string) ($m['suite'] ?? 'mail');
+    $mission = array_key_exists('mission', $b) ? (int) !empty($b['mission']) : (int) ($m['mission'] ?? 0);
+    if ($nom === '') return ['error' => 'nom', 'message' => 'Donnez un nom au modèle.', 'code' => 422];
+    if ($ofr === '' || $tfr === '') return ['error' => 'fr', 'message' => 'L’objet et le texte en français sont requis.', 'code' => 422];
+    if (($onl === '') !== ($tnl === '')) return ['error' => 'nl', 'message' => 'Version néerlandaise : l’objet ET le texte, ou aucun des deux.', 'code' => 422];
+    $st = db()->prepare('SELECT id FROM crm_rc_modeles WHERE nom = ? AND id <> ?');
+    $st->execute([$nom, $id]);
+    if ($st->fetchColumn()) return ['error' => 'doublon', 'message' => "Un modèle s’appelle déjà « $nom ».", 'code' => 409];
+    $vals = [$nom, $ofr, $tfr, $onl, $tnl !== '' ? $tnl : null, $suite, $mission, rc_user()];
+    if ($id) db()->prepare('UPDATE crm_rc_modeles SET nom = ?, objet_fr = ?, texte_fr = ?, objet_nl = ?, texte_nl = ?, suite = ?, mission = ?, par = ?, maj_le = NOW() WHERE id = ?')->execute([...$vals, $id]);
+    else {
+        db()->prepare('INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, par, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())')->execute($vals);
+        $id = (int) db()->lastInsertId();
+    }
+    return ['ok' => true, 'id' => $id, 'modeles' => rc_modeles_tous(), 'variables' => RC_VARIABLES];
+}
+
+function rc_modele_servi(int $id): void
+{
+    if ($id > 0) db()->prepare('UPDATE crm_rc_modeles SET uses = uses + 1, used_at = NOW() WHERE id = ?')->execute([$id]);
+}
+
+/** Ce que l'envoi fait de la candidature : l'étape du modèle (une feuille de mission jointe = « Contrat »). */
+function rc_apres_envoi(int $id, string $suite, bool $mission, string $par): void
+{
+    if ($mission) {
+        db()->prepare('UPDATE crm_rc_candidats SET mission_envoye_le = NOW() WHERE id = ?')->execute([$id]);
+        rc_avancer($id, 'contrat');
+    } elseif ($suite === 'ecarte') {
+        $st = db()->prepare("UPDATE crm_rc_candidats SET etape = 'ecarte', motif = COALESCE(motif, 'Refus envoyé'), maj_le = NOW() WHERE id = ? AND etape <> 'ecarte'");
+        $st->execute([$id]);
+        if ($st->rowCount()) rc_fil(db(), $id, 'etape', 'Étape : Écarté', $par);
+    } elseif ($suite !== '') rc_avancer($id, $suite);
+    else db()->prepare('UPDATE crm_rc_candidats SET maj_le = NOW() WHERE id = ?')->execute([$id]);
+}
+
+/**
+ * Un e-mail à plusieurs candidatures (« ✉ Écrire aux N ») : le même modèle, composé pour chacune dans sa langue
+ * (la version NL de la fenêtre si elle est remplie, sinon le français). Jamais de feuille de mission jointe (elle
+ * est personnelle). $apercu : rien ne part, la composition pour la première candidature est rendue.
+ */
+function rc_mail_groupe(array $b, string $par): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($b['ids'] ?? [])))));
+    if (!$ids) return ['error' => 'ids', 'message' => 'Aucun destinataire.', 'code' => 422];
+    if (count($ids) > 20) return ['error' => 'lot', 'message' => '20 destinataires au plus par appel.', 'code' => 422];
+    $m = ['objet_fr' => trim((string) ($b['objetFr'] ?? '')), 'texte_fr' => trim((string) ($b['texteFr'] ?? '')),
+        'objet_nl' => trim((string) ($b['objetNl'] ?? '')), 'texte_nl' => trim((string) ($b['texteNl'] ?? ''))];
+    if ($m['objet_fr'] === '' || $m['texte_fr'] === '') return ['error' => 'vide', 'message' => 'L’objet et le texte en français sont requis.', 'code' => 422];
+    $modeleId = (int) ($b['modeleId'] ?? 0);
+    $tpl = $modeleId ? rc_modele($modeleId) : null;
+    $suite = $tpl ? (string) $tpl['suite'] : 'mail';
+    if ($suite === 'contrat') $suite = 'mail';
+    if (!empty($b['apercu'])) {
+        $c = rc_cand($ids[0]);
+        if (!$c) return ['error' => 'introuvable', 'code' => 404];
+        return ['ok' => true, 'apercu' => rc_composer($m, $c) + ['nom' => (string) $c['nom']]];
+    }
+    if (!function_exists('smtp_configured') || !smtp_configured()) return ['error' => 'smtp', 'message' => 'E-mail non connecté (Paramètres → Connexions → E-mail).', 'code' => 422];
+    $envoyes = 0; $echecs = [];
+    foreach ($ids as $id) {
+        $c = rc_cand($id);
+        if (!$c) continue;
+        $nom = (string) ($c['nom'] ?: $c['email']);
+        if ($c['email'] === '') { $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => 'sans e-mail']; continue; }
+        $x = rc_composer($m, $c);
+        $err = null;
+        if (!smtp_send((string) $c['email'], $x['objet'], $x['texte'], $err, [], text_to_email_html($x['texte'], $x['lang']))) {
+            $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => $err ?: 'échec SMTP'];
+            continue;
+        }
+        rc_fil(db(), $id, 'mail', '✉ ' . $x['objet'] . ' · envoi groupé' . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $x['texte'], $par);
+        rc_apres_envoi($id, $suite, false, $par);
+        $envoyes++;
+    }
+    if ($envoyes && $modeleId) rc_modele_servi($modeleId);
+    return ['ok' => true, 'envoyes' => $envoyes, 'echecs' => $echecs];
 }
 
 /* ---------------- feuille de mission (PDF) ---------------- */
@@ -337,6 +523,19 @@ function rc_route(string $method, string $path): ?array
     if ($method === 'GET' && $path === '/commerciaux/compte') {
         return ['ok' => true, 'n' => (int) db()->query("SELECT COUNT(*) FROM crm_rc_candidats WHERE etape = 'recu'")->fetchColumn()];
     }
+
+    // Modèles d'e-mail de l'équipe
+    if ($method === 'GET' && $path === '/commerciaux/modeles') return ['ok' => true, 'modeles' => rc_modeles_tous(), 'variables' => RC_VARIABLES];
+    if ($method === 'POST' && $path === '/commerciaux/modeles') return rc_modele_ecrire(0, body());
+    if (preg_match('#^/commerciaux/modeles/(\d+)$#', $path, $mm)) {
+        if ($method === 'PUT') return rc_modele_ecrire((int) $mm[1], body());
+        if ($method === 'DELETE') {
+            rc_modeles_schema();
+            db()->prepare('DELETE FROM crm_rc_modeles WHERE id = ?')->execute([(int) $mm[1]]);
+            return ['ok' => true, 'modeles' => rc_modeles_tous(), 'variables' => RC_VARIABLES];
+        }
+    }
+    if ($method === 'POST' && $path === '/commerciaux/mail-groupe') { rc_modeles_schema(); return rc_mail_groupe(body(), $par); }
 
     // Postes
     if ($method === 'POST' && $path === '/commerciaux/postes' || $method === 'PUT' && preg_match('#^/commerciaux/postes/(\d+)$#', $path, $m)) {
@@ -498,14 +697,10 @@ function rc_route(string $method, string $path): ?array
         $err = null;
         $ok = smtp_send($c['email'], $objet, $texte, $err, $pj, text_to_email_html($texte, $c['lang'] === 'nl' ? 'nl' : 'fr'));
         if (!$ok) return ['error' => 'envoi', 'message' => 'E-mail non parti : ' . ($err ?: 'échec SMTP'), 'code' => 502];
-        rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . "\n\n" . $texte, $par);
-        if ($pj) {
-            db()->prepare('UPDATE crm_rc_candidats SET mission_envoye_le = NOW() WHERE id = ?')->execute([$id]);
-            rc_avancer($id, 'contrat');
-        } elseif (($b['modele'] ?? '') === 'refus') {
-            db()->prepare("UPDATE crm_rc_candidats SET etape = 'ecarte', motif = COALESCE(motif, 'Refus envoyé'), maj_le = NOW() WHERE id = ?")->execute([$id]);
-            rc_fil(db(), $id, 'etape', 'Étape : Écarté', $par);
-        } else rc_avancer($id, 'mail');
+        $tpl = is_numeric($b['modele'] ?? null) ? rc_modele((int) $b['modele']) : null;
+        rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $texte, $par);
+        if ($tpl) rc_modele_servi((int) $tpl['id']);
+        rc_apres_envoi($id, $tpl ? (string) $tpl['suite'] : 'mail', (bool) $pj, $par);
         return rc_detail($id);
     }
     if ($method === 'DELETE' && $act === '') {

@@ -3357,7 +3357,21 @@ export const rcAppelConsigne = (id: number, issue: string, note: string) => rcAp
 export const rcEntrevue = (id: number, e: { quand: string; lieu: string; avec: string }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/entrevues`, 'POST', e)
 export const rcEntrevueMaj = (eid: number, e: Partial<RcEntrevue>) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'PUT', e)
 export const rcEntrevueRetirer = (eid: number) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'DELETE')
-export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: { k: string; objet: string; texte: string }[] }>(`/commerciaux/candidats/${id}/modeles`)
-export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: string }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
+/** Un modèle composé pour une candidature (sa langue ; `repli` = version française faute de NL). */
+export type RcModeleCompose = { id: number; k: string; nom: string; suite: string; mission: boolean; objet: string; texte: string; lang: string; repli: boolean }
+/** Un modèle d'e-mail de l'équipe, tel qu'il s'édite (variables entre accolades). */
+export type RcModele = { id: number; nom: string; objetFr: string; texteFr: string; objetNl: string; texteNl: string; suite: string; mission: boolean; base: string; uses: number; usedAt: string; par: string; majLe: string }
+export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: RcModeleCompose[] }>(`/commerciaux/candidats/${id}/modeles`)
+/** `modele` = l'id du modèle servi, ou 'libre'. */
+export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: number | 'libre' }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
+export const rcModelesTous = () => rcAppel<{ modeles: RcModele[]; variables: string[] }>('/commerciaux/modeles')
+/** Création (sans id) ou modification ; `candId` : le texte est rendu générique (son nom, son prénom… redeviennent des variables). */
+export const rcModeleEcrire = (m: Partial<RcModele> & { candId?: number }, id?: number) =>
+  rcAppel<{ id: number; modeles: RcModele[]; variables: string[] }>(id ? `/commerciaux/modeles/${id}` : '/commerciaux/modeles', id ? 'PUT' : 'POST', m)
+export const rcModeleSupprimer = (id: number) => rcAppel<{ modeles: RcModele[]; variables: string[] }>(`/commerciaux/modeles/${id}`, 'DELETE')
+export type RcGroupeTexte = { objetFr: string; texteFr: string; objetNl: string; texteNl: string }
+export const rcMailGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false) =>
+  rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
+    '/commerciaux/mail-groupe', 'POST', { ids, modeleId, ...t, apercu })
 /** Adresse de la feuille de mission en PDF (session exigée : ouverte dans le même navigateur). */
 export const rcMissionUrl = (id: number, lang: string, dl = false) => `${BASE}/commerciaux/candidats/${id}/mission?lang=${lang}${dl ? '&dl=1' : ''}&t=${Date.now()}`
