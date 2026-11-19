@@ -2746,6 +2746,18 @@
   Chaque envoi au fil (« · envoi groupé · modèle « … » »). Routes `GET|POST /commerciaux/modeles`,
   `PUT|DELETE /commerciaux/modeles/{id}` ; `POST …/candidats/{id}/mail` reçoit `modele` = l'id (ou 'libre'). Les
   fenêtres de l'écran s'empilent : Échap ne ferme que celle du dessus (`PILE`).
+- **SMS avec modèles** (client, 19 nov. 2026 : « rajoute aussi l'envoi de SMS avec templates ») : `crm_rc_modeles.canal`
+  (`mail` · `sms` ; colonne ajoutée et trois SMS de départ posés UNE fois, `RC_SMS_BASE` — Merci, je vous appelle · Appel
+  manqué · Rappel de l'entrevue, FR + NL en GSM-7, `base` sms_*, drapeau `rc_modeles_sms_2026_11`). Un modèle SMS = un
+  texte FR (NL facultatif), pas d'objet ni de feuille jointe, étape après l'envoi « Ne change pas » d'office. Fiche :
+  « 💬 SMS » (grisé avec sa raison : SMS non connecté, pas de numéro, numéro fixe — `e164` / `smsMobile`) → fenêtre :
+  modèle ou message libre, compteur `coutSms`, « ＋ Enregistrer comme modèle » (rendu générique), « ✎ Modèles ».
+  `POST /commerciaux/candidats/{id}/sms` {texte, modele} → `rc_sms_envoyer` : `sms_api_send`, puis la copie de
+  supervision (`sms_bcc`, `sms_copie_texte`), trace « 💬 SMS au +32… » au fil, l'étape du modèle. « ✉ Écrire aux N » a
+  deux onglets ✉ E-mail · 💬 SMS (`GroupeFenetre` : en SMS, cochés d'office ceux qui ont un MOBILE ; numéro ou sa raison
+  sous le nom) → `POST /commerciaux/sms-groupe` {ids ≤ 20, modeleId, texteFr, texteNl, apercu}. `GET /commerciaux` rend
+  `smsPret`. La fenêtre « Modèles » a deux onglets E-mails · SMS. Pas d'accusé de réception (le fil n'est pas
+  `crm_messages`). `rc_remplir` : une variable VIDE part avec l'espace qui la précède, la ponctuation française reste.
 - **Feuille de mission** (JSON `crm_rc_candidats.mission`, `rc_mission_propre` ; départ = la feuille type du poste) :
   type de contrat `RC_CONTRATS` (indépendant B2B · agent commercial · flexi-job · salarié CDI · CDD · étudiant), secteur,
   langues, début, durée en mois (0 = indéterminée), temps de travail, missions (liste ; les cinq par défaut ont leur

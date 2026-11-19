@@ -3334,7 +3334,7 @@ export type RcPoste = { id: number; titre: string; secteur: string; langues: str
 export type RcCandidat = { id: number; posteId: number | null; nom: string; email: string; telephone: string; lang: string; etape: RcEtape; motif: string; source: string; formName: string; reponses: string[]; mission: RcMission | null; missionEnvoyeLe: string; signeLe: string; creeLe: string; majLe: string; derniere: string; entrevue: string }
 export type RcFil = { id: number; type: string; texte: string; par: string; le: string }
 export type RcEntrevue = { id: number; quand: string; lieu: string; avec: string; statut: 'prevue' | 'faite' | 'annulee'; avis: '' | 'favorable' | 'reserve' | 'defavorable'; notes: string }
-export type RcListe = { postes: RcPoste[]; candidats: RcCandidat[]; etapes: Record<RcEtape, string>; contrats: Record<string, string> }
+export type RcListe = { postes: RcPoste[]; candidats: RcCandidat[]; etapes: Record<RcEtape, string>; contrats: Record<string, string>; smsPret: boolean }
 export type RcDetail = { candidat: RcCandidat; fil: RcFil[]; entrevues: RcEntrevue[] }
 async function rcAppel<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
   try {
@@ -3358,9 +3358,9 @@ export const rcEntrevue = (id: number, e: { quand: string; lieu: string; avec: s
 export const rcEntrevueMaj = (eid: number, e: Partial<RcEntrevue>) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'PUT', e)
 export const rcEntrevueRetirer = (eid: number) => rcAppel<RcDetail>(`/commerciaux/entrevues/${eid}`, 'DELETE')
 /** Un modèle composé pour une candidature (sa langue ; `repli` = version française faute de NL). */
-export type RcModeleCompose = { id: number; k: string; nom: string; suite: string; mission: boolean; objet: string; texte: string; lang: string; repli: boolean }
+export type RcModeleCompose = { id: number; k: string; nom: string; suite: string; mission: boolean; canal: 'mail' | 'sms'; objet: string; texte: string; lang: string; repli: boolean }
 /** Un modèle d'e-mail de l'équipe, tel qu'il s'édite (variables entre accolades). */
-export type RcModele = { id: number; nom: string; objetFr: string; texteFr: string; objetNl: string; texteNl: string; suite: string; mission: boolean; base: string; uses: number; usedAt: string; par: string; majLe: string }
+export type RcModele = { id: number; nom: string; objetFr: string; texteFr: string; objetNl: string; texteNl: string; suite: string; mission: boolean; base: string; uses: number; usedAt: string; par: string; majLe: string; canal: 'mail' | 'sms' }
 export const rcModeles = (id: number) => rcAppel<{ lang: string; modeles: RcModeleCompose[] }>(`/commerciaux/candidats/${id}/modeles`)
 /** `modele` = l'id du modèle servi, ou 'libre'. */
 export const rcMail = (id: number, m: { objet: string; texte: string; mission: boolean; modele: number | 'libre' }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/mail`, 'POST', m)
@@ -3370,6 +3370,11 @@ export const rcModeleEcrire = (m: Partial<RcModele> & { candId?: number }, id?: 
   rcAppel<{ id: number; modeles: RcModele[]; variables: string[] }>(id ? `/commerciaux/modeles/${id}` : '/commerciaux/modeles', id ? 'PUT' : 'POST', m)
 export const rcModeleSupprimer = (id: number) => rcAppel<{ modeles: RcModele[]; variables: string[] }>(`/commerciaux/modeles/${id}`, 'DELETE')
 export type RcGroupeTexte = { objetFr: string; texteFr: string; objetNl: string; texteNl: string }
+/** Un SMS à une candidature ; `modele` = l'id du modèle servi, ou 'libre'. */
+export const rcSms = (id: number, m: { texte: string; modele: number | 'libre' }) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/sms`, 'POST', m)
+export const rcSmsGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false) =>
+  rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
+    '/commerciaux/sms-groupe', 'POST', { ids, modeleId, texteFr: t.texteFr, texteNl: t.texteNl, apercu })
 export const rcMailGroupe = (ids: number[], modeleId: number | null, t: RcGroupeTexte, apercu = false) =>
   rcAppel<{ envoyes: number; echecs: { id: number; nom: string; raison: string }[]; apercu?: { objet: string; texte: string; lang: string; repli: boolean; nom: string } }>(
     '/commerciaux/mail-groupe', 'POST', { ids, modeleId, ...t, apercu })

@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import FrDateInput from './FrDateInput'
 import FrDateTimeInput from './FrDateTimeInput'
+import { coutSms } from './EcrireGroupe'
+import { e164, smsMobile } from './PremierMailGroupe'
 import {
-  rcLire, rcDetail, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe,
+  rcLire, rcDetail, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe, rcSms, rcSmsGroupe,
   rcPosteEcrire, rcPosteSupprimer, rcCandidatAjouter, rcMissionUrl,
   type RcListe, type RcCandidat, type RcDetail, type RcPoste, type RcMission, type RcEtape, type RcEntrevue, type RcModele, type RcModeleCompose, type RcGroupeTexte,
 } from './api'
@@ -151,8 +153,9 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
   const [posteEd, setPosteEd] = useState<Partial<RcPoste> | null>(null)
   const [nouveau, setNouveau] = useState<{ nom: string; email: string; telephone: string; lang: string; posteId: number | null; source: string } | null>(null)
   const [mail, setMail] = useState<{ modeles: RcModeleCompose[]; id: number | 'libre'; objet: string; texte: string; mission: boolean; repli: boolean; sauver: string | null } | null>(null)
-  const [gerer, setGerer] = useState(false)
+  const [gerer, setGerer] = useState<'mail' | 'sms' | null>(null)
   const [groupe, setGroupe] = useState<RcCandidat[] | null>(null)
+  const [sms, setSms] = useState<{ modeles: RcModeleCompose[]; id: number | 'libre'; texte: string; repli: boolean; sauver: string | null } | null>(null)
   const [appel, setAppel] = useState<{ issue: string; note: string } | null>(null)
   const [entrevue, setEntrevue] = useState<{ quand: string; lieu: string; avec: string } | null>(null)
   const [mission, setMission] = useState<{ m: RcMission; lang: string; vu: number } | null>(null)
@@ -202,9 +205,29 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
     if (!c.email) { p.onFlash(false, 'Pas d’adresse e-mail sur cette candidature : ajoutez-la dans les coordonnées.'); return }
     const r = await rcModeles(c.id)
     if (!r.d) { p.onFlash(false, r.erreur); return }
-    const m = r.d.modeles.find((x) => x.k === k) ?? r.d.modeles[0]
-    setMail(m ? { modeles: r.d.modeles, id: m.id, objet: m.objet, texte: m.texte, mission: avecMission || (m.mission && !!c.mission), repli: m.repli, sauver: null }
+    const mods = r.d.modeles.filter((x) => x.canal !== 'sms')
+    const m = mods.find((x) => x.k === k) ?? mods[0]
+    setMail(m ? { modeles: mods, id: m.id, objet: m.objet, texte: m.texte, mission: avecMission || (m.mission && !!c.mission), repli: m.repli, sauver: null }
       : { modeles: [], id: 'libre', objet: '', texte: '', mission: avecMission, repli: false, sauver: null })
+  }
+
+  /** Pourquoi un SMS ne peut pas partir à cette candidature ('' = il peut). */
+  const raisonSms = (x: RcCandidat) => {
+    if (!liste.smsPret) return 'SMS non connecté (Paramètres → Connexions → SMS)'
+    const n = e164(x.telephone)
+    if (!n) return 'Pas de numéro de téléphone'
+    if (!smsMobile(n)) return 'Numéro fixe : un SMS n’y arrivera pas'
+    return ''
+  }
+  const ouvrirSms = async () => {
+    if (!c) return
+    const raison = raisonSms(c)
+    if (raison) { p.onFlash(false, raison); return }
+    const r = await rcModeles(c.id)
+    if (!r.d) { p.onFlash(false, r.erreur); return }
+    const mods = r.d.modeles.filter((x) => x.canal === 'sms')
+    const m = mods[0]
+    setSms(m ? { modeles: mods, id: m.id, texte: m.texte, repli: m.repli, sauver: null } : { modeles: [], id: 'libre', texte: '', repli: false, sauver: null })
   }
 
   const ligne = (x: RcCandidat) => {
@@ -236,11 +259,11 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
         <h1 style={{ fontSize: 22, fontWeight: 400, margin: 0, color: ENCRE }} title="Le recrutement des commerciaux : un poste par secteur, relié à son formulaire Meta. Leur suivi se fait dans le Cockpit.">Commerciaux</h1>
         <span style={{ flex: 1 }} />
         {(() => {
-          const n = cands.filter((x) => x.etape !== 'ecarte' && x.email).length
+          const n = cands.filter((x) => x.etape !== 'ecarte' && (x.email || x.telephone)).length
           return <button type="button" style={btn} disabled={!n} title={filtre === 'tous' ? 'Toutes les candidatures en cours qui ont une adresse' : 'Les candidatures en cours de ce poste qui ont une adresse'}
             onClick={() => setGroupe(cands.filter((x) => x.etape !== 'ecarte'))}>✉ Écrire aux {n}</button>
         })()}
-        <button type="button" style={btn} onClick={() => setGerer(true)}>Modèles d’e-mail</button>
+        <button type="button" style={btn} title="Les modèles d’e-mail et de SMS de l’équipe" onClick={() => setGerer('mail')}>Modèles</button>
         <button type="button" style={btn} onClick={() => setNouveau({ nom: '', email: '', telephone: '', lang: 'fr', posteId: filtre === 'tous' ? (postes.find((x) => x.statut === 'ouvert')?.id ?? null) : filtre, source: '' })}>＋ Candidat</button>
         <button type="button" style={btn} onClick={() => setPosteEd({ titre: 'Commercial B2B & bureaux', secteur: '', langues: 'fr,nl', annonce: '', statut: 'ouvert', missionType: undefined })}>＋ Poste</button>
       </div>
@@ -282,7 +305,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
             <div key={g.e}>
               <div style={{ display: 'flex', alignItems: 'center', fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, background: PAN, padding: '4px 8px 4px 12px', borderBottom: `1px solid ${FILET}` }}>
                 <span style={{ flex: 1 }}>{liste.etapes[g.e]} · {g.l.length}</span>
-                <button type="button" title={`Écrire aux candidatures « ${liste.etapes[g.e]} »`} aria-label={`Écrire aux candidatures ${liste.etapes[g.e]}`} disabled={!g.l.some((x) => x.email)}
+                <button type="button" title={`Écrire aux candidatures « ${liste.etapes[g.e]} »`} aria-label={`Écrire aux candidatures ${liste.etapes[g.e]}`} disabled={!g.l.some((x) => x.email || x.telephone)}
                   onClick={() => setGroupe(g.l)} style={{ ...btn, padding: '1px 8px', fontSize: 11.5, letterSpacing: 0, textTransform: 'none' }}>✉</button>
               </div>
               {g.l.map(ligne)}
@@ -330,6 +353,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button type="button" style={btnP} onClick={() => void ouvrirMail(c.etape === 'recu' ? 'merci' : c.etape === 'entrevue' || c.etape === 'tel' ? 'entrevue' : 'merci')}>✉ E-mail</button>
+                  <button type="button" style={btn} disabled={!!raisonSms(c)} title={raisonSms(c)} onClick={() => void ouvrirSms()}>💬 SMS</button>
                   {c.telephone && <a href={`tel:${c.telephone.replace(/[^\d+]/g, '')}`} style={{ ...btn, textDecoration: 'none' }}>📞 Appeler</a>}
                   <button type="button" style={btn} onClick={() => setAppel({ issue: 'repondu', note: '' })}>Consigner un appel</button>
                   <button type="button" style={btn} onClick={() => setEntrevue({ quand: '', lieu: '', avec: '' })}>📅 Entrevue</button>
@@ -489,7 +513,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
                 {mail.modeles.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
                 <option value="libre">Message libre</option>
               </select></label>
-            <button type="button" style={btn} onClick={() => setGerer(true)}>✎ Modèles</button>
+            <button type="button" style={btn} onClick={() => setGerer('mail')}>✎ Modèles</button>
           </div>
           {mail.repli && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ Ce modèle n’a pas de version néerlandaise : le texte est en français. Traduisez-le ici ou dans « Modèles ».</div>}
           <label><span style={lbl}>À</span><input style={{ ...champ, background: PAN }} value={c.email} readOnly /></label>
@@ -504,8 +528,62 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
         </Fenetre>
         )
       })()}
-      {gerer && <ModelesFenetre etapes={liste.etapes} onClose={() => { setGerer(false); if (mail && c) void rcModeles(c.id).then((r) => { if (r.d) setMail((m) => m && { ...m, modeles: r.d!.modeles }) }) }} onFlash={p.onFlash} />}
-      {groupe && <GroupeFenetre cands={groupe} etapes={liste.etapes} posteDe={posteDe} onClose={() => setGroupe(null)} onGerer={() => setGerer(true)} onFlash={p.onFlash}
+      {gerer && <ModelesFenetre etapes={liste.etapes} canal={gerer} onClose={() => {
+        setGerer(null)
+        if ((mail || sms) && c) void rcModeles(c.id).then((r) => {
+          if (!r.d) return
+          setMail((m) => m && { ...m, modeles: r.d!.modeles.filter((x) => x.canal !== 'sms') })
+          setSms((m) => m && { ...m, modeles: r.d!.modeles.filter((x) => x.canal === 'sms') })
+        })
+      }} onFlash={p.onFlash} />}
+      {sms && c && (() => {
+        const choisi = sms.id === 'libre' ? null : sms.modeles.find((x) => x.id === sms.id) ?? null
+        const trous = [...new Set((sms.texte.match(/\[[^\]\n]{3,40}\]|\{[a-z_]+\}/g) ?? []))]
+        const cout = coutSms(sms.texte)
+        const enregistrer = async () => {
+          if (!sms.sauver?.trim()) return
+          const l = c.lang === 'nl' && (!choisi || !choisi.repli) ? 'Nl' : 'Fr'
+          const r = await rcModeleEcrire({ nom: sms.sauver.trim(), canal: 'sms', candId: c.id, texteFr: sms.texte, ...(l === 'Nl' ? { texteNl: sms.texte } : {}), suite: '' })
+          if (!r.d) { p.onFlash(false, r.erreur); return }
+          const m2 = await rcModeles(c.id)
+          setSms({ ...sms, modeles: m2.d?.modeles.filter((x) => x.canal === 'sms') ?? sms.modeles, id: r.d.id, sauver: null })
+          p.onFlash(true, l === 'Nl' ? 'Modèle enregistré (texte néerlandais repris aussi en français : à traduire dans « Modèles »).' : 'Modèle enregistré.')
+        }
+        return (
+          <Fenetre titre={`SMS à ${c.nom || c.telephone}`} onClose={() => setSms(null)} pied={<>
+            {sms.sauver === null
+              ? <button type="button" style={{ ...btn, marginRight: 'auto' }} title="Le texte redevient générique : son nom, son prénom, le poste deviennent des variables" onClick={() => setSms({ ...sms, sauver: '' })}>＋ Enregistrer comme modèle</button>
+              : <span style={{ display: 'flex', gap: 6, marginRight: 'auto', alignItems: 'center' }}>
+                  <input style={{ ...champ, width: 200 }} placeholder="Nom du modèle" value={sms.sauver} autoFocus onChange={(e) => setSms({ ...sms, sauver: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') void enregistrer() }} />
+                  <button type="button" style={btn} disabled={!sms.sauver.trim()} onClick={() => void enregistrer()}>Enregistrer</button>
+                  <button type="button" style={{ ...btn, border: 'none' }} aria-label="Annuler" onClick={() => setSms({ ...sms, sauver: null })}>✕</button>
+                </span>}
+            <button type="button" style={btn} onClick={() => setSms(null)}>Annuler</button>
+            <button type="button" style={btnP} disabled={occupe || !sms.texte.trim()} onClick={() => void agir(() => rcSms(c.id, { texte: sms.texte, modele: sms.id }), 'SMS envoyé.').then((ok) => { if (ok) setSms(null) })}>
+              {occupe ? 'Envoi…' : 'Envoyer le SMS'}</button></>}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+              <label style={{ flex: 1 }}><span style={lbl}>Modèle</span>
+                <select style={champ} value={String(sms.id)} onChange={(e) => {
+                  const m = sms.modeles.find((x) => String(x.id) === e.target.value)
+                  setSms(m ? { ...sms, id: m.id, texte: m.texte, repli: m.repli } : { ...sms, id: 'libre', texte: '', repli: false })
+                }}>
+                  {sms.modeles.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
+                  <option value="libre">Message libre</option>
+                </select></label>
+              <button type="button" style={btn} onClick={() => setGerer('sms')}>✎ Modèles</button>
+            </div>
+            {sms.repli && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ Ce modèle n’a pas de version néerlandaise : le texte est en français. Traduisez-le ici ou dans « Modèles ».</div>}
+            <label><span style={lbl}>À</span><input style={{ ...champ, background: PAN }} value={e164(c.telephone)} readOnly /></label>
+            <label><span style={lbl}>Texte</span><textarea style={{ ...champ, minHeight: 130 }} value={sms.texte} onChange={(e) => setSms({ ...sms, texte: e.target.value })} /></label>
+            <div style={{ fontSize: 12, color: cout.parts > 1 ? OR : MUT, marginTop: 4, textAlign: 'right' }}
+              title={cout.unicode ? 'Un caractère hors de l’alphabet SMS (À, ç, ’…) fait passer la limite à 70 caractères' : ''}>
+              {[...sms.texte].length} caractères · {cout.parts || 0} SMS{cout.unicode ? ' · accents spéciaux : 70 par SMS' : ''}</div>
+            {trous.length > 0 && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ À compléter avant l’envoi : {trous.join(' · ')}</div>}
+            {choisi?.suite && <div style={{ fontSize: 12, color: MUT, marginTop: 8 }}>À l’envoi, la candidature passe « {liste.etapes[choisi.suite as RcEtape] ?? choisi.suite} ».</div>}
+          </Fenetre>
+        )
+      })()}
+      {groupe && <GroupeFenetre cands={groupe} etapes={liste.etapes} posteDe={posteDe} smsPret={liste.smsPret} onClose={() => setGroupe(null)} onGerer={(k) => setGerer(k)} onFlash={p.onFlash}
         onFini={(t, ok) => { p.onFlash(ok, t); void charger(); if (p.sel != null) void rcDetail(p.sel).then((r) => { if (r.d) setDet(r.d) }) }} />}
       {appel && c && (
         <Fenetre titre="Consigner un appel" onClose={() => setAppel(null)} pied={<>
@@ -571,7 +649,7 @@ const VARIABLES: [string, string][] = [['prenom', 'Prénom'], ['nom', 'Nom compl
 const SUITES: [string, string][] = [['', 'Ne change pas'], ['mail', 'E-mail'], ['tel', 'Contact tél.'], ['entrevue', 'Entrevue'], ['contrat', 'Contrat'], ['ecarte', 'Écarté']]
 
 /** Un objet et un texte, en FR | NL, avec les variables à insérer là où est le curseur. */
-function EditeurTexte(p: { t: RcGroupeTexte; set: (t: RcGroupeTexte) => void; lang: 'Fr' | 'Nl'; setLang: (l: 'Fr' | 'Nl') => void; hauteur?: number }) {
+function EditeurTexte(p: { t: RcGroupeTexte; set: (t: RcGroupeTexte) => void; lang: 'Fr' | 'Nl'; setLang: (l: 'Fr' | 'Nl') => void; hauteur?: number; sms?: boolean }) {
   const zone = useRef<HTMLTextAreaElement | null>(null)
   const ok = { Fr: !!p.t.texteFr.trim(), Nl: !!p.t.texteNl.trim() }
   const inserer = (v: string) => {
@@ -586,8 +664,13 @@ function EditeurTexte(p: { t: RcGroupeTexte; set: (t: RcGroupeTexte) => void; la
         {(['Fr', 'Nl'] as const).map((l) => <button key={l} type="button" onClick={() => p.setLang(l)}
           title={l === 'Nl' ? 'Version néerlandaise (vide : les néerlandophones reçoivent le français)' : 'Version française (requise)'} style={{ ...btn, width: 56, ...(p.lang === l ? { background: BX, borderColor: BX, color: '#fff' } : ok[l] ? {} : { color: FAINT, borderStyle: 'dashed' }) }}>{l.toUpperCase()}</button>)}
       </div>
-      <label><span style={lbl}>Objet</span><input style={champ} value={p.t[`objet${p.lang}`]} onChange={(e) => p.set({ ...p.t, [`objet${p.lang}`]: e.target.value })} /></label>
-      <label><span style={lbl}>Texte</span><textarea ref={zone} style={{ ...champ, minHeight: p.hauteur ?? 240 }} value={p.t[`texte${p.lang}`]} onChange={(e) => p.set({ ...p.t, [`texte${p.lang}`]: e.target.value })} /></label>
+      {!p.sms && <label><span style={lbl}>Objet</span><input style={champ} value={p.t[`objet${p.lang}`]} onChange={(e) => p.set({ ...p.t, [`objet${p.lang}`]: e.target.value })} /></label>}
+      <label><span style={lbl}>{p.sms ? 'SMS' : 'Texte'}</span><textarea ref={zone} style={{ ...champ, minHeight: p.sms ? 110 : p.hauteur ?? 240 }} value={p.t[`texte${p.lang}`]} onChange={(e) => p.set({ ...p.t, [`texte${p.lang}`]: e.target.value })} /></label>
+      {p.sms && (() => {
+        const t = p.t[`texte${p.lang}`], k = coutSms(t)
+        return <div style={{ fontSize: 12, color: k.parts > 1 ? OR : MUT, marginTop: 4, textAlign: 'right' }} title="Variables comprises : le SMS composé peut être un peu plus long">
+          {[...t].length} caractères · {k.parts || 0} SMS{k.unicode ? ' · accents spéciaux : 70 par SMS' : ''}</div>
+      })()}
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
         <span style={{ fontSize: 11.5, color: MUT, marginRight: 2 }}>Insérer :</span>
         {VARIABLES.map(([v, l]) => <button key={v} type="button" title={l} onClick={() => inserer(v)} style={{ ...btn, padding: '2px 7px', fontSize: 11.5 }}>{`{${v}}`}</button>)}
@@ -597,12 +680,19 @@ function EditeurTexte(p: { t: RcGroupeTexte; set: (t: RcGroupeTexte) => void; la
 }
 
 /** « Modèles d'e-mail » : les modèles de l'équipe, en FR et NL, l'étape après l'envoi, la feuille de mission jointe. */
-function ModelesFenetre(p: { etapes: Record<RcEtape, string>; onClose: () => void; onFlash: (ok: boolean, t: string) => void }) {
-  const [liste, setListe] = useState<RcModele[] | null>(null)
+function ModelesFenetre(p: { etapes: Record<RcEtape, string>; canal: 'mail' | 'sms'; onClose: () => void; onFlash: (ok: boolean, t: string) => void }) {
+  const [tous, setListe] = useState<RcModele[] | null>(null)
+  const [canal, setCanal] = useState<'mail' | 'sms'>(p.canal)
+  const liste = tous && tous.filter((m) => (m.canal ?? 'mail') === canal)
   const [ed, setEd] = useState<(Partial<RcModele> & RcGroupeTexte) | null>(null)
   const [lang, setLang] = useState<'Fr' | 'Nl'>('Fr')
   const [modifie, setModifie] = useState(false)
-  useEffect(() => { void rcModelesTous().then((r) => { if (r.d) { setListe(r.d.modeles); if (r.d.modeles[0]) setEd(r.d.modeles[0]) } else p.onFlash(false, r.erreur) }) }, [])
+  useEffect(() => { void rcModelesTous().then((r) => {
+    if (!r.d) { p.onFlash(false, r.erreur); return }
+    setListe(r.d.modeles)
+    const m = r.d.modeles.find((x) => (x.canal ?? 'mail') === p.canal)
+    if (m) setEd(m)
+  }) }, [])
   const choisir = (m: Partial<RcModele> & RcGroupeTexte) => {
     if (modifie && !confirm('Abandonner les modifications de ce modèle ?')) return
     setEd(m); setLang('Fr'); setModifie(false)
@@ -610,21 +700,28 @@ function ModelesFenetre(p: { etapes: Record<RcEtape, string>; onClose: () => voi
   const maj = (x: Partial<RcModele>) => { setEd((e) => e && { ...e, ...x }); setModifie(true) }
   const enregistrer = async () => {
     if (!ed) return
-    const r = await rcModeleEcrire({ nom: ed.nom, objetFr: ed.objetFr, texteFr: ed.texteFr, objetNl: ed.objetNl, texteNl: ed.texteNl, suite: ed.suite, mission: ed.mission }, ed.id)
+    const r = await rcModeleEcrire({ nom: ed.nom, objetFr: ed.objetFr, texteFr: ed.texteFr, objetNl: ed.objetNl, texteNl: ed.texteNl, suite: ed.suite, mission: ed.mission, canal: ed.canal ?? canal }, ed.id)
     if (!r.d) { p.onFlash(false, r.erreur); return }
     setListe(r.d.modeles); setEd(r.d.modeles.find((x) => x.id === r.d!.id) ?? null); setModifie(false); p.onFlash(true, 'Modèle enregistré.')
   }
   const fermer = () => { if (!modifie || confirm('Fermer sans enregistrer ce modèle ?')) p.onClose() }
   return (
-    <Fenetre large titre="Modèles d’e-mail — commerciaux" onClose={fermer} pied={<>
+    <Fenetre large titre="Modèles d’e-mail et de SMS — commerciaux" onClose={fermer} pied={<>
       {ed?.id && <button type="button" style={{ ...btn, color: ROUGE, marginRight: 'auto' }} onClick={async () => {
         if (!confirm(`Supprimer le modèle « ${ed.nom} » pour toute l’équipe ?`)) return
         const r = await rcModeleSupprimer(ed.id!)
         if (!r.d) { p.onFlash(false, r.erreur); return }
-        setListe(r.d.modeles); setEd(r.d.modeles[0] ?? null); setModifie(false)
+        setListe(r.d.modeles); setEd(r.d.modeles.find((x) => (x.canal ?? 'mail') === canal) ?? null); setModifie(false)
       }}>Supprimer</button>}
       <button type="button" style={btn} onClick={fermer}>Fermer</button>
-      <button type="button" style={btnP} disabled={!ed || !modifie || !ed.nom?.trim() || !ed.objetFr.trim() || !ed.texteFr.trim()} onClick={() => void enregistrer()}>Enregistrer</button></>}>
+      <button type="button" style={btnP} disabled={!ed || !modifie || !ed.nom?.trim() || (canal === 'mail' && !ed.objetFr.trim()) || !ed.texteFr.trim()} onClick={() => void enregistrer()}>Enregistrer</button></>}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+        {(['mail', 'sms'] as const).map((k) => <button key={k} type="button" onClick={() => {
+          if (k === canal || (modifie && !confirm('Abandonner les modifications de ce modèle ?'))) return
+          setCanal(k); setModifie(false); setLang('Fr'); setEd(tous?.find((x) => (x.canal ?? 'mail') === k) ?? null)
+        }} style={{ ...btn, ...(canal === k ? { background: BX, borderColor: BX, color: '#fff' } : {}) }}>
+          {k === 'mail' ? 'E-mails' : 'SMS'} · {tous?.filter((x) => (x.canal ?? 'mail') === k).length ?? 0}</button>)}
+      </div>
       {liste === null ? <div style={{ padding: 16, color: MUT }}>Lecture des modèles…</div> : (
         <div className="crm-rc-mission" style={{ display: 'grid', gridTemplateColumns: '280px 1fr', gap: 16, alignItems: 'start' }}>
           <div style={{ border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', marginTop: 10 }}>
@@ -636,19 +733,21 @@ function ModelesFenetre(p: { etapes: Record<RcEtape, string>; onClose: () => voi
                 <span style={{ flex: '0 0 auto', width: 34, textAlign: 'right', fontSize: 11, color: MUT }} title="Envois">{m.uses}×</span>
               </button>
             ))}
-            <button type="button" onClick={() => choisir({ nom: '', objetFr: '', texteFr: 'Bonjour {prenom},\n\n\n\nBien à vous,\n{moi}\nL’Atelier By', objetNl: '', texteNl: '', suite: 'mail', mission: false })}
+            <button type="button" onClick={() => choisir(canal === 'sms'
+              ? { nom: '', canal: 'sms', objetFr: '', texteFr: "Bonjour {prenom}, … {moi} - L'Atelier By", objetNl: '', texteNl: '', suite: '', mission: false }
+              : { nom: '', canal: 'mail', objetFr: '', texteFr: 'Bonjour {prenom},\n\n\n\nBien à vous,\n{moi}\nL’Atelier By', objetNl: '', texteNl: '', suite: 'mail', mission: false })}
               style={{ display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 'none', background: PAN, color: SEC, fontFamily: 'inherit', fontSize: 13, cursor: 'pointer' }}>＋ Nouveau modèle</button>
           </div>
           {ed ? (
             <div>
               <label><span style={lbl}>Nom du modèle</span><input style={champ} value={ed.nom ?? ''} onChange={(e) => maj({ nom: e.target.value })} /></label>
-              <EditeurTexte t={ed} set={(t) => maj(t)} lang={lang} setLang={setLang} />
+              <EditeurTexte t={ed} set={(t) => maj(t)} lang={lang} setLang={setLang} sms={canal === 'sms'} />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'end' }}>
                 <label><span style={lbl}>À l’envoi, la candidature passe</span>
                   <select style={champ} value={ed.suite ?? 'mail'} onChange={(e) => maj({ suite: e.target.value })}>
                     {SUITES.map(([k, l]) => <option key={k} value={k}>{k ? `« ${p.etapes[k as RcEtape] ?? l} »` : l}</option>)}</select></label>
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: ENCRE, paddingBottom: 8 }}>
-                  <input type="checkbox" checked={!!ed.mission} onChange={(e) => maj({ mission: e.target.checked })} />Joindre la feuille de mission</label>
+                {canal === 'mail' && <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, color: ENCRE, paddingBottom: 8 }}>
+                  <input type="checkbox" checked={!!ed.mission} onChange={(e) => maj({ mission: e.target.checked })} />Joindre la feuille de mission</label>}
               </div>
               {ed.par && <div style={{ fontSize: 11.5, color: MUT, marginTop: 8 }}>Modifié par {ed.par}{ed.majLe ? ` le ${dateLongue(ed.majLe)}` : ''}</div>}
             </div>
@@ -659,67 +758,99 @@ function ModelesFenetre(p: { etapes: Record<RcEtape, string>; onClose: () => voi
   )
 }
 
-/** « ✉ Écrire aux N » : le même modèle, composé pour chacun dans sa langue ; cochés d'office ceux qui ont une adresse. */
-function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>; posteDe: (id: number | null) => RcPoste | null; onClose: () => void; onGerer: () => void; onFlash: (ok: boolean, t: string) => void; onFini: (t: string, ok: boolean) => void }) {
-  const [modeles, setModeles] = useState<RcModele[]>([])
+/** « ✉ Écrire aux N » : le même modèle, composé pour chacun dans sa langue, par e-mail OU par SMS ;
+ *  cochés d'office ceux que le canal peut atteindre (adresse, ou mobile), jamais les écartés. */
+function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>; posteDe: (id: number | null) => RcPoste | null; smsPret: boolean; onClose: () => void; onGerer: (k: 'mail' | 'sms') => void; onFlash: (ok: boolean, t: string) => void; onFini: (t: string, ok: boolean) => void }) {
+  const VIDE: RcGroupeTexte = { objetFr: '', texteFr: '', objetNl: '', texteNl: '' }
+  const [canal, setCanal] = useState<'mail' | 'sms'>('mail')
+  const [tous, setTous] = useState<RcModele[]>([])
   const [modeleId, setModeleId] = useState<number | null>(null)
-  const [t, setT] = useState<RcGroupeTexte>({ objetFr: '', texteFr: '', objetNl: '', texteNl: '' })
+  const [t, setT] = useState<RcGroupeTexte>(VIDE)
   const [lang, setLang] = useState<'Fr' | 'Nl'>('Fr')
-  const [coches, setCoches] = useState<Set<number>>(() => new Set(p.cands.filter((x) => x.email && x.etape !== 'ecarte').map((x) => x.id)))
+  /** Ce que le canal peut atteindre : '' = joignable, sinon la raison. */
+  const raison = (x: RcCandidat, k = canal) => {
+    if (k === 'mail') return x.email ? '' : 'sans e-mail'
+    const n = e164(x.telephone)
+    return !n ? 'sans mobile' : !smsMobile(n) ? 'numéro fixe' : ''
+  }
+  const proposes = (k: 'mail' | 'sms') => new Set(p.cands.filter((x) => !raison(x, k) && x.etape !== 'ecarte').map((x) => x.id))
+  const [coches, setCoches] = useState<Set<number>>(() => proposes('mail'))
   const [apercu, setApercu] = useState<{ objet: string; texte: string; lang: string; repli: boolean; nom: string } | null>(null)
   const [envoi, setEnvoi] = useState<{ fait: number; total: number } | null>(null)
-  const charger = () => void rcModelesTous().then((r) => {
+  const modeles = tous.filter((m) => (m.canal ?? 'mail') === canal)
+  const choisir = (k: 'mail' | 'sms', liste: RcModele[]) => {
+    const l = liste.filter((m) => (m.canal ?? 'mail') === k)
+    const m = (k === 'mail' ? l.find((x) => x.base === 'merci') : undefined) ?? l[0]
+    setModeleId(m?.id ?? null); setT(m ?? VIDE); setApercu(null)
+  }
+  const charger = (premier = false) => void rcModelesTous().then((r) => {
     if (!r.d) return
-    setModeles(r.d.modeles)
-    if (modeleId == null && r.d.modeles[0]) { const m = r.d.modeles.find((x) => x.base === 'merci') ?? r.d.modeles[0]; setModeleId(m.id); setT(m) }
+    setTous(r.d.modeles)
+    if (premier) choisir('mail', r.d.modeles)
   })
-  useEffect(charger, [])
+  useEffect(() => charger(true), [])
+  const basculer = (k: 'mail' | 'sms') => {
+    if (k === canal) return
+    setCanal(k); setLang('Fr'); setCoches(proposes(k)); choisir(k, tous)
+  }
   const ids = p.cands.filter((x) => coches.has(x.id)).map((x) => x.id)
   const nl = p.cands.filter((x) => coches.has(x.id) && x.lang === 'nl').length
   const modele = modeles.find((x) => x.id === modeleId) ?? null
+  const sms = canal === 'sms'
   const envoyer = async () => {
-    if (!confirm(`Envoyer cet e-mail à ${ids.length} candidature${ids.length > 1 ? 's' : ''} ?`)) return
+    if (!confirm(`Envoyer ce ${sms ? 'SMS' : 'e-mail'} à ${ids.length} candidature${ids.length > 1 ? 's' : ''} ?`)) return
     let envoyes = 0; const echecs: string[] = []
     setEnvoi({ fait: 0, total: ids.length })
     for (let i = 0; i < ids.length; i += 10) {
-      const r = await rcMailGroupe(ids.slice(i, i + 10), modeleId, t)
+      const lot = ids.slice(i, i + 10)
+      const r = sms ? await rcSmsGroupe(lot, modeleId, t) : await rcMailGroupe(lot, modeleId, t)
       if (!r.d) { echecs.push(`${ids.length - i} non envoyés : ${r.erreur}`); break }
       envoyes += r.d.envoyes
       echecs.push(...r.d.echecs.map((e) => `${e.nom} (${e.raison})`))
       setEnvoi({ fait: Math.min(i + 10, ids.length), total: ids.length })
     }
     setEnvoi(null)
-    p.onFini(`${envoyes} e-mail${envoyes > 1 ? 's' : ''} envoyé${envoyes > 1 ? 's' : ''}${echecs.length ? ` · non partis : ${echecs.join(', ')}` : ''}.`, !echecs.length)
+    const mot = sms ? 'SMS' : `e-mail${envoyes > 1 ? 's' : ''}`
+    p.onFini(`${envoyes} ${mot} envoyé${envoyes > 1 ? 's' : ''}${echecs.length ? ` · non partis : ${echecs.join(', ')}` : ''}.`, !echecs.length)
     p.onClose()
   }
   return (
     <Fenetre large titre={`Écrire aux candidatures (${ids.length})`} onClose={() => { if (!envoi) p.onClose() }} pied={<>
       <button type="button" style={{ ...btn, marginRight: 'auto' }} disabled={!ids.length || !t.texteFr.trim()} onClick={async () => {
-        const r = await rcMailGroupe(ids.slice(0, 1), modeleId, t, true)
+        const r = sms ? await rcSmsGroupe(ids.slice(0, 1), modeleId, t, true) : await rcMailGroupe(ids.slice(0, 1), modeleId, t, true)
         if (r.d?.apercu) setApercu(r.d.apercu); else p.onFlash(false, r.erreur)
       }}>👁 Aperçu</button>
       <button type="button" style={btn} disabled={!!envoi} onClick={p.onClose}>Annuler</button>
-      <button type="button" style={btnP} disabled={!!envoi || !ids.length || !t.objetFr.trim() || !t.texteFr.trim()} onClick={() => void envoyer()}>
-        {envoi ? `Envoi… ${envoi.fait}/${envoi.total}` : `Envoyer à ${ids.length}`}</button></>}>
+      <button type="button" style={btnP} disabled={!!envoi || !ids.length || (!sms && !t.objetFr.trim()) || !t.texteFr.trim() || (sms && !p.smsPret)} onClick={() => void envoyer()}>
+        {envoi ? `Envoi… ${envoi.fait}/${envoi.total}` : `Envoyer ${sms ? 'le SMS' : ''} à ${ids.length}`.replace('  ', ' ')}</button></>}>
+      <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+        {(['mail', 'sms'] as const).map((k) => <button key={k} type="button" disabled={!!envoi} onClick={() => basculer(k)}
+          title={k === 'sms' && !p.smsPret ? 'SMS non connecté (Paramètres → Connexions → SMS)' : ''}
+          style={{ ...btn, ...(canal === k ? { background: BX, borderColor: BX, color: '#fff' } : {}) }}>{k === 'mail' ? '✉ E-mail' : '💬 SMS'}</button>)}
+      </div>
+      {sms && !p.smsPret && <div style={{ fontSize: 12, color: ROUGE, marginTop: 8 }}>⚠ SMS non connecté : Paramètres → Connexions → SMS.</div>}
       <div className="crm-rc-mission" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, alignItems: 'start' }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px 0 6px' }}>
             <span style={{ fontSize: 12.5, color: SEC, flex: 1 }}>{ids.length} coché{ids.length > 1 ? 's' : ''} sur {p.cands.length}{nl ? ` · ${nl} en néerlandais` : ''}</span>
-            <button type="button" style={{ ...btn, padding: '2px 8px', fontSize: 11.5 }} onClick={() => setCoches(new Set(p.cands.filter((x) => x.email).map((x) => x.id)))}>Tout cocher</button>
+            <button type="button" style={{ ...btn, padding: '2px 8px', fontSize: 11.5 }} onClick={() => setCoches(new Set(p.cands.filter((x) => !raison(x)).map((x) => x.id)))}>Tout cocher</button>
             <button type="button" style={{ ...btn, padding: '2px 8px', fontSize: 11.5 }} onClick={() => setCoches(new Set())}>Tout décocher</button>
           </div>
           <div style={{ border: `1px solid ${FILET}`, borderRadius: 12, overflow: 'hidden', maxHeight: 460, overflowY: 'auto' }}>
             {p.cands.map((x) => {
               const [bg, fg] = ETAPE_COUL[x.etape]
               const po = p.posteDe(x.posteId)
+              const r = raison(x)
+              const contact = sms ? (e164(x.telephone) || x.telephone) : x.email
               return (
-                <label key={x.id} className="crm-rc-dest" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderBottom: `1px solid ${FILET}`, fontSize: 12.5, color: x.email ? ENCRE : FAINT, cursor: x.email ? 'pointer' : 'default' }}>
-                  <input type="checkbox" style={{ flex: '0 0 auto' }} disabled={!x.email} checked={coches.has(x.id)} onChange={(e) => {
+                <label key={x.id} className="crm-rc-dest" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderBottom: `1px solid ${FILET}`, fontSize: 12.5, color: r ? FAINT : ENCRE, cursor: r ? 'default' : 'pointer' }}>
+                  <input type="checkbox" style={{ flex: '0 0 auto' }} disabled={!!r} checked={coches.has(x.id) && !r} onChange={(e) => {
                     const n = new Set(coches); if (e.target.checked) n.add(x.id); else n.delete(x.id); setCoches(n)
                   }} />
                   <span style={{ flex: '1 1 auto', minWidth: 0 }}>
                     <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.nom || 'Sans nom'}</span>
-                    <span style={{ display: 'block', fontSize: 11.5, color: x.email ? MUT : OR, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.email || 'sans e-mail'}{po?.secteur ? ` · ${po.secteur}` : ''}</span>
+                    <span style={{ display: 'block', fontSize: 11.5, color: r ? OR : MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {r ? (contact ? `${contact} · ${r}` : r) : contact}{po?.secteur ? ` · ${po.secteur}` : ''}</span>
                   </span>
                   <span style={badge(34, PUCE, SEC)}>{x.lang.toUpperCase()}</span>
                   <span style={badge(86, bg, fg)}>{p.etapes[x.etape]}</span>
@@ -733,23 +864,24 @@ function GroupeFenetre(p: { cands: RcCandidat[]; etapes: Record<RcEtape, string>
             <label style={{ flex: 1 }}><span style={lbl}>Modèle</span>
               <select style={champ} value={modeleId ?? ''} onChange={(e) => {
                 const m = modeles.find((x) => String(x.id) === e.target.value)
-                setModeleId(m?.id ?? null); setT(m ?? { objetFr: '', texteFr: '', objetNl: '', texteNl: '' }); setApercu(null)
+                setModeleId(m?.id ?? null); setT(m ?? VIDE); setApercu(null)
               }}>
                 {modeles.map((m) => <option key={m.id} value={m.id}>{m.nom}</option>)}
                 <option value="">Message libre</option>
               </select></label>
-            <button type="button" style={btn} onClick={p.onGerer}>✎ Modèles</button>
-            <button type="button" style={{ ...btn, padding: '6px 8px' }} title="Relire les modèles" aria-label="Relire les modèles" onClick={charger}>↻</button>
+            <button type="button" style={btn} onClick={() => p.onGerer(canal)}>✎ Modèles</button>
+            <button type="button" style={{ ...btn, padding: '6px 8px' }} title="Relire les modèles" aria-label="Relire les modèles" onClick={() => charger()}>↻</button>
           </div>
-          <EditeurTexte t={t} set={(x) => { setT(x); setApercu(null) }} lang={lang} setLang={setLang} hauteur={200} />
+          <EditeurTexte t={t} set={(x) => { setT(x); setApercu(null) }} lang={lang} setLang={setLang} hauteur={200} sms={sms} />
           {nl > 0 && !t.texteNl.trim() && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ Pas de version néerlandaise : les {nl} néerlandophones recevront le français.</div>}
-          {modele?.mission && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>La feuille de mission n’est jamais jointe à un envoi groupé (elle est personnelle).</div>}
+          {!sms && modele?.mission && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>La feuille de mission n’est jamais jointe à un envoi groupé (elle est personnelle).</div>}
           {modele && modele.suite && modele.suite !== 'contrat' && <div style={{ fontSize: 12, color: MUT, marginTop: 6 }}>À l’envoi, chaque candidature passe « {p.etapes[modele.suite as RcEtape]} ».</div>}
           {apercu && (
             <div style={{ ...carte, background: PAN, marginTop: 10 }}>
               <div style={{ fontSize: 11.5, color: MUT }}>Aperçu pour {apercu.nom} · {apercu.lang.toUpperCase()}{apercu.repli ? ' (version française faute de NL)' : ''}</div>
-              <div style={{ fontSize: 13, color: ENCRE, margin: '6px 0' }}>{apercu.objet}</div>
-              <div style={{ fontSize: 12.5, color: SEC, whiteSpace: 'pre-wrap' }}>{apercu.texte}</div>
+              {!sms && <div style={{ fontSize: 13, color: ENCRE, margin: '6px 0' }}>{apercu.objet}</div>}
+              <div style={{ fontSize: 12.5, color: SEC, whiteSpace: 'pre-wrap', marginTop: sms ? 6 : 0 }}>{apercu.texte}</div>
+              {sms && <div style={{ fontSize: 11.5, color: MUT, marginTop: 6 }}>{[...apercu.texte].length} caractères · {coutSms(apercu.texte).parts} SMS</div>}
             </div>
           )}
         </div>

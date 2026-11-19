@@ -140,7 +140,7 @@ function rc_lire(): array
             (SELECT MIN(e.quand) FROM crm_rc_entrevues e WHERE e.cand_id = c.id AND e.statut = 'prevue' AND e.quand >= NOW() - INTERVAL 2 HOUR) AS entrevue
         FROM crm_rc_candidats c ORDER BY c.cree_le DESC")->fetchAll();
     return ['ok' => true, 'postes' => $postes, 'candidats' => array_map('rc_cand_out', $c), 'etapes' => RC_ETAPES_FR,
-        'contrats' => array_map(fn ($x) => $x[0], RC_CONTRATS)];
+        'contrats' => array_map(fn ($x) => $x[0], RC_CONTRATS), 'smsPret' => function_exists('sms_configured') && sms_configured()];
 }
 
 function rc_cand(int $id): ?array
@@ -216,6 +216,19 @@ const RC_MODELES_BASE = [
         'Uw sollicitatie — {poste}', "Beste {prenom},\n\nBedankt voor uw interesse in L’Atelier By en voor de tijd die u ons gegeven hebt. We gaan niet verder met uw sollicitatie voor de functie « {poste} ».\n\nWe wensen u veel succes met uw projecten.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
 ];
 
+/* Les SMS de départ (client, 19 nov. 2026 : « rajoute aussi l'envoi de SMS avec templates »). Tout en GSM-7 : 1 SMS. */
+const RC_SMS_BASE = [
+    ['sms_merci', 'SMS · Merci, je vous appelle',
+        "Bonjour {prenom}, merci pour votre candidature au poste {poste}. Je vous appelle prochainement. {moi} - L'Atelier By",
+        "Beste {prenom}, bedankt voor uw sollicitatie voor de functie {poste}. Ik bel u binnenkort op. {moi} - L'Atelier By"],
+    ['sms_manque', 'SMS · Appel manqué',
+        "Bonjour {prenom}, j'ai essayé de vous joindre pour votre candidature ({poste}). Quand puis-je vous rappeler ? {moi} - L'Atelier By",
+        "Beste {prenom}, ik heb geprobeerd u te bereiken over uw sollicitatie ({poste}). Wanneer mag ik u terugbellen? {moi} - L'Atelier By"],
+    ['sms_entrevue', 'SMS · Rappel de l\'entrevue',
+        "Bonjour {prenom}, je vous rappelle notre entrevue le {date_entrevue} ({lieu_entrevue}). A bientot ! {moi} - L'Atelier By",
+        "Beste {prenom}, ik herinner u aan ons gesprek op {date_entrevue} ({lieu_entrevue}). Tot dan! {moi} - L'Atelier By"],
+];
+
 function rc_modeles_schema(): void
 {
     static $ok = false;
@@ -225,7 +238,21 @@ function rc_modeles_schema(): void
         id INT AUTO_INCREMENT PRIMARY KEY, nom VARCHAR(120) NOT NULL, objet_fr VARCHAR(200) NOT NULL DEFAULT '',
         texte_fr TEXT NULL, objet_nl VARCHAR(200) NOT NULL DEFAULT '', texte_nl TEXT NULL, suite VARCHAR(12) NOT NULL DEFAULT 'mail',
         mission TINYINT NOT NULL DEFAULT 0, base VARCHAR(16) NULL, uses INT NOT NULL DEFAULT 0, used_at DATETIME NULL,
-        par VARCHAR(160) NULL, maj_le DATETIME NULL) DEFAULT CHARSET=utf8mb4");
+        par VARCHAR(160) NULL, maj_le DATETIME NULL, canal VARCHAR(5) NOT NULL DEFAULT 'mail') DEFAULT CHARSET=utf8mb4");
+    // La table d'avant le 19 nov. 2026 n'avait que des e-mails.
+    if ((string) setting('rc_modeles_sms_2026_11') === '') {
+        if (!db()->query("SHOW COLUMNS FROM crm_rc_modeles LIKE 'canal'")->fetch()) {
+            db()->exec("ALTER TABLE crm_rc_modeles ADD COLUMN canal VARCHAR(5) NOT NULL DEFAULT 'mail'");
+        }
+        $st = db()->prepare("INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, base, par, maj_le, canal)
+                             VALUES (?, '', ?, '', ?, '', 0, ?, 'Modèle de départ', NOW(), 'sms')");
+        $deja = db()->prepare('SELECT COUNT(*) FROM crm_rc_modeles WHERE base = ? OR nom = ?');
+        foreach (RC_SMS_BASE as [$k, $nom, $fr, $nl]) {
+            $deja->execute([$k, $nom]);
+            if (!(int) $deja->fetchColumn()) $st->execute([$nom, $fr, $nl, $k]);
+        }
+        setting_put('rc_modeles_sms_2026_11', date('c'));
+    }
     if ((string) setting('rc_modeles_2026_11') !== '') return;
     if ((int) db()->query('SELECT COUNT(*) FROM crm_rc_modeles')->fetchColumn() === 0) {
         $st = db()->prepare('INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, base, par, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())');
@@ -239,7 +266,7 @@ function rc_modele_out(array $m): array
     return ['id' => (int) $m['id'], 'nom' => (string) $m['nom'], 'objetFr' => (string) $m['objet_fr'], 'texteFr' => (string) ($m['texte_fr'] ?? ''),
         'objetNl' => (string) $m['objet_nl'], 'texteNl' => (string) ($m['texte_nl'] ?? ''), 'suite' => (string) $m['suite'],
         'mission' => (bool) $m['mission'], 'base' => (string) ($m['base'] ?? ''), 'uses' => (int) $m['uses'], 'usedAt' => (string) ($m['used_at'] ?? ''),
-        'par' => (string) ($m['par'] ?? ''), 'majLe' => (string) ($m['maj_le'] ?? '')];
+        'par' => (string) ($m['par'] ?? ''), 'majLe' => (string) ($m['maj_le'] ?? ''), 'canal' => (string) ($m['canal'] ?? 'mail')];
 }
 
 /** Tous les modèles, le dernier servi en tête (puis le plus servi, puis le nom). */
@@ -280,15 +307,17 @@ function rc_variables(array $c, string $lang): array
 /** Remplace les variables ; « Bonjour {prenom}, » sans prénom devient « Bonjour, ». */
 function rc_remplir(string $t, array $v): string
 {
-    foreach ($v as $k => $x) $t = str_replace('{' . $k . '}', $x, $t);
-    return preg_replace('/[ \t]+([,.;:!?])/u', '$1', $t);
+    // Une variable vide part avec l'espace qui la précède ; la ponctuation française (« appeler ? ») reste intacte.
+    foreach ($v as $k => $x) $t = $x === '' ? preg_replace('/[ \t]*\{' . $k . '\}/u', '', $t) : str_replace('{' . $k . '}', $x, $t);
+    return $t;
 }
 
 /** Un modèle composé pour une candidature : sa langue (NL si la version NL existe, sinon le français, `repli`). */
 function rc_composer(array $m, array $c): array
 {
     $veut = $c['lang'] === 'nl' ? 'nl' : 'fr';
-    $lang = $veut === 'nl' && trim((string) ($m['texte_nl'] ?? '')) !== '' && trim((string) $m['objet_nl']) !== '' ? 'nl' : 'fr';
+    $sms = ($m['canal'] ?? 'mail') === 'sms';
+    $lang = $veut === 'nl' && trim((string) ($m['texte_nl'] ?? '')) !== '' && ($sms || trim((string) $m['objet_nl']) !== '') ? 'nl' : 'fr';
     $v = rc_variables($c, $lang);
     return ['objet' => rc_remplir((string) $m['objet_' . $lang], $v), 'texte' => rc_remplir((string) ($m['texte_' . $lang] ?? ''), $v),
         'lang' => $lang, 'repli' => $lang !== $veut];
@@ -304,7 +333,7 @@ function rc_modeles(int $id): array
     foreach (db()->query('SELECT * FROM crm_rc_modeles ORDER BY used_at IS NULL, used_at DESC, uses DESC, nom')->fetchAll() as $m) {
         $x = rc_composer($m, $c);
         $o[] = ['id' => (int) $m['id'], 'k' => (string) ($m['base'] ?? ''), 'nom' => (string) $m['nom'], 'suite' => (string) $m['suite'],
-            'mission' => (bool) $m['mission']] + $x;
+            'mission' => (bool) $m['mission'], 'canal' => (string) ($m['canal'] ?? 'mail')] + $x;
     }
     return ['ok' => true, 'lang' => $c['lang'] === 'nl' ? 'nl' : 'fr', 'modeles' => $o];
 }
@@ -333,18 +362,23 @@ function rc_modele_ecrire(int $id, array $b): array
     if (!empty($b['candId']) && ($c = rc_cand((int) $b['candId']))) {
         foreach (['ofr', 'tfr', 'onl', 'tnl'] as $k) $$k = rc_generaliser($$k, $c);
     }
-    $suite = array_key_exists('suite', $b) ? (in_array($b['suite'], ['', 'mail', 'tel', 'entrevue', 'contrat', 'ecarte'], true) ? (string) $b['suite'] : 'mail') : (string) ($m['suite'] ?? 'mail');
+    $smsNeuf = !$m && ($b['canal'] ?? '') === 'sms';
+    $suite = array_key_exists('suite', $b) ? (in_array($b['suite'], ['', 'mail', 'tel', 'entrevue', 'contrat', 'ecarte'], true) ? (string) $b['suite'] : 'mail') : (string) ($m['suite'] ?? ($smsNeuf ? '' : 'mail'));
     $mission = array_key_exists('mission', $b) ? (int) !empty($b['mission']) : (int) ($m['mission'] ?? 0);
+    $canal = $m ? (string) ($m['canal'] ?? 'mail') : (($b['canal'] ?? '') === 'sms' ? 'sms' : 'mail');
+    if ($canal === 'sms') { $ofr = ''; $onl = ''; $mission = 0; }
     if ($nom === '') return ['error' => 'nom', 'message' => 'Donnez un nom au modèle.', 'code' => 422];
-    if ($ofr === '' || $tfr === '') return ['error' => 'fr', 'message' => 'L’objet et le texte en français sont requis.', 'code' => 422];
-    if (($onl === '') !== ($tnl === '')) return ['error' => 'nl', 'message' => 'Version néerlandaise : l’objet ET le texte, ou aucun des deux.', 'code' => 422];
+    if ($canal === 'sms' && $tfr === '') return ['error' => 'fr', 'message' => 'Le texte en français est requis.', 'code' => 422];
+    if ($canal === 'mail' && ($ofr === '' || $tfr === '')) return ['error' => 'fr', 'message' => 'L’objet et le texte en français sont requis.', 'code' => 422];
+    if ($canal === 'mail' && ($onl === '') !== ($tnl === '')) return ['error' => 'nl', 'message' => 'Version néerlandaise : l’objet ET le texte, ou aucun des deux.', 'code' => 422];
     $st = db()->prepare('SELECT id FROM crm_rc_modeles WHERE nom = ? AND id <> ?');
     $st->execute([$nom, $id]);
     if ($st->fetchColumn()) return ['error' => 'doublon', 'message' => "Un modèle s’appelle déjà « $nom ».", 'code' => 409];
     $vals = [$nom, $ofr, $tfr, $onl, $tnl !== '' ? $tnl : null, $suite, $mission, rc_user()];
+    if (!$id) $vals[] = $canal;
     if ($id) db()->prepare('UPDATE crm_rc_modeles SET nom = ?, objet_fr = ?, texte_fr = ?, objet_nl = ?, texte_nl = ?, suite = ?, mission = ?, par = ?, maj_le = NOW() WHERE id = ?')->execute([...$vals, $id]);
     else {
-        db()->prepare('INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, par, maj_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())')->execute($vals);
+        db()->prepare('INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, par, maj_le, canal) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)')->execute($vals);
         $id = (int) db()->lastInsertId();
     }
     return ['ok' => true, 'id' => $id, 'modeles' => rc_modeles_tous(), 'variables' => RC_VARIABLES];
@@ -367,6 +401,63 @@ function rc_apres_envoi(int $id, string $suite, bool $mission, string $par): voi
         if ($st->rowCount()) rc_fil(db(), $id, 'etape', 'Étape : Écarté', $par);
     } elseif ($suite !== '') rc_avancer($id, $suite);
     else db()->prepare('UPDATE crm_rc_candidats SET maj_le = NOW() WHERE id = ?')->execute([$id]);
+}
+
+/** Le mobile d'une candidature en E.164, ou la raison pour laquelle un SMS n'y arrivera pas. */
+function rc_mobile(array $c): array
+{
+    $num = sms_e164((string) $c['telephone']);
+    if ($num === '') return ['', 'sans téléphone'];
+    if (!sms_mobile($num)) return ['', 'numéro fixe'];
+    return [$num, ''];
+}
+
+/**
+ * Un SMS à une candidature (client, 19 nov. 2026 : « rajoute aussi l'envoi de SMS avec templates »). La copie de
+ * supervision part après (comme POST /sms) ; le SMS est tracé au fil ; le modèle servi remonte en tête de la liste
+ * et pose son étape (`suite`, vide d'office pour un SMS).
+ */
+function rc_sms_envoyer(array $c, string $texte, ?array $tpl, string $par, string $note = ''): array
+{
+    [$num, $raison] = rc_mobile($c);
+    if ($num === '') return ['ok' => false, 'error' => $raison];
+    $r = sms_api_send($num, $texte);
+    if (!$r['ok']) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'échec SMSAPI')];
+    $bcc = sms_bcc();
+    if ($bcc !== '' && $bcc !== $num) sms_api_send($bcc, sms_copie_texte((string) $c['nom'], $num, $texte));
+    rc_fil(db(), (int) $c['id'], 'sms', '💬 SMS au ' . $num . $note . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $texte, $par);
+    if ($tpl) rc_apres_envoi((int) $c['id'], (string) $tpl['suite'], false, $par);
+    else db()->prepare('UPDATE crm_rc_candidats SET maj_le = NOW() WHERE id = ?')->execute([(int) $c['id']]);
+    return ['ok' => true, 'to' => $num];
+}
+
+/** Le même SMS à plusieurs candidatures, chacune dans sa langue ($apercu : la composition pour la première). */
+function rc_sms_groupe(array $b, string $par): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($b['ids'] ?? [])))));
+    if (!$ids) return ['error' => 'ids', 'message' => 'Aucun destinataire.', 'code' => 422];
+    if (count($ids) > 20) return ['error' => 'lot', 'message' => '20 destinataires au plus par appel.', 'code' => 422];
+    $m = ['canal' => 'sms', 'objet_fr' => '', 'objet_nl' => '', 'texte_fr' => trim((string) ($b['texteFr'] ?? '')), 'texte_nl' => trim((string) ($b['texteNl'] ?? ''))];
+    if ($m['texte_fr'] === '') return ['error' => 'vide', 'message' => 'Le texte en français est requis.', 'code' => 422];
+    $modeleId = (int) ($b['modeleId'] ?? 0);
+    $tpl = $modeleId ? rc_modele($modeleId) : null;
+    if (!empty($b['apercu'])) {
+        $c = rc_cand($ids[0]);
+        if (!$c) return ['error' => 'introuvable', 'code' => 404];
+        return ['ok' => true, 'apercu' => rc_composer($m, $c) + ['nom' => (string) $c['nom']]];
+    }
+    if (!sms_configured()) return ['error' => 'sms', 'message' => 'SMS non connecté (Paramètres → Connexions → SMS).', 'code' => 422];
+    $envoyes = 0; $echecs = [];
+    foreach ($ids as $id) {
+        $c = rc_cand($id);
+        if (!$c) continue;
+        $x = rc_composer($m, $c);
+        $r = rc_sms_envoyer($c, $x['texte'], $tpl, $par, ' · envoi groupé');
+        if ($r['ok']) $envoyes++;
+        else $echecs[] = ['id' => $id, 'nom' => (string) ($c['nom'] ?: $c['email']), 'raison' => $r['error']];
+    }
+    if ($envoyes && $modeleId) rc_modele_servi($modeleId);
+    return ['ok' => true, 'envoyes' => $envoyes, 'echecs' => $echecs];
 }
 
 /**
@@ -536,6 +627,7 @@ function rc_route(string $method, string $path): ?array
         }
     }
     if ($method === 'POST' && $path === '/commerciaux/mail-groupe') { rc_modeles_schema(); return rc_mail_groupe(body(), $par); }
+    if ($method === 'POST' && $path === '/commerciaux/sms-groupe') { rc_modeles_schema(); return rc_sms_groupe(body(), $par); }
 
     // Postes
     if ($method === 'POST' && $path === '/commerciaux/postes' || $method === 'PUT' && preg_match('#^/commerciaux/postes/(\d+)$#', $path, $m)) {
@@ -701,6 +793,18 @@ function rc_route(string $method, string $path): ?array
         rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $texte, $par);
         if ($tpl) rc_modele_servi((int) $tpl['id']);
         rc_apres_envoi($id, $tpl ? (string) $tpl['suite'] : 'mail', (bool) $pj, $par);
+        return rc_detail($id);
+    }
+    if ($method === 'POST' && $act === 'sms') {
+        $b = body();
+        $texte = trim((string) ($b['texte'] ?? ''));
+        if ($texte === '') return ['error' => 'vide', 'message' => 'Le SMS est vide.', 'code' => 422];
+        if (!sms_configured()) return ['error' => 'sms', 'message' => 'SMS non connecté (Paramètres → Connexions → SMS).', 'code' => 422];
+        rc_modeles_schema();
+        $tpl = is_numeric($b['modele'] ?? null) ? rc_modele((int) $b['modele']) : null;
+        $r = rc_sms_envoyer($c, mb_substr($texte, 0, 1000), $tpl, $par);
+        if (!$r['ok']) return ['error' => 'envoi', 'message' => 'SMS non parti : ' . $r['error'], 'code' => 502];
+        if ($tpl) rc_modele_servi((int) $tpl['id']);
         return rc_detail($id);
     }
     if ($method === 'DELETE' && $act === '') {
