@@ -5,9 +5,9 @@ import FrDateTimeInput from './FrDateTimeInput'
 import { coutSms } from './EcrireGroupe'
 import { e164, smsMobile } from './PremierMailGroupe'
 import {
-  rcLire, rcDetail, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe, rcSms, rcSmsGroupe,
+  rcLire, rcDetail, rcQuestLu, rcModifier, rcEffacer, rcNote, rcAppelConsigne, rcEntrevue, rcEntrevueMaj, rcEntrevueRetirer, rcModeles, rcMail, rcModelesTous, rcModeleEcrire, rcModeleSupprimer, rcMailGroupe, rcSms, rcSmsGroupe,
   rcPosteEcrire, rcPosteSupprimer, rcCandidatAjouter, rcMissionUrl,
-  type RcListe, type RcCandidat, type RcDetail, type RcPoste, type RcMission, type RcEtape, type RcEntrevue, type RcModele, type RcModeleCompose, type RcGroupeTexte,
+  type RcListe, type RcCandidat, type RcDetail, type RcPoste, type RcMission, type RcEtape, type RcEntrevue, type RcModele, type RcModeleCompose, type RcGroupeTexte, type RcQuest,
 } from './api'
 
 /* Recrutement → Commerciaux (client, 18 nov. 2026 ; maquette docs/maquettes/consultants-commerciaux validée,
@@ -35,6 +35,17 @@ const badge = (w: number, bg: string, fg: string): React.CSSProperties => ({ fle
 
 const dateCourte = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}` : '' }
 const dateLongue = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}` : '' }
+/** L'état du questionnaire d'une candidature, en badge de colonne fixe (null = rien à montrer). */
+function questBadge(q: RcQuest): { t: string; bg: string; fg: string; titre: string } | null {
+  if (q.nouveau) return { t: '📝 Nouveau', bg: VERT, fg: '#fff', titre: `Questionnaire rempli le ${dateLongue(q.rempliLe)}, pas encore lu` }
+  if (q.rempliLe) return { t: '✓ Rempli', bg: '#E3EFE6', fg: VERT, titre: `Questionnaire rempli le ${dateLongue(q.rempliLe)}` }
+  if (q.ouvertLe) return { t: 'Ouvert', bg: ORP, fg: OR, titre: `Lien ouvert le ${dateLongue(q.ouvertLe)}, pas encore rempli` }
+  if (q.envoyeLe) return { t: 'Envoyé', bg: PUCE, fg: SEC, titre: `Questionnaire envoyé le ${dateLongue(q.envoyeLe)}` }
+  return null
+}
+/** Les « trous » d'un texte : [à compléter] et {variable} — le lien du questionnaire, lui, est posé à l'envoi. */
+const trousDe = (t: string) => [...new Set((t.match(/\[[^\]\n]{3,40}\]|\{[a-z_]+\}/g) ?? []).filter((x) => x !== '{questionnaire}' && x !== '[lien du questionnaire]'))]
+
 const eur = (v: number | null) => v == null ? '…' : `${v.toLocaleString('fr-BE')} €`
 
 /** Les fenêtres ouvertes, la plus récente en dernier : Échap ne ferme que celle du dessus. */
@@ -166,13 +177,18 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
 
   const charger = async () => {
     const r = await rcLire()
-    if (r.d) { setListe(r.d); p.onCompte?.(r.d.candidats.filter((c) => c.etape === 'recu').length) } else setListe('erreur')
+    if (r.d) { setListe(r.d); p.onCompte?.(r.d.candidats.filter((c) => c.etape === 'recu' || c.quest.nouveau).length) } else setListe('erreur')
   }
   useEffect(() => { void charger() }, [])
   useEffect(() => {
     setCoord(null); setNote('')
     if (p.sel == null) { setDet(null); return }
-    void rcDetail(p.sel).then((r) => { if (r.d) setDet(r.d); else { setDet(null); p.onFlash(false, r.erreur) } })
+    void rcDetail(p.sel).then(async (r) => {
+      if (!r.d) { setDet(null); p.onFlash(false, r.erreur); return }
+      setDet(r.d)
+      // Un questionnaire rempli est « lu » dès que la candidature s'ouvre (la pastille du rail le décompte).
+      if (r.d.candidat.quest.nouveau) { const l = await rcQuestLu(r.d.candidat.id); if (l.d) { setDet({ ...l.d, candidat: { ...l.d.candidat, quest: { ...l.d.candidat.quest, nouveau: true } } }); void charger() } }
+    })
   }, [p.sel])
 
   /** Une action sur la candidature ouverte : la fiche se met à jour, la liste aussi. */
@@ -206,7 +222,8 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
     const r = await rcModeles(c.id)
     if (!r.d) { p.onFlash(false, r.erreur); return }
     const mods = r.d.modeles.filter((x) => x.canal !== 'sms')
-    const m = mods.find((x) => x.k === k) ?? mods[0]
+    // « quest » = le premier modèle qui envoie le questionnaire.
+    const m = (k === 'quest' ? mods.find((x) => x.texte.includes('{questionnaire}')) : mods.find((x) => x.k === k)) ?? mods[0]
     setMail(m ? { modeles: mods, id: m.id, objet: m.objet, texte: m.texte, mission: avecMission || (m.mission && !!c.mission), repli: m.repli, sauver: null }
       : { modeles: [], id: 'libre', objet: '', texte: '', mission: avecMission, repli: false, sauver: null })
   }
@@ -219,14 +236,14 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
     if (!smsMobile(n)) return 'Numéro fixe : un SMS n’y arrivera pas'
     return ''
   }
-  const ouvrirSms = async () => {
+  const ouvrirSms = async (quest = false) => {
     if (!c) return
     const raison = raisonSms(c)
     if (raison) { p.onFlash(false, raison); return }
     const r = await rcModeles(c.id)
     if (!r.d) { p.onFlash(false, r.erreur); return }
     const mods = r.d.modeles.filter((x) => x.canal === 'sms')
-    const m = mods[0]
+    const m = (quest ? mods.find((x) => x.texte.includes('{questionnaire}')) : null) ?? mods[0]
     setSms(m ? { modeles: mods, id: m.id, texte: m.texte, repli: m.repli, sauver: null } : { modeles: [], id: 'libre', texte: '', repli: false, sauver: null })
   }
 
@@ -243,6 +260,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
           <span style={{ display: 'block', fontSize: 11.5, color: MUT, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {po ? (po.secteur || po.titre) : 'Sans poste'}{x.entrevue ? ` · entrevue ${dateLongue(x.entrevue)}` : ''}</span>
         </span>
+        {(() => { const q = questBadge(x.quest); return <span style={q ? badge(74, q.bg, q.fg) : { flex: '0 0 auto', width: 74 }} title={q?.titre}>{q?.t ?? ''}</span> })()}
         <span style={badge(34, PUCE, SEC)}>{x.lang.toUpperCase()}</span>
         <span style={{ flex: '0 0 auto', width: 44, textAlign: 'right', fontSize: 11.5, color: MUT }} title={`Arrivée le ${dateLongue(x.creeLe)}`}>{dateCourte(x.creeLe)}</span>
       </button>
@@ -353,7 +371,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button type="button" style={btnP} onClick={() => void ouvrirMail(c.etape === 'recu' ? 'merci' : c.etape === 'entrevue' || c.etape === 'tel' ? 'entrevue' : 'merci')}>✉ E-mail</button>
-                  <button type="button" style={btn} disabled={!!raisonSms(c)} title={raisonSms(c)} onClick={() => void ouvrirSms()}>💬 SMS</button>
+                  <button type="button" style={btn} disabled={!!raisonSms(c)} title={raisonSms(c)} onClick={() => void ouvrirSms(false)}>💬 SMS</button>
                   {c.telephone && <a href={`tel:${c.telephone.replace(/[^\d+]/g, '')}`} style={{ ...btn, textDecoration: 'none' }}>📞 Appeler</a>}
                   <button type="button" style={btn} onClick={() => setAppel({ issue: 'repondu', note: '' })}>Consigner un appel</button>
                   <button type="button" style={btn} onClick={() => setEntrevue({ quand: '', lieu: '', avec: '' })}>📅 Entrevue</button>
@@ -366,6 +384,29 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
 
               <div className="crm-rc-deux" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, alignItems: 'start' }}>
                 <div style={{ display: 'grid', gap: 12 }}>
+                  <div style={carte}>
+                    <h3 style={h3} title={det.questionnaire?.nom ?? liste.questionnaires.find((q) => q.id === c.quest.formId)?.nom ?? ''}>Questionnaire
+                      {(() => { const q = questBadge(c.quest); return q && <span style={badge(74, q.bg, q.fg)} title={q.titre}>{q.t}</span> })()}</h3>
+                    <div style={{ fontSize: 12.5, color: SEC, display: 'grid', gap: 3 }}>
+                      {!c.quest.formId && <div style={{ color: ROUGE }}>⚠ Aucun questionnaire : choisissez-en un sur le poste (✎) ou dans Paramètres → Questionnaires.</div>}
+                      {!c.email && <div style={{ color: OR }}>⚠ Sans e-mail, le questionnaire ne peut pas lui être relié : ajoutez l’adresse (✎ Coordonnées).</div>}
+                      {c.quest.envoyeLe && <div>Envoyé le {dateLongue(c.quest.envoyeLe)}</div>}
+                      {c.quest.ouvertLe && !c.quest.rempliLe && <div>Lien ouvert le {dateLongue(c.quest.ouvertLe)}</div>}
+                      {c.quest.rempliLe && <div style={{ color: VERT }}>Rempli le {dateLongue(c.quest.rempliLe)}</div>}
+                    </div>
+                    {c.etape !== 'ecarte' && c.email && c.quest.formId > 0 && <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                      <button type="button" style={c.quest.rempliLe ? btn : btnP} onClick={() => void ouvrirMail('quest')}>✉ {c.quest.envoyeLe ? 'Renvoyer' : 'Envoyer'} le questionnaire</button>
+                      <button type="button" style={btn} disabled={!!raisonSms(c)} title={raisonSms(c)} onClick={() => void ouvrirSms(true)}>💬 Par SMS</button>
+                    </div>}
+                    {det.questionnaire && <div style={{ marginTop: 10 }}>
+                      {det.questionnaire.lignes.map((l, i) => l.type === 'section'
+                        ? <div key={i} style={{ fontSize: 10.5, letterSpacing: '.06em', textTransform: 'uppercase', color: MUT, margin: '10px 0 2px' }}>{l.q}</div>
+                        : <div key={i} style={{ display: 'flex', gap: 10, fontSize: 12.5, padding: '5px 0', borderBottom: `1px solid ${FILET}`,
+                            ...(l.type === 'dispo' && l.r ? { background: '#E3EFE6', borderRadius: 6, padding: '6px 8px' } : {}) }}>
+                            <span style={{ flex: '0 0 42%', color: MUT }}>{l.type === 'dispo' && l.r ? '📞 ' : ''}{l.q}</span>
+                            <span style={{ color: l.r ? ENCRE : FAINT, whiteSpace: 'pre-wrap', minWidth: 0, overflowWrap: 'anywhere' }}>{l.r || '—'}</span></div>)}
+                    </div>}
+                  </div>
                   <div style={carte}>
                     <h3 style={h3}>Feuille de mission</h3>
                     {(() => {
@@ -432,7 +473,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
 
       {/* ---------- fenêtres ---------- */}
       {posteEd && (
-        <PosteFenetre p={posteEd} contrats={liste.contrats} onClose={() => setPosteEd(null)} defaut={postes[0]?.missionType ?? null}
+        <PosteFenetre p={posteEd} contrats={liste.contrats} questionnaires={liste.questionnaires} questDefaut={liste.questDefaut} onClose={() => setPosteEd(null)} defaut={postes[0]?.missionType ?? null}
           onSave={async (x) => {
             const r = await rcPosteEcrire(x, x.id)
             if (!r.d) { p.onFlash(false, r.erreur); return }
@@ -480,7 +521,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
       )}
       {mail && c && (() => {
         const choisi = mail.id === 'libre' ? null : mail.modeles.find((x) => x.id === mail.id) ?? null
-        const trous = [...new Set((`${mail.objet}\n${mail.texte}`.match(/\[[^\]\n]{3,40}\]|\{[a-z_]+\}/g) ?? []))]
+        const trous = trousDe(`${mail.objet}\n${mail.texte}`)
         const enregistrer = async () => {
           if (!mail.sauver?.trim()) return
           const l = c.lang === 'nl' && (!choisi || !choisi.repli) ? 'Nl' : 'Fr'
@@ -520,6 +561,9 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
           <label><span style={lbl}>Objet</span><input style={champ} value={mail.objet} onChange={(e) => setMail({ ...mail, objet: e.target.value })} /></label>
           <label><span style={lbl}>Texte</span><textarea style={{ ...champ, minHeight: 220 }} value={mail.texte} onChange={(e) => setMail({ ...mail, texte: e.target.value })} /></label>
           {trous.length > 0 && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ À compléter avant l’envoi : {trous.join(' · ')}</div>}
+          {mail.texte.includes('{questionnaire}') && <div style={{ fontSize: 12, color: c.quest.formId ? VERT : ROUGE, marginTop: 6 }}
+            title="{questionnaire} devient son lien personnel (valable 60 jours) au moment de l’envoi">
+            {c.quest.formId ? '🔗 Lien personnel du questionnaire posé à l’envoi' : '⚠ Aucun questionnaire relié à ce poste'}</div>}
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 13, color: c.mission ? ENCRE : FAINT }} title={c.mission ? '' : 'Préparez d’abord la feuille de mission'}>
             <input type="checkbox" checked={mail.mission} disabled={!c.mission} onChange={(e) => setMail({ ...mail, mission: e.target.checked })} />
             Joindre la feuille de mission (PDF, {c.lang === 'nl' ? 'néerlandais' : 'français'})</label>
@@ -538,7 +582,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
       }} onFlash={p.onFlash} />}
       {sms && c && (() => {
         const choisi = sms.id === 'libre' ? null : sms.modeles.find((x) => x.id === sms.id) ?? null
-        const trous = [...new Set((sms.texte.match(/\[[^\]\n]{3,40}\]|\{[a-z_]+\}/g) ?? []))]
+        const trous = trousDe(sms.texte)
         const cout = coutSms(sms.texte)
         const enregistrer = async () => {
           if (!sms.sauver?.trim()) return
@@ -579,6 +623,9 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
               title={cout.unicode ? 'Un caractère hors de l’alphabet SMS (À, ç, ’…) fait passer la limite à 70 caractères' : ''}>
               {[...sms.texte].length} caractères · {cout.parts || 0} SMS{cout.unicode ? ' · accents spéciaux : 70 par SMS' : ''}</div>
             {trous.length > 0 && <div style={{ fontSize: 12, color: OR, marginTop: 6 }}>⚠ À compléter avant l’envoi : {trous.join(' · ')}</div>}
+            {sms.texte.includes('{questionnaire}') && <div style={{ fontSize: 12, color: c.email && c.quest.formId ? VERT : ROUGE, marginTop: 6 }}
+              title="{questionnaire} devient son lien personnel (valable 60 jours, environ 60 caractères) au moment de l’envoi">
+              {!c.email ? '⚠ Sans e-mail, le questionnaire ne peut pas lui être relié' : c.quest.formId ? '🔗 Lien personnel du questionnaire posé à l’envoi (≈ 60 caractères de plus)' : '⚠ Aucun questionnaire relié à ce poste'}</div>}
             {choisi?.suite && <div style={{ fontSize: 12, color: MUT, marginTop: 8 }}>À l’envoi, la candidature passe « {liste.etapes[choisi.suite as RcEtape] ?? choisi.suite} ».</div>}
           </Fenetre>
         )
@@ -645,7 +692,7 @@ export default function VueCommerciaux(p: { onFlash: (ok: boolean, t: string) =>
 }
 
 const VARIABLES: [string, string][] = [['prenom', 'Prénom'], ['nom', 'Nom complet'], ['poste', 'Poste'], ['secteur', 'Secteur'],
-  ['date_entrevue', 'Date de l’entrevue prévue'], ['lieu_entrevue', 'Lieu de l’entrevue prévue'], ['moi', 'Mon prénom']]
+  ['date_entrevue', 'Date de l’entrevue prévue'], ['lieu_entrevue', 'Lieu de l’entrevue prévue'], ['moi', 'Mon prénom'], ['questionnaire', 'Lien du questionnaire']]
 const SUITES: [string, string][] = [['', 'Ne change pas'], ['mail', 'E-mail'], ['tel', 'Contact tél.'], ['entrevue', 'Entrevue'], ['contrat', 'Contrat'], ['ecarte', 'Écarté']]
 
 /** Un objet et un texte, en FR | NL, avec les variables à insérer là où est le curseur. */
@@ -915,7 +962,7 @@ function Entrevue(p: { e: RcEntrevue; occupe: boolean; onMaj: (x: Partial<RcEntr
 }
 
 /** Créer / modifier un poste : titre, secteur, langues, statut, annonce, feuille de mission type. */
-function PosteFenetre(p: { p: Partial<RcPoste>; contrats: Record<string, string>; defaut: RcMission | null; onClose: () => void; onSave: (x: Partial<RcPoste>) => void; onDelete?: () => void }) {
+function PosteFenetre(p: { p: Partial<RcPoste>; contrats: Record<string, string>; questionnaires: { id: number; nom: string }[]; questDefaut: number; defaut: RcMission | null; onClose: () => void; onSave: (x: Partial<RcPoste>) => void; onDelete?: () => void }) {
   const base: RcMission = p.p.missionType ?? p.defaut ?? {
     contrat: 'independant', secteur: p.p.secteur ?? '', langues: p.p.langues ?? 'fr,nl', debut: '', dureeMois: 6, heures: '',
     missions: ['Prospecter les entreprises et les bureaux de son secteur (petits-déjeuners, réunions, cadeaux d’affaires).',
@@ -944,6 +991,11 @@ function PosteFenetre(p: { p: Partial<RcPoste>; contrats: Record<string, string>
           <div style={{ display: 'flex', gap: 6 }}>{(['ouvert', 'pourvu', 'ferme'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setX({ ...x, statut: k })} style={{ ...btn, ...(x.statut === k ? { background: BX, borderColor: BX, color: '#fff' } : {}) }}>{{ ouvert: 'Ouvert', pourvu: 'Pourvu', ferme: 'Fermé' }[k]}</button>
           ))}</div>
+          <label><span style={lbl} title="Le questionnaire envoyé aux candidats de ce poste ({questionnaire} des modèles)">Questionnaire</span>
+            <select style={champ} value={x.formId ?? ''} onChange={(e) => setX({ ...x, formId: e.target.value ? Number(e.target.value) : null })}>
+              <option value="">{p.questionnaires.find((q) => q.id === p.questDefaut)?.nom ?? 'Questionnaire candidat commercial'} (par défaut)</option>
+              {p.questionnaires.filter((q) => q.id !== p.questDefaut).map((q) => <option key={q.id} value={q.id}>{q.nom}</option>)}
+            </select></label>
           <label><span style={lbl}>Annonce</span><textarea style={{ ...champ, minHeight: 140 }} value={x.annonce ?? ''} placeholder="Nous cherchons un commercial francophone et néerlandophone qui développe les clients B2B et les bureaux, et les engage à commander sur notre site web." onChange={(e) => setX({ ...x, annonce: e.target.value })} /></label>
         </div>
         <div>

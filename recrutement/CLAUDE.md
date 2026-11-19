@@ -2732,7 +2732,7 @@
   `mission` = feuille de mission jointe d'office, `uses` / `used_at` : le dernier servi en tête). Les quatre e-mails
   fixes d'avant y sont posés UNE fois (`RC_MODELES_BASE`, colonne `base` merci · entrevue · mission · refus, drapeau
   `rc_modeles_2026_11`), modifiables. Variables `{prenom}` `{nom}` `{poste}` `{secteur}` `{date_entrevue}`
-  `{lieu_entrevue}` (dernière entrevue prévue, sinon « [date et heure] » — l'écran dit « ⚠ À compléter ») `{moi}` ;
+  `{lieu_entrevue}` `{questionnaire}` (dernière entrevue prévue, sinon « [date et heure] » — l'écran dit « ⚠ À compléter ») `{moi}` ;
   « Bonjour {prenom}, » sans prénom → « Bonjour, » (`rc_remplir`). Composition `rc_composer` : NL si la candidature est
   néerlandophone ET le modèle a sa version NL, sinon le français (`repli`, dit en ambre) — jamais d'IA. Écran :
   « Modèles d'e-mail » (en-tête) et « ✎ Modèles » des fenêtres → `ModelesFenetre` (liste, FR | NL, variables à insérer
@@ -2758,6 +2758,30 @@
   sous le nom) → `POST /commerciaux/sms-groupe` {ids ≤ 20, modeleId, texteFr, texteNl, apercu}. `GET /commerciaux` rend
   `smsPret`. La fenêtre « Modèles » a deux onglets E-mails · SMS. Pas d'accusé de réception (le fil n'est pas
   `crm_messages`). `rc_remplir` : une variable VIDE part avec l'espace qui la précède, la ponctuation française reste.
+- **Questionnaire candidat commercial** (client, 19 nov. 2026 : « le questionnaire à envoyer aux commerciaux, dans la même
+  veine et le même principe de fonctionnement que les leads pour la franchise » — document Word du client) : un
+  questionnaire du CRM (Paramètres → Questionnaires, FR · NL · EN), `RC_QUESTIONNAIRE_2026_11` posé UNE fois
+  (`rc_questionnaire_semer`, drapeau `rc_questionnaire_2026_11`, id dans `rc_questionnaire_id`, NL / EN « ia » à relire) :
+  adresse, date et lieu de naissance · Français / Néerlandais (langue maternelle · très bien · bien · basique) ·
+  informatique et réseaux sociaux · occupation actuelle · jours (lun.–sam.) et heures de disponibilité · 3 expériences
+  de vente B2B (produits, société, mission, résultats + « que retenez-vous ») · motivations · un atout · « Quand
+  pouvons-nous vous appeler ? » (type `dispo`). Prénom, nom, e-mail non redemandés (lien nominatif). Un poste peut en
+  désigner un autre (`crm_rc_postes.form_id`, fenêtre du poste). **Variable `{questionnaire}`** des modèles d'e-mail ET
+  de SMS : laissée telle quelle à la composition, remplacée À L'ENVOI par le lien `#q=<jeton>` (60 jours,
+  `form_lien_public` — `rc_poser_questionnaire` : adresse exigée, questionnaire actif) ; le fil garde « [lien du
+  questionnaire] » (pas de jeton). Le modèle « Merci » de départ (s'il n'était pas retouché) devient « Merci —
+  questionnaire à compléter » (sinon un modèle à part, base `merci_q`) ; SMS « SMS · Questionnaire à compléter »
+  (`sms_quest`). Colonnes `quest_envoye_le`, `quest_form_id`, `quest_lu_le` (`rc_quest_schema`). État par adresse
+  (`rc_quest_etats` : envoyé · lien ouvert `crm_form_tokens.opened_at` · rempli `crm_form_answers` · `nouveau` = rempli
+  pas encore lu) → colonne FIXE de 74 px de la liste (📝 Nouveau · ✓ Rempli · Ouvert · Envoyé) ; fiche → carte
+  « Questionnaire » (état, « ✉ Envoyer / Renvoyer le questionnaire », « 💬 Par SMS », réponses dans l'ordre, sections,
+  « 📞 Quand pouvons-nous vous appeler ? » en vert). Ouvrir la candidature la marque lue (`POST …/quest-lu`) ; la
+  pastille du rail = « Reçu » + questionnaires non lus. **Page publique** (`app/api`, `rc_quest_candidature`) : un
+  questionnaire commercial est reconnu (réglage ou `form_id` d'un poste) → ligne « 📝 Questionnaire … rempli / mis à
+  jour » au fil de la candidature + e-mail « [CRM] 📝 Questionnaire commercial — <nom> (<poste>) » (réponses, joignable,
+  lien `#/commerciaux/<id>`) à « Prévenir à chaque nouveau lead » — ni score, ni rappel, ni fiche franchise. Langue de
+  la page : `crm_rc_candidats.lang` (3e lecture de `lang_for_email`). Effacer la candidature retire ses réponses et
+  ses liens de questionnaire commercial.
 - **Feuille de mission** (JSON `crm_rc_candidats.mission`, `rc_mission_propre` ; départ = la feuille type du poste) :
   type de contrat `RC_CONTRATS` (indépendant B2B · agent commercial · flexi-job · salarié CDI · CDD · étudiant), secteur,
   langues, début, durée en mois (0 = indéterminée), temps de travail, missions (liste ; les cinq par défaut ont leur

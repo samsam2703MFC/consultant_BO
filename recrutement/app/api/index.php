@@ -71,7 +71,9 @@ function lang_for_email(string $email, bool $fresh = false): string
     if (!$fresh && isset($memo[$email])) return $memo[$email];
     lang_ensure();
     foreach (['SELECT lang FROM crm_candidates WHERE email = ? ORDER BY id DESC LIMIT 1',
-              'SELECT lang FROM crm_cd_candidates WHERE email = ? LIMIT 1'] as $sql) {
+              'SELECT lang FROM crm_cd_candidates WHERE email = ? LIMIT 1',
+              // Un candidat commercial (Recrutement → Commerciaux) n'a pas de fiche franchise.
+              'SELECT lang FROM crm_rc_candidats WHERE email = ? ORDER BY id DESC LIMIT 1'] as $sql) {
         try {
             $st = db()->prepare($sql);
             $st->execute([$email]);
@@ -774,6 +776,65 @@ function form_notify(string $name, string $zone, array $def, string $email, bool
     } catch (Throwable $e) { /* la notification ne bloque jamais la réponse */ }
 }
 
+/**
+ * Un questionnaire « commercial » (Recrutement → Commerciaux, client 19 nov. 2026) : le questionnaire de départ
+ * (réglage rc_questionnaire_id) ou celui d'un poste (crm_rc_postes.form_id), et la candidature de cette adresse.
+ * Null sinon — c'est alors un questionnaire de la franchise.
+ */
+function rc_quest_candidature(int $fid, string $email): ?array
+{
+    try {
+        $commercial = $fid === (int) (setting('rc_questionnaire_id') ?? 0);
+        if (!$commercial) {
+            $st = db()->prepare('SELECT COUNT(*) FROM crm_rc_postes WHERE form_id = ?');
+            $st->execute([$fid]);
+            $commercial = (int) $st->fetchColumn() > 0;
+        }
+        if (!$commercial) return null;
+        $st = db()->prepare("SELECT c.id, c.nom, c.etape, p.titre FROM crm_rc_candidats c LEFT JOIN crm_rc_postes p ON p.id = c.poste_id
+                              WHERE c.email = ? ORDER BY c.etape = 'ecarte', c.id DESC LIMIT 1");
+        $st->execute([$email]);
+        return $st->fetch() ?: null;
+    } catch (Throwable $e) { return null; }
+}
+
+/**
+ * Questionnaire commercial rempli : une ligne au fil de la candidature et un e-mail à l'équipe (« Prévenir à chaque
+ * nouveau lead ») avec ses réponses et le lien vers la candidature dans le CRM. Rien sur les fiches de la franchise.
+ */
+function rc_quest_rempli(array $cand, array $def, array $values, bool $first): void
+{
+    try {
+        $id = (int) $cand['id'];
+        $nom = trim((string) $cand['nom']);
+        $poste = trim((string) ($cand['titre'] ?? ''));
+        db()->prepare('INSERT INTO crm_rc_fil (cand_id, type, texte, par) VALUES (?, ?, ?, ?)')
+            ->execute([$id, 'quest', '📝 Questionnaire « ' . $def['name'] . ' » ' . ($first ? 'rempli.' : 'mis à jour.'), 'Questionnaire']);
+        db()->prepare('UPDATE crm_rc_candidats SET maj_le = NOW() WHERE id = ?')->execute([$id]);
+        $lignes = []; $joignable = '';
+        foreach (($def['fields'] ?? []) as $f) {
+            $v = trim((string) ($values[(int) $f['id']] ?? ''));
+            if ($v === '' || form_est_section($f)) continue;
+            if (($f['ftype'] ?? '') === 'dispo') $joignable = $v;
+            $age = form_est_naissance($f) ? form_age($v) : null;
+            if (($f['ftype'] ?? '') === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $d)) $v = "$d[3]/$d[2]/$d[1]";
+            if ($age !== null) $v .= " ($age ans)";
+            $lib = trim((string) ($f['label'] ?? ''));
+            $lignes[] = '• ' . $lib . (preg_match('/[?:]$/u', $lib) ? ' ' : ' : ') . str_replace("\n", ' / ', mb_substr($v, 0, 600));
+        }
+        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $lien = $host !== '' ? 'https://' . $host . '/crm/#/commerciaux/' . $id : '';
+        $sujet = '[CRM] 📝 Questionnaire commercial — ' . ($nom !== '' ? $nom : 'candidature') . ($poste !== '' ? " ($poste)" : '') . ($first ? '' : ' (mis à jour)');
+        $corps = ($nom !== '' ? $nom : 'Un candidat') . ' a ' . ($first ? 'rempli' : 'mis à jour') . ' le questionnaire « ' . $def['name'] . ' »'
+            . ($poste !== '' ? " pour le poste « $poste »" : '') . '.'
+            . ($joignable !== '' ? "\n\n📞 Joignable : " . str_replace("\n", ' / ', $joignable) : '')
+            . ($lignes ? "\n\nSes réponses :\n" . implode("\n", $lignes) : '')
+            . ($lien !== '' ? "\n\n👉 Ouvrir la candidature : " . $lien : '');
+        $to = setting('lead_mail_to') ?: (setting('recruiter_email') ?: '');
+        if ($to !== '' && smtp_configured()) { $err = null; smtp_send_equipe($to, $sujet, $corps, $err); }
+    } catch (Throwable $e) { error_log('rc_quest_rempli: ' . $e->getMessage()); }
+}
+
 /** La zone d'un candidat, cherchée dans le CRM par son e-mail (best-effort). */
 function crm_zone_for(string $email): string
 {
@@ -951,12 +1012,17 @@ try {
             error_log('public form: ' . $e->getMessage());
             json_out(['error' => 'save_failed'], 500);
         }
-        // Le score reste calculé par le CRM, qui seul détient les seuils, les
-        // relances et le calendrier : on lui signale simplement le dépôt.
-        form_score_enqueue($fid, $email, 'Questionnaire public');
-        // Le consultant est prévenu — le chemin public ne le faisait pas, alors
-        // que c'est par lui que passent désormais la plupart des réponses.
-        form_notify($candName, crm_zone_for($email), $def, $email, $tok['used_at'] === null, $values);
+        if ($rc = rc_quest_candidature($fid, $email)) {
+            // Questionnaire d'un candidat commercial : sa candidature et l'équipe, jamais une fiche de la franchise.
+            rc_quest_rempli($rc, $def, $values, $tok['used_at'] === null);
+        } else {
+            // Le score reste calculé par le CRM, qui seul détient les seuils, les
+            // relances et le calendrier : on lui signale simplement le dépôt.
+            form_score_enqueue($fid, $email, 'Questionnaire public');
+            // Le consultant est prévenu — le chemin public ne le faisait pas, alors
+            // que c'est par lui que passent désormais la plupart des réponses.
+            form_notify($candName, crm_zone_for($email), $def, $email, $tok['used_at'] === null, $values);
+        }
         if ($slot) {
             rdv_record($slot, $email, $candName, (string) $def['name']);
             rdv_confirm($slot, $email, $candName, rdv_phone($email));

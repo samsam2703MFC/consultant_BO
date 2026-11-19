@@ -3330,12 +3330,14 @@ export const retirerAppelFranchise = (id: number) => fvAppel(`/validation/${id}`
 export type RcEtape = 'recu' | 'mail' | 'tel' | 'entrevue' | 'contrat' | 'engage' | 'ecarte'
 export type RcRemu = { mode: 'fixe' | 'commission' | 'mixte'; fixe: number | null; fixeUnite: 'mois' | 'heure' | 'jour'; pct: number | null; base: 'apporte' | 'secteur'; pendantMois: number; primeClient: number | null; frais: string; plafond: number | null }
 export type RcMission = { contrat: string; secteur: string; langues: string; debut: string; dureeMois: number; heures: string; missions: string[]; remu: RcRemu; objectifs: string; conditions: string }
-export type RcPoste = { id: number; titre: string; secteur: string; langues: string; annonce: string; statut: 'ouvert' | 'pourvu' | 'ferme'; missionType: RcMission; creeLe: string; formulaires: { id: string; nom: string; lang: string }[] }
-export type RcCandidat = { id: number; posteId: number | null; nom: string; email: string; telephone: string; lang: string; etape: RcEtape; motif: string; source: string; formName: string; reponses: string[]; mission: RcMission | null; missionEnvoyeLe: string; signeLe: string; creeLe: string; majLe: string; derniere: string; entrevue: string }
+export type RcPoste = { id: number; titre: string; secteur: string; langues: string; annonce: string; statut: 'ouvert' | 'pourvu' | 'ferme'; missionType: RcMission; creeLe: string; formulaires: { id: string; nom: string; lang: string }[]; formId: number | null }
+export type RcCandidat = { id: number; posteId: number | null; nom: string; email: string; telephone: string; lang: string; etape: RcEtape; motif: string; source: string; formName: string; reponses: string[]; mission: RcMission | null; missionEnvoyeLe: string; signeLe: string; creeLe: string; majLe: string; derniere: string; entrevue: string; quest: RcQuest }
+/** Le questionnaire d'une candidature : envoyé (lien posé à l'envoi), lien ouvert, rempli, `nouveau` = rempli pas encore lu. */
+export type RcQuest = { formId: number; envoyeLe: string; ouvertLe: string; rempliLe: string; nouveau: boolean }
 export type RcFil = { id: number; type: string; texte: string; par: string; le: string }
 export type RcEntrevue = { id: number; quand: string; lieu: string; avec: string; statut: 'prevue' | 'faite' | 'annulee'; avis: '' | 'favorable' | 'reserve' | 'defavorable'; notes: string }
-export type RcListe = { postes: RcPoste[]; candidats: RcCandidat[]; etapes: Record<RcEtape, string>; contrats: Record<string, string>; smsPret: boolean }
-export type RcDetail = { candidat: RcCandidat; fil: RcFil[]; entrevues: RcEntrevue[] }
+export type RcListe = { postes: RcPoste[]; candidats: RcCandidat[]; etapes: Record<RcEtape, string>; contrats: Record<string, string>; smsPret: boolean; questionnaires: { id: number; nom: string }[]; questDefaut: number }
+export type RcDetail = { candidat: RcCandidat; fil: RcFil[]; entrevues: RcEntrevue[]; questionnaire: { formId: number; nom: string; le: string; lignes: { q: string; r: string; type: string }[] } | null }
 async function rcAppel<T>(path: string, method = 'GET', body?: unknown): Promise<{ d: T | null; erreur: string }> {
   try {
     const r = await apiFetch(path, body === undefined ? { method } : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -3351,6 +3353,7 @@ export const rcPosteSupprimer = (id: number) => rcAppel<RcListe>(`/commerciaux/p
 export const rcCandidatAjouter = (c: { nom: string; email: string; telephone: string; lang: string; posteId: number | null; source: string }) => rcAppel<RcListe & { id: number; statut: string }>('/commerciaux/candidats', 'POST', c)
 export const rcDetail = (id: number) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}`)
 export const rcModifier = (id: number, p: Record<string, unknown>) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}`, 'PUT', p)
+export const rcQuestLu = (id: number) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/quest-lu`, 'POST')
 export const rcEffacer = (id: number) => rcAppel<RcListe>(`/commerciaux/candidats/${id}`, 'DELETE')
 export const rcNote = (id: number, texte: string) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/note`, 'POST', { texte })
 export const rcAppelConsigne = (id: number, issue: string, note: string) => rcAppel<RcDetail>(`/commerciaux/candidats/${id}/appel`, 'POST', { issue, note })

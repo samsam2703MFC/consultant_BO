@@ -89,7 +89,8 @@ function rc_poste_out(array $p): array
     $mt = json_decode((string) ($p['mission_type'] ?? ''), true);
     return ['id' => (int) $p['id'], 'titre' => (string) $p['titre'], 'secteur' => (string) $p['secteur'], 'langues' => (string) $p['langues'],
         'annonce' => (string) ($p['annonce'] ?? ''), 'statut' => (string) $p['statut'],
-        'missionType' => is_array($mt) ? rc_mission_propre($mt, $p) : rc_mission_defaut($p), 'creeLe' => (string) $p['cree_le']];
+        'missionType' => is_array($mt) ? rc_mission_propre($mt, $p) : rc_mission_defaut($p), 'creeLe' => (string) $p['cree_le'],
+        'formId' => isset($p['form_id']) && $p['form_id'] !== null ? (int) $p['form_id'] : null];
 }
 
 /** Les postes proposables à un formulaire Meta (Leads → Formulaires à valider) : tous sauf les fermés. */
@@ -104,6 +105,11 @@ function rc_postes_choix(): array
 }
 
 function rc_cand_out(array $c): array
+{
+    return rc_cand_out_brut($c) + ['quest' => rc_quest_etats([$c])[(int) $c['id']]];
+}
+
+function rc_cand_out_brut(array $c): array
 {
     $rep = json_decode((string) ($c['reponses'] ?? ''), true);
     $mi = json_decode((string) ($c['mission'] ?? ''), true);
@@ -139,7 +145,13 @@ function rc_lire(): array
             (SELECT MAX(f.le) FROM crm_rc_fil f WHERE f.cand_id = c.id) AS derniere,
             (SELECT MIN(e.quand) FROM crm_rc_entrevues e WHERE e.cand_id = c.id AND e.statut = 'prevue' AND e.quand >= NOW() - INTERVAL 2 HOUR) AS entrevue
         FROM crm_rc_candidats c ORDER BY c.cree_le DESC")->fetchAll();
-    return ['ok' => true, 'postes' => $postes, 'candidats' => array_map('rc_cand_out', $c), 'etapes' => RC_ETAPES_FR,
+    $etats = rc_quest_etats($c);
+    $cands = array_map(fn ($x) => ['quest' => $etats[(int) $x['id']]] + rc_cand_out_brut($x), $c);
+    $qs = [];
+    try { foreach (db()->query('SELECT id, name FROM crm_forms WHERE archived = 0 ORDER BY position, id') as $f) $qs[] = ['id' => (int) $f['id'], 'nom' => (string) $f['name']]; }
+    catch (Throwable $e) { /* pas de questionnaire */ }
+    return ['ok' => true, 'postes' => $postes, 'candidats' => $cands, 'etapes' => RC_ETAPES_FR,
+        'questionnaires' => $qs, 'questDefaut' => (int) (setting('rc_questionnaire_id') ?? 0),
         'contrats' => array_map(fn ($x) => $x[0], RC_CONTRATS), 'smsPret' => function_exists('sms_configured') && sms_configured()];
 }
 
@@ -159,7 +171,8 @@ function rc_detail(int $id): array
     $fil->execute([$id]);
     $ent = db()->prepare('SELECT * FROM crm_rc_entrevues WHERE cand_id = ? ORDER BY quand DESC');
     $ent->execute([$id]);
-    return ['ok' => true, 'candidat' => rc_cand_out($c),
+    $cand = rc_cand_out($c);
+    return ['ok' => true, 'candidat' => $cand, 'questionnaire' => rc_quest_reponses($c, (int) $cand['quest']['formId']),
         'fil' => array_map(fn ($f) => ['id' => (int) $f['id'], 'type' => (string) $f['type'], 'texte' => (string) $f['texte'], 'par' => (string) ($f['par'] ?? ''), 'le' => (string) $f['le']], $fil->fetchAll()),
         'entrevues' => array_map(fn ($e) => ['id' => (int) $e['id'], 'quand' => (string) $e['quand'], 'lieu' => (string) $e['lieu'], 'avec' => (string) $e['avec'],
             'statut' => (string) $e['statut'], 'avis' => (string) $e['avis'], 'notes' => (string) ($e['notes'] ?? '')], $ent->fetchAll())];
@@ -192,6 +205,71 @@ function rc_date_texte(string $dt, string $lang): string
 }
 
 /*
+ * Questionnaire candidat commercial (client, 19 nov. 2026 : « ceci est le questionnaire à envoyer aux commerciaux,
+ * dans la même veine et le même principe de fonctionnement que les leads pour la franchise »). Un questionnaire du
+ * CRM (Paramètres → Questionnaires : modifiable, traductions FR · NL · EN), posé UNE fois (drapeau
+ * rc_questionnaire_2026_11, id dans le réglage rc_questionnaire_id) ; un poste peut en désigner un autre
+ * (crm_rc_postes.form_id). Le lien est NOMINATIF (#q=<jeton>, la page publique des questionnaires) : la variable
+ * {questionnaire} d'un modèle d'e-mail ou de SMS devient ce lien À L'ENVOI. Les réponses (crm_form_answers, par
+ * adresse) se lisent sur la candidature ; la page publique la reconnaît et prévient l'équipe (app/api).
+ */
+const RC_MERCI_AVANT = [
+    "Bonjour {prenom},\n\nMerci pour votre candidature au poste « {poste} ». Nous aimerions en parler avec vous au téléphone.\n\nQuand pouvons-nous vous appeler ? Répondez simplement à cet e-mail avec deux ou trois moments qui vous conviennent.\n\nBien à vous,\n{moi}\nL’Atelier By",
+    "Beste {prenom},\n\nBedankt voor uw sollicitatie voor de functie « {poste} ». We bespreken dit graag telefonisch met u.\n\nWanneer mogen we u bellen? Antwoord gewoon op deze e-mail met twee of drie momenten die u passen.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By",
+];
+const RC_MERCI_QUEST = [
+    'Merci — questionnaire à compléter',
+    "Bonjour {prenom},\n\nMerci pour votre candidature au poste « {poste} ».\n\nPour mieux vous connaître avant notre premier échange, nous vous invitons à compléter ce court questionnaire : vos langues, vos disponibilités, vos dernières expériences de vente en B2B et vos motivations. Il vous prendra une dizaine de minutes.\n\n👉 Compléter le questionnaire : {questionnaire}\n\nDès réception de vos réponses, nous vous appelons au moment que vous nous aurez indiqué.\n\nBien à vous,\n{moi}\nL’Atelier By",
+    "Beste {prenom},\n\nBedankt voor uw sollicitatie voor de functie « {poste} ».\n\nOm u beter te leren kennen vóór ons eerste gesprek, vragen we u deze korte vragenlijst in te vullen: uw talen, uw beschikbaarheid, uw laatste B2B-verkoopervaringen en uw motivatie. Het duurt een tiental minuten.\n\n👉 Vragenlijst invullen: {questionnaire}\n\nZodra we uw antwoorden ontvangen, bellen we u op het moment dat u ons hebt aangegeven.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By",
+];
+const RC_SMS_QUEST = ['sms_quest', 'SMS · Questionnaire à compléter',
+    "Bonjour {prenom}, merci pour votre candidature ({poste}). Pouvez-vous completer ce court questionnaire ? {questionnaire} {moi} - L'Atelier By",
+    "Beste {prenom}, bedankt voor uw sollicitatie ({poste}). Wilt u deze korte vragenlijst invullen? {questionnaire} {moi} - L'Atelier By"];
+
+const RC_NIVEAUX = [['Langue maternelle', 'Moedertaal', 'Mother tongue'], ['Très bien', 'Zeer goed', 'Very good'], ['Bien', 'Goed', 'Good'], ['Basique', 'Basis', 'Basic']];
+const RC_QUESTIONNAIRE_2026_11 = [
+    'nom' => ['Questionnaire candidat commercial', 'Vragenlijst kandidaat-commercieel medewerker', 'Sales candidate questionnaire'],
+    'intro' => ['Pour mieux vous connaître avant notre premier échange. Répondez aussi précisément que possible : vos réponses restent confidentielles.',
+        'Om u beter te leren kennen vóór ons eerste gesprek. Antwoord zo nauwkeurig mogelijk: uw antwoorden blijven vertrouwelijk.',
+        'To get to know you better before our first conversation. Please answer as precisely as possible: your answers remain confidential.'],
+    'champs' => [
+        ['t' => 'section', 'l' => ['Informations générales', 'Algemene informatie', 'General information'],
+         'h' => ['Prénom, nom et e-mail : repris de votre candidature — pas besoin de les ressaisir.',
+                 'Voornaam, naam en e-mailadres: overgenomen uit uw sollicitatie — u hoeft ze niet opnieuw in te vullen.',
+                 'First name, last name and e-mail: taken from your application — no need to enter them again.']],
+        ['t' => 'text', 'l' => ['Adresse', 'Adres', 'Address']],
+        ['t' => 'date', 'l' => ['Date de naissance', 'Geboortedatum', 'Date of birth']],
+        ['t' => 'text', 'l' => ['Lieu de naissance', 'Geboorteplaats', 'Place of birth']],
+        ['t' => 'section', 'l' => ['Langues', 'Talen', 'Languages']],
+        ['t' => 'choice', 'r' => true, 'l' => ['Français', 'Frans', 'French'], 'o' => RC_NIVEAUX],
+        ['t' => 'choice', 'r' => true, 'l' => ['Néerlandais', 'Nederlands', 'Dutch'], 'o' => RC_NIVEAUX],
+        ['t' => 'section', 'l' => ['Compétences et situation', 'Vaardigheden en situatie', 'Skills and situation']],
+        ['t' => 'textarea', 'l' => ['Votre expérience en informatique et sur les réseaux sociaux', 'Uw ervaring met informatica en sociale media', 'Your experience with IT and social media']],
+        ['t' => 'textarea', 'r' => true, 'l' => ['Quelle est votre occupation professionnelle actuelle ?', 'Wat is uw huidige beroepsactiviteit?', 'What is your current occupation?']],
+        ['t' => 'multi', 'r' => true, 'l' => ['Quels jours êtes-vous disponible dans la semaine ?', 'Op welke dagen bent u beschikbaar in de week?', 'Which days of the week are you available?'],
+         'o' => [['Lundi', 'Maandag', 'Monday'], ['Mardi', 'Dinsdag', 'Tuesday'], ['Mercredi', 'Woensdag', 'Wednesday'], ['Jeudi', 'Donderdag', 'Thursday'],
+                 ['Vendredi', 'Vrijdag', 'Friday'], ['Samedi', 'Zaterdag', 'Saturday']]],
+        ['t' => 'text', 'r' => true, 'l' => ['Et à quelles heures ?', 'En op welke uren?', 'And at what times?'],
+         'h' => ['Par exemple : de 9 h à 13 h, ou à temps plein.', 'Bijvoorbeeld: van 9 tot 13 uur, of voltijds.', 'For example: from 9 am to 1 pm, or full time.']],
+        ['t' => 'section', 'l' => ['Vos 3 dernières expériences de vente en B2B', 'Uw laatste 3 B2B-verkoopervaringen', 'Your last 3 B2B sales experiences'],
+         'h' => ['Pour chacune : les produits, la société, votre mission et vos résultats.', 'Voor elk: de producten, het bedrijf, uw opdracht en uw resultaten.', 'For each: the products, the company, your role and your results.']],
+        ['t' => 'textarea', 'r' => true, 'l' => ['Expérience 1 : produits, société, mission et résultats', 'Ervaring 1: producten, bedrijf, opdracht en resultaten', 'Experience 1: products, company, role and results']],
+        ['t' => 'textarea', 'l' => ['Que retenez-vous de cette expérience ?', 'Wat onthoudt u van deze ervaring?', 'What did you learn from this experience?']],
+        ['t' => 'textarea', 'l' => ['Expérience 2 : produits, société, mission et résultats', 'Ervaring 2: producten, bedrijf, opdracht en resultaten', 'Experience 2: products, company, role and results']],
+        ['t' => 'textarea', 'l' => ['Que retenez-vous de cette deuxième expérience ?', 'Wat onthoudt u van deze tweede ervaring?', 'What did you learn from this second experience?']],
+        ['t' => 'textarea', 'l' => ['Expérience 3 : produits, société, mission et résultats', 'Ervaring 3: producten, bedrijf, opdracht en resultaten', 'Experience 3: products, company, role and results']],
+        ['t' => 'textarea', 'l' => ['Que retenez-vous de cette troisième expérience ?', 'Wat onthoudt u van deze derde ervaring?', 'What did you learn from this third experience?']],
+        ['t' => 'section', 'l' => ['Motivation', 'Motivatie', 'Motivation']],
+        ['t' => 'textarea', 'r' => true, 'l' => ['Quelles sont vos motivations pour solliciter cette mission ?', 'Wat motiveert u om naar deze opdracht te solliciteren?', 'What motivates you to apply for this role?']],
+        ['t' => 'textarea', 'r' => true, 'l' => ['Nommez un atout qui nous inciterait à vous confier cette mission.', 'Noem één troef die ons zou overtuigen om u deze opdracht toe te vertrouwen.', 'Name one strength that would convince us to entrust you with this role.']],
+        ['t' => 'dispo', 'r' => true, 'l' => ['Quand pouvons-nous vous appeler ?', 'Wanneer mogen we u bellen?', 'When can we call you?'],
+         'h' => ['Choisissez un ou plusieurs jours dans le calendrier, puis les moments où vous êtes joignable.', 'Kies een of meer dagen in de kalender en daarna de momenten waarop u bereikbaar bent.', 'Choose one or more days in the calendar, then the times when you can be reached.'],
+         'o' => [['Matin (9 h – 12 h)', 'Ochtend (9 u – 12 u)', 'Morning (9 am – 12 pm)'], ['Midi (12 h – 14 h)', 'Middag (12 u – 14 u)', 'Midday (12 pm – 2 pm)'],
+                 ['Après-midi (14 h – 17 h)', 'Namiddag (14 u – 17 u)', 'Afternoon (2 pm – 5 pm)'], ['Soir (17 h – 20 h)', 'Avond (17 u – 20 u)', 'Evening (5 pm – 8 pm)']]],
+    ],
+];
+
+/*
  * Modèles d'e-mail de l'équipe (client, 19 nov. 2026 : « intégrer la possibilité d'envoyer un mail avec templates
  * dans les candidats commerciaux »). Table crm_rc_modeles : un nom, l'objet et le texte en FR (et en NL, facultatif),
  * l'étape où passe la candidature après l'envoi (`suite`) et la feuille de mission jointe d'office. Variables :
@@ -200,11 +278,9 @@ function rc_date_texte(string $dt, string $lang): string
  * colonne `base`), modifiables comme les autres. Jamais d'IA : une candidature néerlandophone reçoit la version NL
  * du modèle, sinon la française (dit à l'écran).
  */
-const RC_VARIABLES = ['prenom', 'nom', 'poste', 'secteur', 'date_entrevue', 'lieu_entrevue', 'moi'];
+const RC_VARIABLES = ['prenom', 'nom', 'poste', 'secteur', 'date_entrevue', 'lieu_entrevue', 'moi', 'questionnaire'];
 const RC_MODELES_BASE = [
-    ['merci', 'Merci — quand vous appeler ?', 'mail', 0,
-        'Votre candidature — {poste}', "Bonjour {prenom},\n\nMerci pour votre candidature au poste « {poste} ». Nous aimerions en parler avec vous au téléphone.\n\nQuand pouvons-nous vous appeler ? Répondez simplement à cet e-mail avec deux ou trois moments qui vous conviennent.\n\nBien à vous,\n{moi}\nL’Atelier By",
-        'Uw sollicitatie — {poste}', "Beste {prenom},\n\nBedankt voor uw sollicitatie voor de functie « {poste} ». We bespreken dit graag telefonisch met u.\n\nWanneer mogen we u bellen? Antwoord gewoon op deze e-mail met twee of drie momenten die u passen.\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
+    ['merci', RC_MERCI_QUEST[0], 'mail', 0, 'Votre candidature — {poste}', RC_MERCI_QUEST[1], 'Uw sollicitatie — {poste}', RC_MERCI_QUEST[2]],
     ['entrevue', 'Invitation à une entrevue', 'entrevue', 0,
         'Entrevue — {poste}', "Bonjour {prenom},\n\nMerci pour notre échange. Nous vous proposons une entrevue le {date_entrevue} ({lieu_entrevue}).\n\nPouvez-vous nous confirmer votre présence en répondant à cet e-mail ?\n\nBien à vous,\n{moi}\nL’Atelier By",
         'Gesprek — {poste}', "Beste {prenom},\n\nBedankt voor ons gesprek. We stellen u een afspraak voor op {date_entrevue} ({lieu_entrevue}).\n\nKunt u uw aanwezigheid bevestigen door op deze e-mail te antwoorden?\n\nMet vriendelijke groeten,\n{moi}\nL’Atelier By"],
@@ -301,6 +377,8 @@ function rc_variables(array $c, string $lang): array
         'date_entrevue' => $ent ? rc_date_texte((string) $ent['quand'], $lang) : ($lang === 'fr' ? '[date et heure]' : '[datum en uur]'),
         'lieu_entrevue' => $ent && trim((string) $ent['lieu']) !== '' ? (string) $ent['lieu'] : ($lang === 'fr' ? '[lieu ou lien de la visio]' : '[plaats of videolink]'),
         'moi' => trim(explode(' ', rc_user())[0] ?? '') ?: 'L’Atelier By',
+        // Le lien nominatif n'est créé qu'à l'ENVOI (rc_poser_questionnaire) : relire un modèle ne crée aucun jeton.
+        'questionnaire' => '{questionnaire}',
     ];
 }
 
@@ -346,6 +424,212 @@ function rc_generaliser(string $t, array $c): string
     if (mb_strlen($v['prenom']) >= 3) $t = preg_replace('/(?<![\p{L}{])' . preg_quote($v['prenom'], '/') . '(?![\p{L}}])/u', '{prenom}', $t);
     if ($v['moi'] !== 'L’Atelier By') $t = preg_replace('/^' . preg_quote($v['moi'], '/') . '$/mu', '{moi}', $t);
     return $t;
+}
+
+/* ---------------- Questionnaire candidat commercial ---------------- */
+
+/** Colonnes du suivi du questionnaire (crm_rc_candidats) et questionnaire d'un poste (crm_rc_postes), une fois. */
+function rc_quest_schema(): void
+{
+    static $ok = false;
+    if ($ok) return;
+    $ok = true;
+    if ((string) setting('rc_quest_colonnes_2026_11') !== '') return;
+    try {
+        $a = fn (string $t, string $c, string $def) => db()->query("SHOW COLUMNS FROM $t LIKE '$c'")->fetch() ?: db()->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        $a('crm_rc_candidats', 'quest_envoye_le', 'DATETIME NULL');
+        $a('crm_rc_candidats', 'quest_form_id', 'INT NULL');
+        $a('crm_rc_candidats', 'quest_lu_le', 'DATETIME NULL');
+        $a('crm_rc_postes', 'form_id', 'INT NULL');
+        setting_put('rc_quest_colonnes_2026_11', date('c'));
+    } catch (Throwable $e) { error_log('rc_quest_schema: ' . $e->getMessage()); }
+}
+
+/**
+ * Pose UNE fois le questionnaire commercial (drapeau rc_questionnaire_2026_11) : jamais en double (un formulaire actif
+ * du même nom est repris), traductions NL / EN fournies là où il n'y en a pas (origine « ia », à relire) ; le modèle
+ * « Merci » encore à son texte de départ prend celui qui envoie le questionnaire ; le SMS « Questionnaire à compléter »
+ * rejoint les modèles.
+ */
+function rc_questionnaire_semer(): void
+{
+    if ((string) setting('rc_questionnaire_2026_11') !== '') return;
+    try {
+        $pdo = db();
+        ensure_forms_schema();
+        $Q = RC_QUESTIONNAIRE_2026_11;
+        $st = $pdo->prepare('SELECT id FROM crm_forms WHERE name = ? AND archived = 0 ORDER BY id LIMIT 1');
+        $st->execute([$Q['nom'][0]]);
+        $id = (int) ($st->fetchColumn() ?: 0);
+        if ($id === 0) {
+            $pos = (int) $pdo->query('SELECT COALESCE(MAX(position), -1) + 1 FROM crm_forms')->fetchColumn();
+            $pdo->prepare('INSERT INTO crm_forms (position, name, intro, created_by) VALUES (?,?,?,?)')
+                ->execute([$pos, $Q['nom'][0], mb_substr($Q['intro'][0], 0, 500), 'Reprise (nov. 2026)']);
+            $id = (int) $pdo->lastInsertId();
+            form_replace_fields($id, array_map(fn ($c) => [
+                'label' => $c['l'][0], 'ftype' => $c['t'], 'required' => !empty($c['r']),
+                'help' => $c['h'][0] ?? '', 'options' => array_map(fn ($o) => $o[0], $c['o'] ?? []),
+            ], $Q['champs']));
+        }
+        $textes = [$Q['nom'], $Q['intro']];
+        foreach ($Q['champs'] as $c) {
+            $textes[] = $c['l'];
+            if (isset($c['h'])) $textes[] = $c['h'];
+            foreach ($c['o'] ?? [] as $o) $textes[] = $o;
+        }
+        foreach ($textes as $t) {
+            foreach (['nl' => 1, 'en' => 2] as $lang => $k) {
+                if (!tr_lookup($pdo, $t[0], $lang)) tr_store($pdo, $t[0], $lang, $t[$k], 'ia', 'traduction fournie (nov. 2026)');
+            }
+        }
+        setting_put('rc_questionnaire_id', (string) $id);
+        // Le modèle « Merci » de départ, s'il n'a pas été retouché, envoie désormais le questionnaire.
+        rc_modeles_schema();
+        $u = $pdo->prepare("UPDATE crm_rc_modeles SET nom = ?, texte_fr = ?, texte_nl = ?, maj_le = NOW() WHERE base = 'merci' AND texte_fr = ?");
+        $u->execute([RC_MERCI_QUEST[0], RC_MERCI_QUEST[1], RC_MERCI_QUEST[2], RC_MERCI_AVANT[0]]);
+        if (!$u->rowCount()) {
+            // Retouché : on le garde, et le questionnaire part d'un modèle à part.
+            $d = $pdo->prepare('SELECT COUNT(*) FROM crm_rc_modeles WHERE nom = ?');
+            $d->execute([RC_MERCI_QUEST[0]]);
+            if (!(int) $d->fetchColumn()) {
+                $pdo->prepare("INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, base, par, maj_le) VALUES (?, 'Votre candidature — {poste}', ?, 'Uw sollicitatie — {poste}', ?, 'mail', 0, 'merci_q', 'Modèle de départ', NOW())")
+                    ->execute([RC_MERCI_QUEST[0], RC_MERCI_QUEST[1], RC_MERCI_QUEST[2]]);
+            }
+        }
+        [$k, $nom, $fr, $nl] = RC_SMS_QUEST;
+        $d = $pdo->prepare('SELECT COUNT(*) FROM crm_rc_modeles WHERE base = ? OR nom = ?');
+        $d->execute([$k, $nom]);
+        if (!(int) $d->fetchColumn()) {
+            $pdo->prepare("INSERT INTO crm_rc_modeles (nom, objet_fr, texte_fr, objet_nl, texte_nl, suite, mission, base, par, maj_le, canal) VALUES (?, '', ?, '', ?, '', 0, ?, 'Modèle de départ', NOW(), 'sms')")
+                ->execute([$nom, $fr, $nl, $k]);
+        }
+        setting_put('rc_questionnaire_2026_11', date('c'));
+        audit_log('rc_questionnaire_2026_11', 'form', $Q['nom'][0], ['formId' => $id]);
+    } catch (Throwable $e) { error_log('rc_questionnaire_semer: ' . $e->getMessage()); }
+}
+
+/** Le questionnaire d'une candidature : celui de son poste, sinon le questionnaire commercial (0 = aucun). */
+function rc_quest_form(array $c): int
+{
+    $def = (int) (setting('rc_questionnaire_id') ?? 0);
+    if (!empty($c['poste_id'])) {
+        try {
+            $st = db()->prepare('SELECT form_id FROM crm_rc_postes WHERE id = ?');
+            $st->execute([(int) $c['poste_id']]);
+            $f = (int) ($st->fetchColumn() ?: 0);
+            if ($f > 0) return $f;
+        } catch (Throwable $e) { /* colonne pas encore posée */ }
+    }
+    return $def;
+}
+
+/** Les questionnaires « commerciaux » (le questionnaire de départ et ceux des postes). */
+function rc_quest_forms(): array
+{
+    $ids = [(int) (setting('rc_questionnaire_id') ?? 0)];
+    try { foreach (db()->query('SELECT DISTINCT form_id FROM crm_rc_postes WHERE form_id IS NOT NULL') as $r) $ids[] = (int) $r['form_id']; }
+    catch (Throwable $e) { /* colonne absente */ }
+    return array_values(array_unique(array_filter($ids)));
+}
+
+/**
+ * Remplace {questionnaire} par le lien NOMINATIF de la candidature (60 jours). Rend [texte envoyé, texte gardé au fil
+ * (sans le jeton), erreur] ; sans {questionnaire}, le texte reste tel quel. Le lien exige une adresse (les réponses
+ * s'y rattachent) et un questionnaire actif.
+ */
+function rc_poser_questionnaire(array $c, string $texte, string $par): array
+{
+    if (strpos($texte, '{questionnaire}') === false) return [$texte, $texte, ''];
+    if (trim((string) $c['email']) === '') return ['', '', 'pas d’adresse e-mail : le questionnaire ne peut pas lui être relié'];
+    $fid = rc_quest_form($c);
+    $ok = false;
+    if ($fid > 0) {
+        $st = db()->prepare('SELECT COUNT(*) FROM crm_forms WHERE id = ? AND archived = 0');
+        $st->execute([$fid]);
+        $ok = (bool) $st->fetchColumn();
+    }
+    if (!$ok) return ['', '', 'questionnaire introuvable (Paramètres → Questionnaires)'];
+    $lien = form_lien_public(db(), $fid, (string) $c['email'], (string) $c['nom'], crm_portal_url(), $par ?: 'Commerciaux', 60);
+    if ($lien === '') return ['', '', 'le lien du questionnaire n’a pas pu être créé'];
+    rc_quest_schema();
+    db()->prepare('UPDATE crm_rc_candidats SET quest_envoye_le = NOW(), quest_form_id = ? WHERE id = ?')->execute([$fid, (int) $c['id']]);
+    return [str_replace('{questionnaire}', $lien, $texte), str_replace('{questionnaire}', '[lien du questionnaire]', $texte), ''];
+}
+
+/**
+ * L'état du questionnaire de chaque candidature (par adresse) : envoyé, lien ouvert, rempli (dernière réponse), lu.
+ * $cands = lignes de crm_rc_candidats. Rend [id => ['formId', 'envoyeLe', 'ouvertLe', 'rempliLe', 'nouveau']].
+ */
+function rc_quest_etats(array $cands): array
+{
+    rc_quest_schema();
+    $forms = rc_quest_forms();
+    $rempli = []; $ouvert = [];
+    if ($forms) {
+        $in = implode(',', array_map('intval', $forms));
+        try {
+            ensure_forms_schema();
+            foreach (db()->query("SELECT form_id, email, MAX(submitted_at) AS t FROM crm_form_answers WHERE form_id IN ($in) GROUP BY form_id, email") as $r) $rempli[$r['form_id'] . '|' . strtolower((string) $r['email'])] = (string) $r['t'];
+            foreach (db()->query("SELECT form_id, email, MAX(opened_at) AS t FROM crm_form_tokens WHERE form_id IN ($in) AND opened_at IS NOT NULL GROUP BY form_id, email") as $r) $ouvert[$r['form_id'] . '|' . strtolower((string) $r['email'])] = (string) $r['t'];
+        } catch (Throwable $e) { /* tables absentes */ }
+    }
+    $o = [];
+    foreach ($cands as $c) {
+        $em = strtolower(trim((string) $c['email']));
+        // Le questionnaire envoyé, sinon celui du poste ; une réponse à un autre questionnaire commercial compte aussi.
+        $fid = (int) ($c['quest_form_id'] ?? 0) ?: rc_quest_form($c);
+        $r = ''; $ov = '';
+        if ($em !== '') {
+            foreach (array_unique([$fid, ...$forms]) as $f) {
+                if (($rempli[$f . '|' . $em] ?? '') > $r) { $r = $rempli[$f . '|' . $em]; $fid = $f; }
+                if (($ouvert[$f . '|' . $em] ?? '') > $ov) $ov = $ouvert[$f . '|' . $em];
+            }
+        }
+        $lu = (string) ($c['quest_lu_le'] ?? '');
+        $o[(int) $c['id']] = ['formId' => $fid, 'envoyeLe' => (string) ($c['quest_envoye_le'] ?? ''), 'ouvertLe' => $ov, 'rempliLe' => $r,
+            'nouveau' => $r !== '' && ($lu === '' || $lu < $r)];
+    }
+    return $o;
+}
+
+/** Les réponses d'une candidature, dans l'ordre du questionnaire (titres de section compris). */
+function rc_quest_reponses(array $c, int $fid): ?array
+{
+    $em = strtolower(trim((string) $c['email']));
+    if ($em === '' || $fid <= 0) return null;
+    ensure_forms_schema();
+    $f = db()->prepare('SELECT name FROM crm_forms WHERE id = ?');
+    $f->execute([$fid]);
+    $nom = $f->fetchColumn();
+    if ($nom === false) return null;
+    $a = db()->prepare('SELECT field_id, value, submitted_at FROM crm_form_answers WHERE form_id = ? AND email = ?');
+    $a->execute([$fid, $em]);
+    $val = []; $le = '';
+    foreach ($a->fetchAll() as $r) { $val[(int) $r['field_id']] = (string) $r['value']; if ((string) $r['submitted_at'] > $le) $le = (string) $r['submitted_at']; }
+    if (!$val) return null;
+    $q = db()->prepare('SELECT id, label, ftype FROM crm_form_fields WHERE form_id = ? ORDER BY position, id');
+    $q->execute([$fid]);
+    $lignes = [];
+    foreach ($q->fetchAll() as $x) {
+        $v = $val[(int) $x['id']] ?? '';
+        if ($x['ftype'] === 'section') { $lignes[] = ['q' => (string) $x['label'], 'r' => '', 'type' => 'section']; continue; }
+        if ($v !== '' && $x['ftype'] === 'date' && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m)) {
+            $age = form_est_naissance(['ftype' => 'date', 'label' => $x['label']]) ? form_age($v) : null;
+            $v = "$m[3]/$m[2]/$m[1]" . ($age !== null ? " ($age ans)" : '');
+        }
+        $lignes[] = ['q' => (string) $x['label'], 'r' => $v, 'type' => (string) $x['ftype']];
+    }
+    // Pas de titre de section sans réponse dessous.
+    $out = [];
+    foreach ($lignes as $i => $l) {
+        if ($l['type'] === 'section') {
+            $suite = false;
+            for ($j = $i + 1; $j < count($lignes) && $lignes[$j]['type'] !== 'section'; $j++) if ($lignes[$j]['r'] !== '') { $suite = true; break; }
+            if (!$suite) continue;
+        }
+        $out[] = $l;
+    }
+    return ['formId' => $fid, 'nom' => (string) $nom, 'le' => $le, 'lignes' => $out];
 }
 
 /** Enregistre un modèle (création ou modification ; clé absente = conservée). */
@@ -421,11 +705,13 @@ function rc_sms_envoyer(array $c, string $texte, ?array $tpl, string $par, strin
 {
     [$num, $raison] = rc_mobile($c);
     if ($num === '') return ['ok' => false, 'error' => $raison];
+    [$texte, $garde, $qerr] = rc_poser_questionnaire($c, $texte, $par);
+    if ($qerr !== '') return ['ok' => false, 'error' => $qerr];
     $r = sms_api_send($num, $texte);
     if (!$r['ok']) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'échec SMSAPI')];
     $bcc = sms_bcc();
     if ($bcc !== '' && $bcc !== $num) sms_api_send($bcc, sms_copie_texte((string) $c['nom'], $num, $texte));
-    rc_fil(db(), (int) $c['id'], 'sms', '💬 SMS au ' . $num . $note . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $texte, $par);
+    rc_fil(db(), (int) $c['id'], 'sms', '💬 SMS au ' . $num . $note . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $garde, $par);
     if ($tpl) rc_apres_envoi((int) $c['id'], (string) $tpl['suite'], false, $par);
     else db()->prepare('UPDATE crm_rc_candidats SET maj_le = NOW() WHERE id = ?')->execute([(int) $c['id']]);
     return ['ok' => true, 'to' => $num];
@@ -490,12 +776,14 @@ function rc_mail_groupe(array $b, string $par): array
         $nom = (string) ($c['nom'] ?: $c['email']);
         if ($c['email'] === '') { $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => 'sans e-mail']; continue; }
         $x = rc_composer($m, $c);
+        [$texte, $garde, $qerr] = rc_poser_questionnaire($c, $x['texte'], $par);
+        if ($qerr !== '') { $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => $qerr]; continue; }
         $err = null;
-        if (!smtp_send((string) $c['email'], $x['objet'], $x['texte'], $err, [], text_to_email_html($x['texte'], $x['lang']))) {
+        if (!smtp_send((string) $c['email'], $x['objet'], $texte, $err, [], text_to_email_html($texte, $x['lang']))) {
             $echecs[] = ['id' => $id, 'nom' => $nom, 'raison' => $err ?: 'échec SMTP'];
             continue;
         }
-        rc_fil(db(), $id, 'mail', '✉ ' . $x['objet'] . ' · envoi groupé' . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $x['texte'], $par);
+        rc_fil(db(), $id, 'mail', '✉ ' . $x['objet'] . ' · envoi groupé' . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $garde, $par);
         rc_apres_envoi($id, $suite, false, $par);
         $envoyes++;
     }
@@ -609,10 +897,17 @@ function rc_mission_pdf(int $id, string $lang, ?string &$err, string &$nom): ?st
 function rc_route(string $method, string $path): ?array
 {
     rc_schema(db());
+    rc_quest_schema();
+    rc_questionnaire_semer();
     $par = rc_user();
     if ($method === 'GET' && $path === '/commerciaux') return rc_lire();
     if ($method === 'GET' && $path === '/commerciaux/compte') {
-        return ['ok' => true, 'n' => (int) db()->query("SELECT COUNT(*) FROM crm_rc_candidats WHERE etape = 'recu'")->fetchColumn()];
+        // À traiter = les candidatures « Reçu » + les questionnaires remplis pas encore lus.
+        $cs = db()->query('SELECT * FROM crm_rc_candidats')->fetchAll();
+        $et = rc_quest_etats($cs);
+        $n = 0;
+        foreach ($cs as $x) if ($x['etape'] === 'recu' || $et[(int) $x['id']]['nouveau']) $n++;
+        return ['ok' => true, 'n' => $n];
     }
 
     // Modèles d'e-mail de l'équipe
@@ -638,12 +933,13 @@ function rc_route(string $method, string $path): ?array
         $langues = implode(',', array_values(array_intersect(['fr', 'nl', 'en'], explode(',', (string) ($b['langues'] ?? 'fr,nl'))))) ?: 'fr';
         $statut = in_array($b['statut'] ?? '', ['ouvert', 'pourvu', 'ferme'], true) ? $b['statut'] : 'ouvert';
         $vals = [$titre, mb_substr(trim((string) ($b['secteur'] ?? '')), 0, 200), $langues, mb_substr(trim((string) ($b['annonce'] ?? '')), 0, 4000), $statut,
-            json_encode(rc_mission_propre($b['missionType'] ?? null, ['secteur' => $b['secteur'] ?? '', 'langues' => $langues]), JSON_UNESCAPED_UNICODE)];
+            json_encode(rc_mission_propre($b['missionType'] ?? null, ['secteur' => $b['secteur'] ?? '', 'langues' => $langues]), JSON_UNESCAPED_UNICODE),
+            is_numeric($b['formId'] ?? null) && (int) $b['formId'] > 0 ? (int) $b['formId'] : null];
         if ($id) {
-            $st = db()->prepare('UPDATE crm_rc_postes SET titre = ?, secteur = ?, langues = ?, annonce = ?, statut = ?, mission_type = ?, maj_le = NOW() WHERE id = ?');
+            $st = db()->prepare('UPDATE crm_rc_postes SET titre = ?, secteur = ?, langues = ?, annonce = ?, statut = ?, mission_type = ?, form_id = ?, maj_le = NOW() WHERE id = ?');
             $st->execute([...$vals, $id]);
         } else {
-            db()->prepare('INSERT INTO crm_rc_postes (titre, secteur, langues, annonce, statut, mission_type, par) VALUES (?, ?, ?, ?, ?, ?, ?)')->execute([...$vals, $par]);
+            db()->prepare('INSERT INTO crm_rc_postes (titre, secteur, langues, annonce, statut, mission_type, form_id, par) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute([...$vals, $par]);
             $id = (int) db()->lastInsertId();
         }
         audit_log('commercial_poste', 'crm_rc_postes', (string) $id, ['titre' => $titre, 'statut' => $statut]);
@@ -703,6 +999,10 @@ function rc_route(string $method, string $path): ?array
 
     if ($method === 'GET' && $act === '') return rc_detail($id);
     if ($method === 'GET' && $act === 'modeles') return rc_modeles($id);
+    if ($method === 'POST' && $act === 'quest-lu') {
+        db()->prepare('UPDATE crm_rc_candidats SET quest_lu_le = NOW() WHERE id = ?')->execute([$id]);
+        return rc_detail($id);
+    }
     if ($method === 'GET' && $act === 'mission') {
         $err = null; $nom = '';
         $pdf = rc_mission_pdf($id, (string) ($_GET['lang'] ?? $c['lang']), $err, $nom);
@@ -786,11 +1086,13 @@ function rc_route(string $method, string $path): ?array
             if ($pdf === null) return ['error' => 'pdf', 'message' => 'Feuille de mission : PDF impossible — ' . ($err ?: '?'), 'code' => 500];
             $pj[] = ['filename' => $nom, 'mime' => 'application/pdf', 'data' => $pdf];
         }
+        [$texte, $garde, $qerr] = rc_poser_questionnaire($c, $texte, $par);
+        if ($qerr !== '') return ['error' => 'questionnaire', 'message' => 'E-mail non parti : ' . $qerr . '.', 'code' => 422];
         $err = null;
         $ok = smtp_send($c['email'], $objet, $texte, $err, $pj, text_to_email_html($texte, $c['lang'] === 'nl' ? 'nl' : 'fr'));
         if (!$ok) return ['error' => 'envoi', 'message' => 'E-mail non parti : ' . ($err ?: 'échec SMTP'), 'code' => 502];
         $tpl = is_numeric($b['modele'] ?? null) ? rc_modele((int) $b['modele']) : null;
-        rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $texte, $par);
+        rc_fil(db(), $id, 'mail', "✉ $objet" . ($pj ? ' · 📎 ' . $pj[0]['filename'] : '') . ($tpl ? ' · modèle « ' . $tpl['nom'] . ' »' : '') . "\n\n" . $garde, $par);
         if ($tpl) rc_modele_servi((int) $tpl['id']);
         rc_apres_envoi($id, $tpl ? (string) $tpl['suite'] : 'mail', (bool) $pj, $par);
         return rc_detail($id);
@@ -808,7 +1110,15 @@ function rc_route(string $method, string $path): ?array
         return rc_detail($id);
     }
     if ($method === 'DELETE' && $act === '') {
-        // Effacement (RGPD) : la candidature, son fil, ses entrevues.
+        // Effacement (RGPD) : la candidature, son fil, ses entrevues, ses réponses au questionnaire commercial.
+        $forms = rc_quest_forms();
+        if ($forms && trim((string) $c['email']) !== '') {
+            $in = implode(',', array_map('intval', $forms));
+            try {
+                db()->prepare("DELETE FROM crm_form_answers WHERE email = ? AND form_id IN ($in)")->execute([strtolower(trim((string) $c['email']))]);
+                db()->prepare("DELETE FROM crm_form_tokens WHERE email = ? AND form_id IN ($in)")->execute([strtolower(trim((string) $c['email']))]);
+            } catch (Throwable $e) { /* tables absentes */ }
+        }
         db()->prepare('DELETE FROM crm_rc_fil WHERE cand_id = ?')->execute([$id]);
         db()->prepare('DELETE FROM crm_rc_entrevues WHERE cand_id = ?')->execute([$id]);
         db()->prepare('DELETE FROM crm_rc_candidats WHERE id = ?')->execute([$id]);
