@@ -4142,7 +4142,13 @@
   techniques spéciales), hors plans de l'Architecte », sous-tâche du countdown « préemption demandée au bailleur »
   (`CDN_PREEMPTION_V50`). Conditions du contrat : `marque_description`, `marque_depart`…, `conditions_suspensives_delai`
   (« Contrat », à la place de `delai_mobilier`). Vérification : workflow « Annexe 5 du DIP — registre légal ».
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (50) + `DIP_ANCIENS`
+- **Version 51 : exception à l'article 4.3.2** (client, 24 nov. 2026, annotation du point 13 de la réponse à Dour :
+  « à l'exception d'investissements ponctuels qui apporteraient une amélioration technique avec effets immédiats sur les
+  résultats du magasin : ex. évolution de la technologie ») — contrat 4.3.2 (et sa citation dans le DIP) : l'interdiction de
+  rénovation pendant cinq ans ne vise pas ces investissements ponctuels, que le Franchiseur justifie par écrit dans sa
+  Notification ; le préavis de six mois et le plafond de 150 € HT/m² restent. 15.4 (et sa citation) renvoie à l'exception.
+  FR + NL (NL à relire).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (51) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
