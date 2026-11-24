@@ -44,3 +44,24 @@ foreach (template_annex_files($tpl, '', 'fr') as $p) {
     $d = (string) ($p['data'] ?? '');
     echo '  · ' . ($p['filename'] ?? '?') . ' · ' . round(strlen($d) / 1024) . ' Ko · ' . (str_starts_with($d, '%PDF-') ? $pages($d) : ($p['mime'] ?? '?')) . "\n";
 }
+// Le dossier d'un DIP précis (son n° retenu, `dip_numero`) : l'annexe 5 générée avec lui et les fichiers
+// qui partent avec elle au téléchargement du dossier (lus à chaque téléchargement, dans SA langue).
+$num = preg_replace('/[^A-Za-z0-9-]/', '', (string) (getenv('DIP_NUMERO') ?: ''));
+if ($num !== '') {
+    echo "\nDossier du DIP n° $num :\n";
+    $q = $pdo->prepare("SELECT prospect FROM crm_doc_valeurs WHERE var_key = 'dip_numero' AND valeur = ? LIMIT 1");
+    $q->execute([$num]);
+    $p = $q->fetchColumn();
+    if (!$p) { echo "  introuvable (aucun candidat n'a ce n° retenu)\n"; exit(0); }
+    $d = $pdo->prepare("SELECT d.id, d.created_at, d.lang FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id WHERE d.prospect = ? AND t.code = ? ORDER BY d.id DESC LIMIT 1");
+    foreach (['dip', 'dip-annexe-5'] as $code) {
+        $d->execute([$p, $code]);
+        $r = $d->fetch();
+        echo '  · ' . $code . ' : ' . ($r ? 'document #' . $r['id'] . ' du ' . $r['created_at'] . ' (' . ($r['lang'] ?: 'fr') . ')' : 'pas généré') . "\n";
+        if ($r && $code === 'dip-annexe-5') {
+            foreach (template_annex_files($tpl, '', trim((string) $r['lang']) ?: 'fr') as $f) echo '      → joint au téléchargement : ' . ($f['filename'] ?? '?') . "\n";
+        }
+    }
+    $v = $pdo->prepare("SELECT COUNT(*) FROM crm_documents WHERE prospect = ? AND piece IN ('dip-docusign','dip-remise')");
+    try { $v->execute([$p]); echo '  · DIP verrouillé (DocuSign ou scan de remise déposé) : ' . ((int) $v->fetchColumn() ? 'oui' : 'non') . "\n"; } catch (Throwable $e) {}
+}

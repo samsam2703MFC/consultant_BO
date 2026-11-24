@@ -5,6 +5,11 @@ name: Annexe 5 du DIP — registre légal (comptes et extrait KRS)
 
 on:
   workflow_dispatch:
+    inputs:
+      dip_numero:
+        description: "N° d'un DIP dont on contrôle le dossier (facultatif)"
+        required: false
+        default: 'DIP-2026-1105-CB'
 
 jobs:
   diag:
@@ -17,7 +22,9 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_KEY: ${{ secrets.SSH_KEY }}
+          NUM_BRUT: ${{ inputs.dip_numero }}
         run: |
+          NUM=$(printf '%s' "$NUM_BRUT" | tr -cd 'A-Za-z0-9-')
           mkdir -p ~/.ssh
           if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
             echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
@@ -26,4 +33,4 @@ jobs:
           fi
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" 'php /dev/stdin' < tools/annexe5-registre.php
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" "DIP_NUMERO='$NUM' php /dev/stdin" < tools/annexe5-registre.php
