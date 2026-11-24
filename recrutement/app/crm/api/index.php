@@ -2909,9 +2909,9 @@ function doc_termes_ecrire(string $portee, array $valeurs): int
 // génération remplace par le Catalogue des postes (amenagement.ts) — bâtiment · matériel (crédit / leasing) · enseigne.
 // v46 (client, 5 nov. 2026 : « take off Autres dépenses relatives à l'Enseigne ») : l'annexe 8 n'a plus que les frais
 // d'aménagement lus dans le Catalogue des postes (informatique, sono, visite technique, plans retirés).
-const DIP_LIB_VERSION = 49;
+const DIP_LIB_VERSION = 50;
 /** Empreintes des versions NL précédentes par modèle : une NL retouchée n'est jamais écrasée. */
-const DIP_ANCIENS_NL = ['dip-page-garde' => ['d27e45212bf8110f3e4c3da26e351a1b6589a8f3'], 'dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '622b059885a64f062339abb178ed11a27f3800da', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658', '5ce374b250da044718e2d621f6125f25f7b42e8e', 'f1bb3c556e4507f4fd62afb4ee17aa647af2693a', 'da20c139025f57c05157370880e29abcd225b174', 'ca6677b2ae161c448bc2f9f5b734aff353622fcb', 'd3412e3364440e1529e7507fc4572df6a9f2d144', 'edc1934f8e3c51fe49973c865f00dbf10ea8423d'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255', '185d18c83b337e567e94a2c49440a773027372af', 'c84a0e4bd07d747ec87e55c17db6fd47c2a32098', 'c8ad9c38cc4c7af608827f4327f7e555b542046b'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17'], 'guide-pre-ouverture' => ['2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c', 'abcc1694ee3fa9ecbe32d162da2d96077fc717d5'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab', 'd3aeebfe7de2e55fec63d41d18a7e71ab377f336', '49d33e7b39bc90af2d85830d5f808e079fc66b0f']];
+const DIP_ANCIENS_NL = ['dip-page-garde' => ['d27e45212bf8110f3e4c3da26e351a1b6589a8f3'], 'dip' => ['dc00e3f1de9394bbfc3333efacbc8b6e9b51536d', '622b059885a64f062339abb178ed11a27f3800da', '9750f3033dffcee9bd53e5c3d80e04383cf900cd', 'b9bbb3d02848d6cac5460496ed6b4e3ac309ebc7', '99bbdeee0d0f953808fe4274563b67d883b623e6', 'e847680e0885b1010d397f663dbbf886aa69d62f', '21706426d925dbca0038cbe1aa6d7169d1e8f7f3', '369c7a62d440adb8d01b514f1078487ff5bb3245', 'c76d4ce552c96bb8f96165d3cf5b14e1066c5765', '0d174b4630bb2e9886fd305d79b791e37d5ef07c', 'a80084c86d541daa37974914b14ff20653681e6c', '43749f8c272ec813989c22d5e715ab2ff4222fd5', '20beece80340fe7b5b9c2a805cdf8413a9517658', '5ce374b250da044718e2d621f6125f25f7b42e8e', 'f1bb3c556e4507f4fd62afb4ee17aa647af2693a', 'da20c139025f57c05157370880e29abcd225b174', 'ca6677b2ae161c448bc2f9f5b734aff353622fcb', 'd3412e3364440e1529e7507fc4572df6a9f2d144', 'edc1934f8e3c51fe49973c865f00dbf10ea8423d', '8d69ca1256aafa8c002d454bf2d7ce369d249ec2'], 'dip-annexe-4' => ['e46351d7f3cfff50e71f6513ae4c47d922a1a0f5', '0e33f560e4103bd96c46b91053d56ad0ff45f780'], 'dip-annexe-6' => ['093f6c8a6728507fc059d2acc574a96807f580c6', '2e044e0d75a31dcf8fedf54a6add43a712603e97'], 'dip-annexe-7' => ['c007e2d958dcdf1959811a2b845c28620b14c61a', '25f7486c929e7dded0076950043f3939831d1263', '4c9c13518e9e460df4075cf1456af5c60270f81b', '26f40c857a6a54045764d914ac87ade3ddbcfb2b', '6e85ede0aadee2347f3b9fc06eb11a2473a74e91', '730f9683192cae5ccff79430fafd5ad7e74449aa', '2a482791ea1f95a99fefdcc38b5f8051015966dd', '7e357bbcd4502f8ea1447eec15ad40531bd98ca8', '7bbee9792c0365c900c71736722f24043ccd9cd1', 'f1963b7fc08d5cba432a6e77b5666031c1b8d5df', 'f768afedb0bf1e3ba5ec0e957c40e83576960255', '185d18c83b337e567e94a2c49440a773027372af', 'c84a0e4bd07d747ec87e55c17db6fd47c2a32098', 'c8ad9c38cc4c7af608827f4327f7e555b542046b', 'ebe4d543d7e9385474652c27b4e6df59bdcc40bc'], 'dip-annexe-13' => ['672973905fb43ec9e7227074a85cfabe0f03d2ac', '6f95fcae3834d644423ce484b213504b25b59174', '57cef7cc7ef473d6e237d0538fccf06f42208383', '29cd170494de9f6616ee5b43515a6bd3d304e55a', '885e8bb329b4f5965b0251444d30f6f92ee9730b', '1a016df9a3f51f38611d2465315a2e05ba0d8f87'], 'dip-annexe-1' => ['f83e8757588b11841024c55c10ce506f78b6639b'], 'contrat-associe' => ['2ed5d466b0277d96921718a3b2c24169fc573ad8', 'bcb284a5cdc136fa086ffaae311860a5ad058f75'], 'dip-annexe-11' => ['ffa83714a503ce6fb63fc55b4b0f932571ee5061'], 'guide-pre-ouverture-annexe-1' => ['cdf47f02dd8cec6e7aa799310c0651fd61195141', 'b6f566ebec1bc388b2ee52897178f209da0f96b5', '083ac375cd862e31f91bafbc5c3ffa940c0ec051', '1c4c30fd4dc62f1bf5faf81e061eb490ff573f17', '943dcc5e1b3a6c806206d31ca9c558093032cef4'], 'guide-pre-ouverture' => ['2a49c244e8e297116a040a6fa9eff269db448fbc'], 'guide-pre-ouverture-annexe-2' => ['0ff78f2e9a31d2a15bb61ad9bf368348e5a58e17'], 'dip-annexe-9' => ['d2b5f2f5101cf85fc11e7c0565a42b658f832cf2'], 'guide-formations-competences' => ['f4e43bf7ca9c549f6f736ee8c21b9d85758221fc', '7e85023d4251e187f93f607d8e0d0c47cf2b9dd4', 'e17f0fc41e434a72ca8dd13a9dcf291053a13d54', '2836f3d2a6b987dc35c4fb55ebce3218417daaf6'], 'dip-annexe-17' => ['81dc580af78d449e8176707c2c4201e42637c9f4', 'c912a164583e21cb876df631b57567752790866d', '247328ebeb274584264a005e38be1c3c68272d9c', 'abcc1694ee3fa9ecbe32d162da2d96077fc717d5', 'ea1485684b1f5193ebb0be67e5468a25ba95f607'], 'dip-annexe-8' => ['282e0a9a3b8d442dfc81e7867a05646c4ce08aab', 'd3aeebfe7de2e55fec63d41d18a7e71ab377f336', '49d33e7b39bc90af2d85830d5f808e079fc66b0f'], 'dip-annexe-0' => ['2c14d8c5eefb1087c495b88ff15a358ee6efed2f'], 'dip-annexe-10' => ['80c2e655edd338064616c00913f14bfd276162fe'], 'convention-pret' => ['4c9272f331d2d39b4d15d2ae33bdb68b78cea286'], 'pacte-actionnaires' => ['6e22e63f72c5946cb5cc134418be1b2f03477492'], 'avenant-contrat' => ['f6e573883f493f5499bedda391ffe7d56df39e85']];
 const DIP_ANCIENS_NOMS_NL = ['guide-pre-ouverture-annexe-1' => ['DIP · Bijlage 19 — Retroplanning van de opening'], 'guide-pre-ouverture-annexe-2' => ['DIP · Bijlage 20 — Commerciële begeleiding bij de opening en getrouwheid']];
 
 /** La bibliothèque néerlandaise : code => ['nom' => …, 'body' => …] ; vide si le fichier manque. */
@@ -2961,33 +2961,36 @@ function dip_nl_poser(int $id, string $code, array $t): string
 }
 const DIP_ANCIENS = [
     'dip-page-garde' => ['f129c2277ea55e536f6f5d99d773ef93ef9249b1'],
-    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7', '64203af6af26861d7536eff51b7451c692a26199', 'fd44413fdb36620e889eb009702f715d2f7f5550', 'a59d237530281ac3619d47990a7345be130f8419', '5a1d17d38d085a1a001eba1b5a4e1ab0367ea284', '347c3914e12803a9a8753ae9cb40b6822b6dd957', '5455b1367827427dab6053e0ce66e49c02d12e92', 'e00f26b73b5935d6da622e67e555e95c3ebcadfb', 'd1efbc9b9be3182b37cfdbec9a3438d832b1f689', 'fa6f02c393909311b1434135fac58ee804515bc5', '0ddb00aac338e6b6e5d5db23e3376210d0409ceb', 'fcf018c750d90d461329925f628b23f70c32ead0', 'd5ce8615b4b8a6945d0fe08b853061cf760b4ad9', '2d4e5c2b0ec1dcc795dd1eca41f61f2107b569ca', '2ea6bb37a64123cc8fc36d0353ba0bc52a85b5d0', 'c333184060eebb77c2e731c6c6165ebc919e3c65', 'c7159be9af057033bef9802ae969daa4d74b44d6'],
+    'dip' => ['5855e198926631533447565c2f823f4a844cc059', '3ff8b865acbbe68b838dc637cd9d04b1d81f45a3', 'e97c46aef505b73c8e710edd6ecfe6e014c5c3c2', '2fa3cfd8ed75d37fb93378b2f0d6fb8300189cbc', '621b577931296d76b72cd96e90356d1e75d5b51d', 'c0bfebad8fbf102cc720aef5b07a51ff01358dba', 'f555002acae300db4354c8730d7f214ff70658dc', '4ee9f2f0526be3264c8d6a970f6241caa9cd6440', 'ce4954e35f419cd5720962cf1616dbd3cb3f61af', '3ba047b25520afee6998477fbcfdeac85b790e88', 'a9a47e559580a89c24b8d09277244b88c182f189', '41f95d0bcafbd9550c99ebe0229ac17267c26b24', '5015fdb292077cc248db3881b65c1c17d6c7b06d', '926c4b883eb01f4764a8b6044027d1e59254b2b9', '6c3ae5e6531e40cc9b9a634fdb0ad48b9159fee7', '64203af6af26861d7536eff51b7451c692a26199', 'fd44413fdb36620e889eb009702f715d2f7f5550', 'a59d237530281ac3619d47990a7345be130f8419', '5a1d17d38d085a1a001eba1b5a4e1ab0367ea284', '347c3914e12803a9a8753ae9cb40b6822b6dd957', '5455b1367827427dab6053e0ce66e49c02d12e92', 'e00f26b73b5935d6da622e67e555e95c3ebcadfb', 'd1efbc9b9be3182b37cfdbec9a3438d832b1f689', 'fa6f02c393909311b1434135fac58ee804515bc5', '0ddb00aac338e6b6e5d5db23e3376210d0409ceb', 'fcf018c750d90d461329925f628b23f70c32ead0', 'd5ce8615b4b8a6945d0fe08b853061cf760b4ad9', '2d4e5c2b0ec1dcc795dd1eca41f61f2107b569ca', '2ea6bb37a64123cc8fc36d0353ba0bc52a85b5d0', 'c333184060eebb77c2e731c6c6165ebc919e3c65', 'c7159be9af057033bef9802ae969daa4d74b44d6', '0cc27b8d5fdb14ba69b928a59a2af0cad115e49e'],
     'dip-annexe-1' => ['bbf6fda49efc18dbb03c5cb9af1c10c73621b2e0', 'd55c5eba53565d3392613c50bc7a27d0d912a438', 'd34de7f6447802deb555df2b897848f249bdc457', '870a33629d8643117880da60a83ddccd1f93408c'],
     'dip-annexe-2' => ['457f1e56b0ce402be843b54c4d0ebc6dd935b171', '6529e7dcbce99221d4222c9b0559530242e40b6d'],
     'dip-annexe-3' => ['6dd821c15657cd5defdf385321a7c3bd5145c8c7', '1c57be99bb8af2a0ecc542c13827ee31e4bb7118'],
-    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9'],
+    'dip-annexe-4' => ['d3afd1f32fd4b41074cdafe57654d7ca35e65920', 'c082366c438490c3c28671ebf70cb4f003e7f84d', '3effb3f48cc65645456e1943ccc6803d6fe0c7f9', '198a938275f18cf90b76aa623ea4ac4ce3a8923e'],
     'dip-annexe-5' => ['059140a08ea41023ecbce011d4e527a1c5a74d21', '048e490761691c8e7a9e9ce768e03903f1407e81'],
     'dip-annexe-6' => ['34d081618ece33b9c56c717ea45b1fd0499a5c17', 'b4d2e44561c09f1109cbd77a07dec1575b1477f4', 'afc9fe47403c0aab40ed9ecaaa3fdd919d18ee72', 'a529c76f36942ee5ce3debdc390add7351729ed3'],
-    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f', '81fa54bd085313d16c76f8f370bfb9bb2129a1f7', 'f5d7ad1f3b0a4c79f194eb104a4eb9375d6f6bbd', '78f555af3ee6b67d1ce1ab58d16f83d6f40097d8', '32cf358925d825890b02da29898d7504ddeddc6d', '08c3bc09d6760013e2b729096949e3ab9466a315', 'c1b734a4a08316807a49b7562373953c2d4093dd', '6980b562258a7b9b1b61980b8e369efbd5371167', '2d7e9efc61ce1feb89e8a1a056b1e702bc97b4b9', '2155db40bfe39b082aac4cedc91561378fb7261f', '407bb03c32ebd4c510a154636f3f2419e37ad19e', '57e09f0689dc40afc9d2be5b9932679797f8344b'],
+    'dip-annexe-7' => ['7cf09cbc395f1f2bd79eac58cff43be418054967', '6a1ec5847453f08e694da05d1a46277aaab31983', '4b58dab12800118c55934a16a73fb509f51beef8', '224b35e3576394841c5501b8e832bbd18dff0439', '0fa8406aed88a4f64bdbedf8b5edf80d527d151e', '6ae98eca0d30942684c898f862552da2ed2c2129', '228ef95f2195aa009357d093764c09456909580f', '2066e1a4926030023c68aeeb428e1b0e31401a99', 'b44163964a21f0d519f5810a15089e7a31b56df1', '89c797ee1b117818a289ac86d7d3bd838e7695a6', '8e100be9da36f8610b37e96368b43a05581c0715', '5e2e393aa36f84625511a9cfef7780d0b9f14e15', '8e7fdf6378aad7899f202c0c2fb88f7733bb4662', 'e0a1189f6dcdb88422a17a4cc5ec2faf4094fe7f', '81fa54bd085313d16c76f8f370bfb9bb2129a1f7', 'f5d7ad1f3b0a4c79f194eb104a4eb9375d6f6bbd', '78f555af3ee6b67d1ce1ab58d16f83d6f40097d8', '32cf358925d825890b02da29898d7504ddeddc6d', '08c3bc09d6760013e2b729096949e3ab9466a315', 'c1b734a4a08316807a49b7562373953c2d4093dd', '6980b562258a7b9b1b61980b8e369efbd5371167', '2d7e9efc61ce1feb89e8a1a056b1e702bc97b4b9', '2155db40bfe39b082aac4cedc91561378fb7261f', '407bb03c32ebd4c510a154636f3f2419e37ad19e', '57e09f0689dc40afc9d2be5b9932679797f8344b', '1fb5fccb360d135335f7874712b879eb1d2507d6'],
     'dip-annexe-8' => ['99a50fe476a5372a7a55f7868a4ec8d05dfe4274', '22053e5a780feceec719b86e4a18206c08c500c1', '94b5a889a4d1d34d5d8a76b7e8a88f5757c9f477', 'fb3af69a42735dceaf1aec7a719c89cc5b062bf3', '7e59bf54f7a42ad62dd54db4743869f9d14f3251'],
     'dip-annexe-9' => ['7724d5b1918f315a68d9f15aa215c1b1f9068104', '2a8f0a3ad746bacb6be7650ffd39d748e792145c', '780118735cc3c7ede5566cef998687074d1cce3c'],
-    'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f'],
+    'dip-annexe-10' => ['ed8c837c8410f0de1c80bc30ed382a7d34a4b56f', '6766c2489c9902b32c581d1b8fc91e6842afda68'],
     'dip-annexe-11' => ['39058d8541e8c740b31b49badf8eebdc0cd23419'],
-    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75', '9432025a9d1849f49ee13feb258166fddc6efae2', '31cbf80a9775da0db18d8151832ae0f0244f7e1c'],
-    'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0'],
-    'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c'],
-    'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd', 'a5ac5ebd1f79b91fd44a8806ced1e3a951eafa86', '5563aa1082fe9e487310bb2ba035238482aeeacf', '21042af6d8ad1ec3485ec42e8d984c2c2d84f9ff'],
+    'dip-annexe-13' => ['b7ab407f6125be3fbeb4a70859e45ad4f1e7fe06', '88d5e2754c9c37ed5e8863432f18c4f83fe3a61d', '620b63410220b65e5c76b31fcc609ba1dd508a61', '287b85abee03cee386cf1f98b88c07958d4d258c', '31c44ad126f7659914ed461eb200f6a485cd10c4', 'c3ccb1bde6715e11626550f637f330591791fc75', '9432025a9d1849f49ee13feb258166fddc6efae2', '31cbf80a9775da0db18d8151832ae0f0244f7e1c', 'd29dcbff59bfa74952444b6f1ed0aa5882df2077'],
+    'pacte-actionnaires' => ['4f41f10d4d2fd94c9f25267a5d969ecffe761dc0', 'ba4617bb7ea8f73af66f518bdd618eb2b2181b0e'],
+    'contrat-associe' => ['15c1158c006555f22b43e347f7e50964bb21e12c', 'cc11c4452b9898d552047795ad7d3ca8d19390f4'],
+    'guide-pre-ouverture-annexe-1' => ['cb5764ead8d6ee830fa3ead4abb51ce3ab4a5dfd', 'a5ac5ebd1f79b91fd44a8806ced1e3a951eafa86', '5563aa1082fe9e487310bb2ba035238482aeeacf', '21042af6d8ad1ec3485ec42e8d984c2c2d84f9ff', '3d58aea32b7fde7323b8a13855acae403397e5a7'],
     'guide-pre-ouverture' => ['7431e9420eae362286906cfc71c6111b0365174c'],
     'guide-pre-ouverture-annexe-2' => ['a3c450bb59018a7b217c5500cfb4db97a9e3679c'],
     'guide-formations-competences' => ['efe45be77fb1db34d4d78f8ea33a2b3f4be36127', 'fb0b3dbf73144ae2c1e1e50ee1f612da2a0cfcb1', 'ef711bdb108054832825a44c695977bf59ddda3c', '5cd25a25b5de56bb3ca57a8ed11d326ada0f9c31'],
-    'dip-annexe-17' => ['753ed4a4d7447c67a510ae520f6318568a246d6d', 'fd732493c290afe7f140d24f4e0cd86b2d797534', '66c775f972e36817167fa5e422e5c776b7db2af5', '52cc37fbb9cd2b6e90a703622a9b6863465a5a05'],
+    'dip-annexe-17' => ['753ed4a4d7447c67a510ae520f6318568a246d6d', 'fd732493c290afe7f140d24f4e0cd86b2d797534', '66c775f972e36817167fa5e422e5c776b7db2af5', '52cc37fbb9cd2b6e90a703622a9b6863465a5a05', '17bb255a4ba6cfdf600a71515428841f65187cd4'],
+    'dip-annexe-0' => ['93a4e8ba46abdf53a1624b94e26c1ee492956928'],
+    'convention-pret' => ['d408ae92d1f9c93539e36bd3d883a4c1777c28fd'],
+    'avenant-contrat' => ['e4aeb2d528192ff1aa89d918e90ad814155185fb'],
 ];
 /** Noms des versions précédentes : renommés, jamais un nom choisi par le client. */
 const DIP_ANCIENS_NOMS = ['guide-pre-ouverture-annexe-1' => ['DIP · Annexe 19 — Rétro-planning de l’ouverture'], 'guide-pre-ouverture-annexe-2' => ['DIP · Annexe 20 — Accompagnement commercial à l’ouverture et fidélisation'], 'dip-annexe-7' => ['DIP · Annexe 7 — Projet de contrat de franchise'], 'dip-annexe-10' => ['DIP · Annexe 10 — Exemple de bail commercial et notions obligatoires']];
 /** Valeurs par défaut des versions précédentes : remplacées, jamais un choix du client. */
 /** Défaut du territoire d'avant le 5 nov. 2026 (« L'emplacement exacte… » : faute d'accord). */
 const DIP_TERRITOIRE_DEFAUT_AVANT = 'L’emplacement exacte n’étant pas encore défini avec précision, le territoire sera défini à la signature du contrat';
-const DIP_ANCIENS_DEFAUTS = ['lieu_remise' => ['……………………'], 'garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
+const DIP_ANCIENS_DEFAUTS = ['lieu_remise' => ['……………………'], 'garantie_bancaire' => ['40.000 € (quarante mille euros)'], 'redevance_marketing' => ['1,5 % (un et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '2,5 % (deux et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré'], 'franchiseur_bce' => [''], 'franchiseur_siege' => [''], 'ref_territoire' => ['l’annexe « Zone de chalandise »'], 'territoire' => [DIP_TERRITOIRE_DEFAUT_AVANT]];
 
 /** Type de document d'un modèle de la lib : « dip » (défaut) ou « contrat » (créé s'il manque). */
 function dip_type_de(array $m): int
@@ -3196,6 +3199,7 @@ function crm_dip_maj(): void
             $bilan[$m['code'] . ' (rattachée)'] = $m['parent'];
         }
         crm_redevances_2026_11();
+        crm_dip_v50_2026_11();
         setting_put('dip_lib_version', (string) DIP_LIB_VERSION);
         setting_put('dip_maj_bilan', json_encode(['version' => DIP_LIB_VERSION, 'modeles' => $bilan], JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('dip_maj: ' . $e->getMessage()); }
@@ -3240,6 +3244,117 @@ function crm_redevances_2026_11(): void
         setting_put('redevances_2026_11', date('c'));
         setting_put('redevances_2026_11_bilan', json_encode(['avant' => $avant, 'lieux_non_touches' => $lieux], JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('redevances_2026_11 : ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois du DIP v50 (client, 24 nov. 2026 : réponse aux observations du candidat de Dour,
+ * DIP-2026-1105-CB). Drapeau `dip_v50_2026_11`, bilan `dip_v50_2026_11_bilan`. Ne touche qu'une valeur
+ * restée à l'ancien défaut ; une valeur posée par le client est gardée et nommée.
+ *  · Redevance marketing 2,5 % → 2 % : condition du RÉSEAU (FR et NL) et défauts des variables ; un lieu adapté
+ *    n'est pas touché. Compte de résultat du référentiel (`impl_pnl`, « Marketing national ») 2,5 → 2 %.
+ *  · Asima sp. z o.o. : n° KRS et siège dans les conditions du réseau (pacte d'actionnaires), s'ils sont vides.
+ *  · Dour (l'emplacement dont la ville est Dour) : communication de lancement 1.500 € HT et redevance de
+ *    marque à 0 % pendant 12 mois (`marque_depart` oui), conditions propres au lieu (`opp:<id>`).
+ *  · Réseau du DIP (`reseau_dip`) : 2023 = un contrat résilié par le membre (Quaregnon), raison familiale.
+ *  · Catalogue des postes : « Bureau d'études techniques » précisé (stabilité, techniques spéciales ; hors
+ *    plans de l'Architecte, compris dans le droit d'entrée).
+ *  · Countdown : la sous-tâche « Droit de préemption sur l'immeuble » devient « demandé au bailleur ».
+ */
+const DIP_V50_MKT = ['2,5 % (deux et demi pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré', '2 % (deux pour cent) du Chiffre d’Affaires mensuel du Franchisé au titre du mois considéré',
+    '2,5 % (tweeënhalf procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand', '2 % (twee procent) van de maandelijkse Omzet van de Franchisenemer voor de betrokken maand'];
+const DIP_V50_BET = ['Bureau d’études techniques', 'Bureau d’études techniques (stabilité, techniques spéciales), hors plans de l’Architecte'];
+const DIP_V50_DOUR = [
+    'com_lancement' => '1.500 € HT (mille cinq cents euros hors taxes)', 'com_lancement.nl' => '1.500 € excl. btw (duizend vijfhonderd euro exclusief btw)',
+    'marque_depart' => 'oui', 'redevance_marque_depart_taux' => '0 % (zéro pour cent)', 'redevance_marque_depart_taux.nl' => '0 % (nul procent)',
+    'redevance_marque_depart_duree' => 'douze (12)', 'redevance_marque_depart_duree.nl' => 'twaalf (12)',
+];
+function crm_dip_v50_2026_11(): void
+{
+    if (setting('dip_v50_2026_11') !== null) return;
+    $b = [];
+    try {
+        doc_termes_schema();
+        $pdo = db();
+        $lire = $pdo->prepare('SELECT valeur FROM crm_doc_termes WHERE portee = ? AND var_key = ?');
+        $ecr = $pdo->prepare("INSERT INTO crm_doc_termes (portee, var_key, valeur, par) VALUES (?, ?, ?, 'Mise à jour du DIP (v50)') ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)");
+        $val = function (string $portee, string $k) use ($lire) { $lire->execute([$portee, $k]); $v = $lire->fetchColumn(); return $v === false ? null : (string) $v; };
+        // Marketing 2 % (réseau)
+        foreach (['redevance_marketing' => [DIP_V50_MKT[0], DIP_V50_MKT[1]], 'redevance_marketing.nl' => [DIP_V50_MKT[2], DIP_V50_MKT[3]]] as $k => [$de, $a]) {
+            $v = $val('reseau', $k);
+            if ($v === $de) { $ecr->execute(['reseau', $k, $a]); $b['marketing'][$k] = '2,5 → 2'; } else $b['marketing'][$k] = $v === null ? 'non saisi (défaut)' : 'gardé : ' . $v;
+        }
+        $pdo->prepare("UPDATE crm_doc_variables SET default_value = ? WHERE var_key = 'redevance_marketing' AND default_value = ?")->execute([DIP_V50_MKT[1], DIP_V50_MKT[0]]);
+        if (doc_var_nl_col()) $pdo->prepare("UPDATE crm_doc_variables SET default_value_nl = ? WHERE var_key = 'redevance_marketing' AND default_value_nl = ?")->execute([DIP_V50_MKT[3], DIP_V50_MKT[2]]);
+        // Asima sp. z o.o. (pacte d'actionnaires)
+        foreach (['franchiseur_bce' => '0000960478', 'franchiseur_siege' => 'ul. Stanisława Leszczyńskiego 4/29, 50-078 Wrocław (Pologne)', 'franchiseur_siege.nl' => 'ul. Stanisława Leszczyńskiego 4/29, 50-078 Wrocław (Polen)'] as $k => $a) {
+            $v = $val('reseau', $k);
+            if ($v === null || trim($v) === '' || ($k === 'franchiseur_bce' && !str_contains($v, '0000960478'))) { $ecr->execute(['reseau', $k, $a]); $b['asima'][$k] = $v === null || trim($v) === '' ? 'posé' : 'remplacé (était : ' . $v . ')'; }
+            else $b['asima'][$k] = 'gardé';
+        }
+        // Dour : conditions propres au lieu
+        $b['dour'] = [];
+        foreach ($pdo->query("SELECT id FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'")->fetchAll() as $o) {
+            $portee = 'opp:' . (int) $o['id'];
+            foreach (DIP_V50_DOUR as $k => $a) {
+                $v = $val($portee, $k);
+                if ($v === null || trim($v) === '') { $ecr->execute([$portee, $k, $a]); $b['dour'][$portee][$k] = 'posé'; } else $b['dour'][$portee][$k] = 'gardé : ' . $v;
+            }
+        }
+        // Réseau du DIP : 2023, Quaregnon résilié par le franchisé (raison familiale)
+        $rd = $val('reseau', 'reseau_dip');
+        $j = $rd ? json_decode($rd, true) : null;
+        if (!is_array($j)) $j = ['filialesBe' => '0', 'filialesAutres' => '0', 'franchises' => '', 'annees' => [
+            ['an' => '2025', 'membres' => '2', 'conclus' => '1', 'resilFr' => '0', 'resilMb' => '0', 'nonRenouv' => '0'],
+            ['an' => '2024', 'membres' => '2', 'conclus' => '0', 'resilFr' => '0', 'resilMb' => '0', 'nonRenouv' => '0'],
+            ['an' => '2023', 'membres' => '2', 'conclus' => '0', 'resilFr' => '0', 'resilMb' => '0', 'nonRenouv' => '0']]];
+        $fait = false;
+        foreach ($j['annees'] as &$a) {
+            if (($a['an'] ?? '') !== '2023') continue;
+            if (in_array(trim((string) ($a['resilMb'] ?? '')), ['', '0'], true)) { $a['resilMb'] = '1'; $fait = true; }
+            if (trim((string) ($a['resilRaison'] ?? '')) === '') { $a['resilRaison'] = 'Familiale'; $fait = true; }
+        }
+        unset($a);
+        if ($fait) { $ecr->execute(['reseau', 'reseau_dip', json_encode($j, JSON_UNESCAPED_UNICODE)]); $b['reseau_dip'] = $rd ? 'complété (2023)' : 'créé (2023)'; } else $b['reseau_dip'] = 'gardé';
+        // Catalogue : bureau d'études
+        try {
+            $n = $pdo->prepare('UPDATE crm_loc_ref_lignes SET crm_loc_refl_produit = ? WHERE crm_loc_refl_produit = ?');
+            $n->execute([DIP_V50_BET[1], DIP_V50_BET[0]]);
+            $b['bet'] = $n->rowCount();
+        } catch (Throwable $e) { $b['bet'] = 'table absente'; }
+        // Compte de résultat du référentiel : marketing 2,5 → 2 %
+        $raw = setting('impl_pnl');
+        $pnl = $raw ? json_decode($raw, true) : null;
+        $b['pnl'] = 'défaut';
+        if (is_array($pnl) && is_array($pnl['items'] ?? null)) {
+            $b['pnl'] = 'gardé';
+            foreach ($pnl['items'] as &$it) {
+                if (!is_array($it['postes'] ?? null)) continue;
+                foreach ($it['postes'] as &$po) {
+                    if (($po['key'] ?? '') !== 'marketing_pct') continue;
+                    if (abs((float) ($po['pct'] ?? 0) - 2.5) < 0.001) { $po['pct'] = 2.0; $b['pnl'] = '2,5 → 2'; } else $b['pnl'] = 'gardé : ' . ($po['pct'] ?? '');
+                }
+                unset($po);
+            }
+            unset($it);
+            if ($b['pnl'] === '2,5 → 2') { setting_put('impl_pnl_avant_v50', $raw); setting_put('impl_pnl', json_encode($pnl, JSON_UNESCAPED_UNICODE)); }
+        }
+        // Countdown : préemption demandée au bailleur
+        try {
+            require_once __DIR__ . '/lib/countdown.php';
+            $de = ['"t":"Droit de préemption sur l’immeuble"', '"info":"En cas de vente à un tiers, priorité d’achat au franchiseur : 60 jours pour acquérir aux mêmes conditions."'];
+            $a = ['"t":"' . CDN_PREEMPTION_V50[0] . '"', '"info":"' . CDN_PREEMPTION_V50[1] . '"'];
+            $nb = 0;
+            foreach (['crm_cdn_modele', 'crm_cdn_points'] as $t) {
+                $u = $pdo->prepare("UPDATE $t SET sous = REPLACE(REPLACE(sous, ?, ?), ?, ?) WHERE sous LIKE ?");
+                $u->execute([$de[0], $a[0], $de[1], $a[1], '%Droit de préemption sur l’immeuble"%']);
+                $nb += $u->rowCount();
+            }
+            $b['countdown'] = $nb;
+        } catch (Throwable $e) { $b['countdown'] = 'tables absentes'; }
+        audit_log('dip_v50', 'legal', 'DIP v50', $b);
+        setting_put('dip_v50_2026_11', date('c'));
+        setting_put('dip_v50_2026_11_bilan', json_encode($b, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('dip_v50_2026_11 : ' . $e->getMessage()); }
 }
 
 /**
@@ -6677,7 +6792,7 @@ function crm_loc_seed_ref(): void
         // Catalogue de départ : les lignes de chaque poste (somme = brut du poste).
         // Base de l'investissement — à affiner ligne par ligne dans l'onglet Catalogue.
         $lignes = [
-            ['honoraires', 'Bureau d’études techniques', 'bureau_etudes', 7500],
+            ['honoraires', DIP_V50_BET[1], 'bureau_etudes', 7500],
             ['honoraires', 'Coordination sécurité', 'bureau_etudes', 3500],
             ['honoraires', 'Études de sol & mesurage', 'bureau_etudes', 4000],
             ['gros_oeuvre', 'Démolition & évacuation', 'entreprise_generale', 12500],
@@ -10883,6 +10998,7 @@ const DOSSIER_TRAD_2026_10 = [
     'Peinture & finitions' => ['Schilderwerken & afwerking', 'Painting & finishes'],
     'Architecte & permis' => ['Architect & vergunning', 'Architect & permit'],
     'Bureau d’études techniques' => ['Technisch studiebureau', 'Engineering consultancy'],
+    'Bureau d’études techniques (stabilité, techniques spéciales), hors plans de l’Architecte' => ['Technisch studiebureau (stabiliteit, speciale technieken), buiten de plannen van de Architect', 'Engineering consultancy (structural, special systems), excluding the Architect’s plans'],
     'Coordination sécurité' => ['Veiligheidscoördinatie', 'Safety coordination'],
     'Études de sol & mesurage' => ['Bodemonderzoek & opmeting', 'Soil survey & measurement'],
     'Aménagement de la salle' => ['Inrichting van de zitruimte', 'Seating area fit-out'],

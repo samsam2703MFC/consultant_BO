@@ -860,7 +860,7 @@ function legal_piece_deposer(?string $user): array
  * (`crm_doc_termes`, portée « reseau » ; `<clé>.nl` pour l'office en néerlandais), jamais
  * demandées dans Générer. Ici : le texte du certificat (pdftotext) et ce qu'on y reconnaît.
  */
-const LEGAL_VARS_ANNEXE = ['dip-annexe-2' => ['marque_office', 'marque_titulaire', 'marque_date', 'marque_numero', 'marque_classes']];
+const LEGAL_VARS_ANNEXE = ['dip-annexe-2' => ['marque_description', 'marque_office', 'marque_titulaire', 'marque_date', 'marque_numero', 'marque_classes']];
 
 /** Le texte d'un PDF (pdftotext de poppler, présent en production). '' si illisible. */
 function legal_pdf_texte(string $pdf): string
@@ -927,6 +927,19 @@ function legal_lire_marque(string $t): array
     } elseif (preg_match('#BOIP|OBPI|BBIE|Benelux#iu', $tx)) {
         $champs['marque_office'] = 'l’Office Benelux de la Propriété intellectuelle (OBPI)';
         $champs['marque_office.nl'] = 'het Benelux-Bureau voor de Intellectuele Eigendom (BBIE)';
+    }
+    // DIP v50 : la marque décrite comme au certificat — (540) le signe, (550) le type (figurative, verbale…).
+    $signe = $apres(['#\(\s*540\s*\)\s*[:\-]?\s*(?:[^\n]{0,30}(?:marque|mark|merk)[^\n]*\n\s*)?([^\n]{2,80})#iu']);
+    if ($signe === '' || !preg_match('#atelier#iu', $signe)) $signe = 'L’ATELIER BY';
+    $type = $apres(['#\(\s*550\s*\)\s*[:\-]?\s*(?:[^\n]{0,30}(?:type|nature|soort)[^\n]*\n\s*)?([^\n]{2,60})#iu']);
+    $types = [['#figurati|beeld|image#iu', 'marque figurative', 'beeldmerk'], ['#verbal|word|woord|mot#iu', 'marque verbale', 'woordmerk'], ['#position|positie#iu', 'marque de position', 'positiemerk']];
+    foreach ($types as [$re, $fr, $nl]) {
+        if ($type !== '' && preg_match($re, $type)) {
+            $ue = ($champs['marque_office.nl'] ?? '') !== '' && str_contains($champs['marque_office'] ?? '', 'Union');
+            $champs['marque_description'] = ($ue ? 'de l’Union européenne ' : '') . '« ' . $signe . ' », ' . $fr;
+            $champs['marque_description.nl'] = ($ue ? 'van de Europese Unie ' : '') . '“' . $signe . '”, ' . $nl;
+            break;
+        }
     }
     return $champs;
 }

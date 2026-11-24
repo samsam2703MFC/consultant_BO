@@ -31,6 +31,10 @@ const T = {
     poste: 'Poste', detail: 'Détail', precisions: 'Précisions', financement: 'Financement', montant: 'Coût estimé HT',
     credit: 'Crédit', leasing: 'Leasing', stA: 'Sous-total bâtiment', stB: 'Sous-total matériel', stC: 'Sous-total enseigne',
     total: 'Total estimé HT (bâtiment + matériel + enseigne)',
+    rappro: 'Rapprochement avec l’investissement global (annexe 0)',
+    rapproIntro: 'L’annexe 8 ne détaille que l’aménagement. L’investissement global du dossier d’implantation comprend aussi les postes ci-dessous.',
+    rapproAmen: 'Aménagement, matériel et enseigne (ci-dessus)', rapproEcart: 'Ajustements propres au dossier (surfaces, devis, provision)',
+    rapproTotal: 'Investissement global du dossier d’implantation (annexe 0)',
   },
   nl: {
     intro: 'Bedragen uit het referentiekader van het netwerk (catalogus van de posten), excl. btw.',
@@ -43,6 +47,10 @@ const T = {
     poste: 'Post', detail: 'Detail', precisions: 'Details', financement: 'Financiering', montant: 'Geschatte kost excl. btw',
     credit: 'Krediet', leasing: 'Leasing', stA: 'Subtotaal gebouw', stB: 'Subtotaal materiaal', stC: 'Subtotaal uithangbord',
     total: 'Geschat totaal excl. btw (gebouw + materiaal + uithangbord)',
+    rappro: 'Aansluiting op de totale investering (bijlage 0)',
+    rapproIntro: 'Bijlage 8 geeft enkel de inrichting in detail. De totale investering van het inplantingsdossier omvat ook de onderstaande posten.',
+    rapproAmen: 'Inrichting, materiaal en uithangbord (hierboven)', rapproEcart: 'Aanpassingen eigen aan het dossier (oppervlakten, offertes, provisie)',
+    rapproTotal: 'Totale investering van het inplantingsdossier (bijlage 0)',
   },
 }
 
@@ -53,12 +61,12 @@ const natureDe = (p: ImplRefPoste): NatureAnnexe8 => (p.annexe8 ?? '') as Nature
 export function libellesAnnexe8(ref: ImplReseau | null | undefined): string[] {
   if (!ref) return []
   const l: string[] = []
-  for (const p of ref.postes) if (natureDe(p)) { l.push(p.libelle); for (const x of p.lignes) l.push(x.produit) }
+  for (const p of ref.postes) if (natureDe(p)) { l.push(p.libelle); for (const x of p.lignes) l.push(x.produit) } else if (posteBrut(p) > 0) l.push(p.libelle)
   return [...new Set(l.filter((x) => x.trim()))]
 }
 
 /** Le contenu de l'annexe 8 (tableaux, pas de flexbox : wkhtmltopdf). Null : pas de référentiel lisible. */
-export function amenagementHtml(ref: ImplReseau | null | undefined, surface: number | null, lang: Lang = 'fr', trad: Record<string, string> = {}): string | null {
+export function amenagementHtml(ref: ImplReseau | null | undefined, surface: number | null, lang: Lang = 'fr', trad: Record<string, string> = {}, invest: number | null = null): string | null {
   if (!ref?.postes?.some((p) => natureDe(p))) return null
   const t = T[lang]
   const L = (s: string) => (lang === 'nl' ? trad[s] || s : s)
@@ -107,5 +115,17 @@ export function amenagementHtml(ref: ImplReseau | null | undefined, surface: num
   h += tableForfait(t.titreB, t.sousB, mat, totB, t.stB, true)
   h += tableForfait(t.titreC, '', ens, totC, t.stC, false)
   h += `<table style="page-break-inside:avoid"><tr><td style="background:#8D1D2C;color:#fff"><strong>${t.total}</strong></td><td style="background:#8D1D2C;color:#fff;${N}"><strong>${e(totA + totB + totC)}</strong></td></tr></table>\n`
+  // Rapprochement (DIP v50, observations du candidat de Dour) : annexe 8 + postes hors annexe 8 = investissement de l'annexe 0.
+  if (invest && invest > 0) {
+    const hors = ref.postes.filter((p) => !natureDe(p) && posteBrut(p) > 0)
+    const somme = totA + totB + totC + tot(hors)
+    const ecart = invest - somme
+    let r = `<div style="page-break-inside:avoid"><p class="dip-intro" style="margin-top:5mm"><strong>${t.rappro}</strong></p>\n<p>${t.rapproIntro}</p>\n`
+    r += `<table><tbody><tr>${cel(t.rapproAmen)}${cel(e(totA + totB + totC), N)}</tr>`
+    for (const p of hors) r += `<tr>${cel(esc(L(p.libelle)))}${cel(e(posteBrut(p)), N)}</tr>`
+    if (Math.abs(ecart) >= 1) r += `<tr>${cel(t.rapproEcart)}${cel((ecart < 0 ? '− ' : '') + e(Math.abs(ecart)), N)}</tr>`
+    r += `<tr><td style="${G}"><strong>${t.rapproTotal}</strong></td><td style="${N};${G}"><strong>${e(invest)}</strong></td></tr></tbody></table></div>\n`
+    h += r
+  }
   return h
 }

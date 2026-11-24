@@ -713,7 +713,8 @@ export const poserTraductionsAmenagement = (m: Record<string, string>) => { amen
 export function expandAmenagement(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-amenagement')) return body
   const s = nombreFr(values.__surface_pdv) || nombreFr(values.pdv_surface)
-  return body.replace(MARQUE_AMENAGEMENT, (m) => amenagementHtml(amenRef, s > 0 ? s : null, lang === 'nl' ? 'nl' : 'fr', amenTrad) ?? m)
+  const inv = nombreFr(values.__invest_dossier)
+  return body.replace(MARQUE_AMENAGEMENT, (m) => amenagementHtml(amenRef, s > 0 ? s : null, lang === 'nl' ? 'nl' : 'fr', amenTrad, inv > 0 ? inv : null) ?? m)
 }
 
 export function expandDocCharts(body: string, values: Record<string, string>, lang: LangDoc = 'fr'): string {

@@ -65,3 +65,11 @@ if ($num !== '') {
     $v = $pdo->prepare("SELECT COUNT(*) FROM crm_documents WHERE prospect = ? AND piece IN ('dip-docusign','dip-remise')");
     try { $v->execute([$p]); echo '  · DIP verrouillé (DocuSign ou scan de remise déposé) : ' . ((int) $v->fetchColumn() ? 'oui' : 'non') . "\n"; } catch (Throwable $e) {}
 }
+// DIP v50 (réponse aux observations du candidat de Dour) : la mise à jour des modèles et sa reprise.
+if (function_exists('crm_dip_maj')) {
+    crm_dip_maj();
+    echo "\nModèles du DIP : version " . (setting('dip_lib_version') ?? '?') . "\n";
+    $mb = json_decode((string) setting('dip_maj_bilan'), true);
+    foreach ((array) ($mb['modeles'] ?? []) as $k => $v) if ($v !== 'à jour') echo "  · $k : $v\n";
+    echo 'Reprise v50 : ' . (setting('dip_v50_2026_11') ?? '—') . "\n  " . (setting('dip_v50_2026_11_bilan') ?? '') . "\n";
+}

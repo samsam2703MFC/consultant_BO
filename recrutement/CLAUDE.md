@@ -4106,7 +4106,43 @@
   des manquements résiliables avec mise en demeure (contrat 12.1.2 ET sa citation dans le DIP) cite « article 4.4.4 …
   pendant la période où elle est obligatoire » ; 4.4.4 dit que l'absence RÉPÉTÉE pendant cette période est un manquement au
   sens de 12.1.2 (après, la visio reste souhaitée, sans sanction). FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (49) + `DIP_ANCIENS`
+- **Version 50 : réponse aux observations du candidat de Dour** (client, 24 nov. 2026 : DIP-2026-1105-CB, 28 points,
+  réponse « Avant / Proposition / Après / Explication » remise au candidat) — FR + NL (NL à relire), à faire relire par
+  l'avocat. **DIP** : confidentialité réciproque, 15.000 € (et « par le candidat ») · « à jour à la date du présent
+  document, le {{ date }} » · franchiseur = **Asima sp. z o.o.** (spółka z o.o., 5 000,00 PLN, KRS 0000960478, REGON,
+  NIP, représentant ; plus de « sprl / 250 € / BCE ») partout, en-tête des contrats compris, n° KRS et siège dans les
+  conditions du réseau (pacte) · marque = `marque_description` (signe et type tels qu'au certificat, variable de
+  l'annexe 2, lue par `legal_lire_marque` — (540) / (550)) · tableau des points de vente (Corbais magasin mère 2002,
+  Halle pilote hors franchise 2006-2025 puis franchisé 2026, Gosselies 2022, Quaregnon 2022-2023 fermé pour raison
+  familiale, Sombreffe 2025), « testé depuis 2002 », section III rédigée (plus « NÉANT ») · renonciation du savoir-faire
+  retirée, redevance d'assistance = contrepartie d'un savoir-faire documenté (DIP et 8.2.2) · annexes 0 et 4 : le CA de
+  la pré-étude = potentiel à maturité en 5 ans · annexe 0 = investissement global du dossier d'implantation
+  (`implCand.invest`), annexe 8 terminée par un **rapprochement** (aménagement + postes hors annexe 8 + ajustements du
+  dossier = annexe 0, `amenagementHtml(…, invest)`, clé `__invest_dossier`) · garanties (II.A.7). **Contrat** : 1.1
+  livraisons locales · 1.3 exclusivité territoriale (tous produits et savoir-faire, toute enseigne, droit de priorité ;
+  « En revanche… » retiré) · 2.1 **conditions suspensives** (crédit, bail, permis ; 4 mois depuis la dernière levée ;
+  `conditions_suspensives_delai` = « six (6) mois » ; acompte remboursé sous déduction des prestations justifiées ;
+  26.1.1 et 24 suivent) · 3.1 garantie d'éviction · 3.2.1 changement d'enseigne : 6 mois, enseigne et signalétique à
+  charge du franchiseur ou du fonds marketing · 4.3.2 (b)(c) : aucune rénovation 5 ans, préavis 6 mois, plafond
+  150 € HT/m² sur la durée, plus de nouveau contrat à signer · 4.5.5 prolongation facultative, accord écrit · 5.1.2 prix
+  maximums ajustés aux hausses fournisseurs, promotions ≤ 3 semaines/an · 5.2.6 (c) page locale · 5.2.8 sans les 6 mois
+  · 7.2 / 26.4.2 communication locale 1 % **indicative** · 8.3.4 et 27 « **Garanties** » : aucune garantie bancaire
+  exigée · 10 cession du réseau : sortie sans indemnité ni 13.2 (concurrent de boulangerie ou enseigne abandonnée) ·
+  12.1.1 sans mise en demeure seulement fraude / problème sanitaire avéré, le reste après 15 jours ouvrables ; 12.3
+  astreinte 100 €/jour · 13.2 inapplicable si faute ou non-renouvellement du franchiseur · 14 seuls signataires, 5 ans ·
+  15.4 « Mobilier et agencements » : propriété du franchisé, rachat à la valeur vénale (expert commun) seulement si non
+  reconduit, 3 mois ; `delai_mobilier` retiré · 21 et contrat d'associé : solidarité seulement en cas de prêt de la
+  marque (convention de prêt) · 23 et annexe 10 : préemption sur l'immeuble **demandée**, plus exigée (cession au
+  franchiseur obligatoire) · 26.1.2 exonération familiale / salarié · 26.2.1 allègement de marque (`marque_depart`
+  oui/non, `redevance_marque_depart_taux`, `_duree` : section `data-si`, aussi dans les tableaux du DIP et l'annexe 17) ·
+  26.5 indexation à la hausse comme à la baisse. **Reprise UNE fois** `crm_dip_v50_2026_11()` (dans `crm_dip_maj`,
+  drapeau et bilan du même nom) : marketing 2,5 → 2 % (réseau FR/NL, défauts, `impl_pnl`), KRS et siège d'Asima,
+  **Dour** (emplacement de ville « Dour », `opp:<id>`) : communication de lancement 1.500 € HT et marque 0 % pendant 12
+  mois, `reseau_dip` 2023 = 1 résilié par membre (Familiale), catalogue « Bureau d'études techniques (stabilité,
+  techniques spéciales), hors plans de l'Architecte », sous-tâche du countdown « préemption demandée au bailleur »
+  (`CDN_PREEMPTION_V50`). Conditions du contrat : `marque_description`, `marque_depart`…, `conditions_suspensives_delai`
+  (« Contrat », à la place de `delai_mobilier`). Vérification : workflow « Annexe 5 du DIP — registre légal ».
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (50) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

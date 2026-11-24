@@ -44,7 +44,7 @@ export const RESEAU_DIP_DEPART: ReseauDip = {
   annees: [
     { an: '2025', membres: '2', conclus: '1', resilFr: '0', resilMb: '0', nonRenouv: '0' },
     { an: '2024', membres: '2', conclus: '0', resilFr: '0', resilMb: '0', nonRenouv: '0' },
-    { an: '2023', membres: '2', conclus: '0', resilFr: '0', resilMb: '0', nonRenouv: '0' },
+    { an: '2023', membres: '2', conclus: '0', resilFr: '0', resilMb: '1', nonRenouv: '0', resilRaison: 'Familiale' },
   ],
 }
 

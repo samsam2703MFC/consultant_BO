@@ -233,6 +233,8 @@ function cdn_modele_semer(): void
  * (NL / EN fournis, origine « ia » : à relire). Le cadre de bail v4 (PDF) est
  * joint au point du bail du modèle : il se voit sur chaque countdown.
  */
+/** DIP v50 (24 nov. 2026) : la préemption sur l'immeuble est demandée au bailleur, plus exigée. */
+const CDN_PREEMPTION_V50 = ['Droit de préemption sur l’immeuble, demandé au bailleur (pas exigé)', 'Demandé lorsque c’est possible. En cas de vente à un tiers, priorité d’achat au franchiseur : 60 jours pour acquérir aux mêmes conditions. La cession du bail au franchiseur reste obligatoire.'];
 const CDN_POINTS_BAIL_2026_10 = [
     [53, ['Bail commercial avec le propriétaire des lieux', 'Handelshuurovereenkomst met de eigenaar van het pand', 'Commercial lease with the property owner'], 'D', 'T', -120, 'ensemble',
         ['Conforme au cadre de bail · joint au contrat de franchise', 'Conform het huurkader · gevoegd bij de franchiseovereenkomst', 'In line with the lease framework · attached to the franchise agreement'],
@@ -247,8 +249,8 @@ const CDN_POINTS_BAIL_2026_10 = [
              ['Reprise gratuite du bail, sans indemnité ni droit d’entrée, pour garantir la continuité de l’exploitation.', 'Kosteloze overname van de huurovereenkomst, zonder vergoeding of instapgeld, om de continuïteit van de uitbating te verzekeren.', 'Free takeover of the lease, with no compensation or entry fee, to ensure continuity of operations.']],
             [['Sous-location autorisée d’avance', 'Onderverhuring vooraf toegestaan', 'Subletting authorised in advance'],
              ['Au franchiseur, à une société désignée ou à un franchisé du réseau.', 'Aan de franchisegever, een aangewezen vennootschap of een franchisenemer van het netwerk.', 'To the franchisor, a designated company or a franchisee of the network.']],
-            [['Droit de préemption sur l’immeuble', 'Voorkooprecht op het gebouw', 'Right of pre-emption on the building'],
-             ['En cas de vente à un tiers, priorité d’achat au franchiseur : 60 jours pour acquérir aux mêmes conditions.', 'Bij verkoop aan een derde heeft de franchisegever voorrang: 60 dagen om tegen dezelfde voorwaarden te kopen.', 'If sold to a third party, the franchisor has priority: 60 days to buy on the same terms.']],
+            [[CDN_PREEMPTION_V50[0], 'Voorkooprecht op het gebouw, aan de verhuurder gevraagd (niet vereist)', 'Right of pre-emption on the building, requested from the landlord (not required)'],
+             [CDN_PREEMPTION_V50[1], 'Waar mogelijk gevraagd. Bij verkoop aan een derde heeft de franchisegever voorrang: 60 dagen om tegen dezelfde voorwaarden te kopen. De overdracht van de huurovereenkomst aan de franchisegever blijft verplicht.', 'Requested where possible. If sold to a third party, the franchisor has priority: 60 days to buy on the same terms. Assigning the lease to the franchisor remains mandatory.']],
             [['Clause suspensive de financement', 'Opschortende voorwaarde van financiering', 'Financing condition precedent'],
              ['Crédits d’investissement non obtenus dans les 90 jours (deux refus bancaires écrits) : bail nul, loyers dus jusqu’à la rupture payés.', 'Investeringskredieten niet verkregen binnen 90 dagen (twee schriftelijke weigeringen van de bank): huurovereenkomst nietig, de huur tot de beëindiging wordt betaald.', 'Investment loans not obtained within 90 days (two written bank refusals): lease void, rent due until termination is paid.']],
             [['Permis socio-économique : fin sans indemnité si un permis est refusé', 'Sociaal-economische vergunning: einde zonder vergoeding als een vergunning wordt geweigerd', 'Socio-economic permit: termination without compensation if a permit is refused'],

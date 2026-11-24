@@ -14,9 +14,11 @@ export const ANNEXE_VARS: { code: string; no: number; titre: string; champs: { c
   {
     code: 'dip-annexe-2', no: 2, titre: 'Certificats d’enregistrement de la marque',
     champs: [
+      { cle: 'marque_description', label: 'Signe et type, tels qu’au certificat (limitation comprise)', ex: 'de l’Union européenne « L’ATELIER BY », marque figurative' },
+      { cle: 'marque_description.nl', label: 'Signe et type (NL)', ex: 'van de Europese Unie “L’ATELIER BY”, beeldmerk' },
       { cle: 'marque_office', label: 'Office d’enregistrement', ex: 'l’Office de l’Union européenne pour la propriété intellectuelle (EUIPO)' },
       { cle: 'marque_office.nl', label: 'Office d’enregistrement (NL)', ex: 'het Bureau voor Intellectuele Eigendom van de Europese Unie (EUIPO)' },
-      { cle: 'marque_titulaire', label: 'Titulaire', ex: 'la srl ASIMA' },
+      { cle: 'marque_titulaire', label: 'Titulaire', ex: 'la société Asima sp. z o.o.' },
       { cle: 'marque_date', label: 'Date d’enregistrement', ex: '12/05/2023' },
       { cle: 'marque_numero', label: 'Numéro d’enregistrement', ex: '018812345' },
       { cle: 'marque_classes', label: 'Classes de Nice', ex: '30, 35, 43' },
