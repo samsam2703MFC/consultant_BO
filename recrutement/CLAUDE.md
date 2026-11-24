@@ -1601,6 +1601,16 @@
   annexe, nom « <document> — exercice 2024 » quand le nom du fichier porte une année), déposé puis joint à la
   même annexe, dans l'ordre choisi. `POST /legal/docs` rend `id`. Générer et le PDF du dossier les montrent
   tous (une puce par fichier).
+  · **Annexe 5 = comptes annuels d'Asima 2023-2025** (client, 24 nov. 2026, observations du candidat de Dour : « traduire,
+  mettre en euros et mettre dans les annexes », puis « rajouter l'annexe 5 dans le dossier général ») :
+  `lib/legal/asima-comptes-annuels-2023-2025.pdf` (17 pages — comptes de résultat et bilans traduits en français, en PLN et
+  en EUR au cours de la BCE : moyenne annuelle 4,5420 · 4,3058 · 4,2397 pour les résultats, fin d'exercice 4,3395 · 4,2750 ·
+  4,2210 pour les bilans ; puis les originaux polonais de Symfonia ; `lib/legal/.htaccess` = jamais servi). Reprise UNE fois
+  `legal_annexe5_2026_11()` (dans `legal_schema`, drapeau du même nom, bilan `…_bilan`) : il devient le fichier du document
+  « … trois derniers exercices » de l'annexe 5 (renommé « Comptes annuels 2023, 2024 et 2025 … »), joint au modèle ; les
+  autres documents financiers de l'annexe 5 (« exercice », « bilan », « comptes ») en sont DÉTACHÉS (restent au registre,
+  sans annexe) ; l'extrait de registre n'est pas touché (à remplacer par l'extrait KRS — il porte le PESEL du gérant).
+  De nouveaux comptes = un nouveau dépôt dans le Registre légal, plus une reprise.
   · **Annexe choisie + fichier = joint, toujours** (client, 1er nov. 2026 : « Annexe 2 »
   choisie, certificat déposé, et Générer disait « ⚠ Aucun fichier déposé ») : enregistrer la
   fiche du document renvoyait son annexe et la DÉTACHAIT, et une annexe choisie avant le

@@ -168,6 +168,55 @@ function legal_schema(): void
     }
     if (setting('legal_serie_2026_11') === null) legal_serie_2026_11();
     if (setting('legal_serie_17_20_2026_11') === null) legal_serie_17_20_2026_11();
+    if (setting('legal_annexe5_2026_11') === null && (int) setting('legal_schema_v') >= 4) legal_annexe5_2026_11();
+}
+
+/**
+ * Reprise UNE fois (client, 24 nov. 2026 : « rajouter l'annexe 5 dans le dossier général ») : les comptes
+ * annuels d'Asima 2023, 2024 et 2025 (bilans et comptes de résultat), traduits en français, convertis en
+ * euros au cours de la BCE, suivis des originaux polonais (`lib/legal/asima-comptes-annuels-2023-2025.pdf`,
+ * 17 pages) deviennent LE fichier du document « Bilans et comptes de résultat — trois derniers exercices »
+ * de l'annexe 5 du DIP — pour tous les DIP. Les autres documents financiers joints à l'annexe 5
+ * (« … — exercice 2024 », ajoutés par « ＋ PDF ») en sont détachés : ils restent dans le registre, sans
+ * annexe. L'extrait de registre n'est pas touché. Bilan : `legal_annexe5_2026_11_bilan`.
+ */
+function legal_annexe5_2026_11(): void
+{
+    $f = __DIR__ . '/legal/asima-comptes-annuels-2023-2025.pdf';
+    $data = is_file($f) ? (string) file_get_contents($f) : '';
+    if (!str_starts_with($data, '%PDF-')) { error_log('legal_annexe5_2026_11 : fichier absent'); return; }
+    $bilan = ['detaches' => []];
+    try {
+        $pdo = db();
+        $q = $pdo->prepare("SELECT id, nom FROM crm_legal_docs WHERE annexe_code = 'dip-annexe-5' AND nom LIKE ? ORDER BY id LIMIT 1");
+        $q->execute(['%trois derniers exercices%']);
+        $doc = $q->fetch();
+        $nom = 'Comptes annuels 2023, 2024 et 2025 — bilans et comptes de résultat (traduction, euros, originaux)';
+        $fichier = 'Asima - comptes annuels 2023-2025.pdf';
+        if ($doc) {
+            $id = (int) $doc['id'];
+            $pdo->prepare("UPDATE crm_legal_docs SET nom = ?, fichier_nom = ?, mime = 'application/pdf', taille = ?, data = ?, date_doc = '2026-11-24', par = 'CRM', updated_at = NOW() WHERE id = ?")
+                ->execute([$nom, $fichier, strlen($data), $data, $id]);
+            $bilan['document'] = 'remplacé (' . $id . ')';
+        } else {
+            $pdo->prepare("INSERT INTO crm_legal_docs (categorie, nom, fichier_nom, mime, taille, data, date_doc, annexe_code, par) VALUES ('finances', ?, ?, 'application/pdf', ?, ?, '2026-11-24', 'dip-annexe-5', 'CRM')")
+                ->execute([$nom, $fichier, strlen($data), $data]);
+            $id = (int) $pdo->lastInsertId();
+            $bilan['document'] = 'créé (' . $id . ')';
+        }
+        $e = legal_joindre($id);
+        $bilan['joint'] = $e === '' ? 'oui' : $e;
+        $q = $pdo->prepare("SELECT id, nom FROM crm_legal_docs WHERE annexe_code = 'dip-annexe-5' AND id <> ? AND (nom LIKE ? OR nom LIKE ? OR nom LIKE ?)");
+        $q->execute([$id, '%exercice%', '%bilan%', '%comptes%']);
+        foreach ($q->fetchAll() as $r) {
+            legal_detacher((int) $r['id']);
+            $pdo->prepare('UPDATE crm_legal_docs SET annexe_code = NULL WHERE id = ?')->execute([(int) $r['id']]);
+            $bilan['detaches'][] = (string) $r['nom'];
+        }
+        audit_log('legal_doc', 'legal', $nom, 'annexe 5 du DIP : comptes annuels 2023-2025 (reprise)');
+        setting_put('legal_annexe5_2026_11', date('c'));
+        setting_put('legal_annexe5_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('legal_annexe5_2026_11 : ' . $e->getMessage()); }
 }
 
 /**
