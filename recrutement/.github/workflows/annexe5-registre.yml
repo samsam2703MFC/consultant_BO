@@ -1,0 +1,29 @@
+name: Annexe 5 du DIP — registre légal (comptes et extrait KRS)
+
+# Déclenche les reprises du Registre légal (comptes annuels d'Asima, extrait KRS) et montre ce qui est
+# joint à l'annexe 5 du DIP (tools/annexe5-registre.php, par stdin). Aucune donnée de candidat.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Annexe 5
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          if echo "$SSH_KEY" | base64 -d 2>/dev/null | grep -q "PRIVATE KEY"; then
+            echo "$SSH_KEY" | base64 -d > ~/.ssh/id_deploy
+          else
+            printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          fi
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "${SSH_PORT:-22}" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/id_deploy -p "${SSH_PORT:-22}" "$SSH_USER@$SSH_HOST" 'php /dev/stdin' < tools/annexe5-registre.php

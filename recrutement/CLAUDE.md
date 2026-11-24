@@ -1609,7 +1609,12 @@
   `legal_annexe5_2026_11()` (dans `legal_schema`, drapeau du même nom, bilan `…_bilan`) : il devient le fichier du document
   « … trois derniers exercices » de l'annexe 5 (renommé « Comptes annuels 2023, 2024 et 2025 … »), joint au modèle ; les
   autres documents financiers de l'annexe 5 (« exercice », « bilan », « comptes ») en sont DÉTACHÉS (restent au registre,
-  sans annexe) ; l'extrait de registre n'est pas touché (à remplacer par l'extrait KRS — il porte le PESEL du gérant).
+  sans annexe). **Extrait KRS** (même jour, client : « tu sais pas le faire d'ici ») : `lib/legal/asima-extrait-krs.pdf`
+  (extrait du 02/10/2026, 5 pages ; le PESEL de l'associé est MASQUÉ — pages 2 et 3 redessinées en image, le numéro
+  n'est plus dans le texte) remplace UNE fois le fichier de l'« Extrait de la Banque-Carrefour des Entreprises » de
+  l'annexe 5, renommé « Extrait du registre des sociétés polonais (KRS 0000960478) — Asima sp. z o.o. »
+  (`legal_krs_2026_11`, drapeau et bilan du même nom). Vérification : workflow « Annexe 5 du DIP — registre légal »
+  (`annexe5-registre.yml`, `tools/annexe5-registre.php` : déclenche les reprises, liste les documents et fichiers joints).
   De nouveaux comptes = un nouveau dépôt dans le Registre légal, plus une reprise.
   · **Annexe choisie + fichier = joint, toujours** (client, 1er nov. 2026 : « Annexe 2 »
   choisie, certificat déposé, et Générer disait « ⚠ Aucun fichier déposé ») : enregistrer la

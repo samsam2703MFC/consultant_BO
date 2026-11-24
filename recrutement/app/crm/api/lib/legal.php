@@ -87,7 +87,7 @@ const LEGAL_ATTENDUS = [
     ['marque', "Certificats d'enregistrement de la marque", 'dip-annexe-2'],
     ['marche', 'État général du marché', 'dip-annexe-3'],
     ['finances', 'Bilans et comptes de résultat — trois derniers exercices', 'dip-annexe-5'],
-    ['societe', 'Extrait de la Banque-Carrefour des Entreprises', 'dip-annexe-5'],
+    ['societe', 'Extrait du registre des sociétés du franchiseur (KRS)', 'dip-annexe-5'],
     ['societe', 'Statuts de la société', ''],
     ['assurances', 'Assurance responsabilité civile professionnelle', ''],
     ['rgpd', 'Politique de confidentialité et registre des traitements', ''],
@@ -169,6 +169,7 @@ function legal_schema(): void
     if (setting('legal_serie_2026_11') === null) legal_serie_2026_11();
     if (setting('legal_serie_17_20_2026_11') === null) legal_serie_17_20_2026_11();
     if (setting('legal_annexe5_2026_11') === null && (int) setting('legal_schema_v') >= 4) legal_annexe5_2026_11();
+    if (setting('legal_krs_2026_11') === null && (int) setting('legal_schema_v') >= 4) legal_krs_2026_11();
 }
 
 /**
@@ -217,6 +218,45 @@ function legal_annexe5_2026_11(): void
         setting_put('legal_annexe5_2026_11', date('c'));
         setting_put('legal_annexe5_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
     } catch (Throwable $e) { error_log('legal_annexe5_2026_11 : ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois (24 nov. 2026, client : « remplacer l'extrait BCE par l'extrait KRS ») : le
+ * franchiseur est Asima sp. z o.o., société polonaise — son extrait de registre est celui du KRS
+ * (Krajowy Rejestr Sądowy, 02/10/2026), PESEL de l'associé MASQUÉ (pages 2 et 3 redessinées en
+ * image, le numéro n'est plus dans le texte du fichier). Il devient le fichier du document
+ * « Extrait de la Banque-Carrefour des Entreprises » de l'annexe 5 (renommé), joint au modèle.
+ * Bilan : `legal_krs_2026_11_bilan`.
+ */
+function legal_krs_2026_11(): void
+{
+    $f = __DIR__ . '/legal/asima-extrait-krs.pdf';
+    $data = is_file($f) ? (string) file_get_contents($f) : '';
+    if (!str_starts_with($data, '%PDF-')) { error_log('legal_krs_2026_11 : fichier absent'); return; }
+    $bilan = [];
+    try {
+        $pdo = db();
+        $q = $pdo->prepare("SELECT id FROM crm_legal_docs WHERE annexe_code = 'dip-annexe-5' AND (nom LIKE ? OR nom LIKE ? OR nom LIKE ?) ORDER BY id LIMIT 1");
+        $q->execute(['%Banque-Carrefour%', '%BCE%', '%registre%']);
+        $id = (int) ($q->fetchColumn() ?: 0);
+        $nom = 'Extrait du registre des sociétés polonais (KRS 0000960478) — Asima sp. z o.o.';
+        $fichier = 'Asima - extrait KRS 2026-10-02.pdf';
+        if ($id) {
+            $pdo->prepare("UPDATE crm_legal_docs SET nom = ?, fichier_nom = ?, mime = 'application/pdf', taille = ?, data = ?, date_doc = '2026-10-02', par = 'CRM', updated_at = NOW() WHERE id = ?")
+                ->execute([$nom, $fichier, strlen($data), $data, $id]);
+            $bilan['document'] = 'remplacé (' . $id . ')';
+        } else {
+            $pdo->prepare("INSERT INTO crm_legal_docs (categorie, nom, fichier_nom, mime, taille, data, date_doc, annexe_code, par) VALUES ('societe', ?, ?, 'application/pdf', ?, ?, '2026-10-02', 'dip-annexe-5', 'CRM')")
+                ->execute([$nom, $fichier, strlen($data), $data]);
+            $id = (int) $pdo->lastInsertId();
+            $bilan['document'] = 'créé (' . $id . ')';
+        }
+        $e = legal_joindre($id);
+        $bilan['joint'] = $e === '' ? 'oui' : $e;
+        audit_log('legal_doc', 'legal', $nom, 'annexe 5 du DIP : extrait KRS (reprise)');
+        setting_put('legal_krs_2026_11', date('c'));
+        setting_put('legal_krs_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+    } catch (Throwable $e) { error_log('legal_krs_2026_11 : ' . $e->getMessage()); }
 }
 
 /**
