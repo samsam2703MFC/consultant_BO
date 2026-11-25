@@ -212,7 +212,9 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     setDepot(err ? { cle: 'pdf', msg: err } : null)
   }
   /** Une pièce à déposer : son état, le fichier déposé (ouvrable), le bouton de dépôt. */
-  const Depot = ({ cle, titre, accept, aide }: { cle: PieceLegaleCle; titre: string; accept: string; aide: string }) => {
+  // Appelée comme une FONCTION (jamais <Depot />) : un composant déclaré ici changerait d'identité à chaque rendu,
+  // React remplacerait le champ fichier pendant que la fenêtre de choix est ouverte et le fichier choisi se perdrait.
+  const depotCarte = ({ cle, titre, accept, aide }: { cle: PieceLegaleCle; titre: string; accept: string; aide: string }) => {
     const p = pcs[cle]
     return (
       <div style={carte}>
@@ -845,7 +847,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     </div>
                   )
                 })()}
-                <Depot cle="dip-remise" titre="Confirmation de remise (scan)" accept="application/pdf,.pdf,image/jpeg,image/png" aide="Le scan de l'accusé de réception signé (annexe 13) : PDF, JPG ou PNG" />
+                {depotCarte({ cle: "dip-remise", titre: "Confirmation de remise (scan)", accept: "application/pdf,.pdf,image/jpeg,image/png", aide: "Le scan de l'accusé de réception signé (annexe 13) : PDF, JPG ou PNG" })}
               </div>
             </>)}
 
@@ -879,7 +881,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                 return (<>
                   <div style={surtitre} title="Pendant le délai : le candidat relit le DIP ; les adaptations convenues sont formalisées dans un complément signé (annexe 19), puis le DIP est régénéré avec ses annexes. Ni la date de remise ni le délai de 31 jours ne changent.">Relecture et adaptation du DIP</div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-                    <Depot cle="dip-complement" titre="1 · Complément au DIP (adaptations, signé)" accept="application/pdf,.pdf" aide="Le complément signé par les parties (annexe 19 : chaque adaptation, avant / après) — PDF" />
+                    {depotCarte({ cle: "dip-complement", titre: "1 · Complément au DIP (adaptations, signé)", accept: "application/pdf,.pdf", aide: "Le complément signé par les parties (annexe 19 : chaque adaptation, avant / après) — PDF" })}
                     <div style={carte}>
                       <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le DIP et toutes ses annexes, aux textes d’aujourd’hui, avec la mention « Version adaptée » sur la page de garde et en tête du DIP">2 · DIP adapté et ses annexes</div>
                       <div style={{ fontSize: 13, color: raison ? MUT : '#1C1A17' }}>{raison || (docs.dip ? `Dernière version générée le ${dateGen(docs.dip)}` : '—')}</div>
@@ -972,7 +974,7 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
             {c && vue === 4 && (<>
               {tete(4, 'Signature du contrat', etat(estSigne, estSigne ? `Contrat signé${signeLe ? ` le ${jourLong(signeLe)}` : ''}` : aContrat ? 'Contrat généré, à faire signer' : 'Le contrat n’est pas encore généré (étape 4)'))}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-                <Depot cle="contrat-docusign" titre="Contrat signé (DocuSign)" accept="application/pdf,.pdf" aide="Le contrat signé téléchargé de DocuSign : renommé « candidat n° du DIP - Contrat - DocuSign.pdf » (le PDF du contrat à charger dans DocuSign : étape 4, « ⬇ PDF »)" />
+                {depotCarte({ cle: "contrat-docusign", titre: "Contrat signé (DocuSign)", accept: "application/pdf,.pdf", aide: "Le contrat signé téléchargé de DocuSign : renommé « candidat n° du DIP - Contrat - DocuSign.pdf » (le PDF du contrat à charger dans DocuSign : étape 4, « ⬇ PDF »)" })}
                 <div style={carte}>
                   <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }}>Contrat signé</div>
                   {estSigne
