@@ -5071,6 +5071,19 @@
   `impl_architecte_2026_11_bilan` : dossiers qui portent un réel `poste:honoraires`, non touchés). Le poste
   = la somme de ses lignes (`posteBrut`) : l'investissement de chaque dossier sans réel sur ce poste baisse
   d'autant. Base neuve : la ligne n'est plus semée (brut du poste 15 000 €).
+- **Catalogue des postes = le décompte du DIP v53, à la valeur haute** (client, 25 nov. 2026 : « oui, aligne le catalogue
+  avec la valeur haute ») : reprise UNE fois `crm_loc_catalogue_v53_2026_11()` (après `crm_loc_pnl_faute_2026_11`, drapeau
+  `impl_catalogue_v53_2026_11`, ancien catalogue — postes ET lignes — dans `impl_catalogue_avant_2026_11`, bilan
+  `impl_catalogue_v53_2026_11_bilan` : investissement avant / après, postes retirés et dossiers qui y avaient un réel).
+  `CRM_LOC_CATALOGUE_V53` : gros œuvre fermé et finitions (une ligne 180 m² × 460 €/m² = 82.800 €) · électricité et
+  luminaires 30.000 € · menuiserie et comptoir 40.000 € (code `agencement`) · matériel de production 115.000 € (leasing) ·
+  enseigne 5.500 € · droit d'entrée 15.000 € · renforcement du compteur 15.000 € (code NOUVEAU `compteur`, bâtiment) =
+  **303.300 €** ; codes gardés (les réels des dossiers suivent). Retirés (`CRM_LOC_RETIRES_V53`) : honoraires, froid, petit
+  matériel, formation (comprise dans le droit d'entrée). Restent : les modules (café, producteur) et la provision
+  (`provision_pct`, 8 % — elle s'ajoute au dossier d'implantation, pas au décompte du DIP). La garantie locative (bail) et la
+  ligne de crédit (`ligne_credit_pct`) restent dans le financement du dossier. NL / EN des libellés fournis
+  (`CRM_LOC_CATALOGUE_V53_TRAD`, « ia »). Changer un montant du décompte = le changer AUSSI ici (Paramètres → Référentiel
+  implantation → Catalogue des postes).
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans

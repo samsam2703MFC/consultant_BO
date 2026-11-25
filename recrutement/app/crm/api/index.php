@@ -6579,6 +6579,7 @@ function ensure_crm_loc_schema(): void
     crm_loc_pnl_redevances_2026_11();
     crm_loc_architecte_2026_11();
     crm_loc_pnl_faute_2026_11();
+    crm_loc_catalogue_v53_2026_11();
 }
 
 /**
@@ -6589,6 +6590,114 @@ function ensure_crm_loc_schema(): void
  * enregistré, le défaut sert (il n'a pas la faute). La traduction NL / EN du libellé juste existe déjà
  * (`DOSSIER_TRAD_2026_10`).
  */
+/**
+ * Reprise UNE fois (client, 25 nov. 2026 : « oui, aligne le catalogue avec la valeur haute ») : le Catalogue des postes
+ * du référentiel = le décompte de l'investissement du DIP v53 (cellule de 180 m²), à la VALEUR HAUTE de chaque
+ * fourchette — gros œuvre fermé et finitions 180 m² × 460 €/m² · électricité et luminaires 30.000 € · menuiserie et
+ * comptoir 40.000 € · matériel de production 115.000 € (leasing) · enseigne 5.500 € · droit d'entrée 15.000 € ·
+ * renforcement du compteur 15.000 €. Les postes qui ne sont pas dans le décompte (honoraires, froid, petit matériel,
+ * formation — comprise dans le droit d'entrée) sont retirés ; les modules et la provision restent. La garantie locative
+ * et la ligne de crédit opérationnelle (produits bancaires) restent dans le financement du dossier, pas au catalogue.
+ * Les codes des postes gardés ne changent pas (les réels des dossiers suivent) ; les réels posés sur un poste retiré
+ * sont comptés dans le bilan. Ancien catalogue (postes et lignes) dans `impl_catalogue_avant_2026_11`, drapeau
+ * `impl_catalogue_v53_2026_11`, bilan `impl_catalogue_v53_2026_11_bilan`.
+ */
+const CRM_LOC_CATALOGUE_V53 = [
+    // code, libellé, description, financement, confrontable, annexe 8, [produit, corps par défaut, quantité, prix]
+    ['gros_oeuvre', 'Gros œuvre fermé et finitions', 'Cellule de 180 m² à 460 €/m² (fourchette de 400 à 460 €/m²)', 'credit', 1, 'batiment', ['Gros œuvre fermé et finitions (par m²)', 'entreprise_generale', 180, 460]],
+    ['electricite', 'Électricité et luminaires', 'Fourchette de 20.000 à 30.000 €', 'credit', 1, 'batiment', ['Électricité et luminaires', 'electricien', 1, 30000]],
+    ['agencement', 'Menuiserie et comptoir', 'Forfait', 'credit', 1, 'batiment', ['Menuiserie et comptoir', 'agenceur', 1, 40000]],
+    ['production', 'Matériel de production', 'Fourchette de 100.000 à 115.000 €, en leasing', 'leasing', 1, 'materiel', ['Matériel de production', 'production', 1, 115000]],
+    ['enseigne', 'Enseigne', 'Forfait', 'credit', 1, 'enseigne', ['Enseigne', 'enseigniste', 1, 5500]],
+    ['droits', 'Droit d’entrée', 'Contractuel (article 26.1.1 du Contrat)', 'credit', 0, '', ['Droit d’entrée', null, 1, 15000]],
+    ['compteur', 'Renforcement du compteur électrique', 'Si nécessaire', 'credit', 1, 'batiment', ['Renforcement du compteur électrique', 'electricien', 1, 15000]],
+];
+const CRM_LOC_RETIRES_V53 = ['honoraires', 'froid', 'petit_materiel', 'formation'];
+const CRM_LOC_CATALOGUE_V53_TRAD = [
+    'Gros œuvre fermé et finitions' => ['Ruwbouw (wind- en waterdicht) en afwerking', 'Closed structural shell and finishes'],
+    'Gros œuvre fermé et finitions (par m²)' => ['Ruwbouw (wind- en waterdicht) en afwerking (per m²)', 'Closed structural shell and finishes (per m²)'],
+    'Cellule de 180 m² à 460 €/m² (fourchette de 400 à 460 €/m²)' => ['Handelspand van 180 m² aan 460 €/m² (vork van 400 tot 460 €/m²)', '180 m² unit at €460/m² (range €400 to €460/m²)'],
+    'Électricité et luminaires' => ['Elektriciteit en verlichting', 'Electrical work and lighting'],
+    'Fourchette de 20.000 à 30.000 €' => ['Vork van 20.000 tot 30.000 €', 'Range €20,000 to €30,000'],
+    'Menuiserie et comptoir' => ['Schrijnwerk en toog', 'Joinery and counter'],
+    'Forfait' => ['Forfait', 'Lump sum'],
+    'Matériel de production' => ['Productiematerieel', 'Production equipment'],
+    'Fourchette de 100.000 à 115.000 €, en leasing' => ['Vork van 100.000 tot 115.000 €, in leasing', 'Range €100,000 to €115,000, leased'],
+    'Enseigne' => ['Gevelreclame', 'Shop sign'],
+    'Droit d’entrée' => ['Instapvergoeding', 'Entry fee'],
+    'Contractuel (article 26.1.1 du Contrat)' => ['Contractueel (artikel 26.1.1 van de Overeenkomst)', 'Contractual (article 26.1.1 of the Agreement)'],
+    'Renforcement du compteur électrique' => ['Versterking van de elektriciteitsmeter', 'Electricity meter upgrade'],
+    'Si nécessaire' => ['Indien nodig', 'If needed'],
+];
+function crm_loc_catalogue_v53_2026_11(): void
+{
+    try {
+        if (setting('impl_catalogue_v53_2026_11') !== null) return;
+        $pdo = db();
+        $postes = $pdo->query('SELECT * FROM crm_loc_ref_postes ORDER BY crm_loc_refp_position')->fetchAll(PDO::FETCH_ASSOC);
+        $lignes = $pdo->query('SELECT * FROM crm_loc_ref_lignes ORDER BY crm_loc_refl_id')->fetchAll(PDO::FETCH_ASSOC);
+        $parCode = [];
+        foreach ($postes as $p) $parCode[(string) $p['crm_loc_refp_code']] = $p;
+        $corpsDe = [];
+        foreach ($lignes as $l) if (!isset($corpsDe[$l['crm_loc_refl_poste']]) && ($l['crm_loc_refl_fournisseur'] ?? '') !== '') $corpsDe[$l['crm_loc_refl_poste']] = $l['crm_loc_refl_fournisseur'];
+        $avant = 0.0;
+        foreach ($postes as $p) {
+            if (($p['crm_loc_refp_module'] ?? '') !== '' || $p['crm_loc_refp_code'] === 'provision') continue;
+            $ls = array_filter($lignes, fn ($l) => $l['crm_loc_refl_poste'] === $p['crm_loc_refp_code']);
+            $avant += $ls ? array_sum(array_map(fn ($l) => (float) $l['crm_loc_refl_qty'] * (float) $l['crm_loc_refl_prix_net'], $ls)) : (float) $p['crm_loc_refp_brut'];
+        }
+        $reels = [];
+        try {
+            $q = $pdo->query("SELECT crm_loc_ovr_key k, COUNT(*) n FROM crm_loc_overrides WHERE crm_loc_ovr_key LIKE 'poste:%' GROUP BY crm_loc_ovr_key");
+            foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) $reels[substr((string) $r['k'], 6)] = (int) $r['n'];
+        } catch (Throwable $e) { /* table absente */ }
+        setting_put('impl_catalogue_avant_2026_11', json_encode(['postes' => $postes, 'lignes' => $lignes], JSON_UNESCAPED_UNICODE));
+        $pdo->beginTransaction();
+        $retires = [];
+        foreach (CRM_LOC_RETIRES_V53 as $code) {
+            if (!isset($parCode[$code])) continue;
+            $pdo->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_poste = ?')->execute([$code]);
+            $pdo->prepare('DELETE FROM crm_loc_ref_postes WHERE crm_loc_refp_code = ?')->execute([$code]);
+            $retires[$code] = ['libelle' => (string) $parCode[$code]['crm_loc_refp_libelle'], 'dossiers_avec_reel' => $reels[$code] ?? 0];
+        }
+        // Les autres postes (modules, provision, postes ajoutés par le client) passent après le décompte, dans leur ordre.
+        $pdo->exec('UPDATE crm_loc_ref_postes SET crm_loc_refp_position = crm_loc_refp_position + 20');
+        $apres = 0.0;
+        foreach (CRM_LOC_CATALOGUE_V53 as $i => [$code, $lib, $desc, $fin, $conf, $a8, [$prod, $corps, $qty, $prix]]) {
+            if (isset($parCode[$code])) {
+                $pdo->prepare('UPDATE crm_loc_ref_postes SET crm_loc_refp_libelle = ?, crm_loc_refp_description = ?, crm_loc_refp_financement = ?, crm_loc_refp_confrontable = ?, crm_loc_refp_brut = ?, crm_loc_refp_annexe8 = ?, crm_loc_refp_position = ? WHERE crm_loc_refp_code = ?')
+                    ->execute([$lib, $desc, $fin, $conf, $qty * $prix, $a8, $i, $code]);
+            } else {
+                $pdo->prepare('INSERT INTO crm_loc_ref_postes (crm_loc_refp_code, crm_loc_refp_libelle, crm_loc_refp_description, crm_loc_refp_financement, crm_loc_refp_confrontable, crm_loc_refp_module, crm_loc_refp_brut, crm_loc_refp_echelle, crm_loc_refp_position, crm_loc_refp_annexe8) VALUES (?,?,?,?,?,NULL,?,1,?,?)')
+                    ->execute([$code, $lib, $desc, $fin, $conf, $qty * $prix, $i, $a8]);
+            }
+            $pdo->prepare('DELETE FROM crm_loc_ref_lignes WHERE crm_loc_refl_poste = ?')->execute([$code]);
+            $pdo->prepare('INSERT INTO crm_loc_ref_lignes (crm_loc_refl_poste, crm_loc_refl_produit, crm_loc_refl_modele, crm_loc_refl_fournisseur, crm_loc_refl_qty, crm_loc_refl_prix_net) VALUES (?,?,NULL,?,?,?)')
+                ->execute([$code, $prod, $corpsDe[$code] ?? $corps, $qty, $prix]);
+            $apres += $qty * $prix;
+        }
+        $pdo->commit();
+        $nt = 0;
+        foreach (CRM_LOC_CATALOGUE_V53_TRAD as $fr => [$nl, $en]) {
+            foreach (['nl' => $nl, 'en' => $en] as $l => $txt) {
+                if (tr_lookup($pdo, $fr, $l)) continue;
+                tr_store($pdo, $fr, $l, $txt, 'ia', 'traduction fournie (nov. 2026)');
+                $nt++;
+            }
+        }
+        $gardes = [];
+        foreach (CRM_LOC_CATALOGUE_V53 as [$code]) if (!empty($reels[$code])) $gardes[$code] = $reels[$code];
+        $bilan = ['le' => date('Y-m-d H:i:s'), 'investissement_avant' => round($avant), 'investissement_apres' => round($apres),
+            'retires' => $retires, 'reels_gardes' => $gardes, 'traductions' => $nt];
+        setting_put('impl_catalogue_v53_2026_11', date('c'));
+        setting_put('impl_catalogue_v53_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        audit_log('implantation_catalogue_v53', 'implantation', 'catalogue des postes', $bilan);
+    } catch (Throwable $e) {
+        try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) {}
+        error_log('impl_catalogue_v53_2026_11 : ' . $e->getMessage());
+    }
+}
+
 function crm_loc_pnl_faute_2026_11(): void
 {
     try {
@@ -6818,7 +6927,7 @@ function crm_loc_overrides(string $locId): array
 /** Défauts réseau + catalogues, semés une seule fois (modifiables ensuite en base / ⚙️). */
 /** Nature des postes du référentiel dans l'annexe 8 du DIP (défaut, d'après le code du poste). */
 const CRM_LOC_ANNEXE8_DEFAUT = ['honoraires' => 'batiment', 'gros_oeuvre' => 'batiment', 'electricite' => 'batiment', 'froid' => 'materiel',
-    'production' => 'materiel', 'agencement' => 'materiel', 'petit_materiel' => 'materiel', 'enseigne' => 'enseigne'];
+    'production' => 'materiel', 'agencement' => 'materiel', 'petit_materiel' => 'materiel', 'enseigne' => 'enseigne', 'compteur' => 'batiment'];
 const CRM_LOC_ANNEXE8 = ['', 'batiment', 'materiel', 'enseigne'];
 
 function crm_loc_seed_ref(): void
