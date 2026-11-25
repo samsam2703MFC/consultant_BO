@@ -5095,6 +5095,9 @@
   1 page : produits bancaires, investissement global) ; onglet Investissement : les trois sous les montants. Un dossier de
   180 m² sans réel = 303.300 € + 35.000 € = **338.300 €, la valeur haute du DIP** (chapitre II A.2, annexe 0, annexe 8,
   contrat art. 22). Le scénario publié (`crm_loc_simuler`) garde l'investissement des postes.
+  · **Imprimer le dossier depuis l'assistant** : l'assistant (portail hors de `#root`) s'imprimait par-dessus le dossier —
+  à l'impression, `body.dos-open > *:not(.dos-wrap)` est masqué (`styles.css`). Relu : dossier 1 page de 180 m² = une
+  feuille (Chromium, 1123 px).
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans

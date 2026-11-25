@@ -386,7 +386,9 @@ button, input, select, textarea { font-family: inherit; }
 @media print {
   /* La surcouche EST la page imprimée : l'application et les autres zones
      d'impression (.crm-print des écrans candidat) sortent du document. */
-  body.dos-open > #root, body.dos-open .dos-bar, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
+  /* Tout ce qui est rendu à côté de #root (l'assistant du dossier d'implantation, une fenêtre ouverte en portail) sort
+     aussi : seul le dossier s'imprime. */
+  body.dos-open > *:not(.dos-wrap), body.dos-open .dos-bar, body.dos-open .dos-tr, body.dos-open .dos-relire { display: none !important; }
   body.dos-open .dos-wrap { position: static; overflow: visible; background: #fff; }
   body.dos-open .dos-doc { padding: 0; }
   /* Sans marge navigateur (@page { margin: 0 }, posée par DossierImpl le temps

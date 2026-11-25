@@ -526,7 +526,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
                   <Ligne lib={t('Crédit bancaire')} val={fmtE(c.credit)} />
                   <Ligne lib={t('Leasing matériel')} val={fmtE(c.leasing)} />
                   <Ligne lib={t('Produits bancaires')} sub={t('garantie locative + ligne de crédit, sans apport')} val={fmtE(c.garantie + c.ligneCredit)} />
-                  <Ligne lib={t('Investissement global du projet')} val={fmtE(c.global)} fort />
+                  <Ligne lib={t('Investissement global')} val={fmtE(c.global)} fort />
                   <Ligne lib={t('Apport exigé')} val={fmtE(c.apport)} fort />
                   <Ligne lib={t('Apport du candidat')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
                   <Ligne lib={t('Prêt de la marque')} val={fmtE(c.pret)} />
