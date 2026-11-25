@@ -4193,7 +4193,16 @@
   écrit en DUR dans le modèle du DIP (pas une variable).
 - **Version 56** : la MÊME vignette à la fin du § 6 « Les finances : recommandations du Franchiseur » de l'annexe 17
   (client : « mets aussi la vignette dans l'annexe 17 »). FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (56) + `DIP_ANCIENS`
+- **Version 57 : la liste des formations continues de l'annexe 17 vient du module Formations** (client, 25 nov. 2026 : « la
+  liste des formations est à chaque fois à mettre à jour et à aller chercher dans le module formations ») — § 4 « La formation
+  continue » : « Les formations continues proposées par le Réseau : » (NL « De permanente opleidingen die het Netwerk
+  aanbiedt: ») puis `<section data-formation="continue">` (l'ancienne liste « Exemples de formations » = le repli). À la
+  génération, `expandFormation` (`docmerge.ts`) la remplace par `fmt_formations_continues_html($lang)` (`lib/formation.php`,
+  rendu par `GET /formation/referentiel` → `guide.fr|nl.continue`) : chaque formation de phase « continue » (`con`) du
+  référentiel EN COURS — le module Formations du Cockpit (`fmt_blocs` → `fmt_cockpit('blocs')`), sinon la copie locale —,
+  dans l'ordre des blocs, nom FR / NL. Un modèle qui porte `data-formation` fait lire ce référentiel comme `data-tfbuddy`
+  (Générer, Documents, Paramètres → Documents, génération depuis la fiche).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (57) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

@@ -699,9 +699,27 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl')]],
     ];
+}
+
+/**
+ * La liste des formations continues du Réseau (annexe 17 du DIP, § 4 ; client, 25 nov. 2026 : « la liste des formations est
+ * à chaque fois à mettre à jour et à aller chercher dans le module Formations ») : chaque formation de phase « continue »
+ * (`con`) du référentiel EN COURS — celui du module Formations du Cockpit, sinon le référentiel local (fmt_blocs) —, dans
+ * l'ordre des blocs, sans doublon. L'annexe la porte dans <section data-formation="continue"> ; '' = la liste du modèle reste.
+ */
+function fmt_formations_continues_html(string $lang): string
+{
+    $vu = []; $li = '';
+    foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) {
+        if (($it['phase'] ?? '') !== 'con' || isset($vu[$it['id']])) continue;
+        $vu[$it['id']] = true;
+        $nom = trim((string) ($lang === 'nl' && trim((string) ($it['nl'] ?? '')) !== '' ? $it['nl'] : $it['fr']));
+        if ($nom !== '') $li .= '<li>' . htmlspecialchars($nom, ENT_NOQUOTES, 'UTF-8') . ".</li>\n";
+    }
+    return $li === '' ? '' : "<ul>\n" . $li . '</ul>';
 }
 
 /**

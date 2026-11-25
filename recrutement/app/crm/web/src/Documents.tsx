@@ -414,7 +414,7 @@ function Generate({ template, types, candidates, stages, user, layout, onClose, 
   }, [candIdx, prospect, stageName, template])
 
   const missing = allVars.filter((v) => v.required && !(values[v.key] ?? '').trim()).map((v) => v.label || v.key)
-  const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
+  const tfb = useTfbuddy(/data-(tfbuddy|formation)/.test(template.body))
   const bud = useBudget(template.body.includes('data-budget'))
   const html = useMemo(() => applyLayout(layout, sanitizeDocHtml(rendreDoc(expandDocCharts(version.body, values, version.lang), values, version.lang)), version.lang), [version.body, version.lang, values, layout, tfb, bud])
 

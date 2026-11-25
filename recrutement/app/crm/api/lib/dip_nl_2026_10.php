@@ -2046,8 +2046,8 @@ NLHTML,
 </ul>
 <h2>4. De voortgezette opleiding</h2>
 <p>De initiële opleiding (artikel 4.1.1 van de Overeenkomst) omvat de basisopleidingen; zij is inbegrepen in de instapvergoeding (artikel 8.1). De voortgezette opleiding (artikel 4.1.2) is inbegrepen in de vergoedingen (artikel 26.3.2): zij valt onder de bijstandsvergoeding. Zij wordt verzorgd volgens het ontwikkelingsstadium van het Verkooppunt en de opleiding van de Franchisenemer; zij is doorlopend en aangepast aan zijn noden.</p>
-<p class="dip-intro">Voorbeelden van opleidingen:</p>
-<ul>
+<p class="dip-intro">De permanente opleidingen die het Netwerk aanbiedt:</p>
+<section data-formation="continue"><ul>
 <li>Personeelsbeheer.</li>
 <li>Conflictbeheer.</li>
 <li>Hoe de juiste medewerker aanwerven.</li>
@@ -2060,7 +2060,7 @@ NLHTML,
 <li>Zijn thesaurie en liquiditeitsplan beheren.</li>
 <li>Zijn uurroosters optimaliseren.</li>
 <li>Gemotiveerd blijven.</li>
-</ul>
+</ul></section>
 <h2>5. Het businessplan en de investering</h2>
 <p>De globale startinvestering wordt geraamd {{ investissement_global }}, naargelang van de schommelingen van de prijzen, van de materialen en van de door de Kandidaat gekozen aannemers; de berekening ervan, geïllustreerd voor een handelspand van 180 m², staat in hoofdstuk II, A.2, van het DIP.</p>
 <p>Het businessplan dat de Franchisegever voorstelt, is een berekeningsbasis op grond van een typehuurprijs en van cijfers en uitgaven van de Verkooppunten van het Netwerk, die doorlopend worden bijgewerkt. Het is geen prognose en geen belofte van omzet (hoofdstuk II, II.A.9 van het DIP, en bijlage 11).</p>

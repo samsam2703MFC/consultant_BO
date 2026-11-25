@@ -1969,7 +1969,7 @@ export default function App() {
     const miss = missingRequired(allVars, values)
     if (miss.length) { showFlash(false, `Variables à saisir pour « ${tpl.name} » : ${miss.join(', ')}.`); return }
     setGenBusy(true)
-    if (tpl.body.includes('data-tfbuddy')) await chargerTfbuddy()
+    if (tpl.body.match(/data-(tfbuddy|formation)/)) await chargerTfbuddy()
     if (tpl.body.includes('data-budget') || tpl.body.includes('data-amenagement')) await chargerBudget()
     const name = `${nomModele(tpl, lg)} — ${c.name}`
     const id = await saveDocument({ templateId: tpl.id, typeId: tpl.typeId, name, prospect: c.name, stageLabel: stageName, status: 'genere', lang: lg, body: applyLayout(withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters), sanitizeDocHtml(rendreDoc(expandDocCharts(corps, values, lg), values, lg)), lg) })
@@ -1997,7 +1997,7 @@ export default function App() {
     const deja = new Set((await listDocuments({ prospect: c.name }))
       .filter((d) => d.stageLabel === stageName && d.templateId != null)
       .map((d) => d.templateId as number))
-    if (aFaire.some((t) => t.body.includes('data-tfbuddy'))) await chargerTfbuddy()
+    if (aFaire.some((t) => t.body.match(/data-(tfbuddy|formation)/))) await chargerTfbuddy()
     if (aFaire.some((t) => t.body.includes('data-budget') || t.body.includes('data-amenagement'))) await chargerBudget()
     for (const t of aFaire) {
       if (deja.has(t.id)) continue

@@ -2081,8 +2081,8 @@ DIPHTML,
 </ul>
 <h2>4. La formation continue</h2>
 <p>La formation initiale (article 4.1.1 du Contrat) comprend les formations de base ; elle est comprise dans le droit d’entrée (article 8.1). La formation continue (article 4.1.2) est comprise dans les redevances (article 26.3.2) : elle relève de la redevance d’assistance. Elle est assurée en fonction du stade d’évolution du Point de Vente et de la formation du Franchisé ; elle est continue et adaptée à ses besoins.</p>
-<p class="dip-intro">Exemples de formations :</p>
-<ul>
+<p class="dip-intro">Les formations continues proposées par le Réseau :</p>
+<section data-formation="continue"><ul>
 <li>Gestion du personnel.</li>
 <li>Gestion des conflits.</li>
 <li>Comment engager le bon collaborateur.</li>
@@ -2095,7 +2095,7 @@ DIPHTML,
 <li>Gérer sa trésorerie et son plan de liquidités.</li>
 <li>Optimiser ses horaires.</li>
 <li>Garder sa motivation.</li>
-</ul>
+</ul></section>
 <h2>5. Le business plan et l’investissement</h2>
 <p>L’investissement global de départ est estimé {{ investissement_global }}, selon les fluctuations des prix, des matériaux et des entrepreneurs choisis par le Candidat ; son décompte, illustré pour une cellule de 180 m², figure au chapitre II, A.2, du DIP.</p>
 <p>Le business plan proposé par le Franchiseur est une base de calcul établie sur un loyer type et sur des chiffres et dépenses issus des Points de Vente du Réseau, mis à jour en continu. Il ne constitue ni une prévision ni une promesse de chiffre d’affaires (chapitre II, II.A.9 du DIP, et annexe 11).</p>

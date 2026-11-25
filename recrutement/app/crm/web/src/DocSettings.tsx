@@ -612,7 +612,7 @@ export function PreviewModal({ template, candidates, stageNames, user, layout, o
   const version = corpsModele(template, lang)
   const links = tplStageLinks(template)
   const stageName = links[0]?.stageLabel ?? (cand ? stageNames[cand.stageIdx] ?? '' : stageNames[0] ?? '')
-  const tfb = useTfbuddy(template.body.includes('data-tfbuddy'))
+  const tfb = useTfbuddy(/data-(tfbuddy|formation)/.test(template.body))
   const bud = useBudget(template.body.includes('data-budget'))
 
   const html = useMemo(() => {

@@ -629,7 +629,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     return w
   }, [values, annexes.length, aAmen, surfacePdv])
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
-  const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
+  const tfb = useTfbuddy(docs.some((d) => d.body.match(/data-(tfbuddy|formation)/)))
   const bud = useBudget(aBudget)
   const refAmen = useReferentiel(aAmen)
   // Annexe 8 en NL : postes et lignes du catalogue lus dans le cache des traductions (ceux du dossier d'implantation).
