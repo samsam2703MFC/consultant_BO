@@ -699,8 +699,8 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr'), 'plans' => fmt_plans_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl'), 'plans' => fmt_plans_html('nl')]],
     ];
 }
 
@@ -710,6 +710,95 @@ function fmt_referentiel(): array
  * (`con`) du référentiel EN COURS — celui du module Formations du Cockpit, sinon le référentiel local (fmt_blocs) —, dans
  * l'ordre des blocs, sans doublon. L'annexe la porte dans <section data-formation="continue"> ; '' = la liste du modèle reste.
  */
+/**
+ * Les plans de formation par profil du module Formations : GET /formation/v25 du Cockpit (`plans` : code, nom, format,
+ * blocs {nom, contenu[], formations[]}), gardé 30 min (crm_nl_cache) et rendu tel quel quand le Cockpit se tait. Le
+ * Cockpit muet il y a moins de cinq minutes (MO_REF_ECHEC) : la copie seule, sans nouvel appel. [] = jamais lu.
+ */
+function fmt_v25_plans(): array
+{
+    static $p = null;
+    if ($p !== null) return $p;
+    require_once __DIR__ . '/manuel.php';
+    require_once __DIR__ . '/newsletters.php';
+    $d = null;
+    $echec = json_decode((string) (setting(MO_REF_ECHEC) ?? ''), true);
+    if (is_array($echec) && (int) ($echec['at'] ?? 0) > time() - MO_REF_FRAIS_S) {
+        try {
+            $st = db()->prepare('SELECT data FROM crm_nl_cache WHERE cle = ?');
+            $st->execute(['cockpit:/formation/v25']);
+            $d = json_decode((string) ($st->fetchColumn() ?: ''), true);
+        } catch (Throwable $e) { $d = null; }
+    } else {
+        $err = null;
+        try { $d = nl_cockpit_get('/formation/v25', $err, false, 12); } catch (Throwable $e) { $d = null; }
+    }
+    $out = [];
+    foreach ((array) ($d['plans'] ?? []) as $pl) {
+        if (!is_array($pl) || trim((string) ($pl['nom'] ?? '')) === '') continue;
+        $blocs = [];
+        foreach ((array) ($pl['blocs'] ?? []) as $b) {
+            if (!is_array($b) || trim((string) ($b['nom'] ?? '')) === '') continue;
+            $blocs[] = ['nom' => trim((string) $b['nom']), 'contenu' => array_values(array_filter(array_map(fn ($x) => trim((string) $x), (array) ($b['contenu'] ?? [])), 'strlen')),
+                'formations' => array_values(array_filter(array_map(fn ($x) => trim((string) $x), (array) ($b['formations'] ?? [])), 'strlen'))];
+        }
+        $out[] = ['code' => trim((string) ($pl['code'] ?? '')), 'nom' => trim((string) $pl['nom']), 'format' => trim((string) ($pl['format'] ?? '')), 'blocs' => $blocs];
+    }
+    return $p = $out;
+}
+
+/**
+ * Guide des formations, § 6 « Plans de formation par profil » (DIP v61) : les plans du module Formations (fmt_v25_plans)
+ * — par plan, son nom (sans « Plan » en tête), son format (une parenthèse qui nomme des personnes est retirée : des rôles,
+ * jamais des noms), puis un tableau Bloc · Contenu · Formations. En néerlandais (le module n'a pas de NL) : le titre, le
+ * format et chaque bloc de l'ancien tableau NL du modèle, au même rang, quand le bloc enseigne les mêmes formations ;
+ * sinon le français. La logique et le budget du module (internes) ne sont jamais écrits. '' = jamais lu.
+ */
+function fmt_plans_html(string $lang): string
+{
+    $plans = fmt_v25_plans();
+    if (!$plans) return '';
+    $nl = $lang === 'nl';
+    $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
+    $rang = ['PF-ETU' => 0, 'PF-VEND' => 1, 'PF-GER' => 2, 'PF-MULTI' => 3];
+    $anc = [];
+    if ($nl) {
+        $corps = (string) (((array) (require __DIR__ . '/dip_nl_2026_10.php'))['guide-formations-competences']['body'] ?? '');
+        $a = strpos($corps, '<h2>6.'); $b = $a === false ? false : strpos($corps, '<h2>7.', $a);
+        if ($a !== false && $b === false) $b = strpos($corps, '<section data-tfbuddy', $a);
+        if ($a !== false && $b !== false) foreach (preg_split('#(?=<h3>)#', substr($corps, $a, $b - $a)) as $m) {
+            if (!preg_match('#^<h3>(.*?)</h3>#su', $m, $t)) continue;
+            $pl = ['titre' => html_entity_decode($t[1], ENT_QUOTES, 'UTF-8'), 'format' => '', 'blocs' => []];
+            if (preg_match('#<p><strong>[^<]*</strong>\s*(.*?)</p>#su', $m, $f)) $pl['format'] = html_entity_decode(strip_tags($f[1]), ENT_QUOTES, 'UTF-8');
+            preg_match_all('#<tr><td>\d+\.\s*(.*?)</td><td>(.*?)</td><td>(.*?)</td></tr>#su', $m, $rr, PREG_SET_ORDER);
+            foreach ($rr as $r) $pl['blocs'][] = ['nom' => html_entity_decode($r[1], ENT_QUOTES, 'UTF-8'),
+                'contenu' => array_map(fn ($x) => html_entity_decode(strip_tags($x), ENT_QUOTES, 'UTF-8'), preg_split('#<br\s*/?>#', $r[2])),
+                'fo' => preg_replace('/\s+/', '', strip_tags($r[3]))];
+            $anc[] = $pl;
+        }
+    }
+    $T = $nl ? ['Formaat:', 'Blok', 'Inhoud', 'Opleidingen'] : ['Format :', 'Bloc', 'Contenu', 'Formations'];
+    $h = '';
+    foreach ($plans as $i => $pl) {
+        $vieux = $nl ? ($anc[$rang[$pl['code']] ?? $i] ?? null) : null;
+        $titre = trim(preg_replace('/^Plan\s+/u', '', $pl['nom']));
+        $titre = mb_strtoupper(mb_substr($titre, 0, 1)) . mb_substr($titre, 1);
+        $format = trim(preg_replace('#\s*\([^)]*\p{Lu}\p{Ll}+\s*/\s*\p{Lu}[^)]*\)#u', '', $pl['format']));
+        if ($vieux) { $titre = $vieux['titre'] ?: $titre; $format = $vieux['format'] ?: $format; }
+        $h .= '<h3>' . $e($titre) . "</h3>\n";
+        if ($format !== '') $h .= '<p><strong>' . $T[0] . '</strong> ' . $e($format) . "</p>\n";
+        $h .= '<table><thead><tr><td><strong>' . $T[1] . '</strong></td><td><strong>' . $T[2] . '</strong></td><td><strong>' . $T[3] . "</strong></td></tr></thead>\n";
+        foreach ($pl['blocs'] as $k => $b) {
+            $nom = $b['nom']; $contenu = $b['contenu'];
+            $v = $vieux['blocs'][$k] ?? null;
+            if ($v && $v['fo'] === implode(',', $b['formations'])) { $nom = $v['nom']; $contenu = $v['contenu']; }
+            $h .= '<tr><td>' . ($k + 1) . '. ' . $e($nom) . '</td><td>' . implode('<br>', array_map($e, $contenu)) . '</td><td style="white-space:nowrap">' . $e(implode(', ', $b['formations'])) . "</td></tr>\n";
+        }
+        $h .= "</table>\n";
+    }
+    return $h;
+}
+
 /** Les familles de compétences du référentiel (code du module → FR, NL), dans l'ordre du guide. */
 const FMT_FAMILLES = ['C-VENTE' => ['Vente', 'Verkoop'], 'C-TRANS' => ['Transversal', 'Transversaal'], 'C-PROD' => ['Production', 'Productie'],
     'C-TRAITEUR' => ['Traiteur', 'Traiteur'], 'C-BARISTA' => ['Barista', 'Barista'], 'C-SANDWICH' => ['Sandwicherie', 'Broodjeszaak'],

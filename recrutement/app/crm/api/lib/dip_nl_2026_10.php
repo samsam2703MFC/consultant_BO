@@ -2554,7 +2554,7 @@ NLHTML,
 <tr><td>Mobiliteit van teams tussen winkels</td><td>Vrijwillige rotaties van polyvalente medewerkers, contractueel kader (aanhangsel of mobiliteitsclausule), planning, stimulansen.</td><td>FO-49</td><td>Ervaren → expert</td></tr>
 </table></section>
 <h2>6. Opleidingsplannen per profiel</h2>
-<h3>Student of flexi-job</h3>
+<section data-formation="plans"><h3>Student of flexi-job</h3>
 <p><strong>Formaat:</strong> Zelfstandig traject: vijf videocapsules, een miniboekje, een checklist voor de start en een eindquiz.</p>
 <table><thead><tr><td><strong>Blok</strong></td><td><strong>Inhoud</strong></td><td><strong>Opleidingen</strong></td></tr></thead>
 <tr><td>1. De essentials</td><td>Onthaal van de klant (glimlach, contact)<br>De basis van de verkoop</td><td>FO-01</td></tr>
@@ -2590,7 +2590,7 @@ NLHTML,
 <tr><td>2. Teams over meerdere winkels</td><td>Polyvalente medewerkers<br>Contractueel kader van de mobiliteit<br>Geplande rotaties<br>Gedeelde afwezigheden en verlof</td><td>FO-49</td></tr>
 <tr><td>3. Geconsolideerde financiën</td><td>Maandelijks geconsolideerde resultatenrekening<br>Rendement per winkel<br>Ondermaats presterende winkel: actieplan<br>Verdeling van het marketingbudget</td><td>FO-50</td></tr>
 <tr><td>4. Praktijkgeval op de eigen winkels</td><td>Geconsolideerd dashboard<br>Drie acties op korte termijn<br>Twee werven op lange termijn</td><td>FO-49, FO-50</td></tr>
-</table>
+</table></section>
 <section data-tfbuddy="formations" data-no="7"><h2>7. Validatie-evaluaties</h2>
 <p>De validatie-evaluaties worden in TF Buddy geregistreerd.</p>
 </section>

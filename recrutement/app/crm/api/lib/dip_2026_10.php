@@ -2616,7 +2616,7 @@ DIPHTML,
 <tr><td>Mobilité des équipes entre boutiques</td><td>Rotations volontaires de collaborateurs polyvalents, cadre contractuel (avenant ou clause de mobilité), planification, incitants.</td><td>FO-49</td><td>Confirmé → expert</td></tr>
 </table></section>
 <h2>6. Plans de formation par profil</h2>
-<h3>Étudiant ou flexi-job</h3>
+<section data-formation="plans"><h3>Étudiant ou flexi-job</h3>
 <p><strong>Format :</strong> Parcours autonome : cinq capsules vidéo, un mini-livret, une check-list de prise de poste et un quiz final.</p>
 <table><thead><tr><td><strong>Bloc</strong></td><td><strong>Contenu</strong></td><td><strong>Formations</strong></td></tr></thead>
 <tr><td>1. Les indispensables</td><td>Accueil du client (sourire, contact)<br>Les bases de la vente</td><td>FO-01</td></tr>
@@ -2652,7 +2652,7 @@ DIPHTML,
 <tr><td>2. Équipes de plusieurs boutiques</td><td>Collaborateurs polyvalents<br>Cadre contractuel de la mobilité<br>Rotations planifiées<br>Absences et congés partagés</td><td>FO-49</td></tr>
 <tr><td>3. Finances consolidées</td><td>Compte de résultat consolidé chaque mois<br>Rentabilité par boutique<br>Boutique qui sous-performe : plan d’action<br>Répartition du budget marketing</td><td>FO-50</td></tr>
 <tr><td>4. Cas pratique sur ses boutiques</td><td>Tableau de bord consolidé<br>Trois actions à court terme<br>Deux chantiers à long terme</td><td>FO-49, FO-50</td></tr>
-</table>
+</table></section>
 <section data-tfbuddy="formations" data-no="7"><h2>7. Évaluations de validation</h2>
 <p>Les évaluations de validation sont enregistrées dans TF Buddy.</p>
 </section>

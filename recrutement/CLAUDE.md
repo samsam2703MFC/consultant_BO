@@ -4225,7 +4225,16 @@
   sur DEUX colonnes (tableau extérieur, une rangée = deux familles, insécable), 8,5 pt, la description en petit sous le nom,
   la formation à droite. NL : nom / description du module, sinon ceux du point du bloc (même code), sinon la ligne la plus
   proche (≥ 40 %) de l'ancien tableau NL de la même famille, sinon le français.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (60) + `DIP_ANCIENS`
+- **Version 61 : les plans de formation par profil du Guide des formations viennent du module Formations** (client, 25 nov.
+  2026 : « fais pareil pour les plans de formation par profil ») — § 6 = `<section data-formation="plans">` (les quatre
+  plans d'avant = le repli), remplacé par `fmt_plans_html($lang)` (`guide.fr|nl.plans`). Source : `GET /formation/v25` du
+  Cockpit (`/formation/ref` ne rend que le nom des plans) → `fmt_v25_plans()` (code, nom, format, blocs {nom, contenu[],
+  formations[]}), cache `crm_nl_cache` 30 min, copie seule quand le Cockpit s'est tu il y a moins de 5 min
+  (`MO_REF_ECHEC`). Par plan : titre (sans « Plan »), « Format : » (une parenthèse qui nomme des personnes est retirée), puis
+  Bloc · Contenu · Formations. La logique et le budget du module (internes) ne sont JAMAIS écrits ; les check-lists et
+  indicateurs des plans Gérant non plus. NL (le module n'en a pas) : titre, format et bloc de l'ancien tableau NL au même
+  rang quand le bloc enseigne les mêmes formations, sinon le français.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (61) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
