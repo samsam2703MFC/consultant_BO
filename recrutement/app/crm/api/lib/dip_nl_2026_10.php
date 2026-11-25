@@ -2078,6 +2078,7 @@ NLHTML,
 <li>Deze bankproducten vereisen doorgaans geen eigen inbreng, maar moeten wel worden meegerekend in de globale investering van het project.</li>
 </ul>
 <p>Deze bedragen zijn aanbevelingen; de Kandidaat moet ze met zijn bank en zijn accountant valideren.</p>
+<table style="margin:3mm 0 2mm;border-collapse:collapse;width:100%;page-break-inside:avoid;"><tr><td style="width:9mm;vertical-align:top;border:0;border-left:1.2mm solid #8D1D2C;background:#FBF9F5;padding:3mm 0 3mm 3mm;"><span style="display:inline-block;width:5.5mm;height:5.5mm;line-height:5.5mm;border:0.3mm solid #8D1D2C;border-radius:3mm;text-align:center;color:#8D1D2C;font-weight:bold;font-size:9pt;">i</span></td><td style="border:0;background:#FBF9F5;padding:3mm 4mm 3mm 2mm;vertical-align:top;"><p style="margin:0 0 1.5mm;"><strong>Goed om te weten: de eigen inbreng die de bank vraagt</strong></p><p style="margin:0;">Doorgaans vraagt de bank een eigen inbreng van ongeveer <strong>20 %</strong> van het totale gevraagde kredietbedrag. Voor een kredietaanvraag van 250.000 € bijvoorbeeld zou de verwachte inbreng ongeveer 50.000 € bedragen. Dit percentage is indicatief: het hangt af van de waarborgen die elke kandidaat kan bieden en blijft de beslissing van het kredietcomité van de bank.</p></td></tr></table>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Kandidaat</th></tr><tr><td></td><td></td></tr></table></div>
 NLHTML,

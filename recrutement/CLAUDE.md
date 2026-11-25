@@ -4191,7 +4191,9 @@
   wkhtmltopdf) — environ 20 % du montant total du crédit sollicité, exemple 250.000 € → environ 50.000 €, indicatif, selon les
   garanties de chacun et la décision du comité de crédit de la banque. FR + NL (« Goed om te weten… », à relire). Texte
   écrit en DUR dans le modèle du DIP (pas une variable).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (55) + `DIP_ANCIENS`
+- **Version 56** : la MÊME vignette à la fin du § 6 « Les finances : recommandations du Franchiseur » de l'annexe 17
+  (client : « mets aussi la vignette dans l'annexe 17 »). FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (56) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

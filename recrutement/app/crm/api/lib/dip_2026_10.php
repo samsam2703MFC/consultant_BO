@@ -2113,6 +2113,7 @@ DIPHTML,
 <li>Ces produits bancaires ne nécessitent généralement pas d’apport personnel, mais doivent être comptés dans l’investissement global du projet.</li>
 </ul>
 <p>Ces montants sont des recommandations ; ils sont à valider par le Candidat avec sa banque et son expert-comptable.</p>
+<table style="margin:3mm 0 2mm;border-collapse:collapse;width:100%;page-break-inside:avoid;"><tr><td style="width:9mm;vertical-align:top;border:0;border-left:1.2mm solid #8D1D2C;background:#FBF9F5;padding:3mm 0 3mm 3mm;"><span style="display:inline-block;width:5.5mm;height:5.5mm;line-height:5.5mm;border:0.3mm solid #8D1D2C;border-radius:3mm;text-align:center;color:#8D1D2C;font-weight:bold;font-size:9pt;">i</span></td><td style="border:0;background:#FBF9F5;padding:3mm 4mm 3mm 2mm;vertical-align:top;"><p style="margin:0 0 1.5mm;"><strong>Bon à savoir : l’apport personnel demandé par la banque</strong></p><p style="margin:0;">En général, la banque demande un apport personnel d’environ <strong>20 %</strong> du montant total du crédit sollicité. Par exemple, pour une demande de crédit de 250.000 €, l’apport attendu serait d’environ 50.000 €. Ce pourcentage est indicatif : il dépend des garanties que chaque candidat peut apporter et reste à la décision du comité de crédit de la banque.</p></td></tr></table>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Candidat</th></tr><tr><td></td><td></td></tr></table></div>
 DIPHTML,
