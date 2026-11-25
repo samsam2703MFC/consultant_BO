@@ -111,7 +111,7 @@ const VUES_NL: Record<VuePhoto, string> = { exterieur: 'Buitenaanzicht', situati
 /** Les libellés de « Le point de vente en bref » en NL (même ordre que INFOS_APERCU). */
 export const INFOS_NL: Record<string, string> = {
   'Adresse': 'Adres', 'Localité': 'Plaats', 'Statut de l’emplacement': 'Status van de vestigingsplaats', 'Surface': 'Oppervlakte',
-  'CA cible à maturité (5e année)': 'Beoogde omzet op kruissnelheid (5e jaar)', 'Investissement estimé': 'Geraamde investering',
+  'CA cible à maturité (5e année)': 'Beoogde omzet op kruissnelheid (5e jaar)', 'Investissement global de départ': 'Globale startinvestering',
   'Ouverture visée': 'Beoogde opening', 'Zone de chalandise': 'Verzorgingsgebied',
 }
 export const INFOS_APERCU: [string, string][] = [['Adresse', '—'], ['Localité', '—'], ['Statut de l’emplacement', '—'], ['Surface', '—'],

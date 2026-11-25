@@ -4162,7 +4162,23 @@
   garantie locative d'environ 10.000 €. Reprise UNE fois `crm_dip_v52_2026_11()` (dans `crm_dip_maj`, drapeau et bilan du même
   nom) : la ligne de crédit du réseau FR / NL passe à 25.000 € si elle vaut encore 30.000 €, l'ancien défaut NL des modèles
   aussi. FR + NL (NL à relire). Les annexes 0 et 8 lisent toujours le dossier d'implantation et le catalogue des postes.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (52) + `DIP_ANCIENS`
+- **Version 53 : nouveaux standards de l'investissement, annexe 0 comprise** (client, 25 nov. 2026 : « ceci sont les nouveaux
+  et bons standards », « à mettre dans les DIP et contrat », « annexe 0 aussi », puis « Menuiserie & comptoir : 40.000 € » et
+  « les produits bancaires ne nécessitent généralement pas d'apport mais doivent être calculés dans l'investissement général du
+  projet ») — décompte illustré pour une cellule de **180 m²** : gros œuvre fermé et finitions 400–460 €/m² (72.000–82.800 €) ·
+  électricité et luminaires 20.000–30.000 € · **menuiserie et comptoir 40.000 €** · matériel de production 100.000–115.000 €
+  (leasing) · enseigne 5.500 € · droit d'entrée 15.000 € · renforcement du compteur 15.000 € (si nécessaire) · garantie locative
+  10.000 € et ligne de crédit opérationnelle 25.000 € (produits bancaires) = **302.500 € – 338.300 €** (sans compteur :
+  287.500 € – 323.300 €) ; `investissement_global` « entre 302.500 € et 338.300 € hors TVA » / NL « tussen … exclusief btw ».
+  Le MÊME tableau (barres en `border-top`, piste 0–350.000 €) est dans le DIP (chapitre II, A.2), le contrat (art. 22) et
+  **l'annexe 0** (sous l'introduction, avant la page de présentation ; elle ne cite plus l'investissement du dossier
+  d'implantation). Note des produits bancaires dans chacun et à l'annexe 17 § 6. Générer : la ligne « Investissement global de
+  départ » de « Le point de vente en bref » = `investissement_global` (NL « Globale startinvestering ») ; le rapprochement de
+  fin d'annexe 8 avec l'investissement du dossier d'implantation n'est plus produit (`__invest_dossier` plus passé ; le code
+  d'`amenagementHtml` reste). Reprise UNE fois `crm_dip_v53_2026_11()` (dans `crm_dip_maj`, drapeau et bilan du même nom) : la
+  fourchette du réseau FR / NL passe à la nouvelle si elle vaut encore celle de la v52, défaut NL des modèles aussi ; anciens
+  défauts FR dans `DIP_ANCIENS_DEFAUTS`. Les chiffres du décompte sont écrits en DUR dans les modèles (Paramètres → Documents).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (53) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

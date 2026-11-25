@@ -416,8 +416,6 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // d'implantation, sinon le CA saisi sur l'emplacement (« 640 k€ », « 1,2 M€ », « 640 000 € »).
   const montant = (txt?: string) => { const t = (txt ?? '').toLowerCase(); const n = nombreFr(t); return /\d\s*k/.test(t) ? n * 1000 : /\d\s*(m€|m\b|million)/.test(t) ? n * 1e6 : n }
   const implCand = oppId ? impls?.find((x) => x.oppId === oppId) : undefined
-  // Investissement global (annexe 0, rapproché en fin d'annexe 8) : celui du dossier d'implantation de l'emplacement.
-  const investDossier = implCand?.invest && implCand.invest > 0 ? implCand.invest : 0
   // Client, 1er nov. 2026 (Anderlues : le DIP comptait 600 000 € quand la fiche disait 1 618 000 €) :
   // le CA potentiel VALIDÉ sur la fiche de l'emplacement (bloc Réseau, modifiable à tout moment) passe d'abord.
   const valideReseau = oppId && reseau ? reseau.valides?.[String(oppId)] ?? [...reseau.ouverts, ...reseau.travaux, ...reseau.signes, ...reseau.prospection].find((x) => x.oppId === oppId)?.valide ?? null : null
@@ -443,7 +441,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       ['Statut de l’emplacement', nl ? KINDS_NL[oppCand.kind] ?? '' : KINDS.find((k) => k.value === oppCand.kind)?.label ?? ''],
       ['Surface', surf && /^\d[\d\s.,]*$/.test(surf) ? `${surf} m²` : surf],
       ['CA cible à maturité (5e année)', ca > 0 ? (nl ? `${ca.toLocaleString('nl-BE')} € excl. btw per jaar` : `${ca.toLocaleString('fr-BE')} € HT par an`) : ''],
-      ['Investissement estimé', investDossier > 0 ? (nl ? `${Math.round(investDossier).toLocaleString('nl-BE')} € excl. btw (inplantingsdossier)` : `${Math.round(investDossier).toLocaleString('fr-BE')} € HT (dossier d’implantation)`) : (oppCand.investment ?? '').trim()],
+      ['Investissement global de départ', (values.investissement_global ?? '').trim()],
       ['Ouverture visée', (oppCand.completion ?? '').trim()],
       ['Zone de chalandise', !nz ? '' : nl ? `${nz} ${nz > 1 ? 'postcodes' : 'postcode'}, ${zoneOpp?.exclusif ? 'exclusief' : 'niet-exclusief'} grondgebied`
         : `${nz} ${nz > 1 ? 'codes postaux' : 'code postal'} — territoire ${zoneOpp?.exclusif ? 'exclusif' : 'non exclusif'}`],
@@ -613,8 +611,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const valeursRendu = useMemo(() => {
     const v = annexes.length > 0 ? { ...values, dans_dossier: 'oui' } : values
     const w = aAmen && surfacePdv > 0 ? { ...v, __surface_pdv: String(surfacePdv) } : v
-    return aAmen && investDossier > 0 ? { ...w, __invest_dossier: String(Math.round(investDossier)) } : w
-  }, [values, annexes.length, aAmen, surfacePdv, investDossier])
+    return w
+  }, [values, annexes.length, aAmen, surfacePdv])
   // Annexe 9 : le référentiel de formation vient de TF Buddy (repli : la liste du modèle).
   const tfb = useTfbuddy(docs.some((d) => d.body.includes('data-tfbuddy')))
   const bud = useBudget(aBudget)
