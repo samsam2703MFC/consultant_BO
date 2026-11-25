@@ -6409,7 +6409,8 @@ function crm_loc_ref_keys(): array
         'maintenance_pct', 'assurances_pct', 'autres_pct', 'personnel_pct',
         'credit_taux', 'credit_duree_mois', 'leasing_taux', 'leasing_duree_mois',
         'apport_credit_pct', 'apport_leasing_pct', 'pret_marque_pct', 'pret_marque_taux',
-        'pret_marque_duree_mois', 'ligne_credit_pct', 'provision_pct', 'plafond_endettement'];
+        'pret_marque_duree_mois', 'ligne_credit_pct', 'provision_pct', 'plafond_endettement',
+        'ligne_credit_montant', 'garantie_locative_ref'];
 }
 
 /** Colonnes saisissables de la fiche (les champs calculés n'y figurent PAS). */
@@ -6574,12 +6575,19 @@ function ensure_crm_loc_schema(): void
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
     /* colonne de liaison ajoutée après coup si la table existait déjà */
     try { $has = db()->query("SHOW COLUMNS FROM crm_loc LIKE 'crm_loc_opp_id'")->fetch(); if (!$has) db()->exec('ALTER TABLE crm_loc ADD COLUMN crm_loc_opp_id INT NULL'); } catch (Throwable $e) {}
+    // Produits bancaires du décompte du DIP (v53) : ligne de crédit opérationnelle et garantie locative, en €.
+    crm_colonnes_garanties('crm_loc_ref', [
+        'crm_loc_ref_ligne_credit_montant' => 'ADD COLUMN crm_loc_ref_ligne_credit_montant DECIMAL(12,2) NOT NULL DEFAULT 0',
+        'crm_loc_ref_garantie_locative_ref' => 'ADD COLUMN crm_loc_ref_garantie_locative_ref DECIMAL(12,2) NOT NULL DEFAULT 0',
+    ]);
     crm_loc_seed_ref();
     crm_loc_ref_renames_2026_10();
     crm_loc_pnl_redevances_2026_11();
     crm_loc_architecte_2026_11();
     crm_loc_pnl_faute_2026_11();
     crm_loc_catalogue_v53_2026_11();
+    crm_loc_provision_2026_11();
+    crm_loc_produits_bancaires_2026_11();
 }
 
 /**
@@ -6696,6 +6704,43 @@ function crm_loc_catalogue_v53_2026_11(): void
         try { if (db()->inTransaction()) db()->rollBack(); } catch (Throwable $e2) {}
         error_log('impl_catalogue_v53_2026_11 : ' . $e->getMessage());
     }
+}
+
+/**
+ * Reprise UNE fois (client, 25 nov. 2026 : « mets la provision à 0 ») : la provision pour imprévus du référentiel
+ * (`crm_loc_ref_provision_pct`) passe à 0 % — l'investissement d'un dossier d'implantation = le catalogue des postes,
+ * comme le décompte du DIP. Ancienne valeur dans `impl_provision_avant_2026_11`, drapeau `impl_provision_2026_11`.
+ * Elle reste réglable ensuite (Paramètres → Référentiel implantation → Financement).
+ */
+function crm_loc_provision_2026_11(): void
+{
+    try {
+        if (setting('impl_provision_2026_11') !== null) return;
+        $avant = db()->query('SELECT crm_loc_ref_provision_pct FROM crm_loc_ref WHERE crm_loc_ref_id = 1')->fetchColumn();
+        if ($avant !== false) {
+            setting_put('impl_provision_avant_2026_11', (string) $avant);
+            db()->exec('UPDATE crm_loc_ref SET crm_loc_ref_provision_pct = 0 WHERE crm_loc_ref_id = 1');
+            audit_log('implantation_provision', 'implantation', 'référentiel', ['avant' => (float) $avant, 'apres' => 0]);
+        }
+        setting_put('impl_provision_2026_11', date('c'));
+    } catch (Throwable $e) { error_log('impl_provision_2026_11 : ' . $e->getMessage()); }
+}
+
+/**
+ * Reprise UNE fois (client, 25 nov. 2026 : « ça doit se tenir partout ») : les produits bancaires du décompte du DIP
+ * (v53) entrent dans le référentiel — ligne de crédit opérationnelle 25.000 € et garantie locative 10.000 € (celle
+ * d'un dossier = son bail quand il la dit). Ils comptent dans l'investissement global du projet, sans apport.
+ * Drapeau `impl_produits_bancaires_2026_11` ; une valeur déjà posée (≠ 0) n'est pas touchée.
+ */
+function crm_loc_produits_bancaires_2026_11(): void
+{
+    try {
+        if (setting('impl_produits_bancaires_2026_11') !== null) return;
+        db()->exec('UPDATE crm_loc_ref SET crm_loc_ref_ligne_credit_montant = 25000 WHERE crm_loc_ref_id = 1 AND crm_loc_ref_ligne_credit_montant = 0');
+        db()->exec('UPDATE crm_loc_ref SET crm_loc_ref_garantie_locative_ref = 10000 WHERE crm_loc_ref_id = 1 AND crm_loc_ref_garantie_locative_ref = 0');
+        audit_log('implantation_produits_bancaires', 'implantation', 'référentiel', ['ligne_credit' => 25000, 'garantie_locative' => 10000]);
+        setting_put('impl_produits_bancaires_2026_11', date('c'));
+    } catch (Throwable $e) { error_log('impl_produits_bancaires_2026_11 : ' . $e->getMessage()); }
 }
 
 function crm_loc_pnl_faute_2026_11(): void
@@ -6938,7 +6983,8 @@ function crm_loc_seed_ref(): void
             'personnel_pct' => 25, 'credit_taux' => 4.9, 'credit_duree_mois' => 84, 'leasing_taux' => 5.2,
             'leasing_duree_mois' => 60, 'apport_credit_pct' => 20, 'apport_leasing_pct' => 20,
             'pret_marque_pct' => 20, 'pret_marque_taux' => 7, 'pret_marque_duree_mois' => 84,
-            'ligne_credit_pct' => 5, 'provision_pct' => 8, 'plafond_endettement' => 8];
+            'ligne_credit_pct' => 5, 'provision_pct' => 0, 'plafond_endettement' => 8,
+            'ligne_credit_montant' => 25000, 'garantie_locative_ref' => 10000];
         $cols = ['crm_loc_ref_id']; $vals = [1];
         foreach ($d as $k => $v) { $cols[] = "crm_loc_ref_$k"; $vals[] = $v; }
         db()->prepare('INSERT INTO crm_loc_ref (' . implode(',', $cols) . ') VALUES (' . rtrim(str_repeat('?,', count($vals)), ',') . ')')->execute($vals);

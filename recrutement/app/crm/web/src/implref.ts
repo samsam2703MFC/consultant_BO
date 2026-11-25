@@ -169,6 +169,7 @@ export type DossierCalc = {
   postes: PosteCalc[]
   provisionRef: number; provision: number
   budgetRef: number; budget: number
+  garantie: number; ligneCredit: number; global: number   // produits bancaires (sans apport) et investissement global du projet
   credit: number; leasing: number; apport: number; pret: number; charge: number; endet: number
   exploit: ExploitCalc[]    // toutes les lignes, à plat (loyer compris)
   pnl: PnlCalcItem[]        // la structure : rubriques + sous-totaux, dans l'ordre
@@ -211,6 +212,11 @@ export function calculerDossier(d: Implantation): DossierCalc {
   const budgetRef = creditRef + leasingRef + provisionRef
   credit += provision
   const budget = credit + leasing
+  // Produits bancaires du décompte du DIP : la garantie locative (celle du bail, sinon le référentiel) et la ligne de
+  // crédit opérationnelle. Sans apport, mais dans l'investissement global du projet — le même total que le DIP.
+  const garantie = num(v.garantie_locative) > 0 ? num(v.garantie_locative) : eff('garantie_locative_ref')
+  const ligneCredit = eff('ligne_credit_montant')
+  const global = budget + garantie + ligneCredit
   const apport = credit * eff('apport_credit_pct') / 100 + leasing * eff('apport_leasing_pct') / 100
   const pret = Math.max(0, apport - num(v.apport_candidat))
   const mCred = mens(credit * (1 - eff('apport_credit_pct') / 100), eff('credit_taux'), eff('credit_duree_mois'))
@@ -291,5 +297,5 @@ export function calculerDossier(d: Implantation): DossierCalc {
     return { n: i + 1, pct, caA: caX, parCle: S.parCle, totCharges: S.tot, ebitda: eb, finA, resultat: eb - finA }
   })
 
-  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, credit, leasing, apport, pret, charge, endet, exploit, pnl, totChargesRef, ebitdaRef, loyerA, totCharges, ebitda, finA, resultat, annees, nbAffines }
+  return { surface, labo, caA, caM, postes, provisionRef, provision, budgetRef, budget, garantie, ligneCredit, global, credit, leasing, apport, pret, charge, endet, exploit, pnl, totChargesRef, ebitdaRef, loyerA, totCharges, ebitda, finA, resultat, annees, nbAffines }
 }

@@ -5079,11 +5079,22 @@
   luminaires 30.000 € · menuiserie et comptoir 40.000 € (code `agencement`) · matériel de production 115.000 € (leasing) ·
   enseigne 5.500 € · droit d'entrée 15.000 € · renforcement du compteur 15.000 € (code NOUVEAU `compteur`, bâtiment) =
   **303.300 €** ; codes gardés (les réels des dossiers suivent). Retirés (`CRM_LOC_RETIRES_V53`) : honoraires, froid, petit
-  matériel, formation (comprise dans le droit d'entrée). Restent : les modules (café, producteur) et la provision
-  (`provision_pct`, 8 % — elle s'ajoute au dossier d'implantation, pas au décompte du DIP). La garantie locative (bail) et la
-  ligne de crédit (`ligne_credit_pct`) restent dans le financement du dossier. NL / EN des libellés fournis
-  (`CRM_LOC_CATALOGUE_V53_TRAD`, « ia »). Changer un montant du décompte = le changer AUSSI ici (Paramètres → Référentiel
-  implantation → Catalogue des postes).
+  matériel, formation (comprise dans le droit d'entrée). Restent : les modules (café, producteur). NL / EN des libellés
+  fournis (`CRM_LOC_CATALOGUE_V53_TRAD`, « ia »). Changer un montant du décompte = le changer AUSSI ici (Paramètres →
+  Référentiel implantation → Catalogue des postes).
+  · **Provision pour imprévus à 0 %** (client, même jour : « mets la provision à 0 ») : reprise UNE fois
+  `crm_loc_provision_2026_11()` (drapeau `impl_provision_2026_11`, ancienne valeur — 8 — dans `impl_provision_avant_2026_11`) ;
+  défaut d'une base neuve 0 ; toujours réglable (Paramètres → Référentiel implantation → Financement).
+  · **Produits bancaires dans le dossier : « ça doit se tenir partout »** (client, même jour) — deux clés du référentiel en €
+  (`crm_loc_ref_ligne_credit_montant` 25.000, `crm_loc_ref_garantie_locative_ref` 10.000 ; colonnes par
+  `crm_colonnes_garanties`, valeurs posées UNE fois par `crm_loc_produits_bancaires_2026_11`, drapeau du même nom ; Financement
+  les montre à la place de l'ancien « Ligne de crédit opérationnelle % du CA » — `ligne_credit_pct` reste en base, plus lu).
+  `calculerDossier` rend `garantie` (celle du bail du dossier, sinon le référentiel), `ligneCredit` et **`global`** = budget +
+  garantie + ligne de crédit — SANS apport (l'apport, la charge et l'endettement restent calculés sur le budget). Dossier PDF :
+  couverture « Investissement global », plan de financement (complet : garantie, ligne de crédit, investissement global ;
+  1 page : produits bancaires, investissement global) ; onglet Investissement : les trois sous les montants. Un dossier de
+  180 m² sans réel = 303.300 € + 35.000 € = **338.300 €, la valeur haute du DIP** (chapitre II A.2, annexe 0, annexe 8,
+  contrat art. 22). Le scénario publié (`crm_loc_simuler`) garde l'investissement des postes.
 - La phrase « complément consenti par le réseau si l'apport ne couvre pas
   l'exigence » sous « Prêt de la marque » est **retirée de tous les dossiers**
   (décision client, oct. 2026) : la ligne et son montant restent, sans

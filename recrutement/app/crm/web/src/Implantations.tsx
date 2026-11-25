@@ -508,6 +508,17 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
             ))}
             {field(['apport_candidat', 'Apport du candidat', 'money', '€', ''])}
           </div>
+          {/* Produits bancaires du décompte du DIP : sans apport, mais dans l'investissement global du projet. */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '14px 22px', marginTop: 14, paddingTop: 14, borderTop: '1px solid #E6E0D8' }}>
+            {([['Garantie locative', c.garantie, num(d.v.garantie_locative) > 0 ? 'celle du bail' : 'référentiel réseau (pas de garantie au bail)'],
+              ['Ligne de crédit opérationnelle', c.ligneCredit, 'référentiel réseau'],
+              ['Investissement global du projet', c.global, 'investissement total + produits bancaires — le total du DIP']] as const).map(([lib, val, aide]) => (
+              <div key={lib} title={aide}>
+                <label style={{ display: 'block', fontSize: '11px', color: '#7A736A', fontWeight: 400, marginBottom: 4 }}>{lib}</label>
+                <input readOnly value={fmtE(val)} style={{ ...inpS, background: '#F4F6F4', borderStyle: 'dashed', color: '#1A6629' }} />
+              </div>
+            ))}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16, flexWrap: 'wrap', borderTop: '1px solid #FBF9F5', paddingTop: 14 }}>
             <span style={{ fontSize: '12px', color: d.sim.scenario_publie_at ? '#1A6629' : '#7A736A' }}>
               {d.sim.scenario_publie_at
@@ -829,7 +840,7 @@ function ReseauTab({ reseau, onSaved, partie }: { reseau: ImplReseau; onSaved: (
     </div>
   )
   const groups: [string, [string, string, string][]][] = [
-    ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
+    ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_montant', 'Ligne de crédit opérationnelle', '€'], ['garantie_locative_ref', 'Garantie locative (sans bail)', '€'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
   ]
   return (
     <div>

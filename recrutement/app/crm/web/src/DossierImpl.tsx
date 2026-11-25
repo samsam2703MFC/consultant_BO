@@ -319,7 +319,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
   const refDevis = (source: string, no: string) => t('{source} n° {no}', { source, no })
 
   const groupesRef: [string, [string, string, string][]][] = [
-    ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_pct', 'Ligne de crédit opérationnelle', '% du CA'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
+    ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_montant', 'Ligne de crédit opérationnelle', '€'], ['garantie_locative_ref', 'Garantie locative (sans bail)', '€'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
   ]
 
   /* ---- Les textes SAISIS à traduire : tout ce qui vient de la base et se lit
@@ -498,7 +498,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             {kpi(t('Statut'), statut ? <span style={{ display: 'inline-block', background: '#F1ECE4', color: statut === 'ouvert' ? '#1A6629' : INK, borderRadius: 6, padding: '3px 13px', fontSize: '14px' }}>{opt(statut)}</span> : <Vide />, statut === 'prospect' ? t('Aucun bail signé à ce jour.') : t('Statut du dossier d’implantation.'))}
             {kpi(t('Surface'), c.surface > 0 ? <>{nf(c.surface)} m²</> : <Vide />, t('Concept : 120 à 200 m² hors modules.'))}
             {kpi(t('CA plan'), c.caM > 0 ? <>{fmtE(c.caM)}<span style={{ fontSize: '11px', fontWeight: 500, color: MUTED }}> {t('/ mois')}</span></> : <Vide />, caA > 0 ? fmtE(caA) + ' ' + t('/ an') : t('Plan de CA non renseigné.'))}
-            {kpi(t('Budget reconstitué'), c.budget > 0 ? fmtE(c.budget) : <Vide />, t('Somme des postes du dossier.'))}
+            {kpi(t('Investissement global'), c.global > 0 ? fmtE(c.global) : <Vide />, t('Postes du dossier et produits bancaires.'))}
             {kpi(t('Apport exigé'), c.apport > 0 ? fmtE(c.apport) : <Vide />, t('Part à financer sur fonds propres.'))}
             {kpi(t('Endettement'), <span style={{ color: c.endet > plafond ? ACCENT : '#1A6629' }}>{pct(c.endet)}</span>, (
               <>
@@ -525,6 +525,8 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
                   <Ligne lib={t('Budget retenu')} sub={c.nbAffines ? plur(c.nbAffines, '{n} ligne sur devis ou facture', '{n} lignes sur devis ou facture') : t('référentiel réseau')} val={fmtE(c.budget)} fort />
                   <Ligne lib={t('Crédit bancaire')} val={fmtE(c.credit)} />
                   <Ligne lib={t('Leasing matériel')} val={fmtE(c.leasing)} />
+                  <Ligne lib={t('Produits bancaires')} sub={t('garantie locative + ligne de crédit, sans apport')} val={fmtE(c.garantie + c.ligneCredit)} />
+                  <Ligne lib={t('Investissement global du projet')} val={fmtE(c.global)} fort />
                   <Ligne lib={t('Apport exigé')} val={fmtE(c.apport)} fort />
                   <Ligne lib={t('Apport du candidat')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
                   <Ligne lib={t('Prêt de la marque')} val={fmtE(c.pret)} />
@@ -679,6 +681,9 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             <H3>{t('Plan de financement')}</H3>
             <Ligne lib={t('Crédit bancaire')} sub={t('postes financés par emprunt, provision incluse')} val={fmtE(c.credit)} />
             <Ligne lib={t('Leasing matériel')} sub={t('postes financés en leasing')} val={fmtE(c.leasing)} />
+            <Ligne lib={t('Garantie locative')} sub={num(v.garantie_locative) > 0 ? t('produit bancaire, celle du bail') : t('produit bancaire, référentiel réseau')} val={fmtE(c.garantie)} />
+            <Ligne lib={t('Ligne de crédit opérationnelle')} sub={t('produit bancaire, sans apport')} val={fmtE(c.ligneCredit)} />
+            <Ligne lib={t('Investissement global du projet')} sub={t('budget retenu + produits bancaires — le total du DIP')} val={fmtE(c.global)} fort />
             <Ligne lib={t('Apport exigé')} sub={t('quotités du réseau : {a} sur le crédit, {b} sur le leasing', { a: pct(eff('apport_credit_pct'), 0), b: pct(eff('apport_leasing_pct'), 0) })} val={fmtE(c.apport)} fort />
             <Ligne lib={t('Apport du candidat')} sub={t('fonds propres annoncés')} val={v.apport_candidat == null || String(v.apport_candidat) === '' ? <Vide /> : fmtE(num(v.apport_candidat))} />
             {/* Sans sous-texte : la phrase « complément consenti par le réseau si
