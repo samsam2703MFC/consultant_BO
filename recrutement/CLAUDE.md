@@ -4148,7 +4148,21 @@
   rénovation pendant cinq ans ne vise pas ces investissements ponctuels, que le Franchiseur justifie par écrit dans sa
   Notification ; le préavis de six mois et le plafond de 150 € HT/m² restent. 15.4 (et sa citation) renvoie à l'exception.
   FR + NL (NL à relire).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (51) + `DIP_ANCIENS`
+- **Version 52 : investissement global de départ** (client, 25 nov. 2026 : « le prix de l'investissement est entre 240 000 et
+  285 000 euros, suivant les fluctuations de prix, de matériaux et de vos entrepreneurs » + le décompte, « fais une
+  visualisation pour une cellule de 150 m² ») — variable **`investissement_global`** (groupe Montants des Conditions du
+  contrat, défaut « entre 240.000 € et 285.000 € hors TVA », NL « tussen … exclusief btw ») lue par le DIP (chapitre II, A.2,
+  bloc « Investissement global de départ » après les frais d'agencement), le contrat (art. 22) et l'annexe 17 (§ 5). Le bloc du
+  DIP porte le décompte en DUR (texte du modèle, à changer dans Paramètres → Documents) : gros œuvre fermé et finitions
+  400–460 €/m², électricité et luminaires 20–30 k€, matériel de production ≈ 100 k€ (90–110 k€, en leasing), enseigne
+  5,5–6,5 k€, droit d'entrée 15 k€, renforcement du compteur 15–20 k€ (si nécessaire), garantie locative 10 k€ et ligne de
+  crédit opérationnelle 25 k€ (produits bancaires) ; pour 150 m² : 240.500 € à 285.500 € (sans compteur : 225.500 € à
+  265.500 €), barres en `border-top` (une couleur de fond ne s'imprime pas partout), bloc insécable. Annexe 17 § 6 : ligne de
+  crédit « opérationnelle (produit bancaire) », `ligne_credit_conseillee` 25.000 € (ancien défaut dans `DIP_ANCIENS_DEFAUTS`),
+  garantie locative d'environ 10.000 €. Reprise UNE fois `crm_dip_v52_2026_11()` (dans `crm_dip_maj`, drapeau et bilan du même
+  nom) : la ligne de crédit du réseau FR / NL passe à 25.000 € si elle vaut encore 30.000 €, l'ancien défaut NL des modèles
+  aussi. FR + NL (NL à relire). Les annexes 0 et 8 lisent toujours le dossier d'implantation et le catalogue des postes.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (52) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

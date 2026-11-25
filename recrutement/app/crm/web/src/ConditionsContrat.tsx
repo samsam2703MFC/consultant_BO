@@ -17,7 +17,7 @@ const input: React.CSSProperties = { width: '100%', boxSizing: 'border-box', fon
 
 /** Les conditions, dans l'ordre du contrat. Les données du candidat et des parties n'y sont pas. */
 export const GROUPES: { titre: string; cles: string[] }[] = [
-  { titre: 'Montants', cles: ['droit_entree', 'acompte_droit_entree', 'droit_entree_cession', 'com_lancement', 'stock_depart', 'bfr_conseille', 'ligne_credit_conseillee'] },
+  { titre: 'Montants', cles: ['droit_entree', 'acompte_droit_entree', 'droit_entree_cession', 'com_lancement', 'stock_depart', 'investissement_global', 'bfr_conseille', 'ligne_credit_conseillee'] },
   { titre: 'Budget indicatif', cles: ['croissance_ca'] },
   { titre: 'Redevances', cles: ['redevance_marque', 'redevance_assistance', 'redevance_marketing', 'marque_depart', 'redevance_marque_depart_taux', 'redevance_marque_depart_duree', 'redevance_caisse', 'redevance_cashdro', 'com_numerique'] },
   { titre: 'Formation', cles: ['formation_theorique', 'formation_pratique', 'formation_cessionnaire'] },
