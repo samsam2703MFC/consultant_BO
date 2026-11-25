@@ -2366,7 +2366,7 @@ NLHTML,
 <tr><td>Budget, resultaten, balans, thesaurie (FO-05, FO-41)</td><td>Financieel consultant <span style="color:#B42318">[TE BEVESTIGEN]</span></td></tr>
 </table></section>
 <h2>4. Catalogus van de opleidingen van het netwerk</h2>
-<p>Het netwerk biedt 53 opleidingen aan. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.</p>
+<section data-formation="catalogue"><p>Het netwerk biedt 53 opleidingen aan. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.</p>
 <h3>Initiële opleiding van de franchisenemer</h3>
 <table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
 <tr><td>FO-31</td><td>Identiteit en DNA van L’Atelier By</td><td>Beheer</td><td>Eenmalig</td><td>Franchisegever</td></tr>
@@ -2449,7 +2449,7 @@ NLHTML,
 <table><thead><tr><td><strong>Code</strong></td><td><strong>Opleiding</strong></td><td><strong>Domein</strong></td><td><strong>Frequentie</strong></td><td><strong>Gegeven door</strong></td></tr></thead>
 <tr><td>FO-49</td><td>Uitbater van meerdere winkels: bestuur en sturing</td><td>Strategisch</td><td>Jaarlijks</td><td>Directie van de Franchisegever</td></tr>
 <tr><td>FO-50</td><td>Geconsolideerde rapportering en arbitrage tussen winkels</td><td>Strategisch</td><td>Jaarlijks</td><td>Directie van de Franchisegever</td></tr>
-</table>
+</table></section>
 <h2>5. Te verwerven competenties</h2>
 <p>56 competenties, verdeeld over 15 families; elke competentie wordt aangeleerd in de vermelde opleiding (§ 4).</p>
 <h3>Verkoop</h3>

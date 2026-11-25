@@ -508,6 +508,8 @@ function mo_ref_guides(): array
         'preouverture' => $ok ? ($r['preouverture'] ?? null) : null,
         'blocs' => $ok ? ($r['blocs'] ?? null) : null,
         'poles' => $ok ? ($r['poles'] ?? null) : null,
+        'formations' => $ok ? ($r['formations'] ?? null) : null,
+        'domaines' => $ok ? ($r['domaines'] ?? null) : null,
         'lu' => (string) ($r['lu'] ?? ''), 'perime' => (bool) ($r['perime'] ?? true), 'erreur' => (string) ($r['erreur'] ?? ''),
         'cockpitFormation' => (string) ($r['cockpitFormation'] ?? ''),
     ];

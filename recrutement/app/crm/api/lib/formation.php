@@ -699,8 +699,8 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl')]],
     ];
 }
 
@@ -710,6 +710,78 @@ function fmt_referentiel(): array
  * (`con`) du référentiel EN COURS — celui du module Formations du Cockpit, sinon le référentiel local (fmt_blocs) —, dans
  * l'ordre des blocs, sans doublon. L'annexe la porte dans <section data-formation="continue"> ; '' = la liste du modèle reste.
  */
+/**
+ * Guide des formations, § 4 « Catalogue des formations du réseau » (DIP v59) : les formations du module Formations du
+ * Cockpit (référentiel `formations` : code, nom, fréquence, qui l'anime), rangées par domaine du référentiel (D1 à D8 :
+ * le premier qui la cite ; les autres sous « Autres formations du réseau »), triées par code. Nom : celui du module
+ * (sans le mot « Formation » en tête) ; en néerlandais, celui du module, sinon la traduction du catalogue du modèle, sinon
+ * celle du bloc, sinon le français. Qui l'anime : le rôle (parenthèses retirées — jamais un nom de personne).
+ * '' = le Cockpit n'a jamais rendu ses formations (le catalogue du modèle reste).
+ */
+function fmt_catalogue_html(string $lang): string
+{
+    $forms = fmt_cockpit('formations');
+    if (!$forms) return '';
+    $nl = $lang === 'nl';
+    $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
+    $doms = (array) (fmt_cockpit('domaines') ?? []);
+    // Les noms néerlandais déjà relus : le catalogue du modèle (lib) et les points des blocs.
+    $trad = [];
+    if ($nl) {
+        foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) if (trim((string) ($it['nl'] ?? '')) !== '') $trad[$it['id']] = trim((string) $it['nl']);
+        $lib = @include __DIR__ . '/dip_nl_2026_10.php';
+        $corps = (string) ($lib['guide-formations-competences']['body'] ?? '');
+        if (preg_match_all('#<tr><td>(FO-\d+)</td><td>([^<]+)</td>#u', $corps, $mm, PREG_SET_ORDER)) foreach ($mm as $m) $trad[$m[1]] = html_entity_decode($m[2], ENT_QUOTES, 'UTF-8');
+    }
+    $FREQ = ['semestriel' => ['Semestrielle', 'Halfjaarlijks'], 'annuel' => ['Annuelle', 'Jaarlijks'], 'trimestriel' => ['Trimestrielle', 'Driemaandelijks'],
+        'mensuel' => ['Mensuelle', 'Maandelijks'], 'hebdomadaire' => ['Hebdomadaire', 'Wekelijks'], 'ponctuel' => ['Ponctuelle', 'Eenmalig'],
+        'ponctuelle' => ['Ponctuelle', 'Eenmalig'], 'ad hoc' => ['Selon les besoins', 'Naargelang de noden']];
+    $ROLES_NL = ['business coach' => 'Businesscoach', 'qualité & conformité' => 'Kwaliteit & conformiteit', 'postes du consultant' => 'Consultant',
+        'développeur de performance' => 'Prestatiecoach', 'consultant rh' => 'HR-consultant', 'franchiseur' => 'Franchisegever',
+        'consultant dev & recrutement' => 'Consultant ontwikkeling & rekrutering', 'consultant finance' => 'Financieel consultant',
+        'consultant dev & ia' => 'Consultant ontwikkeling & AI', 'franchisé pilote' => 'Pilootfranchisenemer', 'consultant marketing' => 'Marketingconsultant',
+        'direction franchise generation' => 'Directie van de Franchisegever', 'formateur métier' => 'Vakopleider', 'consultant développement' => 'Ontwikkelingsconsultant'];
+    $low = fn ($t) => mb_strtolower(trim((string) $t), 'UTF-8');
+    // Le domaine d'une formation : celui dont le plus de sous-catégories la citent (à égalité, le premier).
+    $cite = []; $titres = []; $ordreDoms = [];
+    foreach ($doms as $d) {
+        $dc = (string) ($d['code'] ?? ''); if ($dc === '') continue;
+        $ordreDoms[] = $dc;
+        $titres[$dc] = trim((string) ($nl && trim((string) ($d['nl'] ?? '')) !== '' ? $d['nl'] : ($d['fr'] ?? '')));
+        foreach ((array) ($d['souscats'] ?? []) as $sc) foreach (array_unique((array) ($sc['formations'] ?? [])) as $c) $cite[$c][$dc] = ($cite[$c][$dc] ?? 0) + 1;
+    }
+    $groupe = [];
+    foreach ($cite as $c => $par) { $max = max($par); foreach ($ordreDoms as $dc) if (($par[$dc] ?? 0) === $max) { $groupe[$c] = $dc; break; } }
+    $rangs = [];
+    foreach ($forms as $f) {
+        $code = trim((string) ($f['code'] ?? '')); if ($code === '') continue;
+        $fr = trim(preg_replace('/^Formation\s+/u', '', trim((string) ($f['fr'] ?? ''))));
+        if ($fr !== '') $fr = mb_strtoupper(mb_substr($fr, 0, 1)) . mb_substr($fr, 1);
+        $nom = $nl ? (trim((string) ($f['nl'] ?? '')) ?: ($trad[$code] ?? $fr)) : $fr;
+        $fq = $FREQ[$low($f['frequence'] ?? '')] ?? null;
+        $freq = $fq ? $fq[$nl ? 1 : 0] : trim((string) ($f['frequence'] ?? ''));
+        $role = trim(preg_replace('/\s*\([^)]*\)/u', '', (string) ($f['controleur'] ?? '')));
+        if ($nl) $role = $ROLES_NL[$low($role)] ?? $role;
+        $rangs[$groupe[$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'freq' => $freq, 'role' => $role];
+    }
+    if (!$rangs) return '';
+    $ordre = array_merge($ordreDoms, ['~']);
+    $tete = $nl ? ['Code', 'Opleiding', 'Frequentie', 'Gegeven door'] : ['Code', 'Formation', 'Fréquence', 'Animée par'];
+    $n = array_sum(array_map('count', $rangs));
+    $h = '<p>' . ($nl ? 'Het netwerk biedt ' . $n . ' opleidingen aan, gerangschikt per domein van het referentiekader. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.'
+        : 'Le réseau propose ' . $n . ' formations, rangées par domaine du référentiel. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.') . "</p>\n";
+    foreach ($ordre as $g) {
+        if (empty($rangs[$g])) continue;
+        $ls = $rangs[$g];
+        usort($ls, fn ($a, $b) => strnatcmp($a['code'], $b['code']));
+        $titre = $g === '~' ? ($nl ? 'Andere opleidingen van het netwerk' : 'Autres formations du réseau') : $titres[$g];
+        $h .= '<h3>' . $e($titre) . "</h3>\n<table><thead><tr>" . implode('', array_map(fn ($t) => '<td><strong>' . $t . '</strong></td>', $tete)) . "</tr></thead>\n";
+        foreach ($ls as $r) $h .= '<tr><td style="white-space:nowrap">' . $e($r['code']) . '</td><td>' . $e($r['nom']) . '</td><td>' . $e($r['freq']) . '</td><td>' . $e($r['role']) . "</td></tr>\n";
+        $h .= "</table>\n";
+    }
+    return $h;
+}
+
 /**
  * Guide des formations, § 3 « Qui forme quoi, et quand » (DIP v58) : le tableau construit depuis les blocs du module
  * Formations (fmt_blocs : Cockpit, sinon la copie locale) — avant l'ouverture et à l'ouverture, une ligne par bloc (ses

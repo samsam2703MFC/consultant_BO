@@ -4209,7 +4209,15 @@
   bloc (nom, codes FO de ses formations de cette phase, formateur du bloc, « Droit d'entrée ») ; la ligne « Équipe » (texte
   fixe) ; en continu, une ligne par formation (formateur de son bloc fusionné, « Redevance d'assistance… art. 8.2.2 ») ;
   puis « Le plan financier se fait avec votre fiscaliste : il n'est pas compris. » FR + NL (textes fixes du code).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (58) + `DIP_ANCIENS`
+- **Version 59 : le catalogue des formations du Guide des formations vient du module Formations** (client, 25 nov. 2026 :
+  « fais pareil pour le catalogue des formations ») — § 4 = `<section data-formation="catalogue">` (l'ancien catalogue = le
+  repli), remplacé par `fmt_catalogue_html($lang)` (`guide.fr|nl.catalogue`) : les `formations` du référentiel du Cockpit
+  (`/formation/ref`, rendues par `mo_ref_guides` avec les `domaines`), rangées par domaine D1–D8 (celui dont le plus de
+  sous-catégories la citent ; sinon « Autres formations du réseau »), triées par code ; colonnes Code · Formation ·
+  Fréquence · Animée par. Nom = celui du module sans « Formation » en tête ; NL = nom NL du module, sinon celui du catalogue
+  NL du modèle, sinon celui du bloc, sinon le français. Fréquence traduite (Annuel → Annuelle / Jaarlijks…), « Animée par »
+  = le rôle (parenthèses retirées : jamais un nom), NL d'après une table fixe. Cockpit jamais lu = le catalogue du modèle.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (59) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

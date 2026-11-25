@@ -597,14 +597,14 @@ const tfbFormations = (r: TfbRef, lang: LangDoc, no = '4'): string => {
  * référentiel EN COURS (phase et niveau visé de chaque compétence, réglés dans Application mobile →
  * Compétences). Le serveur rend leur HTML (GET /formation/referentiel → guide, fmt_guide_html) ; la
  * section du modèle ne sert que si la lecture a échoué. */
-type GuideFormation = Record<'fr' | 'nl', { suivi: string; fiches: string; continue?: string; quiforme?: string }>
+type GuideFormation = Record<'fr' | 'nl', { suivi: string; fiches: string; continue?: string; quiforme?: string; catalogue?: string }>
 let fmtGuide: GuideFormation | null = null
 export const poserFormation = (g: GuideFormation | null) => { fmtGuide = g }
 export function expandFormation(body: string, lang: LangDoc = 'fr'): string {
   if (!body.includes('data-formation')) return body
   // « continue » : les formations continues du module Formations (annexe 17 du DIP, § 4) ;
-  // « quiforme » : le tableau « Qui forme quoi, et quand » du Guide des formations (§ 3).
-  return body.replace(/<section data-formation="(suivi|fiches|continue|quiforme)">([\s\S]*?)<\/section>/g, (_m, quoi: 'suivi' | 'fiches' | 'continue' | 'quiforme', repli: string) =>
+  // « quiforme » / « catalogue » : les § 3 et 4 du Guide des formations.
+  return body.replace(/<section data-formation="(suivi|fiches|continue|quiforme|catalogue)">([\s\S]*?)<\/section>/g, (_m, quoi: 'suivi' | 'fiches' | 'continue' | 'quiforme' | 'catalogue', repli: string) =>
     fmtGuide?.[lang === 'nl' ? 'nl' : 'fr']?.[quoi] || repli)
 }
 export function expandTfbuddy(body: string, lang: LangDoc = 'fr'): string {

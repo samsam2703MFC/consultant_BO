@@ -2428,7 +2428,7 @@ DIPHTML,
 <tr><td>Budget, résultats, bilan, trésorerie (FO-05, FO-41)</td><td>Consultant finance <span style="color:#B42318">[À CONFIRMER]</span></td></tr>
 </table></section>
 <h2>4. Catalogue des formations du réseau</h2>
-<p>Le réseau propose 53 formations. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.</p>
+<section data-formation="catalogue"><p>Le réseau propose 53 formations. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.</p>
 <h3>Formation initiale du franchisé</h3>
 <table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
 <tr><td>FO-31</td><td>Identité et ADN de L’Atelier By</td><td>Gestion</td><td>Ponctuelle</td><td>Franchiseur</td></tr>
@@ -2511,7 +2511,7 @@ DIPHTML,
 <table><thead><tr><td><strong>Code</strong></td><td><strong>Formation</strong></td><td><strong>Domaine</strong></td><td><strong>Fréquence</strong></td><td><strong>Animée par</strong></td></tr></thead>
 <tr><td>FO-49</td><td>Gérant de plusieurs boutiques : gouvernance et pilotage</td><td>Stratégique</td><td>Annuelle</td><td>Direction du Franchiseur</td></tr>
 <tr><td>FO-50</td><td>Reporting consolidé et arbitrage entre boutiques</td><td>Stratégique</td><td>Annuelle</td><td>Direction du Franchiseur</td></tr>
-</table>
+</table></section>
 <h2>5. Compétences à acquérir</h2>
 <p>56 compétences, réparties en 15 familles ; chacune est enseignée par la formation indiquée (§ 4).</p>
 <h3>Vente</h3>
