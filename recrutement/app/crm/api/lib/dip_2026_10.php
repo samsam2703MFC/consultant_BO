@@ -2220,6 +2220,7 @@ DIPHTML,
 <tr><td>J-15 à J-2</td><td>Essai de tous les appareils ; journées de service test ; vérification de la conformité du Point de Vente ; nettoyage final</td><td>Ensemble</td><td>Article 5</td></tr>
 <tr><td>J</td><td>Ouverture du Point de Vente ; réception d’ouverture</td><td>Ensemble</td><td></td></tr>
 </table>
+<section data-guide="calendrier"></section>
 <section data-guide="retroplanning"></section>
 <h2>3. Après l’ouverture</h2>
 <table><thead><tr><td><strong>Quand</strong></td><td><strong>Étape</strong></td><td><strong>Repère</strong></td></tr></thead>

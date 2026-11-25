@@ -341,7 +341,7 @@ function gd_html(string $prospect, string $lang): array
         usort($pts, fn ($a, $b) => strcmp((string) $a['date'], (string) $b['date']));
         if ($pts) {
             $resp = ['franchise' => GD_QUI['franchise'][$L], 'atelier' => GD_QUI['atelier'][$L], 'ensemble' => GD_QUI['ensemble'][$L]];
-            $rp = '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $T['rp'] . "</h2>\n<p>" . $T['rpp'] . "</p></div>\n<table>" . $th($T['date'], $T['pt'], $T['qui'], $T['etat']);
+            $rp .= '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $T['rp'] . "</h2>\n<p>" . $T['rpp'] . "</p></div>\n<table>" . $th($T['date'], $T['pt'], $T['qui'], $T['etat']);
             foreach ($pts as $p) {
                 $rp .= $tr . '<td style="white-space:nowrap">' . gd_date_courte($p['date'], $lang) . '</td><td>' . $e($p['titre']) . '</td><td>' . $e($resp[$p['resp']] ?? '') . '</td><td>'
                     . ($p['statut'] === 'done' ? '✓' : '') . "</td></tr>\n";
@@ -349,7 +349,31 @@ function gd_html(string $prospect, string $lang): array
             $rp .= "</table>\n";
         }
     }
-    return ['preouverture' => $h, 'retroplanning' => $rp];
+    // Annexe 1, « De la signature à l'ouverture » : les points du guide (module Formations), du plus lointain à l'ouverture
+    // (J = le jour de l'ouverture ; NL : D), datés quand le dossier a une date d'ouverture. Les contacts n'y sont pas.
+    $cal = [];
+    foreach (gd_guide() as $si => $s) {
+        if ($s['type'] === 'contacts') continue;
+        $theme = $s['titre'][$nl ? 'nl' : 'fr'] ?: $s['titre']['fr'];
+        foreach ($s['points'] as $pi => $p) if ($p['j'] !== null) $cal[] = ['j' => (int) $p['j'], 'o' => $si * 1000 + $pi, 'titre' => $p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr'],
+            'qui' => GD_QUI[$p['qui']][$L] ?? '', 'theme' => $theme];
+    }
+    usort($cal, fn ($a, $b) => $b['j'] <=> $a['j'] ?: $a['o'] <=> $b['o']);
+    $ca = '';
+    if ($cal) {
+        $J = $nl ? 'D' : 'J';
+        $ca = '<div style="page-break-inside:avoid;break-inside:avoid"><h3>' . ($nl ? 'De details, punt per punt' : 'Le détail, point par point') . "</h3>\n<p>"
+            . ($nl ? 'De punten van de gids vóór de opening, van de verste tot de opening (D = de dag van de opening)' . ($ouv ? ', gedateerd volgens de voorziene opening' : '') . '.'
+                : 'Les points du guide pré-ouverture, du plus lointain à l’ouverture (J = le jour de l’ouverture)' . ($ouv ? ', datés d’après l’ouverture prévue' : '') . '.') . "</p></div>\n"
+            . '<table>' . $th($nl ? 'Wanneer' : 'Quand', $T['point'], $T['qui'], $nl ? 'Thema' : 'Thème');
+        foreach ($cal as $c) {
+            $rel = $c['j'] === 0 ? $J : $J . '-' . $c['j'];
+            $quand = $ouv ? gd_date_courte(cdn_plus((string) $ouv, -$c['j']), $lang) . ' (' . $rel . ')' : $rel;
+            $ca .= $tr . '<td style="white-space:nowrap">' . $e($quand) . '</td><td>' . $e($c['titre']) . '</td><td>' . $e($c['qui']) . '</td><td>' . $e($c['theme']) . "</td></tr>\n";
+        }
+        $ca .= "</table>\n";
+    }
+    return ['preouverture' => $h, 'retroplanning' => $rp, 'calendrier' => $ca];
 }
 
 /* ---------------- les dossiers signés (onglet « Par dossier ») ---------------- */

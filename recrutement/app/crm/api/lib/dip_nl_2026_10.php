@@ -2170,6 +2170,7 @@ NLHTML,
 <tr><td>D-15 tot D-2</td><td>Test van alle toestellen; testdagen; controle van de conformiteit van het Verkooppunt; eindschoonmaak</td><td>Samen</td><td>Artikel 5</td></tr>
 <tr><td>D</td><td>Opening van het Verkooppunt; openingsreceptie</td><td>Samen</td><td></td></tr>
 </table>
+<section data-guide="calendrier"></section>
 <section data-guide="retroplanning"></section>
 <h2>3. Na de opening</h2>
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Stap</strong></td><td><strong>Verwijzing</strong></td></tr></thead>

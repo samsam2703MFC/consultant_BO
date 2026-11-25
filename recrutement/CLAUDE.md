@@ -4247,7 +4247,15 @@
   première phrase du tableau de suivi (« … onze blocs : neuf avant l'ouverture, un à l'ouverture et un de formation
   continue… ») est COMPTÉE sur ces blocs (`fmt_suivi_intro`, 25 nov. 2026 : phase d'un bloc = celle de la plupart de ses
   compétences, nombres en toutes lettres FR / NL).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (62) + `DIP_ANCIENS`
+- **Version 63 : le rétro-planning du Guide pré-ouverture (annexe 1) détaillé d'après le module Formations** (client,
+  25 nov. 2026 : « fais pareil pour le guide pré-ouverture ») — le corps du guide lisait déjà le module (`data-guide=
+  "preouverture"`, `gd_html` → `gd_guide`). L'annexe 1 garde le tableau des GRANDES ÉTAPES du contrat (S, bail J-120, permis,
+  plans, formation initiale, travaux… : articles et variables du contrat, que le module n'a pas) puis reçoit
+  `<section data-guide="calendrier">` : « Le détail, point par point » = chaque point du guide du module (sauf les contacts),
+  du plus lointain à l'ouverture (J-90… J ; NL : D-), Quand · Étape · Qui · Thème, daté quand le dossier a une date
+  d'ouverture (`gd_html` → `calendrier`, remplacé dans Générer). Corrigé au passage : le tableau des points du countdown
+  du dossier ÉCRASAIT le code QR du rétro-planning (`$rp =` → `$rp .=`).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (63) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
