@@ -699,8 +699,8 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr'), 'plans' => fmt_plans_html('fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl'), 'plans' => fmt_plans_html('nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr'), 'plans' => fmt_plans_html('fr'), 'evaluations' => fmt_evaluations_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl'), 'plans' => fmt_plans_html('nl'), 'evaluations' => fmt_evaluations_html('nl')]],
     ];
 }
 
@@ -899,28 +899,62 @@ function fmt_competences_html(string $lang): string
 }
 
 /**
+ * Le classement des formations du module (catalogue § 4, évaluations § 7) : le domaine de chaque formation (celui dont
+ * le plus de sous-catégories la citent ; à égalité, le premier), le titre des domaines, leur ordre (+ '~' = les autres)
+ * et le nom de chaque formation dans la langue — celui du module sans « Formation » en tête ; en néerlandais, celui du
+ * module, sinon celui du catalogue NL du modèle, sinon celui du bloc, sinon le français. null = jamais lu.
+ */
+function fmt_module_classement(string $lang): ?array
+{
+    static $memo = [];
+    if (array_key_exists($lang, $memo)) return $memo[$lang];
+    $forms = fmt_cockpit('formations');
+    if (!$forms) return $memo[$lang] = null;
+    $nl = $lang === 'nl';
+    $trad = [];
+    if ($nl) {
+        foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) if (trim((string) ($it['nl'] ?? '')) !== '') $trad[$it['id']] = trim((string) $it['nl']);
+        $lib = @include __DIR__ . '/dip_nl_2026_10.php';
+        $corps = (string) ($lib['guide-formations-competences']['body'] ?? '');
+        $a = strpos($corps, '<h2>4.'); $b = $a === false ? false : strpos($corps, '<h2>5.', $a);
+        if ($a !== false && $b !== false && preg_match_all('#<tr><td[^>]*>(FO-\d+)</td><td>([^<]+)</td>#u', substr($corps, $a, $b - $a), $mm, PREG_SET_ORDER))
+            foreach ($mm as $m) $trad[$m[1]] = html_entity_decode($m[2], ENT_QUOTES, 'UTF-8');
+    }
+    $cite = []; $titres = []; $ordre = [];
+    foreach ((array) (fmt_cockpit('domaines') ?? []) as $d) {
+        $dc = (string) ($d['code'] ?? ''); if ($dc === '') continue;
+        $ordre[] = $dc;
+        $titres[$dc] = trim((string) ($nl && trim((string) ($d['nl'] ?? '')) !== '' ? $d['nl'] : ($d['fr'] ?? '')));
+        foreach ((array) ($d['souscats'] ?? []) as $sc) foreach (array_unique((array) ($sc['formations'] ?? [])) as $c) $cite[$c][$dc] = ($cite[$c][$dc] ?? 0) + 1;
+    }
+    $groupe = [];
+    foreach ($cite as $c => $par) { $max = max($par); foreach ($ordre as $dc) if (($par[$dc] ?? 0) === $max) { $groupe[$c] = $dc; break; } }
+    $noms = []; $brut = [];
+    foreach ($forms as $f) {
+        $code = trim((string) ($f['code'] ?? '')); if ($code === '') continue;
+        $fr = trim(preg_replace('/^Formation\s+/u', '', trim((string) ($f['fr'] ?? ''))));
+        if ($fr !== '') $fr = mb_strtoupper(mb_substr($fr, 0, 1)) . mb_substr($fr, 1);
+        $noms[$code] = $nl ? (trim((string) ($f['nl'] ?? '')) ?: ($trad[$code] ?? $fr)) : $fr;
+        $brut[$code] = $f;
+    }
+    $titres['~'] = $nl ? 'Andere opleidingen van het netwerk' : 'Autres formations du réseau';
+    return $memo[$lang] = ['groupe' => $groupe, 'titres' => $titres, 'ordre' => array_merge($ordre, ['~']), 'noms' => $noms, 'brut' => $brut];
+}
+
+/**
  * Guide des formations, § 4 « Catalogue des formations du réseau » (DIP v59) : les formations du module Formations du
  * Cockpit (référentiel `formations` : code, nom, fréquence, qui l'anime), rangées par domaine du référentiel (D1 à D8 :
- * le premier qui la cite ; les autres sous « Autres formations du réseau »), triées par code. Nom : celui du module
+ * celui qui la cite le plus ; les autres sous « Autres formations du réseau »), triées par code. Nom : celui du module
  * (sans le mot « Formation » en tête) ; en néerlandais, celui du module, sinon la traduction du catalogue du modèle, sinon
  * celle du bloc, sinon le français. Qui l'anime : le rôle (parenthèses retirées — jamais un nom de personne).
  * '' = le Cockpit n'a jamais rendu ses formations (le catalogue du modèle reste).
  */
 function fmt_catalogue_html(string $lang): string
 {
-    $forms = fmt_cockpit('formations');
-    if (!$forms) return '';
+    $cl = fmt_module_classement($lang);
+    if (!$cl || !$cl['brut']) return '';
     $nl = $lang === 'nl';
     $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
-    $doms = (array) (fmt_cockpit('domaines') ?? []);
-    // Les noms néerlandais déjà relus : le catalogue du modèle (lib) et les points des blocs.
-    $trad = [];
-    if ($nl) {
-        foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) if (trim((string) ($it['nl'] ?? '')) !== '') $trad[$it['id']] = trim((string) $it['nl']);
-        $lib = @include __DIR__ . '/dip_nl_2026_10.php';
-        $corps = (string) ($lib['guide-formations-competences']['body'] ?? '');
-        if (preg_match_all('#<tr><td>(FO-\d+)</td><td>([^<]+)</td>#u', $corps, $mm, PREG_SET_ORDER)) foreach ($mm as $m) $trad[$m[1]] = html_entity_decode($m[2], ENT_QUOTES, 'UTF-8');
-    }
     $FREQ = ['semestriel' => ['Semestrielle', 'Halfjaarlijks'], 'annuel' => ['Annuelle', 'Jaarlijks'], 'trimestriel' => ['Trimestrielle', 'Driemaandelijks'],
         'mensuel' => ['Mensuelle', 'Maandelijks'], 'hebdomadaire' => ['Hebdomadaire', 'Wekelijks'], 'ponctuel' => ['Ponctuelle', 'Eenmalig'],
         'ponctuelle' => ['Ponctuelle', 'Eenmalig'], 'ad hoc' => ['Selon les besoins', 'Naargelang de noden']];
@@ -930,41 +964,64 @@ function fmt_catalogue_html(string $lang): string
         'consultant dev & ia' => 'Consultant ontwikkeling & AI', 'franchisé pilote' => 'Pilootfranchisenemer', 'consultant marketing' => 'Marketingconsultant',
         'direction franchise generation' => 'Directie van de Franchisegever', 'formateur métier' => 'Vakopleider', 'consultant développement' => 'Ontwikkelingsconsultant'];
     $low = fn ($t) => mb_strtolower(trim((string) $t), 'UTF-8');
-    // Le domaine d'une formation : celui dont le plus de sous-catégories la citent (à égalité, le premier).
-    $cite = []; $titres = []; $ordreDoms = [];
-    foreach ($doms as $d) {
-        $dc = (string) ($d['code'] ?? ''); if ($dc === '') continue;
-        $ordreDoms[] = $dc;
-        $titres[$dc] = trim((string) ($nl && trim((string) ($d['nl'] ?? '')) !== '' ? $d['nl'] : ($d['fr'] ?? '')));
-        foreach ((array) ($d['souscats'] ?? []) as $sc) foreach (array_unique((array) ($sc['formations'] ?? [])) as $c) $cite[$c][$dc] = ($cite[$c][$dc] ?? 0) + 1;
-    }
-    $groupe = [];
-    foreach ($cite as $c => $par) { $max = max($par); foreach ($ordreDoms as $dc) if (($par[$dc] ?? 0) === $max) { $groupe[$c] = $dc; break; } }
     $rangs = [];
-    foreach ($forms as $f) {
-        $code = trim((string) ($f['code'] ?? '')); if ($code === '') continue;
-        $fr = trim(preg_replace('/^Formation\s+/u', '', trim((string) ($f['fr'] ?? ''))));
-        if ($fr !== '') $fr = mb_strtoupper(mb_substr($fr, 0, 1)) . mb_substr($fr, 1);
-        $nom = $nl ? (trim((string) ($f['nl'] ?? '')) ?: ($trad[$code] ?? $fr)) : $fr;
+    foreach ($cl['brut'] as $code => $f) {
         $fq = $FREQ[$low($f['frequence'] ?? '')] ?? null;
         $freq = $fq ? $fq[$nl ? 1 : 0] : trim((string) ($f['frequence'] ?? ''));
         $role = trim(preg_replace('/\s*\([^)]*\)/u', '', (string) ($f['controleur'] ?? '')));
         if ($nl) $role = $ROLES_NL[$low($role)] ?? $role;
-        $rangs[$groupe[$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'freq' => $freq, 'role' => $role];
+        $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $cl['noms'][$code], 'freq' => $freq, 'role' => $role];
     }
-    if (!$rangs) return '';
-    $ordre = array_merge($ordreDoms, ['~']);
     $tete = $nl ? ['Code', 'Opleiding', 'Frequentie', 'Gegeven door'] : ['Code', 'Formation', 'Fréquence', 'Animée par'];
     $n = array_sum(array_map('count', $rangs));
     $h = '<p>' . ($nl ? 'Het netwerk biedt ' . $n . ' opleidingen aan, gerangschikt per domein van het referentiekader. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.'
         : 'Le réseau propose ' . $n . ' formations, rangées par domaine du référentiel. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.') . "</p>\n";
-    foreach ($ordre as $g) {
+    foreach ($cl['ordre'] as $g) {
         if (empty($rangs[$g])) continue;
         $ls = $rangs[$g];
         usort($ls, fn ($a, $b) => strnatcmp($a['code'], $b['code']));
-        $titre = $g === '~' ? ($nl ? 'Andere opleidingen van het netwerk' : 'Autres formations du réseau') : $titres[$g];
-        $h .= '<h3>' . $e($titre) . "</h3>\n<table><thead><tr>" . implode('', array_map(fn ($t) => '<td><strong>' . $t . '</strong></td>', $tete)) . "</tr></thead>\n";
+        $h .= '<h3>' . $e($cl['titres'][$g]) . "</h3>\n<table><thead><tr>" . implode('', array_map(fn ($t) => '<td><strong>' . $t . '</strong></td>', $tete)) . "</tr></thead>\n";
         foreach ($ls as $r) $h .= '<tr><td style="white-space:nowrap">' . $e($r['code']) . '</td><td>' . $e($r['nom']) . '</td><td>' . $e($r['freq']) . '</td><td>' . $e($r['role']) . "</td></tr>\n";
+        $h .= "</table>\n";
+    }
+    return $h;
+}
+
+/**
+ * Guide des formations, § 7 « Évaluations de validation » (DIP v62) : les évaluations enregistrées dans TF Buddy
+ * (tfb_referentiel : « [FO-xx] nom », description), chacune sous le nom de sa formation dans le module Formations et
+ * rangée par domaine du référentiel (fmt_module_classement) ; une évaluation sans code ou que le module ne connaît pas
+ * garde son nom TF Buddy, sous « Autres ». Description : celle de TF Buddy (en français : TF Buddy n'a pas de NL).
+ * '' = TF Buddy jamais lu (la phrase du modèle reste).
+ */
+function fmt_evaluations_html(string $lang): string
+{
+    $tfb = tfb_referentiel();
+    $evals = (array) ($tfb['formations'] ?? []);
+    if (!$evals) return '';
+    $nl = $lang === 'nl';
+    $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
+    $cl = fmt_module_classement($lang) ?? ['groupe' => [], 'titres' => ['~' => ''], 'ordre' => ['~'], 'noms' => []];
+    $rangs = [];
+    foreach ($evals as $v) {
+        $code = trim((string) ($v['code'] ?? ''));
+        $nom = $cl['noms'][$code] ?? trim((string) ($v['nom'] ?? ''));
+        if ($nom === '') continue;
+        $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'desc' => trim((string) ($v['description'] ?? ''))];
+    }
+    if (!$rangs) return '';
+    $n = array_sum(array_map('count', $rangs));
+    $seul = count($rangs) === 1 && isset($rangs['~']) && !$cl['groupe'];
+    $h = '<p>' . ($nl ? 'De competenties worden gevalideerd door de volgende ' . $n . ' evaluaties, geregistreerd in TF Buddy' . ($seul ? '.' : ' en gerangschikt per domein van het referentiekader.')
+        : 'Les compétences sont validées par les ' . $n . ' évaluations suivantes, enregistrées dans TF Buddy' . ($seul ? '.' : ' et rangées par domaine du référentiel.')) . "</p>\n";
+    $tete = $nl ? ['Code', 'Evaluatie', 'Beschrijving'] : ['Code', 'Évaluation', 'Description'];
+    foreach ($cl['ordre'] as $g) {
+        if (empty($rangs[$g])) continue;
+        $ls = $rangs[$g];
+        usort($ls, fn ($a, $b) => strnatcmp($a['code'], $b['code']));
+        if (!$seul) $h .= '<h3>' . $e($cl['titres'][$g]) . "</h3>\n";
+        $h .= '<table style="font-size:9pt"><thead><tr><td style="width:15mm"><strong>' . $tete[0] . '</strong></td><td style="width:55mm"><strong>' . $tete[1] . '</strong></td><td><strong>' . $tete[2] . "</strong></td></tr></thead>\n";
+        foreach ($ls as $r) $h .= '<tr><td style="white-space:nowrap">' . $e($r['code']) . '</td><td>' . $e($r['nom']) . '</td><td>' . $e($r['desc']) . "</td></tr>\n";
         $h .= "</table>\n";
     }
     return $h;

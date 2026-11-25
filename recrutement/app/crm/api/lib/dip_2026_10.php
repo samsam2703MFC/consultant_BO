@@ -2653,8 +2653,8 @@ DIPHTML,
 <tr><td>3. Finances consolidées</td><td>Compte de résultat consolidé chaque mois<br>Rentabilité par boutique<br>Boutique qui sous-performe : plan d’action<br>Répartition du budget marketing</td><td>FO-50</td></tr>
 <tr><td>4. Cas pratique sur ses boutiques</td><td>Tableau de bord consolidé<br>Trois actions à court terme<br>Deux chantiers à long terme</td><td>FO-49, FO-50</td></tr>
 </table></section>
-<section data-tfbuddy="formations" data-no="7"><h2>7. Évaluations de validation</h2>
-<p>Les évaluations de validation sont enregistrées dans TF Buddy.</p>
+<h2>7. Évaluations de validation</h2>
+<section data-formation="evaluations"><p>Les évaluations de validation sont enregistrées dans TF Buddy.</p>
 </section>
 <section data-formation="fiches"><div style="page-break-before:always;break-before:page"></div>
 <h2>8. Fiches de validation des blocs</h2>

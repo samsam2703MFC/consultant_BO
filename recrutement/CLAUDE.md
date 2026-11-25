@@ -4234,7 +4234,15 @@
   Bloc · Contenu · Formations. La logique et le budget du module (internes) ne sont JAMAIS écrits ; les check-lists et
   indicateurs des plans Gérant non plus. NL (le module n'en a pas) : titre, format et bloc de l'ancien tableau NL au même
   rang quand le bloc enseigne les mêmes formations, sinon le français.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (61) + `DIP_ANCIENS`
+- **Version 62 : les évaluations de validation du Guide des formations rangées d'après le module Formations** (client,
+  25 nov. 2026 : « fais pareil pour les évaluations de validation ») — § 7 = `<h2>7. …</h2><section data-formation="evaluations">`
+  (avant : `data-tfbuddy="formations"`, rendu dans le navigateur ; la phrase du modèle = le repli), remplacé par
+  `fmt_evaluations_html($lang)` (`guide.fr|nl.evaluations`) : les évaluations de TF Buddy (`tfb_referentiel` : « [FO-xx] »,
+  description), chacune sous le NOM de sa formation dans le module et rangée par DOMAINE du référentiel, comme le catalogue
+  (`fmt_module_classement` : domaine, titres, ordre, noms FR / NL — partagé avec `fmt_catalogue_html`) ; sans code ou
+  inconnue du module : son nom TF Buddy, sous « Autres ». Code · Évaluation · Description (9 pt). La description reste
+  celle de TF Buddy (français : TF Buddy n'a pas de NL). TF Buddy jamais lu = la phrase du modèle.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (62) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

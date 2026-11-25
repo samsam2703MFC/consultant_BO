@@ -2591,8 +2591,8 @@ NLHTML,
 <tr><td>3. Geconsolideerde financiën</td><td>Maandelijks geconsolideerde resultatenrekening<br>Rendement per winkel<br>Ondermaats presterende winkel: actieplan<br>Verdeling van het marketingbudget</td><td>FO-50</td></tr>
 <tr><td>4. Praktijkgeval op de eigen winkels</td><td>Geconsolideerd dashboard<br>Drie acties op korte termijn<br>Twee werven op lange termijn</td><td>FO-49, FO-50</td></tr>
 </table></section>
-<section data-tfbuddy="formations" data-no="7"><h2>7. Validatie-evaluaties</h2>
-<p>De validatie-evaluaties worden in TF Buddy geregistreerd.</p>
+<h2>7. Validatie-evaluaties</h2>
+<section data-formation="evaluations"><p>De validatie-evaluaties worden in TF Buddy geregistreerd.</p>
 </section>
 <section data-formation="fiches"><div style="page-break-before:always;break-before:page"></div>
 <h2>8. Validatieformulieren van de blokken</h2>
