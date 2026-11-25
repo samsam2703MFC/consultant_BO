@@ -318,6 +318,8 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
   }
   const refDevis = (source: string, no: string) => t('{source} n° {no}', { source, no })
 
+  // Provision pour imprévus à 0 % : ni ligne de poste, ni condition, ni « provision incluse ».
+  const sansProv = !(eff('provision_pct') > 0)
   const groupesRef: [string, [string, string, string][]][] = [
     ['Conditions de financement', [['credit_taux', 'Taux du crédit', '% / an'], ['credit_duree_mois', 'Durée du crédit', 'mois'], ['leasing_taux', 'Taux du leasing', '% / an'], ['leasing_duree_mois', 'Durée du leasing', 'mois'], ['apport_credit_pct', 'Quotité d’apport — crédit', '%'], ['apport_leasing_pct', 'Quotité d’apport — leasing', '%'], ['pret_marque_pct', 'Prêt de la marque', '% invest.'], ['pret_marque_taux', 'Taux du prêt de la marque', '% / an'], ['pret_marque_duree_mois', 'Durée du prêt de la marque', 'mois'], ['ligne_credit_montant', 'Ligne de crédit opérationnelle', '€'], ['garantie_locative_ref', 'Garantie locative (sans bail)', '€'], ['provision_pct', 'Provision pour imprévus', '% budget'], ['plafond_endettement', 'Plafond d’endettement', '%']]],
   ]
@@ -639,7 +641,8 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right' }}>{t('Retenu')}</span>
             <span style={{ flex: '0 0 auto', width: 62, textAlign: 'right' }}>{t('Source')}</span>
           </div>
-          {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
+          {/* La provision à 0 % (référentiel) ne s'écrit pas : une ligne « 0 € » n'apprend rien. */}
+          {c.postes.filter((x) => !(x.p.code === 'provision' && sansProv)).map(({ p, exclu, ref, retenu, ovr }) => {
             const isProv = p.code === 'provision'
             return (
               <div key={p.code} style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '2px 0', borderBottom: '1px solid #F7F4EE', opacity: exclu ? 0.5 : 1 }}>
@@ -666,7 +669,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             )
           })}
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '9px 0 0' }}>
-            <b style={{ flex: 1, fontSize: '12px' }}>{t('Budget retenu (crédit + leasing, provision incluse)')}</b>
+            <b style={{ flex: 1, fontSize: '12px' }}>{sansProv ? t('Budget retenu (crédit + leasing)') : t('Budget retenu (crédit + leasing, provision incluse)')}</b>
             <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '10.5px', color: FAINT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</span>
             <span style={{ flex: '0 0 auto', width: 84, textAlign: 'right', fontSize: '13.5px', fontWeight: 700, color: ACCENT, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budget)}</span>
             <span style={{ flex: '0 0 auto', width: 62 }} />
@@ -679,7 +682,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
 
           <div style={{ marginTop: 20, breakInside: 'avoid' }}>
             <H3>{t('Plan de financement')}</H3>
-            <Ligne lib={t('Crédit bancaire')} sub={t('postes financés par emprunt, provision incluse')} val={fmtE(c.credit)} />
+            <Ligne lib={t('Crédit bancaire')} sub={sansProv ? t('postes financés par emprunt') : t('postes financés par emprunt, provision incluse')} val={fmtE(c.credit)} />
             <Ligne lib={t('Leasing matériel')} sub={t('postes financés en leasing')} val={fmtE(c.leasing)} />
             <Ligne lib={t('Garantie locative')} sub={num(v.garantie_locative) > 0 ? t('produit bancaire, celle du bail') : t('produit bancaire, référentiel réseau')} val={fmtE(c.garantie)} />
             <Ligne lib={t('Ligne de crédit opérationnelle')} sub={t('produit bancaire, sans apport')} val={fmtE(c.ligneCredit)} />
@@ -771,7 +774,7 @@ export default function DossierImpl({ d, c, candidats, stages: _stages, editePar
             {groupesRef.map(([titre, items]) => (
               <div key={titre} style={{ breakInside: 'avoid' }}>
                 <H3>{t(titre)}</H3>
-                {items.map(([k, lib, unit]) => <Ligne key={k} lib={t(lib)} val={<>{nf(eff(k), Number.isInteger(eff(k)) ? 0 : 1)} <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{t(unit)}</span></>} />)}
+                {items.filter(([k]) => !(k === 'provision_pct' && sansProv)).map(([k, lib, unit]) => <Ligne key={k} lib={t(lib)} val={<>{nf(eff(k), Number.isInteger(eff(k)) ? 0 : 1)} <span style={{ fontWeight: 500, color: MUTED, fontSize: '9.5px' }}>{t(unit)}</span></>} />)}
               </div>
             ))}
             {/* Le compte de résultat réseau : la structure en % du CA, rubrique par rubrique. */}

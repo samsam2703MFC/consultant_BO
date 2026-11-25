@@ -241,6 +241,8 @@ const D: Record<string, [nl: string, en: string]> = {
   '{n} postes sur devis ou facture : le budget retenu s’écarte du référentiel de': ['{n} posten op offerte of factuur: het weerhouden budget wijkt af van de referentie met', '{n} items based on quotes or invoices: the budget used differs from the reference by'],
   'Apport exigé et endettement sont calculés sur le retenu.': ['Vereiste inbreng en schuldgraad worden berekend op het weerhouden budget.', 'Required equity and debt ratio are calculated on the budget used.'],
   'postes financés par emprunt, provision incluse': ['posten gefinancierd met een lening, inclusief provisie', 'items financed by loan, provision included'],
+  'Budget retenu (crédit + leasing)': ['Weerhouden budget (krediet + leasing)', 'Budget used (loan + leasing)'],
+  'postes financés par emprunt': ['posten gefinancierd met een lening', 'items financed by loan'],
   'postes financés en leasing': ['posten gefinancierd via leasing', 'items financed by leasing'],
   'quotités du réseau : {a} sur le crédit, {b} sur le leasing': ['netwerkquota: {a} op het krediet, {b} op de leasing', 'network ratios: {a} of the loan, {b} of the leasing'],
   'fonds propres annoncés': ['aangekondigde eigen middelen', 'stated own funds'],

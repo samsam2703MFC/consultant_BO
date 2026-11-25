@@ -5085,6 +5085,9 @@
   · **Provision pour imprévus à 0 %** (client, même jour : « mets la provision à 0 ») : reprise UNE fois
   `crm_loc_provision_2026_11()` (drapeau `impl_provision_2026_11`, ancienne valeur — 8 — dans `impl_provision_avant_2026_11`) ;
   défaut d'une base neuve 0 ; toujours réglable (Paramètres → Référentiel implantation → Financement).
+  À 0 % elle ne s'écrit plus nulle part dans le dossier (client : « masque la provision quand elle est à 0 ») : ni ligne
+  de poste (dossier PDF et onglet Investissement), ni « provision incluse », ni condition au Référentiel (`sansProv`,
+  `DossierImpl.tsx`) ; elle revient d'elle-même dès qu'un % est posé.
   · **Produits bancaires dans le dossier : « ça doit se tenir partout »** (client, même jour) — deux clés du référentiel en €
   (`crm_loc_ref_ligne_credit_montant` 25.000, `crm_loc_ref_garantie_locative_ref` 10.000 ; colonnes par
   `crm_colonnes_garanties`, valeurs posées UNE fois par `crm_loc_produits_bancaires_2026_11`, drapeau du même nom ; Financement

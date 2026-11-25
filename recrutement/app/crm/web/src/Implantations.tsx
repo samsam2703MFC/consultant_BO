@@ -563,7 +563,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   <span style={{ width: 96, flex: '0 0 auto', ...th, padding: 0, border: 'none' }}>Source</span>
                   <span style={{ width: 88, flex: '0 0 auto', ...th, padding: 0, border: 'none', textAlign: 'right' }}>Écart</span>
                 </div>
-                {c.postes.map(({ p, exclu, ref, retenu, ovr }) => {
+                {c.postes.filter((x) => !(x.p.code === 'provision' && !(eff('provision_pct') > 0))).map(({ p, exclu, ref, retenu, ovr }) => {
                   const isProv = p.code === 'provision'
                   const key = 'poste:' + p.code
                   const pieces = (d.files ?? []).filter((f) => f.key === key)
@@ -629,7 +629,7 @@ export default function Implantations({ isAdmin, candidates = [], stages = [], f
                   <div style={{ background: '#FBF9F5', borderRadius: 11, padding: '11px 14px' }}>
                     <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: '#B8B2A8', fontWeight: 400 }}>Budget référentiel</div>
                     <div style={{ fontSize: '18px', fontWeight: 400, color: '#7A736A', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{fmtE(c.budgetRef)}</div>
-                    <div style={{ fontSize: '11px', color: '#B8B2A8' }}>provision incluse</div>
+                    {eff('provision_pct') > 0 && <div style={{ fontSize: '11px', color: '#B8B2A8' }}>provision incluse</div>}
                   </div>
                   <div style={{ background: '#F9EEF0', borderRadius: 11, padding: '11px 14px' }}>
                     <div style={{ fontSize: '9.5px', letterSpacing: '.1em', textTransform: 'uppercase', color: ACCENT, fontWeight: 400 }}>Budget affiné — celui qui compte</div>
