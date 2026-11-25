@@ -108,6 +108,17 @@ export const dateLongue = (iso: string, lang: 'fr' | 'nl' = 'fr'): string => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
   return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(lang === 'nl' ? 'nl-BE' : 'fr-BE', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 }
+/** La mention de la VERSION ADAPTÉE (période 3) : page de garde et tête du DIP. Textes fixes FR / NL, relus. */
+export function mentionRevision(lang: 'fr' | 'nl', remise: string, couv: boolean): string {
+  const auj = dateLongue(isoDe(new Date()), lang)
+  const r = remise.trim() && !/^\[|^_+$/.test(remise.trim()) ? remise.trim() : ''
+  const t = lang === 'nl'
+    ? `Aangepaste versie van ${auj}, na de periode van nalezing: zij neemt de met de Kandidaat overeengekomen aanpassingen op (aanvulling op het DIP, bijlage 19). De datum van overhandiging van het DIP${r ? ` (${r})` : ''} en de termijn van één maand van artikel X.27 WER blijven ongewijzigd.`
+    : `Version adaptée du ${auj}, à l’issue de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP, annexe 19). La date de remise du DIP${r ? ` (${r})` : ''} et le délai d’un mois de l’article X.27 du CDE restent inchangés.`
+  return couv
+    ? `<p class="dip-couv-conf" style="color:#8D1D2C;">${t}</p>\n`
+    : `<p style="border-left:2.5pt solid #8D1D2C;padding:2mm 0 2mm 4mm;margin:0 0 5mm;font-size:10pt;">${t}</p>\n`
+}
 const isoDe = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const DELAI_DIP_JOURS = 31
 /**
@@ -226,7 +237,7 @@ function sorteEtude(d: DocTemplate, dansDossier: boolean): '' | 'pre' | 'full' |
   return s === 'cert' && dansDossier ? '' : s
 }
 
-export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, express, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
+export default function GenererDossier({ modele, tous, candidats, fixe, etapes, etape, user, layout, etudeDe, signer, avec, initiales, sansDeja, express, revision, zIndex = 250, onClose, onDone, onConditions, onFiche, onEmplacement }: {
   modele: DocTemplate
   /** Tous les modèles : les annexes du modèle s'en déduisent. */
   tous: DocTemplate[]
@@ -250,6 +261,10 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   /** « ↻ Mettre à jour » (client, 6 nov. 2026 : « je change juste la date de naissance, je dois pouvoir rééditer
    *  le DIP — refresh et télécharge ») : tout lu, rien ne manque → générer tout de suite, puis le PDF du dossier. */
   express?: boolean
+  /** Période 3 de l'assistant franchisé (client, 25 nov. 2026 : « regénérer le DIP complet, période de relecture et
+   *  d'adaptation du DIP ») : la VERSION ADAPTÉE du DIP remis — le verrou ne joue pas (le serveur vérifie, `revision`),
+   *  la page de garde et la tête du DIP le disent ; la date de remise et le délai de 31 jours restent ceux du DIP remis. */
+  revision?: boolean
   zIndex?: number
   onClose: () => void
   onDone: (ids: number[], prospect: string) => void
@@ -643,16 +658,24 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   useEffect(() => { if (aEtudeCert) void lireEtudeCert().then((r) => setNoEtude(r.d?.annexe ?? null)) }, [aEtudeCert])
   const numeroterEtude = (h: string) => noEtude == null ? h
     : h.replace(/ANNEXE ÉTUDE DE MARCHÉ CERTIFIÉE/g, `ANNEXE ${noEtude} : ÉTUDE DE MARCHÉ CERTIFIÉE`).replace(/BIJLAGE GECERTIFICEERDE MARKTSTUDIE/g, `BIJLAGE ${noEtude}: GECERTIFICEERDE MARKTSTUDIE`)
+  /** Version adaptée (période 3) : la mention sur la page de garde (avant la mention confidentielle) et en tête du DIP. */
+  const avecRevision = (d: DocTemplate, lang: 'fr' | 'nl', h: string) => {
+    if (!revision) return h
+    const remise = (valeursRendu.date_signature_dip ?? '').trim()
+    if (d.code === 'dip-page-garde') return h.replace('<p class="dip-couv-conf">', mentionRevision(lang, remise, true) + '<p class="dip-couv-conf">')
+    if (d.code === 'dip') return h.replace(/(<h1[^>]*>[\s\S]*?<\/h1>)/, (m) => m + '\n' + mentionRevision(lang, remise, false))
+    return h
+  }
   const contenu = (d: DocTemplate) => {
     const { body, lang } = version(d)
-    return sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
+    return avecRevision(d, lang, sanitizeDocHtml(paraphe2(rendreDoc(expandDocCharts(numeroterEtude(body), valeursRendu, lang), valeursRendu, lang), valeursRendu))
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
       .replace(MARQUE_COUV, (_m, c: string) => couvertureHtml(c, photoCouv ?? null))
       .replace(MARQUE_RESEAU_DIP, (m) => appliquerReseauDip(m, reseauDip, lang))
-      .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m)
+      .replace(/<section data-guide="(preouverture|retroplanning)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning') => guideHtml?.[k] ?? m))
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml])
+    [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml, revision])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
@@ -680,7 +703,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Le DIP (ou l'une de ses annexes, hors l'annexe 7 générée seule = le contrat) d'un candidat
   // dont le DIP signé ou le scan de remise est déposé : plus de régénération.
   const verrouillable = docs.some((d) => d.code === 'dip' || (/^dip-annexe-\d+$/.test(d.code ?? '') && d.code !== 'dip-annexe-7') || (d.annexeDe != null && d.annexeDe === modele.id && modele.code === 'dip'))
-  const [verrou, setVerrou] = useState<{ libelle: string; le: string } | null>(null)
+  const [verrouBrut, setVerrou] = useState<{ libelle: string; le: string } | null>(null)
+  // La version adaptée de la période 3 se génère justement APRÈS la remise : le verrou ne joue pas (le serveur vérifie).
+  const verrou = revision ? null : verrouBrut
   const [verrouLu, setVerrouLu] = useState(false)
   useEffect(() => {
     let vivant = true
@@ -825,7 +850,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         ? (lg === 'nl' ? `Addendum nr. ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}` : `Avenant n° ${(values.avenant_no ?? '').trim() || '?'} — ${prospect}`)
         : `${nomModele(d, lg)} — ${prospect}`
       const nomLieu = avecLieu(nom, lieuDoc)
-      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nomLieu, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d), lg), lang: lg })
+      const id = await saveDocument({ templateId: d.id, typeId: d.typeId, name: nomLieu, prospect, stageLabel: stageName || null, status: 'genere', body: applyLayout(layout, contenu(d), lg), lang: lg, ...(revision ? { revision: true } : {}) })
       if (id == null) { setBusy(false); window.alert(`Échec de la génération de « ${d.name} » — ${ids.length} document(s) déjà classé(s).`); return }
       ids.push(id)
     }
@@ -893,6 +918,9 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
           </div>
           <button onClick={fermer} disabled={busy} aria-label="Fermer" style={{ ...btn, padding: '6px 11px', fontSize: '15px' }}>✕</button>
         </div>
+        {revision && <div role="note" style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: '#F6EDEE', border: '1px solid rgba(141,29,44,.25)', color: '#8D1D2C', fontSize: 13, flex: '0 0 auto' }}
+          title="Le DIP et toutes ses annexes, aux textes d’aujourd’hui ; la mention de la version sur la page de garde et en tête du DIP. Le DIP remis reste dans le dossier, celle-ci devient la dernière version (lecture, PDF). La date de remise et le délai de 31 jours ne changent pas.">
+          ↻ Version adaptée du DIP · période de relecture</div>}
         {express && (() => {
           // Bandeau de la mise à jour express : lecture → génération → PDF ; sinon ce qui l'arrête.
           const raison = verrou ? texteVerrouDip(verrou)

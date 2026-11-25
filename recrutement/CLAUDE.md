@@ -5205,6 +5205,30 @@
   TOUT l'état (`getState` → `applyServerState`), relit les rappels et rouvre la
   fiche. Audit `candidate_restart`. Rien n'est envoyé au candidat.
 
+## Période 3 : relecture et adaptation du DIP, DIP adapté (25 nov. 2026)
+
+- Client : « je dois regénérer le DIP complet pour Coralie (Dour), à mettre dans son dossier en période 3 (période de
+  relecture et d'adaptation du DIP), mettre les annexes ; standardiser la procédure ». Assistant franchisé → étape 3
+  « Délai de 31 jours » → bloc **« Relecture et adaptation du DIP »** (`AssistantContrat.tsx`), en trois temps :
+  1. **Complément au DIP (adaptations, signé)** : nouvelle pièce `dip-complement` (`LEGAL_PIECES`, `lib/legal.php` ;
+  PDF, rangé à l'étape DIP, nommé « <candidat> <n° DIP> - Complément au DIP - <lieu> ») — l'annexe 19 « avant / après »
+  signée par les parties. Elle ne verrouille rien (`dip_verrou` ne lit que `dip-docusign` / `dip-remise`) et n'est
+  jamais jointe à un e-mail (`piece IS NULL`).
+  2. **« ↻ Générer le DIP adapté »** → LA fenêtre Générer en mode **`revision`** (`DemandeGeneration.revision`, prop
+  `revision` de `GenererDossier`, `genDossier.revision` d'App) : le DIP et TOUTES ses annexes aux textes d'aujourd'hui
+  (la lib en vigueur, conditions, fiche, emplacement), le verrou ne joue pas ; la mention FIXE `mentionRevision` (FR / NL)
+  sur la page de garde (avant la mention confidentielle) et sous le titre du DIP : « Version adaptée du <date>, à l'issue
+  de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP, annexe 19). La
+  date de remise du DIP (<date_signature_dip>) et le délai d'un mois de l'article X.27 du CDE restent inchangés. »
+  Rien dans les modèles (pas de version de lib) : la mention est posée à la génération. Serveur : `POST /documents`
+  `{revision: true}` → `dip_revision_ok` : seulement un DIP REMIS (pièce de remise déposée) dont le contrat signé
+  (`contrat-docusign`) n'est pas déposé, sinon 409 `dip_revision` ; audit `dip_revision`. Grisé avec sa raison dans
+  l'assistant dans les mêmes cas.
+  3. **Le dossier** : `DocumentsGeneres` (codes `dip`) — le DIP remis reste dans la fiche, la version adaptée devient
+  la dernière (lecture, « PDF du DIP pour DocuSign », e-mails : seule la dernière version d'un modèle part).
+- Frise datée : l'étape 3 dit « relecture du DIP » et montre « Complément au DIP (signé) » et « DIP adapté + N annexes »
+  (un DIP généré après la pièce de remise). La date de remise, les 31 jours et la date d'effet ne bougent pas.
+
 ## Retenir le candidat final d'un emplacement
 
 - Un emplacement se joue entre plusieurs candidats ; le jour où l'un est

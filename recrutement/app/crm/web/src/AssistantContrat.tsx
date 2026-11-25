@@ -36,7 +36,8 @@ import { smsMobile } from './PremierMailGroupe'
 import { DocumentsGeneres, dossiersDe, piecesDossier } from './DocumentsGeneres'
 
 /** Une génération demandée à App : le modèle (par son code), le candidat, l'étape. */
-export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean; /** « ↻ Mettre à jour » : générer seul si rien ne manque, puis le PDF. */ express?: boolean }
+export type DemandeGeneration = { code: string; cand: string; etape: string; avec?: string[]; initiales?: Record<string, string>; sansDeja?: boolean; /** « ↻ Mettre à jour » : générer seul si rien ne manque, puis le PDF. */ express?: boolean
+  /** Période 3 : la version adaptée du DIP remis (le verrou ne joue pas). */ revision?: boolean }
 
 const ACCENT = '#8D1D2C'
 const VERT = '#1A6629'
@@ -504,8 +505,13 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
     else if (remise) doc(1, null, 'DIP signé (DocuSign)', 'a', `avant le ${jm(new Date(remise.getFullYear(), remise.getMonth(), remise.getDate() + 3))}`, I_ENVOI)
     else docStd(1, null, 'DIP signé (DocuSign)', false, I_ENVOI, 'à déposer')
     // 3. Délai de 31 jours
-    etape(2, fin, fin && remise ? `du ${jm(remise)} au ${jm(fin)} · aucun document` : 'art. X.27 · aucun document')
+    // la relecture du DIP s'y fait : complément signé (annexe 19) et DIP adapté, s'il y en a (période 3)
+    const dComp = pcs['dip-complement'] ? deIso(pcs['dip-complement'].le) : null
+    const dAdapte = verrou && docs.dip && docs.dip > verrou.le ? dDip : null
+    etape(2, fin, fin && remise ? `du ${jm(remise)} au ${jm(fin)} · relecture du DIP` : 'art. X.27 · relecture du DIP')
     if (remise && fin) L.push({ t: 'barre' })
+    if (dComp) doc(2, dComp, 'Complément au DIP (signé)', 'f', '✓', I_PLUME)
+    if (dAdapte) doc(2, dAdapte, `DIP adapté${nbAnnexes ? ` + ${nbAnnexes} annexes` : ''}`, 'f', '✓', I_PILE)
     // 4. Contrat (+ associé, + prêt)
     const dCtr = deIso(docs.contrat)
     const ctrFait = !!docs.contrat || estSigne
@@ -862,6 +868,28 @@ export default function AssistantContrat({ candidates, stages, templates, suivi,
                     <div style={{ fontSize: 12, color: MUT, marginTop: 8 }} title="Article X.27 du Code de droit économique : un mois au moins entre la remise du DIP et la conclusion du contrat">{ecoules} / {total} jours</div>
                   </div>
                 )
+              })()}
+              {/* Relecture et adaptation du DIP (client, 25 nov. 2026 : « regénérer le DIP complet, à mettre dans son dossier en
+                  période 3 — période de relecture et d'adaptation du DIP —, avec les annexes ; standardiser la procédure ») :
+                  1. le complément signé (annexe 19) qui formalise les adaptations, 2. le DIP adapté et toutes ses annexes,
+                  aux textes d'aujourd'hui (le verrou ne joue pas, la date de remise et les 31 jours restent), 3. le dossier. */}
+              {(() => {
+                const ctrSigne = !!pcs['contrat-docusign']
+                const raison = !verrou ? 'Le DIP n’est pas encore remis : il se génère à l’étape 1.' : ctrSigne ? 'Le contrat signé est déposé : le DIP ne s’adapte plus (avenant au contrat, étape 5).' : ''
+                return (<>
+                  <div style={surtitre} title="Pendant le délai : le candidat relit le DIP ; les adaptations convenues sont formalisées dans un complément signé (annexe 19), puis le DIP est régénéré avec ses annexes. Ni la date de remise ni le délai de 31 jours ne changent.">Relecture et adaptation du DIP</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+                    <Depot cle="dip-complement" titre="1 · Complément au DIP (adaptations, signé)" accept="application/pdf,.pdf" aide="Le complément signé par les parties (annexe 19 : chaque adaptation, avant / après) — PDF" />
+                    <div style={carte}>
+                      <div style={{ fontSize: 12, color: MUT, marginBottom: 6 }} title="Le DIP et toutes ses annexes, aux textes d’aujourd’hui, avec la mention « Version adaptée » sur la page de garde et en tête du DIP">2 · DIP adapté et ses annexes</div>
+                      <div style={{ fontSize: 13, color: raison ? MUT : '#1C1A17' }}>{raison || (docs.dip ? `Dernière version générée le ${dateGen(docs.dip)}` : '—')}</div>
+                      <button type="button" disabled={!!raison} title={raison || undefined}
+                        onClick={() => { if (!raison) onGenerer({ code: 'dip', cand: c.name, etape: etapeDip, revision: true }) }}
+                        style={{ ...btn(!raison, !raison), marginTop: 8, padding: '6px 11px', fontSize: 12 }}>↻ Générer le DIP adapté</button>
+                    </div>
+                  </div>
+                  <DocumentsGeneres prospect={c.name} lieu={lieuDuNomDoc(null, c.zone)} templates={templates} codes={['dip']} titre="3 · Le dossier du candidat" maj={suivi} />
+                </>)
               })()}
             </>)}
 

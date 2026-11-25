@@ -577,7 +577,7 @@ export default function App() {
   const [genBusy, setGenBusy] = useState(false)
   // Génération dans sa fenêtre : un modèle qui a des annexes (le DIP), ou
   // dont une variable reste à saisir — « Générer » ne peut plus échouer en silence.
-  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean; express?: boolean } | null>(null)
+  const [genDossier, setGenDossier] = useState<{ tplId: number; cand: string; etape: string; signer: boolean; avec?: number[]; initiales?: Record<string, string>; sansDeja?: boolean; express?: boolean; revision?: boolean } | null>(null)
   // Légal → Contrats : relit son suivi après chaque génération lancée depuis lui (assistant, avenant).
   const [contratsRev, setContratsRev] = useState(0)
   // Bloc « Appel au candidat » de la modale d'étape : anti-double-clic.
@@ -3094,7 +3094,7 @@ export default function App() {
     const t = parCode(d.code)
     if (!t) { showFlash(false, `Modèle « ${d.code} » introuvable (Paramètres → Documents → Modèles).`); return }
     const avec = (d.avec ?? []).map(parCode).filter((x): x is DocTemplate => !!x).map((x) => x.id)
-    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja, express: d.express })
+    setGenDossier({ tplId: t.id, cand: d.cand, etape: d.etape, signer: false, avec, initiales: d.initiales, sansDeja: d.sansDeja, express: d.express, revision: d.revision })
   }
   /** Position de l'étape « Signature » (même règle que `proj_etape_signature`, lib/projets.php). */
   const etapeSignature = useMemo(() => {
@@ -5154,7 +5154,7 @@ export default function App() {
           <GenererDossier modele={t} tous={templates} candidats={[]} fixe={c} etapes={s.stages.map((st) => st.name)} etape={genDossier.etape}
             user={user?.name ?? ''} layout={withDocBreaks(settings?.docLayout, settings?.docBreakChapters, settings?.docBreakSubchapters)}
             signer={genDossier.signer} avec={(genDossier.avec ?? []).map((id) => templates.find((x) => x.id === id)).filter((x): x is DocTemplate => !!x)}
-            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja} express={genDossier.express}
+            initiales={genDossier.initiales} sansDeja={genDossier.sansDeja} express={genDossier.express} revision={genDossier.revision}
             // Annexe 4 du DIP : le serveur joint l'étude de l'emplacement RATTACHÉ (opp_id).
             etudeDe={(x) => { const o = x.oppId != null ? s.opportunities.find((op) => op.id === x.oppId) : undefined; return o ? { lieu: oppName(o), pre: !!o.marketPre, full: !!o.marketFull, cert: !!o.marketCert } : null }}
             onClose={() => setGenDossier(null)}

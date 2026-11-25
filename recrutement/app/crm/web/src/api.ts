@@ -1066,6 +1066,8 @@ export async function getDocument(id: number): Promise<DocFull | null> {
 export async function saveDocument(data: {
   templateId?: number | null; typeId?: number | null; name: string
   prospect?: string | null; stageLabel?: string | null; status?: DocStatus; body: string; lang?: string
+  /** Version adaptée du DIP (période 3) : permise après la remise, tant que le contrat signé n'est pas déposé. */
+  revision?: boolean
 }): Promise<number | null> {
   try {
     const r = await apiFetch('/documents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
@@ -2852,7 +2854,7 @@ export type LegalDoc = { id: number; categorie: LegalCategorie; nom: string; fic
 export type LegalAnnexe = { id: number; code: string; nom: string; piece: boolean }
 export type LegalDocs = { docs: LegalDoc[]; annexes: LegalAnnexe[]; contrat: { id: number; nom: string } | null; contratMax: number; etudeCert?: number; serie?: { n: number; nom: string; libre: boolean }[]; aRenouveler: number; avertissement?: string }
 /** Pièces signées déposées à la main (DocuSign hors API) : DIP signé, scan de la confirmation de remise, contrat signé. */
-export type PieceLegaleCle = 'dip-docusign' | 'dip-remise' | 'contrat-docusign'
+export type PieceLegaleCle = 'dip-docusign' | 'dip-remise' | 'contrat-docusign' | 'dip-complement'
 export type PieceLegale = { id: number; le: string; nom: string; url: string }
 export type LegalSuivi = { docs: Record<string, { dip?: string; contrat?: string; associe?: string; avenants?: number; avenantLe?: string; pret?: string; pacte?: string }>; docusign: Record<string, { le: string; doc: string; signe?: boolean }[]>; remise?: Record<string, string>; pretMarque?: Record<string, boolean>
   pieces?: Record<string, Partial<Record<PieceLegaleCle, PieceLegale>>> }

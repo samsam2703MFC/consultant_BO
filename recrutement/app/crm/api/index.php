@@ -9601,6 +9601,23 @@ function dip_verrou(string $nom): ?array
     return ['piece' => (string) $r['piece'], 'libelle' => $lib, 'le' => (string) $r['created_at']];
 }
 
+/**
+ * Version adaptée du DIP (période 3 de l'assistant franchisé : relecture et adaptation, client, 25 nov. 2026) :
+ * permise seulement pour un DIP REMIS (DIP signé ou scan de remise déposé) dont le contrat signé n'est pas encore
+ * déposé. Rend null si elle est permise, sinon la raison.
+ */
+function dip_revision_ok(string $nom): ?string
+{
+    if ($nom === '') return 'Candidat manquant.';
+    if (!dip_verrou($nom)) return 'Le DIP n’est pas encore remis : générez-le normalement (étape 1).';
+    try {
+        $st = db()->prepare("SELECT COUNT(*) FROM crm_documents WHERE prospect = ? AND piece = 'contrat-docusign'");
+        $st->execute([$nom]);
+        if ((int) $st->fetchColumn() > 0) return 'Le contrat signé est déposé : le DIP ne s’adapte plus (un avenant au contrat, à l’étape 5).';
+    } catch (Throwable $e) { /* colonne absente */ }
+    return null;
+}
+
 /** Un modèle de la famille du DIP qui ne se régénère plus après la remise : le DIP et ses annexes, sauf l'annexe 7 (générée seule, c'est le contrat). */
 function dip_modele_verrouille(int $tplId): bool
 {
@@ -15626,12 +15643,20 @@ try {
         $u = crm_current_user();
         // Le DIP remis (DIP signé ou scan de remise déposé) ne se régénère plus.
         $tplV = (int) ($b['templateId'] ?? 0);
-        if ($tplV > 0 && dip_modele_verrouille($tplV) && ($v = dip_verrou(trim((string) ($b['prospect'] ?? ''))))) {
+        // Sauf la VERSION ADAPTÉE de la période 3 (client, 25 nov. 2026 : « regénérer le DIP complet, période de relecture et
+        // d'adaptation du DIP ») : elle se génère justement APRÈS la remise, tant que le contrat signé n'est pas déposé ; la
+        // date de remise et le délai de 31 jours restent ceux du DIP remis (dip_revision_ok).
+        $revision = !empty($b['revision']);
+        if ($revision && $tplV > 0 && dip_modele_verrouille($tplV)) {
+            $ko = dip_revision_ok(trim((string) ($b['prospect'] ?? '')));
+            if ($ko !== null) out(['error' => 'dip_revision', 'message' => $ko], 409);
+        }
+        if (!$revision && $tplV > 0 && dip_modele_verrouille($tplV) && ($v = dip_verrou(trim((string) ($b['prospect'] ?? ''))))) {
             out(['error' => 'dip_verrou', 'verrou' => $v, 'message' => "Le DIP a été remis (« {$v['libelle']} » déposé le " . date('d/m/Y', strtotime($v['le']) ?: time())
                 . ") : il ne se régénère plus. Pour le refaire : fiche → Profil → « Remettre le dossier au DIP » (depuis le DIP) ou « Recommencer le parcours »."], 409);
         }
         $docId = document_save($b, $u['name'] ?? null);
-        audit_log('document_saved', 'document', mb_substr((string) ($b['name'] ?? ''), 0, 190), ['prospect' => (string) ($b['prospect'] ?? ''), 'status' => (string) ($b['status'] ?? '')]);
+        audit_log($revision ? 'dip_revision' : 'document_saved', 'document', mb_substr((string) ($b['name'] ?? ''), 0, 190), ['prospect' => (string) ($b['prospect'] ?? ''), 'status' => (string) ($b['status'] ?? '')]);
         out(['ok' => true, 'id' => $docId]);
     }
     if ($method === 'PUT' && preg_match('#^/documents/(\d+)/status$#', $path, $m)) {

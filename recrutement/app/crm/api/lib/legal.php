@@ -767,6 +767,9 @@ const LEGAL_PIECES = [
     'dip-docusign'     => ['DIP signé (DocuSign)', 'DocuSign', '/\bdip\b/i', ['pdf']],
     'dip-remise'       => ['Confirmation de remise du DIP (scan)', 'Confirmation de remise', '/\bdip\b/i', ['pdf', 'jpg', 'jpeg', 'png']],
     'contrat-docusign' => ['Contrat signé (DocuSign)', 'Contrat - DocuSign', '/signature/i', ['pdf']],
+    // Période 3 (relecture et adaptation du DIP, client, 25 nov. 2026) : le complément signé (annexe 19) qui formalise
+    // les adaptations convenues. Il ne verrouille rien (dip_verrou ne lit que les deux pièces de la remise).
+    'dip-complement'   => ['Complément au DIP (adaptations, signé)', 'Complément au DIP', '/\bdip\b/i', ['pdf']],
 ];
 
 /**
