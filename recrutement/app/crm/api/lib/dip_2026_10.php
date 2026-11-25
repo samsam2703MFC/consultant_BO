@@ -2513,7 +2513,7 @@ DIPHTML,
 <tr><td>FO-50</td><td>Reporting consolidé et arbitrage entre boutiques</td><td>Stratégique</td><td>Annuelle</td><td>Direction du Franchiseur</td></tr>
 </table></section>
 <h2>5. Compétences à acquérir</h2>
-<p>56 compétences, réparties en 15 familles ; chacune est enseignée par la formation indiquée (§ 4).</p>
+<section data-formation="competences"><p>56 compétences, réparties en 15 familles ; chacune est enseignée par la formation indiquée (§ 4).</p>
 <h3>Vente</h3>
 <table><thead><tr><td><strong>Compétence</strong></td><td><strong>Description</strong></td><td><strong>Formation</strong></td><td><strong>Niveau attendu</strong></td></tr></thead>
 <tr><td>Accueil client en moins de 3 secondes</td><td>Regard, sourire et bonjour en moins de 3 secondes à chaque entrée d’un client.</td><td>FO-01</td><td>Débutant → confirmé</td></tr>
@@ -2614,7 +2614,7 @@ DIPHTML,
 <tr><td>Délégation à plusieurs sites</td><td>Faire monter en compétences un manager par boutique, définir ce qui est délégué, rituel de reporting, contrôle sans microgestion, confiance.</td><td>FO-49</td><td>Expert</td></tr>
 <tr><td>Reporting consolidé de plusieurs boutiques</td><td>Indicateurs et comptes de résultat agrégés chaque semaine et chaque mois, tableau de bord consolidé, écarts entre sites, arbitrage des ressources.</td><td>FO-50</td><td>Expert</td></tr>
 <tr><td>Mobilité des équipes entre boutiques</td><td>Rotations volontaires de collaborateurs polyvalents, cadre contractuel (avenant ou clause de mobilité), planification, incitants.</td><td>FO-49</td><td>Confirmé → expert</td></tr>
-</table>
+</table></section>
 <h2>6. Plans de formation par profil</h2>
 <h3>Étudiant ou flexi-job</h3>
 <p><strong>Format :</strong> Parcours autonome : cinq capsules vidéo, un mini-livret, une check-list de prise de poste et un quiz final.</p>

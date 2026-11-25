@@ -699,8 +699,8 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl')]],
     ];
 }
 
@@ -710,6 +710,105 @@ function fmt_referentiel(): array
  * (`con`) du référentiel EN COURS — celui du module Formations du Cockpit, sinon le référentiel local (fmt_blocs) —, dans
  * l'ordre des blocs, sans doublon. L'annexe la porte dans <section data-formation="continue"> ; '' = la liste du modèle reste.
  */
+/** Les familles de compétences du référentiel (code du module → FR, NL), dans l'ordre du guide. */
+const FMT_FAMILLES = ['C-VENTE' => ['Vente', 'Verkoop'], 'C-TRANS' => ['Transversal', 'Transversaal'], 'C-PROD' => ['Production', 'Productie'],
+    'C-TRAITEUR' => ['Traiteur', 'Traiteur'], 'C-BARISTA' => ['Barista', 'Barista'], 'C-SANDWICH' => ['Sandwicherie', 'Broodjeszaak'],
+    'C-SALADE' => ['Salades et bowls', 'Salades en bowls'], 'C-FROMAGE' => ['Fromages', 'Kaas'], 'C-CC' => ['Click & Collect et livraison', 'Click & Collect en levering'],
+    'C-WEB' => ['Webshop', 'Webshop'], 'C-STOCK' => ['Stocks', 'Voorraad'], 'C-PLAN' => ['Planification', 'Planning'],
+    'C-RH' => ['Ressources humaines', 'Personeelsbeleid'], 'C-PILOTAGE' => ['Pilotage', 'Sturing'], 'C-MULTI' => ['Plusieurs boutiques', 'Meerdere winkels']];
+
+/**
+ * Guide des formations, § 5 « Compétences à acquérir » (DIP v60) : les compétences du module Formations du Cockpit
+ * (référentiel `competences` : code, famille, nom, description, formation), en un tableau SERRÉ sur deux colonnes —
+ * une carte par famille (nom, nombre), chaque compétence (nom, description en petit) et sa formation. En néerlandais :
+ * le nom / la description du module, sinon ceux du point du bloc (même code), sinon ceux de l'ancien tableau du modèle
+ * (la ligne la plus proche de la même famille), sinon le français. '' = le Cockpit n'a jamais rendu ses compétences.
+ */
+function fmt_competences_html(string $lang): string
+{
+    $comps = fmt_cockpit('competences');
+    if (!$comps) return '';
+    $nl = $lang === 'nl';
+    $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
+    $plat = fn ($t) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $t), ENT_QUOTES, 'UTF-8'))), 'UTF-8');
+    // Néerlandais déjà relu : les points des blocs (par code), puis l'ancien tableau du modèle (FR ↔ NL, même rang).
+    $bloc = []; $ancFr = []; $ancNl = [];
+    if ($nl) {
+        foreach (fmt_blocs() as $b) foreach ($b['items'] as $it) if (str_starts_with((string) $it['id'], 'C-')) $bloc[$it['id']] = $it;
+        $lire = function (string $corps): array {
+            $a = strpos($corps, '<h2>5.'); $b = $a === false ? false : strpos($corps, '<h2>6.', $a);
+            if ($a === false || $b === false) return [];
+            $out = []; $f = -1;
+            foreach (preg_split('#(?=<h3>)#', substr($corps, $a, $b - $a)) as $morceau) {
+                if (!str_starts_with($morceau, '<h3>')) continue;
+                $f++;
+                preg_match_all('#<tr><td>(.*?)</td><td>(.*?)</td><td>#su', $morceau, $mm, PREG_SET_ORDER);
+                foreach ($mm as $m) $out[$f][] = [$m[1], $m[2]];
+            }
+            return $out;
+        };
+        foreach ((array) (require __DIR__ . '/dip_2026_10.php') as $m) if (($m['code'] ?? '') === 'guide-formations-competences') $ancFr = $lire((string) $m['body']);
+        $ancNl = $lire((string) (((array) (require __DIR__ . '/dip_nl_2026_10.php'))['guide-formations-competences']['body'] ?? ''));
+    }
+    $ordreFam = array_keys(FMT_FAMILLES);
+    $fams = [];
+    foreach ($comps as $c) {
+        $fam = trim((string) ($c['famille'] ?? '')) ?: 'C-AUTRE';
+        $fr = trim((string) ($c['fr'] ?? '')); $desc = trim((string) ($c['description'] ?? ''));
+        if ($fr === '') continue;
+        $nom = $fr; $de = $desc;
+        if ($nl) {
+            $nom = trim((string) ($c['nl'] ?? '')); $de = '';
+            $it = $bloc[$c['code'] ?? ''] ?? null;
+            if ($nom === '' && $it) { $nom = trim((string) $it['nl']); $de = trim((string) ($it['dnl'] ?? '')); }
+            if ($nom === '' || $de === '') {
+                // La ligne la plus proche de l'ancien tableau, dans la même famille.
+                $fi = array_search($fam, $ordreFam, true); $best = -1; $score = 0.0;
+                foreach ($fi === false ? [] : ($ancFr[$fi] ?? []) as $k => [$n0, $d0]) {
+                    similar_text($plat($fr . ' ' . $desc), $plat($n0 . ' ' . $d0), $pc);
+                    if ($pc > $score) { $score = $pc; $best = $k; }
+                }
+                if ($best >= 0 && $score >= 40 && isset($ancNl[$fi][$best])) {
+                    if ($nom === '') $nom = html_entity_decode(strip_tags($ancNl[$fi][$best][0]), ENT_QUOTES, 'UTF-8');
+                    if ($de === '') $de = html_entity_decode(strip_tags($ancNl[$fi][$best][1]), ENT_QUOTES, 'UTF-8');
+                }
+            }
+            if ($nom === '') $nom = $fr;
+            if ($de === '') $de = $desc;
+        }
+        $fams[$fam][] = ['nom' => $nom, 'desc' => $de, 'fo' => trim((string) ($c['formation'] ?? ''))];
+    }
+    if (!$fams) return '';
+    uksort($fams, function ($a, $b) use ($ordreFam) {
+        $ia = array_search($a, $ordreFam, true); $ib = array_search($b, $ordreFam, true);
+        return ($ia === false ? 99 : $ia) <=> ($ib === false ? 99 : $ib) ?: strcmp($a, $b);
+    });
+    $titre = function (string $fam) use ($nl) {
+        if (isset(FMT_FAMILLES[$fam])) return FMT_FAMILLES[$fam][$nl ? 1 : 0];
+        $t = mb_strtolower(str_replace(['C-', '_'], ['', ' '], $fam), 'UTF-8');
+        return mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+    };
+    $n = array_sum(array_map('count', $fams));
+    $carte = function (string $fam, array $ls) use ($e, $titre) {
+        $h = '<table style="width:100%;border-collapse:collapse;margin:0 0 3mm;font-size:8.5pt;line-height:1.3">'
+            . '<tr><td colspan="2" style="border:0;border-bottom:.4mm solid #8D1D2C;padding:0 0 1mm"><strong>' . $e($titre($fam)) . '</strong> <span style="color:#7A736A">· ' . count($ls) . '</span></td></tr>';
+        foreach ($ls as $r) $h .= '<tr style="page-break-inside:avoid"><td style="border:0;border-bottom:.2mm solid #E6E0D8;padding:1mm 1.5mm 1mm 0">' . $e($r['nom'])
+            . ($r['desc'] !== '' ? '<br><span style="color:#5C5852;font-size:7.5pt">' . $e($r['desc']) . '</span>' : '') . '</td>'
+            . '<td style="border:0;border-bottom:.2mm solid #E6E0D8;padding:1mm 0;width:13mm;white-space:nowrap;text-align:right;color:#5C5852">' . $e($r['fo']) . '</td></tr>';
+        return $h . '</table>';
+    };
+    $h = '<p>' . ($nl ? $n . ' competenties, verdeeld over ' . count($fams) . ' families; elke competentie wordt aangeleerd in de vermelde opleiding (§ 4).'
+        : $n . ' compétences, réparties en ' . count($fams) . ' familles ; chacune est enseignée par la formation indiquée (§ 4).') . "</p>\n"
+        . '<table style="width:100%;border-collapse:collapse;margin:0">';
+    $liste = array_keys($fams);
+    for ($i = 0; $i < count($liste); $i += 2) {
+        $g = $liste[$i]; $d = $liste[$i + 1] ?? null;
+        $h .= '<tr style="page-break-inside:avoid"><td style="border:0;padding:0 3mm 0 0;width:50%;vertical-align:top">' . $carte($g, $fams[$g]) . '</td>'
+            . '<td style="border:0;padding:0 0 0 3mm;width:50%;vertical-align:top">' . ($d !== null ? $carte($d, $fams[$d]) : '') . "</td></tr>\n";
+    }
+    return $h . '</table>';
+}
+
 /**
  * Guide des formations, § 4 « Catalogue des formations du réseau » (DIP v59) : les formations du module Formations du
  * Cockpit (référentiel `formations` : code, nom, fréquence, qui l'anime), rangées par domaine du référentiel (D1 à D8 :

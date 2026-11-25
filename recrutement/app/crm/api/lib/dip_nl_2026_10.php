@@ -2451,7 +2451,7 @@ NLHTML,
 <tr><td>FO-50</td><td>Geconsolideerde rapportering en arbitrage tussen winkels</td><td>Strategisch</td><td>Jaarlijks</td><td>Directie van de Franchisegever</td></tr>
 </table></section>
 <h2>5. Te verwerven competenties</h2>
-<p>56 competenties, verdeeld over 15 families; elke competentie wordt aangeleerd in de vermelde opleiding (§ 4).</p>
+<section data-formation="competences"><p>56 competenties, verdeeld over 15 families; elke competentie wordt aangeleerd in de vermelde opleiding (§ 4).</p>
 <h3>Verkoop</h3>
 <table><thead><tr><td><strong>Competentie</strong></td><td><strong>Beschrijving</strong></td><td><strong>Opleiding</strong></td><td><strong>Verwacht niveau</strong></td></tr></thead>
 <tr><td>Klantonthaal binnen 3 seconden</td><td>Oogcontact, glimlach en goedendag binnen 3 seconden bij elke klant die binnenkomt.</td><td>FO-01</td><td>Beginner → ervaren</td></tr>
@@ -2552,7 +2552,7 @@ NLHTML,
 <tr><td>Delegatie over meerdere vestigingen</td><td>Per winkel een manager laten groeien, bepalen wat gedelegeerd wordt, rapporteringsritueel, controle zonder micromanagement, vertrouwen.</td><td>FO-49</td><td>Expert</td></tr>
 <tr><td>Geconsolideerde rapportering van meerdere winkels</td><td>Wekelijks en maandelijks samengevoegde indicatoren en resultatenrekeningen, geconsolideerd dashboard, verschillen tussen vestigingen, verdeling van middelen.</td><td>FO-50</td><td>Expert</td></tr>
 <tr><td>Mobiliteit van teams tussen winkels</td><td>Vrijwillige rotaties van polyvalente medewerkers, contractueel kader (aanhangsel of mobiliteitsclausule), planning, stimulansen.</td><td>FO-49</td><td>Ervaren → expert</td></tr>
-</table>
+</table></section>
 <h2>6. Opleidingsplannen per profiel</h2>
 <h3>Student of flexi-job</h3>
 <p><strong>Formaat:</strong> Zelfstandig traject: vijf videocapsules, een miniboekje, een checklist voor de start en een eindquiz.</p>
