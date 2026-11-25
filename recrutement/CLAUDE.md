@@ -4184,7 +4184,14 @@
   « Rappel » et la note (sans « dépôt de garantie » : la garantie locative est dans le décompte). Le tableau d'exemple « 200 m² » et la
   section `data-amenagement` (le Catalogue des postes) sont RETIRÉS : l'annexe 8 ne lit plus le catalogue (`amenagementHtml` n'a plus de
   marqueur à remplacer). Les chiffres du décompte vivent DANS les modèles, aux quatre endroits : les changer partout ensemble. FR + NL.
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (54) + `DIP_ANCIENS`
+- **Version 55 : vignette « Bon à savoir : l'apport personnel demandé par la banque »** (client, 25 nov. 2026 : « que
+  généralement la banque veut 20 % d'apport de la demande de crédit entière, évidemment en fonction des garanties de chacun
+  et de ce que le comité peut décider ; en faire une vignette informative ») — DIP, chapitre II A.2, juste sous le décompte
+  de l'investissement global : un cadre (filet bordeaux à gauche, « i » cerclé, fond `#FBF9F5`, tableau insécable pour
+  wkhtmltopdf) — environ 20 % du montant total du crédit sollicité, exemple 250.000 € → environ 50.000 €, indicatif, selon les
+  garanties de chacun et la décision du comité de crédit de la banque. FR + NL (« Goed om te weten… », à relire). Texte
+  écrit en DUR dans le modèle du DIP (pas une variable).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (55) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
