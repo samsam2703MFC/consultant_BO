@@ -4178,7 +4178,13 @@
   d'`amenagementHtml` reste). Reprise UNE fois `crm_dip_v53_2026_11()` (dans `crm_dip_maj`, drapeau et bilan du même nom) : la
   fourchette du réseau FR / NL passe à la nouvelle si elle vaut encore celle de la v52, défaut NL des modèles aussi ; anciens
   défauts FR dans `DIP_ANCIENS_DEFAUTS`. Les chiffres du décompte sont écrits en DUR dans les modèles (Paramètres → Documents).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (53) + `DIP_ANCIENS`
+- **Version 54 : l'annexe 8 = le même décompte** (client, 25 nov. 2026 : « ANNEXE 8 : liste des frais d'aménagement… et les autres annexes concernant les travaux doivent être identiques ; faire en sorte que ce soit le même partout et l'adapter dans le dossier de base ») —
+  l'annexe 8 porte, juste sous son titre, le décompte de la v53 (cellule de 180 m², mêmes postes, même tableau, 302.500 € – 338.300 €,
+  même note des produits bancaires), « le même que celui du chapitre II, A.2, du DIP, de l'annexe 0 et de l'article 22 du Contrat », puis le
+  « Rappel » et la note (sans « dépôt de garantie » : la garantie locative est dans le décompte). Le tableau d'exemple « 200 m² » et la
+  section `data-amenagement` (le Catalogue des postes) sont RETIRÉS : l'annexe 8 ne lit plus le catalogue (`amenagementHtml` n'a plus de
+  marqueur à remplacer). Les chiffres du décompte vivent DANS les modèles, aux quatre endroits : les changer partout ensemble. FR + NL.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (54) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -5226,6 +5232,8 @@
   l'assistant dans les mêmes cas.
   3. **Le dossier** : `DocumentsGeneres` (codes `dip`) — le DIP remis reste dans la fiche, la version adaptée devient
   la dernière (lecture, « PDF du DIP pour DocuSign », e-mails : seule la dernière version d'un modèle part).
+- Comme la mise à jour express, la fenêtre reste ouverte après la génération du DIP adapté et le PDF du dossier se télécharge
+  (« <candidat> <n° DIP> - DIP adapté - <lieu> »), avec « ⬇ Télécharger le PDF » et « Fermer » dans le bandeau.
 - Frise datée : l'étape 3 dit « relecture du DIP » et montre « Complément au DIP (signé) » et « DIP adapté + N annexes »
   (un DIP généré après la pièce de remise). La date de remise, les 31 jours et la date d'effet ne bougent pas.
 

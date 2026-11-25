@@ -866,7 +866,8 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
     setPdfAvance(null)
     setBusy(false)
     if (ko.length) window.alert(`Documents classés, mais ${ko.length} PDF n’ont pas pu être produits — ils ne partiront pas tant que ce n’est pas réglé :\n\n${ko.join('\n')}`)
-    if (express && !ko.length) {
+    // Mise à jour express ET DIP adapté (période 3) : la fenêtre reste ouverte et le PDF du dossier se télécharge.
+    if ((express || revision) && !ko.length) {
       // le dossier dans l'ordre de `docs` (page de garde, document, annexes) : LE fichier qu'on charge dans DocuSign
       const ordre = [modele, ...docs.filter((x) => x.id !== modele.id)].filter((x) => docs.includes(x))
       const parTpl = new Map(ordre.map((d, i) => [d.id, ids[i]]))
@@ -879,7 +880,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   }
   /** Mode express : le nom du PDF (DIP : « candidat n° DIP - DIP - lieu », celui de l'assistant). */
   const nomPdfExpress = () => modele.code === 'dip'
-    ? `${prospect} ${(values.dip_numero ?? '').trim() || 'DIP'} - DIP${lieuDoc ? ' - ' + lieuDoc : ''}`
+    ? `${prospect} ${(values.dip_numero ?? '').trim() || 'DIP'} - DIP${revision ? ' adapté' : ''}${lieuDoc ? ' - ' + lieuDoc : ''}`
     : avecLieu(`${nomModele(modele, version(modele).lang)} — ${prospect}`, lieuDoc)
   const [fini, setFini] = useState<{ ids: number[]; nom: string } | null>(null)
   const [telech, setTelech] = useState<'' | 'cours' | 'ok' | string>('')
@@ -920,7 +921,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
         </div>
         {revision && <div role="note" style={{ marginBottom: 12, padding: '10px 14px', borderRadius: 8, background: '#F6EDEE', border: '1px solid rgba(141,29,44,.25)', color: '#8D1D2C', fontSize: 13, flex: '0 0 auto' }}
           title="Le DIP et toutes ses annexes, aux textes d’aujourd’hui ; la mention de la version sur la page de garde et en tête du DIP. Le DIP remis reste dans le dossier, celle-ci devient la dernière version (lecture, PDF). La date de remise et le délai de 31 jours ne changent pas.">
-          ↻ Version adaptée du DIP · période de relecture</div>}
+          {fini
+            ? <span style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ flex: '1 1 260px', minWidth: 0 }}>{`✓ DIP adapté généré — ${fini.ids.length} document${fini.ids.length > 1 ? 's' : ''}${telech === 'cours' ? ' · PDF en préparation…' : telech === 'ok' ? ' · PDF téléchargé' : telech ? ` · ⚠ PDF : ${telech}` : ''}`}</span>
+                <button type="button" disabled={telech === 'cours'} onClick={() => void telechargerExpress(fini)} style={{ ...primary, padding: '7px 14px', opacity: telech === 'cours' ? .6 : 1 }}>{telech === 'cours' ? 'PDF…' : '⬇ Télécharger le PDF'}</button>
+                <button type="button" onClick={fermer} style={btn}>Fermer</button>
+              </span>
+            : '↻ Version adaptée du DIP · période de relecture'}</div>}
         {express && (() => {
           // Bandeau de la mise à jour express : lecture → génération → PDF ; sinon ce qui l'arrête.
           const raison = verrou ? texteVerrouDip(verrou)
