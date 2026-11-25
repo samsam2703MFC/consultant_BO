@@ -1101,6 +1101,43 @@ function fmt_formations_continues_html(string $lang): string
 }
 
 /**
+ * La première phrase du tableau de suivi (« La formation est organisée en onze blocs : neuf avant l'ouverture, un à
+ * l'ouverture et un de formation continue après l'ouverture. ») COMPTÉE sur les blocs du module Formations (fmt_blocs) :
+ * la phase d'un bloc = celle de la plupart de ses compétences. Le reste du texte ne change pas.
+ */
+function fmt_suivi_intro(string $texte, bool $nl): string
+{
+    $blocs = fmt_blocs();
+    if (!$blocs) return $texte;
+    $n = ['pre' => 0, 'ouv' => 0, 'con' => 0];
+    foreach ($blocs as $b) {
+        $c = ['pre' => 0, 'ouv' => 0, 'con' => 0];
+        foreach ($b['items'] as $it) $c[isset($c[$it['phase'] ?? '']) ? $it['phase'] : 'pre']++;
+        arsort($c);
+        $n[array_key_first($c)]++;
+    }
+    $MOTS = $nl ? ['geen', 'één', 'twee', 'drie', 'vier', 'vijf', 'zes', 'zeven', 'acht', 'negen', 'tien', 'elf', 'twaalf', 'dertien', 'veertien', 'vijftien', 'zestien', 'zeventien', 'achttien', 'negentien', 'twintig']
+        : ['aucun', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
+    $mot = fn (int $k) => $MOTS[$k] ?? (string) $k;
+    $parts = [];
+    if ($nl) {
+        if ($n['pre']) $parts[] = $mot($n['pre']) . ' vóór de opening';
+        if ($n['ouv']) $parts[] = $mot($n['ouv']) . ' bij de opening';
+        if ($n['con']) $parts[] = $mot($n['con']) . ($n['con'] > 1 ? ' permanente opleidingen' : ' permanente opleiding') . ' na de opening';
+        $tete = 'De opleiding is opgebouwd uit ' . $mot(count($blocs)) . (count($blocs) > 1 ? ' blokken' : ' blok');
+    } else {
+        if ($n['pre']) $parts[] = $mot($n['pre']) . ' avant l’ouverture';
+        if ($n['ouv']) $parts[] = $mot($n['ouv']) . ' à l’ouverture';
+        if ($n['con']) $parts[] = $mot($n['con']) . ' de formation continue après l’ouverture';
+        $tete = 'La formation est organisée en ' . $mot(count($blocs)) . (count($blocs) > 1 ? ' blocs' : ' bloc');
+    }
+    $der = array_pop($parts);
+    $phrase = $tete . ($der === null ? '' : ($nl ? ': ' : ' : ') . ($parts ? implode(', ', $parts) . ($nl ? ' en ' : ' et ') : '') . $der) . '.';
+    $p = strpos($texte, '. ');
+    return $p === false ? $phrase : $phrase . substr($texte, $p + 1);
+}
+
+/**
  * Le tableau de suivi et les fiches de validation du Guide des formations et compétences, d'après le
  * référentiel EN COURS (phase et niveau visé réglés dans le CRM). Le guide les porte dans
  * <section data-formation="suivi|fiches"> : la génération (docmerge.ts) remplace la section par ce HTML ;
@@ -1136,7 +1173,7 @@ function fmt_guide_html(string $quoi, string $lang): string
     $fos = fn ($b) => $b['fo'] . ($b['n'] === 7 ? ', ' . $T['modules'] : '');
     $phases = fn ($b) => implode(' · ', array_map(fn ($p) => fmt_phase($p, $lang), array_values(array_unique(array_map(fn ($it) => $it['phase'], $b['items'])))));
     if ($quoi === 'suivi') {
-        $h = '<h2>' . $T['suivi'] . "</h2>\n<p>" . $T['suivip'] . "</p>\n<table>" . $th($T['bloc'], $T['phase'], $T['fos'], $T['form'], $T['pts'], $T['valide']);
+        $h = '<h2>' . $T['suivi'] . "</h2>\n<p>" . fmt_suivi_intro($T['suivip'], $nl) . "</p>\n<table>" . $th($T['bloc'], $T['phase'], $T['fos'], $T['form'], $T['pts'], $T['valide']);
         foreach (fmt_blocs() as $b) {
             $h .= '<tr><td><strong>' . $b['n'] . '.</strong> ' . $e($b[$lang]) . '</td><td>' . $e($phases($b)) . '</td><td>' . $e($fos($b)) . '</td><td>{{ formateur_' . $b['n'] . ' }}<br><span style="color:#86868B">'
                 . $e($nl ? $b['roleNl'] : $b['role']) . '</span></td><td>' . count($b['items']) . "</td><td>……………</td></tr>\n";

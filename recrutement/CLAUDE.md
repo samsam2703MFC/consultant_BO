@@ -4242,6 +4242,11 @@
   (`fmt_module_classement` : domaine, titres, ordre, noms FR / NL — partagé avec `fmt_catalogue_html`) ; sans code ou
   inconnue du module : son nom TF Buddy, sous « Autres ». Code · Évaluation · Description (9 pt). La description reste
   celle de TF Buddy (français : TF Buddy n'a pas de NL). TF Buddy jamais lu = la phrase du modèle.
+- **Fiches de validation des blocs (§ 8) et tableau de suivi** : déjà construits depuis les blocs du module Formations
+  (`fmt_guide_html` → `fmt_blocs`, `fmt_poles` : Cockpit, sinon la copie locale) depuis la fusion du Manuel du réseau. La
+  première phrase du tableau de suivi (« … onze blocs : neuf avant l'ouverture, un à l'ouverture et un de formation
+  continue… ») est COMPTÉE sur ces blocs (`fmt_suivi_intro`, 25 nov. 2026 : phase d'un bloc = celle de la plupart de ses
+  compétences, nombres en toutes lettres FR / NL).
 - **Mise à jour des textes** : `DIP_LIB_VERSION` (62) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
