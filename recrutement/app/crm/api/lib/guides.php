@@ -266,6 +266,100 @@ function gd_date_courte(?string $d, string $lang): string
 }
 
 /**
+ * Le programme de fidélité du Réseau, lu dans le module Marketing du Cockpit : GET /fidelite/programme (jeton de
+ * service ; règles de la carte à points et du Bingo, saisons), gardé 30 min (crm_nl_cache) et rendu tel quel quand le
+ * Cockpit se tait ; Cockpit muet il y a moins de 5 min (MO_REF_ECHEC) : la copie seule. null = jamais lu.
+ */
+function gd_fidelite_lire(): ?array
+{
+    static $p = false;
+    if ($p !== false) return $p;
+    require_once __DIR__ . '/manuel.php';
+    require_once __DIR__ . '/newsletters.php';
+    $d = null;
+    $echec = json_decode((string) (setting(MO_REF_ECHEC) ?? ''), true);
+    if (is_array($echec) && (int) ($echec['at'] ?? 0) > time() - MO_REF_FRAIS_S) {
+        try {
+            $st = db()->prepare('SELECT data FROM crm_nl_cache WHERE cle = ?');
+            $st->execute(['cockpit:/fidelite/programme']);
+            $d = json_decode((string) ($st->fetchColumn() ?: ''), true);
+        } catch (Throwable $e) { $d = null; }
+    } else {
+        $err = null;
+        try { $d = nl_cockpit_get('/fidelite/programme', $err, false, 12); } catch (Throwable $e) { $d = null; }
+    }
+    return $p = (is_array($d) && isset($d['seuilEuros'], $d['tousLes'])) ? $d : null;
+}
+
+/**
+ * Guide pré-ouverture, annexe 2 § 2 (DIP v64) : le programme de fidélité du Réseau (gd_fidelite_lire) — la carte à
+ * points, les cartes Bingo de saison et la saison où tombe l'ouverture du dossier (sinon celle d'aujourd'hui), avec ses
+ * bons et ses semaines (thèmes en français : le module n'a pas de NL). Montants TVA comprise. '' = jamais lu.
+ */
+function gd_fidelite_html(?array $p, string $lang, ?string $ref = null): string
+{
+    if (!$p) return '';
+    $nl = $lang === 'nl';
+    $e = fn ($x) => htmlspecialchars((string) $x, ENT_NOQUOTES, 'UTF-8');
+    $eur = fn ($v) => rtrim(rtrim(number_format((float) $v, 2, ',', $nl ? '.' : ' '), '0'), ',') . ' €';
+    $tr = '<tr style="page-break-inside:avoid;break-inside:avoid">';
+    $ligne = fn ($a, $b) => $tr . '<td style="width:52mm"><strong>' . $a . '</strong></td><td>' . $b . "</td></tr>\n";
+    $bons = array_values(array_filter(array_map('floatval', (array) ($p['bons'] ?? [])), fn ($v) => $v > 0));
+    $bonsTxt = !$bons ? '' : (count(array_unique($bons)) === 1 ? ($nl ? 'een bon van ' : 'un bon de ') . $eur($bons[0])
+        : ($nl ? 'een bon van ' : 'un bon de ') . implode(', ', array_map($eur, $bons)) . ($nl ? ' (in die volgorde)' : ' (dans cet ordre)'));
+    $sb = $p['superBon'] ?? null; $pal = $p['palier'] ?? null; $mul = (float) ($p['multiplicateurCase'] ?? 1);
+    $h = '<p>' . ($nl ? 'Het Verkooppunt neemt vanaf de opening deel aan het getrouwheidsprogramma van het Netwerk, gemeenschappelijk voor alle winkels. Het berust op twee mechanismen: een permanente puntenkaart, die doet consumeren, en een Bingokaart per seizoen, die doet terugkomen.'
+        : 'Le Point de Vente participe dès son ouverture au programme de fidélité du Réseau, commun à toutes les boutiques. Il repose sur deux mécanismes : une carte à points permanente, qui fait consommer, et une carte Bingo par saison, qui fait revenir.') . "</p>\n";
+    $h .= '<h3>' . ($nl ? 'De puntenkaart' : 'La carte à points') . "</h3>\n<table>";
+    $h .= $ligne($nl ? 'Punten verdienen' : 'Gagner des points', $nl ? 'Eén punt per euro aankoop.' : 'Un point par euro d’achat.');
+    if ($mul > 1) $h .= $ligne($nl ? 'Extra punten' : 'Points multipliés', ($nl ? '×' . $e(rtrim(rtrim(number_format($mul, 1, ',', ''), '0'), ',')) . ' op de aankopen van de week zodra het Bingovakje van de week is aangekruist (tot zondag).'
+        : '×' . $e(rtrim(rtrim(number_format($mul, 1, ',', ''), '0'), ',')) . ' sur les achats de la semaine, une fois la case Bingo de la semaine cochée (jusqu’au dimanche).'));
+    if ($pal && (int) $pal['points'] > 0) $h .= $ligne($nl ? 'Inruilen' : 'Échanger', ($nl ? 'Een bon van ' : 'Un bon de ') . $eur($pal['valeur']) . ($nl ? ' per ' : ' tous les ') . (int) $pal['points'] . ($nl ? ' punten.' : ' points.'));
+    $h .= "</table>\n<h3>" . ($nl ? 'De Bingokaarten per seizoen' : 'Les cartes Bingo de saison') . "</h3>\n<table>";
+    $saisons = array_values(array_filter((array) ($p['saisons'] ?? []), fn ($x) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($x['du'] ?? ''))));
+    $nSem = $saisons ? count($saisons[0]['semaines'] ?? []) : 13;
+    $h .= $ligne($nl ? 'Eén kaart per seizoen' : 'Une carte par saison', $nl ? 'Vier kaarten per jaar, één per seizoen van ' . $nSem . ' weken.' : 'Quatre cartes par an, une par saison de ' . $nSem . ' semaines.');
+    $h .= $ligne($nl ? 'Het vakje van de week' : 'La case de la semaine', $nl ? 'Aangekruist vanaf ' . $eur($p['seuilEuros']) . ' aankopen van maandag tot zondag, in alle winkels van het Netwerk; hoogstens één vakje per week.'
+        : 'Cochée dès ' . $eur($p['seuilEuros']) . ' d’achats du lundi au dimanche, dans toutes les boutiques du Réseau ; une case par semaine au plus.');
+    if ($bonsTxt !== '') $h .= $ligne($nl ? 'De bons' : 'Les bons', ($nl ? 'Telkens ' . (int) $p['tousLes'] . ' aangekruiste vakjes: ' : 'Toutes les ' . (int) $p['tousLes'] . ' cases cochées : ') . $bonsTxt
+        . ($sb && (float) $sb['valeur'] > 0 ? ($nl ? '; alle ' . $nSem . ' vakjes aangekruist: de superbon van ' : ' ; les ' . $nSem . ' cases cochées : le super bon de ') . $eur($sb['valeur']) . (!empty($sb['provisoire']) ? ($nl ? ' (voorlopige waarde)' : ' (valeur provisoire)') : '') : '') . '.');
+    if ((int) ($p['validite'] ?? 0) > 0) $h .= $ligne($nl ? 'Geldigheid' : 'Validité', ($nl ? 'Elke bon is ' . (int) $p['validite'] . ' dagen geldig.' : 'Chaque bon est valable ' . (int) $p['validite'] . ' jours.'));
+    $h .= "</table>\n";
+    // La saison de l'ouverture (sinon d'aujourd'hui).
+    $jour = $ref && preg_match('/^\d{4}-\d{2}-\d{2}/', $ref) ? substr($ref, 0, 10) : date('Y-m-d');
+    $sa = null;
+    foreach ($saisons as $x) {
+        $fin = (new DateTimeImmutable($x['du']))->modify('+' . (7 * max(1, count($x['semaines'] ?? [])) - 1) . ' days')->format('Y-m-d');
+        if ($x['du'] <= $jour && $jour <= $fin) { $sa = $x + ['fin' => $fin]; break; }
+        if ($x['du'] > $jour && !$sa) { $sa = $x + ['fin' => $fin]; break; }
+    }
+    if ($sa) {
+        $nom = (string) $sa['nom'];
+        if ($nl) $nom = strtr($nom, ['Hiver' => 'Winter', 'Printemps' => 'Lente', 'Été' => 'Zomer', 'Automne' => 'Herfst']);
+        $d = fn ($x) => (new DateTimeImmutable($x))->format('d/m/Y');
+        $h .= '<h3>' . ($nl ? 'Seizoen ' : 'Saison ') . $e($nom) . "</h3>\n<p>" . ($nl ? 'Van ' . $d($sa['du']) . ' tot ' . $d($sa['fin']) . '.' : 'Du ' . $d($sa['du']) . ' au ' . $d($sa['fin']) . '.')
+            . (array_filter((array) $sa['bons']) ? ($nl ? ' Bons van het seizoen: ' : ' Bons de la saison : ') . $e(implode(', ', array_filter((array) $sa['bons']))) . '.' : '')
+            . (!empty($sa['aValider']) ? ($nl ? ' Voorgestelde thema’s, nog te bevestigen door het Netwerk.' : ' Thèmes proposés, à confirmer par le Réseau.') : '') . "</p>\n";
+        if (!$nl && !empty($sa['semaines'])) {
+            // Deux colonnes de semaines (1 à 7 | 8 à 13) : un tableau serré.
+            $cel = function ($k) use ($sa, $e) {
+                if (!isset($sa['semaines'][$k])) return '<td style="border:0"></td><td style="border:0"></td>';
+                $w = $sa['semaines'][$k];
+                $du = (new DateTimeImmutable($sa['du']))->modify('+' . (7 * $k) . ' days')->format('d/m');
+                return '<td style="white-space:nowrap;width:16mm;padding:1mm 1.5mm">' . ($k + 1) . ' · ' . $du . '</td><td style="padding:1mm 1.5mm">' . $e($w['titre'])
+                    . (trim((string) ($w['sous'] ?? '')) !== '' ? '<br><span style="color:#7A736A;font-size:7.5pt">' . $e($w['sous']) . '</span>' : '') . '</td>';
+            };
+            $moitie = (int) ceil(count($sa['semaines']) / 2);
+            $h .= '<table style="font-size:8.5pt;line-height:1.3"><thead><tr><td><strong>Semaine</strong></td><td><strong>Thème</strong></td><td><strong>Semaine</strong></td><td><strong>Thème</strong></td></tr></thead>' . "\n";
+            for ($k = 0; $k < $moitie; $k++) $h .= $tr . $cel($k) . $cel($k + $moitie) . "</tr>\n";
+            $h .= "</table>\n";
+        }
+    }
+    return $h . '<p style="font-size:9pt;color:#5C5852">' . ($nl ? 'Bedragen inclusief btw. De waarden worden vastgelegd door het Netwerk, dat ze van seizoen tot seizoen kan aanpassen.'
+        : 'Montants TVA comprise. Les valeurs sont fixées par le Réseau, qui peut les adapter d’une saison à l’autre.') . '</p>';
+}
+
+/**
  * Les sections du Guide pré-ouverture imprimé pour CE dossier (data-guide="preouverture") et son
  * rétro-planning lu dans le countdown (data-guide="retroplanning"). Mise en page en tableaux et en
  * mm (wkhtmltopdf) ; chaque ligne de tableau d'un seul tenant, le titre gardé avec son tableau.
@@ -373,7 +467,7 @@ function gd_html(string $prospect, string $lang): array
         }
         $ca .= "</table>\n";
     }
-    return ['preouverture' => $h, 'retroplanning' => $rp, 'calendrier' => $ca];
+    return ['preouverture' => $h, 'retroplanning' => $rp, 'calendrier' => $ca, 'fidelite' => gd_fidelite_html(gd_fidelite_lire(), $lang, $ouv ? (string) $ouv : null)];
 }
 
 /* ---------------- les dossiers signés (onglet « Par dossier ») ---------------- */

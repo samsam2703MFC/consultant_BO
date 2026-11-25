@@ -388,7 +388,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Guide pré-ouverture : les points de chaque section et le rétro-planning, avec les dates du
   // dossier (countdown) — lus au serveur (Guides → Guide pré-ouverture), dans la langue du document.
   const aGuide = docs.some((d) => (d.body + (d.bodyNl ?? '')).includes('data-guide='))
-  const [guideHtml, setGuideHtml] = useState<{ preouverture: string; retroplanning: string; calendrier?: string } | null | undefined>(undefined)
+  const [guideHtml, setGuideHtml] = useState<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string } | null | undefined>(undefined)
   useEffect(() => {
     if (!aGuide) return
     let vivant = true
@@ -672,7 +672,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       .replace(MARQUE_CARTE, () => carte).replace(MARQUE_RESEAU, () => annexeReseau).replace(MARQUE_PRESENTATION, (m) => presentationHtml(m, photosPres ?? [], infosPres, lang))
       .replace(MARQUE_COUV, (_m, c: string) => couvertureHtml(c, photoCouv ?? null))
       .replace(MARQUE_RESEAU_DIP, (m) => appliquerReseauDip(m, reseauDip, lang))
-      .replace(/<section data-guide="(preouverture|retroplanning|calendrier)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning' | 'calendrier') => guideHtml?.[k] ?? m))
+      .replace(/<section data-guide="(preouverture|retroplanning|calendrier|fidelite)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning' | 'calendrier' | 'fidelite') => guideHtml?.[k] || m))
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
     [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml, revision])

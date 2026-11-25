@@ -3161,8 +3161,8 @@ export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boo
 export const lireGuides = () => agJson<GdVue>('/guides')
 export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
 export const lireGuideHtml = async (prospect: string, lang: string) => {
-  const r = await agJson<{ preouverture: string; retroplanning: string; calendrier?: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
-  if (r.d) r.d = { preouverture: await poserQr(r.d.preouverture), retroplanning: await poserQr(r.d.retroplanning), calendrier: r.d.calendrier ?? '' }
+  const r = await agJson<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
+  if (r.d) r.d = { preouverture: await poserQr(r.d.preouverture), retroplanning: await poserQr(r.d.retroplanning), calendrier: r.d.calendrier ?? '', fidelite: r.d.fidelite ?? '' }
   return r
 }
 /** `<img data-qr="URL">` → le code QR dessiné en image (GIF en data: — wkhtmltopdf ne lit pas un SVG intégré). */

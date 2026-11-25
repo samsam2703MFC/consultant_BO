@@ -2190,96 +2190,39 @@ NLHTML,
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>GIDS VÓÓR DE OPENING · BIJLAGE 2: COMMERCIËLE BEGELEIDING BIJ DE OPENING EN GETROUWHEIDSPROGRAMMA</h1>
-<p>Deze bijlage beschrijft de opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, waaronder een ontdekkings- en getrouwheidsprogramma voor de eerste klanten. Zij maakt een onderscheid tussen wat in de Overeenkomst is voorzien, de nadere regels die nog moeten worden verduidelijkt (vermeld als [TE BEVESTIGEN]) en de simulatiehypothesen. Zij bevat geen enkele garantie van omzet, klantenbinding of rendabiliteit.</p>
+<p>Deze bijlage beschrijft de opvolging ter plaatse en de commerciële acties die bij de start van het Verkooppunt zijn voorzien, en daarna het getrouwheidsprogramma van het Netwerk, waaraan het Verkooppunt vanaf de opening deelneemt. Zij bevat geen enkele garantie van omzet, klantenbinding of rendabiliteit.</p>
 <h2>1. Opvolging ter plaatse en startacties</h2>
 <table><thead><tr><td><strong>Actie</strong></td><td><strong>Wat is voorzien</strong></td><td><strong>Bron</strong></td></tr></thead>
 <tr><td>Openingsbegeleider</td><td>Aanwezigheid ter plaatse tijdens de lanceringsperiode, volgens de nadere regels van artikel 4.5 van de Overeenkomst.</td><td>Overeenkomst, artikel 4.5</td></tr>
 <tr><td>Lanceringscommunicatie</td><td>Openingscampagne van het Verkooppunt.</td><td>Overeenkomst, artikelen 7.1 en 26.4.1</td></tr>
 <tr><td>Lokale communicatie</td><td>Budget voor lokale communicatie van de Franchisenemer.</td><td>Overeenkomst, artikel 7.2</td></tr>
 <tr><td>Bezoeken van de consultant</td><td>Aangekondigd maandelijks bezoek, opvolging van de resultaten en actieplan.</td><td>Bijlage 18 van het DIP</td></tr>
-<tr><td>Getrouwheidsprogramma</td><td>Ontdekkingstraject in vier bezoeken, hieronder beschreven.</td><td>[TE BEVESTIGEN]: tot op heden niet in de Overeenkomst voorzien</td></tr>
+<tr><td>Getrouwheidsprogramma</td><td>Puntenkaart en seizoensgebonden Bingokaarten van het Netwerk, hieronder beschreven.</td><td>Overeenkomst, artikel 5.1.2 (e)</td></tr>
 </table>
-<h2>2. Doel van het getrouwheidsprogramma</h2>
-<p>Bij de opening van het Verkooppunt wil het Netwerk een ontdekkings- en getrouwheidstraject opzetten op basis van gepersonaliseerde vouchers. Het doel is meerdere bezoeken kort na elkaar aan te moedigen, de signatuurproducten te laten ontdekken en een gewoonte van bezoek te creëren.</p>
-<p>De beoogde omvang is 300 nieuwe deelnemende klanten per Verkooppunt. Dat aantal is een campagnedoelstelling, en geen garantie van werving of klantenbinding.</p>
-<p>Vier geslaagde ervaringen worden beschouwd als een commerciële doelstelling die de klantenbinding bevordert. Het vierde bezoek bewijst noch garandeert dat een klant een vaste klant wordt.</p>
-<h2>3. Voorgesteld traject</h2>
-<table><thead><tr><td><strong>Bezoek</strong></td><td><strong>Minimale aankoop betaald door de klant</strong></td><td><strong>Voordeel</strong></td></tr></thead>
-<tr><td>Eerste bezoek</td><td>3 €</td><td>Overhandiging van de voucher die recht geeft op het geschenk van het tweede bezoek.</td></tr>
-<tr><td>Tweede bezoek</td><td>3 €</td><td>Assortiment signatuurproducten met een publieke waarde van 10 € aangeboden, daarna overhandiging van de volgende voucher.</td></tr>
-<tr><td>Derde bezoek</td><td>5 €</td><td>Assortiment signatuurproducten met een publieke waarde van 15 € aangeboden, daarna overhandiging van de volgende voucher.</td></tr>
-<tr><td>Vierde bezoek</td><td>7 €</td><td>Een volledige taart naar keuze of een assortiment van vier kwarten taart met verschillende smaken, volgens de beschikbare voorraad.</td></tr>
+<h2>2. Het getrouwheidsprogramma van het Netwerk</h2>
+<section data-guide="fidelite"><p>Het Verkooppunt neemt vanaf de opening deel aan het getrouwheidsprogramma van het Netwerk, gemeenschappelijk voor alle winkels. Het berust op twee mechanismen: een permanente puntenkaart, die doet consumeren, en een Bingokaart per seizoen, die doet terugkomen.</p>
+<h3>De puntenkaart</h3>
+<table><tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Punten verdienen</strong></td><td>Eén punt per euro aankoop.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Extra punten</strong></td><td>×2 op de aankopen van de week zodra het Bingovakje van de week is aangekruist (tot zondag).</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Inruilen</strong></td><td>Een bon van 5 € per 100 punten.</td></tr>
 </table>
+<h3>De Bingokaarten per seizoen</h3>
+<table><tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Eén kaart per seizoen</strong></td><td>Vier kaarten per jaar, één per seizoen van 13 weken.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Het vakje van de week</strong></td><td>Aangekruist vanaf 10 € aankopen van maandag tot zondag, in alle winkels van het Netwerk; hoogstens één vakje per week.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>De bons</strong></td><td>Telkens 3 aangekruiste vakjes: een bon van 2 €; alle 13 vakjes aangekruist: de superbon van 10 € (voorlopige waarde).</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Geldigheid</strong></td><td>Elke bon is 30 dagen geldig.</td></tr>
+</table>
+<p style="font-size:9pt;color:#5C5852">Bedragen inclusief btw. De waarden worden vastgelegd door het Netwerk, dat ze van seizoen tot seizoen kan aanpassen.</p></section>
+<p>Overeenkomstig artikel 5.1.2 (e) van de Overeenkomst rolt de Franchisenemer dit programma in het Verkooppunt uit en leeft hij de regels ervan na. De verworven voordelen gelden in het hele Netwerk; het Verkooppunt waar een bon of voordeel wordt gebruikt, draagt er alleen de kosten van, zonder compensatie tussen de winkels.</p>
+<h2>3. Opvolging en klantenreviews</h2>
 <ul>
-<li>De bedragen voor de consumenten zijn inclusief btw.</li>
-<li>De minimale aankopen gelden exclusief de aangeboden producten.</li>
-<li>De vouchers geven recht op producten; het zijn geen geldelijke kortingsbonnen.</li>
-<li>De assortimenten worden samengesteld op basis van de werkelijke gebruikelijke prijzen en kunnen aan de voorkeuren van de klant worden aangepast.</li>
-<li>Uitsluitend voor de simulaties worden de volledige taart of de vier kwarten taart gewaardeerd op 19,90 € inclusief btw.</li>
+<li>De opvolging betreft de inschrijvingen op de getrouwheidskaart, de aangekruiste Bingovakjes, de uitgegeven en gebruikte bons en de reacties van de klanten; de consultant bespreekt ze tijdens zijn bezoeken (bijlage 18 van het DIP).</li>
+<li>Aan de klanten kan een verzoek om een oprechte Google-review worden gericht volgens een objectieve regel, zonder selectie op basis van hun tevredenheid.</li>
+<li>Geen enkele bon en geen enkel punt hangt af van het plaatsen van een review of van de score ervan. Er wordt geen aantal of score van reviews beloofd.</li>
 </ul>
-<h2>4. Voorgestelde operationele nadere regels</h2>
-<p class="dip-intro">De volgende nadere regels zijn parameters die vóór de lancering moeten worden bevestigd [TE BEVESTIGEN]:</p>
-<ul>
-<li>één traject per geïdentificeerde klant;</li>
-<li>bezoeken op verschillende data;</li>
-<li>elke voucher bruikbaar vanaf de dag na de uitgifte, gedurende zeven (7) dagen;</li>
-<li>eenmalig gebruik per voucher;</li>
-<li>duidelijk meegedeelde voorwaarden voor cumulatie;</li>
-<li>traceerbaarheid van de uitgiften en het gebruik in het beheersinstrument van het Verkooppunt, voor zover dat instrument dit toelaat [TE BEVESTIGEN];</li>
-<li>zichtbare informatie over de betrokken producten, hun beschikbaarheid en de voorwaarden van het aanbod.</li>
-</ul>
-<p class="dip-intro">Beoogde operationele taakverdeling:</p>
-<table><thead><tr><td><strong>Het Netwerk</strong></td><td><strong>Het Verkooppunt</strong></td></tr></thead>
-<tr><td>Ontwerp en instelling van de campagne: regels van het traject, vouchers, informatiedragers.</td><td>Onthaal van de klanten, voorstelling van de aanbiedingen, beschikbaarheid van de betrokken producten, validering van de vouchers.</td></tr>
-</table>
-<h2>5. Financiering en verantwoordelijkheden</h2>
-<p>De werkhypothese is dat het productieatelier van het Netwerk (“de fabriek”) de aangeboden producten ten laste neemt. Die tenlasteneming moet vóór de lancering worden geformaliseerd.</p>
-<table><thead><tr><td><strong>Element</strong></td><td><strong>Stand van zaken</strong></td></tr></thead>
-<tr><td>Verantwoordelijke entiteit voor de tenlasteneming</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>In aanmerking komende producten</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Plafond van de tenlasteneming</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Duur van de campagne</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Door de Franchisenemer voor te leggen bewijsstukken</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Wijze van compensatie van de Franchisenemer (gratis levering van de producten of uitgifte van creditnota’s)</td><td>[TE BEVESTIGEN]</td></tr>
-</table>
-<p>Voor 300 klanten die alle geschenken gebruiken, zou de totale publieke waarde ervan bedragen: 300 × (10 € + 15 € + 19,90 €) = 13 470 € inclusief btw. Het gaat om de publieke waarde van de aangeboden producten, en niet om een bedrag dat aan de Franchisenemer wordt betaald.</p>
-<table><thead><tr><td><strong>Andere kosten van de campagne</strong></td><td><strong>Tenlasteneming</strong></td></tr></thead>
-<tr><td>Reclamedragers</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Lokale verspreiding</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Verpakkingen</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Logistiek</td><td>[TE BEVESTIGEN]</td></tr>
-<tr><td>Werk in de winkel</td><td>[TE BEVESTIGEN]</td></tr>
-</table>
-<p>Er wordt geen enkele kosteloosheid toegestaan buiten wat schriftelijk zal worden bevestigd.</p>
-<h2>6. Illustratie van het commerciële potentieel</h2>
-<p class="dip-intro">De volgende simulatie berust op de hypothesen:</p>
-<ul>
-<li>twee bezoeken per week per klant die een vaste klant is geworden;</li>
-<li>een gemiddeld ticket van 12,50 € inclusief btw;</li>
-<li>een gemiddelde maand berekend op 52 weken gedeeld door 12.</li>
-</ul>
-<p>Een vaste klant vertegenwoordigt dus 2 × 12,50 € × 52 ÷ 12 = 108,33 € inclusief btw gemiddelde maandelijkse omzet.</p>
-<table><thead><tr><td><strong>Vaste klanten geworden onder de 300 deelnemers</strong></td><td><strong>Theoretische maandelijkse omzet incl. btw</strong></td></tr></thead>
-<tr><td>75 klanten (25 %)</td><td>8 125 €</td></tr>
-<tr><td>150 klanten (50 %)</td><td>16 250 €</td></tr>
-<tr><td>225 klanten (75 %)</td><td>24 375 €</td></tr>
-<tr><td>300 klanten (100 %)</td><td>32 500 €</td></tr>
-</table>
-<p>Deze percentages zijn illustratieve scenario’s, en geen waargenomen conversiepercentages. Het scenario van 300 vaste klanten vertegenwoordigt 390 000 € inclusief btw over twaalf volledige maanden bezoek aan dit ritme; het is niet de omzet die in het eerste openingsjaar wordt verwacht.</p>
-<p>Deze bedragen zijn omzet, vóór elke kost. Zij zijn alleen bijkomend als de aankopen werkelijk bijkomend zijn. Zij hangen met name af van de conversie, het behoud van het bezoek, het werkelijke winkelmandje, de seizoensgebondenheid en de lokale context. Zij vormen noch een prognose noch een belofte van omzet (hoofdstuk II, II.A.9 van het DIP).</p>
-<h2>7. Opvolging en klantenreviews</h2>
-<ul>
-<li>De opvolging betreft de inschrijvingen, de overgang van het ene bezoek naar het volgende, de gebruikte vouchers, de kosten van de geschenken en de reacties van de deelnemers 30 en 60 dagen na het einde van het traject.</li>
-<li>Na het vierde bezoek kan aan de deelnemers een verzoek om een oprechte Google-review worden gericht volgens een objectieve regel, zonder selectie op basis van hun tevredenheid.</li>
-<li>Geen enkel geschenk hangt af van het plaatsen van een review of van de score ervan. Er wordt geen aantal of score van reviews beloofd.</li>
-</ul>
-<h2 style="color:#B42318">8. Te bevestigen vóór de overhandiging van deze gids</h2>
+<h2 style="color:#B42318">4. Te bevestigen vóór de overhandiging van deze gids</h2>
 <ul style="color:#B42318">
-<li>De parameters van het traject (punt 4) en het instrument dat de traceerbaarheid ervan verzekert.</li>
-<li>De entiteit die de aangeboden producten ten laste neemt, het plafond, de duur, de bewijsstukken en de wijze van compensatie (gratis levering of creditnota’s).</li>
-<li>De tenlasteneming van de reclamedragers, de lokale verspreiding, de verpakkingen, de logistiek en het werk in de winkel.</li>
-<li>Het verband van het programma met de Overeenkomst: het staat er tot op heden niet in; zeggen of het een verbintenis van de Franchisegever, een aanhangsel of een louter voorstel is.</li>
-<li>De conformiteit van het programma met het consumentenrecht (informatie over gezamenlijke aanbiedingen en de voorwaarden) en met de AVG (identificatie van de klanten, bewaartermijn), juridisch te laten valideren.</li>
+<li>De conformiteit van het programma met het consumentenrecht (informatie over de voorwaarden van de bons) en met de AVG (identificatie van de klanten, bewaartermijn), juridisch te laten valideren.</li>
 </ul>
 </div>
 <div class="doc-paraphe"><p>Paraaf van de partijen:</p><table><tr><th>De Franchisegever</th><th>De Franchisenemer</th></tr><tr><td></td><td></td></tr></table></div>

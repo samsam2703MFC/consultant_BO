@@ -4255,7 +4255,24 @@
   du plus lointain à l'ouverture (J-90… J ; NL : D-), Quand · Étape · Qui · Thème, daté quand le dossier a une date
   d'ouverture (`gd_html` → `calendrier`, remplacé dans Générer). Corrigé au passage : le tableau des points du countdown
   du dossier ÉCRASAIT le code QR du rétro-planning (`$rp =` → `$rp .=`).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (63) + `DIP_ANCIENS`
+- **Version 64 : l'annexe 2 du Guide pré-ouverture décrit le programme de fidélité du module Marketing** (client, 25 nov.
+  2026 : « fais pareil pour l'annexe 2 » ; le module Formations n'en a pas — choix : « Lire le Marketing (Bingo) ») — le
+  parcours de découverte en 4 visites (vouchers 3/3/5/7 €, 300 clients, 13 470 €, simulation 108,33 €/client, « [À
+  CONFIRMER] » de financement) est RETIRÉ. Annexe 2 : 1. suivi sur place (inchangé ; la ligne « Programme de fidélité »
+  cite l'article 5.1.2 (e) du Contrat — cartes de fidélité : le franchisé déploie le programme, avantages valables dans
+  tout le Réseau, coût supporté par la boutique où l'avantage est utilisé) · 2. « Le programme de fidélité du Réseau » =
+  `<section data-guide="fidelite">` → `gd_fidelite_html` (`gd_html` → `fidelite`) : carte à points (1 point / €, ×2 une
+  fois la case de la semaine cochée, bon de 5 € tous les 100 points), cartes Bingo de saison (case dès 10 € d'achats du
+  lundi au dimanche, un bon de 2 € toutes les 3 cases, super bon de 10 € à 13 / 13, validité 30 jours) et la SAISON où
+  tombe l'ouverture du dossier (sinon aujourd'hui) : dates, bons, semaines en deux colonnes (thèmes en français ; en NL,
+  le nom de la saison seulement), puis la phrase de l'article 5.1.2 (e) · 3. suivi et avis clients · 4. en rouge : la
+  conformité droit de la consommation / RGPD. Source : `GET /fidelite/programme` du COCKPIT (`gd_fidelite_lire`, jeton de
+  service, cache 30 min, copie seule si le Cockpit s'est tu il y a moins de 5 min). **Cette route n'existe pas encore dans
+  le Cockpit** (patch préparé : `ep_fidelite_programme` dans `marketing/src/fidelite_bingo.php`, la route dans
+  `shared/public/api/index.php`, ajoutée à `erpRouteIntegration` de `shared/src/erp_cles.php`) : tant qu'elle manque, le
+  repli du modèle = les mêmes règles (valeurs du 25/11/2026), sans la saison. Générer : `guideHtml?.[k] || m` (une
+  section rendue vide garde son repli).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (64) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

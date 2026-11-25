@@ -2239,102 +2239,45 @@ DIPHTML,
         'type' => 'guide',
         'parent' => 'guide-pre-ouverture',
         'nom' => 'Guide pré-ouverture · Annexe 2 — Accompagnement commercial et fidélisation',
-        'desc' => 'Suivi sur place, actions de départ, programme de fidélisation en quatre visites (vouchers), financement à confirmer, simulation.',
+        'desc' => 'Suivi sur place, actions de départ, programme de fidélité du Réseau (carte à points, cartes Bingo de saison) lu dans le module Marketing du Cockpit, article 5.1.2 (e) du Contrat.',
         'vars' => [],
         'body' => <<<'DIPHTML'
 <style>.dip{font-size:10.5pt;line-height:1.5;text-align:justify;orphans:3;widows:3}.dip h1{font-size:18pt;line-height:1.2;text-align:left;margin:0 0 5mm}.dip h2{font-size:13pt;line-height:1.3;text-align:left;margin:8mm 0 3mm}.dip h3{font-size:11.5pt;text-align:left;margin:6mm 0 2mm}.dip h4{font-size:10.5pt;text-align:left;margin:4mm 0 1.5mm}.dip p{margin:0 0 2.5mm;break-inside:auto;orphans:3;widows:3}.dip p.dip-l3{margin-top:3mm;font-weight:600}.dip h1,.dip h2,.dip h3,.dip h4,.dip p.dip-l3{break-after:avoid;page-break-after:avoid;break-inside:avoid}.dip p:has(+ul),.dip p:has(+ol),.dip p:has(+table),.dip p.dip-intro,.dip p[style*="center"]:has(> strong:only-child),.dip p:has(> u:only-child){break-after:avoid;page-break-after:avoid}.dip ul{margin:0 0 3mm}.dip li{margin-bottom:1mm;break-inside:avoid}.dip table{width:100%;border-collapse:collapse;margin:0 0 4mm;font-size:10pt}.dip thead{display:table-header-group}.dip tr{break-inside:auto;page-break-inside:auto}.dip td{border:.3mm solid rgba(35,34,32,.24);padding:1.8mm 2.5mm;vertical-align:top;text-align:left;orphans:3;widows:3}</style>
 <div class="dip">
 <h1>GUIDE PRÉ-OUVERTURE · ANNEXE 2 : ACCOMPAGNEMENT COMMERCIAL À L’OUVERTURE ET PROGRAMME DE FIDÉLISATION</h1>
-<p>La présente annexe décrit le suivi sur place et les actions commerciales prévues au départ du Point de Vente, dont un programme de découverte et de fidélisation des premiers clients. Elle distingue ce qui est prévu au Contrat, les modalités qui restent à préciser (mentionnées [À CONFIRMER]) et les hypothèses de simulation. Elle ne contient aucune garantie de chiffre d’affaires, de fidélisation ou de rentabilité.</p>
+<p>La présente annexe décrit le suivi sur place et les actions commerciales prévues au départ du Point de Vente, puis le programme de fidélité du Réseau, auquel le Point de Vente participe dès son ouverture. Elle ne contient aucune garantie de chiffre d’affaires, de fidélisation ou de rentabilité.</p>
 <h2>1. Suivi sur place et actions de départ</h2>
 <table><thead><tr><td><strong>Action</strong></td><td><strong>Ce qui est prévu</strong></td><td><strong>Source</strong></td></tr></thead>
 <tr><td>Garant d’ouverture</td><td>Présence sur place pendant la période de lancement, selon les modalités de l’article 4.5 du Contrat.</td><td>Contrat, article 4.5</td></tr>
 <tr><td>Communication de lancement</td><td>Campagne d’ouverture du Point de Vente.</td><td>Contrat, articles 7.1 et 26.4.1</td></tr>
 <tr><td>Communication locale</td><td>Budget de communication locale du Franchisé.</td><td>Contrat, article 7.2</td></tr>
 <tr><td>Visites du consultant</td><td>Visite mensuelle annoncée, suivi des résultats et plan d’action.</td><td>Annexe 18 du DIP</td></tr>
-<tr><td>Programme de fidélisation</td><td>Parcours de découverte en quatre visites décrit ci-dessous.</td><td>[À CONFIRMER] : non prévu au Contrat à ce jour</td></tr>
+<tr><td>Programme de fidélité</td><td>Carte à points et cartes Bingo de saison du Réseau, décrites ci-dessous.</td><td>Contrat, article 5.1.2 (e)</td></tr>
 </table>
-<h2>2. Objectif du programme de fidélisation</h2>
-<p>À l’ouverture du Point de Vente, le Réseau souhaite mettre en place un parcours de découverte et de fidélisation reposant sur des vouchers personnalisés. L’objectif est d’encourager plusieurs visites rapprochées, de faire découvrir les produits signature et de créer une habitude de fréquentation.</p>
-<p>Le dimensionnement envisagé est de 300 nouveaux clients participants par Point de Vente. Ce nombre est un objectif de campagne, et non une garantie de recrutement ou de fidélisation.</p>
-<p>Quatre expériences satisfaisantes sont considérées comme un objectif commercial favorable à la fidélisation. La quatrième visite ne prouve pas et ne garantit pas qu’un client devient régulier.</p>
-<h2>3. Parcours proposé</h2>
-<table><thead><tr><td><strong>Visite</strong></td><td><strong>Achat minimum payé par le client</strong></td><td><strong>Avantage</strong></td></tr></thead>
-<tr><td>Première visite</td><td>3 €</td><td>Remise du voucher permettant de bénéficier du cadeau de la deuxième visite.</td></tr>
-<tr><td>Deuxième visite</td><td>3 €</td><td>Assortiment de produits signature d’une valeur publique de 10 € offert, puis remise du voucher suivant.</td></tr>
-<tr><td>Troisième visite</td><td>5 €</td><td>Assortiment de produits signature d’une valeur publique de 15 € offert, puis remise du voucher suivant.</td></tr>
-<tr><td>Quatrième visite</td><td>7 €</td><td>Une tarte entière au choix ou un assortiment de quatre quarts de tartes de saveurs différentes, selon les stocks disponibles.</td></tr>
+<h2>2. Le programme de fidélité du Réseau</h2>
+<section data-guide="fidelite"><p>Le Point de Vente participe dès son ouverture au programme de fidélité du Réseau, commun à toutes les boutiques. Il repose sur deux mécanismes : une carte à points permanente, qui fait consommer, et une carte Bingo par saison, qui fait revenir.</p>
+<h3>La carte à points</h3>
+<table><tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Gagner des points</strong></td><td>Un point par euro d’achat.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Points multipliés</strong></td><td>×2 sur les achats de la semaine, une fois la case Bingo de la semaine cochée (jusqu’au dimanche).</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Échanger</strong></td><td>Un bon de 5 € tous les 100 points.</td></tr>
 </table>
+<h3>Les cartes Bingo de saison</h3>
+<table><tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Une carte par saison</strong></td><td>Quatre cartes par an, une par saison de 13 semaines.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>La case de la semaine</strong></td><td>Cochée dès 10 € d’achats du lundi au dimanche, dans toutes les boutiques du Réseau ; une case par semaine au plus.</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Les bons</strong></td><td>Toutes les 3 cases cochées : un bon de 2 € ; les 13 cases cochées : le super bon de 10 € (valeur provisoire).</td></tr>
+<tr style="page-break-inside:avoid;break-inside:avoid"><td style="width:52mm"><strong>Validité</strong></td><td>Chaque bon est valable 30 jours.</td></tr>
+</table>
+<p style="font-size:9pt;color:#5C5852">Montants TVA comprise. Les valeurs sont fixées par le Réseau, qui peut les adapter d’une saison à l’autre.</p></section>
+<p>Conformément à l’article 5.1.2 (e) du Contrat, le Franchisé déploie ce programme dans le Point de Vente et en respecte les règles. Les avantages acquis valent dans tout le Réseau ; le Point de Vente où un bon ou un avantage est utilisé en supporte seul le coût, sans compensation entre les boutiques.</p>
+<h2>3. Suivi et avis clients</h2>
 <ul>
-<li>Les montants destinés aux consommateurs s’entendent TVA comprise (TTC).</li>
-<li>Les achats minimums s’entendent hors produits offerts.</li>
-<li>Les vouchers donnent droit à des produits ; ils ne constituent pas des bons de réduction monétaires.</li>
-<li>Les assortiments sont définis à partir des prix habituels réels et peuvent être adaptés aux préférences du client.</li>
-<li>Pour les simulations uniquement, la tarte entière ou les quatre quarts de tartes sont valorisés à 19,90 € TTC.</li>
+<li>Le suivi porte sur les inscriptions à la carte de fidélité, les cases Bingo cochées, les bons émis et utilisés et le retour des clients ; le consultant en fait le point lors de ses visites (annexe 18 du DIP).</li>
+<li>Une demande d’avis Google sincère peut être adressée aux clients selon une règle objective, sans sélection fondée sur leur satisfaction.</li>
+<li>Aucun bon ni aucun point ne dépend du dépôt d’un avis ni de sa note. Aucun nombre ni aucune note d’avis n’est promis.</li>
 </ul>
-<h2>4. Modalités opérationnelles proposées</h2>
-<p class="dip-intro">Les modalités suivantes sont des paramètres à confirmer avant le lancement [À CONFIRMER] :</p>
-<ul>
-<li>un parcours par client identifié ;</li>
-<li>des visites réalisées à des dates différentes ;</li>
-<li>chaque voucher utilisable dès le lendemain de son émission, pendant sept (7) jours ;</li>
-<li>une utilisation unique par voucher ;</li>
-<li>des conditions de cumul clairement communiquées ;</li>
-<li>une traçabilité des émissions et des utilisations dans l’outil de gestion du Point de Vente, sous réserve que cet outil le permette [À CONFIRMER] ;</li>
-<li>une information visible sur les produits concernés, leur disponibilité et les conditions de l’offre.</li>
-</ul>
-<p class="dip-intro">Répartition opérationnelle envisagée :</p>
-<table><thead><tr><td><strong>Le Réseau</strong></td><td><strong>Le Point de Vente</strong></td></tr></thead>
-<tr><td>Conception et paramétrage de la campagne : règles du parcours, vouchers, supports d’information.</td><td>Accueil des clients, présentation des offres, disponibilité des produits concernés, validation des vouchers.</td></tr>
-</table>
-<h2>5. Financement et responsabilités</h2>
-<p>L’hypothèse de travail est que l’atelier de production du Réseau (« l’usine ») prend en charge les produits offerts. Cette prise en charge doit être formalisée avant le lancement.</p>
-<table><thead><tr><td><strong>Élément</strong></td><td><strong>État</strong></td></tr></thead>
-<tr><td>Entité responsable de la prise en charge</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Produits éligibles</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Plafond de la prise en charge</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Durée de la campagne</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Justificatifs à fournir par le Franchisé</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Mode de compensation du Franchisé (fourniture gratuite des produits ou émission d’avoirs)</td><td>[À CONFIRMER]</td></tr>
-</table>
-<p>Pour 300 clients utilisant tous les cadeaux, leur valeur publique totale serait de : 300 × (10 € + 15 € + 19,90 €) = 13 470 € TTC. Il s’agit de la valeur publique des produits offerts, et non d’une somme versée au Franchisé.</p>
-<table><thead><tr><td><strong>Autres coûts de la campagne</strong></td><td><strong>Prise en charge</strong></td></tr></thead>
-<tr><td>Supports publicitaires</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Diffusion locale</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Emballages</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Logistique</td><td>[À CONFIRMER]</td></tr>
-<tr><td>Travail en magasin</td><td>[À CONFIRMER]</td></tr>
-</table>
-<p>Aucune gratuité n’est accordée au-delà de ce qui sera confirmé par écrit.</p>
-<h2>6. Illustration du potentiel commercial</h2>
-<p class="dip-intro">La simulation suivante repose sur les hypothèses :</p>
-<ul>
-<li>deux visites par semaine et par client devenu régulier ;</li>
-<li>un ticket moyen de 12,50 € TTC ;</li>
-<li>un mois moyen calculé sur 52 semaines divisées par 12.</li>
-</ul>
-<p>Un client régulier représente donc 2 × 12,50 € × 52 ÷ 12 = 108,33 € TTC de chiffre d’affaires mensuel moyen.</p>
-<table><thead><tr><td><strong>Clients devenus réguliers parmi les 300 participants</strong></td><td><strong>CA mensuel TTC théorique</strong></td></tr></thead>
-<tr><td>75 clients (25 %)</td><td>8 125 €</td></tr>
-<tr><td>150 clients (50 %)</td><td>16 250 €</td></tr>
-<tr><td>225 clients (75 %)</td><td>24 375 €</td></tr>
-<tr><td>300 clients (100 %)</td><td>32 500 €</td></tr>
-</table>
-<p>Ces taux sont des scénarios illustratifs, et non des taux de conversion observés. Le scénario de 300 clients réguliers représente 390 000 € TTC sur douze mois complets de fréquentation à ce rythme ; il ne s’agit pas du chiffre d’affaires attendu de la première année d’ouverture.</p>
-<p>Ces montants sont du chiffre d’affaires, avant toute charge. Ils ne sont supplémentaires que si les achats sont réellement additionnels. Ils dépendent notamment de la conversion, du maintien de la fréquentation, du panier réel, de la saisonnalité et du contexte local. Ils ne constituent ni une prévision ni une promesse de chiffre d’affaires (chapitre II, II.A.9 du DIP).</p>
-<h2>7. Suivi et avis clients</h2>
-<ul>
-<li>Le suivi porte sur les inscriptions, le passage d’une visite à la suivante, les vouchers utilisés, le coût des cadeaux et les retours des participants 30 et 60 jours après la fin du parcours.</li>
-<li>Après la quatrième visite, une demande d’avis Google sincère peut être adressée aux participants selon une règle objective, sans sélection fondée sur leur satisfaction.</li>
-<li>Aucun cadeau ne dépend du dépôt d’un avis ni de sa note. Aucun nombre ni aucune note d’avis n’est promis.</li>
-</ul>
-<h2 style="color:#B42318">8. À confirmer avant la remise du présent guide</h2>
+<h2 style="color:#B42318">4. À confirmer avant la remise du présent guide</h2>
 <ul style="color:#B42318">
-<li>Les paramètres du parcours (point 4) et l’outil qui en assure la traçabilité.</li>
-<li>L’entité qui prend en charge les produits offerts, le plafond, la durée, les justificatifs et le mode de compensation (fourniture gratuite ou avoirs).</li>
-<li>La prise en charge des supports publicitaires, de la diffusion locale, des emballages, de la logistique et du travail en magasin.</li>
-<li>Le lien du programme avec le Contrat : il n’y figure pas à ce jour ; dire s’il fait l’objet d’un engagement du Franchiseur, d’un avenant ou d’une simple proposition.</li>
-<li>La conformité du programme au droit de la consommation (information sur les offres conjointes et les conditions) et au RGPD (identification des clients, durée de conservation), à faire valider juridiquement.</li>
+<li>La conformité du programme au droit de la consommation (information sur les conditions des bons) et au RGPD (identification des clients, durée de conservation), à faire valider juridiquement.</li>
 </ul>
 </div>
 <div class="doc-paraphe"><p>Paraphe des parties :</p><table><tr><th>Le Franchiseur</th><th>Le Franchisé</th></tr><tr><td></td><td></td></tr></table></div>
