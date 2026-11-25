@@ -699,8 +699,8 @@ function fmt_referentiel(): array
         'nomsPoles' => fmt_poles(), 'repere' => fmt_repere(),
         'phases' => array_map(fn ($k) => ['k' => $k, 'fr' => FMT_PHASES[$k][0], 'nl' => FMT_PHASES[$k][1]], array_keys(FMT_PHASES)),
         'blocs' => $blocs,
-        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr')],
-            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl')]],
+        'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr')],
+            'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl')]],
     ];
 }
 
@@ -710,6 +710,67 @@ function fmt_referentiel(): array
  * (`con`) du référentiel EN COURS — celui du module Formations du Cockpit, sinon le référentiel local (fmt_blocs) —, dans
  * l'ordre des blocs, sans doublon. L'annexe la porte dans <section data-formation="continue"> ; '' = la liste du modèle reste.
  */
+/**
+ * Guide des formations, § 3 « Qui forme quoi, et quand » (DIP v58) : le tableau construit depuis les blocs du module
+ * Formations (fmt_blocs : Cockpit, sinon la copie locale) — avant l'ouverture et à l'ouverture, une ligne par bloc (ses
+ * formations de cette phase, son formateur, compris dans le droit d'entrée) ; l'équipe (texte fixe) ; en continu, une
+ * ligne par formation (le formateur de son bloc, comprise dans la redevance d'assistance). '' = rien à montrer (le
+ * tableau du modèle reste).
+ */
+function fmt_qui_forme_html(string $lang): string
+{
+    $nl = $lang === 'nl';
+    $e = fn ($t) => htmlspecialchars((string) $t, ENT_NOQUOTES, 'UTF-8');
+    $nom = fn ($x) => trim((string) ($nl && trim((string) ($x['nl'] ?? '')) !== '' ? $x['nl'] : ($x['fr'] ?? '')));
+    $role = fn ($b) => trim((string) ($nl && trim((string) ($b['roleNl'] ?? '')) !== '' ? $b['roleNl'] : ($b['role'] ?? '')));
+    $par = ['pre' => [], 'ouv' => [], 'con' => []];
+    foreach (fmt_blocs() as $b) {
+        $codes = ['pre' => [], 'ouv' => []];
+        foreach ($b['items'] as $it) {
+            $ph = $it['phase'] ?? 'pre';
+            if ($ph === 'con') { $par['con'][] = ['nom' => $nom($it), 'code' => (string) ($it['fo'] ?? ''), 'role' => $role($b), 'n' => (int) $b['n']]; continue; }
+            if (!isset($codes[$ph])) continue;
+            foreach (preg_split('/\s*,\s*/', (string) ($it['fo'] ?? '')) as $c) if ($c !== '' && !in_array($c, $codes[$ph], true)) $codes[$ph][] = $c;
+            $codes[$ph]['_'] = true;
+        }
+        foreach (['pre', 'ouv'] as $ph) {
+            if (empty($codes[$ph]['_'])) continue;
+            unset($codes[$ph]['_']);
+            $par[$ph][] = ['nom' => $nom($b), 'code' => implode(', ', $codes[$ph]), 'role' => $role($b)];
+        }
+    }
+    if (!$par['pre'] && !$par['ouv'] && !$par['con']) return '';
+    $T = $nl
+        ? ['Wanneer', 'Opleiding', 'Wie leidt op', 'Inbegrepen in', 'Vóór de opening', 'Opening', 'Permanente opleiding', 'Instapvergoeding',
+            'Bijstandsvergoeding (permanente opleiding, artikel 8.2.2 van de Overeenkomst)', 'Team',
+            'Verkopers, operatoren, afdelingshoofden (opleidingsplannen van § 6)', 'De franchisenemer of zijn verantwoordelijke, met het materiaal van het netwerk; controle door de businesscoach',
+            'Materiaal inbegrepen', 'De codes verwijzen naar de catalogus van de opleidingen (§ 4).', 'Het financieel plan wordt opgesteld met uw fiscalist: het is niet inbegrepen.']
+        : ['Quand', 'Formation', 'Qui forme', 'Compris dans', 'Avant l’ouverture', 'Ouverture', 'Formation continue', 'Droit d’entrée',
+            'Redevance d’assistance (formation continue, article 8.2.2 du Contrat)', 'Équipe',
+            'Vendeurs, opérateurs, chefs de section (plans de formation du § 6)', 'Le franchisé ou son responsable, avec les supports du réseau ; contrôle par le business coach',
+            'Supports compris', 'Les codes renvoient au catalogue des formations (§ 4).', 'Le plan financier se fait avec votre fiscaliste : il n’est pas compris.'];
+    $lib = fn ($r) => $e($r['nom']) . ($r['code'] !== '' ? ' (' . $e($r['code']) . ')' : '');
+    $h = '<p>' . $T[13] . "</p>\n<table><thead><tr><td><strong>" . $T[0] . '</strong></td><td><strong>' . $T[1] . '</strong></td><td><strong>' . $T[2] . '</strong></td><td><strong>' . $T[3] . "</strong></td></tr></thead>\n";
+    foreach (['pre' => $T[4], 'ouv' => $T[5]] as $ph => $quand) {
+        foreach ($par[$ph] as $i => $r) {
+            $h .= '<tr>' . ($i === 0 ? '<td rowspan="' . count($par[$ph]) . '"><strong>' . $quand . '</strong></td>' : '')
+                . '<td>' . $lib($r) . '</td><td>' . $e($r['role']) . '</td><td>' . $T[7] . "</td></tr>\n";
+        }
+        if ($ph === 'ouv') $h .= '<tr><td rowspan="1"><strong>' . $T[9] . '</strong></td><td>' . $T[10] . '</td><td>' . $T[11] . '</td><td>' . $T[12] . "</td></tr>\n";
+    }
+    $con = $par['con'];
+    foreach ($con as $i => $r) {
+        $h .= '<tr>' . ($i === 0 ? '<td rowspan="' . count($con) . '"><strong>' . $T[6] . '</strong></td>' : '') . '<td>' . $lib($r) . '</td>';
+        // Le formateur : une case par suite de formations du même bloc.
+        if ($i === 0 || $con[$i - 1]['n'] !== $r['n']) {
+            $k = $i; while ($k + 1 < count($con) && $con[$k + 1]['n'] === $r['n']) $k++;
+            $h .= '<td rowspan="' . ($k - $i + 1) . '">' . $e($r['role']) . '</td>';
+        }
+        $h .= ($i === 0 ? '<td rowspan="' . count($con) . '">' . $T[8] . '</td>' : '') . "</tr>\n";
+    }
+    return $h . "</table>\n<p>" . $T[14] . '</p>';
+}
+
 function fmt_formations_continues_html(string $lang): string
 {
     $vu = []; $li = '';

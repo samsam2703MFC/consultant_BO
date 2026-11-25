@@ -2407,7 +2407,7 @@ DIPHTML,
 <tr><td>Traiteur</td><td>Salades froides</td><td>Préparer les salades froides en respectant la recette de la franchise.</td><td>12 h</td></tr>
 <tr><td></td><td><strong>Total</strong></td><td></td><td><strong>184 h</strong></td></tr></table>
 <h2>3. Qui forme quoi, et quand</h2>
-<p>Les codes renvoient au catalogue des formations (§ 4).</p>
+<section data-formation="quiforme"><p>Les codes renvoient au catalogue des formations (§ 4).</p>
 <table><thead><tr><td><strong>Quand</strong></td><td><strong>Formation</strong></td><td><strong>Qui forme</strong></td><td><strong>Compris dans</strong></td></tr></thead>
 <tr><td rowspan="9"><strong>Avant l’ouverture</strong></td><td>Identité, modèle de franchise, Manuel opératoire (FO-31, FO-32, FO-35)</td><td>Franchiseur</td><td>Droit d’entrée</td></tr>
 <tr><td>Emplacement, stratégie d’ouverture à J-90 (FO-33, FO-38)</td><td>Consultant développement</td><td>Droit d’entrée</td></tr>
@@ -2426,7 +2426,7 @@ DIPHTML,
 <tr><td>Vente suggestive (FO-13, FO-19)</td><td>Business coach</td></tr>
 <tr><td>Horaires (FO-24), gestion du temps, motivation (formation à créer)</td><td>Business coach, seulement si nécessaire</td></tr>
 <tr><td>Budget, résultats, bilan, trésorerie (FO-05, FO-41)</td><td>Consultant finance <span style="color:#B42318">[À CONFIRMER]</span></td></tr>
-</table>
+</table></section>
 <h2>4. Catalogue des formations du réseau</h2>
 <p>Le réseau propose 53 formations. Chacune est animée par la personne indiquée et validée par une évaluation enregistrée dans TF Buddy.</p>
 <h3>Formation initiale du franchisé</h3>

@@ -4202,7 +4202,14 @@
   référentiel EN COURS — le module Formations du Cockpit (`fmt_blocs` → `fmt_cockpit('blocs')`), sinon la copie locale —,
   dans l'ordre des blocs, nom FR / NL. Un modèle qui porte `data-formation` fait lire ce référentiel comme `data-tfbuddy`
   (Générer, Documents, Paramètres → Documents, génération depuis la fiche).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (57) + `DIP_ANCIENS`
+- **Version 58 : « Qui forme quoi, et quand » du Guide des formations vient du module Formations** (client, 25 nov. 2026 :
+  « fais pareil pour le guide des formations ») — § 3 = `<section data-formation="quiforme">` (l'ancien tableau = le repli),
+  remplacé à la génération par `fmt_qui_forme_html($lang)` (`lib/formation.php`, `guide.fr|nl.quiforme`) : depuis les blocs
+  du référentiel en cours (`fmt_blocs`, Cockpit sinon copie locale) — avant l'ouverture et à l'ouverture, une ligne par
+  bloc (nom, codes FO de ses formations de cette phase, formateur du bloc, « Droit d'entrée ») ; la ligne « Équipe » (texte
+  fixe) ; en continu, une ligne par formation (formateur de son bloc fusionné, « Redevance d'assistance… art. 8.2.2 ») ;
+  puis « Le plan financier se fait avec votre fiscaliste : il n'est pas compris. » FR + NL (textes fixes du code).
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (58) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en

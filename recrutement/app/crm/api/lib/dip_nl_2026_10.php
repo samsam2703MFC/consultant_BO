@@ -2345,7 +2345,7 @@ NLHTML,
 <tr><td>Traiteur</td><td>Koude salades</td><td>De koude salades bereiden met naleving van het recept van de franchise.</td><td>12 u</td></tr>
 <tr><td></td><td><strong>Totaal</strong></td><td></td><td><strong>184 u</strong></td></tr></table>
 <h2>3. Wie leidt wat op, en wanneer</h2>
-<p>De codes verwijzen naar de catalogus van de opleidingen (§ 4).</p>
+<section data-formation="quiforme"><p>De codes verwijzen naar de catalogus van de opleidingen (§ 4).</p>
 <table><thead><tr><td><strong>Wanneer</strong></td><td><strong>Opleiding</strong></td><td><strong>Wie leidt op</strong></td><td><strong>Inbegrepen in</strong></td></tr></thead>
 <tr><td rowspan="9"><strong>Vóór de opening</strong></td><td>Identiteit, franchisemodel, Operationeel handboek (FO-31, FO-32, FO-35)</td><td>Franchisegever</td><td>Instapvergoeding</td></tr>
 <tr><td>Vestigingsplaats, openingsstrategie vanaf D-90 (FO-33, FO-38)</td><td>Ontwikkelingsconsultant</td><td>Instapvergoeding</td></tr>
@@ -2364,7 +2364,7 @@ NLHTML,
 <tr><td>Suggestieve verkoop (FO-13, FO-19)</td><td>Businesscoach</td></tr>
 <tr><td>Uurroosters (FO-24), tijdsbeheer, motivatie (opleiding nog op te zetten)</td><td>Businesscoach, enkel indien nodig</td></tr>
 <tr><td>Budget, resultaten, balans, thesaurie (FO-05, FO-41)</td><td>Financieel consultant <span style="color:#B42318">[TE BEVESTIGEN]</span></td></tr>
-</table>
+</table></section>
 <h2>4. Catalogus van de opleidingen van het netwerk</h2>
 <p>Het netwerk biedt 53 opleidingen aan. Elke opleiding wordt gegeven door de vermelde persoon en gevalideerd door een evaluatie die in TF Buddy wordt geregistreerd.</p>
 <h3>Initiële opleiding van de franchisenemer</h3>
