@@ -100,7 +100,7 @@ const DOCS_NL_2026_11 = [
     ['Contrats de travail', 'Arbeidsovereenkomsten'],
     ['Établissement et affichage du règlement de travail', 'Opstellen en uithangen van het arbeidsreglement'],
     ['Démarches AFSCA', 'Formaliteiten bij het FAVV'],
-    ['S\'inscrire sur afsca.be · document bleu en vitrine', 'Inschrijven op favv.be · blauw document aan het raam'],
+    ['S\'inscrire sur afsca.be · document bleu en vitrine', 'Inschrijven op favv-afsca.be · toelating van het FAVV zichtbaar aan het raam'],
     ['Établissement d\'une farde visite AFSCA', 'Map voor het bezoek van het FAVV samenstellen'],
     ['Activation du système d\'alarme', 'Activering van het alarmsysteem'],
     ['Création numéro ONSS', 'Aanvraag van het RSZ-nummer'],
@@ -114,7 +114,7 @@ const DOCS_NL_2026_11 = [
     ['Ouverture', 'Opening'],
     ['Organisation publicité d\'ouverture', 'Organisatie van de openingsreclame'],
     ['Réception d\'ouverture', 'Openingsreceptie'],
-    ['Rencontre presse', 'Ontmoeting met de pers'],
+    ['Rencontre presse', 'Persmoment'],
     ['Bon du réveil', 'Bon van het ontwaken'],
     ['Bon de Pâques', 'Paasbon'],
     ['Bon d’avril', 'Aprilbon'],
@@ -128,6 +128,38 @@ const DOCS_NL_2026_11 = [
     ['Bon de la rentrée', 'Bon van het nieuwe schooljaar'],
     ['Bon d’octobre', 'Oktoberbon'],
     ['Bon d’Halloween', 'Halloweenbon'],
+    // Descriptions des évaluations TF Buddy (sans leurs notes internes « Pourquoi » / « Responsable »), relevées en production.
+    ['Accueil <3s, conseil produit (1 question min), 1 client = 1 propal upselling, formule au revoir + invitation retour.', 'Onthaal binnen 3 s, productadvies (minstens 1 vraag), 1 klant = 1 voorstel tot bijverkoop, afscheidsformule + uitnodiging om terug te komen.'],
+    ['Business coach valide niveau dans Franchise Buddy + plan d\'action correctif si gaps.', 'De businesscoach valideert het niveau in Franchise Buddy + corrigerend actieplan bij tekortkomingen.'],
+    ['Certificat formation à jour + signature règlement intérieur hygiène + livret HACCP.', 'Opleidingscertificaat in orde + ondertekening van het huishoudelijk reglement hygiëne + HACCP-boekje.'],
+    ['Formules avec prix complet (\'Menu Lunch — 8,50€\'), signalétique \'Best-seller / Coup de cœur / Nouveau\', choix client en <10s.', 'Formules met volledige prijs (\'Menu Lunch — 8,50€\'), signalisatie \'Best-seller / Favoriet / Nieuw\', keuze van de klant in <10 s.'],
+    ['Gestion de trésorerie', 'Thesauriebeheer'],
+    ['Inscription dans planning Franchise Buddy : prochaine éval N+1, alerte automatique 30 jours avant.', 'Inschrijving in de planning van Franchise Buddy: volgende evaluatie N+1, automatische herinnering 30 dagen vooraf.'],
+    ['Maîtrise checklist CL-07 : contrat, formation J1-J5, parcours 30/60/90 jours, évaluation période d\'essai.', 'Beheersing van checklist CL-07: contract, opleiding D1-D5, traject na 30/60/90 dagen, evaluatie van de proefperiode.'],
+    ['Mouture, tassement, extraction (25-30s pour 25-30ml), lait monté pour latte art, conformité fiche barista.', 'Malen, aandrukken, extractie (25-30 s voor 25-30 ml), opgeschuimde melk voor latte art, conform de baristafiche.'],
+    ['Méthodologie : identifier écart >10%, identifier cause racine, définir 3 actions, suivi hebdo.', 'Methode: afwijking >10% opsporen, de grondoorzaak bepalen, 3 acties vastleggen, wekelijkse opvolging.'],
+    ['Méthodologie résolution conflits + connaissance droit du travail belge (durée, congés, contrats, sécurité).', 'Methode voor conflictoplossing + kennis van het Belgische arbeidsrecht (arbeidsduur, verlof, contracten, veiligheid).'],
+    ['Niveau atteint dans Franchise Buddy + plan continu si gaps identifiés.', 'Niveau bereikt in Franchise Buddy + doorlopend plan bij vastgestelde tekortkomingen.'],
+    ['Observation 10 transactions : accueil, encaissement, ticket, fidélité, formule au revoir.', 'Observatie van 10 transacties: onthaal, afrekening, kasticket, getrouwheid, afscheidsformule.'],
+    ['Observation directe + débriefing : structure, énergie, infos produit du jour, focus commercial.', 'Rechtstreekse observatie + debriefing: structuur, energie, productinfo van de dag, commerciële focus.'],
+    ['Panier moyen, taux transformation visiteur→acheteur, % CA formules, taux ventes stars vs benchmark réseau.', 'Gemiddeld winkelmandje, conversieratio bezoeker→koper, % omzet uit formules, verkoopratio topproducten t.o.v. de benchmark van het netwerk.'],
+    ['Process + contenu reporting : CA, casse, RH, satisfaction client, plan M+1, transmission Franchise Buddy.', 'Proces + inhoud van de rapportering: omzet, breuk, HR, klanttevredenheid, plan M+1, doorsturen naar Franchise Buddy.'],
+    ['Process Franchise Buddy : éval compétences, entretien semestriel, plan développement individuel.', 'Proces in Franchise Buddy: evaluatie van de competenties, halfjaarlijks gesprek, individueel ontwikkelingsplan.'],
+    ['Préparation ordre du jour + animation + suivi actions + retex semaine + planning S+1.', 'Voorbereiding van de agenda + leiding + opvolging van de acties + terugblik op de week + planning W+1.'],
+    ['QCM : gamme L\'Atelier By, allergènes, prix, fidélité PWA, charte d\'accueil <3s, scripts.', 'Meerkeuzetest: assortiment van L\'Atelier By, allergenen, prijzen, getrouwheidsapp (PWA), onthaalcharter <3 s, scripts.'],
+    ['Recettes signature, temps de cuisson, températures, allergènes, fournisseurs autorisés réseau.', 'Signatuurrecepten, baktijden, temperaturen, allergenen, door het netwerk toegelaten leveranciers.'],
+    ['Refaire vitrine selon plan : timing < 30 min + qualité visuelle conforme + 5 photos zones (AC-06).', 'Toonbank volgens plan opnieuw opbouwen: tijd < 30 min + conforme visuele kwaliteit + 5 foto’s per zone (AC-06).'],
+    ['Saisie Position Vendeur → Niveau atteint (Initial / Confirmé / Expert) avec compétences validées.', 'Registratie Functie Verkoper → bereikt niveau (Initieel / Bevestigd / Expert) met gevalideerde competenties.'],
+    ['Saisie compétence Pilotage dans Franchise Buddy + plan développement personnel.', 'Registratie van de competentie Sturing in Franchise Buddy + persoonlijk ontwikkelingsplan.'],
+    ['Saisie correcte des relevés température 3x/jour, traçabilité matières premières par lot.', 'Correcte registratie van de temperatuurmetingen 3x per dag, traceerbaarheid van de grondstoffen per lot.'],
+    ['Si gaps : plan formation ciblé + nouvelle éval à J+30 par le formateur.', 'Bij tekortkomingen: gericht opleidingsplan + nieuwe evaluatie op D+30 door de opleider.'],
+    ['Sondage 5 produits emblématiques : poids vs fiche technique, écart toléré <5%.', 'Steekproef van 5 kenmerkende producten: gewicht t.o.v. de technische fiche, toegelaten afwijking <5%.'],
+    ['Températures, DLC, contamination croisée, lavage mains, tenue propre, traçabilité ascendante/descendante.', 'Temperaturen, uiterste consumptiedatum, kruisbesmetting, handen wassen, nette kledij, traceerbaarheid stroomopwaarts/stroomafwaarts.'],
+    ['Test 3 scénarios : café+viennoiserie / sandwich+formule / B2B traiteur.' . "\n" . 'STANDARD : 1 client = 1 propal.', 'Test van 3 scenario’s: koffie+koffiekoek / broodje+formule / B2B-traiteur.' . "\n" . 'STANDAARD: 1 klant = 1 voorstel.'],
+    ['Test couleur, mie, croûte, son sur pain de référence + viennoiserie de référence vs fiche technique.', 'Test van kleur, kruim, korst en klank op het referentiebrood + de referentiekoffiekoek t.o.v. de technische fiche.'],
+    ['Univers regroupés (petit-déj / lunch / sucré-plaisir), produits stars, signalétique, charte couleurs ruby/abricot/oak.', 'Gegroepeerde werelden (ontbijt / lunch / zoet genieten), topproducten, signalisatie, kleurencharter ruby/abricot/oak.'],
+    ['Vue CA, ticket moyen, articles/ticket, marge, % CA formules, taux ventes stars, KPI hebdo + mensuel.', 'Overzicht van omzet, gemiddeld ticket, artikelen/ticket, marge, % omzet uit formules, verkoopratio topproducten, wekelijkse + maandelijkse KPI’s.'],
+    ['Vérification rotation FIFO sur 3 zones (frais / sec / congelé), produits anciens devant.', 'Controle van de FIFO-rotatie in 3 zones (vers / droog / diepvries), oudste producten vooraan.'],
     ['Standards expérience client', 'Standaarden van de klantervaring'],
     ['Accueil <3s, sourire, formule au revoir, ticket systématique — chronométrable', 'Begroeting binnen 3 s, glimlach, afscheidsformule, systematisch kasticket — meetbaar met de chronometer'],
 ];
@@ -1174,7 +1206,8 @@ function fmt_evaluations_html(string $lang): string
         $code = trim((string) ($v['code'] ?? ''));
         $nom = $cl['noms'][$code] ?? ($nl ? doc_nl((string) ($v['nom'] ?? '')) : trim((string) ($v['nom'] ?? '')));
         if ($nom === '') continue;
-        $desc = trim((string) ($v['description'] ?? ''));
+        // La description seule : les notes internes de TF Buddy (« Pourquoi : … », « Responsable : … ») ne vont pas dans le guide.
+        $desc = trim((string) preg_replace('/\R\s*\R\s*(?:Pourquoi|Responsable)\s*:.*$/su', '', (string) ($v['description'] ?? '')));
         $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'desc' => $nl && $desc !== '' ? doc_nl($desc) : $desc];
     }
     if (!$rangs) return '';

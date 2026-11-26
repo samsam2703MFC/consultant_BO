@@ -188,7 +188,7 @@ const D: Record<string, [nl: string, en: string]> = {
   'produit bancaire, celle du bail': ['bankproduct, die van de huurovereenkomst', 'bank product, as per the lease'],
   'produit bancaire, référentiel réseau': ['bankproduct, referentieel van het netwerk', 'bank product, network reference'],
   'produit bancaire, sans apport': ['bankproduct, zonder eigen inbreng', 'bank product, no personal contribution'],
-  'budget retenu + produits bancaires — le total du DIP': ['weerhouden budget + bankproducten — het totaal van het DIP', 'budget used + bank products — the DIP total'],
+  'budget retenu + produits bancaires — le total du DIP': ['weerhouden budget + bankproducten — het totaal van het PID', 'budget used + bank products — the DIP total'],
   '{n} ligne sur devis ou facture': ['{n} lijn op offerte of factuur', '{n} line based on a quote or invoice'],
   '{n} lignes sur devis ou facture': ['{n} lijnen op offerte of factuur', '{n} lines based on quotes or invoices'],
   'référentiel réseau': ['netwerkreferentie', 'network reference'],

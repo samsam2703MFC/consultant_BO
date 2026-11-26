@@ -63,7 +63,14 @@ try {
     foreach ($pdo->query('SELECT code, name, body, body_nl FROM crm_doc_templates WHERE active = 1 ORDER BY id') as $t) {
         $nb++;
         $code = (string) ($t['code'] ?: ('#' . $t['name']));
-        if (trim((string) $t['body_nl']) === '') { $sansNl[] = $code; continue; }
+        if (trim((string) $t['body_nl']) === '') {
+            $sansNl[] = $code;
+            // Le texte du MODÈLE (jamais un document généré) : à traduire.
+            $txt = implode("\n", $lignes((string) $t['body']));
+            echo "  ── $code (sans version NL) : nom « " . $t['name'] . " », " . mb_strlen($txt) . " caractères\n";
+            foreach (explode("\n", mb_substr($txt, 0, 9000)) as $l) echo "     | $l\n";
+            continue;
+        }
         $h = [];
         foreach ($lignes((string) $t['body_nl']) as $l) if ($suspect($l, $FR)) $h[] = 'NL→fr : ' . $court($l);
         foreach ($lignes((string) $t['body']) as $l) if ($suspect($l, $NL)) $h[] = 'FR→nl : ' . $court($l);
@@ -78,8 +85,10 @@ try {
     foreach ($pdo->query("SELECT var_key, valeur FROM crm_doc_termes WHERE portee = 'reseau'") as $x) $v[(string) $x['var_key']] = (string) $x['valeur'];
     $k = array_filter(array_keys($v), fn ($c) => !str_ends_with($c, '.nl') && !str_starts_with($c, 'reseau_dip') && preg_match('/\p{L}{3,}/u', $v[$c]) && trim((string) ($v[$c . '.nl'] ?? '')) === '');
     echo '  ' . count($k) . ' : ' . ($k ? implode(', ', $k) : '—') . "\n";
+    foreach ($k as $c) echo "     $c = " . $court($v[$c], 300) . "\n";
     $mel = array_filter(array_keys($v), fn ($c) => str_ends_with($c, '.nl') && $suspect($v[$c], $FR));
     if ($mel) echo '  Versions NL qui ont l’air françaises : ' . implode(', ', $mel) . "\n";
+    foreach ($mel as $c) echo "     $c = " . $court($v[$c], 300) . ' (FR : ' . $court($v[substr($c, 0, -3)] ?? '', 300) . ")\n";
 } catch (Throwable $e) { echo '  ' . $e->getMessage() . "\n"; }
 
 echo "\n5. Pièces jointes des modèles\n";

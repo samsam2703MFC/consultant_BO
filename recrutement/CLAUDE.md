@@ -4272,7 +4272,21 @@
   `shared/public/api/index.php`, ajoutée à `erpRouteIntegration` de `shared/src/erp_cles.php`) : tant qu'elle manque, le
   repli du modèle = les mêmes règles (valeurs du 25/11/2026), sans la saison. Générer : `guideHtml?.[k] || m` (une
   section rendue vide garde son repli).
-- **Mise à jour des textes** : `DIP_LIB_VERSION` (64) + `DIP_ANCIENS`
+- **Version 65 : néerlandais de Belgique** (client, 26 nov. 2026 : « bien retravailler les traductions en néerlandais
+  belge, vérifier les sites de référence ») : en Belgique le document s'appelle « precontractueel informatiedocument
+  (PID) » (Wetboek van economisch recht, boek X, titel 2 ; Unizo, legalnews.be) — tous les « DIP » des textes et noms NL
+  deviennent « PID » (« PID · Bijlage 1 — … », « Ontvangstbevestiging van het PID ») ; un numéro « DIP-2026-… » reste
+  tel quel. Annexe 10, ligne « permis » : Bruxelles n'a plus de « permis socio-économique » distinct depuis la
+  régionalisation de 2014 (urban.brussels) → FR « permis d'urbanisme intégrant le volet « implantation commerciale »
+  (CoBAT) », NL « stedenbouwkundige vergunning met het luik handelsvestiging (BWRO) » ; la Flandre garde
+  « omgevingsvergunning voor kleinhandelsactiviteiten » (vlaanderen.be, VLAIO), la Wallonie le « permis d'implantation
+  commerciale ». Annexe 13 : « persoonlijke gsm ». Textes fixes du code aussi (KINDS_NL « PID ondertekend », mention de
+  la version adaptée, site franchise « conform het PID en de wet-Laruelle », countdown du bail). Reprise
+  `crm_trad_be_2026_11()` (drapeau du même nom) : les traductions FOURNIES déjà en base (nom d'étape « DIP » → « PID »,
+  objet et e-mail de l'étape DIP, « franchiseovereenkomst », points du bail, FAVV « toelating » / favv-afsca.be,
+  « Persmoment ») ne sont remplacées que là où elles valent encore l'ancien texte fourni (origine « ia ») ; bilan
+  `trad_be_2026_11_bilan`. Toujours à faire relire par un juriste néerlandophone.
+- **Mise à jour des textes** : `DIP_LIB_VERSION` (65) + `DIP_ANCIENS`
   (empreintes des versions précédentes par modèle) — `crm_dip_maj()` (appelée
   par `templates_all`, après la reprise) pose la version de la lib là où le
   texte est encore une version connue, crée une annexe absente, remplace la liste des variables en
@@ -6288,6 +6302,10 @@
   points du modèle du countdown et leurs notes, les bons des quatre saisons du programme de fidélité, la famille
   « Standards expérience client » du module. Province d'un document NL : `provinceDans` (`cpBelgique.ts` :
   Waals-Brabant, Henegouwen, Luik…) — carte de l'annexe 1 et « Le point de vente en bref ».
+- **Évaluations TF Buddy** (Guide des formations, § 7) : la description d'une évaluation s'arrête avant ses notes
+  internes (« Pourquoi : … », « Responsable : … » — jamais un nom ni une note interne dans un guide remis au franchisé,
+  en FR comme en NL) ; les 30 descriptions relevées en production et « Gestion de trésorerie » ont leur NL de Belgique
+  dans `DOCS_NL_2026_11` (DLC = « uiterste consumptiedatum », viennoiserie = « koffiekoek », kasticket…).
 - Restent en français, et c'est dit ailleurs : une Condition du contrat sans version `.nl` (bandeau « réseau · FR »),
   une pièce jointe sans fichier NL (« version française »), un modèle sans `body_nl`. Les thèmes de semaine du
   programme de fidélité ne s'écrivent pas en NL (le module n'en a pas).

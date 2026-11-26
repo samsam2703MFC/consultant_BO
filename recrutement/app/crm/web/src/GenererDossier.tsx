@@ -114,7 +114,7 @@ export function mentionRevision(lang: 'fr' | 'nl', remise: string, couv: boolean
   const auj = dateLongue(isoDe(new Date()), lang)
   const r = remise.trim() && !/^\[|^_+$/.test(remise.trim()) ? remise.trim() : ''
   const t = lang === 'nl'
-    ? `Aangepaste versie van ${auj}, na de periode van nalezing: zij neemt de met de Kandidaat overeengekomen aanpassingen op (aanvulling op het DIP, bijlage 19). De datum van overhandiging van het DIP${r ? ` (${r})` : ''} en de termijn van één maand van artikel X.27 WER blijven ongewijzigd.`
+    ? `Aangepaste versie van ${auj}, na de periode van nalezing: zij neemt de met de Kandidaat overeengekomen aanpassingen op (aanvulling op het PID, bijlage 19). De datum van overhandiging van het PID${r ? ` (${r})` : ''} en de termijn van één maand van artikel X.27 WER blijven ongewijzigd.`
     : `Version adaptée du ${auj}, à l’issue de la période de relecture : elle intègre les adaptations convenues avec le Candidat (complément au DIP, annexe 19). La date de remise du DIP${r ? ` (${r})` : ''} et le délai d’un mois de l’article X.27 du CDE restent inchangés.`
   return couv
     ? `<p class="dip-couv-conf" style="color:#8D1D2C;">${t}</p>\n`
@@ -174,7 +174,7 @@ export const paraphe2 = (html: string, v: Record<string, string>): string =>
         ? bloc.replace('<th>De Kandidaat</th>', '<th>De Kandidaat</th><th>De tweede Kandidaat</th>').replace(/<\/td><\/tr><\/table>/, '</td><td></td></tr></table>')
         : bloc))
 /** Statut d'un emplacement dans la langue du document (page « Présentation du projet »). */
-const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', dip: 'DIP ondertekend', signed: 'Contract ondertekend', works: 'In werken', open: 'Open' }
+const KINDS_NL: Record<string, string> = { avail: 'Beschikbaar', prospect: 'Prospectie', dip: 'PID ondertekend', signed: 'Contract ondertekend', works: 'In werken', open: 'Open' }
 
 /** La zone de chalandise de l'emplacement du candidat, éditée depuis la génération du DIP
  *  (annexe 1 « Territoire concédé ») : le MÊME outil qu'« Éditer l'emplacement », la même
