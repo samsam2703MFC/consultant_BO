@@ -48,8 +48,8 @@ $FR = '/\b(le|la|les|des|du|est|sont|une|pour|avec|dans|qui|que|cette|ces|sur|pa
 $NL = '/\b(het|een|van|zijn|wordt|worden|door|voor|niet|deze|dit|bij|naar|ook|kan|moet|wij|uw|jaar|maanden|bijlage|overeenkomst|franchisenemer|franchisegever|kandidaat)\b/iu';
 $EXCLU = "/Asima|sp\\. z o\\.o\\.|L[’']Atelier By|KRS|REGON|NIP|Gotham|\\{\\{/u";
 $lignes = function (string $h): array {
-    $h = preg_replace('#<style.*?</style>#su', ' ', $h);
-    $h = preg_replace('/\{\{[^}]*\}\}/u', ' ', $h);
+    $h = (string) preg_replace('#<style.*?</style>#su', ' ', $h);
+    $h = (string) preg_replace('/\{\{[^}]*\}\}/u', ' ', $h);
     $t = html_entity_decode(preg_replace('#<[^>]+>#u', "\n", $h), ENT_QUOTES, 'UTF-8');
     return array_values(array_filter(array_map(fn ($l) => trim(preg_replace('/\s+/u', ' ', $l)), explode("\n", $t)), fn ($l) => mb_strlen($l) > 3));
 };

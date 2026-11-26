@@ -2712,11 +2712,58 @@ function crm_conditions_unites_2026_11(): void
     } catch (Throwable $e) { error_log('conditions_unites_2026_11 : ' . $e->getMessage()); }
 }
 
+/**
+ * Conditions du réseau en néerlandais de Belgique (26 nov. 2026, relevé du diagnostic des langues) : la version NL des
+ * conditions qui n'en avaient pas (« 1 (één) maand » ; un n° KRS ou un nom de domaine s'écrivent pareil) et deux valeurs
+ * mal lues dans le certificat de marque (l'office = l'EUIPO, pas le titre de l'extrait ; le nom polonais du titulaire
+ * sans ses lettres ł, ą, ś). UNE fois, seulement si la valeur vaut encore celle relevée ; bilan conditions_be_2026_11_bilan.
+ */
+function crm_conditions_be_2026_11(): void
+{
+    static $vu = false;
+    if ($vu) return;
+    $vu = true;
+    try {
+        if (setting('conditions_be_2026_11') !== null) return;
+        doc_termes_schema();
+        $pdo = db();
+        $res = [];
+        foreach ($pdo->query("SELECT var_key, valeur FROM crm_doc_termes WHERE portee = 'reseau'") as $r) $res[(string) $r['var_key']] = (string) $r['valeur'];
+        $norme = fn (string $v) => mb_strtolower(preg_replace('/\s+/u', ' ', trim(str_replace("\u{00A0}", ' ', $v))));
+        $up = $pdo->prepare("INSERT INTO crm_doc_termes (portee, var_key, valeur, par) VALUES ('reseau', ?, ?, 'Conditions du contrat : néerlandais de Belgique (26 nov. 2026)') ON DUPLICATE KEY UPDATE valeur = VALUES(valeur), par = VALUES(par)");
+        $bilan = ['le' => date('c'), 'poses' => [], 'gardes' => []];
+        $poser = function (string $k, string $v) use ($up, &$bilan) { $up->execute([$k, $v]); $bilan['poses'][$k] = $v; };
+        // Corrections : [clé, valeur relevée, FR, NL]
+        foreach ([['marque_office', 'EXTRAIT DU REGISTRE DES DEMANDES ET DES ENREGISTREMENTS DE MARQUES DE L’UNION EUROPEENNE',
+                    'l’Office de l’Union européenne pour la propriété intellectuelle (EUIPO)', 'het Bureau voor Intellectuele Eigendom van de Europese Unie (EUIPO)'],
+                  ['marque_titulaire', 'ASIMA SPÓKA Z OGRANICZON ODPOWIEDZIALNOCI', 'ASIMA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ', 'ASIMA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ']] as [$k, $vieux, $fr, $nl]) {
+            if (!isset($res[$k]) || $norme($res[$k]) !== $norme($vieux)) { if (isset($res[$k])) $bilan['gardes'][$k] = $res[$k]; continue; }
+            foreach ([$k => $fr, $k . '.nl' => $nl] as $cle => $neuf) {
+                $v = $res[$cle] ?? null;
+                if ($v === null || $norme($v) === $norme($vieux)) $poser($cle, $neuf); else $bilan['gardes'][$cle] = $v;
+            }
+        }
+        // Versions NL manquantes : [clé, valeur FR attendue, NL]
+        foreach ([['formation_cessionnaire', '1 (un) mois', '1 (één) maand'], ['franchiseur_bce', null, null], ['nom_domaine', null, null]] as [$k, $fr, $nl]) {
+            $v = $res[$k] ?? null;
+            if ($v === null || trim((string) ($res[$k . '.nl'] ?? '')) !== '') continue;
+            if ($fr === null) $poser($k . '.nl', $v);                       // n° KRS, nom de domaine : la même valeur
+            elseif ($norme($v) === $norme($fr)) $poser($k . '.nl', $nl);
+            else $bilan['gardes'][$k] = $v;
+        }
+        setting_put('conditions_be_avant_2026_11', json_encode($res, JSON_UNESCAPED_UNICODE));
+        setting_put('conditions_be_2026_11', date('c'));
+        setting_put('conditions_be_2026_11_bilan', json_encode($bilan, JSON_UNESCAPED_UNICODE));
+        if ($bilan['poses']) audit_log('doc_termes', 'settings', 'reseau', ['reprise' => 'conditions_be_2026_11', 'cles' => array_keys($bilan['poses'])]);
+    } catch (Throwable $e) { error_log('conditions_be_2026_11 : ' . $e->getMessage()); }
+}
+
 /** Toutes les conditions : ['reseau' => [clé => valeur], 'lieux' => [oppId => [clé => valeur]]]. */
 function doc_termes_lire(): array
 {
     doc_termes_schema();
     crm_conditions_unites_2026_11();
+    crm_conditions_be_2026_11();
     $out = ['reseau' => (object) [], 'lieux' => (object) []];
     $res = []; $lieux = [];
     try {
@@ -17704,6 +17751,7 @@ function read_state(): array
     crm_chat_vers_fil_2026_11();
     crm_pacte_associe_retire_2026_10();
     crm_conditions_unites_2026_11();
+    crm_conditions_be_2026_11();
     // Textes du DIP et du contrat : la version de la lib posée au premier chargement
     // du CRM après un déploiement (le cron de production ne tourne pas toujours) ;
     // ensuite, une lecture de réglage.

@@ -6306,6 +6306,11 @@
   internes (« Pourquoi : … », « Responsable : … » — jamais un nom ni une note interne dans un guide remis au franchisé,
   en FR comme en NL) ; les 30 descriptions relevées en production et « Gestion de trésorerie » ont leur NL de Belgique
   dans `DOCS_NL_2026_11` (DLC = « uiterste consumptiedatum », viennoiserie = « koffiekoek », kasticket…).
+- **Conditions du réseau** : reprise `crm_conditions_be_2026_11()` (après `crm_conditions_unites_2026_11`, drapeau et
+  bilan du même nom, ancien état `conditions_be_avant_2026_11`) — `formation_cessionnaire.nl` « 1 (één) maand », n° KRS et
+  nom de domaine recopiés en `.nl`, et deux valeurs mal lues dans le certificat corrigées seulement si elles valent
+  encore la valeur relevée : `marque_office` = l'EUIPO (FR / NL ; pas le titre de l'extrait), `marque_titulaire` =
+  « ASIMA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ » (lettres polonaises perdues à la lecture du PDF).
 - Restent en français, et c'est dit ailleurs : une Condition du contrat sans version `.nl` (bandeau « réseau · FR »),
   une pièce jointe sans fichier NL (« version française »), un modèle sans `body_nl`. Les thèmes de semaine du
   programme de fidélité ne s'écrivent pas en NL (le module n'en a pas).
