@@ -16,6 +16,7 @@ import {
   ajouterEquipier, ecrireReglesGuides, envoyerLienFormation, lireGuides,
   majEquipier, noterRecyclage, packGuides, retirerEquipier, sendSms, urlAttestationFormation, urlPdf,
   type FmtProfil, type GdDossier, type GdQui, type GdVue,
+  essaiExamen, ouvrirExamen,
 } from './api'
 import type { DemandeGeneration } from './AssistantContrat'
 import type { Stage } from './data'
@@ -364,7 +365,7 @@ function Equipe({ d, v, onFlash, onMaj }: { d: GdDossier; v: GdVue; onFlash: (ok
  */
 function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlash: (ok: boolean, m: string) => void; onMaj: () => void; onOuvrirFiche: (n: string) => void; stages: Stage[] }) {
   const regle = async (k: keyof typeof v.regles) => {
-    const r = await ecrireReglesGuides({ [k]: !v.regles[k] })
+    const r = await ecrireReglesGuides({ [k]: v.regles[k] === false })
     if (r.d?.ok) onMaj(); else onFlash(false, `Impossible : ${r.erreur}`)
   }
   const nomEtape = (i: number | null) => (i != null && stages[i] ? `Étape ${i + 1} « ${stages[i].name} »` : null)
@@ -383,20 +384,21 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
           <b style={{ fontWeight: 400 }}>Règles du parcours</b>
           {[
             { k: 'examen' as const, txt: <><b style={{ fontWeight: 400 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige le bloc 10 « Mise en route · examen » validé et signé, ses compétences bloquantes réussies</>, manque: !exam },
+            { k: 'theorique' as const, txt: <><b style={{ fontWeight: 400 }}>{exam ?? 'Étape « Journée test & examen »'}</b> : la valider exige aussi l’examen théorique réussi (questions du portail de formation, passé dans l’application du candidat)</>, manque: !exam },
             { k: 'ouverture' as const, txt: <><b style={{ fontWeight: 400 }}>{ouv ?? 'Étape « Ouverture »'}</b> : grisée tant que l’attestation de fin de formation n’est pas délivrée (toutes les compétences bloquantes réussies)</>, manque: !ouv },
             { k: 'equipe' as const, txt: <><b style={{ fontWeight: 400 }}>Équipe formée</b> : l’ouverture attend aussi que chaque collaborateur ait validé son plan de formation</>, manque: !ouv },
           ].map((x) => (
             <div key={x.k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0', borderTop: `0.5px solid ${LIGNE}`, fontSize: 13 }}>
-              <Interrupteur on={v.regles[x.k]} onClick={() => regle(x.k)} titre={v.regles[x.k] ? 'Règle active' : 'Règle éteinte'} />
+              <Interrupteur on={v.regles[x.k] !== false} onClick={() => regle(x.k)} titre={v.regles[x.k] !== false ? 'Règle active' : 'Règle éteinte'} />
               <span style={{ flex: 1 }}>{x.txt}{x.manque && <span style={{ color: AMBRE }}> · ⚠ aucune étape de ce nom dans le parcours</span>}</span>
             </div>
           ))}
         </div>
         <div style={{ fontSize: 11, letterSpacing: '.06em', color: MUT, margin: '0 4px 6px' }}>CANDIDATS FRANCHISÉS EN FORMATION · {signes.length}</div>
         <div style={{ border: `0.5px solid ${LIGNE}`, borderRadius: 10, overflowX: 'auto' }}>
-          <div style={{ minWidth: 820 }}>
+          <div style={{ minWidth: 1020 }}>
             <div style={{ display: 'flex', gap: 10, padding: '6px 10px', fontSize: 12, color: MUT, borderBottom: `0.5px solid ${LIGNE}` }}>
-              <span style={{ flex: 1 }}>Candidat · lieu</span><span style={{ width: 96 }}>Blocs</span><span style={{ width: 150 }}>Examen (journée test)</span><span style={{ width: 120 }}>Attestation</span><span style={{ width: 90 }}>Équipe</span><span style={{ width: 100 }}>Ouverture</span>
+              <span style={{ flex: 1 }}>Candidat · lieu</span><span style={{ width: 96 }}>Blocs</span><span style={{ width: 150 }}>Examen (journée test)</span><span style={{ width: 190 }}>Examen théorique</span><span style={{ width: 120 }}>Attestation</span><span style={{ width: 90 }}>Équipe</span><span style={{ width: 100 }}>Ouverture</span>
             </div>
             {signes.map((d) => {
               const eqV = d.equipe.filter((x) => x.valideLe).length
@@ -406,6 +408,7 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
                     <span style={{ display: 'block', fontSize: 11.5, color: MUT }}>{d.zone}</span></span>
                   <span style={{ width: 96 }}><span style={{ ...(d.formation.complet ? B_OK : d.formation.valides ? B_AMB : B_GR), width: 88 }} title={d.formation.manque.join(' · ')}>{d.formation.valides}/{d.formateurs.length} blocs</span></span>
                   <span style={{ width: 150 }}><span style={{ ...(d.examen.valideLe ? (d.examen.reussi ? B_OK : B_RUB) : B_GR), width: 140 }}>{d.examen.valideLe ? (d.examen.reussi ? `✓ réussi le ${jj(d.examen.valideLe)}` : `✗ à refaire · bloc 10`) : 'à planifier'}</span></span>
+                  <span style={{ width: 190 }}><Theorique d={d} onMaj={onMaj} onFlash={onFlash} /></span>
                   <span style={{ width: 120 }}>{d.formation.complet ? <a href={urlAttestationFormation(d.nom)} target="_blank" rel="noreferrer" style={{ ...B_OK, width: 112, textDecoration: 'none' }}>✓ Attestation</a> : <span style={{ ...B_GR, width: 112 }} title={d.formation.manque.join(' · ')}>à délivrer</span>}</span>
                   <span style={{ width: 90 }}><span style={{ ...(d.equipe.length && eqV === d.equipe.length ? B_OK : d.equipe.length ? B_AMB : B_GR), width: 84 }}>{d.equipe.length ? `${eqV}/${d.equipe.length}` : '—'}</span></span>
                   <span style={{ width: 100, fontSize: 12.5, color: SEC }}>{d.countdown?.ouverture ? jja(d.countdown.ouverture) : '—'}</span>
@@ -436,13 +439,39 @@ function Examen({ v, onFlash, onMaj, onOuvrirFiche, stages }: { v: GdVue; onFlas
   )
 }
 
+/** L'examen théorique d'un dossier (questions du portail de formation, passé dans l'application) : état et geste du consultant. */
+function Theorique({ d, onMaj, onFlash }: { d: GdDossier; onMaj: () => void; onFlash: (ok: boolean, m: string) => void }) {
+  const th = d.theorique
+  if (!th) return <span style={{ ...B_GR, width: 120 }}>—</span>
+  const agir = async (f: () => Promise<{ d: { ok: boolean } | null; erreur: string }>, ok: string) => {
+    const r = await f()
+    onFlash(!!r.d?.ok, r.d?.ok ? ok : `Impossible : ${r.erreur}`)
+    if (r.d?.ok) onMaj()
+  }
+  if (!th.banque) return <span style={{ ...B_GR, width: 120 }} title="Le portail de formation ne rend pas les questions pour le moment.">questions illisibles</span>
+  if (th.reussi) return <span style={{ ...B_OK, width: 120 }}>✓ réussi le {jj(th.reussiLe)}</span>
+  const btnT: React.CSSProperties = { ...btn, padding: '2px 8px', fontSize: 12 }
+  if (!th.ouvert) return <button style={btnT} title="L’examen final s’ouvre dans l’application du candidat (onglet Compétences › Examen théorique). L’entraînement, lui, est libre."
+    onClick={() => void agir(() => ouvrirExamen(d.nom), `Examen théorique ouvert pour ${d.nom}.`)}>Ouvrir l’examen</button>
+  const epuise = th.essaisFaits >= th.essais
+  const tip = th.aRefaire.length ? `À refaire : ${th.aRefaire.join(', ')}` : ''
+  return <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+    <span style={{ ...(epuise ? B_RUB : B_AMB), width: 112 }} title={tip}>{th.essaisFaits ? `essai ${th.essaisFaits}/${th.essais} · ${th.aRefaire.length} à refaire` : 'ouvert · à passer'}</span>
+    {epuise && <button style={btnT} title="Après l’entretien avec le formateur : un essai de plus, sur les thèmes à refaire." onClick={() => void agir(() => essaiExamen(d.nom), 'Un essai de plus est ouvert.')}>＋ 1 essai</button>}
+  </span>
+}
+
 /** La règle des étapes du parcours (fiche) : la raison qui grise « Valider l'étape », sinon null. */
-export function raisonGuides(etat: { regles: { examen: boolean; ouverture: boolean; equipe: boolean }; examen: { valideLe: string; reussi: boolean }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } } | null,
+export function raisonGuides(etat: { regles: { examen: boolean; theorique?: boolean; ouverture: boolean; equipe: boolean }; examen: { valideLe: string; reussi: boolean }; theorique?: { ouvert: boolean; reussi: boolean; aRefaire: string[]; banque: boolean }; attestation: { complet: boolean; manque: string[] }; equipe: { n: number; valides: number } } | null,
   quoi: 'examen' | 'ouverture'): string | null {
   if (!etat) return null
   if (quoi === 'examen' && etat.regles.examen) {
     if (!etat.examen.valideLe) return 'Le bloc 10 (mise en route · examen) n’est pas encore validé et signé par le formateur.'
     if (!etat.examen.reussi) return 'Une compétence bloquante du bloc 10 n’est pas réussie : examen à refaire.'
+  }
+  if (quoi === 'examen' && etat.regles.theorique !== false && etat.theorique && etat.theorique.banque && !etat.theorique.reussi) {
+    return etat.theorique.ouvert ? `Examen théorique pas encore réussi${etat.theorique.aRefaire.length ? ` (${etat.theorique.aRefaire.length} thème(s) à refaire)` : ''}.`
+      : 'Examen théorique pas encore ouvert (Candidats franchisés › Pack et examen › « Ouvrir l’examen théorique »).'
   }
   if (quoi === 'ouverture') {
     if (etat.regles.ouverture && !etat.attestation.complet) return `Attestation de fin de formation pas encore délivrée${etat.attestation.manque.length ? ` : ${etat.attestation.manque.join(', ')}` : ''}.`

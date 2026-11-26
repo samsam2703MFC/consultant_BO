@@ -25,6 +25,8 @@ const T = {
   contact: { fr: 'Contact', nl: 'Contact', en: 'Contact' },
   retroAgenda: { fr: 'Rétro-agenda', nl: 'Retro-agenda', en: 'Countdown' },
   competences: { fr: 'Compétences', nl: 'Competenties', en: 'Skills' },
+  formations: { fr: 'Formations', nl: 'Opleidingen', en: 'Training' },
+  examenTheorique: { fr: 'Examen théorique', nl: 'Theoretisch examen', en: 'Theory exam' },
   parametres: { fr: 'Paramètres', nl: 'Instellingen', en: 'Settings' },
   formationVide: { fr: 'Votre parcours de formation n\'est pas encore ouvert.', nl: 'Uw opleidingstraject is nog niet geopend.', en: 'Your training path is not open yet.' },
   mois: { fr: 'Mois', nl: 'Maand', en: 'Month' },

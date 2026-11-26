@@ -6225,6 +6225,46 @@
   marche plus). « Ajouter un candidat… » pour un dossier pas encore signé. QR dessinés dans le navigateur
   (`qrcode-generator`).
 
+## Examens théoriques des candidats franchisés (26 nov. 2026)
+
+- Client : « créer les examens théoriques concernant la marque et les autres thèmes de ce que le franchisé doit savoir avant
+  d'ouvrir ; en faire une routine, car ça va évoluer » ; maquette validée (`docs/maquettes/examens-theoriques/`, candidats
+  franchisés seulement) ; barème accepté : 80 % par thème, 100 % sur les questions bloquantes, deux essais ; le consultant
+  ouvre l'examen final ; rapport mensuel à Sam et Pierre.
+- **Les questions vivent dans le portail de formation** (Cockpit, `formation/src/examens.php`, tables `for_exam_*`, écran
+  Portail de formation › Examens théoriques `#/rfexamens`) : dix thèmes (MAR marque · CON contrat · HYG hygiène · PRO
+  produits · VEN vente · FID fidélité · GES gestion · PER personnel · OUV ouverture/fermeture · OUT outils ; 10 questions
+  tirées, seuil 80 %), une question = type (qcm · vf · multi · situation), énoncé et explication FR / NL, réponses, SOURCE
+  (contrat · standard · programme de fidélité · guide · autre) et bloquante. Rien n'entre dans un examen sans être VALIDÉ
+  là-bas ; la première banque (189 questions, français seulement) y est en BROUILLON. Contrat :
+  `consultant_BO/shared/docs/contrat-api.md` § Formation · Examens théoriques.
+- **La routine** : chaque question validée garde l'empreinte de sa source ; la relecture mensuelle (cron du Cockpit,
+  06:20, une fois par mois) passe « à revoir » toute question dont la source a changé (elle quitte l'examen jusqu'à sa
+  revalidation), fait proposer par l'IA de nouvelles questions en brouillon et envoie le rapport aux adresses réglées sur
+  l'écran. Sources lues ICI par le Cockpit (jeton de service, avant l'authentification) : `GET
+  /v1/integration/recrutement/sources-examen` (`exm_sources_contrat` : les articles du contrat de franchise `dip-annexe-7`
+  avec les conditions du réseau — clés « 8.2 », « 4.5.2 »… —, l'annexe 17 et l'annexe 18) ; statistiques `…/examens-stats`
+  (`exm_stats` : par question posée / réussie, entraînements et final ; dossiers ouverts / réussis).
+- **CRM** `lib/examens.php` : la banque est LUE au Cockpit (`GET /formation/examens/banque`, jeton de service, copie de 30
+  min dans `crm_nl_cache` ; seuls les thèmes qui ont des questions validées y sont) ; tables `crm_exam_ouverture` (prospect
+  = NOM, ouvert le / par, essais — 2 —, fermé) et `crm_exam_passage` (mode entrainement · final, essai, thème, langue,
+  questions tirées avec l'ordre mélangé des réponses, réponses, résultat, réussi, début, fin). **Tirage, correction et
+  résultat côté serveur** : le téléphone ne reçoit jamais une bonne réponse avant d'avoir répondu (`exm_vue_passage`).
+  Thème réussi = score ≥ seuil ET aucune bloquante ratée ; examen réussi = tous les thèmes ; un thème réussi le reste ;
+  l'essai 2 ne reprend que les thèmes à refaire, sans reposer une question déjà posée ; un passage commencé reprend tel
+  quel. Chaque essai final pose une note au fil de la fiche (étiquette « Examen théorique »).
+- **Application du candidat** (`/app/examen*` dans `app_route`, session du countdown ; `src/app/Examen.tsx`) : onglet
+  Compétences → « Formations | Examen théorique » ; s'entraîner par thème (libre, non noté, corrections et explications
+  avec leur source) ; l'examen final (fermé tant que le consultant ne l'a pas ouvert) : questions une par une, réponses
+  gardées sur l'appareil, résultat par thème et ce qu'il faut relire (le détail des réponses reste au dossier). FR | NL
+  (une question sans NL complet reste en français).
+- **Consultant** : Candidats franchisés › Pack et examen › Examen et renouvellements — colonne FIXE « Examen théorique »
+  (190 px, `Theorique`, `VueGuides.tsx`) : « Ouvrir l'examen », essais, « ✓ réussi le … », « ＋ 1 essai » après deux échecs
+  (`POST /examens/ouvrir` {prospect, fermer}, `POST /examens/essai`, `GET /examens/dossier`). Règle d'étape `theorique`
+  (`guides_regles`, allumée d'office) : valider l'étape « Journée test & examen » exige aussi l'examen théorique réussi
+  (`gd_etat` → `theorique`, `raisonGuides`). L'attestation de fin de formation porte une ligne « Examen théorique : réussi
+  le … (1er essai) — thèmes et scores ».
+
 ## Recherche globale : tout le CRM, n'importe quel morceau de phrase (6 nov. 2026)
 
 - Client : « retravailler la barre de recherche, que je puisse retrouver n'importe quel morceau de phrase ou titre

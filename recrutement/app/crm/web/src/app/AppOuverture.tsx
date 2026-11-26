@@ -19,6 +19,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LIGNES, LOCALE, RESP, TYPES, t, type Cle, type Lang } from './textes'
 import { VueCandidatFormation, type VueC } from '../formation/AppFormation'
+import Examen from './Examen'
 
 const API = '../api'
 const CLE_JETON = 'atelierby.app.jeton'
@@ -190,13 +191,26 @@ export default function AppOuverture() {
 /* ---------- Compétences : sa formation, validée et signée par ses formateurs (lecture) ---------- */
 function Competences({ lang }: { lang: Lang }) {
   const [v, setV] = useState<(VueC & { tok: string }) | { vide: true } | null | 'erreur'>(null)
+  // Deux sous-onglets (26 nov. 2026) : la formation (blocs signés par les formateurs) et l'examen théorique.
+  const [sous, setSous] = useState<'formation' | 'examen'>(() => (lire('atelierby.app.competences') === 'examen' ? 'examen' : 'formation'))
   useEffect(() => {
     void appel<(VueC & { tok: string }) | { vide: true }>('/app/formation').then((r) => setV(r.d ?? 'erreur'))
   }, [])
-  if (v === null) return <div className="vide">{t('chargement', lang)}</div>
-  if (v === 'erreur') return <div className="vide">{t('reseau', lang)}</div>
-  if ('vide' in v) return <div className="vide">{t('formationVide', lang)}</div>
-  return <VueCandidatFormation vue={v} lang={lang === 'nl' ? 'nl' : 'fr'} tok={v.tok} entete={null} />
+  const choisir = (s: 'formation' | 'examen') => { setSous(s); ecrire('atelierby.app.competences', s); window.scrollTo(0, 0) }
+  const seg = (
+    <div className="app-seg">
+      <div className="seg" role="tablist">
+        {([['formation', 'formations'], ['examen', 'examenTheorique']] as const).map(([k, lib]) => (
+          <button key={k} type="button" role="tab" aria-selected={sous === k} className={sous === k ? 'on' : ''} onClick={() => choisir(k)}>{t(lib, lang)}</button>
+        ))}
+      </div>
+    </div>
+  )
+  if (sous === 'examen') return <>{seg}<Examen lang={lang} appel={appel} /></>
+  if (v === null) return <>{seg}<div className="vide">{t('chargement', lang)}</div></>
+  if (v === 'erreur') return <>{seg}<div className="vide">{t('reseau', lang)}</div></>
+  if ('vide' in v) return <>{seg}<div className="vide">{t('formationVide', lang)}</div></>
+  return <>{seg}<VueCandidatFormation vue={v} lang={lang === 'nl' ? 'nl' : 'fr'} tok={v.tok} entete={null} /></>
 }
 
 /* ---------- Connexion : le code PIN du dossier ---------- */

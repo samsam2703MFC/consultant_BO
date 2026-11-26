@@ -235,3 +235,43 @@ a { color: var(--accent); }
 .avatar .ico { width: 18px; height: 18px; color: var(--ink2); }
 .app-retour { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 6px 0; color: var(--accent); font-size: 15px; }
 .fo-dans { padding: 0 0 8px; }
+
+/* ---------- Compétences › Examen théorique (Examen.tsx, 26 nov. 2026) ---------- */
+.exa { padding: 0 0 12px; }
+.exa-h { display: flex; align-items: center; gap: 10px; margin: 6px 20px 8px; }
+.exa-h b { flex: 1 1 auto; font-weight: 500; font-size: 16px; }
+.exa-h span { color: var(--ink3); font-size: 13px; }
+.exa-jauge { display: block; height: 6px; background: var(--chip); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+.exa > .exa-jauge { margin: 0 20px 14px; }
+.exa-jauge i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.exa-q { margin: 8px 20px 6px; font-size: 18px; line-height: 1.4; }
+.exa-aide { margin: 0 20px 8px; font-size: 13px; color: var(--ink3); }
+.exa-rep { display: grid; gap: 8px; margin: 10px 20px 14px; }
+.exa-choix { display: block; width: 100%; text-align: left; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 15px; color: var(--ink); }
+.exa-choix.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.exa-btn { margin: 0 auto; max-width: calc(100% - 40px); }
+.exa-pied { display: flex; margin: 12px 20px 0; }
+.exa-lien { border: 0; background: none; color: var(--ink2); font-size: 14px; padding: 6px 0; }
+.exa-err { margin: 8px 20px; color: var(--accent); font-size: 13.5px; }
+.exa-final p { margin-bottom: 8px; }
+.exa-ok { color: #3f7a52 !important; font-size: 15px !important; }
+.exa-cap { margin: 8px 20px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink3); }
+.exa-th { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; align-items: center; margin: 0 20px 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.exa-th-b { width: calc(100% - 40px); text-align: left; font: inherit; color: var(--ink); }
+.exa-th-b:disabled { opacity: .55; }
+.exa-th b { display: block; font-weight: 500; }
+.exa-th small { display: block; color: var(--ink3); font-size: 12.5px; }
+.exa-st { display: inline-block; width: 84px; text-align: center; border-radius: 6px; padding: 3px 4px; font-size: 12px; background: var(--chip); color: var(--ink2); white-space: nowrap; }
+.exa-h .exa-st { width: auto; padding: 3px 10px; }
+.exa-st.ok { background: #E4EFE7; color: #2f6440; }
+.exa-st.ko { background: var(--accent-soft); color: var(--accent); }
+.exa-st.av { background: var(--warn-bg); color: var(--warn); }
+.exa-bravo { margin: 4px 20px 12px; font-size: 16px; color: #2f6440; }
+.exa-src { margin: 4px 20px 12px; font-size: 13px; color: var(--ink2); padding: 10px 12px; background: var(--panel); border-radius: 12px; }
+.exa-corr { margin: 0 20px 10px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: #fff; font-size: 14px; }
+.exa-corr.ko { border-color: var(--accent-soft); }
+.exa-corr-h { display: flex; gap: 10px; align-items: flex-start; }
+.exa-corr-h span:first-child { flex: 1 1 auto; }
+.exa-corr p { margin: 8px 0 0; }
+.exa-expl { color: var(--ink3); font-size: 13px; }
+.exa .btn-gris { width: calc(100% - 40px); margin: 12px 20px 0; }

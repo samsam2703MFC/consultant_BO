@@ -533,6 +533,7 @@ function fmt_t(string $lang, string $k): string
             'periode' => ', du {du} au {au}', 'periode_h' => ' ({h} heures)',
             'att_s1' => '1 · Parcours : les blocs validés et signés', 'att_s2' => '2 · Compétences évaluées : {a} / {n} réussies', 'att_s3' => '3 · Formation continue (après l’ouverture)',
             'att_continu' => 'Formation continue validée : {a} / {n}. Elle se poursuit après l’ouverture, dans le cadre de la redevance d’assistance (article 8.2.2 du Contrat).',
+            'att_theo' => 'Examen théorique : réussi le {date} ({essai} essai) — {themes}.', 'att_theo_non' => 'Examen théorique : pas encore réussi.',
             'fait' => 'Fait à ……………………, le {date}.', 'pour_fr' => 'Pour le Franchiseur',
             'annexe' => 'En annexe : le rapport détaillé de chaque bloc (points notés, photos, signatures du formateur et du Franchisé).',
             'pas_complet' => 'La formation initiale n’est pas encore achevée : {manque}.',
@@ -556,6 +557,7 @@ function fmt_t(string $lang, string $k): string
             'periode' => ', van {du} tot {au}', 'periode_h' => ' ({h} uur)',
             'att_s1' => '1 · Traject: de gevalideerde en ondertekende blokken', 'att_s2' => '2 · Geëvalueerde competenties: {a} / {n} geslaagd', 'att_s3' => '3 · Permanente opleiding (na de opening)',
             'att_continu' => 'Gevalideerde permanente opleiding: {a} / {n}. Ze loopt verder na de opening, in het kader van de bijstandsvergoeding (artikel 8.2.2 van de Overeenkomst).',
+            'att_theo' => 'Theoretisch examen: geslaagd op {date} ({essai} poging) — {themes}.', 'att_theo_non' => 'Theoretisch examen: nog niet geslaagd.',
             'fait' => 'Opgemaakt te ……………………, op {date}.', 'pour_fr' => 'Voor de Franchisegever',
             'annexe' => 'In bijlage: het gedetailleerde rapport van elk blok (genoteerde punten, foto’s, handtekeningen van de opleider en de Franchisenemer).',
             'pas_complet' => 'De initiële opleiding is nog niet afgerond: {manque}.',
@@ -1314,6 +1316,20 @@ function fmt_attestation_html(string $prospect): ?string
             . '<br><br>' . $e($t('att_bloq')) . ' : <b class="ok">' . $etat['acquis'] . ' / ' . $etat['requis'] . '</b>'
             . ($etat['facultatif'] ? '<br>' . $e($t('att_facul')) . ' : ' . $etat['facultatifAcquis'] . ' / ' . $etat['facultatif'] : '') . '</td></tr></table></div>';
     }
+
+    // L'examen théorique (portail de formation, passé dans l'application) : une ligne, sans les réponses.
+    try {
+        require_once __DIR__ . '/examens.php';
+        $bq = exm_banque();
+        $th = exm_etat($prospect, $bq);
+        if ($th['essaisFaits'] > 0 || $th['ouvert']) {
+            $nomsT = [];
+            foreach ((array) ($bq['themes'] ?? []) as $tt) $nomsT[$tt['code']] = (string) (($tt['nom'][$lang] ?? '') ?: ($tt['nom']['fr'] ?? $tt['code']));
+            $sc = [];
+            foreach ((array) ($th['themesReussis'] ?? []) as $code => $pct) $sc[] = ($nomsT[$code] ?? $code) . ' ' . $pct . ' %';
+            $h .= '<div class="garde"><p>' . $e($th['reussi'] ? strtr($t('att_theo'), ['{date}' => fmt_date_longue($th['reussiLe'], $lang), '{essai}' => $lang === 'nl' ? $th['essaisFaits'] . 'e' : ($th['essaisFaits'] === 1 ? '1er' : $th['essaisFaits'] . 'e'), '{themes}' => implode(' · ', $sc)]) : $t('att_theo_non')) . '</p></div>';
+        }
+    } catch (Throwable $ex) { error_log('attestation examen : ' . $ex->getMessage()); }
 
     // 3 · Formation continue : dite, pas exigée.
     $h .= '<div class="garde"><div class="bande">' . $e(mb_strtoupper($t('att_s3'))) . '</div><p>' . $e(strtr($t('att_continu'), ['{a}' => $etat['continuAcquis'], '{n}' => $etat['continu']])) . '</p></div>';

@@ -101,7 +101,7 @@ const GD_SECTIONS_DEFAUT = [
     ]],
 ];
 
-const GD_REGLES_DEFAUT = ['examen' => true, 'ouverture' => true, 'equipe' => true];
+const GD_REGLES_DEFAUT = ['examen' => true, 'theorique' => true, 'ouverture' => true, 'equipe' => true];
 
 function gd_schema(): void
 {
@@ -517,7 +517,10 @@ function gd_etat(string $prospect): array
     $et = fmt_etat_formation($prospect, $vals);
     $eq = gd_equipe($prospect);
     $nv = count(array_filter($eq, fn ($x) => $x['valideLe'] !== ''));
-    return ['regles' => gd_regles(), 'examen' => $ex, 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
+    require_once __DIR__ . '/examens.php';
+    $th = exm_etat($prospect);
+    return ['regles' => gd_regles(), 'examen' => $ex, 'theorique' => ['ouvert' => $th['ouvert'], 'reussi' => $th['reussi'], 'reussiLe' => $th['reussiLe'], 'aRefaire' => $th['aRefaire'],
+        'essaisFaits' => $th['essaisFaits'], 'essais' => $th['essais'], 'banque' => $th['banque']], 'attestation' => ['complet' => $et['complet'], 'manque' => $et['manque']],
         'equipe' => ['n' => count($eq), 'valides' => $nv]];
 }
 
@@ -610,7 +613,7 @@ function gd_dossiers(): array
             'guides' => (object) gd_docs($nom, $guideCodes), 'packLe' => $packs[$nom] ?? '',
             'lienCandidat' => fmt_app_url('c', $tok), 'formateurs' => $forms,
             'formation' => ['complet' => $et['complet'], 'manque' => $et['manque'], 'valides' => count($vals)],
-            'examen' => $etat['examen'], 'equipe' => gd_equipe($nom),
+            'examen' => $etat['examen'], 'theorique' => $etat['theorique'], 'equipe' => gd_equipe($nom),
         ];
     }
     return ['dossiers' => $out, 'regles' => gd_regles(), 'etapes' => ['dip' => $dip, 'signature' => $sig, 'examen' => gd_etape('/\bexamen\b|journ[ée]e test/i'), 'ouverture' => gd_etape('/^\s*ouverture\b/i')]];

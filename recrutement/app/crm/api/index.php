@@ -13336,6 +13336,13 @@ try {
         out(['pnl' => crm_loc_pnl(), 'enregistre' => setting('impl_pnl') !== null, 'lu' => date('c'),
             'modifier' => $base !== '' ? $base . '/#/parametres/referentiel-implantation' : null]);
     }
+    // Examens théoriques (26 nov. 2026, lib/examens.php) : le portail de formation lit les articles du contrat avec les
+    // conditions du réseau (empreintes de la relecture mensuelle) et, par question, combien de fois elle a été posée / réussie.
+    if ($method === 'GET' && ($path === '/v1/integration/recrutement/sources-examen' || $path === '/v1/integration/recrutement/examens-stats')) {
+        if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
+        require_once __DIR__ . '/lib/examens.php';
+        out(str_ends_with($path, 'sources-examen') ? exm_sources_contrat() : exm_stats());
+    }
     if ($method === 'GET' && preg_match('#^/v1/integration/recrutement/scouting-(reseau|magasins)$#', $path, $mi)) {
         if (!cles_jeton_service_ok(db())) out(['error' => 'jeton'], 401);
         require_once __DIR__ . '/lib/scouting/socle.php';
@@ -15547,6 +15554,13 @@ try {
         require_once __DIR__ . '/lib/countdown.php';
         $r = countdown_route($method, $path, crm_current_user() ?? []);
         if ($r !== null) out($r, (int) (http_response_code() ?: 200));
+    }
+
+    /* --- Examens théoriques des candidats franchisés : ouvrir l'examen final, détail d'un dossier (lib/examens.php) --- */
+    if ($path === '/examens' || str_starts_with($path, '/examens/')) {
+        require_once __DIR__ . '/lib/examens.php';
+        $r = examens_route($method, $path, crm_current_user() ?? []);
+        if ($r !== null) out($r);
     }
 
     /* --- Suivi candidat franchisé → Guides (par dossier, guide pré-ouverture, examen, équipe) --- */

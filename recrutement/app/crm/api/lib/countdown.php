@@ -1222,6 +1222,15 @@ function app_route(string $method, string $path): ?array
         if (!$v) return ['vide' => true];
         return $v + ['tok' => fmt_jeton_candidat((string) $a['nom'])];
     }
+    // Onglet « Compétences » › Examen théorique (26 nov. 2026, lib/examens.php) : entraînement et examen final, corrigés ici.
+    if ($path === '/app/examen' || str_starts_with($path, '/app/examen/')) {
+        require_once __DIR__ . '/examens.php';
+        $pr = db()->prepare('SELECT p.lang AS pl, (SELECT c.lang FROM crm_candidates c WHERE c.name = p.prospect ORDER BY c.id DESC LIMIT 1) AS cl FROM crm_cdn_projets p WHERE p.id = ?');
+        $pr->execute([(int) $a['projet']]);
+        $lg = $pr->fetch() ?: [];
+        $r = exm_app_route($method, $path, $a, (string) (($lg['pl'] ?? '') ?: ($lg['cl'] ?? 'fr')));
+        if ($r !== null) return $r;
+    }
     if ($method === 'GET' && $path === '/app/projet') {
         try { cdn_passe(); } catch (Throwable $e) { error_log('cdn_passe: ' . $e->getMessage()); }
         return cdn_app_vue($a);
