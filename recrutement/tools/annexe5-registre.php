@@ -76,7 +76,7 @@ if (function_exists('crm_dip_maj')) {
 // Dour (DIP v50) : les conditions propres au lieu, et si le dernier DIP du dossier porte l'allègement de la
 // redevance de marque (phrase lue dans le corps, jamais affiché).
 echo "\nConditions du lieu « Dour » :\n";
-foreach ($pdo->query("SELECT id, city, address FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'") as $o) {
+foreach ($pdo->query("SELECT id FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'") as $o) {
     echo '  Emplacement #' . $o['id'] . "\n";
     $q = $pdo->prepare("SELECT var_key, valeur FROM crm_doc_termes WHERE portee = ? ORDER BY var_key");
     $q->execute(['opp:' . (int) $o['id']]);
