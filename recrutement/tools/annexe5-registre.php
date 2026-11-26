@@ -73,3 +73,23 @@ if (function_exists('crm_dip_maj')) {
     foreach ((array) ($mb['modeles'] ?? []) as $k => $v) if ($v !== 'à jour') echo "  · $k : $v\n";
     echo 'Reprise v50 : ' . (setting('dip_v50_2026_11') ?? '—') . "\n  " . (setting('dip_v50_2026_11_bilan') ?? '') . "\n";
 }
+// Dour (DIP v50) : les conditions propres au lieu, et si le dernier DIP du dossier porte l'allègement de la
+// redevance de marque (phrase lue dans le corps, jamais affiché).
+echo "\nConditions du lieu « Dour » :\n";
+foreach ($pdo->query("SELECT id, city, address FROM crm_cd_opportunities WHERE LOWER(TRIM(city)) = 'dour'") as $o) {
+    echo '  Emplacement #' . $o['id'] . "\n";
+    $q = $pdo->prepare("SELECT var_key, valeur FROM crm_doc_termes WHERE portee = ? ORDER BY var_key");
+    $q->execute(['opp:' . (int) $o['id']]);
+    foreach ($q->fetchAll() as $t) echo '    · ' . $t['var_key'] . ' = ' . mb_substr((string) $t['valeur'], 0, 90) . "\n";
+}
+if ($num !== '' && !empty($p)) {
+    echo "\nTextes du dossier n° $num (tous les documents générés, le plus récent de chaque modèle) :\n";
+    $d = $pdo->prepare("SELECT d.id, d.created_at, d.body, t.code FROM crm_documents d JOIN crm_doc_templates t ON t.id = d.template_id WHERE d.prospect = ? AND d.id IN (SELECT MAX(d2.id) FROM crm_documents d2 WHERE d2.prospect = ? GROUP BY d2.template_id) ORDER BY d.id");
+    $d->execute([$p, $p]);
+    foreach ($d->fetchAll() as $r) {
+        $b = html_entity_decode(strip_tags((string) $r['body']), ENT_QUOTES, 'UTF-8');
+        $m = [];
+        foreach (['allègement marque' => 'premiers mois d’exploitation', 'conditions suspensives' => 'conditions suspensives', 'Asima sp. z o.o.' => 'Asima sp. z o.o.', 'garantie bancaire exigée' => 'garantie bancaire', 'visio 4.4.4' => '4.4.4', 'investissement 302.500' => '302.500', 'marketing 2,5 %' => '2,5 %'] as $k => $s) $m[] = $k . (mb_stripos($b, $s) !== false ? ' ✓' : ' —');
+        echo '  · ' . $r['code'] . ' #' . $r['id'] . ' du ' . $r['created_at'] . ' : ' . implode(' · ', $m) . "\n";
+    }
+}
