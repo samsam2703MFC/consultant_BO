@@ -3119,6 +3119,8 @@ export type FmtItemRef = { id: string; fr: string; nl: string; fo: string; dfr?:
 export type GuidesSource = { source: 'cockpit' | 'local'; lu: string; perime: boolean; erreur: string; cockpitFormation: string }
 export type FmtReferentiel = {
   source?: GuidesSource
+  /** Textes du référentiel restés en français dans le guide NL (sans traduction connue). */
+  manquantsNl?: string[]
   /** Les noms des 5 pôles notés de 1 à 5, et le repère du réseau tracé sur les graphiques (0 = aucun). */
   nomsPoles: { fr: string; nl: string }[]; repere: number; phases: { k: FmtPhase; fr: string; nl: string }[]
   blocs: { n: number; fr: string; nl: string; role: string; roleNl: string; fo: string; heures: number; heuresDefaut: number; items: FmtItemRef[] }[]
@@ -3168,8 +3170,8 @@ export type GdEtat = { regles: GdRegles; examen: { valideLe: string; reussi: boo
 export const lireGuides = () => agJson<GdVue>('/guides')
 export const lireEtatGuides = (prospect: string) => agJson<GdEtat>(`/guides/etat?prospect=${encodeURIComponent(prospect)}`)
 export const lireGuideHtml = async (prospect: string, lang: string) => {
-  const r = await agJson<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
-  if (r.d) r.d = { preouverture: await poserQr(r.d.preouverture), retroplanning: await poserQr(r.d.retroplanning), calendrier: r.d.calendrier ?? '', fidelite: r.d.fidelite ?? '' }
+  const r = await agJson<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string; manquants?: string[] }>(`/guides/html?prospect=${encodeURIComponent(prospect)}&lang=${lang === 'nl' ? 'nl' : 'fr'}`)
+  if (r.d) r.d = { preouverture: await poserQr(r.d.preouverture), retroplanning: await poserQr(r.d.retroplanning), calendrier: r.d.calendrier ?? '', fidelite: r.d.fidelite ?? '', manquants: r.d.manquants ?? [] }
   return r
 }
 /** `<img data-qr="URL">` → le code QR dessiné en image (GIF en data: — wkhtmltopdf ne lit pas un SVG intégré). */

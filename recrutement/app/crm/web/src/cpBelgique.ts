@@ -13,6 +13,12 @@
  */
 import { useEffect, useState } from 'react'
 
+/** Le nom d'une province (table bpost, en français) dans la langue d'un document. */
+const PROVINCES_NL: Record<string, string> = { 'Bruxelles-Capitale': 'Brussel-Hoofdstad', 'Brabant wallon': 'Waals-Brabant', 'Brabant flamand': 'Vlaams-Brabant',
+  Anvers: 'Antwerpen', Limbourg: 'Limburg', 'Flandre-Orientale': 'Oost-Vlaanderen', 'Flandre-Occidentale': 'West-Vlaanderen', Hainaut: 'Henegouwen',
+  Liège: 'Luik', Namur: 'Namen', Luxembourg: 'Luxemburg' }
+export const provinceDans = (p: string, lang: string): string => (lang === 'nl' ? PROVINCES_NL[p] ?? p : p)
+
 export type InfoCp = { cp: string; province: string; commune: string; localites: string[] }
 export type TableCp = Map<string, InfoCp>
 

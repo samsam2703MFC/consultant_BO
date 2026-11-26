@@ -358,6 +358,7 @@ function tr_contexte(string $cle): string
 {
     return [
         'questionnaire' => "questionnaire de candidature à une franchise de boulangerie (L'Atelier By) : titre, introduction, questions, aides et choix de réponse lus par le candidat ; vouvoiement",
+        'documents' => "textes des documents remis à un franchisé d'une boulangerie en franchise (L'Atelier By, Belgique) : formations et compétences, tâches avant l'ouverture, programme de fidélité ; vouvoiement, termes du contrat (Franchisegever, Franchisenemer, Verkooppunt)",
     ][$cle] ?? '';
 }
 

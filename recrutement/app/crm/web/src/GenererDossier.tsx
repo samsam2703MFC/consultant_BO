@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import FrDateInput from './FrDateInput'
 import { choixDocValeur, estPageGarde, listDocuments, rangAnnexe, saveDocument, urlPiece, lireEtudeCert, piecesDeLangue, lireDocValeurs, retenirDocValeurs, lireDocTermes, listZones, lireOpportunites, ecrireZone, lireBoutiquesReseau, listImplantations, preparerPdf, telechargerPdf, listFichiersProjet, lireLegalSuivi, lireReseau, lireGuideHtml, type Reseau, type BoutiquesReseau, type PieceLegale, type PieceLegaleCle, type ImplListItem, type DocItem, type DocTemplate, type DocTermes, type Opportunity, type ZoneCp, type ZoneLieu } from './api'
-import { chargerCp, type TableCp } from './cpBelgique'
-import { useBudget, useReferentiel, useTfbuddy } from './tfbuddy'
+import { chargerCp, provinceDans, type TableCp } from './cpBelgique'
+import { chargerTfbuddy, formationSansNl, useBudget, useReferentiel, useTfbuddy } from './tfbuddy'
 import { libellesAnnexe8 } from './amenagement'
 import { chargerContours, texteTerritoire, type Contour } from './contoursCp'
 import { carteZoneHtml, centreDuCp, codesDuTexte, MARQUE_CARTE } from './carteZone'
@@ -12,6 +12,7 @@ import { chargerPhotosPresentation, couvertureHtml, MARQUE_COUV, MARQUE_PRESENTA
 import { KINDS } from './Emplacements'
 import { autoValue, applyLayout, conditionsDe, corpsModele, defautDe, effectiveVars, expandDocCharts, langDocDe, libellesBudget, nomModele, nombreFr, poserTraductionsAmenagement, poserTraductionsBudget, rendreDoc, sanitizeDocHtml, type DocVar, type LangDoc } from './docmerge'
 import { lireTraductions } from './langue'
+import { TraductionsModele } from './Traductions'
 import { FitPreview, printAsPdf, type ProspectLite } from './Documents'
 import { GROUPES } from './ConditionsContrat'
 import ZoneChalandise from './ZoneChalandise'
@@ -388,14 +389,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Guide pré-ouverture : les points de chaque section et le rétro-planning, avec les dates du
   // dossier (countdown) — lus au serveur (Guides → Guide pré-ouverture), dans la langue du document.
   const aGuide = docs.some((d) => (d.body + (d.bodyNl ?? '')).includes('data-guide='))
-  const [guideHtml, setGuideHtml] = useState<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string } | null | undefined>(undefined)
+  const [guideHtml, setGuideHtml] = useState<{ preouverture: string; retroplanning: string; calendrier?: string; fidelite?: string; manquants?: string[] } | null | undefined>(undefined)
+  // Textes du référentiel (formations, countdown, fidélité) relus : « ↻ Recomposer » relit le serveur.
+  const [relireRef, setRelireRef] = useState(0)
   useEffect(() => {
     if (!aGuide) return
     let vivant = true
     setGuideHtml(undefined)
     const t = setTimeout(() => { void lireGuideHtml(prospect.trim(), langDoc).then((r) => { if (vivant) setGuideHtml(r.d ?? null) }) }, 300)
     return () => { vivant = false; clearTimeout(t) }
-  }, [aGuide, prospect, langDoc])
+  }, [aGuide, prospect, langDoc, relireRef])
   // Annexe 1 : la carte de la zone (contours des codes postaux), dessinée dans le document.
   const aCarte = docs.some((d) => d.body.includes('data-carte="zone"'))
   // Annexe 6 : le réseau (magasins ouverts et leur CA par année, en ouverture…), lu au Cockpit.
@@ -445,7 +448,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   const infosPres: [string, string][] = (() => {
     if (!oppCand) return []
     const cp = (oppCand.postalCode ?? '').trim()
-    const prov = cp ? tableCp?.get(cp)?.province ?? '' : ''
+    const prov = provinceDans(cp ? tableCp?.get(cp)?.province ?? '' : '', langDoc)
     const surf = (oppCand.surface ?? '').trim()
     const ca = caEmpl ? Math.round(nombreFr(caEmpl.val)) : 0
     const nl = langDoc === 'nl'
@@ -643,12 +646,13 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
   // Budget (annexe 11) en NL : les postes du référentiel dans le cache des traductions (ceux du
   // dossier d'implantation) ; un poste sans traduction reste en français.
   const [budNl, setBudNl] = useState(0)
+  const [budSansNl, setBudSansNl] = useState<string[]>([])
   useEffect(() => {
     if (langDoc !== 'nl' || !bud) return
     const l = libellesBudget()
     if (!l.length) return
-    void lireTraductions(l, 'nl').then((t) => { poserTraductionsBudget(Object.fromEntries(t.filter((x) => x.txt).map((x) => [x.fr, x.txt]))); setBudNl((n) => n + 1) })
-  }, [langDoc, bud])
+    void lireTraductions(l, 'nl').then((t) => { poserTraductionsBudget(Object.fromEntries(t.filter((x) => x.txt).map((x) => [x.fr, x.txt]))); setBudSansNl(t.filter((x) => !x.txt).map((x) => x.fr)); setBudNl((n) => n + 1) })
+  }, [langDoc, bud, relireRef])
   /** La version (FR / NL) du modèle employée pour ce document et sa langue réelle. */
   const version = (d: DocTemplate) => corpsModele(d, langDoc)
   // Le numéro de l'étude de marché certifiée parmi les annexes du contrat (Registre légal) : écrit
@@ -675,8 +679,12 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
       .replace(/<section data-guide="(preouverture|retroplanning|calendrier|fidelite)"[^>]*>[\s\S]*?<\/section>/g, (m, k: 'preouverture' | 'retroplanning' | 'calendrier' | 'fidelite') => guideHtml?.[k] || m))
   }
   const html = useMemo(() => { const d = docs[Math.min(onglet, docs.length - 1)]; return applyLayout(layout, contenu(d), version(d).lang) },   // eslint-disable-line react-hooks/exhaustive-deps
-    [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml, revision])
+    [docs, onglet, valeursRendu, layout, tfb, bud, refAmen, amenNl, carte, annexeReseau, photosPres, photoCouv, termes, infosPres, langDoc, budNl, noEtude, guideHtml, revision, relireRef])
   /** Document NL : les valeurs restées en français (conditions sans version NL). */
+  /** Document NL : les textes du référentiel (module Formations, countdown, fidélité) sans néerlandais connu. */
+  const refSansNl = langDoc === 'nl'
+    ? [...new Set([...(tfb !== undefined && docs.some((d) => /data-(tfbuddy|formation)/.test(corpsModele(d, 'nl').body)) ? formationSansNl() : []), ...(aGuide ? guideHtml?.manquants ?? [] : []), ...(aBudget && bud ? budSansNl : [])])]
+    : []
   const enFrancais = langDoc === 'nl' ? vars.filter((v) => /\(FR\)$/.test(propose(v).src) && (values[v.key] ?? '') === propose(v).val && (values[v.key] ?? '').trim()) : []
   const deux = (values.deuxieme_personne ?? '').trim().toLowerCase() === 'oui'
   const requise = (v: DocVar) => (PERSONNE_2.includes(v.key) ? deux : v.required)
@@ -1201,7 +1209,7 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
             })()}
           </div>
         </div>
-        {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0) && (
+        {langDoc === 'nl' && (sansNl.length > 0 || enFrancais.length > 0 || refSansNl.length > 0) && (
           <div style={{ fontSize: '12px', marginTop: 10, flex: '0 0 auto', lineHeight: 1.5, color: AMBRE, background: '#FBF3E6', border: '1px solid rgba(138,98,21,.25)', borderRadius: 8, padding: '8px 12px' }}>
             {sansNl.length > 0 && <div>⚠ Sans version néerlandaise, en français : {sansNl.map((d) => nomCourt(d, modele)).join(' · ')} (Paramètres → Documents → le modèle → NL).</div>}
             {enFrancais.length > 0 && (
@@ -1210,6 +1218,16 @@ export default function GenererDossier({ modele, tous, candidats, fixe, etapes, 
                   ? <button type="button" onClick={() => versConditions(v.key)} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>{v.label || v.key}</button>
                   : (v.label || v.key)}</span>
               ))} — sa version NL se saisit dans les Conditions du contrat.</div>
+            )}
+            {refSansNl.length > 0 && (
+              <div style={{ marginTop: sansNl.length || enFrancais.length ? 6 : 0 }}>
+                <div>⚠ {refSansNl.length} texte{refSansNl.length > 1 ? 's' : ''} du référentiel (formations, countdown, fidélité, budget) sans néerlandais : en français dans le document.{' '}
+                  <button type="button" onClick={() => { void chargerTfbuddy(true).then(() => setRelireRef((n) => n + 1)) }} style={{ border: 'none', background: 'none', padding: 0, color: AMBRE, textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>↻ Recomposer</button></div>
+                <div style={{ color: '#1C1A17', marginTop: 4 }}>
+                  <TraductionsModele key={refSansNl.join('|')} contexte="documents" langInitiale="nl" intro="à traduire ou relire, puis ↻ Recomposer"
+                    textes={refSansNl.map((t) => ({ label: t.length > 48 ? t.slice(0, 46) + '…' : t, fr: t }))} />
+                </div>
+              </div>
             )}
           </div>
         )}

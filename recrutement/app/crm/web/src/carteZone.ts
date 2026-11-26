@@ -1,5 +1,5 @@
 import { bordZone, type Contour } from './contoursCp'
-import type { TableCp } from './cpBelgique'
+import { provinceDans, type TableCp } from './cpBelgique'
 import type { ZoneCp } from './api'
 
 /* La carte du territoire concédé, dans l'annexe 1 du DIP (client, 31 oct. 2026 : « pour
@@ -115,7 +115,7 @@ export function carteZoneHtml(o: {
   }
   const lignes = [...o.cps].sort((a, b) => a.cp.localeCompare(b.cp)).filter((z) => parCp.has(z.cp)).map((z) => {
     const i = o.table?.get(z.cp)
-    return `<tr><td style="width:24mm">${esc(z.cp)}</td><td>${esc(i?.commune ?? '')}</td><td>${esc((i?.localites ?? []).filter((l) => l !== i?.commune).join(', '))}</td><td style="width:34mm">${esc(i?.province ?? '')}</td></tr>`
+    return `<tr><td style="width:24mm">${esc(z.cp)}</td><td>${esc(i?.commune ?? '')}</td><td>${esc((i?.localites ?? []).filter((l) => l !== i?.commune).join(', '))}</td><td style="width:34mm">${esc(provinceDans(i?.province ?? '', nl ? 'nl' : 'fr'))}</td></tr>`
   }).join('')
   const n = zone.length
   return `<h4>${L('Carte du territoire concédé', 'Kaart van het toegekende grondgebied')}</h4>`

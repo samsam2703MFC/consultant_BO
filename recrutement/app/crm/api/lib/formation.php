@@ -55,6 +55,167 @@ function fmt_cockpit(string $partie): ?array
     return is_array($v) && $v ? $v : null;
 }
 
+/** Le néerlandais des textes du référentiel relevés en français dans les documents NL (26 nov. 2026) : les points du
+ *  countdown d'ouverture, les bons de fidélité, une famille de compétences du module. Origine « ia » : à relire. */
+const DOCS_NL_2026_11 = [
+    ['Confirmation chambre froide', 'Bevestiging van de koelcel'],
+    ['Travaux d\'électricité', 'Elektriciteitswerken'],
+    ['Peintures et carrelage', 'Schilder- en tegelwerken'],
+    ['Installation chambre froide', 'Installatie van de koelcel'],
+    ['Livraison du mobilier de cuisine', 'Levering van het keukenmeubilair'],
+    ['Installation mobilier de cuisine', 'Installatie van het keukenmeubilair'],
+    ['Installation panneaux solaires', 'Installatie van de zonnepanelen'],
+    ['Visite des pompiers', 'Bezoek van de brandweer'],
+    ['Installation de l\'enseigne', 'Installatie van het uithangbord'],
+    ['Commande et livraison des bowflags', 'Bestelling en levering van de bowflags'],
+    ['Livraison et installation de la caisse', 'Levering en installatie van de kassa'],
+    ['Achat et livraison tiroir-caisse', 'Aankoop en levering van de kassalade'],
+    ['Nominettes pour comptoir', 'Naambordjes voor de toonbank'],
+    ['Installation de l\'éclairage magasin', 'Installatie van de winkelverlichting'],
+    ['Livraison des étagères de stockage sec', 'Levering van de rekken voor de droge opslag'],
+    ['Commande terminal de paiement', 'Bestelling van de betaalterminal'],
+    ['Contrat chèques-repas (Monizze…)', 'Contract maaltijdcheques (Monizze…)'],
+    ['Organisation du dépôt cash avec Belfius local', 'Organisatie van de cashstortingen met het lokale Belfius-kantoor'],
+    ['Branchement installation sono', 'Aansluiting van de geluidsinstallatie'],
+    ['Achat petit matériel de cuisine', 'Aankoop van klein keukenmateriaal'],
+    ['Achat / commande installation produits d\'entretien', 'Aankoop / bestelling en installatie van de onderhoudsproducten'],
+    ['Achat matériel d\'entretien', 'Aankoop van onderhoudsmateriaal'],
+    ['Contrat laveur de vitres', 'Contract met een glazenwasser'],
+    ['Voir avec le voisin', 'Afspreken met de buren'],
+    ['Voir avec le voisin ?', 'Afspreken met de buren?'],
+    ['Achat ou contrat extincteurs / couverture feu', 'Aankoop of contract brandblussers / blusdeken'],
+    ['Achat papier cuisine / papier WC', 'Aankoop van keukenpapier / toiletpapier'],
+    ['Installation machine à café', 'Installatie van de koffiemachine'],
+    ['Achat / livraison disposables', 'Aankoop / levering van wegwerpartikelen'],
+    ['Installation terminal de paiement', 'Installatie van de betaalterminal'],
+    ['Commande des uniformes', 'Bestelling van de uniformen'],
+    ['Séances de recrutement des collaborateurs', 'Rekruteringsgesprekken met de medewerkers'],
+    ['Formation Harmonie : cuissons et test live', 'Opleiding Harmonie: bakprogramma’s en live test'],
+    ['Formation du collaborateur FT', 'Opleiding van de voltijdse medewerker'],
+    ['Formation du collaborateur 2 PT', 'Opleiding van de tweede deeltijdse medewerker'],
+    ['Formation étudiants', 'Opleiding van de jobstudenten'],
+    ['Nettoyage final', 'Eindschoonmaak'],
+    ['Achat boîte à outils de base', 'Aankoop van een basisgereedschapskist'],
+    ['Contrat UNISONO', 'Contract met UNISONO'],
+    ['Contrats de travail', 'Arbeidsovereenkomsten'],
+    ['Établissement et affichage du règlement de travail', 'Opstellen en uithangen van het arbeidsreglement'],
+    ['Démarches AFSCA', 'Formaliteiten bij het FAVV'],
+    ['S\'inscrire sur afsca.be · document bleu en vitrine', 'Inschrijven op favv.be · blauw document aan het raam'],
+    ['Établissement d\'une farde visite AFSCA', 'Map voor het bezoek van het FAVV samenstellen'],
+    ['Activation du système d\'alarme', 'Activering van het alarmsysteem'],
+    ['Création numéro ONSS', 'Aanvraag van het RSZ-nummer'],
+    ['Secrétariat social · ONSS · NACE · règlement', 'Sociaal secretariaat · RSZ · NACE · reglement'],
+    ['Contrat de lutte contre les nuisibles', 'Contract voor ongediertebestrijding'],
+    ['Contrat déchets', 'Contract voor de afvalophaling'],
+    ['Journées service test', 'Testdagen met service'],
+    ['Essai de tous les appareils', 'Test van alle toestellen'],
+    ['Réunion de chantier', 'Werfvergadering'],
+    ['Chaque samedi', 'Elke zaterdag'],
+    ['Ouverture', 'Opening'],
+    ['Organisation publicité d\'ouverture', 'Organisatie van de openingsreclame'],
+    ['Réception d\'ouverture', 'Openingsreceptie'],
+    ['Rencontre presse', 'Ontmoeting met de pers'],
+    ['Bon du réveil', 'Bon van het ontwaken'],
+    ['Bon de Pâques', 'Paasbon'],
+    ['Bon d’avril', 'Aprilbon'],
+    ['Bon carte pleine', 'Bon volle kaart'],
+    ['Bon de l’Avent', 'Adventsbon'],
+    ['Bon des Rois', 'Driekoningenbon'],
+    ['Bon de l’hiver', 'Winterbon'],
+    ['Bon du soleil', 'Zonnebon'],
+    ['Bon de la musique', 'Muziekbon'],
+    ['Bon de juillet', 'Julibon'],
+    ['Bon de la rentrée', 'Bon van het nieuwe schooljaar'],
+    ['Bon d’octobre', 'Oktoberbon'],
+    ['Bon d’Halloween', 'Halloweenbon'],
+    ['Standards expérience client', 'Standaarden van de klantervaring'],
+    ['Accueil <3s, sourire, formule au revoir, ticket systématique — chronométrable', 'Begroeting binnen 3 s, glimlach, afscheidsformule, systematisch kasticket — meetbaar met de chronometer'],
+];
+
+/** Pose les traductions de DOCS_NL_2026_11 une fois par version de la liste (jamais par-dessus une traduction existante ; drapeau docs_nl_2026_11). */
+function doc_nl_semer(): void
+{
+    if (!empty($GLOBALS['doc_nl_seme'])) return;
+    $GLOBALS['doc_nl_seme'] = true;
+    try {
+        // Le drapeau garde l'empreinte de la liste : une liste complétée pose ses nouveaux textes (jamais par-dessus).
+        $emp = md5(json_encode(DOCS_NL_2026_11));
+        if (setting('docs_nl_2026_11') === $emp) return;
+        $pdo = db(); $n = 0;
+        foreach (DOCS_NL_2026_11 as [$fr, $nl]) if (!tr_lookup($pdo, $fr, 'nl')) { tr_store($pdo, $fr, 'nl', $nl, 'ia', 'Traductions fournies'); $n++; }
+        setting_put('docs_nl_2026_11', $emp);
+        setting_put('docs_nl_2026_11_bilan', json_encode(['le' => date('c'), 'poses' => $n, 'total' => count(DOCS_NL_2026_11)]));
+    } catch (Throwable $e) { error_log('doc_nl_semer: ' . $e->getMessage()); }
+}
+
+/**
+ * Le néerlandais d'un texte venu du référentiel (module Formations, countdown, programme de fidélité, TF Buddy) pour un
+ * document NL (client, 26 nov. 2026 : « bien séparer le français et le néerlandais dans tous les documents ») : la
+ * traduction déjà connue (crm_translations : relue, sinon « ia »), lue par lot (doc_nl_charger). Sans traduction, le
+ * français reste — un texte n'est jamais retiré du document — mais il est NOTÉ (doc_nl_manquants) : l'écran Générer le
+ * dit et propose de le traduire ou de le relire. Jamais d'appel à l'IA ici.
+ */
+function doc_nl(string $fr): string
+{
+    $fr = trim($fr);
+    if ($fr === '' || !preg_match('/\p{L}/u', $fr)) return $fr;
+    if (!array_key_exists($fr, $GLOBALS['doc_nl_cache'] ?? [])) doc_nl_charger([$fr]);
+    $v = $GLOBALS['doc_nl_cache'][$fr] ?? null;
+    if ($v !== null && $v !== '') return $v;
+    $GLOBALS['doc_nl_manque'][$fr] = true;
+    return $fr;
+}
+
+/** Lit d'un coup les traductions NL de plusieurs textes (une requête par lot de 300). */
+function doc_nl_charger(array $frs): void
+{
+    $a = [];
+    foreach ($frs as $fr) { $fr = trim((string) $fr); if ($fr !== '' && !array_key_exists($fr, $GLOBALS['doc_nl_cache'] ?? [])) $a[tr_hash($fr)] = $fr; }
+    if (!$a || !function_exists('tr_hash')) return;
+    doc_nl_semer();
+    foreach ($a as $fr) $GLOBALS['doc_nl_cache'][$fr] = null;
+    try {
+        tr_ensure(db());
+        foreach (array_chunk(array_keys($a), 300) as $lot) {
+            $st = db()->prepare('SELECT src_hash, txt FROM crm_translations WHERE lang = \'nl\' AND src_hash IN (' . implode(',', array_fill(0, count($lot), '?')) . ')');
+            $st->execute($lot);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) if (isset($a[$r['src_hash']])) $GLOBALS['doc_nl_cache'][$a[$r['src_hash']]] = trim((string) $r['txt']);
+        }
+    } catch (Throwable $e) { error_log('doc_nl: ' . $e->getMessage()); }
+}
+
+/** Les textes restés en français dans les documents NL rendus pendant cette requête (puis la liste est vidée). */
+function doc_nl_manquants(): array
+{
+    $m = array_keys($GLOBALS['doc_nl_manque'] ?? []);
+    $GLOBALS['doc_nl_manque'] = [];
+    sort($m);
+    return $m;
+}
+
+/** Les blocs avec leurs champs NL complétés par les traductions connues (doc_nl) là où le référentiel n'en a pas. */
+function fmt_blocs_nl(array $blocs): array
+{
+    $vus = [];
+    foreach ($blocs as $b) {
+        $vus[] = $b['fr']; $vus[] = $b['role'];
+        foreach ($b['items'] as $it) { $vus[] = $it['fr']; $vus[] = $it['dfr'] ?? ''; $vus[] = $it['crit'] ?? ''; }
+    }
+    doc_nl_charger($vus);
+    foreach ($blocs as &$b) {
+        if (trim((string) $b['nl']) === '') $b['nl'] = doc_nl((string) $b['fr']);
+        if (trim((string) $b['roleNl']) === '' && trim((string) $b['role']) !== '') $b['roleNl'] = doc_nl((string) $b['role']);
+        foreach ($b['items'] as &$it) {
+            if (trim((string) $it['nl']) === '') $it['nl'] = doc_nl((string) $it['fr']);
+            if (trim((string) ($it['dnl'] ?? '')) === '' && trim((string) ($it['dfr'] ?? '')) !== '') $it['dnl'] = doc_nl((string) $it['dfr']);
+            if (trim((string) ($it['critNl'] ?? '')) === '' && trim((string) ($it['crit'] ?? '')) !== '') $it['critNl'] = doc_nl((string) $it['crit']);
+        }
+        unset($it);
+    }
+    unset($b);
+    return $blocs;
+}
+
 /** Les noms des 5 pôles (Cockpit, sinon le réglage du CRM, sinon les défauts) : [['fr' =>, 'nl' =>] × 5]. */
 function fmt_poles(): array
 {
@@ -172,7 +333,7 @@ function fmt_blocs(bool $frais = false): array
 {
     static $b = null;
     if ($b !== null && !$frais) return $b;
-    if ($c = fmt_cockpit('blocs')) return $b = fmt_blocs_cockpit($c);
+    if ($c = fmt_cockpit('blocs')) return $b = fmt_blocs_nl(fmt_blocs_cockpit($c));
     $base = require __DIR__ . '/formation_blocs.php';
     $reg = fmt_reglages();
     $prop = fmt_criteres();
@@ -201,7 +362,7 @@ function fmt_blocs(bool $frais = false): array
         unset($it);
     }
     unset($bl);
-    return $b = $base;
+    return $b = fmt_blocs_nl($base);
 }
 
 /** Les blocs du Cockpit dans la forme de fmt_blocs (les mêmes champs que la lecture locale ; critPropFr/Nl = la proposition locale, pour mémoire). */
@@ -703,6 +864,8 @@ function fmt_referentiel(): array
         'blocs' => $blocs,
         'guide' => ['fr' => ['suivi' => fmt_guide_html('suivi', 'fr'), 'fiches' => fmt_guide_html('fiches', 'fr'), 'continue' => fmt_formations_continues_html('fr'), 'quiforme' => fmt_qui_forme_html('fr'), 'catalogue' => fmt_catalogue_html('fr'), 'competences' => fmt_competences_html('fr'), 'plans' => fmt_plans_html('fr'), 'evaluations' => fmt_evaluations_html('fr')],
             'nl' => ['suivi' => fmt_guide_html('suivi', 'nl'), 'fiches' => fmt_guide_html('fiches', 'nl'), 'continue' => fmt_formations_continues_html('nl'), 'quiforme' => fmt_qui_forme_html('nl'), 'catalogue' => fmt_catalogue_html('nl'), 'competences' => fmt_competences_html('nl'), 'plans' => fmt_plans_html('nl'), 'evaluations' => fmt_evaluations_html('nl')]],
+        // Les textes du référentiel restés en français dans le guide NL (doc_nl) : Générer les montre, à traduire ou relire.
+        'manquantsNl' => doc_nl_manquants(),
     ];
 }
 
@@ -786,7 +949,8 @@ function fmt_plans_html(string $lang): string
         $titre = trim(preg_replace('/^Plan\s+/u', '', $pl['nom']));
         $titre = mb_strtoupper(mb_substr($titre, 0, 1)) . mb_substr($titre, 1);
         $format = trim(preg_replace('#\s*\([^)]*\p{Lu}\p{Ll}+\s*/\s*\p{Lu}[^)]*\)#u', '', $pl['format']));
-        if ($vieux) { $titre = $vieux['titre'] ?: $titre; $format = $vieux['format'] ?: $format; }
+        if ($vieux) { $titre = $vieux['titre'] ?: doc_nl($titre); $format = $vieux['format'] ?: ($format !== '' ? doc_nl($format) : ''); }
+        elseif ($nl) { $titre = doc_nl($titre); if ($format !== '') $format = doc_nl($format); }
         $h .= '<h3>' . $e($titre) . "</h3>\n";
         if ($format !== '') $h .= '<p><strong>' . $T[0] . '</strong> ' . $e($format) . "</p>\n";
         $h .= '<table><thead><tr><td><strong>' . $T[1] . '</strong></td><td><strong>' . $T[2] . '</strong></td><td><strong>' . $T[3] . "</strong></td></tr></thead>\n";
@@ -794,6 +958,7 @@ function fmt_plans_html(string $lang): string
             $nom = $b['nom']; $contenu = $b['contenu'];
             $v = $vieux['blocs'][$k] ?? null;
             if ($v && $v['fo'] === implode(',', $b['formations'])) { $nom = $v['nom']; $contenu = $v['contenu']; }
+            elseif ($nl) { $nom = doc_nl($nom); $contenu = array_map('doc_nl', $contenu); }
             $h .= '<tr><td>' . ($k + 1) . '. ' . $e($nom) . '</td><td>' . implode('<br>', array_map($e, $contenu)) . '</td><td style="white-space:nowrap">' . $e(implode(', ', $b['formations'])) . "</td></tr>\n";
         }
         $h .= "</table>\n";
@@ -864,8 +1029,8 @@ function fmt_competences_html(string $lang): string
                     if ($de === '') $de = html_entity_decode(strip_tags($ancNl[$fi][$best][1]), ENT_QUOTES, 'UTF-8');
                 }
             }
-            if ($nom === '') $nom = $fr;
-            if ($de === '') $de = $desc;
+            if ($nom === '') $nom = doc_nl($fr);
+            if ($de === '' && $desc !== '') $de = doc_nl($desc);
         }
         $fams[$fam][] = ['nom' => $nom, 'desc' => $de, 'fo' => trim((string) ($c['formation'] ?? ''))];
     }
@@ -926,7 +1091,7 @@ function fmt_module_classement(string $lang): ?array
     foreach ((array) (fmt_cockpit('domaines') ?? []) as $d) {
         $dc = (string) ($d['code'] ?? ''); if ($dc === '') continue;
         $ordre[] = $dc;
-        $titres[$dc] = trim((string) ($nl && trim((string) ($d['nl'] ?? '')) !== '' ? $d['nl'] : ($d['fr'] ?? '')));
+        $titres[$dc] = trim((string) ($nl ? (trim((string) ($d['nl'] ?? '')) ?: doc_nl((string) ($d['fr'] ?? ''))) : ($d['fr'] ?? '')));
         foreach ((array) ($d['souscats'] ?? []) as $sc) foreach (array_unique((array) ($sc['formations'] ?? [])) as $c) $cite[$c][$dc] = ($cite[$c][$dc] ?? 0) + 1;
     }
     $groupe = [];
@@ -936,7 +1101,7 @@ function fmt_module_classement(string $lang): ?array
         $code = trim((string) ($f['code'] ?? '')); if ($code === '') continue;
         $fr = trim(preg_replace('/^Formation\s+/u', '', trim((string) ($f['fr'] ?? ''))));
         if ($fr !== '') $fr = mb_strtoupper(mb_substr($fr, 0, 1)) . mb_substr($fr, 1);
-        $noms[$code] = $nl ? (trim((string) ($f['nl'] ?? '')) ?: ($trad[$code] ?? $fr)) : $fr;
+        $noms[$code] = $nl ? (trim((string) ($f['nl'] ?? '')) ?: ($trad[$code] ?? doc_nl($fr))) : $fr;
         $brut[$code] = $f;
     }
     $titres['~'] = $nl ? 'Andere opleidingen van het netwerk' : 'Autres formations du réseau';
@@ -969,9 +1134,9 @@ function fmt_catalogue_html(string $lang): string
     $rangs = [];
     foreach ($cl['brut'] as $code => $f) {
         $fq = $FREQ[$low($f['frequence'] ?? '')] ?? null;
-        $freq = $fq ? $fq[$nl ? 1 : 0] : trim((string) ($f['frequence'] ?? ''));
+        $freq = $fq ? $fq[$nl ? 1 : 0] : ($nl ? doc_nl((string) ($f['frequence'] ?? '')) : trim((string) ($f['frequence'] ?? '')));
         $role = trim(preg_replace('/\s*\([^)]*\)/u', '', (string) ($f['controleur'] ?? '')));
-        if ($nl) $role = $ROLES_NL[$low($role)] ?? $role;
+        if ($nl) $role = $ROLES_NL[$low($role)] ?? doc_nl($role);
         $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $cl['noms'][$code], 'freq' => $freq, 'role' => $role];
     }
     $tete = $nl ? ['Code', 'Opleiding', 'Frequentie', 'Gegeven door'] : ['Code', 'Formation', 'Fréquence', 'Animée par'];
@@ -1007,9 +1172,10 @@ function fmt_evaluations_html(string $lang): string
     $rangs = [];
     foreach ($evals as $v) {
         $code = trim((string) ($v['code'] ?? ''));
-        $nom = $cl['noms'][$code] ?? trim((string) ($v['nom'] ?? ''));
+        $nom = $cl['noms'][$code] ?? ($nl ? doc_nl((string) ($v['nom'] ?? '')) : trim((string) ($v['nom'] ?? '')));
         if ($nom === '') continue;
-        $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'desc' => trim((string) ($v['description'] ?? ''))];
+        $desc = trim((string) ($v['description'] ?? ''));
+        $rangs[$cl['groupe'][$code] ?? '~'][] = ['code' => $code, 'nom' => $nom, 'desc' => $nl && $desc !== '' ? doc_nl($desc) : $desc];
     }
     if (!$rangs) return '';
     $n = array_sum(array_map('count', $rangs));
@@ -1324,7 +1490,7 @@ function fmt_attestation_html(string $prospect): ?string
         $th = exm_etat($prospect, $bq);
         if ($th['essaisFaits'] > 0 || $th['ouvert']) {
             $nomsT = [];
-            foreach ((array) ($bq['themes'] ?? []) as $tt) $nomsT[$tt['code']] = (string) (($tt['nom'][$lang] ?? '') ?: ($tt['nom']['fr'] ?? $tt['code']));
+            foreach ((array) ($bq['themes'] ?? []) as $tt) $nomsT[$tt['code']] = (string) (($tt['nom'][$lang] ?? '') ?: ($lang === 'nl' ? doc_nl((string) ($tt['nom']['fr'] ?? $tt['code'])) : ($tt['nom']['fr'] ?? $tt['code'])));
             $sc = [];
             foreach ((array) ($th['themesReussis'] ?? []) as $code => $pct) $sc[] = ($nomsT[$code] ?? $code) . ' ' . $pct . ' %';
             $h .= '<div class="garde"><p>' . $e($th['reussi'] ? strtr($t('att_theo'), ['{date}' => fmt_date_longue($th['reussiLe'], $lang), '{essai}' => $lang === 'nl' ? $th['essaisFaits'] . 'e' : ($th['essaisFaits'] === 1 ? '1er' : $th['essaisFaits'] . 'e'), '{themes}' => implode(' · ', $sc)]) : $t('att_theo_non')) . '</p></div>';

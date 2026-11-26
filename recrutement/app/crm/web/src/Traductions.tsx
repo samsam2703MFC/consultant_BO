@@ -27,7 +27,7 @@ export function TraductionsModele({ textes, langInitiale = 'nl', ouvertInitial =
   /** Libellés courts nombreux (questionnaire) : « Traduire les manquants » part
    *  par lots de 40 en UN appel IA chacun, avec le contexte de la page lue par
    *  le candidat (`tr_contexte` côté serveur). */
-  contexte?: 'questionnaire'
+  contexte?: 'questionnaire' | 'documents'
   /** Textes de SMS : l'IA les garde aussi brefs que le français (160 caractères par SMS). */
   genre?: 'sms'
 }) {

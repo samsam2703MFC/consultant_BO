@@ -7,6 +7,9 @@ import { poserAmenagement, poserBudget, poserFormation, poserTfbuddy } from './d
  * Générer le DIP, aperçu des Paramètres) remplace alors les blocs data-tfbuddy. */
 let lecture: Promise<TfbReferentiel | null> | null = null
 let lu = 0
+let sansNl: string[] = []
+/** Les textes du référentiel de formation restés en français dans le guide NL (dernière lecture). */
+export const formationSansNl = () => sansNl
 
 export function chargerTfbuddy(force = false): Promise<TfbReferentiel | null> {
   if (force || !lecture || Date.now() - lu > 15 * 60_000) {
@@ -14,7 +17,7 @@ export function chargerTfbuddy(force = false): Promise<TfbReferentiel | null> {
     // Le référentiel de formation du CRM (phases, niveaux visés) part avec : le Guide des formations
     // porte à la fois TF Buddy et les sections data-formation.
     lecture = Promise.all([lireTfbuddy(force), lireReferentielFormation()]).then(([r, f]) => {
-      poserTfbuddy(r && r.ok ? r : null); poserFormation(f.d?.guide ?? null); return r
+      poserTfbuddy(r && r.ok ? r : null); poserFormation(f.d?.guide ?? null); sansNl = f.d?.manquantsNl ?? []; return r
     })
   }
   return lecture

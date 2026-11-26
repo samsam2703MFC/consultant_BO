@@ -296,6 +296,13 @@ function gd_fidelite_lire(): ?array
  * points, les cartes Bingo de saison et la saison où tombe l'ouverture du dossier (sinon celle d'aujourd'hui), avec ses
  * bons et ses semaines (thèmes en français : le module n'a pas de NL). Montants TVA comprise. '' = jamais lu.
  */
+/** Un texte du guide {fr, nl} dans la langue du document : le NL du module, sinon sa traduction connue (doc_nl). */
+function gd_dans(array $t, bool $nl): string
+{
+    if (!$nl) return (string) ($t['fr'] ?? '');
+    return trim((string) ($t['nl'] ?? '')) !== '' ? (string) $t['nl'] : doc_nl((string) ($t['fr'] ?? ''));
+}
+
 function gd_fidelite_html(?array $p, string $lang, ?string $ref = null): string
 {
     if (!$p) return '';
@@ -338,7 +345,7 @@ function gd_fidelite_html(?array $p, string $lang, ?string $ref = null): string
         if ($nl) $nom = strtr($nom, ['Hiver' => 'Winter', 'Printemps' => 'Lente', 'Été' => 'Zomer', 'Automne' => 'Herfst']);
         $d = fn ($x) => (new DateTimeImmutable($x))->format('d/m/Y');
         $h .= '<h3>' . ($nl ? 'Seizoen ' : 'Saison ') . $e($nom) . "</h3>\n<p>" . ($nl ? 'Van ' . $d($sa['du']) . ' tot ' . $d($sa['fin']) . '.' : 'Du ' . $d($sa['du']) . ' au ' . $d($sa['fin']) . '.')
-            . (array_filter((array) $sa['bons']) ? ($nl ? ' Bons van het seizoen: ' : ' Bons de la saison : ') . $e(implode(', ', array_filter((array) $sa['bons']))) . '.' : '')
+            . (array_filter((array) $sa['bons']) ? ($nl ? ' Bons van het seizoen: ' : ' Bons de la saison : ') . $e(implode(', ', array_map(fn ($x) => $nl ? doc_nl((string) $x) : $x, array_filter((array) $sa['bons'])))) . '.' : '')
             . (!empty($sa['aValider']) ? ($nl ? ' Voorgestelde thema’s, nog te bevestigen door het Netwerk.' : ' Thèmes proposés, à confirmer par le Réseau.') : '') . "</p>\n";
         if (!$nl && !empty($sa['semaines'])) {
             // Deux colonnes de semaines (1 à 7 | 8 à 13) : un tableau serré.
@@ -386,8 +393,8 @@ function gd_html(string $prospect, string $lang): array
     $no = 0;
     foreach (gd_guide() as $s) {
         $no++;
-        $titre = $s['titre'][$nl ? 'nl' : 'fr'] ?: $s['titre']['fr'];
-        $intro = $s['intro'][$nl ? 'nl' : 'fr'] ?: $s['intro']['fr'];
+        $titre = gd_dans($s['titre'], $nl);
+        $intro = gd_dans($s['intro'], $nl);
         $h .= '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $no . '. ' . $e($titre) . "</h2>\n" . ($intro !== '' ? '<p>' . $e($intro) . "</p>\n" : '') . '</div>';
         if ($s['type'] === 'contacts') {
             $h .= '<table>' . $th($T['role'], $T['contact']);
@@ -400,7 +407,7 @@ function gd_html(string $prospect, string $lang): array
                     $h .= $tr . '<td>' . $T['formateur'] . ' · ' . $T['bloc'] . ' ' . implode(', ', $ns) . '</td><td>' . $e($nom) . ($f && $f['email'] ? '<br>' . $e($f['email']) : '') . '</td></tr>';
                 }
             }
-            foreach ($s['points'] as $p) $h .= $tr . '<td>' . $e($p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr']) . '</td><td>' . $e($p['preuve'][$nl ? 'nl' : 'fr'] ?: $p['preuve']['fr']) . '</td></tr>';
+            foreach ($s['points'] as $p) $h .= $tr . '<td>' . $e(gd_dans($p['titre'], $nl)) . '</td><td>' . $e(gd_dans($p['preuve'], $nl)) . '</td></tr>';
             $h .= "</table>\n";
             continue;
         }
@@ -409,8 +416,8 @@ function gd_html(string $prospect, string $lang): array
             $quand = $p['j'] === null ? '' : ($ouv ? gd_date_courte(cdn_plus((string) $ouv, -$p['j']), $lang) : ($p['j'] === 0 ? $T['fin'] : 'J-' . $p['j']));
             $lie = $parTitre[gd_cle_titre($p['titre']['fr'])] ?? null;
             $etat = $lie ? ($lie['statut'] === 'done' ? '✓ ' . $T['fait'] . ' ' . gd_date_courte((string) $lie['faitLe'], $lang) : $T['afaire']) : '';
-            $h .= $tr . '<td>' . $e($p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr']) . '</td><td>' . $e(GD_QUI[$p['qui']][$L]) . '</td><td style="white-space:nowrap">' . $e($quand)
-                . '</td><td>' . $e($p['preuve'][$nl ? 'nl' : 'fr'] ?: $p['preuve']['fr']) . '</td><td>' . $e($etat) . "</td></tr>\n";
+            $h .= $tr . '<td>' . $e(gd_dans($p['titre'], $nl)) . '</td><td>' . $e(GD_QUI[$p['qui']][$L]) . '</td><td style="white-space:nowrap">' . $e($quand)
+                . '</td><td>' . $e(gd_dans($p['preuve'], $nl)) . '</td><td>' . $e($etat) . "</td></tr>\n";
         }
         $h .= "</table>\n";
     }
@@ -434,10 +441,11 @@ function gd_html(string $prospect, string $lang): array
         $pts = array_values(array_filter($cd['points'], fn ($p) => $p['date'] && $p['statut'] !== 'na'));
         usort($pts, fn ($a, $b) => strcmp((string) $a['date'], (string) $b['date']));
         if ($pts) {
+            if ($nl) doc_nl_charger(array_column($pts, 'titre'));
             $resp = ['franchise' => GD_QUI['franchise'][$L], 'atelier' => GD_QUI['atelier'][$L], 'ensemble' => GD_QUI['ensemble'][$L]];
             $rp .= '<div style="page-break-inside:avoid;break-inside:avoid"><h2>' . $T['rp'] . "</h2>\n<p>" . $T['rpp'] . "</p></div>\n<table>" . $th($T['date'], $T['pt'], $T['qui'], $T['etat']);
             foreach ($pts as $p) {
-                $rp .= $tr . '<td style="white-space:nowrap">' . gd_date_courte($p['date'], $lang) . '</td><td>' . $e($p['titre']) . '</td><td>' . $e($resp[$p['resp']] ?? '') . '</td><td>'
+                $rp .= $tr . '<td style="white-space:nowrap">' . gd_date_courte($p['date'], $lang) . '</td><td>' . $e($nl ? doc_nl((string) $p['titre']) : $p['titre']) . '</td><td>' . $e($resp[$p['resp']] ?? '') . '</td><td>'
                     . ($p['statut'] === 'done' ? '✓' : '') . "</td></tr>\n";
             }
             $rp .= "</table>\n";
@@ -448,8 +456,8 @@ function gd_html(string $prospect, string $lang): array
     $cal = [];
     foreach (gd_guide() as $si => $s) {
         if ($s['type'] === 'contacts') continue;
-        $theme = $s['titre'][$nl ? 'nl' : 'fr'] ?: $s['titre']['fr'];
-        foreach ($s['points'] as $pi => $p) if ($p['j'] !== null) $cal[] = ['j' => (int) $p['j'], 'o' => $si * 1000 + $pi, 'titre' => $p['titre'][$nl ? 'nl' : 'fr'] ?: $p['titre']['fr'],
+        $theme = gd_dans($s['titre'], $nl);
+        foreach ($s['points'] as $pi => $p) if ($p['j'] !== null) $cal[] = ['j' => (int) $p['j'], 'o' => $si * 1000 + $pi, 'titre' => gd_dans($p['titre'], $nl),
             'qui' => GD_QUI[$p['qui']][$L] ?? '', 'theme' => $theme];
     }
     usort($cal, fn ($a, $b) => $b['j'] <=> $a['j'] ?: $a['o'] <=> $b['o']);
@@ -467,7 +475,8 @@ function gd_html(string $prospect, string $lang): array
         }
         $ca .= "</table>\n";
     }
-    return ['preouverture' => $h, 'retroplanning' => $rp, 'calendrier' => $ca, 'fidelite' => gd_fidelite_html(gd_fidelite_lire(), $lang, $ouv ? (string) $ouv : null)];
+    $fid = gd_fidelite_html(gd_fidelite_lire(), $lang, $ouv ? (string) $ouv : null);
+    return ['preouverture' => $h, 'retroplanning' => $rp, 'calendrier' => $ca, 'fidelite' => $fid] + ($nl ? ['manquants' => doc_nl_manquants()] : []);
 }
 
 /* ---------------- les dossiers signés (onglet « Par dossier ») ---------------- */

@@ -92,7 +92,7 @@ export async function lireTraductions(textes: string[], lang: Lang): Promise<Lig
  * côté serveur, au lieu d'un par libellé) — pour le dossier d'implantation.
  * `onAvance(faits, total)` suit la progression. Même cache que `traduire`.
  */
-export async function traduireLot(textes: string[], lang: Lang, onAvance?: (faits: number, total: number) => void, contexte: 'dossier' | 'questionnaire' = 'dossier'): Promise<Traduits> {
+export async function traduireLot(textes: string[], lang: Lang, onAvance?: (faits: number, total: number) => void, contexte: 'dossier' | 'questionnaire' | 'documents' = 'dossier'): Promise<Traduits> {
   if (lang === 'fr' || textes.length === 0) return { textes, ok: true, manquants: 0, ia: false }
   const out: string[] = []
   let manquants = 0, ia = false

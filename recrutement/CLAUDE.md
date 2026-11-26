@@ -6265,6 +6265,36 @@
   (`gd_etat` → `theorique`, `raisonGuides`). L'attestation de fin de formation porte une ligne « Examen théorique : réussi
   le … (1er essai) — thèmes et scores ».
 
+## Français et néerlandais bien séparés dans les documents (26 nov. 2026)
+
+- Client : « bien séparer le français et le néerlandais dans tous les documents ». Les modèles eux-mêmes (DIP, contrats,
+  guides : `body` / `body_nl`) et leurs valeurs par défaut NL étaient déjà propres ; le français passait par ce que la
+  génération insère depuis le RÉFÉRENTIEL, qui n'a souvent qu'une version française : compétences, catalogue, plans,
+  évaluations TF Buddy, « qui forme quoi » (module Formations), sections et points du Guide pré-ouverture, intitulés des
+  points du countdown (rétro-planning), noms des bons de fidélité, postes du budget (annexe 11), noms de province.
+- **Une seule règle, `doc_nl($fr)`** (`lib/formation.php`) : dans un document NL, un texte du référentiel sans NL prend sa
+  traduction connue (`crm_translations` : relue, sinon « ia » ; lecture par lot `doc_nl_charger`), jamais d'appel à l'IA
+  ici. Sans traduction, le français reste (un texte n'est jamais retiré) mais il est NOTÉ (`doc_nl_manquants`) :
+  `fmt_blocs` complète les champs NL des blocs (`fmt_blocs_nl`), et chaque repli « sinon le français » des
+  `fmt_*_html`, de `gd_html` (`gd_dans`) et de `gd_fidelite_html` passe par `doc_nl`. `GET /formation/referentiel` rend
+  `manquantsNl`, `GET /guides/html?lang=nl` rend `manquants`.
+- **Générer** (document NL) : bandeau ambre « ⚠ N textes du référentiel (formations, countdown, fidélité, budget) sans
+  néerlandais : en français dans le document » + `TraductionsModele` sur ces textes (contexte `documents` :
+  `tr_contexte('documents')`, trois copies de `traduction.php`) — « Traduire les manquants » (IA) ou les écrire et
+  « relue », puis **« ↻ Recomposer »** (relit le référentiel et le guide, `relireRef`). Les postes du budget sans NL
+  (`budSansNl`) y figurent aussi.
+- **Traductions fournies** `DOCS_NL_2026_11` (`doc_nl_semer`, origine « ia », à relire ; jamais par-dessus une
+  traduction ; drapeau `docs_nl_2026_11` = empreinte de la liste : une liste complétée pose ses nouveaux textes) : les 52
+  points du modèle du countdown et leurs notes, les bons des quatre saisons du programme de fidélité, la famille
+  « Standards expérience client » du module. Province d'un document NL : `provinceDans` (`cpBelgique.ts` :
+  Waals-Brabant, Henegouwen, Luik…) — carte de l'annexe 1 et « Le point de vente en bref ».
+- Restent en français, et c'est dit ailleurs : une Condition du contrat sans version `.nl` (bandeau « réseau · FR »),
+  une pièce jointe sans fichier NL (« version française »), un modèle sans `body_nl`. Les thèmes de semaine du
+  programme de fidélité ne s'écrivent pas en NL (le module n'en a pas).
+- Diagnostic des données → `tools/diag-langues.php` : textes du référentiel sans NL, intitulés du countdown sans NL,
+  modèles sans version NL ou dont une ligne a l'air de l'autre langue, Conditions du contrat sans `.nl`, pièces jointes
+  seulement en français — sans donnée personnelle.
+
 ## Recherche globale : tout le CRM, n'importe quel morceau de phrase (6 nov. 2026)
 
 - Client : « retravailler la barre de recherche, que je puisse retrouver n'importe quel morceau de phrase ou titre
