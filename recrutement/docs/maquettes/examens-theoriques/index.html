@@ -1,0 +1,241 @@
+<title>Maquette · Examens théoriques</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Maquette : six écrans les uns sous les autres — portail (thèmes, question, relecture mensuelle), application du candidat, CRM. */
+:root{--ink:#1c1a17;--m2:#5c5852;--m:#7a736a;--f:#B8B2A8;--paper:#faf7f2;--blanc:#ffffff;--pan:#FBF9F5;--chip:#EDE7DE;--line:#e6e0d8;--sep:rgba(34,34,34,.06);--bx:#8D1D2C;--bxp:#F6EDEE;--vert:#3f7a52;--vertp:#E3EFE6;--orp:#F6E7CE;--orf:#7A5207;--rouge:#b3261e;--rougep:#FBE9E7;--creme:#FCFBF8;--surbx:#ffffff}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#efe9e1;--m2:#c9c1b6;--m:#a39a8e;--f:#6f675e;--paper:#171513;--blanc:#201d1a;--pan:#1c1a17;--chip:#2c2824;--line:#36312c;--sep:rgba(255,255,255,.07);--bx:#d9737f;--bxp:#34211f;--vert:#8cc79c;--vertp:#1f3326;--orp:#3a2e1a;--orf:#e4bc76;--rouge:#ef8a80;--rougep:#3a1f1c;--creme:#1b1917;--surbx:#171513;color-scheme:dark}}
+:root[data-theme="dark"]{--ink:#efe9e1;--m2:#c9c1b6;--m:#a39a8e;--f:#6f675e;--paper:#171513;--blanc:#201d1a;--pan:#1c1a17;--chip:#2c2824;--line:#36312c;--sep:rgba(255,255,255,.07);--bx:#d9737f;--bxp:#34211f;--vert:#8cc79c;--vertp:#1f3326;--orp:#3a2e1a;--orf:#e4bc76;--rouge:#ef8a80;--rougep:#3a1f1c;--creme:#1b1917;--surbx:#171513;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.45 -apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding-block:24px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:24px;font-weight:400;margin:0 0 4px;text-wrap:balance}
+.sous{color:var(--m);margin:0 0 6px;max-width:80ch}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--bx);font-weight:700;margin:36px 0 4px}
+.quoi{color:var(--m2);margin:0 0 10px;max-width:90ch}
+.ecran{background:var(--blanc);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.barre{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.barre .t{font-size:17px}.sp{flex:1}
+.fil{font-size:11.5px;color:var(--m)}
+.btn{border:1px solid var(--line);background:var(--blanc);border-radius:8px;padding:6px 11px;color:var(--m2);font-size:12.5px;white-space:nowrap;font:inherit;font-size:12.5px}
+.btn.p{background:var(--bx);border-color:var(--bx);color:var(--surbx)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg span{padding:5px 12px;font-size:12.5px;color:var(--m2)}.seg span.on{background:var(--bx);color:var(--surbx)}
+.st{display:inline-block;text-align:center;border-radius:6px;padding:2px 6px;font-size:11.5px;background:var(--chip);color:var(--m2);white-space:nowrap}
+.st.v{background:var(--vertp);color:var(--vert)}.st.o{background:var(--orp);color:var(--orf)}.st.b{background:var(--bxp);color:var(--bx)}.st.r{background:var(--rougep);color:var(--rouge)}
+.grid{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:420px}
+.rail{background:var(--pan);border-right:1px solid var(--line);padding:14px 12px;font-size:13px}
+.rail .g{font-size:10px;letter-spacing:.08em;color:var(--f);text-transform:uppercase;margin:12px 0 4px}
+.rail .e{padding:5px 8px;border-radius:9px;color:var(--m2);display:flex}.rail .e span{margin-left:auto;color:var(--bx);font-variant-numeric:tabular-nums}
+.rail .e.on{background:var(--bxp);color:var(--bx);font-weight:700}
+.corps{padding:16px;min-width:0}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:11px;color:var(--m);font-weight:400;background:var(--pan);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap}
+td.c,th.c{text-align:center;white-space:nowrap}
+.w60{width:60px}.w72{width:72px}.w84{width:84px}.w96{width:96px}.w110{width:110px}.w130{width:130px}
+.cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}.kpi b{display:block;font-size:22px;font-weight:700}.kpi small{color:var(--m)}
+.deux{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.bloc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.bloc h3{font-size:13px;margin:0 0 8px;font-weight:700}
+.lbl{color:var(--m);font-size:11.5px;margin:10px 0 3px}
+.champ{border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--blanc)}
+.choix{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 9px;margin:5px 0}
+.choix i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--m2)}.choix.bon{border-color:var(--vert);background:var(--vertp)}.choix.bon i{border-color:var(--vert);background:var(--vert)}
+.alerte{border:1px solid var(--orf);background:var(--orp);color:var(--orf);border-radius:10px;padding:9px 12px;margin-bottom:12px}
+.inter{display:inline-block;width:34px;height:20px;border-radius:10px;background:var(--bx);position:relative;vertical-align:middle}.inter:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--surbx)}
+.inter.off{background:var(--chip)}.inter.off:after{right:auto;left:2px}
+.ligne{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.note{font-size:12px;color:var(--m);margin:8px 0 0}
+.diff{font-size:12.5px}.diff del{color:var(--rouge);text-decoration-color:var(--rouge)}.diff ins{color:var(--vert);text-decoration:none;background:var(--vertp);padding:0 3px;border-radius:3px}
+.tels{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.tel{max-width:320px;width:100%;border:1px solid var(--line);border-radius:28px;padding:16px;background:var(--creme);margin:0 auto;font-size:14px}
+.tel .tete{display:flex;align-items:center;gap:8px;margin-bottom:12px}.tel .tete b{font-size:16px}
+.tel .cap{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--m);margin:12px 0 6px}
+.tel .th{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center;border:1px solid var(--line);background:var(--blanc);border-radius:12px;padding:10px 12px;margin:6px 0}
+.tel .th small{display:block;color:var(--m);font-size:12px}
+.jauge{height:6px;background:var(--chip);border-radius:3px;overflow:hidden;margin:4px 0}.jauge i{display:block;height:100%;background:var(--bx)}
+.tel .rep{display:block;width:100%;margin:7px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--blanc);text-align:left;font:inherit;font-size:14px;color:var(--ink)}
+.tel .rep.on{border-color:var(--bx);box-shadow:inset 0 0 0 1px var(--bx)}
+.tel .gros{display:block;width:100%;padding:12px;border-radius:12px;border:0;background:var(--bx);color:var(--surbx);font:inherit;font-size:15px;margin-top:10px;text-align:center}
+.tel .src{font-size:12px;color:var(--m);border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+.tel .bul{border-radius:12px;padding:12px;background:var(--blanc);border:1px solid var(--line)}
+.tel .gros.sec{background:var(--blanc);color:var(--m2);border:1px solid var(--line)}
+.cadenas{color:var(--m);font-size:12.5px}
+.mini{display:inline-flex;gap:3px}.mini span{width:28px;text-align:center;font-size:10.5px;border-radius:4px;padding:1px 0;background:var(--chip);color:var(--m2)}
+.mini span.v{background:var(--vertp);color:var(--vert)}.mini span.r{background:var(--rougep);color:var(--rouge)}.mini span.x{background:transparent;color:var(--f)}
+.decide{background:var(--orp);border-radius:12px;padding:12px 16px;margin-top:28px}.decide ol{margin:6px 0 0 18px;padding:0}.decide li{margin:4px 0}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.rail{display:none}.deux{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <h1>Examens théoriques du franchisé et du manager</h1>
+  <p class="sous">Maquette · 26 novembre 2026. Les questions s’écrivent dans le portail de formation, l’examen se passe dans l’application du candidat, le résultat va dans le dossier du CRM. Les questions et chiffres ci-dessous sont des exemples.</p>
+
+  <!-- 1 -->
+  <h2>1 · Portail de formation › Examens théoriques</h2>
+  <p class="quoi">Les thèmes, ce que chaque public doit passer et l’état de la banque de questions. Le barème se règle par public.</p>
+  <div class="ecran">
+    <div class="barre"><span class="fil">Portail de formation ›</span><span class="t">Examens théoriques</span><span class="sp"></span><span class="seg"><span class="on">Franchisé</span><span>Manager</span></span><button class="btn">＋ Question</button><button class="btn p">Publier 7 questions validées</button></div>
+    <div class="grid">
+      <div class="rail">
+        <div class="g">Formation</div>
+        <div class="e">Classeur</div><div class="e">Standards</div><div class="e">Formations et compétences</div><div class="e">Pré-ouverture</div>
+        <div class="e on">Examens théoriques <span>4</span></div>
+        <div class="e">Tablettes</div>
+        <div class="g">Examens</div>
+        <div class="e">Thèmes et barèmes</div><div class="e">Banque de questions <span>212</span></div><div class="e">À revoir <span>4</span></div><div class="e">Relecture mensuelle</div>
+      </div>
+      <div class="corps">
+        <div class="cartes">
+          <div class="kpi"><small>Questions validées</small><b>186</b></div>
+          <div class="kpi"><small>Brouillons à valider</small><b>22</b></div>
+          <div class="kpi"><small>À revoir (source changée)</small><b style="color:var(--orf)">4</b></div>
+          <div class="kpi"><small>Examen franchisé</small><b>100</b><small>questions · 10 thèmes</small></div>
+          <div class="kpi"><small>Examen manager</small><b>70</b><small>questions · 7 thèmes</small></div>
+        </div>
+        <div class="tw"><table>
+          <thead><tr><th>Thème</th><th class="n w72">Validées</th><th class="n w72">Brouillons</th><th class="c w84">À revoir</th><th class="n w84">Tirées</th><th class="n w72">Seuil</th><th class="c w96">Bloquantes</th><th class="c w72">Franchisé</th><th class="c w72">Manager</th></tr></thead>
+          <tbody>
+          <tr><td>La marque et le concept</td><td class="n">22</td><td class="n">2</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Le contrat et vos obligations</td><td class="n">24</td><td class="n">3</td><td class="c"><span class="st o">2 à revoir</span></td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">—</td></tr>
+          <tr><td>Hygiène et sécurité alimentaire</td><td class="n">25</td><td class="n">1</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c"><span class="st r">6 · 100 %</span></td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Produits et fiches techniques</td><td class="n">20</td><td class="n">4</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Vente et service client</td><td class="n">18</td><td class="n">0</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Fidélité et marketing local</td><td class="n">15</td><td class="n">3</td><td class="c"><span class="st o">1 à revoir</span></td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Gestion et chiffres</td><td class="n">19</td><td class="n">2</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">—</td></tr>
+          <tr><td>Personnel et planning</td><td class="n">15</td><td class="n">4</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Ouverture, fermeture et contrôles</td><td class="n">16</td><td class="n">2</td><td class="c"><span class="st o">1 à revoir</span></td><td class="n">10</td><td class="n">80 %</td><td class="c"><span class="st r">2 · 100 %</span></td><td class="c">✓</td><td class="c">✓</td></tr>
+          <tr><td>Outils du réseau</td><td class="n">12</td><td class="n">1</td><td class="c">—</td><td class="n">10</td><td class="n">80 %</td><td class="c">—</td><td class="c">✓</td><td class="c">—</td></tr>
+          </tbody>
+        </table></div>
+        <p class="note">Tirées = questions par thème dans un examen, au hasard parmi les validées. Une question bloquante ratée fait échouer le thème, quel que soit le score. Deux essais ; une question « à revoir » n’est jamais tirée.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2>2 · Portail › Une question</h2>
+  <p class="quoi">Chaque question a sa source. Quand la source change, la question sort des examens et le dit.</p>
+  <div class="ecran">
+    <div class="barre"><span class="fil">Examens › Le contrat et vos obligations ›</span><span class="t">Q-CON-014</span><span class="st o">À revoir</span><span class="sp"></span><span class="seg"><span class="on">FR</span><span>NL</span></span><button class="btn">Écarter</button><button class="btn p">Valider la question</button></div>
+    <div class="corps">
+      <div class="alerte">La source a changé : DIP v50 du 24/11/2026, article 26.2.3. <span class="diff">Redevance marketing <del>2,5 %</del> <ins>2 %</ins></span>. La question ne sera plus tirée tant qu’elle n’est pas revalidée.</div>
+      <div class="deux">
+        <div class="bloc">
+          <div class="lbl">Question</div>
+          <div class="champ">Quel est le taux de la redevance marketing (publicité nationale) ?</div>
+          <div class="lbl">Réponses · une seule bonne</div>
+          <div class="choix"><i></i><span>1 % du chiffre d’affaires mensuel</span></div>
+          <div class="choix bon"><i></i><span>2 % du chiffre d’affaires mensuel <span class="st o">était 2,5 %</span></span></div>
+          <div class="choix"><i></i><span>2,5 % du chiffre d’affaires mensuel</span></div>
+          <div class="choix"><i></i><span>Un forfait de 350 € HT par mois</span></div>
+          <div class="lbl">Après correction, le candidat lit</div>
+          <div class="champ">La redevance marketing finance la publicité nationale : 2 % du chiffre d’affaires mensuel HT (contrat, art. 8.2.3 et 26.2.3).</div>
+        </div>
+        <div class="bloc">
+          <div class="lbl">Type</div>
+          <div class="ligne"><span class="st b">QCM · 1 bonne</span><span class="st">Vrai / faux</span><span class="st">Plusieurs bonnes</span><span class="st">Photo</span><span class="st">Mise en situation</span></div>
+          <div class="lbl">Source</div>
+          <div class="champ">Contrat de franchise · art. 8.2.3 et 26.2.3 · version du DIP v50</div>
+          <div class="lbl">Publics</div>
+          <div class="ligne"><span class="inter"></span> Franchisé <span class="inter off"></span> Manager</div>
+          <div class="lbl">Bloquante</div>
+          <div class="ligne"><span class="inter off"></span> Non : elle compte dans le score du thème</div>
+          <div class="lbl">Historique</div>
+          <p class="note" style="margin:0">Créée le 02/12/2026 (relecture mensuelle) · validée par Pierre le 03/12/2026 · posée 9 fois, réussie 7 fois.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2>3 · Portail › Relecture mensuelle (la routine)</h2>
+  <p class="quoi">Le 1er de chaque mois, une tâche relit les sources (contrat et DIP, standards, guides, programme de fidélité) et dépose ici ce qui a changé. Rien n’entre dans un examen sans être validé.</p>
+  <div class="ecran">
+    <div class="barre"><span class="t">Relecture du 1er décembre 2026</span><span class="fil">Sources relues : DIP v64 · 41 standards · Guide pré-ouverture · programme de fidélité</span><span class="sp"></span><button class="btn">Tout écarter</button><button class="btn p">Valider les 7 propositions</button></div>
+    <div class="corps tw">
+      <table>
+        <thead><tr><th class="w110">Quoi</th><th>Question</th><th class="w130">Thème</th><th>Pourquoi</th><th style="width:170px"></th></tr></thead>
+        <tbody>
+        <tr><td><span class="st o">À revoir</span></td><td>Quel est le taux de la redevance marketing ?</td><td>Contrat</td><td class="diff">Art. 26.2.3 : <del>2,5 %</del> <ins>2 %</ins></td><td><button class="btn">Ouvrir</button></td></tr>
+        <tr><td><span class="st o">À revoir</span></td><td>Une garantie bancaire est-elle exigée par le franchiseur ?</td><td>Contrat</td><td class="diff">Art. 27 : <del>garantie bancaire à première demande</del> <ins>aucune garantie bancaire</ins></td><td><button class="btn">Ouvrir</button></td></tr>
+        <tr><td><span class="st o">À revoir</span></td><td>Combien vaut un bon de la carte Bingo complète ?</td><td>Fidélité</td><td>Programme de fidélité : nouvelle saison</td><td><button class="btn">Ouvrir</button></td></tr>
+        <tr><td><span class="st b">Proposée</span></td><td>Pendant quelle période la consultation hebdomadaire en visio est-elle obligatoire ?</td><td>Contrat</td><td>Nouvel article 4.4.4</td><td><button class="btn">Écarter</button> <button class="btn p">Valider</button></td></tr>
+        <tr><td><span class="st b">Proposée</span></td><td>Vrai ou faux : la communication locale de 1 % du CA est obligatoire.</td><td>Contrat</td><td>Art. 7.2 : devenue indicative</td><td><button class="btn">Écarter</button> <button class="btn p">Valider</button></td></tr>
+        <tr><td><span class="st b">Proposée</span></td><td>Que doit faire le responsable avant l’ouverture du magasin, selon le standard AC-01 ?</td><td>Ouverture</td><td>Standard AC-01 publié en v3</td><td><button class="btn">Écarter</button> <button class="btn p">Valider</button></td></tr>
+        <tr><td><span class="st">+ 4 autres</span></td><td colspan="4" class="note">Fiches techniques modifiées (2), nouveau standard de fermeture, prix maximum ajustés.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2>4 · Application du candidat › Compétences › Examen théorique</h2>
+  <p class="quoi">Le même lien que son rétro-agenda (et un lien à lui pour le manager). Entraînement libre dès la signature ; l’examen final s’ouvre quand le consultant l’autorise, avant la Journée test.</p>
+  <div class="tels">
+    <div class="tel">
+      <div class="tete"><b>Examen théorique</b><span class="sp"></span><span class="st">Franchisé</span></div>
+      <div class="bul"><b>Examen final</b><br><span class="cadenas">S’ouvre quand votre consultant l’autorise · 100 questions · environ 60 min</span></div>
+      <div class="cap">S’entraîner · non noté</div>
+      <div class="th"><div>La marque et le concept<div class="jauge"><i style="width:90%"></i></div><small>Meilleur score 9/10</small></div><span class="st v">Prêt</span></div>
+      <div class="th"><div>Le contrat et vos obligations<div class="jauge"><i style="width:70%"></i></div><small>Meilleur score 7/10</small></div><span class="st o">À revoir</span></div>
+      <div class="th"><div>Hygiène et sécurité alimentaire<div class="jauge"><i style="width:100%"></i></div><small>10/10 · bloquantes ✓</small></div><span class="st v">Prêt</span></div>
+      <div class="th"><div>Gestion et chiffres<div class="jauge"><i style="width:0%"></i></div><small>Pas encore fait</small></div><span class="st">—</span></div>
+      <div class="note">+ 6 autres thèmes</div>
+    </div>
+    <div class="tel">
+      <div class="tete"><b>Le contrat</b><span class="sp"></span><span class="fil">Question 4 sur 10</span></div>
+      <div class="jauge"><i style="width:40%"></i></div>
+      <p style="font-size:16px;margin:14px 0 6px">Combien de temps dure la période de lancement pendant laquelle un garant d’ouverture est à vos côtés ?</p>
+      <button class="rep">Deux semaines</button>
+      <button class="rep">Quatre semaines</button>
+      <button class="rep on">Six semaines</button>
+      <button class="rep">Trois mois</button>
+      <button class="gros">Valider</button>
+    </div>
+    <div class="tel">
+      <div class="tete"><b>Résultat · 1er essai</b><span class="sp"></span><span class="st r">Pas encore</span></div>
+      <div class="th"><div>La marque et le concept<small>9/10</small></div><span class="st v">Réussi</span></div>
+      <div class="th"><div>Le contrat et vos obligations<small>8/10</small></div><span class="st v">Réussi</span></div>
+      <div class="th"><div>Hygiène et sécurité alimentaire<small>9/10 · 1 bloquante ratée</small></div><span class="st r">À refaire</span></div>
+      <div class="th"><div>Gestion et chiffres<small>7/10</small></div><span class="st r">À refaire</span></div>
+      <div class="src">À relire avant le 2e essai : standard H-04 « Allergènes », compte de résultat (guide des formations, bloc 7). Le 2e essai ne reprend que les thèmes à refaire, avec d’autres questions.</div>
+      <button class="gros sec">Relire et s’entraîner</button>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2>5 · CRM › Candidats franchisés › Pack et examen</h2>
+  <p class="quoi">Le résultat de chaque personne du dossier. Le consultant ouvre l’examen final ; la Journée test ne se valide qu’avec les deux examens réussis.</p>
+  <div class="ecran">
+    <div class="barre"><span class="fil">Candidats franchisés ›</span><span class="seg"><span>Étapes du dossier</span><span>Countdown et tâches</span><span class="on">Pack et examen</span></span><span class="sp"></span><span class="fil">L’Atelier By Exemple</span></div>
+    <div class="corps">
+      <div class="tw"><table>
+        <thead><tr><th>Personne</th><th class="w84">Rôle</th><th class="c w84">Entraînement</th><th class="w110">Examen final</th><th>Par thème</th><th class="w96">Lien</th><th class="w130"></th></tr></thead>
+        <tbody>
+        <tr><td>Claire Test (exemple)</td><td>Franchisée</td><td class="c">8/10 thèmes</td><td><span class="st o">1er essai · 8/10</span></td><td><span class="mini"><span class="v">MAR</span><span class="v">CON</span><span class="r">HYG</span><span class="v">PRO</span><span class="v">VEN</span><span class="v">FID</span><span class="r">GES</span><span class="v">PER</span><span class="v">OUV</span><span class="v">OUT</span></span></td><td><button class="btn">⧉ QR</button></td><td><button class="btn">Ouvrir le 2e essai</button></td></tr>
+        <tr><td>Manager à nommer</td><td>Manager</td><td class="c">—</td><td><span class="st">Pas ouvert</span></td><td><span class="mini"><span>MAR</span><span class="x">·</span><span>HYG</span><span>PRO</span><span>VEN</span><span>FID</span><span class="x">·</span><span>PER</span><span>OUV</span><span class="x">·</span></span></td><td><button class="btn">＋ Ajouter</button></td><td></td></tr>
+        </tbody>
+      </table></div>
+      <div class="deux" style="margin-top:14px">
+        <div class="bloc"><h3>Règle de l’étape « Journée Test &amp; Examen »</h3>
+          <div class="ligne"><span class="inter"></span> Exiger l’examen théorique réussi du franchisé</div>
+          <div class="ligne"><span class="inter"></span> Exiger aussi celui du manager</div>
+          <p class="note">Sur la fiche : « Valider l’étape » grisé avec sa raison, « Examen théorique : hygiène et gestion à refaire ».</p></div>
+        <div class="bloc"><h3>Attestation de fin de formation</h3>
+          <p class="note" style="margin-top:0">Une ligne de plus : « Examen théorique réussi le …, 2e essai, 87 % ; thèmes et scores ». Les questions et réponses détaillées restent dans le dossier, hors attestation.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="decide">
+    <b>À trancher sur la maquette</b>
+    <ol>
+      <li>Thèmes du manager : sans « Contrat », « Gestion et chiffres » et « Outils du réseau », comme ici ?</li>
+      <li>Seuil de 80 % par thème, 100 % sur les questions bloquantes (hygiène, allergènes, fermeture), deux essais : d’accord ?</li>
+      <li>Qui ouvre l’examen final : le consultant du dossier (comme ici), ou automatiquement à l’étape Formation ?</li>
+      <li>La relecture mensuelle le 1er du mois : qui reçoit le rapport (vous, Pierre, les deux) ?</li>
+    </ol>
+  </div>
+</div>
