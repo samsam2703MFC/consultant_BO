@@ -15,7 +15,12 @@
     const o = corps === undefined ? { headers: { 'Accept': 'application/json' } }
       : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(corps) };
     const r = await fetch('api/' + chemin, o);
-    const j = await r.json().catch(() => ({ erreur: 'réponse illisible (HTTP ' + r.status + ')' }));
+    const brut = await r.text();
+    let j;
+    try { j = JSON.parse(brut); } catch (e) {
+      // Une réponse illisible n'est pas un succès, même en 200 : on le dit (avant, la page affichait « hors ligne »).
+      throw new Error('réponse illisible de ' + chemin.split('?')[0] + ' (HTTP ' + r.status + (brut ? ', ' + brut.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) : ', vide') + ')');
+    }
     if (r.status === 401 && j.connexion) { connexion(); throw new Error('connexion'); }
     if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
     return j;
@@ -138,7 +143,13 @@
                     elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
                     ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
       pastille(c.en_cours + c.attente);
-    } catch (x) { if (x.message === 'connexion') return; $('#etat span').textContent = 'hors ligne'; $('#etat').classList.add('ko'); humeur('hors-ligne'); }
+    } catch (x) {
+      if (x.message === 'connexion') return;
+      $('#etat span').textContent = navigator.onLine === false ? 'hors ligne' : 'serveur en panne'; $('#etat').classList.add('ko'); humeur('hors-ligne');
+      $('#etat').title = x.message;
+      if (!S.panneDite) { S.panneDite = true; toast('État de Troop illisible : ' + x.message); }
+      console.error('Troop, état :', x);
+    }
   }
   function pastille(n) { const p = $('#pastille'); p.hidden = !n; p.textContent = n; }
 
@@ -443,8 +454,9 @@
   /* ---------------------------------------------------------------- La roue */
   $('#roue').onclick = () => { reglages(); ouvrir('feuille-reglages'); };
   async function reglages() {
-    await chargerEtat();
-    const e = S.etat; if (!e) return;
+    S.etat = null; await chargerEtat();
+    const e = S.etat;
+    if (!e) { $('#reglages').innerHTML = `<div class="hd"><h1 id="reg-titre">Réglages de Troop</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div><p class="vide">Troop n'arrive pas à lire son état : ${esc($('#etat').title || 'serveur injoignable')}.</p><p class="vide">Recharge la page dans un instant ; si ça dure, envoie une capture de cet écran.</p>`; return; }
     const r = e.reglages, auto = r['modele.auto'] === '1';
     const modeles = e.modeles.length ? e.modeles.slice(0, 4) : ['claude-fable-5-2', 'claude-opus-5-5'];
     const nom = (id) => id.replace(/^claude-/, '').replace(/-(\d+)-(\d+)$/, ' $1.$2').replace(/-(\d+)$/, ' $1').replace(/^./, c => c.toUpperCase());
