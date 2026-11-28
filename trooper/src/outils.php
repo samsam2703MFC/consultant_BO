@@ -64,6 +64,9 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
+            tr_o('envoyer_sms', "Prépare un SMS (SMSAPI) : le PDG voit le numéro et le texte, et confirme sur l'écran ; seulement alors il part. Numéro international (+32…) ou belge (04…). Texte court, signé si besoin ; 918 caractères au plus.",
+                ['numero' => $s('numéro du destinataire'), 'message' => $s('le texte du SMS'), 'destinataire' => $s('à qui (nom, rôle), pour l\'écran du PDG')],
+                ['numero', 'message']),
         ]);
     }
     $fin = tr_o('rendre_rapport', 'Termine ta tâche : ton rapport en markdown (vérifié, trouvé avec dépôt/chemin:ligne, incertain) et un résumé de deux phrases.',
@@ -233,6 +236,7 @@ function tr_outil_statut(string $nom, $in): array {
         'synchroniser' => ['synchro', 'Je synchronise les dépôts'],
         'etat_missions' => ['concentre', 'Je regarde où en sont les missions'],
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
+        'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
         'marketing_module_lire' => ['cherche', 'Je regarde le module Marketing : ' . ($d['chemin'] ?? '')],
         'landing_lire' => ['cherche', 'Je regarde le site public : ' . ($d['route'] ?? '')],
         'cockpit_lire' => ['cherche', 'Je regarde le cockpit : ' . ($d['chemin'] ?? '')],
@@ -366,6 +370,20 @@ function tr_outil_executer(string $nom, $entree, array $ctx): array {
                     'titre' => mb_substr($txt('titre'), 0, 255), 'params' => json_encode(['depot' => $d['nom_complet'], 'titre' => $txt('titre'), 'description' => $txt('description'), 'fichiers' => $f], JSON_UNESCAPED_UNICODE),
                     'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
                 return ["Pull request #$id en attente : le PDG voit la proposition (" . count($f) . " fichier(s) dans {$d['nom_complet']}) et doit la confirmer sur l'écran. Rien n'est encore envoyé.", false];
+            }
+            case 'envoyer_sms': {
+                $num = tr_sms_numero($txt('numero'));
+                if ($num === null) return ['numéro illisible : ' . $txt('numero') . ' (format +32476123456 ou 0476 12 34 56)', true];
+                $msg = $txt('message');
+                if ($msg === '' || mb_strlen($msg) > TR_SMS_MAX) return ['message vide ou trop long (' . TR_SMS_MAX . ' caractères au plus)', true];
+                [$jeton] = tr_cle_sms();
+                $qui = $txt('destinataire');
+                $id = tr_inserer('troop_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'sms',
+                    'titre' => mb_substr('SMS à ' . ($qui !== '' ? "$qui (+$num)" : "+$num"), 0, 255),
+                    'params' => json_encode(['numero' => '+' . $num, 'message' => $msg, 'destinataire' => $qui], JSON_UNESCAPED_UNICODE),
+                    'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+                return ["SMS #$id prêt pour +$num (" . mb_strlen($msg) . " caractères) : le PDG le voit et doit le confirmer sur l'écran. Rien n'est encore parti."
+                    . ($jeton === '' ? ' Attention : aucun jeton SMSAPI réglé (roue → Clé API → SMSAPI) — dis-le au PDG.' : ''), false];
             }
             case 'formation_lire': {
                 if (!tr_cockpit()) return ['la Formation n\'existe que dans le cockpit (consultant_BO)', true];

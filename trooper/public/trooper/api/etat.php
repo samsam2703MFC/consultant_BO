@@ -24,6 +24,7 @@ tr_api(function () {
             'attente' => (int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE statut = 'attente'"),
         ],
         'jetons_github' => count(tr_jetons_github()),
+        'sms' => (function () { [$c, $s] = tr_cle_sms(); return ['cle' => $c !== '', 'source' => $s, 'fin' => $c !== '' ? '••••' . substr($c, -4) : '', 'expediteur' => (string) tr_reglage('sms.expediteur', '')]; })(),
         'voix_el' => (function () { [$c, $s] = tr_cle_elevenlabs(); return ['cle' => $c !== '', 'source' => $s, 'voix' => $c !== '' ? tr_el_voix_choisie() : '']; })(),
         'derniere' => tr_question((int) tr_val('SELECT id FROM troop_questions ORDER BY id DESC LIMIT 1')),
     ]);
