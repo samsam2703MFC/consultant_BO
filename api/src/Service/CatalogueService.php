@@ -46,8 +46,12 @@ final class CatalogueService
      * (client, 14/11/2026 : « 3-4 possibilités de montrer les produits »). `pleine` : un seul produit sur toute la
      * page, et sa promotion (client, 17/11/2026 : « une possibilité de produit pleine page, 1 seul produit et sa
      * promotion par exemple ») — le produit choisi (`product`), sinon le premier de sa catégorie.
+     * `une_image` · `deux_images` (28/11/2026, Sam, gamme par gamme : « rajouter la possibilité de 1 image - 2 images »,
+     * « produits en grandes images », puis « une photo d'ambiance si nécessaire ») : les produits de la catégorie en
+     * grand, un ou deux par page, à la suite ; la moitié restée libre d'une page « 2 images » prend la photo d'ambiance
+     * (la place libre : photo de la médiathèque ou illustration de la gamme).
      */
-    public const LAYOUTS = ['vedette' => 5, 'grille' => 6, 'liste' => 12, 'mosaique' => 4, 'pleine' => 1, 'presentation' => 0, 'presentation_liste' => 8];
+    public const LAYOUTS = ['vedette' => 5, 'grille' => 6, 'liste' => 12, 'mosaique' => 4, 'une_image' => 1, 'deux_images' => 2, 'pleine' => 1, 'presentation' => 0, 'presentation_liste' => 8];
 
     /** Les mises en page d'une page de présentation (rattachées à une gamme). */
     public const PRESENTATIONS = ['presentation', 'presentation_liste'];
@@ -4801,7 +4805,8 @@ final class CatalogueService
     /**
      * Une page de produits a-t-elle une place libre qu'une photo ou une illustration peut prendre ?
      * Une rangée entière au moins (grille 2 × 3 : 4 produits au plus ; vedette : la vedette et 2 au
-     * plus), ou trois lignes de liste ; une page sans produit, toujours.
+     * plus), ou trois lignes de liste ; une page sans produit, toujours. « 2 images » : la seconde moitié, quand la page
+     * n'a qu'un produit (la photo d'ambiance, 28/11/2026).
      */
     public static function fillable(string $layout, int $count): bool
     {
@@ -4810,7 +4815,8 @@ final class CatalogueService
             'vedette' => $count <= 3,
             'liste'   => $count <= 9,
             'mosaique' => $count <= 2,
-            'pleine'  => $count === 0,
+            'deux_images' => $count <= 1,
+            'une_image', 'pleine' => $count === 0,
             default   => false,
         };
     }

@@ -52,8 +52,9 @@ const BRAND_PAGES = 4
 const PAGE_COUNTS: CataloguePageCount[] = [8, 10, 12, 14, 16]
 const HORS = 'hors'
 type Section = number | typeof HORS
-const CAT_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique']
-const CAT_LABELS: Record<string, string> = { vedette: 'Vedette + 4', grille: 'Grille 2×3', liste: 'Liste', mosaique: '2 grandes' }
+// « 1 image » · « 2 images » (28/11/2026, Sam : « rajouter la possibilité de 1 image - 2 images ») : les produits en grand.
+const CAT_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique', 'une_image', 'deux_images']
+const CAT_LABELS: Record<string, string> = { vedette: 'Vedette + 4', grille: 'Grille 2×3', liste: 'Liste', mosaique: '2 grandes', une_image: '1 image', deux_images: '2 images' }
 /** Le nombre d'images (la « pleine » d'avant n'est plus proposée : c'est la place « Pleine page »). */
 const PRES_LAYOUTS: Array<[CataloguePresLayout, string]> = [['une', '1 grande'], ['deux', '2 images'], ['mosaique', '3 mosaïque']]
 /** La place des images par rapport au texte (28/11/2026, client : « haut et bas, gauche, droite »). */

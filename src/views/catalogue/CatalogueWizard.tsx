@@ -37,13 +37,15 @@ const STEPS: Array<{ n: WizardStep; label: string; hint: string }> = [
   { n: 5, label: 'Feuilleter, imprimer', hint: 'le PDF, son état' },
 ]
 /** Les mises en page qu'une catégorie choisit (la pleine page se choisit à part ; les présentations, page par page). */
-const MEP_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique']
+const MEP_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique', 'une_image', 'deux_images']
 /** Ce que chacune tient, dit par la place des produits (les mots du dashboard franchisé). */
 const DISPOS: Record<string, [string, string]> = {
   liste: ['1 par largeur', 'liste avec prix · 12'],
   grille: ['2 par largeur', 'grille 2 × 3 · 6'],
   mosaique: ['2 grandes', 'vignettes 2 × 2 · 4'],
   vedette: ['1 vedette + 4', 'la vedette en haut · 5'],
+  une_image: ['1 image', 'un produit en grand par page'],
+  deux_images: ['2 images', 'deux en grand · photo d’ambiance si seul'],
 }
 const MEP_COLORS = ['#8D1D2C', '#B0792A', '#3f7a52', '#2F5D8A', '#7A4E8C', '#A0522D']
 const OTHER_COLOR = '#9a948c'

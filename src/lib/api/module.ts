@@ -2987,8 +2987,9 @@ export type CatalogueOwner = 'marque' | 'boutique'
 export type CatalogueSourceKind = 'gamme' | 'campagne' | 'choix'
 export type CatalogueStatus = 'brouillon' | 'pret' | 'imprime'
 export type CatalogueFormat = 'A5' | 'A4'
-/** `mosaique` : grandes vignettes 2 × 2 (4 produits). `pleine` : un seul produit sur la page, et sa promotion. */
-export type CatalogueLayout = 'vedette' | 'grille' | 'liste' | 'mosaique' | 'pleine' | 'presentation' | 'presentation_liste'
+/** `mosaique` : grandes vignettes 2 × 2 (4 produits). `une_image` · `deux_images` (v1.25) : un ou deux produits en grand
+ * par page. `pleine` : un seul produit sur la page, et sa promotion. */
+export type CatalogueLayout = 'vedette' | 'grille' | 'liste' | 'mosaique' | 'une_image' | 'deux_images' | 'pleine' | 'presentation' | 'presentation_liste'
 /** Les deux mises en page d'une page de présentation de gamme. */
 export const CATALOGUE_PRESENTATIONS: CatalogueLayout[] = ['presentation', 'presentation_liste']
 /** Variantes de gabarit d'une page intérieure ; une page sans gabarit = A. */

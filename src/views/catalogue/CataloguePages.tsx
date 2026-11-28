@@ -52,6 +52,8 @@ export const LAYOUT_LABELS: Record<CatalogueLayout, { label: string; capacity: n
   grille: { label: 'Grille 2 × 3', capacity: 6 },
   liste: { label: 'Liste avec prix', capacity: 12 },
   mosaique: { label: 'Grandes vignettes 2 × 2', capacity: 4 },
+  une_image: { label: '1 image · un produit en grand', capacity: 1 },
+  deux_images: { label: '2 images · deux produits en grand', capacity: 2 },
   pleine: { label: 'Pleine page', capacity: 1 },
   presentation: { label: 'Présentation seule', capacity: 0 },
   presentation_liste: { label: 'Présentation + liste', capacity: 8 },
@@ -517,6 +519,8 @@ export function freeRows(layout: CatalogueLayout, count: number): number {
   if (layout === 'grille') return 3 - Math.ceil(count / 2)
   if (layout === 'vedette') return 2 - Math.ceil(Math.max(0, count - 1) / 2)
   if (layout === 'mosaique') return 2 - Math.ceil(count / 2)
+  // « 2 images » : la seconde moitié d'une page à un seul produit, à la photo d'ambiance (28/11/2026).
+  if (layout === 'deux_images') return 2 - count
   return 0
 }
 
@@ -551,8 +555,17 @@ function Products({ page, lang }: { page: Extract<CatalogueDocPage, { kind: 'pro
               {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
             </div>
           </>
-        ) : page.layout === 'pleine' ? (
+        ) : page.layout === 'pleine' || page.layout === 'une_image' ? (
           <FullPage items={page.products} lang={lang} family={famOf(page)} />
+        ) : page.layout === 'deux_images' ? (
+          // « 2 images » (28/11/2026) : deux produits en grand, l'un sous l'autre, la photo une fois à gauche, une fois à
+          // droite ; seul, le produit laisse la seconde moitié à la photo d'ambiance (la place libre).
+          <div className="cat-grid cat-grid--duo">
+            {page.products.map((product) => (
+              <ProductCard key={product.id} product={product} lang={lang} family={famOf(page)} big />
+            ))}
+            {filler && rows > 0 ? <Filler filler={filler} style={span} /> : null}
+          </div>
         ) : page.layout === 'mosaique' ? (
           <div className="cat-grid cat-grid--2x2 cat-grid--mosaique">
             {page.products.map((product) => (
