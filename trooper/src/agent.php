@@ -221,6 +221,7 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
         [$h, $s] = tr_outil_statut($nom, $b->input ?? null);
         $emit('statut', ['humeur' => $h, 'texte' => $s]);
         if (isset($ctx['etape'])) ($ctx['etape'])($s);
+        tr_signe_de_vie();
         if (!empty($b->_json_invalide) || !isset($b->input) || !is_object($b->input)) {
             $resultats[] = ['type' => 'tool_result', 'tool_use_id' => $b->id, 'content' => 'INVALID_JSON : entrée incomplète, recommence cet appel.', 'is_error' => true];
             continue;

@@ -33,6 +33,12 @@ tr_api(function () {
             default: tr_erreur('opération inconnue');
         }
     }
+    // GET ?id=N : une question seule (la page la suit quand le flux de parler.php a été coupé).
+    if (isset($_GET['id'])) {
+        $q = tr_question((int) $_GET['id']);
+        if (!$q) tr_erreur('question introuvable', 404);
+        tr_json(['question' => $q]);
+    }
     tr_ordonnancer();
     $q = array_map(fn($r) => tr_question((int) $r['id']), tr_tous('SELECT id FROM troop_questions ORDER BY id DESC LIMIT 60'));
     tr_json(['questions' => $q, 'missions' => tr_missions_liste(30)]);

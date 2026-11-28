@@ -45,7 +45,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `public/trooper/api/voix.php` (text-to-speech « with-timestamps », mp3, réglage de voix par volume). Clé : la roue
   de Troop, sinon `erp_cles` sous `elevenlabs_api_key`, sinon `ELEVENLABS_API_KEY` ; jamais envoyée au téléphone. La
   page joue l'audio, cale la bouche sur le minutage des caractères et ajoute l'effet robot (Web Audio) ; en panne,
-  elle reprend la voix du navigateur.
+  elle reprend la voix du navigateur. Actif dès que la clé est là (Sam : « mettre ElevenLabs actif ») : sans voix
+  choisie, `tr_el_voix_choisie` prend d'office une voix d'homme du compte (essai raté retenté après 10 min).
+- **Le flux ne doit pas rester muet** : `api/parler.php` écrit un commentaire SSE toutes les 10 s pendant les attentes
+  (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
+  (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

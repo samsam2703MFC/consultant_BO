@@ -163,7 +163,7 @@ function tr_outil_landing(): array {
 /** Un GET hors cockpit (module Marketing, Landing), sans cookie du siège. */
 function tr_get(string $url, array $entetes = []): array {
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPGET => true, CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => false,
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPGET => true, CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_HTTPHEADER => array_merge(['Accept: application/json', 'User-Agent: trooper'], $entetes)]);
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($r === false) throw new RuntimeException('injoignable : ' . $err);
@@ -199,7 +199,7 @@ function tr_cockpit_api(string $methode, string $chemin, array $params = [], $co
     $h = ['Accept: application/json', 'Content-Type: application/json', 'User-Agent: trooper'];
     if ($secret !== '') { $exp = time() + 300; $h[] = 'Cookie: ' . TR_COOKIE_SIEGE . '=' . $exp . '.' . hash_hmac('sha256', (string) $exp, $secret); }
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_FOLLOWLOCATION => false]);
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_FOLLOWLOCATION => false]);
     if ($corps !== null && $methode !== 'GET') curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($r === false) throw new RuntimeException('cockpit injoignable : ' . $err);
@@ -467,7 +467,7 @@ function tr_appeler_api(string $nom, string $chemin, array $params): string {
     $cle = (string) tr_reglage('api.' . $a['id'] . '.cle', '');
     if ($cle !== '') $h[] = $a['en_tete'] . ': ' . ($a['prefixe'] !== '' ? $a['prefixe'] . ' ' : '') . $cle;
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPGET => true]);
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 30, CURLOPT_FOLLOWLOCATION => false, CURLOPT_HTTPGET => true]);
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
     tr_maj('troop_api', (int) $a['id'], ['etat' => "GET $chemin → HTTP $code le " . tr_maintenant()]);
     $txt = (string) $r;

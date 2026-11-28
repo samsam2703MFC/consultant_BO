@@ -176,7 +176,8 @@
       if (r.status === 401) { connexion(); throw new Error('connexion'); }
       if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
       const lecteur = r.body.getReader(), dec = new TextDecoder();
-      let tampon = '', fin = null;
+      let tampon = '', fin = null, qid = 0;
+      try {
       for (;;) {
         const { value, done } = await lecteur.read();
         if (done) break;
@@ -196,11 +197,19 @@
           else if (ev === 'reflexion') { statut(d.t.trim().split('\n').pop().slice(0, 140)); }
           else if (ev === 'modele') { if (d.relais) toast('Relais : ' + d.modele); }
           else if (ev === 'fin') fin = d;
-          else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code });
+          else if (ev === 'question') qid = d.id;
+          else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
+      }
+      } catch (x) {
+        // Le flux s'est coupé (réseau, relais) : le serveur, lui, continue (ignore_user_abort) et range la réponse
+        // dans la question. On la suit au lieu d'afficher « network error ».
+        if (x.serveur || !qid || x.message === 'connexion') throw x;
+        fin = await suivreQuestion(qid);
       }
       clearTimeout(longue);
       fini = true;
+      if (!fin && qid) fin = await suivreQuestion(qid);
       if (!fin) throw new Error('la réponse s\'est coupée');
       if (!brut.trim() && fin.parole) brut = fin.parole;
       $('#bulle').textContent = fin.parole || parole();
@@ -223,6 +232,20 @@
     if (S.etat && S.etat.reglages.mains_libres === '1' && Voix.peutEcouter && S.vue === 'troop' && !S.occupe) setTimeout(() => { if (!S.parle && !S.occupe) ecouterDebut(true); }, 500);
   }
   function statut(t) { $('#statut').textContent = t || ''; }
+
+  /** Attend qu'une question soit répondue (toutes les 3 s, 30 min au plus) ; rend ce que « fin » aurait apporté. */
+  async function suivreQuestion(id) {
+    statut('La connexion a sauté, je finis quand même…');
+    for (let i = 0; i < 600; i++) {
+      await new Promise(r => setTimeout(r, 3000));
+      let q;
+      try { q = (await api('questions.php?id=' + id)).question; } catch (e) { if (e.message === 'connexion') throw e; continue; }
+      if (!q || q.statut === 'en_cours') continue;
+      if (q.statut === 'erreur') throw Object.assign(new Error(q.parole || 'erreur'), { serveur: true });
+      return { parole: q.parole || '', detail: q.detail || '', humeur: q.humeur, choix: q.choix || [], question: q };
+    }
+    throw new Error('toujours pas de réponse : regarde l\'onglet Questions');
+  }
 
   function afficherSuite(f) {
     const q = f.question || {}, p = [];
@@ -427,7 +450,7 @@
       <h2 class="sec">Voix</h2>
       <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'street')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
       <div class="reg col"><b>Moteur de voix</b><div class="seg"><button aria-pressed="${(r['voix.moteur'] || 'elevenlabs') === 'elevenlabs'}" data-moteur="elevenlabs">ElevenLabs</button><button aria-pressed="${r['voix.moteur'] === 'navigateur'}" data-moteur="navigateur">Navigateur</button></div>
-        <small style="display:block;margin-top:6px">${e.voix_el.cle ? 'Clé ElevenLabs : ' + esc(e.voix_el.source) + (e.voix_el.voix ? '' : ' — choisis une voix') : 'Aucune clé ElevenLabs : colle-la ci-dessous (elevenlabs.io → Profile → API keys), ou range-la dans erp_cles sous elevenlabs_api_key.'}</small>
+        <small style="display:block;margin-top:6px">${e.voix_el.cle ? 'Clé ElevenLabs : ' + esc(e.voix_el.source) + (e.voix_el.voix ? ' — active' : ' — aucune voix trouvée sur le compte (clé refusée ?) : choisis-en une') : 'Aucune clé ElevenLabs : colle-la ci-dessous (elevenlabs.io → Profile → API keys), ou range-la dans erp_cles sous elevenlabs_api_key.'}</small>
         ${e.voix_el.cle ? '' : '<div class="champ"><input type="password" id="r-el-cle" placeholder="clé ElevenLabs" autocomplete="off"><button class="btn" id="r-el-ok">Enregistrer</button></div>'}
         ${e.voix_el.cle ? `<div class="champ"><select id="r-el-voix" aria-label="Voix ElevenLabs"><option value="">Chargement des voix…</option></select></div>` : ''}</div>
       <div class="reg col"><b>Effet robot <span style="float:right">${Math.round(+(r['voix.robot'] ?? 0.25) * 100)} %</span></b><input class="curseur" type="range" min="0" max="1" step="0.05" value="${esc(r['voix.robot'] ?? 0.25)}" data-reg="voix.robot" aria-label="Effet robot"></div>

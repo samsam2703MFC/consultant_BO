@@ -229,6 +229,24 @@ function tr_sans_secret(string $s): string {
     ], ['sk-ant-[masqué]', 'gh_[masqué]', 'github_pat_[masqué]', 'sk_$1_[masqué]', '$1$2[masqué]'], $s);
 }
 
+/**
+ * Signe de vie pendant les longues attentes (Claude qui réfléchit, un outil lent) : api/parler.php range dans
+ * $GLOBALS['TR_SIGNE_DE_VIE'] une fonction qui écrit un commentaire SSE, toutes les 10 secondes au plus. Sans lui,
+ * un relais (proxy, opérateur mobile) coupait le flux resté muet et le téléphone affichait « network error »
+ * (28/11/2026). Ailleurs (worker, tests), rien.
+ */
+function tr_signe_de_vie(): void {
+    static $dernier = 0;
+    $f = $GLOBALS['TR_SIGNE_DE_VIE'] ?? null;
+    if (!is_callable($f) || time() - $dernier < 10) return;
+    $dernier = time();
+    $f();
+}
+/** Les options curl qui appellent le signe de vie pendant le transfert (à ajouter à curl_setopt_array). */
+function tr_curl_vivant(): array {
+    return [CURLOPT_NOPROGRESS => false, CURLOPT_XFERINFOFUNCTION => function () { tr_signe_de_vie(); return 0; }];
+}
+
 function tr_couper(string $s, int $max): string {
     return mb_strlen($s) <= $max ? $s : mb_substr($s, 0, $max) . "\n… [coupé : " . (mb_strlen($s) - $max) . ' caractères de plus]';
 }

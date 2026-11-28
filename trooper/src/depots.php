@@ -71,7 +71,7 @@ function tr_gh(string $methode, string $chemin, ?array $corps = null, int $jeton
     if (isset($jetons[$jeton])) $h[] = 'Authorization: Bearer ' . $jetons[$jeton];
     if ($corps !== null) $h[] = 'Content-Type: application/json';
     $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h,
         CURLOPT_TIMEOUT => 120, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5]);
     if ($corps !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     $r = curl_exec($ch);
@@ -125,7 +125,7 @@ function tr_instantane(array $d): array {
     $ch = curl_init(TR_GH . '/repos/' . $d['nom_complet'] . '/zipball/' . rawurlencode((string) $d['branche']));
     $h = ['User-Agent: trooper', 'Accept: application/vnd.github+json'];
     if (isset($jetons[(int) $d['jeton']])) $h[] = 'Authorization: Bearer ' . $jetons[(int) $d['jeton']];
-    curl_setopt_array($ch, [CURLOPT_FILE => $fh, CURLOPT_HTTPHEADER => $h, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 900, CURLOPT_CONNECTTIMEOUT => 20]);
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_FILE => $fh, CURLOPT_HTTPHEADER => $h, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 900, CURLOPT_CONNECTTIMEOUT => 20]);
     $ok = curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch); fclose($fh);
