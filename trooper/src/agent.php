@@ -40,8 +40,12 @@ function tr_conversation_creer(string $type, string $systeme, string $role): arr
 }
 
 function tr_message_ajouter(int $conv, string $role, $contenu, string $modele = '', $conso = null): void {
+    // Un fichier lu dans un dépôt peut contenir de l'UTF-8 invalide : sans SUBSTITUTE, json_encode rend false et le
+    // message part vide — les appels d'outils restent alors sans réponse et la conversation est bloquée (28/11/2026).
+    $j = json_encode($contenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($j === false) throw new RuntimeException('message illisible : ' . json_last_error_msg());
     tr_inserer('troop_messages', ['conversation_id' => $conv, 'role' => $role,
-        'contenu' => json_encode($contenu, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        'contenu' => $j,
         'modele' => $modele, 'conso' => $conso === null ? null : json_encode($conso), 'cree' => tr_maintenant()]);
 }
 
@@ -50,6 +54,51 @@ function tr_messages(int $conv): array {
     $out = [];
     foreach (tr_tous('SELECT role, contenu FROM troop_messages WHERE conversation_id = ? ORDER BY id', [$conv]) as $m) {
         $out[] = (object) ['role' => $m['role'], 'content' => json_decode((string) $m['contenu'])];
+    }
+    return tr_messages_reparer($out);
+}
+
+/**
+ * Chaque tool_use doit avoir son tool_result dans le message suivant. Un tour coupé en pleine exécution des outils
+ * (processus tué, enregistrement raté) laisse des appels sans réponse : l'API refuse alors TOUTE la suite de la
+ * conversation (« tool_use ids were found without tool_result blocks »). On répare à la lecture, sans toucher à la
+ * base : réponses « interrompu » pour les appels orphelins, résultats sans appel retirés, messages vides écartés.
+ * Le dernier message n'est pas réparé : s'il attend ses résultats, tr_boucle reprend l'exécution.
+ */
+function tr_messages_reparer(array $msgs): array {
+    $bloc = fn(string $id) => (object) ['type' => 'tool_result', 'tool_use_id' => $id, 'is_error' => true,
+        'content' => 'Interrompu : cet appel n\'a pas abouti (tour coupé). Relance-le si tu en as encore besoin.'];
+    $out = []; $attendus = [];   // les ids de tool_use du dernier message assistant gardé
+    $n = count($msgs);
+    for ($i = 0; $i < $n; $i++) {
+        $m = $msgs[$i];
+        $liste = is_array($m->content);
+        if ($m->role === 'user' && !$liste) $m->content = is_string($m->content) && $m->content !== '' ? [(object) ['type' => 'text', 'text' => $m->content]] : [];   // texte seul, ou illisible
+        if ($m->role === 'user' && is_array($m->content)) {
+            // Les résultats sans appel juste avant sont retirés ; ceux qui manquent sont ajoutés en tête.
+            $vus = []; $reste = [];
+            foreach ($m->content as $b) {
+                if (is_object($b) && ($b->type ?? '') === 'tool_result') {
+                    if (in_array($b->tool_use_id ?? '', $attendus, true) && !in_array($b->tool_use_id, $vus, true)) { $vus[] = $b->tool_use_id; $reste[] = $b; }
+                } else $reste[] = $b;
+            }
+            $manque = array_map($bloc, array_values(array_diff($attendus, $vus)));
+            $m->content = array_merge($manque, $reste);
+            $attendus = [];
+            if (!$m->content) continue;
+            $out[] = $m;
+            continue;
+        }
+        if ($attendus && $m->role !== 'user') {
+            // Un message autre que la réponse aux outils vient après eux : on insère les réponses manquantes.
+            $out[] = (object) ['role' => 'user', 'content' => array_map($bloc, $attendus)];
+            $attendus = [];
+        }
+        if ($m->role === 'assistant') {
+            $attendus = [];
+            foreach ((array) $m->content as $b) if (is_object($b) && ($b->type ?? '') === 'tool_use' && isset($b->id)) $attendus[] = (string) $b->id;
+        }
+        $out[] = $m;
     }
     return $out;
 }
@@ -174,7 +223,8 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
             $fini = true;
             continue;
         }
-        [$txt, $err] = tr_outil_executer($nom, $b->input, $ctx);
+        try { [$txt, $err] = tr_outil_executer($nom, $b->input, $ctx); }
+        catch (Throwable $e) { [$txt, $err] = ['Erreur : ' . tr_sans_secret($e->getMessage()), true]; }
         if (in_array($nom, ['lire_fichier', 'chercher_code', 'lister_fichiers', 'chercher_classes'], true) && !$err) {
             $src = trim(($b->input->depot ?? '') . (isset($b->input->chemin) ? '/' . $b->input->chemin : ''), '/');
             if ($src === '' && $nom === 'chercher_code') $src = 'code : ' . mb_substr((string) ($b->input->motif ?? ''), 0, 40);
