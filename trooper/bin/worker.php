@@ -8,4 +8,4 @@ require is_file(__DIR__ . '/lib/tout.php') ? __DIR__ . '/lib/tout.php' : dirname
 set_time_limit(0);
 ignore_user_abort(true);
 $a = (string) ($argv[1] ?? '');
-if (ctype_digit($a)) tr_worker((int) $a); else tr_tache($a);
+if (ctype_digit($a)) tr_worker((int) $a); else echo tr_tache($a), "\n";
