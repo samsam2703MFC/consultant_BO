@@ -20,7 +20,14 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   les contrôles (`con_aq_controle.visite_id`) entrent dans le rapport (`suQualite*`). Maquettes et choix :
   `formation/docs/maquettes/autocontrole-qualite/LISEZMOI.md`.
 - **Crons** : `consultant/bin/rapports_cron.sh`, `consultant/bin/visites_cron.sh`, `consultant/bin/stock_cron.sh`,
-  `consultant/bin/helpdesk_cron.sh` (relances SMS du helpdesk) ; `consultant/bin/push_stock.php`.
+  `consultant/bin/helpdesk_cron.sh` (relances SMS du helpdesk), `consultant/bin/ia_controles_cron.sh` (le contrôle IA
+  automatique, à :01 et :31) ; `consultant/bin/push_stock.php`.
+- **Contrôle IA automatique** (28/11/2026, `src/ia_controles_auto.php`) : toutes les 30 minutes aux heures réglées
+  (07:00–22:00 par défaut), les photos à contrôler sans proposition passent à l'IA (`iaProposerUne`, la même proposition
+  que l'écran, gardée dans `con_cq_ia`) ; quand la file est vide, un SMS à Sam (par défaut celui des SMS au bureau du
+  helpdesk). L'IA propose seulement : rien ne part au panel sans le consultant. Réglage dans la bande de l'assistant
+  (Contrôle des tâches, mode assisté) ; routes `GET|PUT /ia/controles/auto`, `POST /ia/controles/auto/lancer`,
+  `GET /ia/controles/cron?jeton=`. Tests : `php consultant/bin/tests_ia_controles_auto.php`.
 - **Lit en direct** des tables d'autres applications (ERP TF Buddy, PWA consultant `mac_*`) : écart connu, à passer par
   leurs API (REORG_PLAN.md §8).
 - **Absences de Mon équipe** (27/11/2026, `panel/src/equipe_absences.php`) : l'équipe de la visite (`viEquipeJour`) montre une

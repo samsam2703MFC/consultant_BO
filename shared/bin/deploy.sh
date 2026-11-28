@@ -736,6 +736,7 @@ chmod +x "$TARGET_DIR/consultant/bin/stock_cron.sh"
 chmod +x "$TARGET_DIR/pilotage-reseau/bin/hr_dimona_cron.sh"
 chmod +x "$TARGET_DIR/panel/bin/boite_cron.sh"
 chmod +x "$TARGET_DIR/consultant/bin/helpdesk_cron.sh"
+chmod +x "$TARGET_DIR/consultant/bin/ia_controles_cron.sh"
 chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
 # /etc/cron.d plutôt qu'un crontab édité à la main : le fichier se réécrit à
 # chaque livraison, sans jamais empiler de doublon. Minute 5 pour laisser
@@ -762,6 +763,10 @@ chmod +x "$TARGET_DIR/formation/bin/examens_cron.sh"
   # Le helpdesk des franchisés : les relances SMS des demandes sans réponse (tous les 7 jours, à 08:30 les jours
   # ouvrés) ; hors de ces heures, l'appel ne lit rien (consultant/src/helpdesk.php).
   echo "*/10 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/helpdesk_cron.sh >/dev/null 2>&1"
+  # Le contrôle IA automatique : toutes les 30 minutes (à :01 et :31), les photos à contrôler sans proposition passent
+  # à l'IA, puis un SMS prévient Sam ; hors des heures réglées (07:00–22:00 par défaut), l'appel ne lit rien
+  # (consultant/src/ia_controles_auto.php, 28/11/2026).
+  echo "1,31 * * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/consultant/bin/ia_controles_cron.sh >/dev/null 2>&1"
   # Examens théoriques : la relecture mensuelle des sources (chaque jour à 06:20 ; ne relit que si rien ne l'a été ce
   # mois-ci — formation/src/examens.php, exReleveAuto).
   echo "20 6 * * * root ALIAS_PATH=${ALIAS_PATH} ${TARGET_DIR}/formation/bin/examens_cron.sh >/dev/null 2>&1"
