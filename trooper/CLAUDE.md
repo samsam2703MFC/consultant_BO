@@ -104,3 +104,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Historique réparé à la lecture** (`tr_messages_reparer`, `src/agent.php`) : un tour coupé pendant l'exécution des
   outils laissait des `tool_use` sans `tool_result` et l'API refusait toute la suite. Test :
   `php trooper/tests/reparation_historique.php`.
+- **Les outils côté serveur** (recherche web, lecture de page : l'API y fait tourner du code ; 28/11/2026, erreur
+  « unexpected tool_use_id found in code_execution_tool_result blocks ») : un tour en pause (`pause_turn`) est renvoyé
+  tel quel et la suite COMPLÈTE la même réponse (`tr_message_completer`) ; à la lecture, deux réponses de Troop à la
+  suite sont fusionnées et les résultats serveur sans appel retirés (`tr_messages_paires_serveur`) ; après un relais
+  (`fallback`), la règle de la documentation (`tr_contenu_rejouable` : paires serveur gardées, réflexion, `tool_use`
+  et appels serveur sans résultat retirés avant la frontière).

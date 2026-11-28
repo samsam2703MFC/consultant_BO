@@ -326,17 +326,33 @@ function tr_flux_appliquer(stdClass $e, stdClass $evt): void {
  * Le bloc fallback reste exactement à sa place.
  */
 function tr_contenu_rejouable(array $content): array {
+    // Règle de l'API après un relais en cours de réponse (28/11/2026, relue dans la documentation) : AVANT le dernier
+    // bloc « fallback », on retire thinking, redacted_thinking, tool_use, tout server_tool_use sans son résultat, et
+    // tout autre bloc interne inconnu ; le texte, les paires d'outils serveur (appel + résultat) et tout ce qui suit la
+    // frontière repartent tels quels, le bloc « fallback » à sa place. Avant, Troop retirait tous les appels serveur mais
+    // gardait certains résultats : « unexpected tool_use_id found in …_tool_result blocks ».
     $der = -1;
     foreach ($content as $i => $b) if (($b->type ?? '') === 'fallback') $der = $i;
     if ($der < 0) return $content;
+    $appels = []; $resultats = [];
+    foreach ($content as $b) {
+        if (($b->type ?? '') === 'server_tool_use' && isset($b->id)) $appels[(string) $b->id] = true;
+        elseif (tr_resultat_serveur($b)) $resultats[(string) $b->tool_use_id] = true;
+    }
     $out = [];
     foreach ($content as $i => $b) {
         $t = $b->type ?? '';
-        if ($i < $der && in_array($t, ['thinking', 'redacted_thinking', 'tool_use', 'server_tool_use'], true)) continue;
-        if ($i < $der && !in_array($t, ['text', 'fallback', 'web_search_tool_result', 'web_fetch_tool_result'], true)) continue;
-        $out[] = $b;
+        if ($i >= $der) { $out[] = $b; continue; }
+        if ($t === 'text') $out[] = $b;
+        elseif ($t === 'server_tool_use' && isset($b->id) && isset($resultats[(string) $b->id])) $out[] = $b;
+        elseif (tr_resultat_serveur($b) && isset($appels[(string) $b->tool_use_id])) $out[] = $b;
     }
     return $out;
+}
+
+/** Un bloc résultat d'outil serveur (web_search_tool_result, code_execution_tool_result…), pas un tool_result du client. */
+function tr_resultat_serveur($b): bool {
+    return is_object($b) && isset($b->tool_use_id) && ($b->type ?? '') !== 'tool_result' && str_ends_with((string) ($b->type ?? ''), '_tool_result');
 }
 
 /** Le texte d'une réponse (tous ses blocs text, dans l'ordre). */

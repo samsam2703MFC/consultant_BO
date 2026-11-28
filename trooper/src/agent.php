@@ -49,6 +49,19 @@ function tr_message_ajouter(int $conv, string $role, $contenu, string $modele = 
         'modele' => $modele, 'conso' => $conso === null ? null : json_encode($conso), 'cree' => tr_maintenant()]);
 }
 
+/** Complète la dernière réponse de Troop (la suite d'un tour mis en pause) : un seul message assistant pour tout le tour. */
+function tr_message_completer(int $conv, array $suite, string $modele = '', $conso = null): void {
+    $r = tr_un("SELECT id, role, contenu, conso FROM troop_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1", [$conv]);
+    if (!$r || $r['role'] !== 'assistant') { tr_message_ajouter($conv, 'assistant', $suite, $modele, $conso); return; }
+    $avant = json_decode((string) $r['contenu']) ?: [];
+    $j = json_encode(array_merge((array) $avant, $suite), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($j === false) throw new RuntimeException('message illisible : ' . json_last_error_msg());
+    // La consommation des deux parties s'additionne (le crédit estimé de la roue la lit).
+    $c = json_decode((string) ($r['conso'] ?? ''), true) ?: [];
+    foreach ((array) json_decode((string) json_encode($conso), true) as $k => $v) if (is_int($v) || is_float($v)) $c[$k] = ($c[$k] ?? 0) + $v;
+    tr_maj('troop_messages', (int) $r['id'], ['contenu' => $j, 'modele' => $modele, 'conso' => json_encode($c)]);
+}
+
 /** Les messages tels qu'on les renvoie à l'API (objets : {} reste {}). */
 function tr_messages(int $conv): array {
     $out = [];
@@ -109,6 +122,40 @@ function tr_messages_reparer(array $msgs): array {
         $out[] = $m;
     }
     $poserSystemes();
+    return tr_messages_paires_serveur($out);
+}
+
+/**
+ * Les outils côté serveur (recherche web, lecture de page, exécution de code) : deux réponses de Troop à la suite (la
+ * suite d'un tour en pause, rangée à part avant le 28/11/2026) n'en font qu'une ; un résultat d'outil serveur sans son
+ * appel plus haut dans la même réponse est retiré ; un appel serveur sans résultat aussi, sauf dans la dernière
+ * réponse (un tour en pause que le serveur va reprendre).
+ */
+function tr_messages_paires_serveur(array $msgs): array {
+    $out = [];
+    foreach ($msgs as $m) {
+        $prec = $out ? $out[count($out) - 1] : null;
+        if ($m->role === 'assistant' && $prec && $prec->role === 'assistant' && is_array($prec->content) && is_array($m->content)) {
+            $prec->content = array_merge($prec->content, $m->content);
+            continue;
+        }
+        $out[] = $m;
+    }
+    $n = count($out);
+    foreach ($out as $k => $m) {
+        if ($m->role !== 'assistant' || !is_array($m->content)) continue;
+        $vus = []; $resultats = [];
+        foreach ($m->content as $b) if (tr_resultat_serveur($b)) $resultats[(string) $b->tool_use_id] = true;
+        $garde = [];
+        foreach ($m->content as $b) {
+            if (is_object($b) && ($b->type ?? '') === 'server_tool_use' && isset($b->id)) {
+                if ($k < $n - 1 && !isset($resultats[(string) $b->id])) continue;   // appel resté sans résultat
+                $vus[(string) $b->id] = true;
+            } elseif (tr_resultat_serveur($b) && !isset($vus[(string) $b->tool_use_id])) continue;   // résultat sans appel avant lui
+            $garde[] = $b;
+        }
+        $m->content = $garde ?: [(object) ['type' => 'text', 'text' => '(réponse interrompue)']];
+    }
     return $out;
 }
 
@@ -166,12 +213,13 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
     $role = $ctx['role'] ?? 'troop';
     $res = ['texte' => '', 'stop' => '', 'modele' => '', 'sources' => [], 'rapport' => null, 'resume' => null, 'tours' => 0];
     $emit = fn(string $t, array $d = []) => $emettre ? $emettre($t, $d) : null;
+    $suite = false; $pauses = 0;   // la dernière réponse était en pause (pause_turn) : on la renvoie telle quelle, le serveur reprend
     for ($i = 0; $i < $max; $i++) {
         if (isset($ctx['continuer']) && !($ctx['continuer'])()) { $res['stop'] = 'arret'; break; }
         $msgs = tr_messages((int) $conv['id']);
         $der = end($msgs);
         // Reprise : la dernière réponse attend ses résultats d'outils.
-        if ($der && $der->role === 'assistant') {
+        if (!$suite && $der && $der->role === 'assistant') {
             $appels = array_values(array_filter((array) $der->content, fn($b) => ($b->type ?? '') === 'tool_use'));
             if (!$appels) break;
             $fin = tr_executer_appels($appels, $conv, $ctx, $emit, $res);
@@ -200,7 +248,10 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             throw $e;
         }
         $content = tr_contenu_rejouable($msg->content);
-        tr_message_ajouter((int) $conv['id'], 'assistant', $content, (string) ($msg->model ?? ''), $msg->usage ?? null);
+        // La suite d'un tour en pause complète la même réponse : deux messages assistant à la suite, l'API lit un résultat
+        // d'outil serveur sans son appel (« code_execution_tool_result … must have a corresponding server_tool_use »).
+        if ($suite) tr_message_completer((int) $conv['id'], $content, (string) ($msg->model ?? ''), $msg->usage ?? null);
+        else tr_message_ajouter((int) $conv['id'], 'assistant', $content, (string) ($msg->model ?? ''), $msg->usage ?? null);
         $u = $msg->usage ?? new stdClass();
         $jetons = (int) ($u->input_tokens ?? 0) + (int) ($u->cache_read_input_tokens ?? 0) + (int) ($u->cache_creation_input_tokens ?? 0) + (int) ($u->output_tokens ?? 0);
         tr_q('UPDATE troop_conversations SET jetons = ?, maj = ? WHERE id = ?', [$jetons, tr_maintenant(), (int) $conv['id']]);
@@ -208,7 +259,8 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
         $res['modele'] = (string) ($msg->model ?? $res['modele']);
         $res['stop'] = (string) ($msg->stop_reason ?? '');
         $res['tours']++;
-        if ($res['stop'] === 'pause_turn') continue;
+        $suite = $res['stop'] === 'pause_turn';
+        if ($suite) { if (++$pauses > 8) break; continue; }   // le serveur reprend là où il s'était arrêté (sans « Continue »)
         if ($res['stop'] === 'refusal') { $res['refus'] = (string) ($msg->stop_details->category ?? ''); break; }
         if ($res['stop'] !== 'tool_use') break;
         $appels = array_values(array_filter($content, fn($b) => ($b->type ?? '') === 'tool_use'));
