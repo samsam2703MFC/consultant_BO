@@ -14389,7 +14389,7 @@ class App {
     const nomN = n => ((this.zNiveaux().find(v => v.n === n) || {}).nom) || (n + '/5');
     const nomShop = id => ((pt.shops || []).find(x => String(x.shopId) === String(id)) || {}).shop || ('Boutique ' + id);
     const Lc = S.iaLeconsOuvert ? this.iaLeconsLire() : null;
-    return { dispo: dispo && !!J && J.configure !== false, etat, attente: attente > 0,
+    return { dispo: dispo && !!J && J.configure !== false, etat, attente: attente > 0, auto: this.valsIaAuto(),
       pct: items.length ? Math.round(100 * (items.length - attente) / items.length) : 0, accord, items, prets,
       tuiles: [{ cls: 'nc', n: nEcart, lib: nEcart > 1 ? 'écarts proposés' : 'écart proposé' },
         { cls: 'rv', n: nRevoir, lib: 'à revoir · confiance faible' },
@@ -14408,6 +14408,80 @@ class App {
       lecons: Lc ? (Lc.lecons || []).map(l => ({ date: this.fD(l.date), shop: nomShop(l.shopId), tache: nomT(l.tache),
         ia: nomN(l.niveau), vous: nomN(l.noteFinale), raison: l.raison || '', constat: (l.constats || [])[0] || '',
         retenue: !!l.lecon, basculer: () => this.iaLeconRetenir(l, !l.lecon) })) : [] };
+  }
+  /* --- Le contrôle IA automatique (src/ia_controles_auto.php, 28/11/2026) --------
+   *
+   * Toutes les 30 minutes, le serveur fait passer à l'IA les photos à contrôler sans proposition, puis un SMS
+   * prévient Sam. La bande de l'assistant en montre l'état et le réglage : heures, SMS, destinataires, et un passage
+   * à lancer tout de suite. L'IA propose seulement : rien ne part au panel sans la validation du consultant. */
+  iaAutoLire(force){
+    if ((this.D.iaAuto && !force) || this._iaAutoEnCours) { return; }
+    this._iaAutoEnCours = true;
+    readOne('/ia/controles/auto').then(r => { this._iaAutoEnCours = false; this.D.iaAuto = r || { indispo: true }; this.setState({}); });
+  }
+  iaAutoEcrire(champs, msg){
+    const A = this.D.iaAuto || {};
+    return this.api('PUT', '/ia/controles/auto', Object.assign({ actif: A.actif, debut: A.debut, fin: A.fin, sms: A.sms }, champs)).then(r => {
+      if (!r || r.ok === false) { this.setState({}); return null; }
+      this.D.iaAuto = r;
+      if (msg) { this.notify(msg); }
+      this.setState({});
+      return r;
+    });
+  }
+  /** Un passage tout de suite : il continue au serveur ; l'état et les propositions se relisent après. */
+  iaAutoLancer(){
+    if (this.state.iaAutoLance) { return; }
+    this.setState({ iaAutoLance: true });
+    this.api('POST', '/ia/controles/auto/lancer', {}).then(r => {
+      if (!r || r.ok === false) { this.setState({ iaAutoLance: false }); return; }
+      this.notify(r.lance ? 'Passage lancé : les propositions arrivent dans les minutes qui viennent, le SMS à la fin.'
+        : 'Passage fait : ' + (r.photos || 0) + ' photo' + ((r.photos || 0) > 1 ? 's' : '') + ' analysée' + ((r.photos || 0) > 1 ? 's' : '') + '.');
+      setTimeout(() => {
+        this._iaJ = {}; this._iaJLu = {};
+        this.setState({ iaAutoLance: false });
+        this.iaAutoLire(true);
+      }, r.lance ? 90000 : 0);
+    });
+  }
+  valsIaAuto(){
+    const S = this.state;
+    this.iaAutoLire();
+    const A = this.D.iaAuto;
+    if (!A || A.indispo) { return { lu: false, ligne: A ? 'état indisponible' : 'lecture…' }; }
+    const pl = (n, s1, s2) => n + ' ' + (n > 1 ? s2 : s1);
+    const D = A.dernier;
+    const dernier = !D ? 'pas encore de passage'
+      : 'dernier passage le ' + this.fD(String(D.le).slice(0, 10)) + ' à ' + String(D.le).slice(11, 16) + ' : '
+        + (D.erreur ? 'arrêté — ' + D.erreur
+          : D.photos ? pl(D.photos, 'photo analysée', 'photos analysées') + (D.reste ? ', ' + D.reste + ' en file' : '')
+          : 'rien de nouveau');
+    const qui = (A.destinataires || []).map(d => d.nom || d.lisible || d.tel).filter(Boolean).join(', ');
+    const sms = !A.sms ? 'SMS coupé' : !qui ? 'SMS : aucun destinataire' : !A.fournisseur ? 'SMS : aucun fournisseur réglé' : 'SMS à ' + qui + ' quand c’est fait';
+    const draft = S.iaAutoDest || (A.destinataires || []).map(d => ({ nom: d.nom || '', tel: d.tel || '' }));
+    const majDest = (i, champ) => e => {
+      const L = (this.state.iaAutoDest || draft).map(x => Object.assign({}, x));
+      if (L[i]) { L[i][champ] = String(e.target.value); }
+      this.setState({ iaAutoDest: L });
+    };
+    const heure = champ => e => { const v = String(e.target.value || ''); if (/^\d{2}:\d{2}$/.test(v) && v !== A[champ]) { this.iaAutoEcrire({ [champ]: v }, (champ === 'debut' ? 'Premier passage à ' : 'Dernier passage à ') + v); } };
+    const Ds = A.dernierSms;
+    return { lu: true, actif: !!A.actif, cle: A.cle !== false,
+      ligne: !A.cle ? 'aucune clé Anthropic au serveur' : !A.actif ? 'coupé' : 'toutes les 30 min de ' + A.debut + ' à ' + A.fin,
+      dernier, sms, ouvert: !!S.iaAutoOuvert,
+      basculer: () => this.setState({ iaAutoOuvert: !S.iaAutoOuvert, iaAutoDest: null }),
+      debut: A.debut, fin: A.fin, smsOn: !!A.sms, defaut: !!A.destinatairesDefaut,
+      setActif: e => this.iaAutoEcrire({ actif: !!e.target.checked }, e.target.checked ? 'Contrôle automatique allumé' : 'Contrôle automatique coupé'),
+      setSms: e => this.iaAutoEcrire({ sms: !!e.target.checked }, e.target.checked ? 'SMS de fin allumé' : 'SMS de fin coupé'),
+      setDebut: heure('debut'), setFin: heure('fin'),
+      dest: draft.map((d, i) => ({ nom: d.nom, tel: d.tel, setNom: majDest(i, 'nom'), setTel: majDest(i, 'tel'),
+        retirer: () => this.setState({ iaAutoDest: (this.state.iaAutoDest || draft).filter((_, j) => j !== i) }) })),
+      ajouter: () => this.setState({ iaAutoDest: (this.state.iaAutoDest || draft).concat([{ nom: '', tel: '' }]) }),
+      destModifie: !!S.iaAutoDest,
+      enregistrerDest: () => this.iaAutoEcrire({ destinataires: this.state.iaAutoDest || draft }, 'Destinataires du SMS enregistrés')
+        .then(r => { if (r) { this.setState({ iaAutoDest: null }); } }),
+      lance: !!S.iaAutoLance, lancer: () => this.iaAutoLancer(),
+      dernierSms: Ds && Ds.texte ? Ds.texte : '', dernierSmsLe: Ds && Ds.le ? this.fD(String(Ds.le).slice(0, 10)) + ' à ' + String(Ds.le).slice(11, 16) : '' };
   }
   /** La validation finale : une ligne par note proposée, modifiable avant l'envoi. */
   valsIaRecap(ia, seuil){

@@ -2376,6 +2376,7 @@ function tplIaBande(a, x, card){
     <div class="ia-band" style="${card}">
       <div class="t"><span class="tag">✦ Assistant de notation</span><span class="s">${esc(a.etat)}</span>${a.accord ? `<span class="acc">${esc(a.accord)}</span>` : ''}</div>
       ${a.attente ? `<div class="ia-prog"><i style="width:${a.pct}%"></i></div>` : ''}
+      ${a.auto ? tplIaAuto(a.auto, x) : ''}
       ${a.dispo && a.items.length ? `<div class="k">
         ${a.tuiles.map(t => `<div class="ia-k ${t.cls}"><b>${t.n}</b><span>${esc(t.lib)}</span></div>`).join('')}
         <div class="ia-act">
@@ -2398,6 +2399,33 @@ function tplIaBande(a, x, card){
             </div>`).join('')}</div>`}
       </div>` : ''}
     </div>`;
+}
+
+/* Le contrôle IA automatique (28/11/2026) : l'état sur une ligne, le réglage dépliable. */
+function tplIaAuto(u, x){
+  const { esc } = x;
+  return `
+      <div class="ia-auto">
+        <span class="lb">⟳ Contrôle automatique</span>
+        <span class="v">${esc(u.ligne)}${u.lu ? ` · ${esc(u.dernier)} · ${esc(u.sms)}` : ''}</span>
+        ${u.lu ? `<button type="button" ${x.A(u.basculer)} class="ia-lien">Réglages ${u.ouvert ? '▴' : '▾'}</button>` : ''}
+      </div>
+      ${u.lu && u.ouvert ? `
+      <div class="ia-auto-r">
+        <label class="c"><input type="checkbox" ${x.C(u.setActif)} ${u.actif ? 'checked' : ''}> Toutes les 30 minutes, de
+          <input type="time" ${x.C(u.setDebut)} value="${esc(u.debut)}" aria-label="Premier passage"> à
+          <input type="time" ${x.C(u.setFin)} value="${esc(u.fin)}" aria-label="Dernier passage"></label>
+        <label class="c"><input type="checkbox" ${x.C(u.setSms)} ${u.smsOn ? 'checked' : ''}><span class="t">Un SMS quand toutes les photos sont passées (sans lien)</span></label>
+        <div class="d">
+          <div class="h">Destinataires du SMS${u.defaut ? ' — par défaut, Sam tel qu’il est dans les SMS au bureau du helpdesk' : ''}</div>
+          ${u.dest.map(d => `
+          <div class="l"><input ${x.C(d.setNom)} value="${esc(d.nom)}" placeholder="Nom" aria-label="Nom"><input ${x.C(d.setTel)} value="${esc(d.tel)}" placeholder="+32 470 12 34 56" inputmode="tel" aria-label="Numéro"><button type="button" ${x.A(d.retirer)} class="ia-lien">retirer</button></div>`).join('')}
+          <div class="l"><button type="button" ${x.A(u.ajouter)} class="ia-lien">+ Ajouter</button>${u.destModifie ? `<button type="button" ${x.A(u.enregistrerDest)} class="ia-btn">Enregistrer les destinataires</button>` : ''}</div>
+        </div>
+        <div class="l"><button type="button" ${x.A(u.lance ? null : u.lancer)} class="ia-sec" ${u.lance ? 'disabled' : ''}>${u.lance ? 'Passage en cours…' : 'Lancer un passage maintenant'}</button>
+          ${u.dernierSms ? `<span class="s">Dernier SMS, le ${esc(u.dernierSmsLe)} : « ${esc(u.dernierSms)} »</span>` : ''}</div>
+        <div class="n">L’IA propose seulement : rien ne part au panel sans votre validation. Une photo n’est payée qu’une fois ; un passage dure au plus quatre minutes d’IA, la suite passe au suivant, et le SMS part quand tout est passé.</div>
+      </div>` : ''}`;
 }
 
 /* La validation finale : chaque note proposée, modifiable, cochée ou non ;
