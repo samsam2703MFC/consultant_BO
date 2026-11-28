@@ -17,6 +17,57 @@ window.Voix = (function () {
   let ctxAudio = null, debloque = false, sequence = false;
 
   function regler(r) { Object.assign(reglages, r); }
+
+  /* La bouche fluide (design v2, 28/11/2026) : la phrase devient une suite de cibles (buildTimeline : phonèmes du
+     français, mots liés, accent de fin de groupe), lissées (sampleMouth : coarticulation, anticipation de 35 ms) et
+     suivies par un ressort (MouthSpring), à chaque image. L'horloge : le minutage d'ElevenLabs quand il est là, sinon la
+     vitesse de la voix recalée sur chaque début de mot (événements « boundary »). */
+  const RAIDEUR = { chuchote: 30, parle: 38, crie: 44, hurle: 50 }, ENERGIE = { chuchote: 0.85, parle: 1, crie: 1.08, hurle: 1.15 };
+  let bouche = null;
+  const fluide = () => !!(T() && T().buildTimeline && T().MouthSpring && window.requestAnimationFrame);
+  function boucheDemarrer(dit, mode, vitesse, horloge) {
+    const R = T();
+    if (bouche) cancelAnimationFrame(bouche.raf);
+    const b = { tl: R.buildTimeline(dit), mode, clock: 0, vitesse: vitesse || 1, horloge, sync: null, fini: false, finLe: 0,
+      spring: R.MouthSpring(RAIDEUR[mode] || 38), last: performance.now(), k: (R.SPEECH[mode] || R.SPEECH.parle).k };
+    const image = (now) => {
+      if (bouche !== b) return;
+      const dt = Math.max(0, (now - b.last) / 1000); b.last = now;
+      const h = b.horloge ? b.horloge() : null;
+      if (h != null) b.clock = h;
+      else {
+        b.clock += dt * 1000 * b.vitesse;
+        if (b.sync != null) { const e = b.sync - b.clock; b.clock += e * Math.min(1, dt * 10); if (Math.abs(e) < 4) b.sync = null; }
+      }
+      b.clock = Math.min(Math.max(0, b.clock), b.tl.duration);
+      const p = b.fini ? b.spring.step(R.MOUTH.rest, dt) : b.spring.step(R.sampleMouth(b.tl, b.clock, { energy: ENERGIE[mode] || 1 }), dt);
+      surVis(Object.assign({}, p), mode, R.headBob(p, b.k));
+      if (b.fini && now - b.finLe > 320) { bouche = null; surVis(null, mode); return; }
+      b.raf = requestAnimationFrame(image);
+    };
+    bouche = b; b.raf = requestAnimationFrame(image);
+    return b;
+  }
+  /** Le navigateur annonce le mot qui commence (caractère n° c du texte dit) : on recale l'horloge dessus. */
+  function boucheMot(c) {
+    if (!bouche) return;
+    const w = bouche.tl.words, i = w.findIndex(x => c >= x.start && c < x.end);
+    if (i >= 0) bouche.sync = w[i].t;
+  }
+  function boucheFinir() { if (bouche && !bouche.fini) { bouche.fini = true; bouche.finLe = performance.now(); } }
+  function boucheArreter() { if (bouche) cancelAnimationFrame(bouche.raf); bouche = null; }
+  /** L'horloge d'ElevenLabs : l'instant de chaque mot dans l'audio (alignement) ↔ son instant dans la timeline,
+   *  interpolés ; rend une fonction (temps de l'audio en ms) → temps de la timeline. */
+  function horlogeEleven(tl, debuts, dureeAudioMs) {
+    const a = [[0, 0]];
+    tl.words.forEach(w => { const s = debuts[w.start]; if (s != null && s * 1000 > a[a.length - 1][0]) a.push([s * 1000, w.t]); });
+    a.push([Math.max(dureeAudioMs, a[a.length - 1][0] + 1), tl.duration]);
+    return (ms) => {
+      let i = 1; while (i < a.length - 1 && a[i][0] < ms) i++;
+      const [x0, y0] = a[i - 1], [x1, y1] = a[i];
+      return y0 + (y1 - y0) * Math.max(0, Math.min(1, (ms - x0) / Math.max(1, x1 - x0)));
+    };
+  }
   function voixFr() { return synth ? T().frenchVoices(synth.getVoices()) : []; }
   function voixChoisie() {
     if (!synth) return null;
@@ -66,7 +117,7 @@ window.Voix = (function () {
     const vitesse = m.voice.rate * vs.rate * reglages.vitesse;
     const mots = R.words(dit);
     const ce = ++run, vivant = () => ce === run;
-    const fini = () => { if (!vivant()) return; effacer(); surVis(null, mode); enCours = false; res(); if (!file.length) { sequence = false; bip('fin'); } suivant(); };
+    const fini = () => { if (!vivant()) return; effacer(); if (bouche) boucheFinir(); else surVis(null, mode); enCours = false; res(); if (!file.length) { sequence = false; bip('fin'); } suivant(); };
     const jouerMot = (i) => {
       const w = mots[i]; if (!w) return;
       let j = 0;
@@ -92,13 +143,15 @@ window.Voix = (function () {
       u.lang = reglages.langue; if (v) u.voice = v;
       u.pitch = Math.max(0.1, Math.min(2, hauteur)); u.rate = Math.max(0.5, Math.min(2, vitesse)); u.volume = m.voice.volume;
       let recu = false;
-      u.onstart = () => { if (!vivant()) return; jouerMot(0); plus(() => { if (!recu && vivant()) minuterie(1); }, 900); };
-      u.onboundary = (e) => { if (!vivant() || (e.name && e.name !== 'word')) return; const i = mots.findIndex(w => e.charIndex >= w.start && e.charIndex < w.end); if (i > 0) { recu = true; jouerMot(i); } };
+      const fl = fluide();
+      u.onstart = () => { if (!vivant()) return; if (fl) { boucheDemarrer(dit, mode, vitesse, null); return; } jouerMot(0); plus(() => { if (!recu && vivant()) minuterie(1); }, 900); };
+      u.onboundary = (e) => { if (!vivant() || (e.name && e.name !== 'word')) return; if (fl) { boucheMot(e.charIndex); return; } const i = mots.findIndex(w => e.charIndex >= w.start && e.charIndex < w.end); if (i > 0) { recu = true; jouerMot(i); } };
       u.onend = fini; u.onerror = fini;
       // Filet : certaines voix ne rendent jamais onend.
       plus(() => { if (vivant() && enCours) fini(); }, Math.max(4000, dit.length * 160 / vitesse));
       synth.speak(u);
-    } else minuterie(0);
+    } else if (fluide()) { const b = boucheDemarrer(dit, mode, vitesse, null); plus(fini, b.tl.duration / vitesse + 120); }
+    else minuterie(0);
   }
 
   /* ElevenLabs : l'audio vient du serveur avec le minutage de chaque caractère ; la bouche se cale dessus, et l'effet
@@ -125,11 +178,19 @@ window.Voix = (function () {
     src.onended = () => { try { osc.stop(); } catch (e) {} sourceEl = null; fini(); };
     // La bouche : chaque mot à l'instant où ElevenLabs le prononce.
     const a = j.alignement || {}, debuts = a.character_start_times_seconds || [];
+    if (fluide()) {
+      const tl = T().buildTimeline(dit), h = horlogeEleven(tl, debuts, buf.duration * 1000);
+      const debut = c.currentTime + 0.01;
+      boucheDemarrer(dit, mode, vitesse, () => h(Math.max(0, (c.currentTime - debut) * 1000 * vitesse)));
+      osc.start(debut); src.start(debut);
+      return;
+    }
     mots.forEach((w, i) => { const t = debuts[w.start]; plus(() => { if (vivant()) jouerMot(i); }, (t != null ? t : i * 0.3) * 1000 / vitesse); });
     osc.start(); src.start();
   }
 
   function stop() {
+    boucheArreter();
     if (sourceEl) { try { sourceEl.stop(); } catch (e) {} sourceEl = null; }
     run++; effacer();
     file.forEach(x => x.res()); file = [];
@@ -209,6 +270,7 @@ window.Voix = (function () {
     parle: () => enCours || file.length > 0,
     peutEcouter: !!Reco || peutEnregistrer, peutParler: !!synth,
     surVisemes(f) { surVis = f; },
+    fluide,
   };
 })();
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
