@@ -1,0 +1,25 @@
+# CLAUDE.md — trooper/ (Troop, l'assistant vocal du PDG · L'Atelier By)
+
+Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
+
+## Ce dossier (ajouté le 28/11/2026, demande de Sam : « push it on consultant bo, and online »)
+- `public/trooper/` : la page mobile (onglets Trooper · Questions · Mémoire, roue des réglages) et son API à côté
+  d'elle (`public/trooper/api/*.php`), servie à `/trooper/` (alias Apache de `shared/bin/deploy.sh`).
+- `src/` : le code serveur (base, schéma, caractère, Claude, dépôts, outils, boucle, missions). Il ne se charge PAS
+  dans l'API du cockpit (`trooper` n'est pas dans `DEPOT_DOMAINES`) : chaque fichier commence par
+  `defined('TROOPER') || exit;`.
+- `bin/worker.php` : un sous-agent, dans son propre processus (lancé par l'ordonnanceur de `src/missions.php`).
+- `tests/e2e_trooper.php` : le test de bout en bout (faux serveur Claude `tests/faux_claude.php`, SQLite, vrais
+  processus) : `php trooper/tests/e2e_trooper.php`.
+
+## Règles propres
+- **Tables** : préfixe `troop_` (troop_reglages, troop_regles, troop_regles_hist, troop_conversations, troop_messages,
+  troop_questions, troop_missions, troop_actions, troop_memoire, troop_depots, troop_classes, troop_api,
+  troop_dossier), créées au premier appel (`src/schema.php`). Aucune autre table n'est écrite.
+- **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
+  clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles`.
+- **Accès** : le mot de passe du SIÈGE (même cookie signé `cockpit_s` que le cockpit), même quand le cockpit est en
+  mode « ouvert » : Troop ouvre la mémoire de l'entreprise et la clé Claude. Il ne crée jamais ce mot de passe.
+- **Dossier privé** : `/var/lib/consulant_bo/prive/trooper` (copies des dépôts GitHub, journal des sous-agents).
+- **Même code que WSB** : la source est `projets/trooper/` du dépôt WSB (samsam2703MFC/WSB), où le même code tourne
+  en projet `wsm` ; `src/base.php` reconnaît la maison (`tr_cockpit()`). Un changement se fait des deux côtés.

@@ -11,6 +11,7 @@ Le portail Commercial (`commercial/`, `sm_`, servi à `/commercial/`) s'y est aj
 | Pilotage (consultant) | `consultant/` | `con_` |
 | Dashboard / day panel franchisé | `panel/` | `panel_` |
 | Commercial (portail du commercial B2B, ajouté le 19/11/2026) | `commercial/` | `sm_` |
+| Trooper, l'assistant vocal du PDG (ajouté le 28/11/2026) | `trooper/` | `troop_` |
 | Partagé | `shared/` | noms conservés (`ceo_shop`, `ceo_app_setting`, `ceo_journal_entry`, `erp_cles`…) |
 | Hors périmètre | `pilotage-reseau/` | copie de l'ERP (`pilotage-reseau/apps/production`, base `erp`), module RH (`hr_dimona_*`) |
 

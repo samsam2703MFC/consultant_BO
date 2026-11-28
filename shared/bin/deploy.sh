@@ -43,7 +43,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # consultant/, panel/, pilotage-reseau/), et TARGET_DIR/public est le site ASSEMBLÉ (shared/bin/assembler_public.php) :
 # des liens vers le public/ de chaque domaine, et les fichiers déposés (uploads/), qui ne bougent pas.
 REPO_SRC="$(cd "$SCRIPT_DIR/../.." && pwd)"
-DOMAINES_CODE="shared marketing formation consultant panel commercial"
+DOMAINES_CODE="shared marketing formation consultant panel commercial trooper"
 
 log()  { printf '\033[1;34m[deploy]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[deploy]\033[0m %s\n' "$*"; }
@@ -219,6 +219,8 @@ chmod -R u+rwX,g+rX "$TARGET_DIR/public/uploads"
 # qui chiffre le profil des employés et les photos chiffrées de leur carte d'identité (src/profil_employe.php).
 # Perdre profil.key rend ces données illisibles : il se sauvegarde avec la base.
 mkdir -p /var/lib/consulant_bo/prive/cartes
+# Trooper (28/11/2026) : les copies des dépôts GitHub et le journal de ses sous-agents (prive/trooper, à www-data).
+mkdir -p /var/lib/consulant_bo/prive/trooper
 # La clé maître du module RH / Dimona (01/11/2026) : tirée une fois, ici, pour qu'elle appartienne à www-data
 # (l'API et le cron du module tournent sous www-data ; une clé créée par root leur serait illisible). Elle
 # chiffre les clés privées des certificats, les NISS et les jetons ONSS : elle se sauvegarde avec la base.
@@ -227,7 +229,7 @@ if [[ ! -s /var/lib/consulant_bo/prive/hr_dimona.key ]]; then
   ( umask 077; head -c 32 /dev/urandom | base64 > /var/lib/consulant_bo/prive/hr_dimona.key )
 fi
 chown -R www-data:www-data /var/lib/consulant_bo/prive
-chmod 700 /var/lib/consulant_bo/prive /var/lib/consulant_bo/prive/cartes
+chmod 700 /var/lib/consulant_bo/prive /var/lib/consulant_bo/prive/cartes /var/lib/consulant_bo/prive/trooper
 # Le parent doit se TRAVERSER (x) pour que www-data atteigne prive/ : créé par root, /var/lib/consulant_bo ne
 # l'était pas (mesuré le 01/11/2026 — le module RH, en ligne de commande sous www-data comme sous Apache, n'y
 # accédait pas). 711 : on passe, on ne liste pas ; prive/ reste 700 à www-data.
@@ -382,6 +384,12 @@ AliasMatch ^/commercial/api/cockpit(/.*)?\$ ${TARGET_DIR}/public/api/index.php
 # Avant « Alias /commercial/ ».
 Alias /commercial/assets/ ${TARGET_DIR}/public/assets/
 Alias /commercial/ ${TARGET_DIR}/public/commercial/
+# Trooper (« Troop »), l'assistant vocal du PDG (28/11/2026) : la page (public/trooper) et son API juste à côté
+# (public/trooper/api/*.php), derrière le mot de passe du siège (cookie du cockpit). Le site du cockpit sert aussi ses
+# fichiers (${ALIAS_PATH}/trooper/, site assemblé) : retour à /trooper/, comme le portail Commercial.
+RedirectMatch 301 ^/trooper\$ /trooper/
+RedirectMatch 301 ^${ALIAS_PATH}/trooper(/.*)?\$ /trooper\$1
+Alias /trooper/ ${TARGET_DIR}/public/trooper/
 # Le module RH / Dimona à la racine du serveur, comme /formation/ (01/11/2026) : la page (public/hr) et son
 # API juste à côté d'elle (public/api/hr/index.php, routes /api/v1/erp/dimona/…).
 RedirectMatch 301 ^/hr\$ /hr/
@@ -1104,6 +1112,14 @@ log "Module RH : identité par la console franchisé — /webshop/api/bo/franchi
 hr_cli=$(runuser -u www-data -- php "$TARGET_DIR/pilotage-reseau/bin/hr_dimona_cron.php" --duree=1 2>&1 | tail -n 4 || true)
 log "Module RH : cron sous www-data → ${hr_cli:-OK, rien à relire}"
 [[ "$fm_page" == "200" ]] || warn "Formation : la page /formation/ ne répond pas 200 — alias Apache à vérifier."
+# Trooper : la page s'ouvre, l'API demande le mot de passe du siège (401), le worker se charge sous www-data.
+tr_page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "http://127.0.0.1/trooper/" 2>/dev/null || echo 000)
+tr_https=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://127.0.0.1/trooper/" 2>/dev/null || echo 000)
+tr_api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "http://127.0.0.1/trooper/api/etat.php" 2>/dev/null || echo 000)
+log "Trooper : /trooper/ → HTTP ${tr_page} (https ${tr_https}) ; API /trooper/api/etat.php → HTTP ${tr_api} (401 attendu : mot de passe du siège)"
+[[ "$tr_page" == "200" ]] || warn "Trooper : la page /trooper/ ne répond pas 200 — alias Apache à vérifier."
+tr_cli=$(runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" 0 2>&1 | tail -n 3 || true)
+log "Trooper : worker sous www-data → ${tr_cli:-OK}"
 
 if [[ $rc -eq 0 ]]; then
   log "Recette OK. Cockpit disponible sur ${PUBLIC_BASE}/"
