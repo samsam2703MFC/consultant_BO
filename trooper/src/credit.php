@@ -1,0 +1,117 @@
+<?php
+// ============================================================================
+//  Trooper — le crédit Anthropic dans la roue (28/11/2026, Sam : « rajoute dans
+//  la roue paramètres le montant de crédit chez Anthropic Console »).
+//
+//  Anthropic n'expose PAS le solde de crédits prépayés par API (vérifié dans la
+//  documentation de l'Admin API et de l'API Usage and Cost Analytics : le coût
+//  y est « avant application des crédits »). Le solde ne se lit que dans la
+//  Console (Facturation). Troop affiche donc un solde ESTIMÉ :
+//    solde relevé dans la Console (saisi dans la roue, avec sa date)
+//    − ce qui a été dépensé depuis :
+//      • avec une clé admin (sk-ant-admin…) : toute l'organisation, par
+//        GET /v1/organizations/analytics/cost (beta analytics-usage-cost-2026-08-24 ;
+//        31 jours au plus par requête ; données en retard de 4 à 24 h) ;
+//      • sans : les seules dépenses de Troop, comptées sur ses jetons (troop_messages.conso)
+//        au prix public des modèles.
+//  Résultat gardé 15 minutes (credit.cache).
+// ============================================================================
+declare(strict_types=1);
+defined('TROOPER') || exit;
+
+const TR_CREDIT_BETA = 'analytics-usage-cost-2026-08-24';
+const TR_CREDIT_CONSOLE = 'https://platform.claude.com/settings/billing';
+/** Prix publics en dollars par million de jetons : [entrée, sortie, lecture du cache]. L'écriture du cache : 1,25 × l'entrée. */
+const TR_PRIX_MODELES = [
+    'claude-fable-5-2' => [8.0, 40.0, 0.20], 'claude-mythos-5-2' => [8.0, 40.0, 0.20],
+    'claude-fable-5-1' => [10.0, 50.0, 1.0], 'claude-mythos-5-1' => [10.0, 50.0, 1.0], 'claude-fable-5' => [10.0, 50.0, 1.0],
+    'claude-opus-5-5' => [4.0, 20.0, 0.20], 'claude-opus-5' => [5.0, 25.0, 0.50], 'claude-opus-4' => [5.0, 25.0, 0.50],
+    'claude-sonnet-5-5' => [2.0, 10.0, 0.10], 'claude-sonnet-5' => [2.0, 10.0, 0.20], 'claude-sonnet-4' => [3.0, 15.0, 0.30],
+    'claude-haiku-5-5' => [0.10, 0.50, 0.01], 'claude-haiku-4' => [1.0, 5.0, 0.10],
+];
+
+/** [clé admin, d'où elle vient] : la roue, puis erp_cles (anthropic_admin_key), puis ANTHROPIC_ADMIN_KEY. */
+function tr_cle_admin(): array {
+    $v = trim((string) tr_reglage('anthropic.cle_admin', ''));
+    if ($v !== '') return [$v, 'réglage de Troop'];
+    if (tr_cockpit() && function_exists('erpCle')) {
+        $v = trim((string) erpCle('anthropic_admin_key'));
+        if ($v !== '') return [$v, 'erp_cles (anthropic_admin_key)'];
+    }
+    $v = trim((string) getenv('ANTHROPIC_ADMIN_KEY'));
+    return $v !== '' ? [$v, 'variable ANTHROPIC_ADMIN_KEY'] : ['', ''];
+}
+
+/** Le prix d'un modèle (le plus long préfixe connu ; Fable 5.2 par défaut). */
+function tr_prix_modele(string $modele): array {
+    $m = strtolower($modele); $meilleur = '';
+    foreach (array_keys(TR_PRIX_MODELES) as $k) if (str_starts_with($m, $k) && strlen($k) > strlen($meilleur)) $meilleur = $k;
+    return TR_PRIX_MODELES[$meilleur !== '' ? $meilleur : TR_MODELE_DEFAUT];
+}
+
+/** Ce que Troop a dépensé depuis une date, en dollars, d'après les jetons de ses réponses. */
+function tr_depense_troop(string $depuis): float {
+    $total = 0.0;
+    foreach (tr_tous("SELECT modele, conso FROM troop_messages WHERE role = 'assistant' AND conso IS NOT NULL AND cree >= ?", [$depuis]) as $r) {
+        $u = json_decode((string) $r['conso'], true);
+        if (!is_array($u)) continue;
+        [$in, $out, $lu] = tr_prix_modele((string) $r['modele']);
+        $total += ((int) ($u['input_tokens'] ?? 0) * $in + (int) ($u['output_tokens'] ?? 0) * $out
+            + (int) ($u['cache_read_input_tokens'] ?? 0) * $lu + (int) ($u['cache_creation_input_tokens'] ?? 0) * $in * 1.25) / 1e6;
+    }
+    return $total;
+}
+
+/** Ce que l'organisation a dépensé depuis une date, en dollars (API de coûts, par tranches de 31 jours). Rend [dollars, données à jour au]. */
+function tr_depense_organisation(string $cle, int $depuis): array {
+    $total = 0.0; $frais = null; $fin = time();
+    for ($debut = $depuis; $debut < $fin; $debut += 31 * 86400) {
+        $q = ['starting_at' => gmdate('Y-m-d\TH:i:s\Z', $debut), 'ending_at' => gmdate('Y-m-d\TH:i:s\Z', min($fin, $debut + 31 * 86400)), 'limit' => 1000];
+        $page = null;
+        do {
+            $url = tr_api_url() . '/v1/organizations/analytics/cost?' . http_build_query($q + ($page ? ['page' => $page] : []));
+            $ch = curl_init($url);
+            curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_HTTPHEADER => ['x-api-key: ' . $cle, 'anthropic-version: ' . TR_API_VERSION, 'anthropic-beta: ' . TR_CREDIT_BETA]]);
+            $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+            $j = json_decode((string) $r, true);
+            if ($code !== 200 || !is_array($j)) {
+                $msg = is_array($j) ? (string) ($j['error']['message'] ?? '') : '';
+                throw new TrRefusApi('API de coûts : HTTP ' . $code . ($msg !== '' ? ' — ' . tr_sans_secret($msg) : ''), $code ?: 502, 'credit');
+            }
+            foreach ((array) ($j['data'] ?? []) as $ligne) $total += (float) ($ligne['cost']['amount'] ?? 0) / 100;   // centimes → dollars
+            if (!empty($j['data_refreshed_at'])) $frais = $frais === null ? (string) $j['data_refreshed_at'] : min($frais, (string) $j['data_refreshed_at']);
+            $page = !empty($j['has_more']) ? (string) ($j['next_page'] ?? '') : null;
+        } while ($page);
+    }
+    return [$total, $frais];
+}
+
+/** L'état du crédit pour la roue. $frais : sans le cache de 15 minutes. */
+function tr_credit_etat(bool $frais = false): array {
+    $saisi = tr_reglage('anthropic.solde', '');
+    $le = (string) tr_reglage('anthropic.solde_le', '');
+    [$cle, $source] = tr_cle_admin();
+    $base = ['console' => TR_CREDIT_CONSOLE, 'cle_admin' => $cle !== '', 'cle_admin_source' => $source];
+    if ($saisi === null || $saisi === '' || $le === '') return $base + ['saisi' => null];
+    $cache = json_decode((string) tr_reglage('credit.cache', ''), true);
+    $cleCache = md5($saisi . '|' . $le . '|' . ($cle !== '' ? substr(hash('sha256', $cle), 0, 12) : ''));
+    if (!$frais && is_array($cache) && ($cache['cle'] ?? '') === $cleCache && (int) ($cache['quand'] ?? 0) > time() - 900) return $base + $cache['etat'];
+    $etat = ['saisi' => (float) $saisi, 'saisi_le' => $le, 'erreur' => null];
+    try {
+        if ($cle !== '') {
+            [$dep, $aJour] = tr_depense_organisation($cle, (int) strtotime($le));
+            $etat += ['depense' => round($dep, 2), 'source' => 'organisation', 'a_jour' => $aJour];
+        } else {
+            $etat += ['depense' => round(tr_depense_troop($le), 2), 'source' => 'troop', 'a_jour' => null];
+        }
+    } catch (Throwable $e) {
+        // La clé admin refusée : on retombe sur les dépenses de Troop, et on le dit.
+        $etat = ['saisi' => (float) $saisi, 'saisi_le' => $le, 'erreur' => tr_sans_secret($e->getMessage()),
+            'depense' => round(tr_depense_troop($le), 2), 'source' => 'troop', 'a_jour' => null];
+    }
+    $etat['estime'] = round($etat['saisi'] - $etat['depense'], 2);
+    $etat['calcule'] = tr_maintenant();
+    tr_reglage_ecrire('credit.cache', json_encode(['cle' => $cleCache, 'quand' => time(), 'etat' => $etat]));
+    return $base + $etat;
+}

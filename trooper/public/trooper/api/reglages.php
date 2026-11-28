@@ -22,6 +22,15 @@ tr_api(function () {
     if ($cle === 'anthropic.cle') {
         $v = trim((string) $val);
         tr_reglage_ecrire('anthropic.cle', $v === '' ? null : $v, true);
+    } elseif ($cle === 'anthropic.solde') {      // le solde lu dans la Console, en dollars ; daté maintenant
+        $v = str_replace([',', ' ', '$'], ['.', '', ''], trim((string) $val));
+        if ($v !== '' && !preg_match('/^\d{1,7}(\.\d{1,2})?$/', $v)) tr_erreur('montant en dollars attendu, par exemple 123.45');
+        tr_reglage_ecrire('anthropic.solde', $v === '' ? null : $v);
+        tr_reglage_ecrire('anthropic.solde_le', $v === '' ? null : tr_maintenant());
+    } elseif ($cle === 'anthropic.cle_admin') {  // clé admin de la Console (sk-ant-admin…) : les dépenses de toute l'organisation
+        $v = trim((string) $val);
+        if ($v !== '' && !str_starts_with($v, 'sk-ant-admin')) tr_erreur('une clé admin commence par sk-ant-admin (Console → Settings → Admin keys)');
+        tr_reglage_ecrire('anthropic.cle_admin', $v === '' ? null : $v, true);
     } elseif ($cle === 'sms.smsapi_cle') {        // le jeton SMSAPI (OAuth, permission « sms »)
         $v = trim((string) $val);
         if ($v !== '' && !preg_match('/^[A-Za-z0-9_\-.]{20,200}$/', $v)) tr_erreur('jeton SMSAPI invalide');

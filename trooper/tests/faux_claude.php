@@ -4,6 +4,14 @@
 $journal = getenv('FAUX_JOURNAL') ?: sys_get_temp_dir() . '/faux_claude.jsonl';
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $h = function_exists('getallheaders') ? array_change_key_case(getallheaders()) : [];
+if ($uri === '/v1/organizations/analytics/cost') {
+    header('Content-Type: application/json');
+    file_put_contents($journal . '.cout', json_encode(['get' => $_GET, 'beta' => $h['anthropic-beta'] ?? '', 'version' => $h['anthropic-version'] ?? '']) . "\n", FILE_APPEND);
+    if (($h['x-api-key'] ?? '') !== 'sk-ant-admin01-test-factice') { http_response_code(401); echo json_encode(['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid admin key']]); exit; }
+    if (($_GET['page'] ?? '') === 'p2') { echo json_encode(['data' => [['cost' => ['amount' => '250.000000', 'currency' => 'USD']]], 'has_more' => false, 'data_refreshed_at' => '2026-11-28T14:00:00Z']); exit; }
+    echo json_encode(['data' => [['cost' => ['amount' => '1250.000000', 'currency' => 'USD']]], 'has_more' => true, 'next_page' => 'p2', 'data_refreshed_at' => '2026-11-28T14:00:00Z']);
+    exit;
+}
 if (($h['x-api-key'] ?? '') !== 'sk-ant-test-cle-factice-123456') { http_response_code(401); echo json_encode(['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid x-api-key']]); exit; }
 if ($uri === '/v1/models') {
     header('Content-Type: application/json');
