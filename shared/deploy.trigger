@@ -383,3 +383,4 @@
 2026-11-28T14:27:19Z Trooper relié au module Marketing (son API en lecture, jeton de service du cockpit) et au site public Landing (lp_api.php en lecture)
 2026-11-28T14:30:07Z Trooper relié à tous les dépôts de l'entreprise (28) : les publics lus sans jeton, les privés avec ; première synchronisation automatique
 2026-11-28T14:34:43Z Trooper parle avec ElevenLabs (voix au choix, bouche calée sur le minutage, effet robot réglable ; clé dans la roue ou erp_cles elevenlabs_api_key ; repli sur la voix du navigateur)
+2026-11-28T14:46:55Z Trooper : historique réparé quand des appels d'outils sont restés sans réponse (erreur « tool_use ids were found without tool_result »), résultats en UTF-8 invalide enregistrés quand même

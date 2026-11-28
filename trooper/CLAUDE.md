@@ -48,5 +48,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   elle reprend la voix du navigateur.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
-- **Même code que WSB** : la source est `projets/trooper/` du dépôt WSB (samsam2703MFC/WSB), où le même code tourne
-  en projet `wsm` ; `src/base.php` reconnaît la maison (`tr_cockpit()`). Un changement se fait des deux côtés.
+- **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
+  tourne que sur le serveur du cockpit, à `/trooper/`. Sa première version venait de `projets/trooper/` du dépôt WSB,
+  qui l'a retirée ; `src/base.php` reconnaît encore les deux maisons (`tr_cockpit()`), mais il n'y a plus qu'une copie.
+- **Historique réparé à la lecture** (`tr_messages_reparer`, `src/agent.php`) : un tour coupé pendant l'exécution des
+  outils laissait des `tool_use` sans `tool_result` et l'API refusait toute la suite. Test :
+  `php trooper/tests/reparation_historique.php`.
