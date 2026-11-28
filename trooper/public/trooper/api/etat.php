@@ -14,6 +14,8 @@ tr_api(function () {
         'modele' => $cle !== '' ? tr_modele() : (tr_reglage('modele.auto') === '1' ? TR_MODELE_DEFAUT : (string) tr_reglage('modele.choisi')),
         'modeles' => json_decode((string) tr_reglage('modele.liste', '[]'), true) ?: [],
         'effort' => tr_effort(),
+        'mots' => (function () { tr_ecoute_mots_a_jour(); $c = json_decode((string) tr_reglage('ecoute.mots_auto_compte', '{}'), true) ?: [];
+            return ['familles' => $c['familles'] ?? [], 'erreurs' => $c['erreurs'] ?? [], 'gardes' => count(tr_ecoute_mots()), 'le' => (string) tr_reglage('ecoute.mots_auto_le', '')]; })(),
         'effort_auto' => tr_reglage('effort.auto', '1') === '1',
         'caractere' => tr_caractere_version(),
         'parametres' => array_column(tr_tous("SELECT cle, texte FROM troop_regles WHERE type = 'parametre'"), 'texte', 'cle'),
