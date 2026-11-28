@@ -399,3 +399,4 @@
 2026-11-28T17:28:12Z Contrôles des tâches : le contrôle IA automatique toutes les 30 min (07:00–22:00, réglable), SMS à Sam quand toutes les photos sont passées ; l'IA propose seulement
 2026-11-28T17:33:45Z Trooper : le compte rendu des mots du cockpit détaille les produits (fiches lues, actives, noms distincts)
 2026-11-28T17:36:34Z Trooper devient une vraie PWA : icône du robot (any + maskable + iPhone), service worker (hors ligne), raccourcis, bouton Installer, notifications
+2026-11-28T17:53:43Z Trooper : crédit Anthropic estimé dans la roue (solde relevé dans la Console − dépenses : organisation avec une clé admin, sinon Troop)

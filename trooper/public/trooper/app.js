@@ -480,6 +480,12 @@
       <h2 class="sec">Clé API</h2>
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
+      <div class="reg"><div class="t"><b>Crédit Anthropic</b><small id="r-credit-detail">Calcul…</small></div><b id="r-credit" style="font-size:20px">…</b></div>
+      <details class="reg col"><summary><small>Relever le solde de la Console, clé admin</small></summary>
+        <small style="display:block;margin-top:6px">Anthropic ne donne pas le solde par API : relève-le dans la Console (Facturation) et note-le ici ; Troop soustrait ensuite ce qui est dépensé.</small>
+        <div class="champ"><input type="text" inputmode="decimal" id="r-solde" placeholder="solde en $, ex. 250.00"><button class="btn" id="r-solde-ok">Enregistrer</button></div>
+        <div class="champ"><input type="password" id="r-cle-admin" placeholder="clé admin sk-ant-admin… (facultatif)" autocomplete="off"><button class="btn" id="r-cle-admin-ok">Enregistrer</button></div>
+        <small style="display:block;margin-top:6px">Avec une clé admin : les dépenses de toute l'organisation. Sans : celles de Troop seulement. <a href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">Ouvrir la Console</a></small></details>
       <div class="reg"><div class="t"><b>SMSAPI (SMS)</b><small>${e.sms.cle ? esc(e.sms.fin) + ' · ' + esc(e.sms.source) + (e.sms.expediteur ? ' · expéditeur « ' + esc(e.sms.expediteur) + ' »' : '') : 'Aucun jeton : colle-le ci-dessous (smsapi → Jetons API, permission « sms »)'}</small></div>${e.sms.cle ? '<span class="ok-vert">● Réglé</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absent</span>'}</div>
       <details class="reg col" ${e.sms.cle ? '' : 'open'}><summary><small>${e.sms.cle ? 'Changer le jeton SMSAPI ou l\'expéditeur' : 'Coller le jeton SMSAPI'}</small></summary><div class="champ"><input type="password" id="r-sms-cle" placeholder="jeton SMSAPI" autocomplete="off"><button class="btn" id="r-sms-ok">Enregistrer</button></div>
         <div class="champ"><input type="text" id="r-sms-exp" maxlength="11" placeholder="expéditeur (nom validé chez SMSAPI, 11 car.)" value="${esc(e.sms.expediteur)}"><button class="btn" id="r-sms-exp-ok">Enregistrer</button></div></details>
@@ -516,6 +522,19 @@
     $$('[data-reg]').forEach(i => i.onchange = () => ecr(i.dataset.reg, i.value));
     $('#r-mains').onclick = async () => { await ecr('mains_libres', r.mains_libres === '1' ? '0' : '1'); reglages(); };
     $('#r-cle-ok').onclick = async () => { await ecr('anthropic.cle', $('#r-cle').value.trim(), 'Clé enregistrée'); reglages(); };
+    const dollars = (n) => (Math.round(n * 100) / 100).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+    const credit = (frais) => api('credit.php' + (frais ? '?frais=1' : '')).then(c => {
+      const b = $('#r-credit'), d = $('#r-credit-detail'); if (!b) return;
+      if (c.saisi == null) { b.textContent = '—'; d.textContent = 'Relève le solde dans la Console (ci-dessous) : Troop le tiendra à jour.'; return; }
+      b.textContent = '≈ ' + dollars(c.estime); b.style.color = c.estime < 10 ? 'var(--alerte)' : '';
+      const le = (c.saisi_le || '').slice(0, 16).replace('T', ' ');
+      d.textContent = `Relevé ${dollars(c.saisi)} le ${le} − dépensé depuis ${dollars(c.depense)} `
+        + (c.source === 'organisation' ? '(toute l\'organisation' + (c.a_jour ? ', à jour au ' + c.a_jour.slice(0, 16).replace('T', ' ') + ' UTC' : '') + ')' : '(Troop seulement)')
+        + (c.erreur ? ' — clé admin refusée : ' + c.erreur : '');
+    }).catch(x => { const d = $('#r-credit-detail'); if (d) d.textContent = x.message; });
+    credit(false);
+    $('#r-solde-ok').onclick = async () => { const v = $('#r-solde').value.trim(); if (!v) return; await ecr('anthropic.solde', v, 'Solde relevé'); credit(true); };
+    $('#r-cle-admin-ok').onclick = async () => { const v = $('#r-cle-admin').value.trim(); if (!v) return; await ecr('anthropic.cle_admin', v, 'Clé admin enregistrée'); credit(true); };
     $('#r-sms-ok').onclick = async () => { const v = $('#r-sms-cle').value.trim(); if (!v) return; await ecr('sms.smsapi_cle', v, 'Jeton SMSAPI enregistré'); reglages(); };
     $('#r-sms-exp-ok').onclick = async () => { await ecr('sms.expediteur', $('#r-sms-exp').value.trim(), 'Expéditeur des SMS enregistré'); reglages(); };
     $('#r-el-ok2').onclick = async () => { const v = $('#r-el-cle2').value.trim(); if (!v) return; await ecr('voix.elevenlabs_cle', v, 'Clé ElevenLabs enregistrée'); reglages(); };
