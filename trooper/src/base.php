@@ -154,7 +154,11 @@ function tr_json($data, int $code = 200): never {
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // Une valeur mal encodée faisait rendre false à json_encode : un 200 vide, et la page affichait « hors ligne »
+    // sans dire pourquoi (28/11/2026). Les caractères invalides sont remplacés ; si rien n'y fait, une vraie erreur 500.
+    $j = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    if ($j === false) { http_response_code(500); $j = '{"erreur":"réponse illisible : ' . addslashes(json_last_error_msg()) . '"}'; }
+    echo $j;
     exit;
 }
 

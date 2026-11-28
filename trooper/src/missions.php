@@ -171,7 +171,43 @@ function tr_tache(string $nom): string {
             . (is_array($p) ? " (produits : {$p['fiches']} fiches lues, {$p['actives']} actives, " . ($c['produits'] ?? 0) . ' noms distincts)' : '')
             . ' ; envoyés à Scribe : ' . count(tr_ecoute_mots()) . (!empty($e['erreurs']) ? ' ; en panne : ' . implode(' ; ', $e['erreurs']) : '');
     }
+    if ($nom === 'diag') return tr_diagnostic();
     return '';
+}
+
+/**
+ * Diagnostic pour le journal du déploiement (28/11/2026 : « hors ligne », erreur messages.3 qui persiste) : la forme de
+ * la conversation en cours telle qu'elle part à l'API (rôles et TYPES de blocs, jamais leur contenu), la règle des
+ * paires d'outils serveur, la dernière erreur de question, l'encodage JSON de l'état.
+ */
+function tr_diagnostic(): string {
+    $l = [];
+    $c = tr_un("SELECT id, cree, jetons, close FROM troop_conversations WHERE type = 'troop' ORDER BY id DESC LIMIT 1");
+    if ($c) {
+        $brut = tr_tous('SELECT role FROM troop_messages WHERE conversation_id = ? ORDER BY id', [(int) $c['id']]);
+        $msgs = tr_messages((int) $c['id']);
+        $forme = []; $faute = '';
+        foreach ($msgs as $k => $m) {
+            $types = is_array($m->content) ? array_map(fn($b) => is_object($b) ? (string) ($b->type ?? '?') : gettype($b), $m->content) : [gettype($m->content)];
+            $forme[] = "$k:" . substr($m->role, 0, 1) . '[' . implode(',', array_map(fn($t) => str_replace(['_tool_result', 'server_tool_use', 'tool_use', 'thinking', 'text'], ['_res', 'stu', 'tu', 'th', 'tx'], $t), $types)) . ']';
+            if ($m->role === 'assistant' && is_array($m->content)) {
+                $vus = [];
+                foreach ($m->content as $n => $b) {
+                    if (!is_object($b)) continue;
+                    if (($b->type ?? '') === 'server_tool_use') $vus[(string) ($b->id ?? '')] = true;
+                    elseif (tr_resultat_serveur($b) && !isset($vus[(string) $b->tool_use_id]) && $faute === '') $faute = "messages.$k.content.$n résultat sans appel";
+                }
+            }
+        }
+        $l[] = "conversation #{$c['id']} du {$c['cree']} (close {$c['close']}, {$c['jetons']} jetons) : " . count($brut) . ' messages en base, ' . count($msgs) . ' envoyés ; paires serveur ' . ($faute ?: 'OK');
+        $l[] = 'forme : ' . implode(' ', array_slice($forme, 0, 14)) . (count($forme) > 14 ? ' …' : '');
+    } else $l[] = 'aucune conversation';
+    $q = tr_un("SELECT id, statut, cree, parole FROM troop_questions ORDER BY id DESC LIMIT 1");
+    if ($q && $q['statut'] === 'erreur') $l[] = "dernière question #{$q['id']} en erreur : " . mb_substr(preg_replace('/\s+/', ' ', (string) $q['parole']), 0, 160);
+    foreach (['reglages' => tr_reglages_publics(), 'derniere' => $q ? tr_question((int) $q['id']) : null] as $nom => $v) {
+        if (json_encode($v, JSON_UNESCAPED_UNICODE) === false) $l[] = "état : « $nom » ne s'encode pas en JSON (" . json_last_error_msg() . ')';
+    }
+    return implode(' | ', $l);
 }
 
 /** Le travail d'un enfant (dans worker.php). */

@@ -1129,6 +1129,14 @@ log "Trooper : worker sous www-data → ${tr_cli:-OK}"
 # relus à chaque déploiement en plus de la relecture quotidienne (28/11/2026, Sam : « relis le cockpit maintenant »).
 tr_mots=$(timeout 420 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" mots 2>&1 | tail -n 2 || true)
 log "Trooper : ${tr_mots:-mots du cockpit : pas de réponse}"
+# L'état que lit la page (28/11/2026 : « hors ligne » sur le téléphone alors que l'API répondait 200) : un JSON lisible ?
+# Seuls la taille et, s'il est illisible, ce qui précède le JSON (un avertissement PHP) sont écrits — jamais son contenu.
+tr_etat=$(curl -s --max-time 20 "http://127.0.0.1/trooper/api/etat.php" 2>/dev/null | php -r '$b = stream_get_contents(STDIN); $j = json_decode($b, true);
+  if (is_array($j) && isset($j["cle"])) { echo "JSON lisible (" . strlen($b) . " octets)"; exit; }
+  $p = strpos($b, "{"); echo "ILLISIBLE (" . strlen($b) . " octets, " . json_last_error_msg() . ") : " . substr(preg_replace("/\s+/", " ", strip_tags($p === false ? $b : substr($b, 0, $p))), 0, 300);' 2>&1 || true)
+log "Trooper : état de la page → ${tr_etat:-pas de réponse}"
+tr_diag=$(timeout 60 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" diag 2>&1 | tail -n 3 || true)
+log "Trooper : diagnostic → ${tr_diag:-rien}"
 
 if [[ $rc -eq 0 ]]; then
   log "Recette OK. Cockpit disponible sur ${PUBLIC_BASE}/"
