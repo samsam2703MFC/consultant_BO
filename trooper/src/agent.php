@@ -112,7 +112,7 @@ function tr_messages_reparer(array $msgs): array {
     return $out;
 }
 
-function tr_corps(array $conv, string $role, array $messages): array {
+function tr_corps(array $conv, string $role, array $messages, ?string $effort = null): array {
     $outils = array_merge(tr_outils($role), tr_outils_serveur());
     return [
         'model' => tr_modele(),
@@ -121,7 +121,7 @@ function tr_corps(array $conv, string $role, array $messages): array {
         'tools' => $outils,
         'messages' => $messages,
         'thinking' => ['type' => 'adaptive', 'display' => 'updates', 'block_binding' => ['prefix_mismatch_behavior' => 'drop_block']],
-        'output_config' => ['effort' => tr_effort()],
+        'output_config' => ['effort' => $effort ?? tr_effort()],
         'fallbacks' => 'default',
         'cache_control' => ['type' => 'ephemeral'],
     ];
@@ -178,7 +178,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             if ($fin) break;
             continue;
         }
-        $corps = tr_corps($conv, $role, $msgs);
+        $corps = tr_corps($conv, $role, $msgs, $ctx['effort'] ?? null);
         $dernierBattement = time();
         try {
             $msg = tr_claude_flux($corps, function (string $t, stdClass $e) use ($emit, &$res, $ctx, &$dernierBattement) {
@@ -262,7 +262,9 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
     tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
-        $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid], $emettre);
+        $effort = tr_effort_pour($texte);
+        if ($emettre) $emettre('effort', ['effort' => $effort]);
+        $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid, 'effort' => $effort], $emettre);
     } catch (Throwable $e) {
         $msg = tr_sans_secret($e->getMessage());
         tr_maj('troop_questions', $qid, ['statut' => 'erreur', 'humeur' => 'erreur', 'parole' => $msg, 'maj' => tr_maintenant()]);

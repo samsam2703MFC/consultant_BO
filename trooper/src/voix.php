@@ -12,7 +12,7 @@ declare(strict_types=1);
 defined('TROOPER') || exit;
 
 const TR_EL_URL = 'https://api.elevenlabs.io';
-const TR_EL_MODELE_DEFAUT = 'eleven_multilingual_v2';
+const TR_EL_MODELE_DEFAUT = 'eleven_flash_v2_5';   // 28/11/2026 : Flash, deux fois plus rapide (mesuré : 0,3 s contre 0,6 s)
 
 function tr_el_url(): string { return rtrim((string) (getenv('TROOPER_ELEVENLABS_URL') ?: TR_EL_URL), '/'); }
 
@@ -114,4 +114,46 @@ function tr_el_voix_choisie(): string {
     if (!preg_match('/^[A-Za-z0-9]{8,40}$/', $id)) return '';
     tr_reglage_ecrire('voix.elevenlabs_voix', $id);
     return $id;
+}
+
+/** Les mots que Scribe doit reconnaître : ceux de la maison, puis ceux de la roue (ecoute.mots, virgules ou lignes). */
+const TR_ECOUTE_MOTS = ['Troop', 'Trooper', "L'Atelier by", 'franchisé', 'franchisés', 'franchiseur', 'SMSAPI', 'ElevenLabs', 'cockpit', 'back office', 'WSB'];
+function tr_ecoute_mots(): array {
+    $plus = preg_split('/[,;\n]+/u', (string) tr_reglage('ecoute.mots', '')) ?: [];
+    $out = [];
+    foreach (array_merge(TR_ECOUTE_MOTS, $plus) as $m) {
+        $m = trim($m);
+        if ($m !== '' && mb_strlen($m) <= 50 && !in_array($m, $out, true)) $out[] = $m;
+    }
+    return array_slice($out, 0, 100);
+}
+
+/**
+ * La dictée par ElevenLabs Scribe (28/11/2026, Sam : « comment améliorer le speech to text ? ») : l'enregistrement du
+ * téléphone part ici, Scribe v2 le transcrit en français avec la liste de mots de la maison (testé : « Troop » au
+ * lieu de « troupe »). Rend ['texte' => …]. Corps multipart écrit à la main (PHP 8.1, mots répétés).
+ */
+function tr_el_transcrire(string $audio, string $mime): array {
+    if (strlen($audio) < 1000) throw new TrRefusApi('enregistrement vide ou trop court', 400, 'ecoute');
+    [$cle] = tr_cle_elevenlabs();
+    if ($cle === '') throw new TrRefusApi('aucune clé ElevenLabs : roue → Clé API', 401, 'cle');
+    $mime = strtolower(trim((string) preg_replace('/;.*/', '', $mime))) ?: 'audio/webm';
+    if (!preg_match('#^(audio|video)/[a-z0-9.+-]+$#', $mime)) $mime = 'audio/webm';
+    $ext = str_contains($mime, 'mp4') || str_contains($mime, 'm4a') || str_contains($mime, 'aac') ? 'm4a' : (str_contains($mime, 'ogg') ? 'ogg' : (str_contains($mime, 'mpeg') ? 'mp3' : (str_contains($mime, 'wav') ? 'wav' : 'webm')));
+    $b = '----troop' . bin2hex(random_bytes(12));
+    $champ = fn(string $n, string $v) => "--$b\r\nContent-Disposition: form-data; name=\"$n\"\r\n\r\n$v\r\n";
+    $corps = $champ('model_id', (string) tr_reglage('ecoute.modele', 'scribe_v2')) . $champ('language_code', 'fra') . $champ('tag_audio_events', 'false');
+    foreach (tr_ecoute_mots() as $m) $corps .= $champ('keyterms', $m);
+    $corps .= "--$b\r\nContent-Disposition: form-data; name=\"file\"; filename=\"dictee.$ext\"\r\nContent-Type: $mime\r\n\r\n" . $audio . "\r\n--$b--\r\n";
+    $ch = curl_init(tr_el_url() . '/v1/speech-to-text');
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $corps, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_HTTPHEADER => ['xi-api-key: ' . $cle, 'Accept: application/json', 'Content-Type: multipart/form-data; boundary=' . $b]]);
+    $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
+    if ($r === false) throw new TrRefusApi('ElevenLabs injoignable : ' . $err, 0, 'reseau');
+    $j = json_decode((string) $r, true);
+    if ($code !== 200 || !is_array($j) || !isset($j['text'])) {
+        $msg = is_array($j) ? (string) (is_array($j['detail'] ?? null) ? ($j['detail']['message'] ?? '') : ($j['detail'] ?? $j['message'] ?? '')) : '';
+        throw new TrRefusApi('Scribe : HTTP ' . $code . ($msg !== '' ? ' — ' . tr_sans_secret($msg) : ''), $code ?: 502, 'ecoute');
+    }
+    return ['texte' => trim((string) $j['text'])];
 }

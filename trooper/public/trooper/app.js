@@ -132,7 +132,8 @@
       Voix.regler({ nom: e.reglages['voix.nom'] || '', hauteur: +e.reglages['voix.hauteur'] || 1, vitesse: +e.reglages['voix.vitesse'] || 1,
                     bips: +e.reglages['voix.bips'], style: (e.parametres || {}).accent || 'street', langue: e.reglages.langue || 'fr-FR',
                     moteur: e.reglages['voix.moteur'] || 'elevenlabs', robot: +(e.reglages['voix.robot'] ?? 0.25),
-                    elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix) });
+                    elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
+                    ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
       pastille(c.en_cours + c.attente);
     } catch (x) { if (x.message === 'connexion') return; $('#etat span').textContent = 'hors ligne'; $('#etat').classList.add('ko'); humeur('hors-ligne'); }
   }
@@ -300,9 +301,13 @@
     S.mainsLibres = !!mainsLibres;
     let dernier = Date.now();
     S.ecoute = Voix.ecouter({
-      surBrouillon: (t) => { $('#dit-pdg').textContent = t ? '« ' + t + ' »' : '…'; dernier = Date.now(); },
+      surBrouillon: (t, etat) => { $('#dit-pdg').textContent = etat ? t : (t ? '« ' + t + ' »' : '…'); dernier = Date.now(); },
       surFin: (t) => { S.ecoute = null; micro('repos'); if (t) envoyer(t); else { $('#dit-pdg').hidden = true; humeur('hein'); } },
-      surErreur: (e) => { S.ecoute = null; micro('repos'); humeur(e === 'not-allowed' ? 'fache' : 'confus'); toast(e === 'not-allowed' ? 'Le micro est refusé : autorise-le pour cette page.' : 'Micro : ' + e); },
+      surErreur: (e, scribe) => {
+        S.ecoute = null; micro('repos'); humeur(e === 'not-allowed' ? 'fache' : 'confus');
+        if (scribe && e !== 'not-allowed') { S.scribeEnPanne = true; Voix.regler({ ecoute: 'navigateur' }); toast('Scribe ne répond pas (' + e + ') : je repasse sur la dictée du téléphone. Redis-le.'); $('#dit-pdg').hidden = true; return; }
+        toast(e === 'not-allowed' ? 'Le micro est refusé : autorise-le pour cette page.' : 'Micro : ' + e);
+      },
     });
     if (mainsLibres && S.ecoute) {   // mains libres : on envoie après 1,6 s de silence
       const t = setInterval(() => { if (!S.ecoute) return clearInterval(t); if (Date.now() - dernier > 1600 && $('#dit-pdg').textContent.length > 4) { clearInterval(t); ecouterFin(); } }, 300);
@@ -448,13 +453,18 @@
       ${modeles.map((m, i) => `<div class="reg"><div class="t"><b>${esc(nom(m))}</b><small>${esc(m)}</small></div>${m === e.modele ? '<span class="ok-vert">● Actif</span>' : i < 2 ? `<small>${auto ? 'Relais' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</small>` : auto ? '' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</div>`).join('')}
       <div class="reg"><div class="t"><small><button class="retour" id="r-modeles" style="font-size:12.5px;text-decoration:underline">Relire la liste des modèles</button></small></div></div>
       <h2 class="sec">Effort</h2>
-      <div class="reg col"><div class="seg" role="group" aria-label="Effort"><button aria-pressed="false" data-effort>Normal</button><button aria-pressed="false" data-effort>Élevé</button><button aria-pressed="true">Extra · toujours</button></div><small style="display:block;margin-top:6px;color:var(--color-text-muted)">Verrouillé : Troop réfléchit toujours au maximum (${esc(e.effort)}).</small></div>
+      <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; Extra dès qu'il y a du travail (chiffres, code, analyses, SMS…)</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
+      <div class="reg col"><small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour le travail : Extra (' + esc(e.effort) + '). Pour un simple échange : rapide.' : 'Extra pour tout (' + esc(e.effort) + ') : plus lent, même pour un bonjour.'}</small></div>
       <h2 class="sec">Voix</h2>
       <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'street')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
       <div class="reg col"><b>Moteur de voix</b><div class="seg"><button aria-pressed="${(r['voix.moteur'] || 'elevenlabs') === 'elevenlabs'}" data-moteur="elevenlabs">ElevenLabs</button><button aria-pressed="${r['voix.moteur'] === 'navigateur'}" data-moteur="navigateur">Navigateur</button></div>
         <small style="display:block;margin-top:6px">${e.voix_el.cle ? 'Clé ElevenLabs : ' + esc(e.voix_el.source) + (e.voix_el.voix ? ' — active' : ' — aucune voix trouvée sur le compte (clé refusée ?) : choisis-en une') : 'Aucune clé ElevenLabs : colle-la ci-dessous (elevenlabs.io → Profile → API keys), ou range-la dans erp_cles sous elevenlabs_api_key.'}</small>
         ${e.voix_el.cle ? '' : '<div class="champ"><input type="password" id="r-el-cle" placeholder="clé ElevenLabs" autocomplete="off"><button class="btn" id="r-el-ok">Enregistrer</button></div>'}
         ${e.voix_el.cle ? `<div class="champ"><select id="r-el-voix" aria-label="Voix ElevenLabs"><option value="">Chargement des voix…</option></select></div>` : ''}</div>
+      <div class="reg col"><b>Voix ElevenLabs</b><div class="seg"><button aria-pressed="${(r['voix.elevenlabs_modele'] || 'eleven_flash_v2_5') === 'eleven_flash_v2_5'}" data-elmod="eleven_flash_v2_5">Rapide (Flash)</button><button aria-pressed="${r['voix.elevenlabs_modele'] === 'eleven_multilingual_v2'}" data-elmod="eleven_multilingual_v2">Qualité</button></div></div>
+      <div class="reg col"><b>Dictée</b><div class="seg"><button aria-pressed="${(r['ecoute.moteur'] || 'scribe') === 'scribe'}" data-ecoute="scribe">ElevenLabs Scribe</button><button aria-pressed="${r['ecoute.moteur'] === 'navigateur'}" data-ecoute="navigateur">Téléphone</button></div>
+        <small style="display:block;margin-top:6px">${e.voix_el.cle ? (S.scribeEnPanne ? 'Scribe en panne pendant cette session : dictée du téléphone.' : 'Scribe transcrit après coup (pas de texte en direct), bien mieux sur les noms.') : 'Scribe demande la clé ElevenLabs (permission Speech to Text).'}</small>
+        <details style="margin-top:6px"><summary><small>Mots à bien reconnaître (magasins, franchisés, produits)</small></summary><textarea id="r-mots" rows="3" style="width:100%;margin-top:6px" placeholder="Halle, Alain, Waterloo… (virgules ou une ligne par mot)">${esc(r['ecoute.mots'] || '')}</textarea><button class="btn" id="r-mots-ok" style="margin-top:6px">Enregistrer</button></details></div>
       <div class="reg col"><b>Effet robot <span style="float:right">${Math.round(+(r['voix.robot'] ?? 0.25) * 100)} %</span></b><input class="curseur" type="range" min="0" max="1" step="0.05" value="${esc(r['voix.robot'] ?? 0.25)}" data-reg="voix.robot" aria-label="Effet robot"></div>
       <div class="reg col"><b>Voix du téléphone (repli)</b><div class="champ"><select id="r-voix" aria-label="Voix"><option value="">Automatique (voix d'homme française)</option>${voix.map(v => `<option ${v.name === r['voix.nom'] ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div></div>
       <div class="reg col"><b>Tonalité robot <span style="float:right">${Math.round(+r['voix.hauteur'] * 100)} %</span></b><input class="curseur" type="range" min="0.5" max="1.6" step="0.05" value="${esc(r['voix.hauteur'])}" data-reg="voix.hauteur" aria-label="Tonalité"></div>
@@ -481,9 +491,12 @@
     $('#r-auto').onclick = async () => { await ecr('modele.auto', auto ? '0' : '1'); reglages(); };
     $$('[data-modele]').forEach(b => b.onclick = async () => { await ecr('modele.choisi', b.dataset.modele, 'Modèle choisi'); reglages(); });
     $('#r-modeles').onclick = async () => { try { await api('reglages.php?op=modeles'); toast('Liste relue'); reglages(); } catch (x) { toast(x.message); } };
-    $$('[data-effort]').forEach(b => b.onclick = () => { humeur('non'); toast('L\'effort reste sur Extra : c\'est la règle.'); });
+    $('#r-effort-auto').onclick = async () => { await ecr('effort.auto', e.effort_auto ? '0' : '1', e.effort_auto ? 'Extra pour tout' : 'Effort automatique'); reglages(); };
     $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?', 'parle').then(() => { S.parle = false; }); };
     $('#r-voix').onchange = (ev) => ecr('voix.nom', ev.target.value, 'Voix changée');
+    $$('[data-elmod]').forEach(b => b.onclick = async () => { await ecr('voix.elevenlabs_modele', b.dataset.elmod, 'Voix ElevenLabs : ' + b.textContent); reglages(); });
+    $$('[data-ecoute]').forEach(b => b.onclick = async () => { S.scribeEnPanne = false; await ecr('ecoute.moteur', b.dataset.ecoute, 'Dictée : ' + b.textContent); reglages(); });
+    $('#r-mots-ok').onclick = async () => { await ecr('ecoute.mots', $('#r-mots').value.trim(), 'Mots enregistrés'); };
     $$('[data-moteur]').forEach(b => b.onclick = async () => { await ecr('voix.moteur', b.dataset.moteur, 'Moteur de voix : ' + b.textContent); reglages(); });
     const elOk = $('#r-el-ok'); if (elOk) elOk.onclick = async () => { await ecr('voix.elevenlabs_cle', $('#r-el-cle').value.trim(), 'Clé ElevenLabs enregistrée'); reglages(); };
     const elVoix = $('#r-el-voix');

@@ -14,6 +14,7 @@ tr_api(function () {
         'modele' => $cle !== '' ? tr_modele() : (tr_reglage('modele.auto') === '1' ? TR_MODELE_DEFAUT : (string) tr_reglage('modele.choisi')),
         'modeles' => json_decode((string) tr_reglage('modele.liste', '[]'), true) ?: [],
         'effort' => tr_effort(),
+        'effort_auto' => tr_reglage('effort.auto', '1') === '1',
         'caractere' => tr_caractere_version(),
         'parametres' => array_column(tr_tous("SELECT cle, texte FROM troop_regles WHERE type = 'parametre'"), 'texte', 'cle'),
         'compteurs' => [

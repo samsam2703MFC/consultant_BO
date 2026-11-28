@@ -9,7 +9,9 @@ window.Voix = (function () {
   const T = () => window.TrooperRobot;
   const synth = window.speechSynthesis || null;
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition || null;
-  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'street', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false };
+  const Rec = window.MediaRecorder || null;
+  const peutEnregistrer = !!(Rec && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'street', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false, ecoute: 'navigateur' };
   let surVis = () => {};          // (visème | null, mode)
   let file = [], enCours = false, run = 0, minuteurs = [];
   let ctxAudio = null, debloque = false, sequence = false;
@@ -136,7 +138,53 @@ window.Voix = (function () {
   }
 
   /* ---- L'oreille ---- */
-  function ecouter({ surBrouillon, surFin, surErreur }) {
+  /* ElevenLabs Scribe (28/11/2026) : le téléphone enregistre (MediaRecorder), le serveur fait transcrire (api/ecoute.php).
+     Pas de texte en direct : « je t'écoute » quand le son passe (le mode mains libres s'en sert pour finir au silence),
+     puis « je transcris… ». En panne, surErreur(…, true) : la page repasse sur la reconnaissance du téléphone. */
+  function ecouterScribe({ surBrouillon, surFin, surErreur }) {
+    let flux = null, rec = null, morceaux = [], arrete = false, annule = false, rendu = false, ctx = null, minut = null;
+    const rendre = (t) => { if (rendu) return; rendu = true; surFin && surFin(t); };
+    const couper = () => { clearInterval(minut); try { if (flux) flux.getTracks().forEach(t => t.stop()); } catch (e) {} try { if (ctx) ctx.close(); } catch (e) {} };
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(f => {
+      flux = f;
+      if (arrete) { couper(); rendre(''); return; }
+      const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
+      const type = types.find(t => Rec.isTypeSupported && Rec.isTypeSupported(t)) || '';
+      rec = new Rec(f, type ? { mimeType: type } : undefined);
+      rec.ondataavailable = e => { if (e.data && e.data.size) morceaux.push(e.data); };
+      rec.onstop = async () => {
+        couper();
+        if (annule) return;
+        const blob = new Blob(morceaux, { type: (rec.mimeType || type || 'audio/webm') });
+        if (blob.size < 1500) { rendre(''); return; }
+        if (surBrouillon) surBrouillon('je transcris…', true);
+        try {
+          const r = await fetch('api/ecoute.php', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Trooper': '1' }, body: blob });
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
+          rendre((j.texte || '').trim());
+        } catch (x) { if (rendu) return; rendu = true; if (surErreur) surErreur('dictée : ' + x.message, true); }
+      };
+      rec.start(250);
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(f).connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        minut = setInterval(() => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); if (m > 14 && surBrouillon) surBrouillon('je t\'écoute…', true); }, 150);
+      } catch (e) { /* pas de mesure du son : tant pis pour le mode mains libres */ }
+    }).catch(e => { if (rendu) return; rendu = true; if (surErreur) surErreur(e && e.name === 'NotAllowedError' ? 'not-allowed' : 'micro : ' + ((e && e.message) || e), true); });
+    return {
+      stop() { arrete = true; if (rec && rec.state !== 'inactive') rec.stop(); },
+      annuler() { annule = true; arrete = true; rendu = true; if (rec && rec.state !== 'inactive') rec.stop(); else couper(); },
+    };
+  }
+
+  function ecouter(o) {
+    if (reglages.ecoute === 'scribe' && peutEnregistrer) return ecouterScribe(o);
+    return ecouterNavigateur(o);
+  }
+
+  function ecouterNavigateur({ surBrouillon, surFin, surErreur }) {
     if (!Reco) { surErreur && surErreur('pas de reconnaissance vocale sur ce navigateur'); return null; }
     const r = new Reco();
     r.lang = reglages.langue; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
@@ -159,7 +207,7 @@ window.Voix = (function () {
   return {
     regler, dire, stop, bip, debloquer, ecouter, voixFr,
     parle: () => enCours || file.length > 0,
-    peutEcouter: !!Reco, peutParler: !!synth,
+    peutEcouter: !!Reco || peutEnregistrer, peutParler: !!synth,
     surVisemes(f) { surVis = f; },
   };
 })();
