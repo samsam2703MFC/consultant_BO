@@ -74,8 +74,8 @@ function apCategoriesInactives(): ?array
         && (int) $cache['quand'] > time() - 21600) {
         return $memo = array_fill_keys((array) $cache['noms'], true);
     }
-    $r = PanelApi::get('/product-categories');
-    if (!is_array($r)) { return $memo = null; }
+    $r = PanelApi::toutes('/product-categories');   // toutes les pages (28/11/2026)
+    if ($r === []) { return $memo = null; }
     $noms = [];
     foreach (analyseListe($r) as $c) {
         $nom = mb_strtolower(trim((string) ($c['name'] ?? '')));
@@ -1095,7 +1095,7 @@ function ep_products_fournisseurs(): array
         if (!PanelApi::configured()) { http_response_code(503); return ['error' => 'compte API non configuré']; }
         // 1. Les fournisseurs, puis les matières de chacun : matière → noms.
         $fours = [];
-        foreach (analyseListe(PanelApi::get('/material-suppliers') ?? []) as $f) {
+        foreach (PanelApi::toutes('/material-suppliers') as $f) {   // toutes les pages (28/11/2026)
             $id = (int) ($f['id'] ?? 0); $nom = trim((string) ($f['name'] ?? ''));
             if ($id > 0 && $nom !== '') { $fours[$id] = $nom; }
         }
@@ -1119,7 +1119,7 @@ function ep_products_fournisseurs(): array
             }
         } catch (PDOException $e) { /* catalogue local absent */ }
         if ($recettes === []) {
-            foreach (analyseListe(PanelApi::get('/products') ?? []) as $p) {
+            foreach (PanelApi::toutes('/products') as $p) {   // toutes les pages (28/11/2026 : la première seule s'arrêtait à 500)
                 if ((int) ($p['is_active'] ?? 1) !== 1) { continue; }
                 $recettes[(int) ($p['id'] ?? 0)] = (int) ($p['id_recipe'] ?? 0);
             }
