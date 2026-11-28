@@ -17,3 +17,5 @@ node_modules/
 
 # Worktrees temporaires des agents Claude Code
 .claude/worktrees/
+# Local secrets written by `elevenlabs onboard`
+/.env
