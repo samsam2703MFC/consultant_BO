@@ -33,6 +33,14 @@ foreach (array_reverse($msgs) as $m) {
 $texteUser = '';
 foreach ($msgs as $m) if ($m['role'] === 'user') foreach ($m['content'] as $b) if (($b['type'] ?? '') === 'text') $texteUser = $b['text'];
 $finiParOutil = end($msgs)['role'] === 'user' && ($msgs[count($msgs) - 1]['content'][0]['type'] ?? '') === 'tool_result';
+// Ce soir-là, la vraie API refusait de relire les blocs de la recherche web filtrée : on le rejoue.
+if (str_contains($texteUser, 'magasins aujourd')) {
+    foreach (array_slice($msgs, 0, -1) as $m) if ($m['role'] === 'assistant' && str_contains(json_encode($m['content']), 'server_tool_use')) {
+        http_response_code(400); header('Content-Type: application/json');
+        echo json_encode(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => 'source tool `srvtoolu_011VBAeYip2yYd9nwtn4Eo7A` not found for tool use block `srvtoolu_01ARj8h3YRbN45fa8CEjstu4`']]);
+        exit;
+    }
+}
 // La règle de la vraie API : un résultat d'outil serveur suit son appel dans la même réponse.
 foreach ($msgs as $k => $m) {
     if ($m['role'] !== 'assistant' || !is_array($m['content'])) continue;
