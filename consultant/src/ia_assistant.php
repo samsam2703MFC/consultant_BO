@@ -191,17 +191,27 @@ function wr_ia_proposer(): array
         http_response_code(400);
         return ['error' => 'shopId, taskId et date (YYYY-MM-DD) sont requis'];
     }
+    $r = iaProposerUne($shopId, $taskId, $date, !empty($b['refaire']));
+    if (isset($r['_code'])) { http_response_code((int) $r['_code']); unset($r['_code']); }
+    return $r;
+}
+
+/**
+ * Le cœur de POST /ia/proposer, sans la requête : la route et le passage automatique (src/ia_controles_auto.php,
+ * 28/11/2026) l'appellent. `_code` : le code HTTP d'un refus (503 : aucune clé Anthropic au serveur).
+ */
+function iaProposerUne(int $shopId, int $taskId, string $date, bool $refaire = false): array
+{
     ensureIaAssistant();
     $avant = Db::row('SELECT * FROM con_cq_ia WHERE shop_id = ? AND task_id = ? AND jour = ?', [$shopId, $taskId, $date]);
     // Déjà proposée : on ne repaie pas. Déjà notée par le consultant : on ne repropose pas par-dessus sa note.
-    if ($avant !== null && ($avant['note_finale'] !== null || (empty($b['refaire']) && $avant['niveau'] !== null))) {
+    if ($avant !== null && ($avant['note_finale'] !== null || (!$refaire && $avant['niveau'] !== null))) {
         return ['ok' => true, 'proposition' => iaPropositionLigne($avant), 'cache' => true];
     }
     $_GET['shop'] = (string) $shopId; $_GET['task'] = (string) $taskId; $_GET['date'] = $date;
     $r = ep_ia_note();
     if (($r['etat'] ?? '') !== 'ok' && str_starts_with((string) ($r['motif'] ?? ''), 'manque API')) {
-        http_response_code(503);
-        return ['error' => (string) $r['motif']];
+        return ['_code' => 503, 'error' => (string) $r['motif']];
     }
     $ponct = is_array($r['ponctualite'] ?? null) ? $r['ponctualite'] : null;
     Db::exec('REPLACE INTO con_cq_ia (shop_id, task_id, jour, tache, rayon, niveau, confiance, constats, commentaire, motif,'
