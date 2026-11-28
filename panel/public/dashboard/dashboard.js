@@ -3120,8 +3120,8 @@
       if (aDed && bDed && b.p - wb < a.p) { return pill({ p: b.p, txt: a.txt + ' → ' + b.txt, cls: b.cls, titre: b.titre }, true); }
       return pill(a, aDed) + pill(b, bDed);
     };
-    const piste = (lb, sous, segs, L) => `<div class="op-piste"><div class="pl"><b>${lb}</b><small>${sous}</small></div><div class="pb">${segs}${depasse ? `<i class="objm" style="left:${pO.toFixed(1)}%" title="objectif ${fE(obj)}"></i>` : ''}${part != null && !fin ? `<i class="temps" style="left:${(obj ? pct(obj * part / 100) : part).toFixed(1)}%" title="${fP0(part)} de la journée écoulée"></i>` : ''}${etiquettes(L)}</div></div>`;
-    let h = `<div class="op-duel"><div class="dh"><span class="lab">Objectif ${cpt ? 'comptoir ' : ''}du ${esc(B.jourNom)}${obj ? `<b>${fE(obj)}</b>` : ''}</span>${atteint ? '<span class="chip" style="background:#f7edc8;color:#7d6310">objectif atteint</span>' : ''}<span class="dr">${fin ? 'journée terminée' : opHM(now) + (part != null ? ' · ' + fP0(part) + ' de la journée écoulée' : '')}</span></div>`;
+    const piste = (lb, sous, segs, L) => `<div class="op-piste${segs.includes('seg j7') ? ' p7' : ''}"><div class="pl"><b>${lb}</b><small>${sous}</small></div><div class="pb">${segs}${depasse ? `<i class="objm" style="left:${pO.toFixed(1)}%" title="objectif ${fE(obj)}"></i>` : ''}${part != null && !fin ? `<i class="temps" style="left:${(obj ? pct(obj * part / 100) : part).toFixed(1)}%" title="${fP0(part)} de la journée écoulée"></i>` : ''}${etiquettes(L)}</div></div>`;
+    let h = `<div class="op-duel"><div class="dh"><span class="lab">Objectif ${cpt ? 'comptoir ' : ''}du ${esc(B.jourNom)}${obj ? `<b>${fE(obj)}</b>` : ''}</span>${atteint ? '<span class="chip ok">objectif atteint</span>' : ''}<span class="dr">${fin ? 'journée terminée' : opHM(now) + (part != null ? ' · ' + fP0(part) + ' de la journée écoulée' : '')}</span></div>`;
     const pA = pct(ca), pP = B.proj != null ? pct(B.proj) : null;
     const LA = [];
     if (ca != null) { LA.push({ p: pA, txt: fE(ca) + (obj ? ' · ' + fP0(100 * ca / obj) : ''), cls: '' }); }
@@ -3173,7 +3173,7 @@
     const echelle = Math.max(objB || 0, ca, p7j || 0, 1) * 1.08, pct = v => Math.max(0, Math.min(100, 100 * (v || 0) / echelle)), pO = objB ? pct(objB) : null;
     const marque = pO != null ? `<i class="objm" style="left:${pO.toFixed(1)}%" title="part B2B habituelle ${fE(objB)}"></i>` : '';
     const val = (p, t, cls) => `<span class="val${cls ? ' ' + cls : ''}${p > 72 ? ' dedans' : ''}" style="left:${p.toFixed(1)}%">${t}</span>`;
-    const piste = (lb, sous, segs, j) => `<div class="op-piste"${j ? ` data-b2bj="${esc(j)}"` : ''}><div class="pl"><b>${lb}</b><small>${sous}</small></div><div class="pb">${segs}${marque}</div></div>`;
+    const piste = (lb, sous, segs, j) => `<div class="op-piste${segs.includes('seg j7') ? ' p7' : ''}"${j ? ` data-b2bj="${esc(j)}"` : ''}><div class="pl"><b>${lb}</b><small>${sous}</small></div><div class="pb">${segs}${marque}</div></div>`;
     const tks = k => fN(k) + ' ticket' + (k > 1 ? 's' : '') + ' pro', jn = B.jourNom.charAt(0).toUpperCase() + B.jourNom.slice(1);
     // Un appui ouvre la feuille « Ventes B2B » (06/11/2026) : sur une piste, son jour ; ailleurs, aujourd'hui s'il a des
     // tickets pro, sinon le même jour la semaine d'avant.
@@ -3591,7 +3591,8 @@
     const lblA = fin ? 'cette journée' : 'aujourd’hui · ' + opHM(now);
     const lblJ = B.jourNom + ' dernier · journée';
     const eq = '<span class="eq">—</span>';
-    const ecart = (d, inv, suf, fmt) => d == null ? eq : `<span class="${sensDe(d, inv)}">${(fmt || fSP)(d)}${suf || ''}</span>`;
+    const MOT = { ok: 'devant', ko: 'derrière', eq: 'à égalité' };
+    const ecart = (d, inv, suf, fmt) => { if (d == null) { return eq; } const k = sensDe(d, inv); return `<span class="${k}">${(fmt || fSP)(d)}${suf || ''}</span>${MOT[k] ? `<em class="mot">${MOT[k]}</em>` : ''}`; };
     const cell = (cls, lab, v, sous) => `<div class="${cls}"><span class="lab">${lab}</span>${v}${sous ? `<small>${sous}</small>` : ''}</div>`;
     const ligne = (k, note, a, b, d, j, r) => `<div class="op-dl"><div class="k">${k}${note ? `<small>${note}</small>` : ''}</div>${cell('a', lblA, a[0], a[1])}${cell('b', esc(B.lblB), b[0], b[1])}<div class="d">${d}</div>${cell('j', lblJ, j[0], j[1])}${cell('r', 'référence', r[0], r[1])}</div>`;
     const ref = JD && JD.reference ? JD.reference : {};
@@ -3617,11 +3618,11 @@
       const W = 520, Ht = 110, bw = W / HS.length, mx = Math.max(1, ...HS.map(hh => Math.max(moy[hh] || 0, vend[hh] || 0))) * 1.15, y = v => Ht - Ht * v / mx;
       heures = `<div class="op-h4">Ventes au comptoir, heure par heure</div><svg width="100%" viewBox="0 0 ${W} ${Ht + 18}" class="op-svg">${HS.map((hh, i) => {
         const mo = moy[hh] || 0, v = vend[hh], X = i * bw, enCours = now != null && hh * 60 <= now && now < hh * 60 + 60;
-        const c = enCours ? '#8D1D2C' : (v != null && v >= mo ? '#3f7a52' : '#B0792A');
-        return `<rect x="${(X + bw * .12).toFixed(1)}" y="${y(mo).toFixed(1)}" width="${(bw * .36).toFixed(1)}" height="${(Ht - y(mo)).toFixed(1)}" rx="2" fill="#e3dbcf"/><text x="${(X + bw * .3).toFixed(1)}" y="${(y(mo) - 3).toFixed(1)}" font-size="9" text-anchor="middle" fill="#7a736a">${fN(mo)}</text>`
-          + (v != null && (now == null || hh * 60 <= now) ? `<rect x="${(X + bw * .52).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * .36).toFixed(1)}" height="${(Ht - y(v)).toFixed(1)}" rx="2" fill="${c}"/><text x="${(X + bw * .7).toFixed(1)}" y="${(y(v) - 3).toFixed(1)}" font-size="9.5" font-weight="700" text-anchor="middle" fill="${c}">${fN(v)}</text>` : '')
-          + `<text x="${(X + bw / 2).toFixed(1)}" y="${Ht + 13}" font-size="10" text-anchor="middle" fill="#7a736a">${hh} h</text>`;
-      }).join('')}</svg><div class="op-leg"><span><i style="background:#e3dbcf"></i>moyenne</span><span><i style="background:var(--prize)"></i>vendu, sous la moyenne</span><span><i style="background:var(--green)"></i>au-dessus</span>${now != null ? '<span><i style="background:var(--accent)"></i>heure en cours</span>' : ''}</div>`;
+        const c = enCours ? 'var(--chart-real)' : (v != null && v >= mo ? 'var(--green)' : 'var(--prize)');
+        return `<rect x="${(X + bw * .12).toFixed(1)}" y="${y(mo).toFixed(1)}" width="${(bw * .36).toFixed(1)}" height="${(Ht - y(mo)).toFixed(1)}" rx="2" style="fill:var(--chip)"/><text x="${(X + bw * .3).toFixed(1)}" y="${(y(mo) - 3).toFixed(1)}" font-size="9" text-anchor="middle" style="fill:var(--muted-2)">${fN(mo)}</text>`
+          + (v != null && (now == null || hh * 60 <= now) ? `<rect x="${(X + bw * .52).toFixed(1)}" y="${y(v).toFixed(1)}" width="${(bw * .36).toFixed(1)}" height="${(Ht - y(v)).toFixed(1)}" rx="2" style="fill:${c}"/><text x="${(X + bw * .7).toFixed(1)}" y="${(y(v) - 3).toFixed(1)}" font-size="9.5" text-anchor="middle" style="fill:var(--ink)">${fN(v)}</text>` : '')
+          + `<text x="${(X + bw / 2).toFixed(1)}" y="${Ht + 13}" font-size="10" text-anchor="middle" style="fill:var(--muted-2)">${hh} h</text>`;
+      }).join('')}</svg><div class="op-leg"><span><i style="background:var(--chip)"></i>moyenne</span><span><i style="background:var(--prize)"></i>vendu, sous la moyenne</span><span><i style="background:var(--green)"></i>au-dessus</span>${now != null ? '<span><i style="background:var(--chart-real)"></i>heure en cours</span>' : ''}</div>`;
     } else { heures = U ? '' : `<div style="padding:8px 0">${opSk()}</div>`; }
     return heures;
   }
@@ -3888,8 +3889,25 @@
     if (fcAFaire()) { L.push({ sig: 'prize', txt: `Dossier de formation : ${fN(fcAFaire())} à faire`, attr: 'data-fcouvrir="1" title="Mon dossier de formation : les formations continues du magasin, la photo du jour, le Professeur"' }); }
     const m = D.m, obj = m && m.objectifJour ? m.objectifJour : null, ca = D.ca;
     const proj = auj && m && !D.fin && m.projection != null && m.projectionPart != null && m.projectionPart < 100 ? m.projection : null;
-    const cle = ca != null ? { v: fE(ca), q: 'de chiffre d’affaires' + (auj ? ' aujourd’hui, en direct' : ''), s: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}${proj != null && ca < obj ? ' · projection ' + fE(proj) : ''}` : 'pas d’objectif du jour' } : null;
-    return acBloc(L, !!(D.U && S.aux['stock|' + S.shop] && (!auj || C)), cle);
+    const pret = !!(D.U && S.aux['stock|' + S.shop] && (!auj || C));
+    if (ca == null) { return acBloc(L, pret, null); }
+    // Le résumé du jour (28/11/2026, docs/DESIGN_SYSTEM.md §7.13, maquette panel/docs/maquettes/design-system-dashboard) :
+    // le même que la Semaine et le Mois (chrResume) — la valeur et son état en mots face à l'attendu à cette heure (l'objectif
+    // × la part de journée écoulée, celle de la projection), la jauge et sa projection hachurée, ce qui reste ; puis « À corriger ».
+    const enCours = proj != null, attendu = obj && enCours ? obj * m.projectionPart / 100 : null;
+    const repere = obj ? (attendu != null ? attendu : obj) : null, A = repere ? atteinte(100 * ca / repere) : null;
+    const lev = !obj ? '' : (ca < obj
+      ? `<span class="chr-lh">Reste ${fE(obj - ca)} pour l’objectif</span><span>${proj != null ? 'au rythme actuel : ' + fE(proj) + ' à la fermeture, ' + fP0(100 * proj / obj) + ' de l’objectif' : ''}</span>`
+      : `<span class="chr-lh">Objectif atteint</span><span>dépassé de ${fE(ca - obj)}${proj != null ? ' · au rythme actuel : ' + fE(proj) + ' à la fermeture' : ''}</span>`);
+    return chrResume({
+      aria: 'Résumé du jour', v: fE(ca),
+      et: A ? { sig: A.sig, mot: CHR_MOTS[enCours ? 'cours' : 'clos'][A.sig] } : null,
+      q: 'de chiffre d’affaires' + (auj ? (enCours ? ' aujourd’hui, en direct' : ' aujourd’hui') : ' le ' + fD(S.date)),
+      q2: obj ? `${fP(100 * ca / obj)} de l’objectif de ${fE(obj)}` : 'pas d’objectif du jour',
+      jauge: obj ? chrJauge(ca, obj, repere, A, enCours ? 'attendu à cette heure' : 'objectif', proj) : '',
+      meta: obj ? `${enCours ? 'attendu à ' + opHM(D.now) + ' : ' + fE(attendu) : 'objectif ' + fE(obj)} · <span class="${ca >= repere ? 'ok' : 'ko'}">${fS(ca - repere)}</span>` : '',
+      lev, L, titre: 'À corriger', ok: pret ? 'Rien à corriger pour l’instant.' : ''
+    });
   }
 
   function rendOps() {
@@ -3946,7 +3964,9 @@
     // Le stock du magasin : la barre de la vue Semaine, sa liste en liste déroulante.
     // Ce qui est sous le minimum se dit dans « À corriger » (26/11/2026) : ici la barre garde la liste, sous un titre neutre.
     h += `<div class="op-stock" id="op-stock">${S.aux['stock|' + S.shop] ? rendStock({ neutre: true }) : `<div class="db-stbar mu"><span class="t">Stock<small>lecture de l’inventaire…</small></span></div>`}</div>`;
-    return h;
+    // Le cadre .op-ds (28/11/2026, docs/DESIGN_SYSTEM.md, maquette panel/docs/maquettes/design-system-dashboard) : les
+    // règles du design system propres à l'Opérationnel s'y bornent (dashboard.css, « L'Opérationnel au design system »).
+    return `<div class="op-ds">${h}</div>`;
   }
 
   /* --- Promotions du magasin (17/10/2026) -----------------------------------------------------------------
@@ -5878,7 +5898,7 @@
     const y = v => mt + (h - mt - mb) * (1 - Math.min(1, Math.max(0, v) / max));
     const fv = v => unite === '€' ? (v >= 1000 ? nf(v / 1000, 1) + ' k€' : fE(v)) : fN(v);
     const dC = s => s.slice(8, 10) + '/' + s.slice(5, 7);
-    let g = '<defs><pattern id="pd-hach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#F4E4E7"/><line x1="0" y1="0" x2="0" y2="6" stroke="#B03048" stroke-width="2.4"/></pattern></defs>';
+    let g = '<defs><pattern id="pd-hach" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#EBD3D8"/><line x1="0" y1="0" x2="0" y2="6" stroke="#B03048" stroke-width="2.4"/></pattern></defs>';
     vals.forEach((v, i) => {
       const cx = slot * (i + 0.5), x = cx - bw / 2, top = y(v), hh = y(0) - top, r = Math.min(4, hh);
       const fill = i === enC ? 'url(#pd-hach)' : (i >= D.regle.apres[0] ? 'var(--pd-apres)' : 'var(--pd-avant)');
@@ -5893,7 +5913,7 @@
   function pdMini(D, vals, w, h) {
     const n = vals.length, enC = n - 1, max = Math.max(1, ...vals.slice(0, enC)), bw = (w - 2 * (n - 1)) / n;
     return `<svg class="pd-mini" viewBox="0 0 ${w} ${h}" aria-hidden="true">${vals.map((v, i) => { const hh = Math.max(v > 0 ? 1.5 : 0, (h - 1) * Math.min(1, v / max));
-      return `<rect x="${(i * (bw + 2)).toFixed(1)}" y="${(h - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${i === enC ? '#F4E4E7' : (i >= D.regle.apres[0] ? 'var(--pd-apres)' : 'var(--pd-avant)')}"/>`; }).join('')}</svg>`;
+      return `<rect x="${(i * (bw + 2)).toFixed(1)}" y="${(h - hh).toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" rx="1.5" fill="${i === enC ? '#EBD3D8' : (i >= D.regle.apres[0] ? 'var(--pd-apres)' : 'var(--pd-avant)')}"/>`; }).join('')}</svg>`;
   }
   const pdLegende = D => `<div class="pd-leg"><span><i class="av"></i>les 6 semaines d’avant</span><span><i class="ap"></i>les 6 dernières semaines</span><span><i class="ec"></i>${esc(D.semaines.tranches[D.semaines.tranches.length - 1])}, en cours</span></div>`;
   function rendProduits() {
@@ -7212,7 +7232,8 @@
   /** Le niveau du barème pour une note : nom court et couleur (le barème part avec la journée). */
   function tjNiveau(n, niveaux) {
     const lv = (Array.isArray(niveaux) ? niveaux : []).find(x => +x.n === +n);
-    const def = { 5: ['Exemplaire', '#C9A227'], 4: ['Conforme', 'var(--green)'], 3: ['NC mineur', 'var(--prize)'], 2: ['NC majeur', 'var(--stop)'], 1: ['NC critique', 'var(--ink)'] }[n] || ['', '#5c5852'];
+    // Une échelle par mesure (§7.13, 26/11/2026) : plus d'or « exemplaire » à part ; 5 et 4 en vert, leur mot les distingue.
+    const def = { 5: ['Exemplaire', 'var(--green)'], 4: ['Conforme', 'var(--green)'], 3: ['NC mineur', 'var(--prize)'], 2: ['NC majeur', 'var(--stop)'], 1: ['NC critique', 'var(--ink)'] }[n] || ['', 'var(--muted-2)'];
     return { nom: lv && lv.nom ? String(lv.nom).replace(/^Non conforme\s*[—–-]\s*/i, 'NC ') : def[0], couleur: (lv && lv.couleur) || def[1] };
   }
   /** Les checklists de la journée : les tâches obligatoires rangées sous chaque checklist qui les porte (une tâche citée
@@ -8625,15 +8646,15 @@
     const ca = m.ca != null ? m.ca : m.realise;
     const ht = m.caHt != null;
     const base = ht ? m.caHt : ca;
-    const feu = (v, s) => v == null || s == null ? 'var(--color-text-muted)' : (v <= s ? '#3f7a52' : (v <= s * 1.3 ? '#B0792A' : '#A32014'));
+    const feu = (v, s) => v == null || s == null ? 'var(--color-text-muted)' : (v <= s ? 'var(--green)' : (v <= s * 1.3 ? 'var(--prize)' : 'var(--stop)'));
     // Le résultat en % des ventes : la marge nette, l'échelle PALIERS (26/11/2026 ; avant : 15 % et 5 %, une perte et 0–5 % en rouge).
     const feuRes = p => p == null ? 'var(--color-text-muted)' : palier(p).c;
     const mbPct = m.margeBrutePct != null ? m.margeBrutePct : (base ? 100 * m.margeBrute / base : null);
     const barre = p => Math.min(Math.abs(p || 0), 100).toFixed(1);
-    const ligne = (lib, sous, v, pct, coul, w, fort, note, attr) => `<div class="db-cl${fort ? ' fort' : ''}${attr ? ' clic' : ''}"${attr || ''}><span><b>${lib}</b>${sous ? `<br><span class="mu">${sous}</span>` : ''}</span><span class="b"><i style="width:${w}%;background:${coul}"></i></span><span class="v">${v}</span><span class="p" style="color:${coul}">${pct}</span><span class="n mu">${note || ''}</span></div>`;
+    const ligne = (lib, sous, v, pct, coul, w, fort, note, attr) => `<div class="db-cl${fort ? ' fort' : ''}${attr ? ' clic' : ''}"${attr || ''}><span><b>${lib}</b>${sous ? `<br><span class="mu">${sous}</span>` : ''}</span><span class="b"><i style="width:${w}%;background:${coul === 'var(--color-text)' ? 'var(--muted-2)' : coul}"></i></span><span class="v">${v}</span><span class="p" style="color:${coul}">${pct}</span><span class="n mu">${note || ''}</span></div>`;
     const fr = m.planningHeuresFranchise ? 'hors ' + nf(m.planningHeuresFranchise, 1) + ' h de franchisé (' + esc((m.planningFranchiseNoms || []).join(', ')) + ')' : '';
     const clients = m.tickets != null ? [fN(m.tickets) + ' clients', panTxt(panDe(m))].filter(Boolean).join(' · ') : '';
-    const gris = '#c9c4bc', barreCa = v => base ? Math.min(100, 100 * v / base).toFixed(1) : '0';
+    const gris = 'var(--faint)', barreCa = v => base ? Math.min(100, 100 * v / base).toFixed(1) : '0';
     const tete = ht
       ? `${ligne('Chiffre d’affaires encaissé', [clients, 'TVA comprise'].filter(Boolean).join(' · '), fE(ca), '', gris, barreCa(ca), false, 'ce que la caisse a encaissé')}
       ${ligne('− TVA des tickets', fP(m.tvaPart) + ' du TTC · ' + esc(m.tvaSource || ''), fE(-m.tva), '', gris, barreCa(m.tva), false, 'reversée à l’État')}
@@ -8645,7 +8666,7 @@
       ${tete}
       ${ligne('− Coût matière', se.food != null ? 'seuil ' + fP(se.food) : '', m.coutMatiere == null ? '—' : fE(-m.coutMatiere), fP(m.coutMatierePct), feu(m.coutMatierePct, se.food), barre(m.coutMatierePct), false)}
       ${ligne('= Marge brute', '', fE(m.margeBrute), fP(mbPct), 'var(--color-text)', barre(mbPct), true)}
-      ${m.invendus === undefined ? '' : ligne('− Invendus et poubelle', m.invendus == null ? 'panel muet — rien retranché' : (m.invendusDeclare ? (m.invendusPieces ? fN(m.invendusPieces) + ' pièce' + (m.invendusPieces > 1 ? 's' : '') : '') : 'rien déclaré au panel'), m.invendus == null ? '—' : fE(-m.invendus), m.invendus == null ? '' : fP(m.invendusPct), m.invendus ? (m.invendusPct > 5 ? '#A32014' : '#B0792A') : 'var(--color-text-muted)', barre(m.invendusPct), false, 'les saisies ▸', ' data-invmodale="1" role="button" tabindex="0" title="Le détail des saisies : heure, opérateur, produit, quantité"')}
+      ${m.invendus === undefined ? '' : ligne('− Invendus et poubelle', m.invendus == null ? 'panel muet — rien retranché' : (m.invendusDeclare ? (m.invendusPieces ? fN(m.invendusPieces) + ' pièce' + (m.invendusPieces > 1 ? 's' : '') : '') : 'rien déclaré au panel'), m.invendus == null ? '—' : fE(-m.invendus), m.invendus == null ? '' : fP(m.invendusPct), m.invendus ? (m.invendusPct > 5 ? 'var(--stop)' : 'var(--prize)') : 'var(--color-text-muted)', barre(m.invendusPct), false, 'les saisies ▸', ' data-invmodale="1" role="button" tabindex="0" title="Le détail des saisies : heure, opérateur, produit, quantité"')}
       ${ligne('− Main-d’œuvre', se.labour != null ? 'seuil ' + fP(se.labour) : '', m.labour == null ? '—' : fE(-m.labour), fP(m.labourPct), feu(m.labourPct, se.labour), barre(m.labourPct), false, fr)}
       ${ligne(ht ? '− Frais généraux hors TVA' : '− Frais généraux', se.overhead != null ? 'seuil ' + fP(se.overhead) : '', m.overhead == null ? '—' : fE(-m.overhead), fP(m.overheadPct), feu(m.overheadPct, se.overhead), barre(m.overheadPct), false, noteFrais)}
       ${ligne(ht ? '= Résultat hors TVA' : '= Résultat', m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
@@ -8773,7 +8794,7 @@
     const catsAttend = !st && !S.err[cleSt()];
     h += catsAttend
       ? `<div class="db-card"><div class="ct"><span class="db-lab">Ventes par catégorie</span><span class="db-mini">lecture des tickets en cours…</span></div><div class="db-acc"><div class="db-sk" style="height:300px"></div></div></div>`
-      : `<div class="db-card"><div class="ct"><span class="db-lab">Ventes par catégorie${enHt && parMarge && !['promo', 'portion'].includes(S.cVue) ? ' · hors TVA' : ''}</span><span class="db-ong db-cvue"><button data-cvue="liste" class="${S.cVue === 'liste' || (['promo', 'portion'].includes(S.cVue) && !parMarge) ? 'on' : ''}">Liste</button><button data-cvue="treemap" class="${S.cVue === 'treemap' ? 'on' : ''}">Treemap</button>${parMarge ? `<button data-cvue="promo" class="${S.cVue === 'promo' ? 'on' : ''}">Promotions</button><button data-cvue="portion" class="${S.cVue === 'portion' ? 'on' : ''}">Portions</button>` : ''}</span></div>
+      : `<div class="db-card"><div class="ct"><span class="db-lab">Ventes par catégorie${enHt && parMarge && !['promo', 'portion'].includes(S.cVue) ? ' · hors TVA' : ''}</span><span class="db-ong db-cvue db-ong--seg"><button data-cvue="liste" class="${S.cVue === 'liste' || (['promo', 'portion'].includes(S.cVue) && !parMarge) ? 'on' : ''}">Liste</button><button data-cvue="treemap" class="${S.cVue === 'treemap' ? 'on' : ''}">Treemap</button>${parMarge ? `<button data-cvue="promo" class="${S.cVue === 'promo' ? 'on' : ''}">Promotions</button><button data-cvue="portion" class="${S.cVue === 'portion' ? 'on' : ''}">Portions</button>` : ''}</span></div>
       ${S.cVue === 'portion' && parMarge ? portionOnglet(st, catsM) : S.cVue === 'promo' && parMarge ? promoOnglet(st, catsM) : (parMarge ? catsM : cats).length ? (S.cVue === 'treemap' ? `<div class="db-tm">${treemap(parMarge ? catsH : cats)}</div>` : accordeon(parMarge ? catsH : cats, parMarge, m && m.ca != null && m.margeBrute != null ? (enHt && m.caHt != null ? { ca: m.caHt, m: m.margeBrute, A: st && st.aCompleter ? Object.assign({}, st.aCompleter, { caLignes: (st.aCompleter.caLignes || 0) * (1 - (m.tvaPart || 0) / 100), caTickets: (st.aCompleter.caTickets || 0) * (1 - (m.tvaPart || 0) / 100) }) : null } : { ca: m.ca, m: m.coutMatiere != null ? m.ca - m.coutMatiere : m.margeBrute, A: st && st.aCompleter }) : null)) + `<div class="db-leg">${lc.map(e => `<span><i class="${e.c === 'or' ? 'or' : ''}" style="${e.c === 'or' ? '' : 'background:' + e.c}"></i>${e.l}</span>`).join('')}<span><i style="background:#B9B2A8"></i>${parMarge ? 'coût matière inconnu' : 'sans référence'}</span></div>` : `<div class="db-note" style="padding-top:12px">Pas de ventilation par catégorie pour ce jour.</div>`}</div>`;
     P.categories = h + aCompleterCarte(st, m); h = '';
     const hMin = plan.length ? Math.floor(Math.min(...plan.map(p => hDe(p.debut)))) : 6, hMax = plan.length ? Math.ceil(Math.max(...plan.map(p => hDe(p.fin)))) : 19;
@@ -9223,7 +9244,7 @@
       <div class="r"><span>En cours, ${esc(T[n - 1] || '')}${W.jours ? ' (' + W.jours[n - 1] + ' j)' : ''}</span><b>${f(M[n - 1])}</b></div>
       <div class="r"><span>Face au réseau, ${clos.length} semaines</span><b class="${cls(face)}">${fSg(face)}</b></div></div>`;
     return `<div class="fi-barre"><span class="fi-seg">${[['ca', 'Chiffre d’affaires'], ['q', 'Pièces']].map(([v, l]) => `<button type="button" data-c12u="${v}" class="${F.u === v ? 'on' : ''}">${l}</button>`).join('')}</span><span class="fi-note">semaines du lundi au dimanche · la dernière est en cours${W.jours ? ' (' + W.jours[n - 1] + ' j)' : ''} · le réseau : la moyenne par magasin</span></div>
-      <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln" style="background:#2a78d6"></i>${esc(court)}</span><span><i class="ln" style="background:#eb6834"></i>le réseau, moyenne par magasin</span><span><i class="ln tdc"></i>la tendance de ${esc(court)}</span><span>▲▼ : face à la semaine d’avant · un clic sur une semaine : sa valeur</span></div>${ficheCourbe(W, eu, P)}</div>${cote}</div>
+      <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln" style="background:#B03048"></i>${esc(court)}</span><span><i class="ln" style="background:#7a736a"></i>le réseau, moyenne par magasin</span><span><i class="ln tdc"></i>la tendance de ${esc(court)}</span><span>▲▼ : face à la semaine d’avant · un clic sur une semaine : sa valeur</span></div>${ficheCourbe(W, eu, P)}</div>${cote}</div>
       <div class="fi-note">${eu ? 'Ventes encaissées, remises comprises.' : 'En pièces.'}</div>`;
   }
   function c12Journee(F, court) {
@@ -9257,16 +9278,16 @@
     if (now != null && now < h0 + H.length) { const xn = X(Math.max(h0, now)); g += `<rect x="${xn.toFixed(1)}" y="${m.t}" width="${(X(h0 + H.length) - xn).toFixed(1)}" height="${(Y(0) - m.t).toFixed(1)}" fill="#f7f3ed"/>`; }
     H.forEach(x => { const x0 = X(x.h) + bw * 0.16, w = bw * 0.32;
       if (mv(x) > 0) { g += `<rect x="${x0.toFixed(1)}" y="${Y(mv(x)).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(mv(x))).toFixed(1)}" rx="3" fill="#cfc6ba"><title>${x.h} h · moyenne ${f(mv(x))}</title></rect>`; }
-      if (vu(x) && v(x) > 0) { g += `<rect x="${(x0 + w + 2).toFixed(1)}" y="${Y(v(x)).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(v(x))).toFixed(1)}" rx="3" fill="#2a78d6"><title>${x.h} h · ${quand.toLowerCase()} ${f(v(x))}</title></rect>`; }
+      if (vu(x) && v(x) > 0) { g += `<rect x="${(x0 + w + 2).toFixed(1)}" y="${Y(v(x)).toFixed(1)}" width="${w.toFixed(1)}" height="${(Y(0) - Y(v(x))).toFixed(1)}" rx="3" fill="#B03048"><title>${x.h} h · ${quand.toLowerCase()} ${f(v(x))}</title></rect>`; }
       g += `<text class="ax" x="${(X(x.h) + bw / 2).toFixed(1)}" y="${Hd - 9}" text-anchor="middle">${x.h} h</text>`; });
     if (now != null && now >= h0 && now < h0 + H.length) { const xn = X(now); g += `<line x1="${xn.toFixed(1)}" x2="${xn.toFixed(1)}" y1="${m.t - 2}" y2="${Y(0).toFixed(1)}" stroke="#A32014" stroke-width="1.5"/><text class="ax" x="${(xn + 4).toFixed(1)}" y="${m.t + 10}" style="fill:var(--stop);font-weight:400">${esc(J.maintenant)}</text>`; }
     // Un clic sur une heure : la mini-vignette de ses valeurs, au lieu d'un tableau (10/10/2026).
-    H.forEach(x => { const e = v(x) - mv(x), tip = `<b>${x.h} h – ${x.h + 1} h</b>${vu(x) ? `<i style="background:#2a78d6"></i>${quand.toLowerCase()} ${f(v(x))}<br>` : ''}<i style="background:#cfc6ba"></i>moyenne ${n ? f(mv(x)) : '—'}${passe(x) && n ? `<br>${e >= 0 ? '▲ +' : '▼ −'}${f(Math.abs(e))}` : ''}`;
+    H.forEach(x => { const e = v(x) - mv(x), tip = `<b>${x.h} h – ${x.h + 1} h</b>${vu(x) ? `<i style="background:#B03048"></i>${quand.toLowerCase()} ${f(v(x))}<br>` : ''}<i style="background:#cfc6ba"></i>moyenne ${n ? f(mv(x)) : '—'}${passe(x) && n ? `<br>${e >= 0 ? '▲ +' : '▼ −'}${f(Math.abs(e))}` : ''}`;
       g += `<rect class="hit" x="${X(x.h).toFixed(1)}" y="${m.t}" width="${bw.toFixed(1)}" height="${(Y(0) - m.t).toFixed(1)}" data-tip="${esc(tip)}" data-tx="${(100 * (X(x.h) + bw / 2) / Wd).toFixed(1)}" data-ty="${(100 * Y(Math.max(vu(x) ? v(x) : 0, mv(x))) / Hd).toFixed(1)}"/>`; });
     const graphe = `<div class="fi-gw"><svg class="fi-graph" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Les ventes de chaque heure face à la moyenne">${g}</svg></div>`;
     const manq = (J.manquants || []).length ? ` · ${J.manquants.length} jour${J.manquants.length > 1 ? 's' : ''} pas encore lu${J.manquants.length > 1 ? 's' : ''}` : '';
     return `<div class="fi-barre"><span class="fi-seg">${[['ca', 'Chiffre d’affaires'], ['q', 'Pièces']].map(([x, l]) => `<button type="button" data-c12u="${x}" class="${F.u === x ? 'on' : ''}">${l}</button>`).join('')}</span><span class="fi-note">${esc(dj)} · heure par heure · face à la moyenne des ${n} derniers ${esc(jns)}${manq}</span></div>
-      <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln br" style="background:#cfc6ba"></i>moyenne des ${n} derniers ${esc(jns)}</span><span><i class="ln br" style="background:#2a78d6"></i>${quand.toLowerCase()}</span><span>un clic sur une heure : sa valeur</span></div>${graphe}</div>${cote}</div>
+      <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln br" style="background:#cfc6ba"></i>moyenne des ${n} derniers ${esc(jns)}</span><span><i class="ln br" style="background:#B03048"></i>${quand.toLowerCase()}</span><span>un clic sur une heure : sa valeur</span></div>${graphe}</div>${cote}</div>
       <div class="fi-note">${eu ? 'Montants en euros, ventes encaissées.' : 'En pièces.'} Les tickets du magasin, de 6 h à 18 h.</div>`;
   }
   function c12Rendre(box) {
@@ -9352,9 +9373,9 @@
     const pasX = (Wd - m.l - m.r) / Math.max(1, n - 1), court = esc(nomShop().replace(/^.* - /, ''));
     const hits = lib.map((l, k) => { if (M[k] == null && R[k] == null) { return ''; }
       const dl = tend && k > 0 && k < n - 1 && M[k - 1] && M[k] != null ? 100 * (M[k] - M[k - 1]) / M[k - 1] : null;
-      const tip = `<b>${esc(l)} · ${k === iEnC ? (W.jours ? W.jours[k] + ' j, en cours' : 'en cours') : 'du ' + date(k)}</b>${M[k] != null ? `<i style="background:#2a78d6"></i>${court} ${eu ? vU(M[k]) : nf(M[k], M[k] % 1 ? 1 : 0) + ' pièces'}<br>` : ''}${R[k] != null ? `<i style="background:#eb6834"></i>réseau ${eu ? vU(R[k]) : nf(R[k], R[k] % 1 ? 1 : 0) + ' pièces'}` : ''}${dl != null ? `<br>${dl >= 0 ? '▲ +' : '▼ −'}${nf(Math.abs(dl), 1)} % face à ${esc(lib[k - 1])}` : ''}`;
+      const tip = `<b>${esc(l)} · ${k === iEnC ? (W.jours ? W.jours[k] + ' j, en cours' : 'en cours') : 'du ' + date(k)}</b>${M[k] != null ? `<i style="background:#B03048"></i>${court} ${eu ? vU(M[k]) : nf(M[k], M[k] % 1 ? 1 : 0) + ' pièces'}<br>` : ''}${R[k] != null ? `<i style="background:#7a736a"></i>réseau ${eu ? vU(R[k]) : nf(R[k], R[k] % 1 ? 1 : 0) + ' pièces'}` : ''}${dl != null ? `<br>${dl >= 0 ? '▲ +' : '▼ −'}${nf(Math.abs(dl), 1)} % face à ${esc(lib[k - 1])}` : ''}`;
       return `<rect class="hit" x="${(cx(k) - pasX / 2).toFixed(1)}" y="${m.t}" width="${pasX.toFixed(1)}" height="${(Hd - m.t - m.b).toFixed(1)}" data-tip="${esc(tip)}" data-tx="${(100 * cx(k) / Wd).toFixed(1)}" data-ty="${(100 * y(Math.max(M[k] || 0, R[k] || 0)) / Hd).toFixed(1)}"/>`; }).join('');
-    return `<div class="fi-gw"><svg class="fi-graph" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Ventes par semaine face à la moyenne du réseau">${g}${ligne(R, '#eb6834', 'moyenne par magasin du réseau', true)}${ligne(M, '#2a78d6', 'le magasin', true)}${fin}${hits}</svg></div>`;
+    return `<div class="fi-gw"><svg class="fi-graph" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Ventes par semaine face à la moyenne du réseau">${g}${ligne(R, '#7a736a', 'moyenne par magasin du réseau', true)}${ligne(M, '#B03048', 'le magasin', true)}${fin}${hits}</svg></div>`;
   }
   /** Onglet 2 : le nuage prix × volume, le seul point du magasin, le prix réseau et le volume moyen en repères. */
   function ficheNuage(P) {
@@ -9371,9 +9392,9 @@
     const q = (x, yy, t, a) => `<text x="${x}" y="${yy}" text-anchor="${a}" style="font:400 10px var(--font-ui);letter-spacing:.05em;text-transform:uppercase;fill:#b3aca2">${t}</text>`;
     g += q(m.l + 8, m.t + 26, 'moins cher · vend plus', 'start') + q(Wd - m.r - 8, m.t + 26, 'plus cher · vend plus', 'end') + q(m.l + 8, Hd - m.b - 8, 'moins cher · vend moins', 'start') + q(Wd - m.r - 8, Hd - m.b - 8, 'plus cher · vend moins', 'end');
     // La plage du réseau, sans magasin : du prix le plus bas au plus haut, du volume le plus bas au plus haut.
-    g += `<rect x="${X(re.min).toFixed(1)}" y="${Y(re.volMax).toFixed(1)}" width="${Math.max(2, X(re.max) - X(re.min)).toFixed(1)}" height="${Math.max(2, Y(re.volMin) - Y(re.volMax)).toFixed(1)}" fill="#eb6834" opacity=".07" rx="6"><title>la plage du réseau : prix de ${fPx(re.min)} à ${fPx(re.max)}, volume de ${nf(re.volMin, 1)} à ${nf(re.volMax, 1)}</title></rect>`;
+    g += `<rect x="${X(re.min).toFixed(1)}" y="${Y(re.volMax).toFixed(1)}" width="${Math.max(2, X(re.max) - X(re.min)).toFixed(1)}" height="${Math.max(2, Y(re.volMin) - Y(re.volMax)).toFixed(1)}" fill="#7a736a" opacity=".07" rx="6"><title>la plage du réseau : prix de ${fPx(re.min)} à ${fPx(re.max)}, volume de ${nf(re.volMin, 1)} à ${nf(re.volMax, 1)}</title></rect>`;
     const nomM = esc(nomShop().replace(/^.* - /, '')), t = `${nomM} · ${fPx(me.p)}`, lg = t.length * 6.4, xd = X(me.p) + 15, gauche = xd + lg > Wd - m.r;
-    g += `<circle cx="${X(me.p).toFixed(1)}" cy="${Y(me.v10k).toFixed(1)}" r="9" fill="#2a78d6" stroke="#fff" stroke-width="2"><title>${nomM} · ${fPx(me.p)} (${fSg(me.ec, 1)} face au prix réseau) · ${nf(me.v10k, 1)} pièces pour 10 000 € de chiffre (${fSg(me.rel)} face aux autres) · ${fN(me.q)} pièces</title></circle><text class="lab" x="${(gauche ? X(me.p) - 15 : xd).toFixed(1)}" y="${(Y(me.v10k) + 4).toFixed(1)}" text-anchor="${gauche ? 'end' : 'start'}">${t}</text>`;
+    g += `<circle cx="${X(me.p).toFixed(1)}" cy="${Y(me.v10k).toFixed(1)}" r="9" fill="#B03048" stroke="#fff" stroke-width="2"><title>${nomM} · ${fPx(me.p)} (${fSg(me.ec, 1)} face au prix réseau) · ${nf(me.v10k, 1)} pièces pour 10 000 € de chiffre (${fSg(me.rel)} face aux autres) · ${fN(me.q)} pièces</title></circle><text class="lab" x="${(gauche ? X(me.p) - 15 : xd).toFixed(1)}" y="${(Y(me.v10k) + 4).toFixed(1)}" text-anchor="${gauche ? 'end' : 'start'}">${t}</text>`;
     g += `<text class="ax" x="${(m.l + Wd - m.r) / 2}" y="${Hd - 6}" text-anchor="middle" style="font-weight:400">prix encaissé →</text><text class="ax" transform="translate(13 ${(m.t + Hd - m.b) / 2}) rotate(-90)" text-anchor="middle" style="font-weight:400">pièces pour 10 000 € de chiffre →</text>`;
     // Les autres magasins (10/10/2026), en gris et nommés ; chaque point s'ouvre au clic.
     (P.magasins || []).filter(x => !x.moi && x.p != null && x.v10k != null).forEach(x => { const cx = X(x.p), cy = Y(x.v10k), d = cx + 70 > Wd - m.r;
@@ -9590,7 +9611,7 @@
       const av = clos.slice(0, 6).reduce((a, v) => a + (v || 0), 0), ap = clos.slice(6).reduce((a, v) => a + (v || 0), 0), tend = av > 0 ? 100 * (ap - av) / av : null;
       const face = totR > 0 ? 100 * (tot - totR) / totR : null;
       corps = `<div class="fi-barre"><span class="fi-note">semaines du lundi au dimanche · la dernière est en cours (${W.jours ? W.jours[W.jours.length - 1] : '?'} j) · le réseau : la moyenne par magasin, sans magasin nommé</span></div>
-        <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln" style="background:#2a78d6"></i>${esc(court)}</span><span><i class="ln" style="background:#eb6834"></i>le réseau, moyenne par magasin</span><span>un clic sur une semaine : sa valeur</span></div>${ficheCourbe(W)}</div>
+        <div class="fi-deux"><div><div class="fi-leg"><span><i class="ln" style="background:#B03048"></i>${esc(court)}</span><span><i class="ln" style="background:#7a736a"></i>le réseau, moyenne par magasin</span><span>un clic sur une semaine : sa valeur</span></div>${ficheCourbe(W)}</div>
           <div class="fi-cote"><div class="k">${esc(court)}, 12 semaines</div>
             <div class="r"><span>Pièces</span><b>${fN(tot)}</b></div><div class="r"><span>Par semaine</span><b>${nf(moy, 1)}</b></div>
             <div class="r"><span>6 dernières face aux 6 d’avant</span><b class="${tend == null ? '' : (tend >= 0 ? 'up' : 'dn')}">${fSg(tend)}</b></div>
@@ -9816,7 +9837,8 @@
   /* Les portions (10/10/2026, maquette A + la colonne « reste » de B) : les catégories qui vendent en parts. Par produit,
    * combien en entière, en ½, en ¼… ; ce que ça fait en pièces entières ; ce qui reste en parts dans la dernière pièce
    * coupée (estimation : rien de la veille, rien de recoupé) ; le CA et le CA par pièce entière. */
-  const PORT_COUL = ['#1f4e8c', '#2a78d6', '#5c9be3', '#9cc3f0', '#c5dcf6'];
+  // Les portions : une rampe d'une seule teinte, celle du réalisé (§7.13 : une intensité sans état), plus le bleu (28/11/2026).
+  const PORT_COUL = ['#7C1C30', '#B03048', '#CF7488', '#E2AAB5', '#EFD3D9'];
   const PORT_LIB = { 1: 'Entière', 0.5: '½', 0.3333: '⅓', 0.25: '¼', 0.1667: '⅙', 0.125: '⅛', 0.75: '¾' };
   const portLib = (f, lib) => PORT_LIB[f] || lib || nf(f, 2);
   /** Un nombre de pièces en quarts lisibles : 3 ¾, ½ ; sinon deux décimales. */
@@ -10065,14 +10087,16 @@
     if (!st) { return `<div class="db-card" id="qb-heures">${tete}</div><div class="db-sk" style="height:110px;margin:14px"></div></div>`; }
     const L = (st.heures || []).filter(l => l.ca > 0);
     if (!L.length) { return `<div class="db-card" id="qb-heures">${tete}</div><p class="db-note" style="padding:14px 16px">Aucune heure vendue sur cette période.</p></div>`; }
-    const teinte = pct => pct == null ? 'var(--color-background-secondary)' : (pct < 0 ? '#A32014' : (pct < 20 ? '#B0792A' : '#3f7a52'));
+    // La case d'une heure prend le fond teinté de son état, son texte à la couleur de l'état (§7.13, comme une case de
+    // calendrier, 28/11/2026) : plus d'aplat plein en texte blanc ; la légende le dit en mots.
+    const teinte = pct => pct == null ? 'background:var(--color-background-secondary);color:var(--ink)' : (pct < 0 ? 'background:var(--stop-soft);color:var(--stop)' : (pct < 20 ? 'background:var(--prize-soft);color:var(--prize-ink)' : 'background:rgba(63, 122, 82, 0.14);color:var(--green)'));
     const best = L.reduce((a, b) => b.moy.res > a.moy.res ? b : a), worst = L.reduce((a, b) => b.moy.res < a.moy.res ? b : a);
     const cols = `grid-template-columns:repeat(${L.length},minmax(0,1fr))`;
     return `<div class="db-card" id="qb-heures">${tete}<span class="db-mini">${best.h}–${best.h + 1} h rapporte le plus (${fS(best.moy.res)} par jour) · ${worst.h}–${worst.h + 1} h ${worst.moy.res < 0 ? 'perd' : 'rapporte le moins'} (${fS(worst.moy.res)})</span></div>
       <div class="qb-h" style="${cols}">${L.map(l => { const pct = l.moy.ca > 0 ? 100 * l.moy.res / l.moy.ca : null;
-        return `<div style="background:${teinte(pct)}" title="${l.h} – ${l.h + 1} h · ventes ${fE(l.moy.ca)} · marge nette ${fS(l.moy.res)} par jour ouvert">${fN(l.moy.ca)} €<small>${fS(l.moy.res).replace(' €', '')}</small></div>`; }).join('')}</div>
+        return `<div style="${teinte(pct)}" title="${l.h} – ${l.h + 1} h · ventes ${fE(l.moy.ca)} · marge nette ${fS(l.moy.res)} par jour ouvert">${fN(l.moy.ca)} €<small>${fS(l.moy.res).replace(' €', '')}</small></div>`; }).join('')}</div>
       <div class="qb-hl" style="${cols}">${L.map(l => `<span>${l.h} h</span>`).join('')}</div>
-      <p class="qb-note">ventes de l’heure en moyenne par jour ouvert · dessous : sa marge nette (ventes − matière − rémunération)</p></div>`;
+      <p class="qb-note">ventes de l’heure en moyenne par jour ouvert · dessous : sa marge nette (ventes − matière − rémunération) · <span class="ok">vert : 20 % et plus</span>, <span class="wa">or : 0 à 20 %</span>, <span class="ko">rouge : à perte</span></p></div>`;
   }
   // « Ce qui rapporte » (les 3 produits à la plus forte marge brute hors TVA) : retiré du dashboard, Semaine puis Mois
   // (16/11/2026, Sam : « take off »).
@@ -10226,7 +10250,7 @@
     const cle = cleS12();
     const D = S.aux[cle];
     const mk = S.s12m, M = S12_MESURES[mk];
-    const bascule = `<span class="db-ong db-ong-p">${Object.entries(S12_MESURES).map(([k, x]) => `<button type="button" data-s12m="${k}" class="${k === mk ? 'on' : ''}" aria-pressed="${k === mk}">${x.nom}</button>`).join('')}</span>`;
+    const bascule = `<span class="db-ong db-ong-p db-ong--seg">${Object.entries(S12_MESURES).map(([k, x]) => `<button type="button" data-s12m="${k}" class="${k === mk ? 'on' : ''}" aria-pressed="${k === mk}">${x.nom}</button>`).join('')}</span>`;
     const carte = (corps, sous) => `<div class="db-card"><div class="ct" style="flex-wrap:wrap;gap:8px"><span class="db-lab">${PER.titre} — ${M.titre}, face au N-1</span>${bascule}${sous ? `<span class="db-mini" style="margin-left:auto">${esc(sous)}</span>` : ''}</div><div style="padding:12px 16px 14px">${corps}</div></div>`;
     if (!D) { return carte(`<div class="db-note">${S.err[cle] ? esc(S.err[cle]) : PER.lect}</div>`); }
     const pc = (a, b) => b ? 100 * a / b : 0;
@@ -10269,11 +10293,11 @@
     const P = W.map((w, i) => v(w) != null ? X(i) + ',' + Y(v(w)) : null).filter(Boolean);
     const P1 = W.map((w, i) => v1(w) != null ? X(i) + ',' + Y(v1(w)) : null).filter(Boolean);
     if (P1.length > 1) { svg += `<polyline points="${P1.join(' ')}" fill="none" stroke="#B8B2A8" stroke-width="2" stroke-dasharray="5 4"/>`; }
-    if (P.length > 1) { svg += `<polyline points="${P.join(' ')}" fill="none" stroke="#8D1D2C" stroke-width="2.5"/>`; }
+    if (P.length > 1) { svg += `<polyline points="${P.join(' ')}" fill="none" stroke="#B03048" stroke-width="2.5"/>`; }
     W.forEach((w, i) => {
       const n = v(w), n1 = v1(w), up = n1 == null || n == null || n >= n1;
       if (n1 != null) { svg += `<circle cx="${X(i)}" cy="${Y(n1)}" r="3.5" fill="#fff" stroke="#B8B2A8" stroke-width="2"/><text x="${X(i)}" y="${(+Y(n1) + (up ? 16 : -9)).toFixed(1)}" font-size="10" text-anchor="middle" fill="#7a736a" style="${ft}">${M.f(n1)}</text>`; }
-      if (n != null) { svg += `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="#8D1D2C"/><text x="${X(i)}" y="${(+Y(n) + (up ? -9 : 16)).toFixed(1)}" font-size="11" text-anchor="middle" fill="#8D1D2C" style="${ft}">${M.f(n)}</text>`; }
+      if (n != null) { svg += `<circle cx="${X(i)}" cy="${Y(n)}" r="4" fill="#B03048"/><text x="${X(i)}" y="${(+Y(n) + (up ? -9 : 16)).toFixed(1)}" font-size="11" text-anchor="middle" fill="#B03048" style="${ft}">${M.f(n)}</text>`; }
       svg += `<text x="${X(i)}" y="${Hh - 8}" font-size="10.5" text-anchor="middle" fill="#5c5852" style="${ft}">${esc(axe(w, i))}</text>`;
     });
     svg += '</svg>';
@@ -10281,7 +10305,7 @@
       const n = v(w), n1 = v1(w), e = n != null && n1 ? pc(n - n1, n1) : null;
       const dates = pm ? w.du.slice(0, 4) : (w.du.slice(5, 7) === w.au.slice(5, 7) ? w.du.slice(8, 10) : fD(w.du)) + '→' + fD(w.au);
       const titre = (n != null ? M.f(n) + ' · ' + fN(w.tickets) + ' clients · ' + fK(w.ca) : 'pas de vente lue') + (n1 != null ? ' · N-1 : ' + M.f(n1) : ' · pas de N-1');
-      return `<div class="ch" title="${esc(titre)}"><span><b>${esc(pm ? w.lab.charAt(0).toUpperCase() + w.lab.slice(1) : 'S' + w.iso)}</b><span>${dates}</span></span>${avecN1 ? `<em style="background:${e == null ? '#B8B2A8' : col(e)}">${e == null ? '—' : sg(e) + ' %'}</em>` : `<em class="sans">${n != null ? M.f(n) : '—'}</em>`}</div>`;
+      return `<div class="ch" title="${esc(titre)}"><span><b>${esc(pm ? w.lab.charAt(0).toUpperCase() + w.lab.slice(1) : 'S' + w.iso)}</b><span>${dates}</span></span>${avecN1 ? `<em class="${e == null ? 'nul' : (e >= 3 ? 'haut' : (e <= -3 ? 'bas' : 'eq'))}">${e == null ? '—' : sg(e) + ' %'}</em>` : `<em class="sans">${n != null ? M.f(n) : '—'}</em>`}</div>`;
     }).join('');
     // Les douze périodes : la mesure cumulée (clients : la somme ; panier et articles : le rapport des sommes), face au
     // N-1 sur les seules périodes qui en ont un.
@@ -10311,7 +10335,7 @@
       tuile(mk === 'clients' ? PER.best : PER.haut, meilleure ? M.f(v(meilleure)) : '—', meilleure ? (pm ? nom(meilleure) : 'S' + meilleure.iso + ' · ' + fD(meilleure.du) + ' → ' + fD(meilleure.au)) : '')
     ].join('');
     const corps = `<div class="db-s6"><div>${svg}
-        <div class="db-axe" style="padding:4px 0 0;justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><i class="c" style="background:var(--accent);border-radius:50%"></i>${esc(unite)}</span>${avecN1 ? `<span><i class="c" style="background:var(--faint);border-radius:50%"></i>${PER.n1}</span><span><i class="c" style="background:${HAUT};opacity:.45"></i>au-dessus du N-1</span><span><i class="c" style="background:${BAS};opacity:.45"></i>en dessous</span>` : `<span>${esc(n1Motif || '')}</span>`}</div>
+        <div class="db-axe" style="padding:4px 0 0;justify-content:flex-start;gap:14px;flex-wrap:wrap"><span><i class="c" style="background:var(--chart-real);border-radius:50%"></i>${esc(unite)}</span>${avecN1 ? `<span><i class="c" style="background:var(--faint);border-radius:50%"></i>${PER.n1}</span><span><i class="c" style="background:${HAUT};opacity:.45"></i>au-dessus du N-1</span><span><i class="c" style="background:${BAS};opacity:.45"></i>en dessous</span>` : `<span>${esc(n1Motif || '')}</span>`}</div>
         <div class="db-s6ch">${chips}</div></div>
       <div class="db-s6t">${tuiles}</div></div>`;
     return carte(corps, nom(W[0]) + ' → ' + nom(der) + ' · ' + (D.source || ''));
@@ -10420,7 +10444,7 @@
         if (d > AUJ) { return `<div class="fr-c fut"><span class="n">${lib}</span><b>—</b><small>${j.objectif ? '<i class="eu">obj. </i>' + nf(j.objectif / 1000, 1) + ' k€' : 'à venir'}</small></div>`; }
         if (j.ferme) { return `<div class="fr-c fut"><span class="n">${lib}</span><b>—</b><small>fermé</small></div>`; }
         const p = j.objectif && j.ca != null ? 100 * j.ca / j.objectif : null, auj = d === AUJ;
-        return `<button type="button" class="fr-c${on ? ' on' : ''}" ${ops ? 'data-fdate' : 'data-fops'}="${d}" title="${esc(fDL(d))}${ops ? '' : ' · ouvrir en Opérationnel'}"><span class="n">${lib}<i class="dot" style="background:${auj ? '#1d1d1b' : col(p)}"></i></span><b>${j.ca != null ? fN(j.ca) + '<i class="eu"> €</i>' : '—'}</b><small>${auj ? 'en cours' : (p != null ? fN(p) + ' %<i class="eu"> obj.</i>' : (j.ca != null ? 'sans objectif' : 'pas de vente'))}</small></button>`;
+        return `<button type="button" class="fr-c${on ? ' on' : ''}" ${ops ? 'data-fdate' : 'data-fops'}="${d}" title="${esc(fDL(d))}${ops ? '' : ' · ouvrir en Opérationnel'}"><span class="n">${lib}<i class="dot" style="background:${auj ? 'var(--ink)' : col(p)}"></i></span><b>${j.ca != null ? fN(j.ca) + '<i class="eu"> €</i>' : '—'}</b><small>${auj ? 'en cours' : (p != null ? fN(p) + ' %<i class="eu"> obj.</i>' : (j.ca != null ? 'sans objectif' : 'pas de vente'))}</small></button>`;
       }).join('');
     } else {
       const Y = annee(), P = S.aux[clePerf()], L = Array.isArray(P) ? P.filter(x => String(x.storeId) === String(S.shop) && +x.annee === Y) : null;
@@ -10434,7 +10458,7 @@
       }).join('');
     }
     const annuel = S.vue === 'mois';
-    return `<div class="db-frise${S.vue === 'ops' || S.vue === 'semaine' ? ' sept' : ''}${S.vue === 'ops' ? '' : ' fr-chiffres'}"><div class="fr-t">${tete}</div><div class="fr-r">${annuel ? '' : fl(-1)}${chips}${annuel ? '' : fl(1)}</div></div>`;
+    return `<div class="db-frise${S.vue === 'ops' || S.vue === 'semaine' ? ' sept' : ''}${S.vue === 'ops' ? ' fr-ops' : ' fr-chiffres'}"><div class="fr-t">${tete}</div><div class="fr-r">${annuel ? '' : fl(-1)}${chips}${annuel ? '' : fl(1)}</div></div>`;
   }
 
   function rendBench(m, d) {
@@ -10466,7 +10490,7 @@
         <div class="v">${f(v)}<small>médiane ${f(med)}</small></div>
         <div class="s">${extra && extra(m) ? extra(m) + ' · ' : ''}${fd(v - med)} vs médiane · ${top ? (second != null ? 'le 2e : ' + f(second) : 'seul en lice') : 'le 1er : ' + f(meilleur)}</div></div>`;
     }).join('');
-    return `<div class="db-bench"><div class="db-bt tit"><div class="k">Ta place dans le réseau</div><div class="s">${L.length} magasins ouverts${premiers ? ' · <b>' + premiers + ' × </b>' : ''}</div><div class="leg"><span><i style="background:var(--color-primary)"></i>toi</span><span><i style="background:var(--faint)"></i>un autre</span><span><b></b>médiane</span></div></div>${tuiles}</div>`;
+    return `<div class="db-bench"><div class="db-bt tit"><div class="k">Ta place dans le réseau</div><div class="s">${L.length} magasins ouverts${premiers ? ' · <b>' + premiers + ' × </b>' : ''}</div><div class="leg"><span><i class="toi"></i>toi</span><span><i style="background:var(--faint)"></i>un autre</span><span><b></b>médiane</span></div></div>${tuiles}</div>`;
   }
 
   /* --- Les non-conformités de la veille -----------------------------------
@@ -10777,7 +10801,7 @@
    */
   const CQ_PERIME = 15 * 60 * 1000;
   const CQ_RANG = { nc: 0, ctl: 1, ok: 2, ko: 3, mu: 4 };
-  const CQ_FILTRES = [['nc', 'Écarts', '#B0792A'], ['ctl', 'À contrôler', '#2F5D8A'], ['ok', 'Conformes', '#3f7a52'], ['ko', 'Non rendues', '#A32014'], ['mu', 'Sans photo', '#a59d93']];
+  const CQ_FILTRES = [['nc', 'Écarts', 'var(--prize)'], ['ctl', 'À contrôler', 'var(--muted-2)'], ['ok', 'Conformes', 'var(--green)'], ['ko', 'Non rendues', 'var(--stop)'], ['mu', 'Sans photo', 'var(--faint)']];
   function cleCQ() { return 'cqph|' + S.shop + '|' + S.date; }
   function cheminCQ() { return '/pwa/tasks/photos?shop=' + encodeURIComponent(S.shop) + '&date=' + S.date; }
   /** Relit les photos (URL neuves) ; jamais deux fois dans la même minute. */
@@ -10928,7 +10952,7 @@
     });
     return `<div class="cqk"><div class="cqk-nav">${fiches.map(f => `<button type="button" class="cqk-ch" data-cqkgo="${f.i}" style="--z:${f.z}" title="${esc(f.c.code + ' · ' + f.c.titre)}"><i class="e-${f.e}"></i>${esc(f.g.h || '—')} · <b>${esc(f.c.code || '—')}</b><span class="e-${f.e}">${f.r}/${f.g.tous.length}</span></button>`).join('')}</div>
       <div class="cqk-rail"><button type="button" class="cqk-fl g" data-cqkpas="-1" aria-label="checklists précédentes">‹</button>
-        <div class="cqk-piste" id="cqk-piste">${fiches.map(f => `<div class="cqk-c" data-cqk="${f.i}"><div class="cqf-b" style="background:${f.z}"><span class="cqf-code">${esc(f.c.code || '—')}</span><b>${esc(f.c.titre)}</b>${f.g.h ? `<span class="cqf-hh">${esc(f.g.h)}</span>` : ''}<span class="cqf-sp"></span><span class="cqf-s e-${f.e}">${f.e === 'ko' ? '✗' : '✓'} ${f.r} / ${f.g.tous.length}</span></div>
+        <div class="cqk-piste" id="cqk-piste">${fiches.map(f => `<div class="cqk-c" data-cqk="${f.i}"><div class="cqf-b" style="--z:${f.z}"><span class="cqf-code">${esc(f.c.code || '—')}</span><b>${esc(f.c.titre)}</b>${f.g.h ? `<span class="cqf-hh">${esc(f.g.h)}</span>` : ''}<span class="cqf-sp"></span><span class="cqf-s e-${f.e}">${f.e === 'ko' ? '✗' : '✓'} ${f.r} / ${f.g.tous.length}</span></div>
           <div class="cqk-p">${f.g.vus.map(x => cqCarte(x, false)).join('')}</div></div>`).join('')}</div>
         <button type="button" class="cqk-fl d" data-cqkpas="1" aria-label="checklists suivantes">›</button></div></div>`;
   }
