@@ -244,7 +244,10 @@ function tr_signe_de_vie(): void {
 }
 /** Les options curl qui appellent le signe de vie pendant le transfert (à ajouter à curl_setopt_array). */
 function tr_curl_vivant(): array {
-    return [CURLOPT_NOPROGRESS => false, CURLOPT_XFERINFOFUNCTION => function () { tr_signe_de_vie(); return 0; }];
+    // CURLOPT_XFERINFOFUNCTION n'existe qu'à partir de PHP 8.2 : le serveur du cockpit est plus ancien (28/11/2026,
+    // « Undefined constant CURLOPT_XFERINFOFUNCTION »). CURLOPT_PROGRESSFUNCTION existe partout, même signature.
+    $opt = defined('CURLOPT_XFERINFOFUNCTION') ? constant('CURLOPT_XFERINFOFUNCTION') : CURLOPT_PROGRESSFUNCTION;
+    return [CURLOPT_NOPROGRESS => false, $opt => function () { tr_signe_de_vie(); return 0; }];
 }
 
 function tr_couper(string $s, int $max): string {
