@@ -37,6 +37,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   renvoyé à Claude ; `/session`, `print`, `generate`, `export` fermés) et `landing_lire` (GET
   `TROOPER_LANDING_URL`, défaut `http://127.0.0.1/landing`, `lp_api.php?r=…`, routes publiques de contenu). Leur code :
   les dépôts `marketing` et `landing`, lus par GitHub comme les autres (jetons).
+- **Tous les dépôts de l'entreprise** (28/11/2026, Sam : « relie aussi les autres repos à Troop ») : `TR_DEPOTS_CONNUS`
+  (`src/depots.php`) liste les 28 dépôts (samsam2703MFC et ThaiZu). Les publics se lisent SANS jeton (API GitHub
+  anonyme, 60 requêtes/heure) ; les 6 privés attendent un jeton. À la première ouverture de Troop sans aucun dépôt
+  connu, une synchronisation part seule (une fois ; `TROOPER_SANS_SYNCHRO_AUTO` pour l'empêcher).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **Même code que WSB** : la source est `projets/trooper/` du dépôt WSB (samsam2703MFC/WSB), où le même code tourne

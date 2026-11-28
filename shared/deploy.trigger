@@ -381,3 +381,4 @@
 2026-11-28T13:50:46Z Trooper sans mot de passe pour le moment (demande de Sam) : la connexion du siège reste dans le code, TR_CONNEXION_EXIGEE pour la remettre
 2026-11-28T14:25:11Z Trooper lit les mêmes données que le dashboard magasin et le back office : outil cockpit_lire (toute l'API du cockpit en GET, en siège ; coffre-fort, accès, administration et routes de travail fermés) ; jetons GitHub aussi lus dans erp_cles (github_token)
 2026-11-28T14:27:19Z Trooper relié au module Marketing (son API en lecture, jeton de service du cockpit) et au site public Landing (lp_api.php en lecture)
+2026-11-28T14:30:07Z Trooper relié à tous les dépôts de l'entreprise (28) : les publics lus sans jeton, les privés avec ; première synchronisation automatique
