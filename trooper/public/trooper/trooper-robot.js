@@ -290,7 +290,10 @@
     { id: 'I', label: 'I', letters: 'i, y' }, { id: 'O', label: 'O', letters: 'o, au, eau, on' },
     { id: 'U', label: 'U / OU', letters: 'u, ou, oi (début)' }, { id: 'M', label: 'M B P', letters: 'm, b, p' },
     { id: 'F', label: 'F V', letters: 'f, v' }, { id: 'L', label: 'L T D N', letters: 'l, t, d, n' },
-    { id: 'S', label: 'S Z CH J', letters: 's, z, c, ç, ch, j, x' }, { id: 'R', label: 'R G K', letters: 'r, g, k, q' }
+    { id: 'S', label: 'S Z CH J', letters: 's, z, c, ç, ch, j, x' }, { id: 'R', label: 'R G K', letters: 'r, g, k, q' },
+    { id: 'EU', label: 'EU / E muet', letters: 'eu, œu, e (le, de)' }, { id: 'AN', label: 'AN nasal', letters: 'an, am, en, em' },
+    { id: 'ON', label: 'ON nasal', letters: 'on, om' }, { id: 'IN', label: 'IN nasal', letters: 'in, ain, ein, un' },
+    { id: 'CH', label: 'CH J', letters: 'ch, j, ge, gi' }
   ];
   function visemeSVG(v, k, cy) {
     const f = (n) => (n * k).toFixed(1), x0 = (w) => (100 - w * k).toFixed(1), x1 = (w) => (100 + w * k).toFixed(1);
@@ -415,12 +418,201 @@
   // Pour l'audio réel : amplitude 0..1 -> visème (repli quand pas de texte)
   function visemeFromAmplitude(a) { return a < 0.08 ? 'rest' : a < 0.2 ? 'M' : a < 0.35 ? 'E' : a < 0.55 ? 'O' : 'A'; }
 
+
+  /* =====================================================================
+     PAROLE FLUIDE (français)
+     1. frenchPhones(texte)   : graphème -> phonème simplifié (règles du français : lettres muettes, nasales, digrammes, liaison des mots)
+     2. buildTimeline(texte)  : phonèmes -> clés de bouche datées (ms), mots enchaînés sans fermer la bouche, accent de fin de groupe
+     3. sampleMouth(tl, t)    : interpolation Catmull-Rom des paramètres + coarticulation (les consonnes empruntent la forme de la voyelle voisine)
+     4. MouthSpring           : ressort critique par paramètre, rendu 60 i/s -> aucune saccade
+     ===================================================================== */
+  // open: ouverture mâchoire · wide: étirement · round: arrondi des lèvres · teeth: dents · tongue: langue · smile: coins relevés
+  const MOUTH = {
+    rest: { open: 0.02, wide: 0.45, round: 0.05, teeth: 0, tongue: 0, smile: 0.25 },
+    A:  { open: 0.95, wide: 0.62, round: 0.1, teeth: 0.25, tongue: 0.35, smile: 0.15 },
+    E:  { open: 0.5, wide: 0.85, round: 0, teeth: 0.7, tongue: 0.15, smile: 0.25 },
+    I:  { open: 0.22, wide: 1, round: 0, teeth: 0.95, tongue: 0, smile: 0.45 },
+    O:  { open: 0.68, wide: 0.28, round: 0.85, teeth: 0.1, tongue: 0.2, smile: 0 },
+    U:  { open: 0.22, wide: 0.08, round: 1, teeth: 0, tongue: 0, smile: 0 },
+    EU: { open: 0.42, wide: 0.32, round: 0.6, teeth: 0.2, tongue: 0.1, smile: 0.05 },
+    AN: { open: 0.58, wide: 0.45, round: 0.35, teeth: 0.15, tongue: 0.2, smile: 0.05 },
+    ON: { open: 0.45, wide: 0.2, round: 0.92, teeth: 0, tongue: 0.1, smile: 0 },
+    IN: { open: 0.4, wide: 0.72, round: 0.05, teeth: 0.5, tongue: 0.1, smile: 0.3 },
+    M:  { open: 0, wide: 0.48, round: 0.15, teeth: 0, tongue: 0, smile: 0.05, press: 1 },
+    F:  { open: 0.1, wide: 0.6, round: 0, teeth: 1, tongue: 0, smile: 0.1 },
+    L:  { open: 0.38, wide: 0.55, round: 0.05, teeth: 0.5, tongue: 1, smile: 0.15 },
+    S:  { open: 0.14, wide: 0.8, round: 0, teeth: 1, tongue: 0, smile: 0.25 },
+    CH: { open: 0.22, wide: 0.3, round: 0.75, teeth: 0.85, tongue: 0, smile: 0 },
+    R:  { open: 0.34, wide: 0.45, round: 0.2, teeth: 0.3, tongue: 0.2, smile: 0.1 }
+  };
+  const KEYS = ['open', 'wide', 'round', 'teeth', 'tongue', 'smile', 'press'];
+  // dominance : 1 = la forme s'impose ; < 1 = la consonne garde la forme de la voyelle voisine (coarticulation)
+  const DOM = { M: 1, F: 0.9, CH: 0.75, S: 0.45, L: 0.4, R: 0.3 };
+  const DUR = { A: 115, E: 95, I: 90, O: 110, U: 95, EU: 85, AN: 130, ON: 125, IN: 120, M: 70, F: 70, L: 50, S: 75, CH: 80, R: 55 };
+  const VOWEL_SET = new Set(['A', 'E', 'I', 'O', 'U', 'EU', 'AN', 'ON', 'IN']);
+
+  function mouthSVG(p, k, cy) {
+    const g = (key) => p[key] || 0, f = (n) => n.toFixed(1);
+    const open = Math.max(0, g('open')), round = g('round');
+    const hw = (7 + g('wide') * 11) * (1 - 0.42 * round) * k;           // demi-largeur
+    const corner = cy - (g('smile') * 3 - round * 0.8) * k;              // coins
+    const up = cy - (1.6 + open * 6.5 + round * 1.5) * k;                // contrôle lèvre sup.
+    const lo = cy + (1.6 + open * 14 + round * 2) * k - g('press') * 1 * k; // contrôle lèvre inf.
+    const L = 100 - hw, R = 100 + hw;
+    let s = `<path d="M${f(L)} ${f(corner)} Q100 ${f(up)} ${f(R)} ${f(corner)} Q100 ${f(lo)} ${f(L)} ${f(corner)} Z" fill="${A}" stroke="${A}" stroke-width="${f(Math.max(2.5, 3.5 * k))}" stroke-linejoin="round"/>`;
+    if (open > 0.12) {
+      const ihw = hw * (0.72 - 0.1 * round), iup = cy - open * 4.2 * k, ilo = cy + open * 10.5 * k, ic = corner + 0.5 * k;
+      const cav = `M${f(100 - ihw)} ${f(ic)} Q100 ${f(iup)} ${f(100 + ihw)} ${f(ic)} Q100 ${f(ilo)} ${f(100 - ihw)} ${f(ic)} Z`;
+      const a = Math.min(1, (open - 0.12) / 0.25);
+      s += `<path d="${cav}" fill="${P}" opacity="${a.toFixed(2)}"/>`;
+      if (g('tongue') > 0.05) s += `<ellipse cx="100" cy="${f(cy + open * 6.5 * k)}" rx="${f(ihw * 0.55)}" ry="${f((1.5 + open * 2.5) * k)}" fill="${COLORS.blush}" opacity="${(a * Math.min(1, g('tongue') * 1.4)).toFixed(2)}"/>`;
+    }
+    if (g('teeth') > 0.05) {
+      const tw = hw * (0.62 - 0.15 * round), th = (1.4 + g('teeth') * 2) * k, ty = (open > 0.12 ? cy - open * 3.2 * k : cy - th / 2);
+      s += `<rect x="${f(100 - tw)}" y="${f(ty)}" width="${f(tw * 2)}" height="${f(th)}" rx="${f(th / 2)}" fill="${S}" opacity="${Math.min(1, g('teeth') * 1.2).toFixed(2)}"/>`;
+    }
+    return s;
+  }
+
+  // --- nombres -> lettres (0 à 999 999) pour bien prononcer « 14 repos »
+  const U19 = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf'];
+  const TENS = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante', 'quatre-vingt', 'quatre-vingt'];
+  function n2w(n) {
+    if (n < 20) return U19[n];
+    if (n < 100) { const t = Math.floor(n / 10), u = n % 10; if (t === 7 || t === 9) return TENS[t] + (u === 1 && t === 7 ? ' et ' : '-') + U19[10 + u]; return TENS[t] + (u === 0 ? (t === 8 ? 's' : '') : u === 1 && t !== 8 ? ' et un' : '-' + U19[u]); }
+    if (n < 1000) { const h = Math.floor(n / 100), r = n % 100; return (h > 1 ? U19[h] + ' ' : '') + 'cent' + (r ? ' ' + n2w(r) : (h > 1 ? 's' : '')); }
+    const th = Math.floor(n / 1000), r = n % 1000; return (th > 1 ? n2w(th) + ' ' : '') + 'mille' + (r ? ' ' + n2w(r) : '');
+  }
+  function normalizeFR(text) {
+    return (text || '').replace(/(\d+)\s?%/g, '$1 pour cent').replace(/\d+/g, d => d.length > 6 ? d.split('').map(x => U19[+x]).join(' ') : n2w(+d))
+      .replace(/&/g, ' et ').replace(/\bAPI\b/g, 'a pé i').replace(/\bIA\b/g, 'i a').replace(/\bPR\b/g, 'pé ère').replace(/\bPDF\b/g, 'pé dé èf');
+  }
+
+  // --- graphème -> phonème simplifié (règles principales du français)
+  const isV = (ch) => !!ch && 'aàâeéèêëiîïoôuùûüyœæ'.includes(ch);
+  function wordPhones(w) {
+    w = w.toLowerCase().replace(/[’']/g, '');
+    // lettres finales muettes
+    if (w.length > 2) w = w.replace(/(er|ez)$/, 'é').replace(/et$/, 'è').replace(/([^aeiouyéèê])e?s$/, '$1').replace(/es$/, '').replace(/ent$/, w.length > 5 && /(ils|elles)?/.test(w) ? 'e' : 'an');
+    w = w.replace(/[tdxzps]$/, (m) => (w.length > 2 ? '' : m)).replace(/e$/, w.length > 2 ? '' : 'e');
+    const out = [], push = (v, d) => out.push({ v, d: d || DUR[v] });
+    let i = 0;
+    while (i < w.length) {
+      const c0 = w[i], c1 = w[i + 1] || '', c2 = w[i + 2] || '', nx = w.slice(i, i + 4);
+      const nasal = (n) => (c1 === 'n' || c1 === 'm') && !isV(c2) && c2 !== 'n' && c2 !== 'm';
+      if (nx.startsWith('eau')) { push('O'); i += 3; continue; }
+      if (nx.startsWith('ill') && i > 0) { push('I', 60); i += 3; continue; }
+      if (nx.startsWith('ain') || nx.startsWith('ein')) { if (!isV(w[i + 3])) { push('IN'); i += 3; continue; } }
+      if (c0 === 'o' && c1 === 'i') { push('U', 45); push('A', 100); i += 2; continue; }
+      if (c0 === 'o' && (c1 === 'u' || c1 === 'ù')) { push('U'); i += 2; continue; }
+      if (c0 === 'a' && c1 === 'u') { push('O'); i += 2; continue; }
+      if ((c0 === 'a' || c0 === 'e') && c1 === 'i') { push('E'); i += 2; continue; }
+      if ((c0 === 'e' || c0 === 'œ') && c1 === 'u') { push('EU'); i += 2; continue; }
+      if ((c0 === 'a' || c0 === 'e') && nasal()) { push('AN'); i += 2; continue; }
+      if (c0 === 'o' && nasal()) { push('ON'); i += 2; continue; }
+      if ((c0 === 'i' || c0 === 'u') && nasal()) { push('IN'); i += 2; continue; }
+      if (c0 === 'c' && c1 === 'h') { push('CH'); i += 2; continue; }
+      if (c0 === 'g' && c1 === 'n') { push('L'); push('I', 40); i += 2; continue; }
+      if (c0 === 'p' && c1 === 'h') { push('F'); i += 2; continue; }
+      if (c0 === 'q' && c1 === 'u') { push('R'); i += 2; continue; }
+      if (c0 === 't' && c1 === 'h') { push('L'); i += 2; continue; }
+      if (c0 === c1 && !isV(c0)) { i++; continue; } // consonne double
+      i++;
+      switch (c0) {
+        case 'a': case 'à': case 'â': push('A'); break;
+        case 'é': case 'è': case 'ê': case 'ë': push('E'); break;
+        case 'e': push(i >= w.length || !isV(w[i]) && i === 1 ? 'EU' : 'E', i >= w.length ? 70 : null); break;
+        case 'i': case 'î': case 'ï': case 'y': push('I'); break;
+        case 'o': case 'ô': push('O'); break;
+        case 'u': case 'ù': case 'û': case 'ü': push('U'); break;
+        case 'm': case 'b': case 'p': push('M'); break;
+        case 'f': case 'v': push('F'); break;
+        case 'l': case 't': case 'd': case 'n': push('L'); break;
+        case 's': case 'z': case 'ç': push('S'); break;
+        case 'x': push('R', 40); push('S', 60); break;
+        case 'j': push('CH'); break;
+        case 'g': push(/[eiy]/.test(c1) ? 'CH' : 'R'); break;
+        case 'c': push(/[eiy]/.test(c1) ? 'S' : 'R'); break;
+        case 'r': case 'k': case 'q': push('R'); break;
+        case 'w': push('U', 50); break;
+        default: break; // h muet, ponctuation
+      }
+    }
+    return out;
+  }
+  // Texte -> timeline : [{v, t, d, w}] + index de début de chaque mot (ms, vitesse 1)
+  function buildTimeline(text, o) {
+    o = o || {};
+    const src = normalizeFR(text), keys = [], wordsIdx = [];
+    const re = /([^\s.,;:!?…]+)|([.,;:!?…]+)/g; let m, t = 0, wi = 0;
+    const rate = o.rate || 1;
+    keys.push({ v: 'rest', t: 0, d: 80 }); t = 80;
+    // index de mots sur le texte d'origine (pour l'événement 'boundary')
+    const orig = []; const ro = /\S+/g; let mo; while ((mo = ro.exec(text || ''))) orig.push({ word: mo[0], start: mo.index, end: mo.index + mo[0].length });
+    while ((m = re.exec(src))) {
+      if (m[2]) { const p = m[2]; const d = /[.!?…]/.test(p) ? 340 : 190; // accent de fin de groupe : allonge la dernière voyelle
+        for (let j = keys.length - 1; j >= 0; j--) if (VOWEL_SET.has(keys[j].v)) { const add = keys[j].d * 0.45; keys[j].d += add; t += add; for (let q = j + 1; q < keys.length; q++) keys[q].t += add; break; }
+        keys.push({ v: 'rest', t, d, pause: true }); t += d; continue; }
+      const ph = wordPhones(m[1]); if (!ph.length) continue;
+      wordsIdx.push({ i: wordsIdx.length, t }); // mots enchaînés : pas de fermeture entre deux mots
+      ph.forEach(x => { const d = x.d / rate; keys.push({ v: x.v, t, d, w: wordsIdx.length - 1 }); t += d; });
+      wi++;
+    }
+    keys.push({ v: 'rest', t, d: 160 }); t += 160;
+    // map mots d'origine -> temps (même ordre, au mieux)
+    const wordTimes = orig.map((w, i) => Object.assign({}, w, { t: (wordsIdx[Math.min(i, wordsIdx.length - 1)] || { t: 0 }).t }));
+    return { keys, duration: t, words: wordTimes };
+  }
+  // cible effective d'une clé (coarticulation avec les voyelles voisines)
+  function target(keys, i) {
+    const k = keys[i], base = MOUTH[k.v] || MOUTH.rest;
+    if (VOWEL_SET.has(k.v) || k.v === 'rest') return base;
+    const dom = DOM[k.v] ?? 0.6;
+    let n = null; for (let d = 1; d < 4 && !n; d++) { const a = keys[i + d], b = keys[i - d]; if (a && VOWEL_SET.has(a.v)) n = MOUTH[a.v]; else if (b && VOWEL_SET.has(b.v)) n = MOUTH[b.v]; }
+    if (!n) return base;
+    const r = {}; KEYS.forEach(q => { r[q] = (n[q] || 0) * (1 - dom) + (base[q] || 0) * dom; });
+    if (k.v === 'M') r.open = 0; // les lèvres se ferment vraiment
+    return r;
+  }
+  const cr = (p0, p1, p2, p3, u) => { const u2 = u * u, u3 = u2 * u; return 0.5 * ((2 * p1) + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (-p0 + 3 * p1 - 3 * p2 + p3) * u3); };
+  function sampleMouth(tl, t, o) {
+    o = o || {}; const K = tl.keys; if (!K.length) return Object.assign({}, MOUTH.rest);
+    const ANT = o.anticipation ?? 35; // ms : la bouche prépare le son suivant
+    const tt = t + ANT;
+    let i = 0; while (i < K.length - 1 && K[i].t + K[i].d * 0.5 <= tt) i++;
+    const c = (j) => K[Math.max(0, Math.min(K.length - 1, j))];
+    const mid = (j) => c(j).t + c(j).d * 0.5;
+    const i1 = Math.max(0, i - 1), i2 = i;
+    const span = Math.max(1, mid(i2) - mid(i1)), u = Math.max(0, Math.min(1, (tt - mid(i1)) / span));
+    const T0 = target(K, Math.max(0, i1 - 1)), T1 = target(K, i1), T2 = target(K, i2), T3 = target(K, Math.min(K.length - 1, i2 + 1));
+    const out = {}; KEYS.forEach(q => { out[q] = Math.max(0, Math.min(1.15, cr(T0[q] || 0, T1[q] || 0, T2[q] || 0, T3[q] || 0, u))); });
+    // micro-variation d'énergie par syllabe (vivant, pas mécanique)
+    const seg = K[i2]; if (seg && VOWEL_SET.has(seg.v)) out.open *= 0.92 + 0.16 * ((Math.sin(seg.t * 0.013) + 1) / 2);
+    out.open *= o.energy ?? 1;
+    return out;
+  }
+  // Ressort critique : suit la cible sans à-coups (rendu par image)
+  function MouthSpring(stiffness) {
+    const st = { p: Object.assign({}, MOUTH.rest), v: {} }; KEYS.forEach(q => { st.v[q] = 0; st.p[q] = st.p[q] || 0; });
+    const w = stiffness || 38; // rad/s
+    return {
+      step(tgt, dt) { dt = Math.min(dt, 0.05); KEYS.forEach(q => { const x = st.p[q], v = st.v[q], g = tgt[q] || 0; const a = w * w * (g - x) - 2 * w * v; st.v[q] = v + a * dt; st.p[q] = x + st.v[q] * dt; }); return st.p; },
+      get value() { return st.p; }
+    };
+  }
+  // Mouvement de tête lié à la parole (hochement léger sur les syllabes ouvertes)
+  function headBob(p, k) { return -(p.open || 0) * 1.6 * k; }
   const end = (d) => d.trim().split(/[ ,]+/).slice(-2).map(Number);
   const HAPPY = ['arc', 'chevron', 'heart', 'star', 'wink'];
   function svg(id, o) { return draw(byId[id] || byId.content, o); }
   function speak(mode, viseme, o) {
     const m = SPEECH[mode] || SPEECH.parle; o = o || {};
-    return draw(Object.assign({ label: m.label + ' ' + viseme }, m, { eyes: o.blink ? 'line' : m.eyes, mouthRaw: visemeSVG(viseme, m.k, m.cy), extras: m.extras || [] }), o);
+    return draw(Object.assign({ label: m.label + ' ' + viseme }, m, { eyes: o.blink ? 'line' : m.eyes, mouthRaw: mouthSVG(MOUTH[viseme] || MOUTH.rest, m.k, m.cy), extras: m.extras || [] }), o);
+  }
+  // Frame fluide : paramètres de bouche continus (sortie de sampleMouth)
+  function speakParams(mode, p, o) {
+    const m = SPEECH[mode] || SPEECH.parle; o = o || {};
+    return draw(Object.assign({ label: m.label }, m, { eyes: o.blink ? 'line' : m.eyes, mouthRaw: mouthSVG(p, m.k, m.cy), extras: m.extras || [] }), o);
   }
   function paint(str, tone) {
     return str.replace(/%A%/g, tone.accent).replace(/%P%/g, COLORS.P).replace(/%I%/g, COLORS.I).replace(/%B%/g, COLORS.B).replace(/%S%/g, COLORS.S).replace(/%L%/g, COLORS.L);
@@ -449,11 +641,11 @@
     const skip = headExtras.concat(onScreen, ['blush', 'waves']);
     const out = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 224"${w} style="overflow:visible;display:block" role="img" aria-label="Troop ${e.label}">` +
       `<ellipse cx="100" cy="216" rx="46" ry="6" fill="${I}" opacity=".13"/>` + back + body +
-      `<g transform="rotate(${tilt} 100 140)">` + ant + ears + head + `<g transform="translate(100 81) scale(0.86) translate(-100 -85)"${e.dim ? ' opacity=".45"' : ''}>${face}</g>` + blush + `</g>` +
+      `<g transform="translate(0 ${(o.headDy || 0).toFixed(2)}) rotate(${tilt} 100 140)">` + ant + ears + head + `<g transform="translate(100 81) scale(0.86) translate(-100 -85)"${e.dim ? ' opacity=".45"' : ''}>${face}</g>` + blush + `</g>` +
       fore + ex.filter(x => !skip.includes(x)).map(x => EXTRAS[x] || '').join('') + (ex.includes('waves') ? EXTRAS.waves : '') + `</svg>`;
     return paint(out, tone);
   }
-  const api = { TONES, COLORS, EMOTIONS, GROUPS, EYES, MOUTHS, ARMS, EXTRAS, byId, svg, speak, draw, MOTIONS, motionCSS, VISEMES, SPEECH, SPEECH_PACKS, visemesFromText, visemeFromAmplitude, words, smooth, VOICE_STYLES, streetify, rewrite, POLITENESS, frenchVoices, pickMaleVoice, MALE_FALLBACK_PITCH, visemeSVG };
+  const api = { MOUTH, mouthSVG, speakParams, buildTimeline, sampleMouth, MouthSpring, headBob, wordPhones, normalizeFR, TONES, COLORS, EMOTIONS, GROUPS, EYES, MOUTHS, ARMS, EXTRAS, byId, svg, speak, draw, MOTIONS, motionCSS, VISEMES, SPEECH, SPEECH_PACKS, visemesFromText, visemeFromAmplitude, words, smooth, VOICE_STYLES, streetify, rewrite, POLITENESS, frenchVoices, pickMaleVoice, MALE_FALLBACK_PITCH, visemeSVG };
   root.TrooperRobot = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

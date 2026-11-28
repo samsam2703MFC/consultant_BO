@@ -46,7 +46,10 @@
     if (!R()) return;
     const box = $('#robot > div');
     let svg, motion;
-    if (S.vis) { svg = R().speak(S.visMode, S.vis, { blink: S.cligne }); motion = (R().SPEECH[S.visMode] || {}).motion || 'float'; }
+    if (S.vis) {
+      svg = typeof S.vis === 'object' && R().speakParams ? R().speakParams(S.visMode, S.vis, { blink: S.cligne, headDy: S.visTete || 0 }) : R().speak(S.visMode, S.vis, { blink: S.cligne });
+      motion = (R().SPEECH[S.visMode] || {}).motion || 'float';
+    }
     else {
       const e = R().byId[humeurConnue(S.humeur)];
       svg = S.cligne && !['dort', 'veille', 'baille'].includes(e.id) ? R().draw(Object.assign({}, e, { eyes: 'line' })) : R().svg(e.id);
@@ -328,7 +331,7 @@
     $('#clavier').addEventListener('click', () => { Voix.debloquer(); const s = $('#saisie'); s.classList.toggle('on'); if (s.classList.contains('on')) $('#saisie-txt').focus(); });
     $('#saisie').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#saisie-txt').value; $('#saisie-txt').value = ''; $('#saisie').classList.remove('on'); envoyer(t); });
   })();
-  Voix.surVisemes((v, mode) => { S.vis = v; S.visMode = mode || 'parle'; dessiner(); });
+  Voix.surVisemes((v, mode, tete) => { S.vis = v; S.visMode = mode || 'parle'; S.visTete = tete || 0; dessiner(); });
 
   /* ---------------------------------------------------------------- Questions */
   async function chargerQuestions() {

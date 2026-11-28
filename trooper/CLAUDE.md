@@ -77,6 +77,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
     (`worker.php mots`, `tr_ecoute_mots_relire`) ou par « Relire le cockpit » dans la roue. Budget de Scribe : 5 000
     jetons (mesuré : 1 000 mots refusés) → `TR_ECOUTE_BUDGET` caractères, par priorité maison > roue > magasins,
     franchisés, consultants > catégories, fournisseurs > produits ; refus « keyword » → réessai avec moitié moins.
+- **Design v2 du robot** (28/11/2026, second zip du design) : `public/trooper/trooper-robot.js` est la v2 (même API que la
+  v1, plus la bouche paramétrique : 16 visèmes dont EU, AN, ON, IN, CH ; `buildTimeline`, `sampleMouth`, `MouthSpring`,
+  `speakParams`, `headBob`). `voix.js` anime la bouche en continu à chaque image, sur le minutage d'ElevenLabs (mots
+  de l'alignement ↔ timeline) ou sur la vitesse de la voix recalée à chaque début de mot ; l'ancien système par
+  visèmes reste en repli si le moteur n'a pas la v2.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
