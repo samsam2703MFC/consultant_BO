@@ -145,8 +145,8 @@ function tr_messages_reparer(array $msgs): array {
 /**
  * Les outils côté serveur (recherche web, lecture de page, exécution de code) : deux réponses de Troop à la suite (la
  * suite d'un tour en pause, rangée à part avant le 28/11/2026) n'en font qu'une ; un résultat d'outil serveur sans son
- * appel plus haut dans la même réponse est retiré ; un appel serveur sans résultat aussi, sauf dans la dernière
- * réponse (un tour en pause que le serveur va reprendre).
+ * appel plus haut dans la conversation est retiré, comme un bloc lancé (« caller ») par un code absent ; un appel
+ * serveur jamais suivi de son résultat aussi, sauf dans la dernière réponse (un tour en pause que le serveur reprend).
  */
 function tr_messages_paires_serveur(array $msgs): array {
     $out = [];
@@ -158,17 +158,28 @@ function tr_messages_paires_serveur(array $msgs): array {
         }
         $out[] = $m;
     }
-    $n = count($out);
+    // Les paires se lisent sur TOUTE la conversation, pas réponse par réponse (28/11/2026, diagnostic du serveur) : le code
+    // lancé par la recherche web filtrée continue d'un tour à l'autre — son appel dans une réponse, ses recherches
+    // (« caller » : ce code) et son résultat dans la suivante, après les outils de Troop. Retirer l'appel « sans
+    // résultat dans la même réponse » donnait « source tool … not found for tool use block … ».
+    $n = count($out); $resultats = []; $dernierAssistant = -1;
     foreach ($out as $k => $m) {
         if ($m->role !== 'assistant' || !is_array($m->content)) continue;
-        $vus = []; $resultats = [];
+        $dernierAssistant = $k;
         foreach ($m->content as $b) if (tr_resultat_serveur($b)) $resultats[(string) $b->tool_use_id] = true;
+    }
+    $vus = [];
+    foreach ($out as $k => $m) {
+        if ($m->role !== 'assistant' || !is_array($m->content)) continue;
         $garde = [];
         foreach ($m->content as $b) {
+            $source = is_object($b) && isset($b->caller->tool_id) ? (string) $b->caller->tool_id : '';
+            if ($source !== '' && !isset($vus[$source])) continue;   // lancé par un code absent de l'historique
             if (is_object($b) && ($b->type ?? '') === 'server_tool_use' && isset($b->id)) {
-                if ($k < $n - 1 && !isset($resultats[(string) $b->id])) continue;   // appel resté sans résultat
+                // Un appel jamais suivi de son résultat, nulle part : retiré, sauf dans la dernière réponse (en pause).
+                if ($k !== $dernierAssistant && !isset($resultats[(string) $b->id])) continue;
                 $vus[(string) $b->id] = true;
-            } elseif (tr_resultat_serveur($b) && !isset($vus[(string) $b->tool_use_id])) continue;   // résultat sans appel avant lui
+            } elseif (tr_resultat_serveur($b) && !isset($vus[(string) $b->tool_use_id])) continue;   // résultat sans appel plus haut
             $garde[] = $b;
         }
         $m->content = $garde ?: [(object) ['type' => 'text', 'text' => '(réponse interrompue)']];

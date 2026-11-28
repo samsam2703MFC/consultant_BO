@@ -96,6 +96,24 @@ $r5 = tr_messages_reparer([
 ]);
 $v($pairesOk($r5) && count($r5[1]->content) === 1 && count($r5[3]->content) === 1, 'un résultat sans appel, un appel resté sans résultat : retirés');
 $v(($r5[5]->content[0]->type ?? '') === 'server_tool_use', 'le dernier tour en pause garde son appel : le serveur le reprend');
+// Le cas du serveur (diagnostic du 28/11/2026) : le code de la recherche web filtrée continue d'un tour à l'autre.
+$cu = fn(string $id) => (object) ['type' => 'tool_use', 'id' => $id, 'name' => 'cockpit_lire', 'input' => new stdClass()];
+$ws = fn(string $id, string $src) => (object) ['type' => 'server_tool_use', 'id' => $id, 'name' => 'web_search', 'input' => new stdClass(), 'caller' => (object) ['type' => 'code_execution_20260120', 'tool_id' => $src]];
+$wr = fn(string $id, string $src) => (object) ['type' => 'web_search_tool_result', 'tool_use_id' => $id, 'content' => [], 'caller' => (object) ['type' => 'code_execution_20260120', 'tool_id' => $src]];
+$r6 = tr_messages_reparer([
+    (object) ['role' => 'user', 'content' => [$tx('les magasins ?')]],
+    (object) ['role' => 'assistant', 'content' => [(object) ['type' => 'thinking', 'thinking' => '', 'signature' => 's'], $su('srvtoolu_CODE'), $cu('toolu_c1')]],
+    (object) ['role' => 'user', 'content' => [$tr('toolu_c1')]],
+    (object) ['role' => 'assistant', 'content' => [$ws('srvtoolu_WEB', 'srvtoolu_CODE'), $wr('srvtoolu_WEB', 'srvtoolu_CODE'), $ce('srvtoolu_CODE'), $tx('voilà')]],
+    (object) ['role' => 'user', 'content' => [$tx('et demain ?')]],
+]);
+$v(count($r6[1]->content) === 3 && count($r6[3]->content) === 4, 'le code qui continue d\'un tour à l\'autre : son appel, ses recherches et son résultat sont gardés');
+$r7 = tr_messages_reparer([
+    (object) ['role' => 'user', 'content' => [$tx('q')]],
+    (object) ['role' => 'assistant', 'content' => [$ws('srvtoolu_W2', 'srvtoolu_ABSENT'), $wr('srvtoolu_W2', 'srvtoolu_ABSENT'), $tx('r')]],
+    (object) ['role' => 'user', 'content' => [$tx('q2')]],
+]);
+$v(count($r7[1]->content) === 1 && $r7[1]->content[0]->type === 'text', 'une recherche lancée par un code absent de l\'historique est retirée (avant : « source tool … not found »)');
 // Le relais (fallback) : la règle de la documentation
 $fb = (object) ['type' => 'fallback', 'from' => (object) ['model' => 'claude-fable-5-2'], 'to' => (object) ['model' => 'claude-opus-5']];
 $th = (object) ['type' => 'thinking', 'thinking' => '', 'signature' => 's'];

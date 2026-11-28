@@ -172,6 +172,7 @@ function tr_tache(string $nom): string {
             . ' ; envoyés à Scribe : ' . count(tr_ecoute_mots()) . (!empty($e['erreurs']) ? ' ; en panne : ' . implode(' ; ', $e['erreurs']) : '');
     }
     if ($nom === 'diag') return tr_diagnostic();
+    if ($nom === 'salut') { try { return 'salutation : ' . tr_salut_preparer(); } catch (Throwable $e) { return 'salutation : ' . tr_sans_secret($e->getMessage()); } }
     return '';
 }
 

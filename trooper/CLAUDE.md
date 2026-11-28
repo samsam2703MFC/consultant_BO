@@ -110,6 +110,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   plus. Les maquettes : A messagerie, B robot en haut, C1/C2/C3 bande dessinée.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
+- **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web
+  filtrée continue d'un tour à l'autre (appel dans une réponse ; recherches avec `caller` et résultat dans la suivante,
+  après les outils de Troop). `tr_messages_paires_serveur` lit les paires sur toute la conversation et retire un bloc
+  lancé par un code absent. Le faux serveur applique la même règle.
+- **La salutation de sapeur à l'ouverture** (Sam : « il ne doit pas oublier la phrase de sapeur, toujours une
+  nouvelle ») : `api/salut.php` donne une salutation préparée d'avance (`salut.prochain`, `worker.php salut`,
+  `tr_salut_preparer`) et lance la suivante ; les salutations dites (`salut.passes`) comptent parmi celles à ne pas
+  reprendre. Règle dictée « La salutation avant tout » : jamais sacrifiée à la concision.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
