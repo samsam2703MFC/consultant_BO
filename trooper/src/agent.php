@@ -59,47 +59,56 @@ function tr_messages(int $conv): array {
 }
 
 /**
- * Chaque tool_use doit avoir son tool_result dans le message suivant. Un tour coupé en pleine exécution des outils
- * (processus tué, enregistrement raté) laisse des appels sans réponse : l'API refuse alors TOUTE la suite de la
- * conversation (« tool_use ids were found without tool_result blocks »). On répare à la lecture, sans toucher à la
- * base : réponses « interrompu » pour les appels orphelins, résultats sans appel retirés, messages vides écartés.
- * Le dernier message n'est pas réparé : s'il attend ses résultats, tr_boucle reprend l'exécution.
+ * L'historique rendu valide pour l'API, sans toucher à la base. Deux règles qu'un tour raté peut casser :
+ * - chaque tool_use a son tool_result dans le message suivant : un tour coupé pendant l'exécution des outils
+ *   laissait des appels sans réponse (« tool_use ids were found without tool_result blocks ») → réponses
+ *   « interrompu » pour les orphelins, résultats sans appel retirés, messages illisibles écartés ;
+ * - un message « system » précède une réponse « assistant » ou finit la liste : un tour refusé par l'API laissait
+ *   son contexte suivi de la question d'après (« role 'system' must precede an 'assistant' message ») → les
+ *   contextes en attente sont regroupés en un seul, juste avant la réponse suivante (ou à la fin).
+ * Le dernier message n'est pas réparé s'il attend ses résultats d'outils : tr_boucle reprend l'exécution.
  */
 function tr_messages_reparer(array $msgs): array {
     $bloc = fn(string $id) => (object) ['type' => 'tool_result', 'tool_use_id' => $id, 'is_error' => true,
         'content' => 'Interrompu : cet appel n\'a pas abouti (tour coupé). Relance-le si tu en as encore besoin.'];
-    $out = []; $attendus = [];   // les ids de tool_use du dernier message assistant gardé
-    $n = count($msgs);
-    for ($i = 0; $i < $n; $i++) {
-        $m = $msgs[$i];
-        $liste = is_array($m->content);
-        if ($m->role === 'user' && !$liste) $m->content = is_string($m->content) && $m->content !== '' ? [(object) ['type' => 'text', 'text' => $m->content]] : [];   // texte seul, ou illisible
-        if ($m->role === 'user' && is_array($m->content)) {
-            // Les résultats sans appel juste avant sont retirés ; ceux qui manquent sont ajoutés en tête.
+    $texte = function ($c): string {
+        if (is_string($c)) return trim($c);
+        $t = []; foreach ((array) $c as $b) if (is_object($b) && isset($b->text)) $t[] = (string) $b->text;
+        return trim(implode("\n", $t));
+    };
+    $out = []; $attendus = []; $systemes = [];
+    $poserSystemes = function () use (&$out, &$systemes) {
+        if ($systemes) $out[] = (object) ['role' => 'system', 'content' => implode("\n\n", $systemes)];
+        $systemes = [];
+    };
+    foreach ($msgs as $m) {
+        if ($m->role === 'system') {
+            // Un contexte arrivé après des appels d'outils : ce tour-là est abandonné, ses appels reçoivent leur réponse.
+            if ($attendus) { $out[] = (object) ['role' => 'user', 'content' => array_map($bloc, $attendus)]; $attendus = []; }
+            $t = $texte($m->content);
+            if ($t !== '') $systemes[] = $t;
+            continue;
+        }
+        if ($m->role === 'user') {
+            if (!is_array($m->content)) $m->content = is_string($m->content) && $m->content !== '' ? [(object) ['type' => 'text', 'text' => $m->content]] : [];
             $vus = []; $reste = [];
             foreach ($m->content as $b) {
                 if (is_object($b) && ($b->type ?? '') === 'tool_result') {
                     if (in_array($b->tool_use_id ?? '', $attendus, true) && !in_array($b->tool_use_id, $vus, true)) { $vus[] = $b->tool_use_id; $reste[] = $b; }
                 } else $reste[] = $b;
             }
-            $manque = array_map($bloc, array_values(array_diff($attendus, $vus)));
-            $m->content = array_merge($manque, $reste);
+            $m->content = array_merge(array_map($bloc, array_values(array_diff($attendus, $vus))), $reste);
             $attendus = [];
-            if (!$m->content) continue;
-            $out[] = $m;
+            if ($m->content) $out[] = $m;
             continue;
         }
-        if ($attendus && $m->role !== 'user') {
-            // Un message autre que la réponse aux outils vient après eux : on insère les réponses manquantes.
-            $out[] = (object) ['role' => 'user', 'content' => array_map($bloc, $attendus)];
-            $attendus = [];
-        }
-        if ($m->role === 'assistant') {
-            $attendus = [];
-            foreach ((array) $m->content as $b) if (is_object($b) && ($b->type ?? '') === 'tool_use' && isset($b->id)) $attendus[] = (string) $b->id;
-        }
+        // assistant
+        if ($attendus) { $out[] = (object) ['role' => 'user', 'content' => array_map($bloc, $attendus)]; $attendus = []; }
+        $poserSystemes();
+        foreach ((array) $m->content as $b) if (is_object($b) && ($b->type ?? '') === 'tool_use' && isset($b->id)) $attendus[] = (string) $b->id;
         $out[] = $m;
     }
+    $poserSystemes();
     return $out;
 }
 
