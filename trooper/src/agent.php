@@ -68,7 +68,24 @@ function tr_messages(int $conv): array {
     foreach (tr_tous('SELECT role, contenu FROM troop_messages WHERE conversation_id = ? ORDER BY id', [$conv]) as $m) {
         $out[] = (object) ['role' => $m['role'], 'content' => json_decode((string) $m['contenu'])];
     }
-    return tr_messages_reparer($out);
+    $out = tr_messages_reparer($out);
+    return tr_reglage("conv.$conv.sans_serveur", '') !== '' ? tr_messages_sans_serveur($out) : $out;
+}
+
+/**
+ * Le secours (28/11/2026 : « source tool … not found for tool use block … », après « unexpected tool_use_id … ») : la
+ * recherche web filtrée lance des recherches depuis du code exécuté chez Anthropic, et l'API refusait de relire ces
+ * blocs dans l'historique. Les anciennes réponses repartent sans leurs blocs d'outils serveur (appels et résultats) :
+ * leur texte, leur réflexion et les outils de Troop restent ; seule la dernière réponse (un tour en pause) les garde.
+ */
+function tr_messages_sans_serveur(array $msgs): array {
+    $n = count($msgs);
+    foreach ($msgs as $k => $m) {
+        if ($m->role !== 'assistant' || !is_array($m->content) || $k === $n - 1) continue;
+        $garde = array_values(array_filter($m->content, fn($b) => !(is_object($b) && (($b->type ?? '') === 'server_tool_use' || tr_resultat_serveur($b)))));
+        $m->content = $garde ?: [(object) ['type' => 'text', 'text' => '(recherche faite)']];
+    }
+    return $msgs;
 }
 
 /**
@@ -240,6 +257,14 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             });
         } catch (TrRefusApi $e) {
             // La recherche web n'est pas ouverte pour ce compte : on la coupe et on recommence.
+            // L'API refuse de relire des blocs d'outils serveur de l'historique : la conversation passe en mode de secours
+            // (sans ces anciens blocs) et la question repart, une fois.
+            if ($e->http === 400 && preg_match('/tool_use_id|server_tool_use|source tool|tool use block|_tool_result/i', $e->getMessage())
+                && tr_reglage('conv.' . (int) $conv['id'] . '.sans_serveur', '') === '') {
+                error_log('trooper : conversation #' . (int) $conv['id'] . ' en mode sans outils serveur — ' . $e->getMessage());
+                tr_reglage_ecrire('conv.' . (int) $conv['id'] . '.sans_serveur', tr_maintenant() . ' ' . mb_substr($e->getMessage(), 0, 300));
+                continue;
+            }
             if ($e->http === 400 && preg_match('/web_(search|fetch)/i', $e->getMessage()) && tr_reglage('web') === '1') {
                 tr_reglage_ecrire('web', '0');
                 tr_maj('troop_conversations', (int) $conv['id'], ['outils_empreinte' => tr_empreinte_outils($role)]);

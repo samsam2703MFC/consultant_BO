@@ -403,3 +403,4 @@
 2026-11-28T18:02:26Z Trooper : outils côté serveur — tours en pause repris dans la même réponse, paires appel/résultat gardées (erreur « unexpected tool_use_id … code_execution_tool_result »)
 2026-11-28T18:24:46Z Trooper : état jamais vide (UTF-8 invalide remplacé), la page dit la vraie erreur au lieu de « hors ligne », diagnostic de la conversation au déploiement
 2026-11-28T18:37:47Z Trooper : l'ouverture ne réaffiche plus une ancienne erreur ; l'état ne transporte plus les caches internes (52 Ko → quelques Ko)
+2026-11-28T18:50:32Z Trooper : écrit concis (règle dictée, Concision 90) ; mode de secours quand l'API refuse les blocs d'outils serveur de l'historique ; diagnostic détaillé

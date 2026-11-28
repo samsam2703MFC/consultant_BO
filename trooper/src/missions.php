@@ -201,6 +201,19 @@ function tr_diagnostic(): string {
         }
         $l[] = "conversation #{$c['id']} du {$c['cree']} (close {$c['close']}, {$c['jetons']} jetons) : " . count($brut) . ' messages en base, ' . count($msgs) . ' envoyés ; paires serveur ' . ($faute ?: 'OK');
         $l[] = 'forme : ' . implode(' ', array_slice($forme, 0, 14)) . (count($forme) > 14 ? ' …' : '');
+        // Les blocs d'outils serveur tels qu'ils sont EN BASE : type, fin d'identifiant, nom, appelant, champs.
+        $det = [];
+        foreach (tr_tous('SELECT id, contenu FROM troop_messages WHERE conversation_id = ? AND role = ? ORDER BY id', [(int) $c['id'], 'assistant']) as $row) {
+            foreach ((array) json_decode((string) $row['contenu']) as $n => $b) {
+                if (!is_object($b) || !(($b->type ?? '') === 'server_tool_use' || isset($b->tool_use_id) && ($b->type ?? '') !== 'tool_result')) continue;
+                $id = (string) ($b->id ?? $b->tool_use_id ?? '');
+                $det[] = "m{$row['id']}.$n " . ($b->type ?? '?') . ' …' . substr($id, -5) . (isset($b->name) ? ' ' . $b->name : '')
+                    . (isset($b->caller) ? ' appelant=' . json_encode($b->caller) : '') . ' {' . implode(',', array_keys((array) $b)) . '}';
+            }
+        }
+        if ($det) $l[] = 'blocs serveur : ' . implode(' ; ', array_slice($det, 0, 12));
+        $sec = (string) tr_reglage('conv.' . (int) $c['id'] . '.sans_serveur', '');
+        if ($sec !== '') $l[] = 'mode de secours depuis ' . mb_substr($sec, 0, 120);
     } else $l[] = 'aucune conversation';
     $q = tr_un("SELECT id, statut, cree, parole FROM troop_questions ORDER BY id DESC LIMIT 1");
     if ($q && $q['statut'] === 'erreur') $l[] = "dernière question #{$q['id']} en erreur : " . mb_substr(preg_replace('/\s+/', ' ', (string) $q['parole']), 0, 160);

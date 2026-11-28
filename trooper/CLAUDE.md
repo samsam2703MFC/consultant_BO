@@ -96,6 +96,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   une clé admin (`anthropic.cle_admin` secret, sinon `erp_cles` « anthropic_admin_key », `GET
   /v1/organizations/analytics/cost`, beta `analytics-usage-cost-2026-08-24`, 31 jours par requête, retard 4 à 24 h),
   sinon les seules dépenses de Troop (jetons de `troop_messages.conso` × `TR_PRIX_MODELES`). Cache 15 min.
+- **Écrit concis** (28/11/2026, Sam : « faire en sorte que l'output qu'il écrit soit concis ») : règle dictée « À l'écrit »
+  (`TR_CARACTERE_AJOUTS`, réponse d'abord, 3 à 8 lignes, pas d'introduction ni de conclusion) et curseur Concision
+  posé à 90 une fois (un ajout « force » ; chaque ajout a sa marque `caractere.ajout.<type>.<clé>`, un déplacement
+  ultérieur dans la roue est gardé). La conversation en cours l'apprend par un message système.
+- **Mode de secours des outils serveur** (28/11/2026, « source tool … not found for tool use block … ») : si l'API refuse
+  de relire des blocs d'outils serveur de l'historique, la conversation passe en `conv.<id>.sans_serveur` (réglage) et
+  ses anciennes réponses repartent sans ces blocs (`tr_messages_sans_serveur`) ; la question repart une fois.
+  `worker.php diag` (journal du déploiement) détaille ces blocs (type, fin d'identifiant, nom, appelant, champs).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
