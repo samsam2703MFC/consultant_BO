@@ -150,6 +150,21 @@ function tr_lancer_worker(int $id): void {
     exec($cmd);
 }
 
+/** Une tâche de fond nommée (worker.php <nom>) : « mots » relit les mots de Scribe dans le cockpit. */
+function tr_lancer_tache(string $nom): void {
+    if (!preg_match('/^[a-z]{2,20}$/', $nom)) return;
+    if (getenv('TROOPER_WORKER_SYNC') === '1') { tr_tache($nom); return; }   // tests
+    $cmd = (tr_config()['_fichier'] !== '' ? 'TROOPER_CONFIG=' . escapeshellarg(tr_config()['_fichier']) : 'TROOPER_DONNEES=' . escapeshellarg(tr_donnees()))
+         . (getenv('TROOPER_COCKPIT_URL') ? ' TROOPER_COCKPIT_URL=' . escapeshellarg((string) getenv('TROOPER_COCKPIT_URL')) : '')
+         . ' setsid nohup ' . escapeshellarg(tr_php_cli()) . ' ' . escapeshellarg(is_file(dirname(__DIR__) . '/worker.php') ? dirname(__DIR__) . '/worker.php' : dirname(__DIR__) . '/bin/worker.php') . ' ' . $nom
+         . ' >> ' . escapeshellarg(tr_donnees('journaux') . '/worker.log') . ' 2>&1 &';
+    exec($cmd);
+}
+
+function tr_tache(string $nom): void {
+    if ($nom === 'mots') tr_ecoute_mots_relire();
+}
+
 /** Le travail d'un enfant (dans worker.php). */
 function tr_worker(int $id): void {
     $st = tr_q("UPDATE troop_missions SET statut = 'en_cours', pid = ?, battement = ?, essais = essais + 1, debut = COALESCE(debut, ?), maj = ? WHERE id = ? AND statut = 'lance'",

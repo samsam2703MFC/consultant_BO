@@ -71,6 +71,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   - dictée **ElevenLabs Scribe v2** (`api/ecoute.php`, `tr_el_transcrire`) : le téléphone enregistre, Scribe
     transcrit en français avec les mots de la maison (`TR_ECOUTE_MOTS` + `ecoute.mots` de la roue). En panne, la page
     repasse sur la dictée du téléphone pour la session. Testé contre le vrai Scribe.
+  - les mots de Scribe viennent aussi du cockpit (28/11/2026, Sam : « rajoute tous les termes : noms de magasins,
+    produits, catégories, franchisés, consultants, fournisseurs ») : `TR_ECOUTE_SOURCES` (`/stores`, `/consultants`,
+    `/fournisseurs`, `/produits/parametrage/liste`, produits inactifs sautés), relus chaque jour en tâche de fond
+    (`worker.php mots`, `tr_ecoute_mots_relire`) ou par « Relire le cockpit » dans la roue. Budget de Scribe : 5 000
+    jetons (mesuré : 1 000 mots refusés) → `TR_ECOUTE_BUDGET` caractères, par priorité maison > roue > magasins,
+    franchisés, consultants > catégories, fournisseurs > produits ; refus « keyword » → réessai avec moitié moins.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

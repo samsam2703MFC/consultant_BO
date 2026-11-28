@@ -26,6 +26,8 @@ tr_api(function () {
         $v = trim((string) $val);
         if ($v !== '' && !preg_match('/^[A-Za-z0-9_\-.]{20,200}$/', $v)) tr_erreur('jeton SMSAPI invalide');
         tr_reglage_ecrire('sms.smsapi_cle', $v === '' ? null : $v, true);
+    } elseif ($cle === 'ecoute.relire') {        // relire tout de suite les mots du cockpit
+        tr_ecoute_mots_a_jour(true);
     } elseif ($cle === 'voix.elevenlabs_cle') {
         $v = trim((string) $val);
         tr_reglage_ecrire('voix.elevenlabs_cle', $v === '' ? null : $v, true);

@@ -4,4 +4,13 @@ $j = getenv('FAUX_COCKPIT_JOURNAL') ?: sys_get_temp_dir() . '/faux_cockpit.jsonl
 file_put_contents($j, json_encode(['methode' => $_SERVER['REQUEST_METHOD'], 'uri' => $_SERVER['REQUEST_URI'], 'cookie' => $_COOKIE['cockpit_s'] ?? '', 'service' => $_SERVER['HTTP_X_MARKETING_SERVICE'] ?? '',
     'corps' => json_decode((string) file_get_contents('php://input'), true)]) . "\n", FILE_APPEND);
 header('Content-Type: application/json');
+$listes = [
+    '/consulant_bo/api/cockpit/stores' => [['id' => '12', 'code' => 'HAL', 'nom' => 'Halle', 'fr' => 'Alain Dubois SRL', 'zone' => 'Halle'], ['id' => '14', 'code' => 'WAT', 'nom' => 'Waterloo', 'fr' => '', 'zone' => 'Brabant wallon']],
+    '/consulant_bo/api/cockpit/consultants' => [['id' => 'u3', 'nom' => 'Sophie Lambert', 'role' => 'Consultant réseau']],
+    '/consulant_bo/api/cockpit/fournisseurs' => [['id' => 1, 'nom' => 'Puratos', 'perim' => 'farines']],
+    '/consulant_bo/api/cockpit/produits/parametrage/liste' => ['produits' => [['pid' => 1, 'nom' => 'Croissant pur beurre', 'cat' => 'Viennoiseries', 'actif' => true],
+        ['pid' => 2, 'nom' => 'Pain d\'antan', 'cat' => 'Pains', 'actif' => false]], 'magasins' => [['id' => '12', 'nom' => 'Halle']]],
+];
+$chemin = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (isset($listes[$chemin])) { echo json_encode($listes[$chemin], JSON_UNESCAPED_UNICODE); exit; }
 echo json_encode(['ok' => true, 'sops' => [['code' => 'SOP-001', 'titre' => 'Ouverture du magasin']]]);

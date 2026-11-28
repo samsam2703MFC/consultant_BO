@@ -224,6 +224,11 @@ ok('dictée Scribe : l\'enregistrement part chez ElevenLabs et revient en texte'
 ok('Scribe v2, en français, avec les mots de la maison, fichier webm entier', ($s['post']['model_id'] ?? '') === 'scribe_v2' && ($s['post']['language_code'] ?? '') === 'fra' && isset($s['post']['keyterms']) && $s['nom'] === 'dictee.webm' && $s['type'] === 'audio/webm' && $s['taille'] === 8000, json_encode($s));
 tr_reglage_ecrire('ecoute.mots', "Halle, Alain\nWaterloo");
 ok('les mots de la roue s\'ajoutent à ceux de la maison', ($m = tr_ecoute_mots()) && in_array('Troop', $m, true) && in_array('Halle', $m, true) && in_array('Waterloo', $m, true) && count($m) === count(array_unique($m)));
+tr_reglage_ecrire('ecoute.mots_auto', json_encode(array_map(fn($i) => "Produit numéro $i", range(1, 2000)), JSON_UNESCAPED_UNICODE));
+$m = tr_ecoute_mots();
+ok('2 000 noms du cockpit : la liste s\'arrête au budget de Scribe, la maison et la roue d\'abord', $m[0] === 'Troop' && in_array('Waterloo', $m, true) && mb_strlen(implode(' ', $m)) <= TR_ECOUTE_BUDGET && count($m) > 300 && count($m) < 2000, count($m) . ' mots');
+ok('les doublons (même en majuscules) ne comptent qu\'une fois', count(array_unique(array_map('mb_strtolower', $m))) === count($m));
+tr_reglage_ecrire('ecoute.mots_auto', null);
 [$c, $j] = $dicte('trop court', 'audio/webm');
 ok('enregistrement vide : refusé proprement', $c === 400 && str_contains($j['erreur'] ?? '', 'trop court'));
 proc_terminate($fel);

@@ -45,9 +45,12 @@ ok('mot de passe du siège : connecté (cookie du cockpit)', $c === 200 && $j['c
 [$c, , $j] = $http('GET', 'etat.php');
 ok('etat : la clé vient d\'erp_cles, masquée ; modèle le plus puissant', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-fable-5-2', substr(json_encode($j), 0, 300));
 ok('tables troop_ créées dans la base du cockpit', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'troop\\_%'")['n'] === 13);
+// La base de test garde les passages précédents : on compte ce que chaque action ajoute.
+$idees0 = (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'];
+$ecrits0 = (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'fait'")['n'];
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, note cette idée : la carte cadeau']);
 ok('conversation en flux (MariaDB)', $c === 200 && str_contains($corps, 'event: fin'), substr($corps, -300));
-ok("l'idée est dans troop_memoire", (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'] === 1);
+ok("l'idée est dans troop_memoire", (int) Db::row("SELECT COUNT(*) n FROM troop_memoire WHERE genre = 'idee'")['n'] === $idees0 + 1);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'lance une mission']);
 $fin = time() + 40; $st = '';
 while (time() < $fin) { $http('GET', 'questions.php'); $st = (string) (Db::row("SELECT statut FROM troop_missions WHERE parent_id IS NULL ORDER BY id DESC LIMIT 1")['statut'] ?? ''); if ($st === 'fini') break; usleep(500000); }
@@ -64,7 +67,7 @@ ok('Troop a reçu la réponse du cockpit', str_contains($corps, 'HTTP 200'), sub
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, écris la SOP de la caisse']);
 $r = $lc();
 ok('Formation, écriture : POST /formation/sop/fiche avec le corps', ($r[1]['methode'] ?? '') === 'POST' && ($r[1]['uri'] ?? '') === '/formation/api/cockpit/formation/sop/fiche' && ($r[1]['corps']['titre'] ?? '') === 'Ouvrir la caisse', json_encode($r[1] ?? null));
-ok("l'écriture est gardée au journal de Troop", (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'fait'")['n'] === 1);
+ok("l'écriture est gardée au journal de Troop", (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'fait'")['n'] === $ecrits0 + 1);
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, supprime la compétence 12']);
 ok("Formation, suppression : rien n'est envoyé, action en attente", count($lc()) === 2 && (int) Db::row("SELECT COUNT(*) n FROM troop_actions WHERE genre = 'formation' AND statut = 'attente'")['n'] === 1);
 $aid = (int) (Db::row("SELECT id FROM troop_actions WHERE genre = 'formation' AND statut = 'attente'")['id'] ?? 0);
@@ -91,4 +94,12 @@ ok('le jeton de service ne revient jamais à Claude', !str_contains((string) fil
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, regarde le site public']);
 $r = $lc(); $d = end($r);
 ok('Landing : GET /landing/lp_api.php?r=seasons', ($d['uri'] ?? '') === '/landing/lp_api.php?r=seasons' && ($d['methode'] ?? '') === 'GET', json_encode($d));
+[$c] = $http('POST', 'reglages.php', ['cle' => 'ecoute.relire', 'val' => '1']);
+$fin = time() + 30; $mots = [];
+while (time() < $fin) { $mots = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto'")['val'] ?? '[]'), true) ?: []; if ($mots) break; usleep(400000); }
+ok('Dictée : les noms du cockpit relus en tâche de fond (magasins, franchisés, consultants, catégories, fournisseurs, produits)', $c === 200
+    && !array_diff(['Halle', 'Waterloo', 'Brabant wallon', 'Alain Dubois SRL', 'Sophie Lambert', 'Viennoiseries', 'Puratos', 'Croissant pur beurre'], $mots), json_encode($mots, JSON_UNESCAPED_UNICODE) . ' ' . @file_get_contents("$S/cockpit/donnees/journaux/worker.log"));
+ok('un produit inactif n\'est pas pris', !in_array('Pain d\'antan', $mots, true) && !in_array('Pains', $mots, true));
+[$c, , $j] = $http('GET', 'etat.php');
+ok('la roue montre les familles et le nombre de mots envoyés à Scribe', ($j['mots']['familles']['produits'] ?? 0) === 1 && ($j['mots']['familles']['magasins'] ?? 0) === 3 && $j['mots']['gardes'] >= 19, json_encode($j['mots'] ?? null, JSON_UNESCAPED_UNICODE));
 echo "\n$ok réussis, $ko échoués\n";

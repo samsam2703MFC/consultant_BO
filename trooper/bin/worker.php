@@ -7,4 +7,5 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require is_file(__DIR__ . '/lib/tout.php') ? __DIR__ . '/lib/tout.php' : dirname(__DIR__) . '/src/tout.php';
 set_time_limit(0);
 ignore_user_abort(true);
-tr_worker((int) ($argv[1] ?? 0));
+$a = (string) ($argv[1] ?? '');
+if (ctype_digit($a)) tr_worker((int) $a); else tr_tache($a);
