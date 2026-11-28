@@ -386,3 +386,4 @@
 2026-11-28T14:46:55Z Trooper : historique réparé quand des appels d'outils sont restés sans réponse (erreur « tool_use ids were found without tool_result »), résultats en UTF-8 invalide enregistrés quand même
 2026-11-28T14:56:28Z Trooper : contextes system laissés par un tour refusé regroupés avant la réponse suivante (erreur « role 'system' must precede an 'assistant' message »)
 2026-11-28T15:11:30Z Trooper : ElevenLabs actif dès que la clé est là (voix d'homme choisie d'office) ; signe de vie SSE toutes les 10 s et reprise de la réponse si le flux coupe (« network error »)
+2026-11-28T15:18:43Z Trooper : signe de vie avec CURLOPT_PROGRESSFUNCTION quand PHP n'a pas CURLOPT_XFERINFOFUNCTION (PHP < 8.2 : tous les appels réseau de Troop tombaient)
