@@ -10,7 +10,8 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `defined('TROOPER') || exit;`.
 - `bin/worker.php` : un sous-agent, dans son propre processus (lancé par l'ordonnanceur de `src/missions.php`).
 - `tests/e2e_trooper.php` : le test de bout en bout (faux serveur Claude `tests/faux_claude.php`, SQLite, vrais
-  processus) : `php trooper/tests/e2e_trooper.php`.
+  processus) : `php trooper/tests/e2e_trooper.php`. `tests/e2e_cockpit.php` : le mode cockpit sur une base MySQL de
+  test (connexion du siège, clé d'erp_cles, sous-agents, Formation sur `tests/faux_cockpit.php`).
 
 ## Règles propres
 - **Tables** : préfixe `troop_` (troop_reglages, troop_regles, troop_regles_hist, troop_conversations, troop_messages,
@@ -18,6 +19,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   troop_dossier), créées au premier appel (`src/schema.php`). Aucune autre table n'est écrite.
 - **Lu dans le cockpit, jamais écrit** : `ceo_app_setting` (authSecret, authPasswordHash, réglage `anthropic`) et la
   clé `anthropic_api_key` / `anthropic_workspace_id` par `erpCle()` — le seul accès à `erp_cles`.
+- **La Formation, en lecture et en écriture** (28/11/2026, Sam : « Troop est relié aussi à la formation, lecture et
+  écriture ») : par l'API du cockpit, jamais dans les tables `for_` — outils `formation_lire` (GET) et
+  `formation_ecrire` (POST, PUT, PATCH ; DELETE seulement après confirmation du PDG à l'écran), `src/outils.php`.
+  Appel à `TROOPER_COCKPIT_URL` (défaut `http://127.0.0.1`) + `/formation/api/cockpit/formation/…`, en siège (cookie
+  `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `troop_actions` (genre `formation`). Les routes des
+  tablettes (`/formation/sop/tablette/…`) sont refusées.
 - **Accès** : le mot de passe du SIÈGE (même cookie signé `cockpit_s` que le cockpit), même quand le cockpit est en
   mode « ouvert » : Troop ouvre la mémoire de l'entreprise et la clé Claude. Il ne crée jamais ce mot de passe.
 - **Dossier privé** : `/var/lib/consulant_bo/prive/trooper` (copies des dépôts GitHub, journal des sous-agents).

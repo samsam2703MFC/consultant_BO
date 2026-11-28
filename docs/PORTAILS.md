@@ -22,7 +22,8 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   page `/trooper/` et son API à côté d'elle (`trooper/public/trooper/api/`), derrière le mot de passe du siège. Relié aux
   dépôts GitHub et aux API de l'entreprise, il range ce que sait le PDG (idées, décisions, savoir-faire), audite avec des
   sous-agents et rédige le dossier de passation. Il lit la clé Claude par `erpCle` et le réglage `anthropic` du cockpit,
-  n'écrit que ses tables. Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
+  n'écrit que ses tables — et la Formation (28/11/2026), par l'API du cockpit en siège, jamais dans les tables `for_`
+  (suppressions sur confirmation). Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
 - **L'application Marketing reste dans son dépôt** (décision du 21/11/2026) : le module Marketing autonome — campagnes,
   catalogues imprimés, Social, signage, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
   (`mar_api_url` d'`erp_cles`) — vit dans le dépôt `marketing` (samsam2703MFC/marketing), qui ne sera pas versé ici :
