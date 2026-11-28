@@ -108,6 +108,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   bulles s'empilent à droite (`#pile`), celles de Troop pointent vers le robot fixé en bas à gauche ; l'échange qui se
   termine passe dans le fil (`archiver`, deux échanges gardés, sans leur détail), pâli. Pas d'appel ni d'animation en
   plus. Les maquettes : A messagerie, B robot en haut, C1/C2/C3 bande dessinée.
+- **Le repos** (28/11/2026, Sam : « si pas de réponse, retirer les bulles, Troop revient au milieu de l'écran ») : classe
+  `repos` sur `#vue-troop` à l'ouverture, après « Nouvelle » et une minute sans geste après la dernière réponse
+  (`auRepos`, `repos`) : plus de bulles ni de fil, le robot en grand au centre, sa phrase dessous sans bulle. La
+  question suivante remet la scène.
+- **Plus d'accent street, plus cynique, il crie** (28/11/2026, Sam : « retirer l'effet street, mais fais-le plus
+  cynique, de temps en temps il doit crier si tout ne va pas bien ») : ajouts `accent` standard et `franchise` 95
+  (« force »), règles `cynique` et `crier` (`[[voix:crie]]` avec [[fache]]/[[alerte]] quand quelque chose ne va pas,
+  pas à chaque réponse ; `hurle` pour le grave) ; le protocole dit « crie quand quelque chose ne va pas ».
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

@@ -203,3 +203,18 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 #vue-troop.scene .robot::before { width: 150px; height: 150px; }
 #vue-troop.scene .onde { position: fixed; left: 24px; bottom: calc(132px + var(--safe-b)); height: 18px; margin: 0; z-index: 2; }
 #vue-troop.scene .onde i { width: 3px; }
+
+/* Le repos (28/11/2026, le PDG : « si pas de réponse, retirer les bulles et Troop revient au milieu de l'écran ») :
+   à l'ouverture, après « Nouvelle » et une minute après la dernière réponse, le robot reprend sa place au centre, en
+   grand, et ce qu'il dit (la salutation) s'écrit dessous, sans bulle. La scène revient à la question suivante. */
+#vue-troop.scene.repos { align-items: center; }
+#vue-troop.scene.repos .robot { order: -1; position: relative; left: auto; bottom: auto; width: 220px; height: 246px; margin: auto auto 4px; }
+#vue-troop.scene.repos .robot::before { width: 260px; height: 260px; }
+#vue-troop.scene.repos .onde { order: -1; position: static; height: 30px; margin: 0 auto 6px; }
+#vue-troop.scene.repos .onde i { width: 4px; }
+#vue-troop.scene.repos .pile { margin: 0 0 auto; align-items: center; width: 100%; max-width: 420px; }
+#vue-troop.scene.repos .fil, #vue-troop.scene.repos .b.toi, #vue-troop.scene.repos .qui { display: none; }
+#vue-troop.scene.repos .b.lui.actuel { align-self: center; background: none; border: 0; box-shadow: none; padding: 0 8px; text-align: center; }
+#vue-troop.scene.repos .b.lui.actuel::after { display: none; }
+#vue-troop.scene.repos .bulle, #vue-troop.scene.repos .statut { text-align: center; }
+#vue-troop.scene.repos .puces { justify-content: center; }
