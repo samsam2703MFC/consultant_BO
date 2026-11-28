@@ -24,6 +24,9 @@
     grille: { label: 'Grille 2 × 3', cap: 6 },
     liste: { label: 'Liste avec prix', cap: 12 },
     mosaique: { label: 'Grandes vignettes 2 × 2', cap: 4 },
+    // « 1 image » · « 2 images » (Marketing v1.25, 28/11/2026) : les produits de la catégorie en grand, un ou deux par page.
+    une_image: { label: '1 image · un produit en grand', cap: 1 },
+    deux_images: { label: '2 images · deux produits en grand', cap: 2 },
     pleine: { label: 'Pleine page', cap: 1 },
     presentation: { label: 'Présentation seule', cap: 0 },
     presentation_liste: { label: 'Présentation + liste', cap: 8 },
@@ -32,6 +35,7 @@
   /** Les mises en page dites par la place des produits sur la largeur (17/11/2026) : le nom court, ce qu'elle tient. */
   const DISPOS = {
     liste: ['1 par largeur', 'liste avec prix · 12'], grille: ['2 par largeur', 'grille 2 × 3 · 6'], mosaique: ['2 grandes', 'vignettes 2 × 2 · 4'],
+    une_image: ['1 image', 'un produit en grand par page'], deux_images: ['2 images', 'deux en grand · photo d’ambiance si seul'],
     pleine: ['Pleine page', '1 produit et sa promo'], vedette: ['1 vedette + 4', 'la vedette en haut · 5'], presentation: ['Présentation', 'la gamme seule'], presentation_liste: ['Présentation + liste', 'la gamme · 8'],
   };
   /** Les variantes de gabarit (2-3 possibilités pour chaque mise en page), les mêmes que le Marketing. */
@@ -47,9 +51,9 @@
     grande: ['Grande illustration', 'grande illustration en haut, puis le titre'],
   };
   /** Une rangée entière libre : la place libre peut prendre une photo ou l'illustration (la règle du Marketing). */
-  const remplissable = (l, n) => l === 'grille' ? n <= 4 : l === 'vedette' ? n <= 3 : l === 'liste' ? n <= 9 : l === 'mosaique' ? n <= 2 : l === 'pleine' ? n === 0 : false;
+  const remplissable = (l, n) => l === 'grille' ? n <= 4 : l === 'vedette' ? n <= 3 : l === 'liste' ? n <= 9 : l === 'mosaique' ? n <= 2 : l === 'deux_images' ? n <= 1 : l === 'pleine' || l === 'une_image' ? n === 0 : false;
   /** Rangées de la grille restées libres, que la place libre prend en pleine largeur. */
-  const rangsLibres = (l, n) => l === 'grille' ? 3 - Math.ceil(n / 2) : l === 'vedette' ? 2 - Math.ceil(Math.max(0, n - 1) / 2) : l === 'mosaique' ? 2 - Math.ceil(n / 2) : 0;
+  const rangsLibres = (l, n) => l === 'grille' ? 3 - Math.ceil(n / 2) : l === 'vedette' ? 2 - Math.ceil(Math.max(0, n - 1) / 2) : l === 'mosaique' ? 2 - Math.ceil(n / 2) : l === 'deux_images' ? 2 - n : 0;
   const STATUTS = { brouillon: 'Brouillon', pret: 'PDF prêt', imprime: 'Imprimé' };
   /** De 8 à 16 pages, toujours par 2 (« rajouter une page, c'est toujours par 2 »), dont 4 de la marque (1, 2,
    * avant-dernière, dernière) ; le Marketing en dit la liste. */
@@ -1073,7 +1077,7 @@
   function mini(layout, tpl) {
     if (estPres(layout)) { return '<span class="mini ' + layout + ' t' + esc(tpl || 'A') + '" aria-hidden="true"><b></b><i></i>' + (layout === 'presentation_liste' ? '<u></u><u></u><u></u>' : '') + '</span>'; }
     if (layout === 'pleine') { return '<span class="mini pleine t' + esc(tpl || 'A') + '" aria-hidden="true"><i></i><i></i></span>'; }
-    const n = layout === 'vedette' ? 5 : layout === 'mosaique' ? 4 : 6;
+    const n = layout === 'vedette' ? 5 : layout === 'mosaique' ? 4 : layout === 'une_image' || layout === 'deux_images' ? 2 : 6;
     return '<span class="mini ' + layout + ' t' + esc(tpl || 'A') + '" aria-hidden="true">' + '<i></i>'.repeat(n) + '</span>';
   }
   /** Vignette d'une variante de gabarit (la même que le Marketing). */
@@ -1104,7 +1108,7 @@
    * sélectionnée ; la dernière page de l'assistant est la mise en page finale, où l'on déplace une catégorie en glisser-
    * déposer » ; « code comme les maquettes », docs/maquettes/assistant-mise-en-page). Une sous-étape par catégorie choisie
    * à l'étape 2, puis la mise en page finale ; « Réglages page par page » ouvre la liste détaillée (rendreE3). ---------- */
-  const MEP_LAYOUTS = ['vedette', 'grille', 'liste', 'mosaique'];
+  const MEP_LAYOUTS = ['vedette', 'grille', 'liste', 'mosaique', 'une_image', 'deux_images'];
   const MEP_COULEURS = ['#8D1D2C', '#B0792A', '#3f7a52', '#2F5D8A', '#7A4E8C', '#A0522D'];
   /** Les catégories de l'assistant : celles des produits choisis, dans l'ordre de l'étape 2 (« Notre sélection » n'en est pas une). */
   const mepCats = S => catsChoisies(S).filter(c => c != null);
@@ -2032,8 +2036,11 @@
       b = f ? placeLibre(f, 'flex:1 1 0') : '<div class="cat-empty">' + (lang === 'nl' ? 'Lege pagina' : 'Page vide') + '</div>';
     } else if (p.layout === 'liste') {
       b = liste(pr, lang, r) + (f ? placeLibre(f, 'flex:1 1 0') : '');
-    } else if (p.layout === 'pleine') {
+    } else if (p.layout === 'pleine' || p.layout === 'une_image') {
       b = pleinePage(pr, lang, r);
+    } else if (p.layout === 'deux_images') {
+      // « 2 images » : deux produits en grand, l'un sous l'autre ; seul, la seconde moitié à la photo d'ambiance.
+      b = '<div class="cat-grid cat-grid--duo">' + pr.map(x => carte(x, lang, true, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     } else if (p.layout === 'mosaique') {
       b = '<div class="cat-grid cat-grid--2x2 cat-grid--mosaique">' + pr.map(x => carte(x, lang, false, r)).join('') + (f && rangs > 0 ? placeLibre(f, etendu) : '') + '</div>';
     } else if (p.layout === 'vedette') {
