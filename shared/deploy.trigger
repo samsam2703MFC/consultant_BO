@@ -388,3 +388,4 @@
 2026-11-28T15:11:30Z Trooper : ElevenLabs actif dès que la clé est là (voix d'homme choisie d'office) ; signe de vie SSE toutes les 10 s et reprise de la réponse si le flux coupe (« network error »)
 2026-11-28T15:18:43Z Trooper : signe de vie avec CURLOPT_PROGRESSFUNCTION quand PHP n'a pas CURLOPT_XFERINFOFUNCTION (PHP < 8.2 : tous les appels réseau de Troop tombaient)
 2026-11-28T15:41:10Z Trooper : Siba (homme, parisien) est la voix ElevenLabs par défaut, posée une fois ; un choix fait ensuite dans la roue est gardé
+2026-11-28T15:51:14Z Trooper : salutation de sapeur (règle dictée par le PDG, toujours différente : ses dernières salutations lui sont rappelées)

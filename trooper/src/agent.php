@@ -128,9 +128,14 @@ function tr_corps(array $conv, string $role, array $messages): array {
 }
 
 /** Le contexte du moment, ajouté en message « system » après le message du PDG. */
-function tr_contexte(array $conv): string {
+function tr_contexte(array $conv, string $texte = ''): string {
+    tr_caractere_ajouts();
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
+    if ($texte !== '' && tr_est_salutation($texte)) {
+        $deja = tr_salutations_passees();
+        $l[] = 'Le PDG te salue : ouvre par une salutation de sapeur toute neuve.' . ($deja ? " Tes dernières, à ne pas reprendre :\n- " . implode("\n- ", $deja) : '');
+    }
     $ch = tr_caractere_changements((int) $conv['caractere_version']);
     if ($ch !== '') { $l[] = $ch; tr_maj('troop_conversations', (int) $conv['id'], ['caractere_version' => tr_caractere_version()]); }
     foreach (tr_tous("SELECT * FROM troop_missions WHERE parent_id IS NULL AND statut IN ('fini','erreur','arrete') AND signale = 0 ORDER BY id") as $m) {
@@ -255,7 +260,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
-    tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv));
+    tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
         $r = tr_boucle($conv, ['role' => 'troop', 'question_id' => $qid], $emettre);
     } catch (Throwable $e) {
