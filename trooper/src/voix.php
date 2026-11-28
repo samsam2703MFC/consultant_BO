@@ -85,7 +85,16 @@ function tr_el_voix(): array {
  * ElevenLabs actif ») : une voix d'homme du compte, de préférence une voix « premade » (toujours disponible), sinon
  * la première. Un essai raté (clé refusée, réseau) n'est retenté qu'après 10 minutes. Rend l'id de la voix, ou ''.
  */
+/** La voix par défaut de Troop (28/11/2026, Sam : « mets Siba comme voix par défaut ») : Siba, homme, parisien. */
+const TR_EL_VOIX_DEFAUT = 'UkISSuKyxzas0T0C1LaL';
+
 function tr_el_voix_choisie(): string {
+    // Une seule fois : Siba remplace la voix choisie d'office jusque-là. Un choix fait ensuite dans la roue est gardé.
+    if (tr_reglage('voix.defaut_pose', '') !== TR_EL_VOIX_DEFAUT) {
+        tr_reglage_ecrire('voix.elevenlabs_voix', TR_EL_VOIX_DEFAUT);
+        tr_reglage_ecrire('voix.defaut_pose', TR_EL_VOIX_DEFAUT);
+        return TR_EL_VOIX_DEFAUT;
+    }
     $v = (string) tr_reglage('voix.elevenlabs_voix', '');
     if ($v !== '') return $v;
     [$cle] = tr_cle_elevenlabs();
@@ -96,7 +105,8 @@ function tr_el_voix_choisie(): string {
     if (!$voix) return '';
     $note = function (array $x): int {
         $d = mb_strtolower($x['details']);
-        return (preg_match('/\bmale\b|homme/', $d) && !preg_match('/female|femme/', $d) ? 4 : 0)
+        return ($x['id'] === TR_EL_VOIX_DEFAUT ? 100 : 0) + (preg_match('/french|parisian|fran/', $d) ? 8 : 0)
+             + (preg_match('/\bmale\b|homme/', $d) && !preg_match('/female|femme/', $d) ? 4 : 0)
              + ($x['categorie'] === 'premade' ? 2 : 0) + (preg_match('/deep|grave|middle/', $d) ? 1 : 0);
     };
     usort($voix, fn($a, $b) => $note($b) <=> $note($a));

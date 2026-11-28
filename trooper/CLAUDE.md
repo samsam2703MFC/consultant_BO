@@ -46,7 +46,9 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   de Troop, sinon `erp_cles` sous `elevenlabs_api_key`, sinon `ELEVENLABS_API_KEY` ; jamais envoyée au téléphone. La
   page joue l'audio, cale la bouche sur le minutage des caractères et ajoute l'effet robot (Web Audio) ; en panne,
   elle reprend la voix du navigateur. Actif dès que la clé est là (Sam : « mettre ElevenLabs actif ») : sans voix
-  choisie, `tr_el_voix_choisie` prend d'office une voix d'homme du compte (essai raté retenté après 10 min).
+  choisie, `tr_el_voix_choisie` prend d'office une voix d'homme du compte (essai raté retenté après 10 min). Voix par
+  défaut : **Siba** (`TR_EL_VOIX_DEFAUT`, homme parisien ; Sam : « mets Siba comme voix par défaut »), posée une fois
+  (`voix.defaut_pose`) ; un choix fait ensuite dans la roue est gardé.
 - **Le flux ne doit pas rester muet** : `api/parler.php` écrit un commentaire SSE toutes les 10 s pendant les attentes
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
