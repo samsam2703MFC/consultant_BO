@@ -34,14 +34,20 @@
     <button role="tab" aria-selected="false" data-vue="memoire" id="tab-memoire">Mémoire</button>
   </nav>
 
-  <main class="vue on" id="vue-troop" role="tabpanel" aria-labelledby="tab-troop">
-    <p class="dit-pdg" id="dit-pdg" hidden></p>
+  <main class="vue on scene" id="vue-troop" role="tabpanel" aria-labelledby="tab-troop">
+    <!-- Le dialogue « la scène » (maquette C2, 28/11/2026) : les bulles s'empilent à droite et pointent vers le robot. -->
+    <div class="pile" id="pile">
+      <div class="fil" id="fil"></div>
+      <p class="b toi dit-pdg" id="dit-pdg" hidden></p>
+      <div class="b lui actuel"><span class="qui">Troop</span>
+        <div class="statut" id="statut" aria-live="polite"></div>
+        <div class="bulle" id="bulle" aria-live="polite"></div>
+        <div id="sous-bulle"></div>
+        <div class="puces" id="puces"></div>
+      </div>
+    </div>
     <div class="robot" id="robot" aria-live="off"><div></div></div>
     <div class="onde" id="onde" aria-hidden="true"><i style="animation-delay:-.1s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.7s"></i><i></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.8s"></i></div>
-    <div class="statut" id="statut" aria-live="polite"></div>
-    <div class="bulle" id="bulle" aria-live="polite"></div>
-    <div class="puces" id="puces"></div>
-    <div id="sous-bulle" style="width:100%"></div>
   </main>
 
   <main class="vue" id="vue-questions" role="tabpanel" aria-labelledby="tab-questions">

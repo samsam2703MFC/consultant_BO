@@ -104,6 +104,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   de relire des blocs d'outils serveur de l'historique, la conversation passe en `conv.<id>.sans_serveur` (réglage) et
   ses anciennes réponses repartent sans ces blocs (`tr_messages_sans_serveur`) ; la question repart une fois.
   `worker.php diag` (journal du déploiement) détaille ces blocs (type, fin d'identifiant, nom, appelant, champs).
+- **Le dialogue en scène** (28/11/2026, Sam choisit la maquette C2 : « ça doit rester rapide à l'utilisation ») : les
+  bulles s'empilent à droite (`#pile`), celles de Troop pointent vers le robot fixé en bas à gauche ; l'échange qui se
+  termine passe dans le fil (`archiver`, deux échanges gardés, sans leur détail), pâli. Pas d'appel ni d'animation en
+  plus. Les maquettes : A messagerie, B robot en haut, C1/C2/C3 bande dessinée.
+- **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
+  `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
