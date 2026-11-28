@@ -3,6 +3,7 @@
 // php trooper/tests/reparation_historique.php
 declare(strict_types=1);
 define('TROOPER', 1);
+require __DIR__ . '/../src/claude.php';
 require __DIR__ . '/../src/agent.php';
 if (!function_exists('tr_sans_secret')) { function tr_sans_secret(string $s): string { return $s; } }
 $ok = 0; $ko = 0;
@@ -60,5 +61,49 @@ $v($sysOk($r3) && $r3[2]->role === 'system' && $r3[3]->role === 'assistant', 'un
 $v(tr_messages_reparer($r) == $r, 'la réparation ne change plus rien une seconde fois');
 $j = json_encode([['type' => 'tool_result', 'content' => "abc\xC3"]], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 $v($j !== false, 'un résultat en UTF-8 invalide s\'enregistre quand même');
+
+// L'erreur du 28/11/2026 au soir : « messages.3.content.0: unexpected tool_use_id found in code_execution_tool_result
+// blocks » — la suite d'un tour en pause rangée comme une deuxième réponse.
+$su = fn(string $id) => (object) ['type' => 'server_tool_use', 'id' => $id, 'name' => 'code_execution', 'input' => new stdClass()];
+$ce = fn(string $id) => (object) ['type' => 'code_execution_tool_result', 'tool_use_id' => $id, 'content' => (object) ['type' => 'code_execution_result', 'stdout' => 'ok']];
+$pairesOk = function (array $r): bool {   // la règle de l'API : chaque résultat serveur suit son appel dans la même réponse
+    foreach ($r as $m) {
+        if ($m->role !== 'assistant' || !is_array($m->content)) continue;
+        $vus = [];
+        foreach ($m->content as $b) {
+            if (($b->type ?? '') === 'server_tool_use') $vus[$b->id] = true;
+            elseif (tr_resultat_serveur($b) && !isset($vus[$b->tool_use_id])) return false;
+        }
+    }
+    return true;
+};
+$r4 = tr_messages_reparer([
+    (object) ['role' => 'user', 'content' => [$tx('cherche')]],
+    (object) ['role' => 'system', 'content' => 'ctx'],
+    (object) ['role' => 'assistant', 'content' => [$su('srvtoolu_A')]],
+    (object) ['role' => 'assistant', 'content' => [$ce('srvtoolu_A'), $tx('trouvé')]],
+    (object) ['role' => 'user', 'content' => [$tx('et ensuite ?')]],
+    (object) ['role' => 'system', 'content' => 'ctx2'],
+]);
+$v($pairesOk($r4) && count(array_filter($r4, fn($m) => $m->role === 'assistant')) === 1 && count($r4[2]->content) === 3, 'deux réponses de Troop à la suite (suite d\'une pause) : fusionnées, le résultat suit son appel');
+$r5 = tr_messages_reparer([
+    (object) ['role' => 'user', 'content' => [$tx('q')]],
+    (object) ['role' => 'assistant', 'content' => [$ce('srvtoolu_X'), $tx('r')]],
+    (object) ['role' => 'user', 'content' => [$tx('q2')]],
+    (object) ['role' => 'assistant', 'content' => [$su('srvtoolu_Y'), $tx('coupé')]],
+    (object) ['role' => 'user', 'content' => [$tx('q3')]],
+    (object) ['role' => 'assistant', 'content' => [$su('srvtoolu_Z')]],
+]);
+$v($pairesOk($r5) && count($r5[1]->content) === 1 && count($r5[3]->content) === 1, 'un résultat sans appel, un appel resté sans résultat : retirés');
+$v(($r5[5]->content[0]->type ?? '') === 'server_tool_use', 'le dernier tour en pause garde son appel : le serveur le reprend');
+// Le relais (fallback) : la règle de la documentation
+$fb = (object) ['type' => 'fallback', 'from' => (object) ['model' => 'claude-fable-5-2'], 'to' => (object) ['model' => 'claude-opus-5']];
+$th = (object) ['type' => 'thinking', 'thinking' => '', 'signature' => 's'];
+$c1 = tr_contenu_rejouable([$th, $su('srvtoolu_P'), $ce('srvtoolu_P'), $su('srvtoolu_Q'), $tx('avant'), $fb, $tx('après')]);
+$v(array_map(fn($b) => $b->type . (isset($b->id) ? ':' . $b->id : (isset($b->tool_use_id) ? ':' . $b->tool_use_id : '')), $c1)
+    === ['server_tool_use:srvtoolu_P', 'code_execution_tool_result:srvtoolu_P', 'text', 'fallback', 'text'], 'relais : la paire serveur reste, la réflexion et l\'appel sans résultat partent, le relais à sa place');
+$c2 = tr_contenu_rejouable([$su('srvtoolu_R'), $fb, $ce('srvtoolu_R'), $tx('fin')]);
+$v(count($c2) === 4, 'relais : un appel avant la frontière et son résultat après restent ensemble');
+
 echo "\n$ok réussis, $ko échoués\n";
 exit($ko ? 1 : 0);

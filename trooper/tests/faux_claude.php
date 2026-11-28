@@ -33,6 +33,19 @@ foreach (array_reverse($msgs) as $m) {
 $texteUser = '';
 foreach ($msgs as $m) if ($m['role'] === 'user') foreach ($m['content'] as $b) if (($b['type'] ?? '') === 'text') $texteUser = $b['text'];
 $finiParOutil = end($msgs)['role'] === 'user' && ($msgs[count($msgs) - 1]['content'][0]['type'] ?? '') === 'tool_result';
+// La règle de la vraie API : un résultat d'outil serveur suit son appel dans la même réponse.
+foreach ($msgs as $k => $m) {
+    if ($m['role'] !== 'assistant' || !is_array($m['content'])) continue;
+    $vus = [];
+    foreach ($m['content'] as $n => $b) {
+        if (($b['type'] ?? '') === 'server_tool_use') $vus[$b['id']] = true;
+        elseif (isset($b['tool_use_id']) && ($b['type'] ?? '') !== 'tool_result' && !isset($vus[$b['tool_use_id']])) {
+            http_response_code(400); header('Content-Type: application/json');
+            echo json_encode(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => "messages.$k.content.$n: unexpected `tool_use_id` found in `{$b['type']}` blocks: {$b['tool_use_id']}. Each `{$b['type']}` block must have a corresponding `server_tool_use` block before it."]]);
+            exit;
+        }
+    }
+}
 $evt('message_start', ['type' => 'message_start', 'message' => ['id' => 'msg_' . uniqid(), 'type' => 'message', 'role' => 'assistant', 'model' => $corps['model'], 'content' => [], 'stop_reason' => null, 'usage' => ['input_tokens' => 1200, 'output_tokens' => 1, 'cache_read_input_tokens' => 800]]]);
 $i = 0;
 $texte = function (string $t) use ($evt, &$i) {
@@ -56,6 +69,22 @@ $fin = function (string $stop) use ($evt) {
     $evt('message_delta', ['type' => 'message_delta', 'delta' => ['stop_reason' => $stop, 'stop_sequence' => null], 'usage' => ['output_tokens' => 42]]);
     $evt('message_stop', ['type' => 'message_stop']);
 };
+// La recherche web qui fait tourner du code chez Anthropic : une pause (pause_turn), puis la reprise.
+$derMsg = end($msgs);
+if (!$sousagent && str_contains($texteUser, 'cherche sur le web')) {
+    $enPause = $derMsg['role'] === 'assistant' && (end($derMsg['content'])['type'] ?? '') === 'server_tool_use';
+    if (!$enPause && !str_contains(json_encode($msgs), 'code_execution_tool_result')) {
+        $evt('content_block_start', ['type' => 'content_block_start', 'index' => $i, 'content_block' => ['type' => 'server_tool_use', 'id' => 'srvtoolu_faux01', 'name' => 'code_execution', 'input' => new stdClass()]]);
+        $evt('content_block_delta', ['type' => 'content_block_delta', 'index' => $i, 'delta' => ['type' => 'input_json_delta', 'partial_json' => '{"code":"print(1)"}']]);
+        $evt('content_block_stop', ['type' => 'content_block_stop', 'index' => $i]); $i++;
+        $fin('pause_turn'); exit;
+    }
+    if ($enPause) {
+        $evt('content_block_start', ['type' => 'content_block_start', 'index' => $i, 'content_block' => ['type' => 'code_execution_tool_result', 'tool_use_id' => end($derMsg['content'])['id'], 'content' => ['type' => 'code_execution_result', 'stdout' => '1', 'stderr' => '', 'return_code' => 0]]]);
+        $evt('content_block_stop', ['type' => 'content_block_stop', 'index' => $i]); $i++;
+        $texte('[[content]] Trouvé sur le web, chef.'); $fin('end_turn'); exit;
+    }
+}
 if ($sousagent) {
     $outils = array_column($corps['tools'], 'name');
     if (!$finiParOutil) { $pensee('Je regarde les dépôts.'); $outil('lister_depots', []); $fin('tool_use'); }
