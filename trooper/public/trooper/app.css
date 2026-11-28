@@ -179,3 +179,27 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
   #feuille-page { position: static; transform: none; max-height: none; overflow: visible; border: 0; padding: 0; max-width: none; box-shadow: none; }
   #feuille-page .hd button, #feuille-page .poignee, .noprint { display: none !important; }
 }
+
+/* ---------------------------------------------------------------- La scène (maquette C2, 28/11/2026)
+   Les bulles s'empilent à droite, celles de Troop pointent vers le robot, en bas à gauche ; les échanges précédents
+   pâlissent. Rapide : pas d'ombre floue, pas de filtre, deux échanges gardés au plus. */
+#vue-troop.scene { align-items: stretch; padding: 8px 12px calc(150px + var(--safe-b)); }
+#vue-troop.scene .pile { margin-top: auto; margin-left: 100px; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
+#vue-troop.scene .fil { display: contents; }
+#vue-troop.scene .b { position: relative; max-width: 100%; background: var(--color-surface); border: 2.5px solid #1B1F4B; border-radius: 20px;
+  padding: 9px 13px; box-shadow: 3px 3px 0 #1B1F4B; text-align: left; font: 500 15px/1.45 var(--font-ui); }
+#vue-troop.scene .b.toi { background: var(--color-secondary); border-radius: 8px; font-weight: 600; font-size: 14px; margin: 0; }
+#vue-troop.scene .b.vieux { opacity: .55; }
+#vue-troop.scene .b.lui::after { content: ''; position: absolute; left: -12px; bottom: 16px; width: 16px; height: 16px; background: inherit;
+  border-left: 2.5px solid #1B1F4B; border-bottom: 2.5px solid #1B1F4B; transform: skewY(-30deg) rotate(15deg); }
+#vue-troop.scene .b.lui.actuel { align-self: stretch; }
+#vue-troop.scene .qui { display: block; font: 400 15px/1.2 var(--font-display); color: var(--color-primary); margin-bottom: 2px; }
+#vue-troop.scene .bulle { width: auto; background: none; box-shadow: none; padding: 0; border-radius: 0; text-align: left; font: inherit; }
+#vue-troop.scene .statut { text-align: left; margin: 0; min-height: 0; font-size: 12.5px; }
+#vue-troop.scene .statut:empty { display: none; }
+#vue-troop.scene .puces { justify-content: flex-start; margin-top: 8px; }
+#vue-troop.scene #sous-bulle .carte { box-shadow: none; background: var(--color-background-secondary); margin: 8px 0 0; }
+#vue-troop.scene .robot { position: fixed; left: 2px; bottom: calc(150px + var(--safe-b)); width: 110px; height: 124px; margin: 0; z-index: 1; }
+#vue-troop.scene .robot::before { width: 150px; height: 150px; }
+#vue-troop.scene .onde { position: fixed; left: 24px; bottom: calc(132px + var(--safe-b)); height: 18px; margin: 0; z-index: 2; }
+#vue-troop.scene .onde i { width: 3px; }

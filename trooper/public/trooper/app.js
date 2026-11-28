@@ -160,8 +160,11 @@
     if (!texte || S.occupe) return;
     Voix.stop(); S.vis = null;
     S.occupe = true; S.dernierGeste = Date.now();
-    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = '« ' + texte + ' »';
+    archiver();
+    S.qCourante = texte;
+    $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
+    defiler();
     statut('Je réfléchis…'); humeur('reflechit');
     micro('stop');
     let brut = '', ditJusqua = 0, fini = false, longue = setTimeout(() => { if (S.occupe && !S.parle) humeur('calcule'); }, 10000);
@@ -232,6 +235,7 @@
       direLaSuite(true);
       S.derniere = fin;
       afficherSuite(fin);
+      defiler();
       if (!Voix.parle()) apresParole();
     } catch (x) {
       clearTimeout(longue);
@@ -553,7 +557,7 @@
     $('#r-caractere').onclick = pageCaractere;
     $('#r-depots').onclick = () => pageDepots();
     $('#r-dossier').onclick = pageDossier;
-    $('#r-nouvelle').onclick = async () => { fermer(); toast('Nouvelle conversation'); $('#bulle').textContent = ''; $('#dit-pdg').hidden = true; S.nouvelle = true; };
+    $('#r-nouvelle').onclick = async () => { fermer(); toast('Nouvelle conversation'); $('#fil').innerHTML = ''; S.qCourante = ''; $('#bulle').textContent = ''; $('#dit-pdg').hidden = true; S.nouvelle = true; };
     $('#r-max').onchange = (ev) => ecr('sousagents.max', ev.target.value);
     const ri = $('#r-installer'); if (ri) ri.onclick = installerTroop;
     $('#r-notif').onclick = async () => { if (!('Notification' in window)) return toast('Pas de notifications ici'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Notifications actives' : 'Refusées'); };
@@ -660,6 +664,17 @@
     if (installer) { installer.prompt(); const r = await installer.userChoice.catch(() => null); installer = null; if (r && r.outcome === 'accepted') toast('Troop s\'installe…'); return; }
     toast('Menu du navigateur (⋮) → « Installer l\'application » ou « Ajouter à l\'écran d\'accueil »');
   }
+
+  /* ---------------------------------------------------------------- La scène (C2) : le fil des échanges */
+  // L'échange qui se termine passe dans le fil, pâli, sans son détail ni ses boutons ; deux échanges gardés au plus.
+  function archiver() {
+    const r = ($('#bulle').textContent || '').trim(), fil = $('#fil');
+    if (!r || !fil) return;
+    if (S.qCourante) fil.insertAdjacentHTML('beforeend', `<p class="b toi vieux">${esc(S.qCourante)}</p>`);
+    fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">Troop</span>${esc(r)}</div>`);
+    while (fil.children.length > 4) fil.firstElementChild.remove();
+  }
+  function defiler() { requestAnimationFrame(() => { const e = document.scrollingElement || document.documentElement; e.scrollTop = e.scrollHeight; }); }
 
   /* ---------------------------------------------------------------- Départ */
   async function demarrer() {
