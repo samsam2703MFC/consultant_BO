@@ -374,6 +374,19 @@ jobs:
           [ "$fail" = "0" ] && echo "Recette publique OK — cockpit en ligne sur ${APP_BASE}/"
           exit $fail
 
+      # La copie du dépôt sur le serveur (SRC_DIR, ≈ 1,3 Go avec les vidéos) ne sert que pendant la livraison :
+      # shared/bin/deploy.sh et apps/production/deploy/server.sh la recopient (rsync) dans /var/www/consulant_bo et
+      # /var/www/production, et la livraison suivante la recrée (« Transférer le code »). La garder doublait la place
+      # du cockpit sur un disque de 25 Go (89 % le 28/11/2026). Livraison annulée : rien n'est retiré, la suivante
+      # repart d'une copie neuve.
+      - name: Retirer la copie du dépôt sur le serveur
+        if: ${{ !cancelled() }}
+        env:
+          SSHPASS: ${{ secrets.DEPLOY_SSH_PASSWORD }}
+        run: |
+          sshpass -e ssh ${SSH_OPTS} -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "du -sh ${SRC_DIR} 2>/dev/null; rm -rf -- ${SRC_DIR}" || true
+
   # SONDE ROUTES API (lecture seule) : lister les routes de l'API tfb depuis
   # son code sur le serveur — le contrat définitif pour le passage « full
   # endpoints » du cockpit (transactions, lignes produits, planning).
