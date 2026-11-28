@@ -91,7 +91,7 @@ ok('même prompt système que le premier tour', $der['system'][0]['text'] === $r
 
 echo "Le caractère s'affine à la voix\n";
 tr_parler('Troop, sois plus brefs');
-ok('version 5 (2 à 4 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 5 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
+ok('version 6 (2 à 5 : les règles dictées après la v1), règle « oral » réécrite', tr_caractere_version() === 6 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'Une phrase'));
 ok("l'historique garde l'ancienne", (int) tr_val("SELECT COUNT(*) FROM troop_regles_hist WHERE cle = 'oral'") === 2);
 tr_parler('Salut encore');
 $rq2 = $requetes(); $der = end($rq2)["body"];
@@ -99,7 +99,7 @@ $sysMsgs = array_values(array_filter($der['messages'], fn($m) => $m['role'] === 
 ok('le changement arrive en message « system », le prompt système ne bouge pas', str_contains(end($sysMsgs)['content'], 'Ta table de caractère a changé') && $der['system'][0]['text'] === $rq[0]['body']['system'][0]['text']);
 $hist = (int) tr_val("SELECT id FROM troop_regles_hist WHERE cle = 'oral' AND version = 1");
 tr_regle_revenir($hist, 'pdg');
-ok('retour en arrière : version 6, ancien texte', tr_caractere_version() === 6 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
+ok('retour en arrière : version 7, ancien texte', tr_caractere_version() === 7 && str_contains((string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'oral'"), 'deux phrases'));
 
 echo "Refus\n";
 $r = tr_parler('refus total');
@@ -183,13 +183,13 @@ ok('« Salut Troop » : le contexte demande une salutation de sapeur toute neuve
 $ctx = (string) $bd->query("SELECT contenu FROM troop_messages WHERE role = 'system' ORDER BY id DESC LIMIT 1")->fetchColumn();
 ok('au salut suivant, ses dernières salutations lui sont rappelées pour ne pas les reprendre', str_contains($ctx, 'Tes dernières, à ne pas reprendre'), $ctx);
 [$c, , $j] = $http('POST', 'caractere.php', ['op' => 'ecrire', 'type' => 'parametre', 'cle' => 'humour', 'texte' => '95', 'raison' => 'plus de sarcasme']);
-ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 7 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
+ok('curseur Humour à 95 : nouvelle version', $c === 200 && $j['version'] === 8 && in_array('95', array_column(array_filter($j['regles'], fn($r) => $r['cle'] === 'humour'), 'texte'), true));
 [$c, , $j] = $http('POST', 'memoire.php', ['op' => 'ajouter', 'genre' => 'savoir_faire', 'titre' => 'Ouvrir un franchisé', 'contenu' => '1. contrat 2. formation']);
 ok('mémoire : ajout du savoir-faire, compteurs', $c === 200 && ($j['compteurs']['savoir_faire'] ?? 0) === 1 && $j['compteurs']['classes'] >= 4);
 [$c, , $j] = $http('GET', 'depots.php');
 ok('dépôts et API', $c === 200 && count($j['depots']) === 1 && in_array('Stripe', array_column($j['api'], 'nom'), true));
 [$c, , $j] = $http('GET', 'dossier.php');
-ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 7);
+ok('dossier : savoir-faire, idées, dépôts, API, caractère', $c === 200 && count($j['memoire']['savoir_faire']) === 1 && count($j['memoire']['idee']) === 1 && $j['caractere']['version'] === 8);
 $aid = (int) tr_val("SELECT id FROM troop_actions WHERE statut = 'attente'");
 [$c, , $j] = $http('POST', 'questions.php', ['op' => 'refuser', 'id' => $aid]);
 ok('refuser la pull request', $c === 200 && tr_val('SELECT statut FROM troop_actions WHERE id = ?', [$aid]) === 'refuse');
@@ -252,6 +252,18 @@ $fl = (string) tr_reglage('conv.' . $conv . '.sans_serveur', '');
 ok('l\'API refuse l\'historique (« source tool … not found ») : mode de secours, la question repart et passe', ($r['parole'] ?? '') !== '' && str_contains($fl, 'source tool'), json_encode($r, JSON_UNESCAPED_UNICODE) . ' ' . $fl);
 $r = tr_parler('Et demain ?');
 ok('la conversation reste en mode de secours ensuite (plus d\'erreur)', ($r['parole'] ?? '') !== '', json_encode($r, JSON_UNESCAPED_UNICODE));
+echo "La salutation de sapeur à l'ouverture\n";
+[$c, , $j] = $http('GET', 'salut.php');
+ok('la première ouverture : pas encore de salutation préparée (la page garde sa phrase)', $c === 200 && $j['texte'] === '', json_encode($j));
+tr_reglage_ecrire('salut.prochain', null);
+$res = tr_tache('salut');
+$prete = (string) tr_reglage('salut.prochain', '');
+$q = array_values(array_filter($requetes(), fn($r) => str_contains(json_encode($r['body']['messages'] ?? [], JSON_UNESCAPED_UNICODE), 'salutation de sapeur pour le PDG')));
+ok('la suivante se prépare en tâche de fond (Claude, effort bas, les anciennes à ne pas reprendre)', str_contains($res, 'prête') && $prete !== '' && ($q[0]['body']['output_config']['effort'] ?? '') === 'low', $res . ' ' . $prete);
+[$c, , $j] = $http('GET', 'salut.php');
+ok('l\'ouverture suivante la donne tout de suite, puis elle compte parmi les salutations passées', $j['texte'] === $prete && in_array($prete, tr_salutations_passees(), true) && (string) tr_reglage('salut.prochain', '') !== $prete, json_encode($j, JSON_UNESCAPED_UNICODE));
+$regle = (string) tr_val("SELECT texte FROM troop_regles WHERE cle = 'salutation_toujours'");
+ok('« La salutation avant tout » : jamais sacrifiée à la concision, toujours nouvelle', str_contains($regle, 'jamais sacrifiée') && str_contains($regle, 'toujours nouvelle'));
 echo "Le crédit Anthropic\n";
 [$c, , $j] = $http('GET', 'credit.php');
 ok('sans solde relevé : la roue le demande, lien vers la Console', $c === 200 && $j['saisi'] === null && str_contains($j['console'], 'platform.claude.com'), json_encode($j));

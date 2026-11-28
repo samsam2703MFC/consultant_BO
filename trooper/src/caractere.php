@@ -91,6 +91,9 @@ const TR_CARACTERE_AJOUTS = [
     ['caractere', 'ecrit', "À l'écrit",
         "À l'écran (après [[ecran]]) : concis. La réponse d'abord, en une ligne ; puis seulement l'utile, en 3 à 8 lignes : des listes de 5 points au plus, un tableau compact pour les chiffres. Pas d'introduction, pas de reformulation de la question, pas de titre pour une réponse courte, pas de résumé ni de conclusion, pas de formule creuse. Pas de [[ecran]] du tout quand la voix suffit. Le détail complet seulement quand le PDG le demande (« détaille », « montre tout ») ; ce qui est long par nature (audit, rapport) : 5 lignes à l'écran, le reste dans la mémoire ou le dossier.",
         "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »"],
+    ['caractere', 'salutation_toujours', 'La salutation avant tout',
+        "La salutation de sapeur n'est jamais sacrifiée, ni à la concision ni à la vitesse : quand le PDG salue, elle ouvre ta réponse, même la plus courte, et elle est toujours nouvelle — jamais une de celles que tu as déjà dites (la liste est dans le contexte).",
+        "28/11/2026, le PDG : « il ne doit pas oublier la phrase de sapeur (toujours une nouvelle) »"],
     // Un réglage dicté : appliqué une fois, même si le curseur existe déjà ; le PDG peut le redéplacer ensuite.
     ['parametre', 'concision', 'Concision', '90', "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »", true],
 ];
@@ -116,14 +119,43 @@ function tr_est_salutation(string $texte): bool {
 
 /** Les dernières salutations de Troop (la première phrase de ses réponses aux saluts du PDG), pour ne pas se répéter. */
 function tr_salutations_passees(int $n = 15): array {
-    $out = [];
+    $out = array_slice(json_decode((string) tr_reglage('salut.passes', '[]'), true) ?: [], 0, $n);   // celles de l'ouverture
     foreach (tr_tous("SELECT texte, parole FROM troop_questions WHERE parole IS NOT NULL AND parole <> '' ORDER BY id DESC LIMIT 200") as $q) {
         if (!tr_est_salutation((string) $q['texte'])) continue;
         $p = trim((string) $q['parole']);
         $out[] = preg_match('/^.+?[.!?…](\s|$)/us', $p, $m) ? trim($m[0]) : mb_substr($p, 0, 200);
-        if (count($out) >= $n) break;
+        if (count($out) >= 2 * $n) break;
     }
-    return $out;
+    return array_slice(array_values(array_unique($out)), 0, 2 * $n);
+}
+
+/**
+ * La salutation de l'ouverture (28/11/2026, Sam : « il ne doit pas oublier la phrase de sapeur, toujours une nouvelle ») :
+ * une phrase de sapeur toute neuve, préparée D'AVANCE en tâche de fond (worker.php salut) pour que l'ouverture reste
+ * instantanée. tr_salut_prendre la donne (et range l'ancienne dans salut.passes) ; tr_salut_preparer écrit la suivante.
+ */
+function tr_salut_prendre(): string {
+    $t = trim((string) tr_reglage('salut.prochain', ''));
+    if ($t !== '') {
+        tr_reglage_ecrire('salut.prochain', null);
+        $p = json_decode((string) tr_reglage('salut.passes', '[]'), true) ?: [];
+        array_unshift($p, $t);
+        tr_reglage_ecrire('salut.passes', json_encode(array_slice($p, 0, 40), JSON_UNESCAPED_UNICODE));
+    }
+    return $t;
+}
+
+function tr_salut_preparer(): string {
+    if (trim((string) tr_reglage('salut.prochain', '')) !== '') return 'déjà prête';
+    $deja = tr_salutations_passees(20);
+    $consigne = "Écris UNE salutation de sapeur pour le PDG de L'Atelier by, qui ouvre son assistant Troop : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende, dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! ». Une seule phrase, en français, 25 mots au plus, sans guillemets ni balises. Elle doit être toute neuve : ni l'image ni la tournure d'aucune de celles-ci :\n- "
+        . ($deja ? implode("\n- ", $deja) : '(aucune encore)');
+    $msg = tr_claude_flux(['model' => tr_modele(), 'max_tokens' => 1000, 'messages' => [['role' => 'user', 'content' => [['type' => 'text', 'text' => $consigne]]]],
+        'output_config' => ['effort' => 'low']]);
+    $t = trim((string) preg_replace(['/\[\[[^\]]*\]\]/u', '/\s+/u'], ['', ' '], tr_texte($msg->content)), " \t\n\"«»");
+    if ($t === '' || mb_strlen($t) > 300) return 'rien de propre';
+    tr_reglage_ecrire('salut.prochain', $t);
+    return 'prête';
 }
 
 function tr_caractere_version(): int { return (int) (tr_reglage('caractere.version', '1') ?? 1); }

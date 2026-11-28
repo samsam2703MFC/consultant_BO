@@ -405,3 +405,4 @@
 2026-11-28T18:37:47Z Trooper : l'ouverture ne réaffiche plus une ancienne erreur ; l'état ne transporte plus les caches internes (52 Ko → quelques Ko)
 2026-11-28T18:50:32Z Trooper : écrit concis (règle dictée, Concision 90) ; mode de secours quand l'API refuse les blocs d'outils serveur de l'historique ; diagnostic détaillé
 2026-11-28T18:58:30Z Trooper : le dialogue en scène (maquette C2 : bulles empilées vers le robot) ; les contrôles qualité dans les routes connues
+2026-11-28T19:02:21Z Trooper : paires d'outils serveur lues sur toute la conversation (code qui continue d'un tour à l'autre) ; salutation de sapeur nouvelle à chaque ouverture

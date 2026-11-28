@@ -41,11 +41,17 @@ if (str_contains($texteUser, 'magasins aujourd')) {
         exit;
     }
 }
-// La règle de la vraie API : un résultat d'outil serveur suit son appel dans la même réponse.
+// La règle de la vraie API : un résultat d'outil serveur suit son appel, plus haut dans la conversation ; un bloc lancé par
+// du code (« caller ») suit ce code.
+$vus = [];
 foreach ($msgs as $k => $m) {
     if ($m['role'] !== 'assistant' || !is_array($m['content'])) continue;
-    $vus = [];
     foreach ($m['content'] as $n => $b) {
+        if (isset($b['caller']['tool_id']) && !isset($vus[$b['caller']['tool_id']])) {
+            http_response_code(400); header('Content-Type: application/json');
+            echo json_encode(['type' => 'error', 'error' => ['type' => 'invalid_request_error', 'message' => "source tool `{$b['caller']['tool_id']}` not found for tool use block `" . ($b['id'] ?? $b['tool_use_id'] ?? '') . "`"]]);
+            exit;
+        }
         if (($b['type'] ?? '') === 'server_tool_use') $vus[$b['id']] = true;
         elseif (isset($b['tool_use_id']) && ($b['type'] ?? '') !== 'tool_result' && !isset($vus[$b['tool_use_id']])) {
             http_response_code(400); header('Content-Type: application/json');
