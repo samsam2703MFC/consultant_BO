@@ -1336,8 +1336,8 @@ final class PanelApi
     {
         if (self::$dispo === null) { self::$dispo = []; }
         if (!isset(self::$dispo[$shopId])) {
-            $r = self::get('/shops/' . $shopId . '/products/available');
-            self::$dispo[$shopId] = is_array($r) ? self::liste($r) : [];
+            // Toutes les pages (28/11/2026) : la première seule s'arrêtait à 500 produits.
+            self::$dispo[$shopId] = self::toutes('/shops/' . $shopId . '/products/available');
         }
         return self::$dispo[$shopId];
     }
@@ -1366,9 +1366,11 @@ final class PanelApi
     /**
      * Toutes les pages d'une liste du panel (28/11/2026) : GET /products ne rendait que sa première page — 500
      * produits, alors que le réseau en a plus (vu par la dictée de Troop). Demande ?page=1, 2, … (per_page=$parPage,
-     * comme /sales-corrections) et s'arrête sur une page vide ou qui n'apporte aucune ligne nouvelle : une API qui
-     * ignore la pagination renvoie la même page, et on s'arrête à la deuxième. Une première page refusée (422…) :
-     * repli sur l'appel sans pagination. $max pages au plus. $lire : la lecture d'un chemin (les tests).
+     * comme /sales-corrections) et s'arrête sur une page plus courte que demandé (la dernière : le panel rend 500
+     * lignes par défaut, il accepte donc des pages de 500), vide, ou qui n'apporte aucune ligne nouvelle (une API qui
+     * ignore la pagination renvoie la même page : arrêt à la deuxième). Une liste de moins de $parPage lignes reste
+     * donc lue en UN appel, comme avant. Une première page refusée (422…) : repli sur l'appel sans pagination.
+     * $max pages au plus. $lire : la lecture d'un chemin (les tests).
      *
      * @return list<array>
      */
@@ -1383,13 +1385,13 @@ final class PanelApi
                 if ($page === 1) { $r = $lire($path); return is_array($r) ? self::liste($r) : []; }
                 break;
             }
-            $neufs = 0;
-            foreach (self::liste($r) as $x) {
+            $neufs = 0; $l = self::liste($r);
+            foreach ($l as $x) {
                 $k = isset($x['id']) && is_scalar($x['id']) ? 'id:' . $x['id'] : 'h:' . md5((string) json_encode($x));
                 if (isset($vus[$k])) { continue; }
                 $vus[$k] = true; $out[] = $x; $neufs++;
             }
-            if ($neufs === 0) { break; }
+            if ($neufs === 0 || count($l) < $parPage) { break; }
         }
         return $out;
     }
