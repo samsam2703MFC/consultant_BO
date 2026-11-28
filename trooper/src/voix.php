@@ -147,9 +147,9 @@ const TR_ECOUTE_SOURCES = [
     ['magasins', '/stores', '', ['nom', 'zone']],
     ['franchisés', '/stores', '', ['fr']],
     ['consultants', '/consultants', '', ['nom']],
-    ['catégories', '/produits/parametrage/liste', 'produits', ['cat']],
+    ['catégories', '/produits/parametrage/liste', 'produits', ['cat'], ['rafraichir' => '1']],
     ['fournisseurs', '/fournisseurs', '', ['nom']],
-    ['produits', '/produits/parametrage/liste', 'produits', ['nom']],
+    ['produits', '/produits/parametrage/liste', 'produits', ['nom'], ['rafraichir' => '1']],
 ];
 
 /** Les valeurs des champs $champs dans une réponse JSON (en profondeur ; un élément « actif: false » est sauté). */
@@ -175,10 +175,11 @@ function tr_ecoute_mots_relire(): array {
     if (!tr_cockpit()) return [];
     tr_reglage_ecrire('ecoute.mots_auto_le', tr_maintenant());   // même en cas d'échec : pas de relance en boucle
     $cache = []; $mots = []; $comptes = []; $erreurs = [];
-    foreach (TR_ECOUTE_SOURCES as [$famille, $chemin, $liste, $champs]) {
+    foreach (TR_ECOUTE_SOURCES as $src) {
+        [$famille, $chemin, $liste, $champs] = $src;
         if (!array_key_exists($chemin, $cache)) {
             try {
-                [$code, $corps] = tr_cockpit_api('GET', $chemin, [], null, 'cockpit');
+                [$code, $corps] = tr_cockpit_api('GET', $chemin, $src[4] ?? [], null, 'cockpit', 300);   // la liste fraîche des produits : jusqu'à 2 min
                 $cache[$chemin] = $code === 200 ? json_decode($corps, true) : null;
                 if ($code !== 200) $erreurs[] = "$chemin : HTTP $code";
             } catch (Throwable $e) { $cache[$chemin] = null; $erreurs[] = "$chemin : " . $e->getMessage(); }

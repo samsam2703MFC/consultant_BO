@@ -1363,6 +1363,37 @@ final class PanelApi
         return null;
     }
 
+    /**
+     * Toutes les pages d'une liste du panel (28/11/2026) : GET /products ne rendait que sa première page — 500
+     * produits, alors que le réseau en a plus (vu par la dictée de Troop). Demande ?page=1, 2, … (per_page=$parPage,
+     * comme /sales-corrections) et s'arrête sur une page vide ou qui n'apporte aucune ligne nouvelle : une API qui
+     * ignore la pagination renvoie la même page, et on s'arrête à la deuxième. Une première page refusée (422…) :
+     * repli sur l'appel sans pagination. $max pages au plus. $lire : la lecture d'un chemin (les tests).
+     *
+     * @return list<array>
+     */
+    public static function toutes(string $path, int $parPage = 500, int $max = 40, ?callable $lire = null): array
+    {
+        $lire ??= static fn (string $p) => self::get($p);
+        $sep = str_contains($path, '?') ? '&' : '?';
+        $out = []; $vus = [];
+        for ($page = 1; $page <= $max; $page++) {
+            $r = $lire($path . $sep . http_build_query(['page' => $page, 'per_page' => $parPage]));
+            if (!is_array($r)) {
+                if ($page === 1) { $r = $lire($path); return is_array($r) ? self::liste($r) : []; }
+                break;
+            }
+            $neufs = 0;
+            foreach (self::liste($r) as $x) {
+                $k = isset($x['id']) && is_scalar($x['id']) ? 'id:' . $x['id'] : 'h:' . md5((string) json_encode($x));
+                if (isset($vus[$k])) { continue; }
+                $vus[$k] = true; $out[] = $x; $neufs++;
+            }
+            if ($neufs === 0) { break; }
+        }
+        return $out;
+    }
+
     /** Déballe une enveloppe API ({data:…}, {items:…}, liste nue…). */
     public static function liste(array $d): array
     {

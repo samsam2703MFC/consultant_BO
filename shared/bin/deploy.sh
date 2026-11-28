@@ -1122,7 +1122,7 @@ tr_cli=$(runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" 0 2>&1 
 log "Trooper : worker sous www-data → ${tr_cli:-OK}"
 # Les noms du cockpit pour la dictée Scribe (magasins, franchisés, consultants, catégories, fournisseurs, produits),
 # relus à chaque déploiement en plus de la relecture quotidienne (28/11/2026, Sam : « relis le cockpit maintenant »).
-tr_mots=$(timeout 240 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" mots 2>&1 | tail -n 2 || true)
+tr_mots=$(timeout 420 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" mots 2>&1 | tail -n 2 || true)
 log "Trooper : ${tr_mots:-mots du cockpit : pas de réponse}"
 
 if [[ $rc -eq 0 ]]; then
