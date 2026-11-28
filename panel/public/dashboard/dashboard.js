@@ -2845,7 +2845,7 @@
     const suite = fin ? null : (Array.isArray(U.cuissons) ? U.cuissons : []).filter(c => !c.valide && opMin(c.de) > now).sort((a, b) => opMin(a.de) - opMin(b.de))[0] || null;
     // Les filtres, par durée de vie (10/10/2026) : trois petits carrés discrets en bout de ligne.
     const FB = S.vitFb || (S.vitFb = {}), filtre = k => FB[k] || (FB[k] = { ko: true, att: true, ok: false });
-    const L = opVitrineManque(D).L;
+    const VM = opVitrineManque(D), L = VM.L;
     const ordre = { ko: 0, att: 1, ok: 2 };
     const geste = (x, k) => {
       if (x.e.c === 'ok') { const fj = Math.max(0, +x.p.finJour || 0); return k === 'L' ? `<span class="g ok">en stock<small>${x.e.pj ? nf(x.e.st / x.e.pj, 1) + ' jours de vente' : ''}</small></span>` : `<span class="g ok">${fj >= 0.5 ? fN(fj) : '—'}<small>${fj >= 0.5 ? 'restera ce soir' : 'juste assez'}</small></span>`; }
@@ -2889,8 +2889,12 @@
     const tete = `<span class="db-mini" style="margin-left:auto">${suite ? `prochaine cuisson : <b>${esc(suite.nom)}</b> à ${esc(suite.de)}${suite.four ? ' (four ' + esc(suite.four) + ')' : ''}` : (fin ? '' : 'plus de cuisson prévue aujourd’hui')}</span>`;
     // Le résumé « N produits vont manquer · X € à sauver » est passé dans « À corriger » (26/11/2026, un chiffre, une place) ;
     // chaque durée de vie garde le sien.
-    return `<div class="db-card op-bloc vt" id="op-vit"><div class="ct"><span class="op-h2">La vitrine</span>${tete}</div>${blocs}
-      <div class="vt-leg"><span><i class="ok"></i>en vitrine</span><span><i class="att"></i>vitrine basse</span><span><i class="ko"></i>vide alors que des clients le demandent</span></div></div>`;
+    // La carte repliée par défaut (28/11/2026, Sam : « la vitrine est par défaut repliée, pas dépliée ») : une ligne, son
+    // bilan ; un clic sur l'en-tête la déplie (ses trois durées de vie, chacune repliée), « À corriger » aussi (acAller).
+    const ouverte = !!S.vitCarte;
+    const bilan = VM.n ? `${fN(VM.n)} ${fin ? (VM.n > 1 ? 'produits ont manqué' : 'produit a manqué') : (VM.n > 1 ? 'produits vont manquer' : 'produit va manquer')}${VM.eur >= 1 ? ' · ' + fE(VM.eur) + (fin ? ' perdus' : ' à sauver') : ''}` : '✓ rien ne va manquer';
+    return `<div class="db-card op-bloc vt${ouverte ? '' : ' vt-replie'}" id="op-vit"><div class="ct"><button type="button" class="vt-tog" data-vitcarte aria-expanded="${ouverte ? 'true' : 'false'}"><span class="fl">${ouverte ? '▾' : '▸'}</span><span class="op-h2">La vitrine</span>${ouverte ? '' : `<span class="vt-tog-r${VM.n ? '' : ' ok'}">${bilan}</span>`}</button>${tete}</div>${ouverte ? `${blocs}
+      <div class="vt-leg"><span><i class="ok"></i>en vitrine</span><span><i class="att"></i>vitrine basse</span><span><i class="ko"></i>vide alors que des clients le demandent</span></div>` : ''}</div>`;
   }
 
   /* La fiche de stock d'un produit de La vitrine (10/10/2026, maquette 2 « la réponse d'abord ») : faut-il
@@ -3853,7 +3857,7 @@
   /** Le geste d'un point : l'état qu'il demande (rendre), puis le bloc à l'écran, mis en évidence un instant. */
   function acAller(id, g) {
     const [k, v] = String(g || '').split(/:(.*)/s);
-    if (k === 'vit') { const O = S.vitOuv || (S.vitOuv = {}); v.split(',').filter(Boolean).forEach(x => { O[x] = true; }); }
+    if (k === 'vit') { S.vitCarte = true; const O = S.vitOuv || (S.vitOuv = {}); v.split(',').filter(Boolean).forEach(x => { O[x] = true; }); }
     else if (k === 'cq') { S.cqFiltre = v; S.cqRaz = true; }
     else if (k === 'stock') { S.stockOuvert = true; }
     else if (k === 'anq') { S.anQ = +v; }
@@ -12102,6 +12106,7 @@
     $.querySelectorAll('[data-vitq]').forEach(b => b.addEventListener('click', () => { const [k, c] = b.dataset.vitq.split(':'), FB = S.vitFb || (S.vitFb = {}), F = FB[k] || (FB[k] = { ko: true, att: true, ok: false });
       F[c] = !F[c]; const O = S.vitOuv || (S.vitOuv = {}); O[k] = true; rendre(); }));
     $.querySelectorAll('[data-vitall]').forEach(b => b.addEventListener('click', () => { const T = S.vitTout || (S.vitTout = {}); T[b.dataset.vitall] = !T[b.dataset.vitall]; rendre(); }));
+    $.querySelectorAll('[data-vitcarte]').forEach(b => b.addEventListener('click', () => { S.vitCarte = !S.vitCarte; rendre(); }));
     $.querySelectorAll('[data-vitb]').forEach(b => b.addEventListener('click', () => { const O = S.vitOuv || (S.vitOuv = {}); O[b.dataset.vitb] = !O[b.dataset.vitb]; rendre(); }));
     $.querySelectorAll('[data-opcrb]').forEach(b => b.addEventListener('click', () => { S.opCrb = b.dataset.opcrb; rendre(); }));
     $.querySelectorAll('[data-oppro]').forEach(b => b.addEventListener('click', () => { S.opPro = b.dataset.oppro; try { localStorage.setItem('db.opPro', S.opPro); } catch (e) { /* stockage indisponible */ } rendre(); }));
