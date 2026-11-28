@@ -407,3 +407,4 @@
 2026-11-28T18:58:30Z Trooper : le dialogue en scène (maquette C2 : bulles empilées vers le robot) ; les contrôles qualité dans les routes connues
 2026-11-28T19:02:21Z Trooper : paires d'outils serveur lues sur toute la conversation (code qui continue d'un tour à l'autre) ; salutation de sapeur nouvelle à chaque ouverture
 2026-11-28 trooper : repos au centre sans bulles, accent standard, plus cynique, il crie quand ça ne va pas
+2026-11-28T21:11:47Z Mon catalogue : « 1 image » et « 2 images » (produits en grand, photo d'ambiance si un seul) dessinées et proposées ; la liste vide dit d'où viennent les catalogues de la marque

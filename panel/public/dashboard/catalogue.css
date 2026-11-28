@@ -467,6 +467,13 @@
 .cat-grid--mosaique .cat-card { padding: calc(var(--u) * 3mm); }
 .cat-grid--mosaique .cat-name { font-size: calc(var(--u) * 5.2mm); }
 .cat-grid--mosaique .cat-price { font-size: calc(var(--u) * 5.4mm); }
+/* « 2 images » (Marketing v1.25, 28/11/2026) : deux produits en grand, l'un sous l'autre, la photo une fois à gauche,
+   une fois à droite ; un produit seul laisse la seconde moitié à la photo d'ambiance (.cat-filler). */
+.cat-grid--duo { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.cat-grid--duo .cat-card--big, .cat-grid--duo .cat-offer--big { flex: none; height: 100%; min-height: 0; padding: calc(var(--u) * 3.4mm); }
+.cat-grid--duo > .cat-card--big:nth-child(2) { flex-direction: row-reverse; }
+.cat-grid--duo .cat-name { font-size: calc(var(--u) * 7mm); }
+.cat-grid--duo .cat-price { font-size: calc(var(--u) * 7.6mm); }
 
 /* ---------- disponibilité en pied de page (une ligne par page de catégorie) ---------- */
 .cat-foot {
@@ -505,6 +512,7 @@
 .cat-head-bandeau .cat-h--grande .cat-h__top, .cat-head-bandeau .cat-h:not(.cat-h--grande) .cat-h__top { align-items: center; }
 
 .cm-pg .mini.mosaique{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.cm-pg .mini.une_image{grid-template-columns:1fr;grid-template-rows:3fr 1fr}.cm-pg .mini.deux_images{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
 /* Pleine page : un grand produit, sa promotion dessous */
 .cm-pg .mini.pleine{grid-template-columns:1fr;grid-template-rows:3fr 1fr}.cm-pg .mini.pleine i:last-child{border-color:var(--color-primary)}
 .cm-ent{margin-bottom:6px}
@@ -762,6 +770,7 @@ button.cm-pas{cursor:pointer}
 .mep .mini.grille{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
 .mep .mini.liste{grid-template-columns:1fr;grid-template-rows:repeat(6,1fr)}
 .mep .mini.mosaique{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.mep .mini.une_image{grid-template-columns:1fr;grid-template-rows:3fr 1fr}.mep .mini.deux_images{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
 .mep .mini.tB{border-top:6px solid var(--color-primary)}
 .mep-aps{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;background:var(--total-line);border-radius:12px;padding:16px}
 .mep-ap{display:grid;gap:6px;justify-items:center}
