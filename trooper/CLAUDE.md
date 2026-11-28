@@ -31,6 +31,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   production, réseau, visites, marketing, fidélité, formation, tablettes… Fermées à Troop (`TR_COCKPIT_INTERDITS`) : le
   coffre-fort, `auth`, `acces`, `admin`, et les routes qui lancent un travail (cron, sync, envoi, import, publier…).
   Aucun outil n'y écrit, sauf la Formation.
+- **Le module Marketing et le site public Landing, en lecture** (28/11/2026, Sam : « relie aussi landing et marketing
+  à Troop ») : `marketing_module_lire` (GET `TROOPER_MARKETING_URL`, défaut `http://127.0.0.1/marketing/api/v1/marketing`,
+  avec le jeton de service `X-Marketing-Service` du fichier `service-token` que lit déjà `marketingAppel` — jamais
+  renvoyé à Claude ; `/session`, `print`, `generate`, `export` fermés) et `landing_lire` (GET
+  `TROOPER_LANDING_URL`, défaut `http://127.0.0.1/landing`, `lp_api.php?r=…`, routes publiques de contenu). Leur code :
+  les dépôts `marketing` et `landing`, lus par GitHub comme les autres (jetons).
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **Même code que WSB** : la source est `projets/trooper/` du dépôt WSB (samsam2703MFC/WSB), où le même code tourne

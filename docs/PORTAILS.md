@@ -24,7 +24,8 @@ Quatre domaines, un dossier et un préfixe de tables chacun, dans le dépôt `co
   sous-agents et rédige le dossier de passation. Il lit la clé Claude par `erpCle` et le réglage `anthropic` du cockpit,
   n'écrit que ses tables — et la Formation (28/11/2026), par l'API du cockpit en siège, jamais dans les tables `for_`
   (suppressions sur confirmation) — et lit les mêmes données que le dashboard magasin et le back office (toute l'API du
-  cockpit en lecture, sauf coffre-fort, accès, administration et routes qui lancent un travail). Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
+  cockpit en lecture, sauf coffre-fort, accès, administration et routes qui lancent un travail), et lit le module Marketing
+  (son API, jeton de service) et le site public Landing (`lp_api.php`). Même code que `projets/trooper/` du dépôt WSB. Détail : `trooper/README.md`.
 - **L'application Marketing reste dans son dépôt** (décision du 21/11/2026) : le module Marketing autonome — campagnes,
   catalogues imprimés, Social, signage, ses migrations `0xx` (dont la 045 des tables reprises du cockpit) et son API
   (`mar_api_url` d'`erp_cles`) — vit dans le dépôt `marketing` (samsam2703MFC/marketing), qui ne sera pas versé ici :
