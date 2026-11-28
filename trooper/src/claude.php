@@ -148,6 +148,23 @@ function tr_effort(): string {
     return in_array($e, TR_EFFORTS, true) ? $e : 'xhigh';
 }
 
+/**
+ * L'effort d'un tour avec le PDG (28/11/2026, Sam : « comment accélérer les réponses ? » → effort automatique).
+ * Extra (tr_effort) pour le travail ; rapide pour un simple échange : un bonjour, une phrase courte sans chiffres ni
+ * travail demandé. Réglage effort.auto (1 par défaut) ; à 0, Extra toujours. Les sous-agents restent en Extra.
+ */
+function tr_effort_pour(string $texte): string {
+    $base = tr_effort();
+    if (tr_reglage('effort.auto', '1') !== '1') return $base;
+    $t = mb_strtolower(trim($texte));
+    $mots = count(preg_split('/\s+/u', $t, -1, PREG_SPLIT_NO_EMPTY));
+    $travail = '/\d|%|€|\b(chiffres?|ventes?|ca|marges?|analyse|audit|code|dépôts?|depots?|repos?|api|bugs?|mission|compare|pourquoi|combien|rapport|plan|stratégie|budget|prévision|formation|sms|envoie|écris|rédige|liste|résume|cherche|vérifie|calcule|prix|coûts?|chiffre|explique|propose|prépare|lance)\b/u';
+    if (preg_match($travail, $t)) return $base;
+    if ($mots <= 6) return 'low';
+    if ($mots <= 15) return 'medium';
+    return $base;
+}
+
 // ---------------------------------------------------------------------------
 //  HTTP
 // ---------------------------------------------------------------------------

@@ -109,6 +109,7 @@ const TR_REGLAGES_DEFAUT = [
     'modele.choisi'    => 'claude-fable-5-2',  // quand modele.auto = 0
     'modele.secours'   => 'claude-opus-5-5',
     'effort'           => 'xhigh',             // « Extra »
+    'effort.auto'      => '1',                 // rapide pour un simple échange, Extra pour le travail (28/11/2026)
     'sousagents.max'   => '6',
     'web'              => '1',                 // recherche web côté Claude
     'voix.nom'         => '',
@@ -118,6 +119,9 @@ const TR_REGLAGES_DEFAUT = [
     'mains_libres'     => '0',
     'voix.moteur'      => 'elevenlabs',        // ElevenLabs si une clé et une voix sont réglées, sinon le navigateur
     'voix.robot'       => '0.25',              // l'effet robot (Web Audio) : 0 = voix nue, 1 = très métallique
+    'voix.elevenlabs_modele' => 'eleven_flash_v2_5',   // Flash : deux fois plus rapide que Multilingual (0,3 s / 0,6 s)
+    'ecoute.moteur'    => 'scribe',            // la dictée : ElevenLabs Scribe si la clé est là, sinon le téléphone
+    'ecoute.mots'      => '',                  // les mots que Scribe doit reconnaître (noms de magasins, de franchisés…)
     'langue'           => 'fr-FR',
 ];
 

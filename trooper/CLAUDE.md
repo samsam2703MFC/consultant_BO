@@ -63,6 +63,14 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `erp_cles` « smsapi_token », sinon `SMSAPI_TOKEN`. Plateformes .com puis .pl (celle qui marche est retenue,
   `sms.plateforme`), expéditeur `sms.expediteur` (refusé → reparti sans), indicatif par défaut `sms.pays` (32).
   Test : faux SMSAPI `tests/faux_smsapi.php`.
+- **Plus rapide** (28/11/2026, Sam : « comment accélérer les réponses ? », puis « fais les trois ») :
+  - effort automatique (`tr_effort_pour`, réglage `effort.auto`, 1 par défaut) : `low` pour un bonjour, `medium` pour
+    une phrase courte sans travail, Extra (`xhigh`) dès qu'il y a chiffres, code, analyse, SMS… ; sous-agents en Extra ;
+  - voix ElevenLabs **Flash** (`eleven_flash_v2_5`) par défaut, mesurée deux fois plus rapide que Multilingual
+    (0,3 s contre 0,6 s) ; « Qualité » dans la roue ;
+  - dictée **ElevenLabs Scribe v2** (`api/ecoute.php`, `tr_el_transcrire`) : le téléphone enregistre, Scribe
+    transcrit en français avec les mots de la maison (`TR_ECOUTE_MOTS` + `ecoute.mots` de la roue). En panne, la page
+    repasse sur la dictée du téléphone pour la session. Testé contre le vrai Scribe.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

@@ -67,9 +67,14 @@ ok('événements question, modele, texte', in_array('question', $evts, true) && 
 $q = $requetes()[0]['body'] ?? [];
 $h = $requetes()[0]['headers'] ?? [];
 ok('version 2026-10-21, relais et réflexion « updates » en beta', $h['version'] === '2026-10-21' && str_contains($h['beta'], 'server-side-fallback-2026-07-01') && str_contains($h['beta'], 'thinking-display-updates'));
-ok('Fable 5.2, effort xhigh, réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-fable-5-2' && $q['output_config']['effort'] === 'xhigh' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
+ok('Fable 5.2, « Salut Troop » en effort rapide (low), réflexion adaptative, fallbacks default, flux', $q['model'] === 'claude-fable-5-2' && $q['output_config']['effort'] === 'low' && $q['thinking']['type'] === 'adaptive' && $q['fallbacks'] === 'default' && $q['stream'] === true);
 ok('prompt système en cache, messages : PDG puis contexte « system »', ($q['system'][0]['cache_control']['type'] ?? '') === 'ephemeral' && array_column($q['messages'], 'role') === ['user', 'system'] && str_contains($q['messages'][1]['content'], 'Maintenant'));
 ok('pas de temperature (refusée par l\'API 2026-10-21)', !isset($q['temperature']));
+ok('effort automatique : Extra dès qu\'il y a du travail, rapide pour un échange', tr_effort_pour('donne-moi les chiffres de Halle') === 'xhigh' && tr_effort_pour('pourquoi le CA baisse ?') === 'xhigh'
+    && tr_effort_pour('envoie un SMS à Alain') === 'xhigh' && tr_effort_pour('Bonjour Troop') === 'low' && tr_effort_pour('tu vas bien mon robot préféré aujourd\'hui ?') === 'medium');
+tr_reglage_ecrire('effort.auto', '0');
+ok('effort automatique coupé : Extra pour tout', tr_effort_pour('Bonjour Troop') === 'xhigh');
+tr_reglage_ecrire('effort.auto', '1');
 
 $r = tr_parler('Troop, note cette idée : un abonnement fleurs');
 ok("l'idée est dans la mémoire", (int) tr_val("SELECT COUNT(*) FROM troop_memoire WHERE genre = 'idee' AND titre = 'Abonnement fleurs'") === 1);
@@ -202,6 +207,25 @@ ok('une voix choisie ensuite dans la roue est gardée (Siba n\'est posée qu\'un
 $l = json_decode((string) (@file("$tmp/el.jsonl")[0] ?? ''), true);
 ok('dire : audio + minutage de chaque caractère', $c === 200 && strlen(base64_decode($j['audio'] ?? '')) > 1000 && count($j['alignement']['characters'] ?? []) === mb_strlen('Wesh frérot, chuis là.'), substr(json_encode($j), 0, 200));
 ok('le volume « crie » donne une voix plus expressive (style 0,65)', ($l['corps']['voice_settings']['style'] ?? 0) == 0.65 && $l['voix'] === 'VoixTroop0001' && $l['format'] === 'mp3_44100_128', json_encode($l));
+[$c, , $j] = $http('GET', 'voix.php');
+ok('la voix ElevenLabs par défaut : Flash (deux fois plus rapide)', $c === 200 && $j['modele'] === 'eleven_flash_v2_5' && (json_decode((string) (@file("$tmp/el.jsonl")[0] ?? ''), true)['corps']['model_id'] ?? '') === 'eleven_flash_v2_5');
+$dicte = function (string $audio, string $type, bool $entete = true) use ($ps): array {
+    $ch = curl_init("http://127.0.0.1:$ps/api/ecoute.php");
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $audio, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30,
+        CURLOPT_HTTPHEADER => array_merge(['Content-Type: ' . $type], $entete ? ['X-Trooper: 1'] : [])]);
+    $r = curl_exec($ch); $c = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); curl_close($ch);
+    return [$c, json_decode((string) $r, true)];
+};
+[$c] = $dicte(str_repeat('x', 4000), 'audio/webm;codecs=opus', false);
+ok('dictée sans en-tête X-Trooper : 403', $c === 403);
+[$c, $j] = $dicte(str_repeat("\x1aE\xdf\xa3", 2000), 'audio/webm;codecs=opus');
+$s = json_decode((string) (@file("$tmp/el.jsonl.stt")[0] ?? ''), true);
+ok('dictée Scribe : l\'enregistrement part chez ElevenLabs et revient en texte', $c === 200 && ($j['texte'] ?? '') === 'Donne-moi les chiffres de Halle.', json_encode($j));
+ok('Scribe v2, en français, avec les mots de la maison, fichier webm entier', ($s['post']['model_id'] ?? '') === 'scribe_v2' && ($s['post']['language_code'] ?? '') === 'fra' && isset($s['post']['keyterms']) && $s['nom'] === 'dictee.webm' && $s['type'] === 'audio/webm' && $s['taille'] === 8000, json_encode($s));
+tr_reglage_ecrire('ecoute.mots', "Halle, Alain\nWaterloo");
+ok('les mots de la roue s\'ajoutent à ceux de la maison', ($m = tr_ecoute_mots()) && in_array('Troop', $m, true) && in_array('Halle', $m, true) && in_array('Waterloo', $m, true) && count($m) === count(array_unique($m)));
+[$c, $j] = $dicte('trop court', 'audio/webm');
+ok('enregistrement vide : refusé proprement', $c === 400 && str_contains($j['erreur'] ?? '', 'trop court'));
 proc_terminate($fel);
 echo "Les SMS (SMSAPI)\n";
 $fsms = proc_open([PHP_BINARY, '-S', '127.0.0.1:18934', __DIR__ . '/faux_smsapi.php'], [1 => ['file', "$tmp/sms.log", 'a'], 2 => ['file', "$tmp/sms.log", 'a']], $p5);
