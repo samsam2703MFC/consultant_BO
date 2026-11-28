@@ -94,12 +94,19 @@ ok('le jeton de service ne revient jamais à Claude', !str_contains((string) fil
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, regarde le site public']);
 $r = $lc(); $d = end($r);
 ok('Landing : GET /landing/lp_api.php?r=seasons', ($d['uri'] ?? '') === '/landing/lp_api.php?r=seasons' && ($d['methode'] ?? '') === 'GET', json_encode($d));
+// La base de test garde les passages précédents : on efface les mots relus avant de relire.
+Db::exec("DELETE FROM troop_reglages WHERE cle IN ('ecoute.mots_auto', 'ecoute.mots_auto_compte')");
 [$c] = $http('POST', 'reglages.php', ['cle' => 'ecoute.relire', 'val' => '1']);
-$fin = time() + 30; $mots = [];
-while (time() < $fin) { $mots = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto'")['val'] ?? '[]'), true) ?: []; if ($mots) break; usleep(400000); }
+$fin = time() + 30; $mots = []; $compte = [];
+while (time() < $fin) {
+    $compte = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto_compte'")['val'] ?? '{}'), true) ?: [];
+    if ($compte) { $mots = json_decode((string) (Db::row("SELECT val FROM troop_reglages WHERE cle = 'ecoute.mots_auto'")['val'] ?? '[]'), true) ?: []; break; }
+    usleep(400000);
+}
 ok('Dictée : les noms du cockpit relus en tâche de fond (magasins, franchisés, consultants, catégories, fournisseurs, produits)', $c === 200
     && !array_diff(['Halle', 'Waterloo', 'Brabant wallon', 'Alain Dubois SRL', 'Sophie Lambert', 'Viennoiseries', 'Puratos', 'Croissant pur beurre'], $mots), json_encode($mots, JSON_UNESCAPED_UNICODE) . ' ' . @file_get_contents("$S/cockpit/donnees/journaux/worker.log"));
 ok('un produit inactif n\'est pas pris', !in_array('Pain d\'antan', $mots, true) && !in_array('Pains', $mots, true));
+ok('le détail des produits : 2 fiches lues, 1 active, 1 nom distinct', ($compte['produits']['fiches'] ?? 0) === 2 && ($compte['produits']['actives'] ?? 0) === 1 && ($compte['familles']['produits'] ?? 0) === 1, json_encode($compte, JSON_UNESCAPED_UNICODE));
 [$c, , $j] = $http('GET', 'etat.php');
 ok('la roue montre les familles et le nombre de mots envoyés à Scribe', ($j['mots']['familles']['produits'] ?? 0) === 1 && ($j['mots']['familles']['magasins'] ?? 0) === 3 && $j['mots']['gardes'] >= 19, json_encode($j['mots'] ?? null, JSON_UNESCAPED_UNICODE));
 echo "\n$ok réussis, $ko échoués\n";

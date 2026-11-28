@@ -166,7 +166,9 @@ function tr_tache(string $nom): string {
     if ($nom === 'mots') {
         $c = tr_ecoute_mots_relire();
         $e = json_decode((string) tr_reglage('ecoute.mots_auto_compte', '{}'), true) ?: [];
+        $p = $e['produits'] ?? null;
         return 'mots du cockpit : ' . ($c ? implode(', ', array_map(fn($f, $n) => "$f $n", array_keys($c), $c)) : 'aucun')
+            . (is_array($p) ? " (produits : {$p['fiches']} fiches lues, {$p['actives']} actives, " . ($c['produits'] ?? 0) . ' noms distincts)' : '')
             . ' ; envoyés à Scribe : ' . count(tr_ecoute_mots()) . (!empty($e['erreurs']) ? ' ; en panne : ' . implode(' ; ', $e['erreurs']) : '');
     }
     return '';

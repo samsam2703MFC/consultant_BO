@@ -174,7 +174,7 @@ function tr_mots_extraire($j, array $champs): array {
 function tr_ecoute_mots_relire(): array {
     if (!tr_cockpit()) return [];
     tr_reglage_ecrire('ecoute.mots_auto_le', tr_maintenant());   // même en cas d'échec : pas de relance en boucle
-    $cache = []; $mots = []; $comptes = []; $erreurs = [];
+    $cache = []; $mots = []; $comptes = []; $erreurs = []; $fiches = null;
     foreach (TR_ECOUTE_SOURCES as $src) {
         [$famille, $chemin, $liste, $champs] = $src;
         if (!array_key_exists($chemin, $cache)) {
@@ -188,12 +188,17 @@ function tr_ecoute_mots_relire(): array {
         if (!is_array($j)) continue;
         if (isset($j['data']) && is_array($j['data'])) $j = $j['data'];
         if ($liste !== '') $j = $j[$liste] ?? [];
+        // Le détail des produits (28/11/2026, « combien de produits il trouve ? ») : fiches lues, actives, noms distincts.
+        if ($famille === 'produits' && is_array($j)) {
+            $l = array_filter($j, 'is_array');
+            $fiches = ['fiches' => count($l), 'actives' => count(array_filter($l, fn($x) => ($x['actif'] ?? true) !== false))];
+        }
         $v = array_values(array_unique(tr_mots_extraire($j, $champs)));
         $comptes[$famille] = count($v);
         array_push($mots, ...$v);
     }
     if ($mots) tr_reglage_ecrire('ecoute.mots_auto', json_encode(array_values(array_unique($mots)), JSON_UNESCAPED_UNICODE));
-    tr_reglage_ecrire('ecoute.mots_auto_compte', json_encode(['familles' => $comptes, 'erreurs' => $erreurs, 'gardes' => count(tr_ecoute_mots())], JSON_UNESCAPED_UNICODE));
+    tr_reglage_ecrire('ecoute.mots_auto_compte', json_encode(['familles' => $comptes, 'erreurs' => $erreurs, 'gardes' => count(tr_ecoute_mots()), 'produits' => $fiches], JSON_UNESCAPED_UNICODE));
     return $comptes;
 }
 
