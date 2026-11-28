@@ -371,7 +371,7 @@
       j.missions.filter(m => finies.has(m.id) && !S.finies.has(m.id)).forEach(m => {
         const q = j.questions.find(x => x.id === m.question_id);
         const phrase = (q && q.parole) || (m.statut === 'fini' ? `Mission accomplie : ${m.titre}.` : `La mission ${m.titre} a échoué.`);
-        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification('Troop', { body: phrase, icon: 'icone-192.png' });
+        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) notifier(phrase);
         if (!S.occupe && !S.parle && S.vue === 'troop') {
           humeur(m.statut === 'fini' ? 'mission-ok' : 'decu');
           $('#dit-pdg').hidden = true; $('#bulle').textContent = phrase;
@@ -492,7 +492,9 @@
       <h2 class="sec">Conversation</h2>
       <div class="reg"><div class="t"><b>Recommencer à zéro</b><small>Troop garde sa mémoire, la conversation repart de rien</small></div><button class="btn" id="r-nouvelle">Nouvelle</button></div>
       <div class="reg"><div class="t"><b>Sous-agents en même temps</b></div><select id="r-max" class="btn">${[2, 3, 4, 6, 8, 10].map(n => `<option ${String(n) === r['sousagents.max'] ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-      <div class="reg"><div class="t"><b>Notifications</b><small>Quand une mission finit, téléphone verrouillé</small></div><button class="btn" id="r-notif">Activer</button></div>`;
+      <div class="reg"><div class="t"><b>Notifications</b><small>Quand une mission finit, téléphone verrouillé</small></div><button class="btn" id="r-notif">Activer</button></div>
+      <h2 class="sec">Application</h2>
+      ${ligneInstaller()}`;
     const ecr = async (cle, val, msg) => { try { await api('reglages.php', { cle, val }); if (msg) toast(msg); await chargerEtat(); } catch (x) { toast(x.message); } };
     $('#r-auto').onclick = async () => { await ecr('modele.auto', auto ? '0' : '1'); reglages(); };
     $$('[data-modele]').forEach(b => b.onclick = async () => { await ecr('modele.choisi', b.dataset.modele, 'Modèle choisi'); reglages(); });
@@ -522,6 +524,7 @@
     $('#r-dossier').onclick = pageDossier;
     $('#r-nouvelle').onclick = async () => { fermer(); toast('Nouvelle conversation'); $('#bulle').textContent = ''; $('#dit-pdg').hidden = true; S.nouvelle = true; };
     $('#r-max').onchange = (ev) => ecr('sousagents.max', ev.target.value);
+    const ri = $('#r-installer'); if (ri) ri.onclick = installerTroop;
     $('#r-notif').onclick = async () => { if (!('Notification' in window)) return toast('Pas de notifications ici'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Notifications actives' : 'Refusées'); };
   }
 
@@ -601,6 +604,32 @@
     $('#imprimer').onclick = () => window.print();
   }
 
+  /* ---------------------------------------------------------------- PWA (28/11/2026) */
+  // Le service worker : Troop s'installe sur l'écran d'accueil et s'ouvre même sans réseau (sw.js).
+  let installer = null;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });
+  addEventListener('appinstalled', () => { installer = null; toast('Troop est sur ton écran d\'accueil'); });
+  const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const iphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+  /** Une notification : par le service worker (Chrome Android n'accepte que celle-là), sinon par la page. */
+  async function notifier(texte) {
+    try {
+      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+      if (reg) return reg.showNotification('Troop', { body: texte, icon: 'troop-192.png', badge: 'troop-192.png', tag: 'troop' });
+      new Notification('Troop', { body: texte, icon: 'troop-192.png' });
+    } catch (e) { /* pas de notification : tant pis */ }
+  }
+  function ligneInstaller() {
+    if (installee()) return '<div class="reg"><div class="t"><b>Troop est installé</b><small>Il s\'ouvre depuis son icône, en plein écran</small></div><span class="ok-vert">● Installé</span></div>';
+    if (iphone()) return '<div class="reg col"><b>Installer Troop</b><small>Dans Safari : bouton Partager (le carré avec la flèche) → « Sur l\'écran d\'accueil ».</small></div>';
+    return '<div class="reg"><div class="t"><b>Installer Troop</b><small>Son icône sur l\'écran d\'accueil, en plein écran, même sans réseau</small></div><button class="btn" id="r-installer">Installer</button></div>';
+  }
+  async function installerTroop() {
+    if (installer) { installer.prompt(); const r = await installer.userChoice.catch(() => null); installer = null; if (r && r.outcome === 'accepted') toast('Troop s\'installe…'); return; }
+    toast('Menu du navigateur (⋮) → « Installer l\'application » ou « Ajouter à l\'écran d\'accueil »');
+  }
+
   /* ---------------------------------------------------------------- Départ */
   async function demarrer() {
     if (!R()) return setTimeout(demarrer, 50);
@@ -614,6 +643,8 @@
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
     planifierQuestions(S.missionsActives);
+    const v = new URLSearchParams(location.search).get('vue');   // raccourcis de l'icône (appui long)
+    if (v === 'questions' || v === 'memoire') vue(v);
   }
   window.addEventListener('load', demarrer);
   window.Troop = { envoyer, humeur, vue };

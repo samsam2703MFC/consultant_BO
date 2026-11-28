@@ -82,6 +82,13 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   `speakParams`, `headBob`). `voix.js` anime la bouche en continu à chaque image, sur le minutage d'ElevenLabs (mots
   de l'alignement ↔ timeline) ou sur la vitesse de la voix recalée à chaque début de mot ; l'ancien système par
   visèmes reste en repli si le moteur n'a pas la v2.
+- **Une vraie PWA** (28/11/2026, Sam : « faire de Trooper une vraie PWA, avec le logo en icône ») : `manifest.webmanifest`
+  (id, raccourcis Questions et Mémoire `?vue=`, icônes « any » et « maskable »), `sw.js` (la coquille : réseau d'abord,
+  cache en secours ; l'API `/api/` jamais en cache ; clic sur une notification → Troop), icônes `troop-*.png` (la tête
+  du robot du design sur le rouge rubis, rendues par `trooper-robot.js`), bouton « Installer Troop » dans la roue
+  (consignes Safari sur iPhone), notifications par le service worker (Chrome Android refuse `new Notification`).
+  Le serveur a un certificat Let's Encrypt d'adresse IP : le service worker s'enregistre. Vérifié dans Chromium :
+  aucun obstacle à l'installation, page rouverte hors ligne.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
