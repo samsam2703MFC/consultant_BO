@@ -25,6 +25,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Appel à `TROOPER_COCKPIT_URL` (défaut `http://127.0.0.1`) + `/formation/api/cockpit/formation/…`, en siège (cookie
   `cockpit_s` signé de 5 minutes). Chaque écriture est gardée dans `troop_actions` (genre `formation`). Les routes des
   tablettes (`/formation/sop/tablette/…`) sont refusées.
+- **Le Marketing, en lecture seule** (28/11/2026, Sam : « relie aussi Troop au marketing en lecture ») : outil
+  `marketing_lire`, GET sur l'API du cockpit (`TROOPER_COCKPIT_CHEMIN`, défaut `/consulant_bo`, + `/api/cockpit/…`) :
+  `/marketing…`, `/fonds`, `/fidelite…`, `/promo…`, `/promotions…`, `/visibilite`, `/metadonnee…`. Les routes qui lancent
+  un travail (`cron`, `sync`, `tick`, `webhook`, `test`, `generer`) sont refusées. Aucun outil n'y écrit.
 - **Accès** : le mot de passe du SIÈGE (même cookie signé `cockpit_s` que le cockpit), même quand le cockpit est en
   mode « ouvert » : Troop ouvre la mémoire de l'entreprise et la clé Claude. Il ne crée jamais ce mot de passe.
 - **Dossier privé** : `/var/lib/consulant_bo/prive/trooper` (copies des dépôts GitHub, journal des sous-agents).
