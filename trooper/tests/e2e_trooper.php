@@ -183,9 +183,8 @@ ok('sans clé ElevenLabs : la page le sait (repli sur le navigateur)', $c === 20
 [$c] = $http('POST', 'reglages.php', ['cle' => 'voix.elevenlabs_cle', 'val' => 'el-test-cle-factice-123456']);
 [$c, , $j] = $http('GET', 'voix.php?op=voix');
 ok('les voix du compte ElevenLabs', $c === 200 && ($j['voix'][0]['id'] ?? '') === 'VoixTroop0001' && str_contains($j['voix'][0]['details'], 'male'), json_encode($j));
-[$c] = $http('POST', 'reglages.php', ['cle' => 'voix.elevenlabs_voix', 'val' => 'VoixTroop0001']);
 [$c, , $j] = $http('GET', 'etat.php');
-ok('etat : voix ElevenLabs réglée, clé jamais renvoyée', $j['voix_el']['cle'] && $j['voix_el']['voix'] === 'VoixTroop0001' && !str_contains(json_encode($j), 'el-test-cle'));
+ok('etat : avec la clé seule, la voix d\'homme du compte est choisie d\'office (ElevenLabs actif), clé jamais renvoyée', $j['voix_el']['cle'] && $j['voix_el']['voix'] === 'VoixTroop0001' && !str_contains(json_encode($j), 'el-test-cle'));
 [$c, , $j] = $http('POST', 'voix.php', ['texte' => 'Wesh frérot, chuis là.', 'mode' => 'crie']);
 $l = json_decode((string) (@file("$tmp/el.jsonl")[0] ?? ''), true);
 ok('dire : audio + minutage de chaque caractère', $c === 200 && strlen(base64_decode($j['audio'] ?? '')) > 1000 && count($j['alignement']['characters'] ?? []) === mb_strlen('Wesh frérot, chuis là.'), substr(json_encode($j), 0, 200));

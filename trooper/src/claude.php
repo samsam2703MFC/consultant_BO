@@ -173,7 +173,7 @@ function tr_entetes(string $cle, array $betas = []): array {
 /** Une requête simple : [code HTTP, corps]. */
 function tr_http(string $methode, string $url, ?string $corps, array $entetes, int $delai = 60): array {
     $ch = curl_init($url);
-    curl_setopt_array($ch, [
+    curl_setopt_array($ch, tr_curl_vivant() + [
         CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $entetes,
         CURLOPT_TIMEOUT => $delai, CURLOPT_CONNECTTIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false,
     ]);
@@ -205,7 +205,7 @@ function tr_claude_flux(array $corps, ?callable $surEvt = null, int $essais = 3)
     for ($n = 1; ; $n++) {
         $etat = (object) ['msg' => null, 'blocs' => [], 'json' => [], 'tampon' => '', 'erreur' => null, 'recu' => false, 'corps' => ''];
         $ch = curl_init(tr_api_url() . '/v1/messages');
-        curl_setopt_array($ch, [
+        curl_setopt_array($ch, tr_curl_vivant() + [
             CURLOPT_POST => true, CURLOPT_POSTFIELDS => $json,
             CURLOPT_HTTPHEADER => tr_entetes($cle, TR_BETAS), CURLOPT_CONNECTTIMEOUT => 20, CURLOPT_TIMEOUT => 3600,
             CURLOPT_WRITEFUNCTION => function ($ch, string $morceau) use ($etat, $surEvt) {

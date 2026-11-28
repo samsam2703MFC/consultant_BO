@@ -35,7 +35,7 @@ function tr_elevenlabs(string $methode, string $chemin, ?array $corps = null, ar
     $ch = curl_init(tr_el_url() . $chemin . ($query ? '?' . http_build_query($query) : ''));
     $h = ['xi-api-key: ' . $cle, 'Accept: application/json'];
     if ($corps !== null) $h[] = 'Content-Type: application/json';
-    curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10]);
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_CONNECTTIMEOUT => 10]);
     if ($corps !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corps, JSON_UNESCAPED_UNICODE));
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($r === false) throw new TrRefusApi('ElevenLabs injoignable : ' . $err, 0, 'reseau');
@@ -54,7 +54,7 @@ const TR_EL_MODES = [
 function tr_el_dire(string $texte, string $mode = 'parle'): array {
     $texte = trim(mb_substr($texte, 0, 2500));
     if ($texte === '') throw new InvalidArgumentException('rien à dire');
-    $voix = (string) tr_reglage('voix.elevenlabs_voix', '');
+    $voix = tr_el_voix_choisie();
     if ($voix === '') throw new TrRefusApi('aucune voix ElevenLabs choisie : roue → Voix', 400, 'voix');
     $vs = (TR_EL_MODES[$mode] ?? TR_EL_MODES['parle']) + ['use_speaker_boost' => true];
     [$code, $j, $brut] = tr_elevenlabs('POST', '/v1/text-to-speech/' . rawurlencode($voix) . '/with-timestamps',
@@ -78,4 +78,30 @@ function tr_el_voix(): array {
             'details' => trim(implode(', ', array_filter([$l['gender'] ?? '', $l['accent'] ?? '', $l['age'] ?? '', $l['description'] ?? $l['descriptive'] ?? '']))) ];
     }
     return $out;
+}
+
+/**
+ * La voix de Troop, choisie d'office si la clé est là et qu'aucune voix ne l'est encore (28/11/2026, Sam : « mettre
+ * ElevenLabs actif ») : une voix d'homme du compte, de préférence une voix « premade » (toujours disponible), sinon
+ * la première. Un essai raté (clé refusée, réseau) n'est retenté qu'après 10 minutes. Rend l'id de la voix, ou ''.
+ */
+function tr_el_voix_choisie(): string {
+    $v = (string) tr_reglage('voix.elevenlabs_voix', '');
+    if ($v !== '') return $v;
+    [$cle] = tr_cle_elevenlabs();
+    if ($cle === '') return '';
+    if (time() - (int) tr_reglage('voix.elevenlabs_essai', '0') < 600) return '';
+    tr_reglage_ecrire('voix.elevenlabs_essai', (string) time());
+    try { $voix = tr_el_voix(); } catch (Throwable $e) { error_log('trooper elevenlabs : ' . tr_sans_secret($e->getMessage())); return ''; }
+    if (!$voix) return '';
+    $note = function (array $x): int {
+        $d = mb_strtolower($x['details']);
+        return (preg_match('/\bmale\b|homme/', $d) && !preg_match('/female|femme/', $d) ? 4 : 0)
+             + ($x['categorie'] === 'premade' ? 2 : 0) + (preg_match('/deep|grave|middle/', $d) ? 1 : 0);
+    };
+    usort($voix, fn($a, $b) => $note($b) <=> $note($a));
+    $id = (string) $voix[0]['id'];
+    if (!preg_match('/^[A-Za-z0-9]{8,40}$/', $id)) return '';
+    tr_reglage_ecrire('voix.elevenlabs_voix', $id);
+    return $id;
 }

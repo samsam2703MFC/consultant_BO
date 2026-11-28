@@ -19,6 +19,7 @@ $envoyer = function (string $type, array $data) {
     @flush();
 };
 echo ':' . str_repeat(' ', 2048) . "\n\n"; @flush();
+$GLOBALS['TR_SIGNE_DE_VIE'] = function () { if (connection_aborted()) return; echo ": vivant\n\n"; @flush(); };
 try {
     $r = tr_parler($texte, $envoyer, !empty($in['nouvelle']));
     $envoyer('fin', $r);
