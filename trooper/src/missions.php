@@ -161,8 +161,15 @@ function tr_lancer_tache(string $nom): void {
     exec($cmd);
 }
 
-function tr_tache(string $nom): void {
-    if ($nom === 'mots') tr_ecoute_mots_relire();
+/** Rend un compte rendu d'une ligne (le journal du worker, et le déploiement qui l'affiche). */
+function tr_tache(string $nom): string {
+    if ($nom === 'mots') {
+        $c = tr_ecoute_mots_relire();
+        $e = json_decode((string) tr_reglage('ecoute.mots_auto_compte', '{}'), true) ?: [];
+        return 'mots du cockpit : ' . ($c ? implode(', ', array_map(fn($f, $n) => "$f $n", array_keys($c), $c)) : 'aucun')
+            . ' ; envoyés à Scribe : ' . count(tr_ecoute_mots()) . (!empty($e['erreurs']) ? ' ; en panne : ' . implode(' ; ', $e['erreurs']) : '');
+    }
+    return '';
 }
 
 /** Le travail d'un enfant (dans worker.php). */

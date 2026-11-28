@@ -1120,6 +1120,10 @@ log "Trooper : /trooper/ → HTTP ${tr_page} (https ${tr_https}) ; API /trooper/
 [[ "$tr_page" == "200" ]] || warn "Trooper : la page /trooper/ ne répond pas 200 — alias Apache à vérifier."
 tr_cli=$(runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" 0 2>&1 | tail -n 3 || true)
 log "Trooper : worker sous www-data → ${tr_cli:-OK}"
+# Les noms du cockpit pour la dictée Scribe (magasins, franchisés, consultants, catégories, fournisseurs, produits),
+# relus à chaque déploiement en plus de la relecture quotidienne (28/11/2026, Sam : « relis le cockpit maintenant »).
+tr_mots=$(timeout 240 runuser -u www-data -- php "$TARGET_DIR/trooper/bin/worker.php" mots 2>&1 | tail -n 2 || true)
+log "Trooper : ${tr_mots:-mots du cockpit : pas de réponse}"
 
 if [[ $rc -eq 0 ]]; then
   log "Recette OK. Cockpit disponible sur ${PUBLIC_BASE}/"
