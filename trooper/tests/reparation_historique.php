@@ -38,6 +38,25 @@ $v($bon, 'chaque appel d\'outil a sa réponse dans le message suivant');
 $orph = 0; foreach ($r as $m) if (is_array($m->content)) foreach ($m->content as $b) if (($b->type ?? '') === 'tool_result' && $b->tool_use_id === 'zzz') $orph++;
 $v($orph === 0, 'les réponses sans appel sont retirées');
 $v(end($r)->role === 'assistant', 'le dernier message en attente est laissé à la reprise');
+// Règle de l'API : un message system précède une réponse assistant, ou finit la liste.
+$sysOk = function (array $r): bool { foreach ($r as $i => $m) if ($m->role === 'system' && $i < count($r) - 1 && $r[$i + 1]->role !== 'assistant') return false; return true; };
+$v($sysOk($r), 'chaque contexte system précède une réponse');
+// Le cas du téléphone (15:55) : deux tours refusés par l'API, chacun a laissé sa question et son contexte.
+$r2 = tr_messages_reparer([
+    (object) ['role' => 'user', 'content' => [$tx('q1')]],
+    (object) ['role' => 'system', 'content' => 'ctx1'],
+    (object) ['role' => 'assistant', 'content' => [$tu('a')]],
+    (object) ['role' => 'user', 'content' => [$tr('a')]],
+    (object) ['role' => 'assistant', 'content' => [$tu('b'), $tu('c')]],
+    (object) ['role' => 'user', 'content' => [$tx('q2')]],
+    (object) ['role' => 'system', 'content' => 'ctx2'],
+    (object) ['role' => 'user', 'content' => [$tx('q3')]],
+    (object) ['role' => 'system', 'content' => 'ctx3'],
+]);
+$v($sysOk($r2) && end($r2)->role === 'system' && end($r2)->content === "ctx2\n\nctx3", 'les contextes laissés par des tours refusés sont regroupés à la fin');
+$v($r2[5]->role === 'user' && $r2[5]->content[0]->type === 'tool_result' && $r2[6]->content[0]->text === 'q3', 'les questions restent dans l\'ordre, après les réponses d\'outils');
+$r3 = tr_messages_reparer([(object) ['role' => 'user', 'content' => [$tx('q')]], (object) ['role' => 'system', 'content' => 'c'], (object) ['role' => 'user', 'content' => [$tx('q2')]], (object) ['role' => 'system', 'content' => 'c2'], (object) ['role' => 'assistant', 'content' => [$tx('r')]]]);
+$v($sysOk($r3) && $r3[2]->role === 'system' && $r3[3]->role === 'assistant', 'un contexte en attente passe juste avant la réponse suivante');
 $v(tr_messages_reparer($r) == $r, 'la réparation ne change plus rien une seconde fois');
 $j = json_encode([['type' => 'tool_result', 'content' => "abc\xC3"]], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 $v($j !== false, 'un résultat en UTF-8 invalide s\'enregistre quand même');
