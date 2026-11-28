@@ -284,6 +284,13 @@
 .cat-grid--mosaique .cat-card { padding: calc(var(--u) * 3mm); }
 .cat-grid--mosaique .cat-name { font-size: calc(var(--u) * 5.2mm); }
 .cat-grid--mosaique .cat-price { font-size: calc(var(--u) * 5.4mm); }
+/* « 2 images » (28/11/2026, « produits en grandes images ») : deux produits en grand, l'un sous l'autre, la photo une
+   fois à gauche, une fois à droite ; un produit seul laisse la seconde moitié à la photo d'ambiance (.cat-filler). */
+.cat-grid--duo { grid-template-columns: 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.cat-grid--duo .cat-card--big, .cat-grid--duo .cat-offer--big { flex: none; height: 100%; min-height: 0; padding: calc(var(--u) * 3.4mm); }
+.cat-grid--duo > .cat-card--big:nth-child(2) { flex-direction: row-reverse; }
+.cat-grid--duo .cat-name { font-size: calc(var(--u) * 7mm); }
+.cat-grid--duo .cat-price { font-size: calc(var(--u) * 7.6mm); }
 
 /* ---------- disponibilité en pied de page (une ligne par page de catégorie) ---------- */
 .cat-foot {

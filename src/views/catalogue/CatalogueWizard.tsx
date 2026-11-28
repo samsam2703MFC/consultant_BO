@@ -10,6 +10,7 @@ import './catalogue-wizard.css'
 import StepGammes, { initialBlocks } from './CatalogueGammes'
 import type { ChangeOptions } from './CatalogueGammes'
 import Erreur from '../../components/Erreur'
+import { dashboardReach } from './dashboardReach'
 
 /**
  * L'assistant de l'éditeur de catalogue (21/11/2026, Sam : « dans l'éditeur de catalogue faire un assistant comme dans le
@@ -36,13 +37,15 @@ const STEPS: Array<{ n: WizardStep; label: string; hint: string }> = [
   { n: 5, label: 'Feuilleter, imprimer', hint: 'le PDF, son état' },
 ]
 /** Les mises en page qu'une catégorie choisit (la pleine page se choisit à part ; les présentations, page par page). */
-const MEP_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique']
+const MEP_LAYOUTS: CatalogueLayout[] = ['vedette', 'grille', 'liste', 'mosaique', 'une_image', 'deux_images']
 /** Ce que chacune tient, dit par la place des produits (les mots du dashboard franchisé). */
 const DISPOS: Record<string, [string, string]> = {
   liste: ['1 par largeur', 'liste avec prix · 12'],
   grille: ['2 par largeur', 'grille 2 × 3 · 6'],
   mosaique: ['2 grandes', 'vignettes 2 × 2 · 4'],
   vedette: ['1 vedette + 4', 'la vedette en haut · 5'],
+  une_image: ['1 image', 'un produit en grand par page'],
+  deux_images: ['2 images', 'deux en grand · photo d’ambiance si seul'],
 }
 const MEP_COLORS = ['#8D1D2C', '#B0792A', '#3f7a52', '#2F5D8A', '#7A4E8C', '#A0522D']
 const OTHER_COLOR = '#9a948c'
@@ -264,6 +267,13 @@ export default function CatalogueWizard(props: WizardProps) {
 
 // --- 1 · Catalogue ---------------------------------------------------------------------------------
 
+/** Ce que voient les franchisés (28/11/2026) : un catalogue de la marque n'arrive au dashboard des boutiques cochées
+ * qu'en « PDF prêt » ou « imprimé » ; un brouillon, sans boutique cochée, ou un leaflet n'y arrive pas. */
+function ReachNote({ cat, shopName }: { cat: Catalogue; shopName: (id: number) => string }) {
+  const reach = dashboardReach(cat, shopName)
+  return reach ? <p className={reach.sent ? 'wz-note' : 'wz-info'}>{reach.text}</p> : null
+}
+
 function StepCatalogue(p: WizardProps) {
   const { cat, doc, change, busy } = p
   const n = doc?.pages.length ?? 0
@@ -321,6 +331,7 @@ function StepCatalogue(p: WizardProps) {
                 </label>
               ))}
             </div>
+            <ReachNote cat={cat} shopName={p.shopName} />
           </>
         ) : (
           <p className="wz-note">Catalogue de {cat.shop?.name ?? 'la boutique'} : ses prix, son adresse, son QR.</p>
@@ -1437,6 +1448,7 @@ function StepFlipbook(p: WizardProps) {
         <section className="wz-pan">
           <div className="wz-kick">État</div>
           <Seg label="État" value={cat.status} options={(['brouillon', 'pret', 'imprime'] as const).map((s) => [s, STATUS_LABELS[s]])} disabled={busy} onChange={(status) => change({ status })} />
+          <ReachNote cat={cat} shopName={p.shopName} />
           <label className="wz-qty">
             <span>Exemplaires imprimés</span>
             <input type="number" min={1} value={qty} onChange={(event) => setQty(event.target.value)} onBlur={() => change({ printQty: qty ? Number(qty) : null })} />

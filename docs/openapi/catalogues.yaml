@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.24.0
+  version: 1.25.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -188,6 +188,13 @@ info:
     - chaque photo : `source` (`media` · `illustration` ; défaut `media`, après `zoom`) — `illustration` = le dessin de
       saison de la gamme (`mediaId` null ; cadré par `x`, `y`, `zoom` ; jamais d'alerte de résolution) ;
     - `background.kind` gagne `illustration` (le dessin de saison pleine page, sous le voile).
+
+    v1.25 (28 novembre 2026, client, gamme par gamme : « rajouter la possibilité de 1 image - 2 images », « produits en
+    grandes images », « une photo d'ambiance si nécessaire ») — `Layout` gagne `une_image` (un produit en grand par page)
+    et `deux_images` (deux produits en grand par page, l'un sous l'autre). Les produits de la catégorie suivent, une ou
+    deux par page, comme pour les autres mises en page (capacité 1 et 2 dans `layouts`). La place libre (`filler`,
+    `fillerMediaId`) d'une page `deux_images` qui n'a qu'un produit prend la seconde moitié : la photo d'ambiance ; une
+    page `une_image` sans produit, toute la page. Aucun autre champ ne change.
     Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
     `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
     (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
@@ -1386,7 +1393,7 @@ components:
         meta: { type: object, properties: { requestId: { type: string } } }
     Status: { type: string, enum: [brouillon, pret, imprime] }
     PageCount: { type: integer, enum: [8, 10, 12, 14, 16], description: 'Pages du catalogue, toujours un nombre pair de 8 à 16 (« rajouter une page, c''est toujours par 2 »), dont 4 de la marque (1, 2, avant-dernière, dernière). Autre valeur : 422.' }
-    Layout: { type: string, enum: [vedette, grille, liste, mosaique, pleine, presentation, presentation_liste], description: 'vedette : 1 + 4 produits ; grille : 2 × 3 ; liste : 12 avec prix ; mosaique : grandes vignettes 2 × 2 (4 produits) ; pleine : un seul produit sur la page, et sa promotion (v1.8) ; presentation : la page d''une gamme (illustration, nom, texte), sans produit ; presentation_liste : la même avec les 8 premiers produits de la gamme et leurs prix.' }
+    Layout: { type: string, enum: [vedette, grille, liste, mosaique, une_image, deux_images, pleine, presentation, presentation_liste], description: 'vedette : 1 + 4 produits ; grille : 2 × 3 ; liste : 12 avec prix ; mosaique : grandes vignettes 2 × 2 (4 produits) ; une_image : un produit en grand par page (v1.25) ; deux_images : deux produits en grand par page, la moitié libre à la photo d''ambiance (v1.25) ; pleine : un seul produit sur la page, et sa promotion (v1.8) ; presentation : la page d''une gamme (illustration, nom, texte), sans produit ; presentation_liste : la même avec les 8 premiers produits de la gamme et leurs prix.' }
     Header: { type: string, enum: [titre, bandeau, grande], description: 'En-tête d''une page de produits et illustration de sa catégorie : titre (titre et petit pictogramme, le défaut) · bandeau (bandeau de la couleur principale, illustration en blanc) · grande (grande illustration en haut de page, puis le titre). Indépendant du gabarit.' }
     Template: { type: string, enum: [A, B, C], description: 'Variante de gabarit. Pages de produits : A classique (fond papier, titre centré), B bandeau (bandeau de la couleur principale), C épuré (fond blanc, titre à gauche). Présentations : A illustration, B pleine couleur, C photo pleine.' }
     DocFiller:

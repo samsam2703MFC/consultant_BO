@@ -5570,7 +5570,7 @@ $siens = call($catRouter, 'GET', $SA . '/catalogue-products');
 $sp = array_column($siens['body']['data']['products'] ?? [], null, 'id');
 check('boutique : ses produits seulement, au prix de SON webshop (et son prix au comptoir à côté)', $siens['status'] === 200 && array_keys($sp) === [12, 11, 13]
     && ($sp[12]['priceCents'] ?? 0) === 2990 && ($sp[12]['shopPriceCents'] ?? 0) === 3150 && !isset($sp[12]['prices'])
-    && ($siens['body']['data']['layouts'] ?? []) === ['vedette', 'grille', 'liste', 'mosaique', 'pleine', 'presentation', 'presentation_liste'] && ($siens['body']['data']['pageCounts'] ?? []) === [8, 10, 12, 14, 16]
+    && ($siens['body']['data']['layouts'] ?? []) === ['vedette', 'grille', 'liste', 'mosaique', 'une_image', 'deux_images', 'pleine', 'presentation', 'presentation_liste'] && ($siens['body']['data']['pageCounts'] ?? []) === [8, 10, 12, 14, 16]
     && ($siens['body']['data']['templates'] ?? []) === ['A', 'B', 'C'] && ($siens['body']['data']['headers'] ?? []) === ['titre', 'bandeau', 'grande'] && ($siens['body']['data']['fillers'] ?? []) === ['photo', 'illustration'], json_encode($siens['body']));
 $refusB = [
     call($catRouter, 'POST', $SA . '/catalogues', [], ['title' => 'Mes bûches', 'source' => ['kind' => 'choix'], 'products' => [['id' => 11, 'on' => true], ['id' => 14, 'on' => true]]]),
@@ -6668,6 +6668,15 @@ check('la mosaïque : 4 produits par page, place libre quand 2 au plus',
     $CS::LAYOUTS['mosaique'] === 4 && $CS::fillable('mosaique', 2) && !$CS::fillable('mosaique', 3)
         && array_map('count', $CS::fill([['layout' => 'mosaique', 'category' => 32], ['layout' => 'mosaique', 'category' => null]], array_values($parCat))['items']) === [3, 3],
     '');
+// « 1 image - 2 images » (28/11/2026) : les produits en grand, un ou deux par page ; la moitié libre d'une page « 2 images »
+// à un seul produit prend la photo d'ambiance.
+$grandes = $CS::fill([['layout' => 'deux_images', 'category' => 32], ['layout' => 'deux_images', 'category' => 32], ['layout' => 'une_image', 'category' => 31], ['layout' => 'une_image', 'category' => 31]], array_values($parCat))['items'];
+check('1 image · 2 images : un ou deux produits en grand par page, place libre (photo d’ambiance) à un produit sur deux',
+    $CS::LAYOUTS['une_image'] === 1 && $CS::LAYOUTS['deux_images'] === 2
+        && $CS::fillable('deux_images', 1) && !$CS::fillable('deux_images', 2) && $CS::fillable('une_image', 0) && !$CS::fillable('une_image', 1)
+        && array_map('count', $grandes) === [2, 1, 1, 1]
+        && array_column($grandes[0], 'categoryId') === [32, 32] && array_column($grandes[2], 'categoryId') === [31],
+    json_encode(array_map(static fn (array $l): array => array_column($l, 'id'), $grandes)));
 // Le dessin de famille d'une catégorie dans l'en-tête (« Pains » → bread-1), sinon la gamme.
 $familleDoc = (new ReflectionMethod($CS, 'familyDrawing'));
 check('l’illustration d’une catégorie : le dessin de sa famille (celui des vignettes sans photo), sinon la gamme, sinon rien (jamais inventée)',

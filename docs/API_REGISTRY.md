@@ -1011,7 +1011,9 @@ A · B · C (fond, cartes, alignement) : B a déjà un bandeau avec un petit pic
 « grande illustration », d'où un réglage à part. **Illustration** (`drawing`, `drawingUrl` absolue) : le dessin
 de la famille de la catégorie (la règle des vignettes sans photo, `familyImage`), sinon la gamme de la page, sinon
 la première gamme du catalogue, sinon `null` — jamais inventée. **`mosaique`** : grandes vignettes 2 × 2,
-4 produits (place libre à 2 produits au plus). **`pleine`** (17/11/2026, client : « une possibilité de produit
+4 produits (place libre à 2 produits au plus). **`une_image`** · **`deux_images`** (v1.25, 28/11/2026, « 1 image - 2 images »,
+« produits en grandes images ») : un ou deux produits en grand par page ; la place libre d'une page `deux_images` à
+un produit prend la seconde moitié (la photo d'ambiance), celle d'une page `une_image` vide toute la page. **`pleine`** (17/11/2026, client : « une possibilité de produit
 pleine page, 1 seul produit et sa promotion ») : un produit sur toute la page, le champ de page `product` (seulement
 avec `pleine`, sinon `422 pages[i].product`) le choisit et le réserve à sa page avec sa promotion (la première
 vignette qui le contient) ; sans `product`, le premier de sa catégorie ; absent de la version : `PAGE_PRODUCT_MISSING`.
