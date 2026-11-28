@@ -1,6 +1,6 @@
 /* Trooper — la voix et l'oreille de Troop.
    Parler : synthèse du navigateur, voix d'homme française si elle existe,
-   texte réécrit selon l'accent (street) et le volume (chuchote → hurle :
+   texte réécrit selon l'accent (standard, ou street) et le volume (chuchote → hurle :
    plus il monte, moins il est poli), bouche synchronisée mot à mot
    (événements « boundary », sinon minuterie) — l'algorithme du design.
    Petits bips de robot de dessin animé (Web Audio) en début et fin de phrase.
@@ -11,7 +11,7 @@ window.Voix = (function () {
   const Reco = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   const Rec = window.MediaRecorder || null;
   const peutEnregistrer = !!(Rec && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'street', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false, ecoute: 'navigateur' };
+  const reglages = { nom: '', hauteur: 1, vitesse: 1, bips: 0.5, style: 'standard', langue: 'fr-FR', moteur: 'navigateur', robot: 0.25, elActif: false, ecoute: 'navigateur' };
   let surVis = () => {};          // (visème | null, mode)
   let file = [], enCours = false, run = 0, minuteurs = [];
   let ctxAudio = null, debloque = false, sequence = false;

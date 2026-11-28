@@ -78,6 +78,8 @@
   setInterval(() => {
     if (S.parle || S.ecoute || S.occupe) return;
     const inactif = (Date.now() - S.dernierGeste) / 1000;
+    // Une minute sans rien : les bulles s'en vont, Troop revient au milieu (la réponse reste dans l'onglet Questions).
+    if (inactif > 60 && !auRepos()) { repos(true); $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = ''; }
     if (inactif > 900 && S.humeur !== 'dort') humeur('dort');
     else if (inactif > 120 && inactif <= 900 && !['veille', 'dort'].includes(S.humeur)) humeur('veille');
   }, 10000);
@@ -138,7 +140,7 @@
       $('#etat span').textContent = e.cle.connectee ? `${c.depots} repos · ${c.api} API` : 'clé Anthropic manquante';
       $('#etat').classList.toggle('ko', !e.cle.connectee);
       Voix.regler({ nom: e.reglages['voix.nom'] || '', hauteur: +e.reglages['voix.hauteur'] || 1, vitesse: +e.reglages['voix.vitesse'] || 1,
-                    bips: +e.reglages['voix.bips'], style: (e.parametres || {}).accent || 'street', langue: e.reglages.langue || 'fr-FR',
+                    bips: +e.reglages['voix.bips'], style: (e.parametres || {}).accent || 'standard', langue: e.reglages.langue || 'fr-FR',
                     moteur: e.reglages['voix.moteur'] || 'elevenlabs', robot: +(e.reglages['voix.robot'] ?? 0.25),
                     elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
                     ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
@@ -160,7 +162,8 @@
     if (!texte || S.occupe) return;
     Voix.stop(); S.vis = null;
     S.occupe = true; S.dernierGeste = Date.now();
-    archiver();
+    if (auRepos()) { $('#bulle').textContent = ''; repos(false); }   // la salutation du repos ne passe pas dans le fil
+    else archiver();
     S.qCourante = texte;
     $('#dit-pdg').hidden = false; $('#dit-pdg').textContent = texte;
     $('#bulle').textContent = ''; $('#puces').innerHTML = ''; $('#sous-bulle').innerHTML = '';
@@ -243,11 +246,11 @@
       $('#bulle').textContent = /clé/.test(x.message) ? 'Il me manque la clé Anthropic. Ouvre la roue, chef.' : 'Ça a coincé : ' + x.message;
       statut(''); S.parle = false; $('#onde').classList.remove('on');
     } finally {
-      S.occupe = false; micro('repos'); chargerEtat();
+      S.occupe = false; S.dernierGeste = Date.now(); micro('repos'); chargerEtat();
     }
   }
   function apresParole() {
-    S.vis = null; dessiner();
+    S.vis = null; dessiner(); S.dernierGeste = Date.now();
     if (S.etat && S.etat.reglages.mains_libres === '1' && Voix.peutEcouter && S.vue === 'troop' && !S.occupe) setTimeout(() => { if (!S.parle && !S.occupe) ecouterDebut(true); }, 500);
   }
   function statut(t) { $('#statut').textContent = t || ''; }
@@ -475,7 +478,7 @@
       <div class="reg"><div class="t"><b>Effort automatique</b><small>Rapide pour un bonjour ou une question simple ; Extra dès qu'il y a du travail (chiffres, code, analyses, SMS…)</small></div><button class="bascule" role="switch" aria-checked="${e.effort_auto}" id="r-effort-auto" aria-label="Effort automatique"></button></div>
       <div class="reg col"><small style="color:var(--color-text-muted)">${e.effort_auto ? 'Pour le travail : Extra (' + esc(e.effort) + '). Pour un simple échange : rapide.' : 'Extra pour tout (' + esc(e.effort) + ') : plus lent, même pour un bonjour.'}</small></div>
       <h2 class="sec">Voix</h2>
-      <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'street')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
+      <div class="reg"><div class="t"><b>Robot de dessin animé</b><small>Voix d'homme, accent ${esc((e.parametres || {}).accent || 'standard')}, bips de robot</small></div><button class="btn" id="r-ecouter">▶ Écouter</button></div>
       <div class="reg col"><b>Moteur de voix</b><div class="seg"><button aria-pressed="${(r['voix.moteur'] || 'elevenlabs') === 'elevenlabs'}" data-moteur="elevenlabs">ElevenLabs</button><button aria-pressed="${r['voix.moteur'] === 'navigateur'}" data-moteur="navigateur">Navigateur</button></div>
         <small style="display:block;margin-top:6px">${e.voix_el.cle ? 'Clé ElevenLabs : ' + esc(e.voix_el.source) + (e.voix_el.voix ? ' — active' : ' — aucune voix trouvée sur le compte (clé refusée ?) : choisis-en une') : 'Aucune clé ElevenLabs : colle-la ci-dessous (elevenlabs.io → Profile → API keys), ou range-la dans erp_cles sous elevenlabs_api_key.'}</small>
         ${e.voix_el.cle ? '' : '<div class="champ"><input type="password" id="r-el-cle" placeholder="clé ElevenLabs" autocomplete="off"><button class="btn" id="r-el-ok">Enregistrer</button></div>'}
@@ -557,7 +560,7 @@
     $('#r-caractere').onclick = pageCaractere;
     $('#r-depots').onclick = () => pageDepots();
     $('#r-dossier').onclick = pageDossier;
-    $('#r-nouvelle').onclick = async () => { fermer(); toast('Nouvelle conversation'); $('#fil').innerHTML = ''; S.qCourante = ''; $('#bulle').textContent = ''; $('#dit-pdg').hidden = true; S.nouvelle = true; };
+    $('#r-nouvelle').onclick = async () => { fermer(); toast('Nouvelle conversation'); repos(true); $('#bulle').textContent = ''; S.nouvelle = true; };
     $('#r-max').onchange = (ev) => ecr('sousagents.max', ev.target.value);
     const ri = $('#r-installer'); if (ri) ri.onclick = installerTroop;
     $('#r-notif').onclick = async () => { if (!('Notification' in window)) return toast('Pas de notifications ici'); const p = await Notification.requestPermission(); toast(p === 'granted' ? 'Notifications actives' : 'Refusées'); };
@@ -572,7 +575,7 @@
     page(`<div class="hd"><button class="retour" id="c-retour">‹ Réglages</button><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
       <div style="display:flex;gap:12px;align-items:center"><div style="width:60px;flex:0 0 60px">${R().svg('sur-de-lui', { size: 60 })}</div><div><h1>Caractère</h1><small style="color:var(--color-text-muted)">Chaque réglage crée une version · v1.${j.version}</small></div></div>
       <div class="carte" style="margin-top:14px">${CURSEURS.map(([k, n]) => `<div class="reg col" style="padding:8px 0"><b>${n} <span style="float:right" id="v-${k}">${esc(p[k] ?? 50)}</span></b><input class="curseur" type="range" min="0" max="100" step="5" value="${esc(p[k] ?? 50)}" data-param="${k}" aria-label="${n}"></div>`).join('')}
-        <div class="reg col" style="padding:8px 0;border:0"><b>Accent</b><div class="seg"><button aria-pressed="${p.accent !== 'standard'}" data-accent="street">Street</button><button aria-pressed="${p.accent === 'standard'}" data-accent="standard">Standard</button></div></div></div>
+        <div class="reg col" style="padding:8px 0;border:0"><b>Accent</b><div class="seg"><button aria-pressed="${p.accent === 'street'}" data-accent="street">Street</button><button aria-pressed="${p.accent !== 'street'}" data-accent="standard">Standard</button></div></div></div>
       <h2 class="sec">Règles (caractère et algorithmes)</h2>
       <div class="carte lst">${regles.map(r => `<details class="ligne" style="display:block"><summary><b style="display:inline">${esc(r.libelle)}</b> <small style="display:inline">${r.type === 'caractere' ? 'caractère' : 'algorithme'} · v${r.version}${+r.actif ? '' : ' · retirée'}</small></summary><textarea class="zone" data-texte="${r.id}">${esc(r.texte)}</textarea><div class="btns"><button class="btn fonce" data-sauver="${r.id}">Enregistrer (nouvelle version)</button><button class="btn" data-actif="${r.id}">${+r.actif ? 'Retirer' : 'Remettre'}</button></div></details>`).join('')}</div>
       <details class="carte" style="margin-top:12px"><summary><b>+ Ajouter une règle</b></summary><div class="seg"><button aria-pressed="true" data-ntype="caractere">Caractère</button><button aria-pressed="false" data-ntype="algorithme">Algorithme</button></div><input class="recherche" id="n-lib" placeholder="Nom court (ex. Réunions)" style="margin-top:8px;box-shadow:none"><textarea class="zone" id="n-txt" placeholder="La règle, comme tu la dirais à Troop"></textarea><div class="btns"><button class="btn fonce" id="n-ok">Ajouter</button></div></details>
@@ -673,6 +676,12 @@
     if (S.qCourante) fil.insertAdjacentHTML('beforeend', `<p class="b toi vieux">${esc(S.qCourante)}</p>`);
     fil.insertAdjacentHTML('beforeend', `<div class="b lui vieux"><span class="qui">Troop</span>${esc(r)}</div>`);
     while (fil.children.length > 4) fil.firstElementChild.remove();
+  }
+  // Le repos : plus de bulles, le robot au milieu (à l'ouverture, après « Nouvelle », une minute sans réponse).
+  function auRepos() { return $('#vue-troop').classList.contains('repos'); }
+  function repos(on) {
+    if (on) { $('#fil').innerHTML = ''; S.qCourante = ''; $('#dit-pdg').hidden = true; }
+    $('#vue-troop').classList.toggle('repos', on);
   }
   function defiler() { requestAnimationFrame(() => { const e = document.scrollingElement || document.documentElement; e.scrollTop = e.scrollHeight; }); }
 
