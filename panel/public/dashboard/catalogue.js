@@ -1449,8 +1449,10 @@
     (S.liste || []).forEach(c => lignes.push({ c, marque: false }));
     h += resumeListe(S, lignes);
     (S.recus || []).filter(c => c.reception && c.reception.status === 'nouveau').forEach(c => { h += carteRecu(S, c); });
+    // Vide : dire d'où viennent ceux de la marque (28/11/2026, Sam : « ici doit être les catalogues décidés par la
+    // marque ») — le Marketing ne les envoie qu'en « PDF prêt » ou « imprimé », aux boutiques cochées.
     if (!lignes.length) {
-      return h + '<div class="db-card"><div class="cm-vide">Aucun catalogue pour l’instant.<br><br><button class="cm-btn pri" data-cm="nouveau">＋ Créer mon premier catalogue</button></div></div>';
+      return h + '<div class="db-card"><div class="cm-vide">Aucun catalogue pour l’instant.<br>Ceux de la marque arrivent ici dès que le siège les met en « PDF prêt » pour ma boutique.<br><br><button class="cm-btn pri" data-cm="nouveau">＋ Créer mon premier catalogue</button></div></div>';
     }
     h += '<div class="db-card" style="overflow:hidden"><table class="cm-tab"><thead><tr><th>Catalogue</th><th style="width:130px">De</th><th style="width:120px">État</th><th class="s-col" style="width:70px">Pages</th><th style="width:280px">Ensuite</th><th style="width:110px"></th></tr></thead><tbody>';
     lignes.forEach(({ c, marque }) => {
