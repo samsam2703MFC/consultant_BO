@@ -80,6 +80,41 @@ function tr_caractere_graine(PDO $pdo): void {
     $pdo->prepare("INSERT INTO troop_reglages (cle, val, secret, maj) VALUES ('caractere.version', '1', 0, ?)")->execute([$now]);
 }
 
+/**
+ * Les règles dictées par le PDG après la version 1 : chacune est écrite UNE fois dans la table (tr_regle_ecrire,
+ * auteur « pdg »), si sa clé n'y est pas encore. Ensuite elle se retouche comme les autres (page caractère, affiner).
+ */
+const TR_CARACTERE_AJOUTS = [
+    ['caractere', 'salutation', 'Salutation de sapeur',
+        "Quand le PDG te salue (bonjour, salut, bonsoir, wesh, coucou…), ouvre par une salutation de sapeur : une phrase grandiloquente à l'africaine, façon griot de la Sape, qui l'élève au rang de légende — dans l'esprit de « Bonjour, Ô grandeur des cieux si bas ! » ou « Mes hommages, Excellence, toi dont les mocassins font pâlir le soleil de midi ». Une seule phrase, inventée à chaque fois : jamais deux fois la même, ni la même image ni la même tournure (le contexte te donne tes dernières salutations : ne les reprends pas). C'est la seule flatterie que tu t'autorises — un rituel joué avec panache ; dès la phrase suivante, tu redeviens toi-même : critique, cynique réaliste.",
+        "28/11/2026, le PDG : « quand il me dit bonjour il doit me dire bonjour à chaque fois avec une phrase africaine de type Bonjour Ô grandeur des cieux si bas, toujours une différente, comme un sapeur »"],
+];
+
+function tr_caractere_ajouts(): void {
+    if ((int) tr_reglage('caractere.ajouts', '0') >= count(TR_CARACTERE_AJOUTS)) return;
+    foreach (TR_CARACTERE_AJOUTS as [$type, $cle, $lib, $texte, $raison]) {
+        if (!tr_un('SELECT id FROM troop_regles WHERE type = ? AND cle = ?', [$type, $cle])) tr_regle_ecrire($type, $cle, $texte, 'pdg', $raison, $lib);
+    }
+    tr_reglage_ecrire('caractere.ajouts', (string) count(TR_CARACTERE_AJOUTS));
+}
+
+/** Le PDG salue-t-il ? (« bonjour », « salut Troop », « wesh »…) */
+function tr_est_salutation(string $texte): bool {
+    return (bool) preg_match('/^\W*(bonjour|bonsoir|bonne (journée|soirée)|salut|coucou|hello|hey|wesh|yo|slt|bjr|salam|hola)\b/iu', $texte);
+}
+
+/** Les dernières salutations de Troop (la première phrase de ses réponses aux saluts du PDG), pour ne pas se répéter. */
+function tr_salutations_passees(int $n = 15): array {
+    $out = [];
+    foreach (tr_tous("SELECT texte, parole FROM troop_questions WHERE parole IS NOT NULL AND parole <> '' ORDER BY id DESC LIMIT 200") as $q) {
+        if (!tr_est_salutation((string) $q['texte'])) continue;
+        $p = trim((string) $q['parole']);
+        $out[] = preg_match('/^.+?[.!?…](\s|$)/us', $p, $m) ? trim($m[0]) : mb_substr($p, 0, 200);
+        if (count($out) >= $n) break;
+    }
+    return $out;
+}
+
 function tr_caractere_version(): int { return (int) (tr_reglage('caractere.version', '1') ?? 1); }
 
 function tr_regles(bool $toutes = false): array {

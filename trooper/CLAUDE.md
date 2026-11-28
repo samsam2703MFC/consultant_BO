@@ -52,6 +52,11 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Le flux ne doit pas rester muet** : `api/parler.php` écrit un commentaire SSE toutes les 10 s pendant les attentes
   (`tr_signe_de_vie`, branché sur les curl par `tr_curl_vivant()` et entre deux outils) ; si le flux coupe quand même
   (« network error » sur le téléphone), la page suit la question (`questions.php?id=`) jusqu'à sa réponse.
+- **Règles dictées après la version 1** (`TR_CARACTERE_AJOUTS`, `src/caractere.php`) : écrites une fois dans
+  `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres. La première :
+  la **salutation de sapeur** (28/11/2026, Sam : « quand il me dit bonjour… une phrase africaine de type Bonjour Ô
+  grandeur des cieux si bas, toujours une différente, comme un sapeur »). Quand le PDG salue (`tr_est_salutation`),
+  le contexte rappelle à Troop ses 15 dernières salutations (`tr_salutations_passees`) pour qu'il ne se répète pas.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne
