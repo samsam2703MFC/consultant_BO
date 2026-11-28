@@ -259,6 +259,8 @@
     $('#sous-bulle').innerHTML = h;
   }
   function carteAction(a) {
+    if (a.genre === 'sms') return `<div class="carte detail" data-action="${a.id}"><b>SMS à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><p style="margin:6px 0;white-space:pre-wrap;background:var(--color-surface-muted, #f4efe7);padding:10px;border-radius:10px">${esc(a.message)}</p><small>${esc(a.numero)} · ${a.message.length} caractères</small>`
+      + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer et envoyer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     if (a.genre === 'formation') return `<div class="carte detail" data-action="${a.id}"><b>Suppression dans la Formation à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><small><code>${esc(a.requete)}</code></small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
     return `<div class="carte detail" data-action="${a.id}"><b>Pull request à confirmer</b><p style="margin:6px 0">${esc(a.titre)} — <code>${esc(a.depot)}</code></p>`
@@ -462,6 +464,11 @@
       <h2 class="sec">Clé API</h2>
       <div class="reg"><div class="t"><b>Anthropic Console</b><small>${e.cle.connectee ? esc(e.cle.fin) + ' · ' + esc(e.cle.source) : 'Aucune clé trouvée (console WSB, variable ANTHROPIC_API_KEY)'}</small></div>${e.cle.connectee ? '<span class="ok-vert">● Connectée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
       <details class="reg col"><summary><small>Coller une autre clé (remplace la clé existante pour Troop seulement)</small></summary><div class="champ"><input type="password" id="r-cle" placeholder="sk-ant-…" autocomplete="off"><button class="btn" id="r-cle-ok">Enregistrer</button></div></details>
+      <div class="reg"><div class="t"><b>SMSAPI (SMS)</b><small>${e.sms.cle ? esc(e.sms.fin) + ' · ' + esc(e.sms.source) + (e.sms.expediteur ? ' · expéditeur « ' + esc(e.sms.expediteur) + ' »' : '') : 'Aucun jeton : colle-le ci-dessous (smsapi → Jetons API, permission « sms »)'}</small></div>${e.sms.cle ? '<span class="ok-vert">● Réglé</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absent</span>'}</div>
+      <details class="reg col" ${e.sms.cle ? '' : 'open'}><summary><small>${e.sms.cle ? 'Changer le jeton SMSAPI ou l\'expéditeur' : 'Coller le jeton SMSAPI'}</small></summary><div class="champ"><input type="password" id="r-sms-cle" placeholder="jeton SMSAPI" autocomplete="off"><button class="btn" id="r-sms-ok">Enregistrer</button></div>
+        <div class="champ"><input type="text" id="r-sms-exp" maxlength="11" placeholder="expéditeur (nom validé chez SMSAPI, 11 car.)" value="${esc(e.sms.expediteur)}"><button class="btn" id="r-sms-exp-ok">Enregistrer</button></div></details>
+      <div class="reg"><div class="t"><b>ElevenLabs (voix)</b><small>${e.voix_el.cle ? esc(e.voix_el.source) : 'Aucune clé'}</small></div>${e.voix_el.cle ? '<span class="ok-vert">● Réglée</span>' : '<span class="ok-vert" style="color:var(--alert)">● Absente</span>'}</div>
+      <details class="reg col"><summary><small>${e.voix_el.cle ? 'Changer la clé ElevenLabs' : 'Coller la clé ElevenLabs'}</small></summary><div class="champ"><input type="password" id="r-el-cle2" placeholder="clé ElevenLabs" autocomplete="off"><button class="btn" id="r-el-ok2">Enregistrer</button></div></details>
       <h2 class="sec">Ce que Troop sait</h2>
       <button class="reg" id="r-caractere" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="t"><b>Caractère & algorithmes</b><small>Curseurs et table d'affinage</small></span><b>v1.${e.caractere} ›</b></button>
       <button class="reg" id="r-depots" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left"><span class="t"><b>Dépôts et API</b><small>${e.compteurs.depots} dépôts · ${e.compteurs.api} API · ${e.jetons_github} jeton(s) GitHub</small></span><b>›</b></button>
@@ -487,6 +494,9 @@
     $$('[data-reg]').forEach(i => i.onchange = () => ecr(i.dataset.reg, i.value));
     $('#r-mains').onclick = async () => { await ecr('mains_libres', r.mains_libres === '1' ? '0' : '1'); reglages(); };
     $('#r-cle-ok').onclick = async () => { await ecr('anthropic.cle', $('#r-cle').value.trim(), 'Clé enregistrée'); reglages(); };
+    $('#r-sms-ok').onclick = async () => { const v = $('#r-sms-cle').value.trim(); if (!v) return; await ecr('sms.smsapi_cle', v, 'Jeton SMSAPI enregistré'); reglages(); };
+    $('#r-sms-exp-ok').onclick = async () => { await ecr('sms.expediteur', $('#r-sms-exp').value.trim(), 'Expéditeur des SMS enregistré'); reglages(); };
+    $('#r-el-ok2').onclick = async () => { const v = $('#r-el-cle2').value.trim(); if (!v) return; await ecr('voix.elevenlabs_cle', v, 'Clé ElevenLabs enregistrée'); reglages(); };
     $('#r-caractere').onclick = pageCaractere;
     $('#r-depots').onclick = () => pageDepots();
     $('#r-dossier').onclick = pageDossier;

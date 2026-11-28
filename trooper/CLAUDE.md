@@ -57,6 +57,12 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   la **salutation de sapeur** (28/11/2026, Sam : « quand il me dit bonjour… une phrase africaine de type Bonjour Ô
   grandeur des cieux si bas, toujours une différente, comme un sapeur »). Quand le PDG salue (`tr_est_salutation`),
   le contexte rappelle à Troop ses 15 dernières salutations (`tr_salutations_passees`) pour qu'il ne se répète pas.
+- **Les SMS par SMSAPI** (28/11/2026, Sam : « rajoute la possibilité d'envoyer des SMS via SMSAPI ») : `src/sms.php`.
+  L'outil `envoyer_sms` PRÉPARE un SMS (`troop_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
+  l'écran (`questions.php`, op confirmer). Jeton : roue → Clé API → SMSAPI (réglage secret `sms.smsapi_cle`), sinon
+  `erp_cles` « smsapi_token », sinon `SMSAPI_TOKEN`. Plateformes .com puis .pl (celle qui marche est retenue,
+  `sms.plateforme`), expéditeur `sms.expediteur` (refusé → reparti sans), indicatif par défaut `sms.pays` (32).
+  Test : faux SMSAPI `tests/faux_smsapi.php`.
 - **GitHub** : les jetons se collent dans la roue de Troop, ou se rangent dans `erp_cles` sous `github_token` (un ou
   plusieurs, séparés par des virgules), lus par `erpCle`.
 - **La source est ici** (28/11/2026, Sam : « non, sur le serveur 185.180.206.46 », puis « take off /wsb ») : Troop ne

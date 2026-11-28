@@ -17,7 +17,10 @@ tr_api(function () {
                 tr_maj('troop_actions', $id, ['statut' => 'en_cours', 'maj' => tr_maintenant()]);
                 try {
                     $p = json_decode((string) $a['params'], true) ?: [];
-                    if ($a['genre'] === 'formation') {
+                    if ($a['genre'] === 'sms') {
+                        $r = tr_sms_envoyer((string) $p['numero'], (string) $p['message']);
+                        $url = "SMS envoyé à {$r['a']} par {$r['plateforme']}" . ($r['id'] !== '' ? " (id {$r['id']})" : '') . ($r['expediteur'] !== '' ? ", expéditeur {$r['expediteur']}" : '');
+                    } elseif ($a['genre'] === 'formation') {
                         [$code, $rep] = tr_cockpit_api((string) $p['methode'], (string) $p['chemin'], [], $p['corps'] ?? null);
                         if ($code >= 400) throw new RuntimeException("{$p['methode']} {$p['chemin']} → HTTP $code " . mb_substr($rep, 0, 200));
                         $url = "{$p['methode']} {$p['chemin']} → HTTP $code";
