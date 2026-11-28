@@ -41,6 +41,18 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   module se rabat sur `/shops/{s}/clients…` et le relevé des tickets pro. Commandes lit aussi ses livraisons avec lui.
   Les offres restent la page Offres. **Le compte en ligne** (28/11/2026) : la colonne et le filtre des particuliers
   (`compte=en_ligne|sans_compte`) et la fiche lisent `last_login_at` de TF Buddy (rempli seulement si le client a un mot de passe).
+  La jauge « Compte en ligne » (la part des particuliers qui en ont un) est dans le résumé. **La fidélité** (28/11/2026,
+  Sam : « rajouter un indicateur de fidélité du client, rien si pas de fidélité ; au clic, dans le tiroir, le spider ») : la
+  colonne Fidélité des particuliers (le profil de Fidélité › Profils clients, Découverte … Fanbase, et le dernier passage ;
+  vide pour un client que la caisse n'a pas reconnu sur 90 jours) et, en bas de la fiche, ses chiffres, la frise de ses
+  passages (90 jours, un trait par jour, le plus long creux ; maquette A choisie, `docs/maquettes/clients-fidelite-fiche` ;
+  un clic sur la frise ouvre dessous le ticket du passage le plus proche, ‹ › d'un passage à l'autre, maquette 2 choisie :
+  `GET /fidelite/ticket`, les lignes lues dans TF Buddy à la demande, jamais gardées) et son radar (récurrence ou type d'achat) face à la moyenne, dessiné par le radar de la page Fidélité
+  (`window.DashFidelite`). La fiche d'un particulier est serrée (remise et paiement différé sous le nom) pour que le radar
+  tienne sur un écran 1080p. Une lecture par magasin : `GET /fidelite/profils/clients` (`marketing/src/fidelite_profils.php`). **Nettoyer la base**
+  (`src/clients_nettoyage.php`, 28/11/2026) : les noms en MAJUSCULES ou en minuscules passent en Nom Propre dans TF Buddy, après un aperçu
+  avant → après, par lots de 25, annulable (table `panel_clients_nettoyage`, 90 jours). Les noms incomplets (« ... » de la caisse) se
+  signalent (filtre `filtre=incomplet`), **ne s'effacent jamais d'ici** (Sam : « aucune, juste les signaler »).
   **Bureaux en développement** (`src/bureaux_dev.php`, 26/11/2026) : une nouvelle personne et son futur bureau, saisis au
   dashboard ou par le questionnaire public du magasin (`public/bureau/`, un par magasin, lien et QR dans Clients ›
   Bureaux) ; la personne, la société (si TVA) et le bon de bienvenue se créent tout de suite, le bureau à la validation

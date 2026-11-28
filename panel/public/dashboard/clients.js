@@ -1,8 +1,8 @@
 /* Dashboard magasin › Vendre › Clients (25/11/2026 ; maquettes panel/docs/maquettes/clients-panel/). Le module « Klienci »
  * du panel TF Buddy dans le dashboard franchisé : une entrée de rail, quatre onglets.
- *   - PARTICULIERS : la recherche d'abord (le téléphone en partie dans la liste ; le compte en ligne et son filtre, 28/11/2026),
- *     la fiche à côté ; ajouter, modifier, passer en entreprise (la TVA vérifiée par TF Buddy, puis VIES), supprimer (un
- *     client né dans ce magasin) ;
+ *   - PARTICULIERS : la recherche d'abord (le téléphone en partie dans la liste ; le compte en ligne et son filtre, 28/11/2026 ;
+ *     la fidélité, le profil du client scanné en caisse, et son radar dans la fiche, 28/11/2026), la fiche à côté ; ajouter,
+ *     modifier, passer en entreprise (la TVA vérifiée par TF Buddy, puis VIES), supprimer (un client né dans ce magasin) ;
  *   - ENTREPRISES B2B : les entreprises à compléter en tête, les filtres (score, CA 12 mois, fréquence), la fiche à côté
  *     (le crédit, ses bureaux, ses factures), le profil commercial (score, type, mode, crédit), ajouter par la TVA ;
  *   - BUREAUX : une ligne par bureau, la fiche en onglets (Livraison, Catalogue, Offres, Personnes, Documents),
@@ -39,6 +39,7 @@
 
   const st = { shop: null, api: '../api/cockpit', el: null, aller: null, nomShop: '', onglet: 'b2b', mo: null,
     p: { q: '', filtre: '', compte: '', d: null, err: null, lecture: false, sel: null, fiche: null, ficheErr: null },
+    f: { shop: null, d: null, err: null, lecture: false, vue: 'recurrence', sel: null, tk: {} },
     e: { d: null, err: null, lecture: false, q: '', score: '', ca: '', freq: '', incompl: false, sel: null, fiche: null, ficheErr: null },
     b: { d: null, err: null, lecture: false, q: '', statut: '', sel: null, ong: 'livraison', det: {}, options: null, w: null },
     a: { annee: null, mois: null, d: null, err: null, lecture: false, metrique: 'ventes' } };
@@ -78,7 +79,27 @@
 
   /* ── Les lectures ─────────────────────────────────────────────────────────────────────────────────────────── */
   let tRech = null;
+  /** La fidélité des particuliers (28/11/2026, GET /fidelite/profils/clients, marketing/src/fidelite_profils.php) : le profil
+   *  et les radars de chaque client reconnu en caisse sur 90 jours, lus une fois par magasin et relus avec « relire ». */
+  function lireFidelite(frais) {
+    const F = st.f, shop = st.shop;
+    if (!frais && F.shop === shop && (F.d || F.lecture || F.err)) { return; }
+    F.shop = shop; F.lecture = true; F.err = null;
+    lire('/fidelite/profils/clients').then(d => { if (F.shop === shop) { F.d = d; } })
+      .catch(e => { if (F.shop === shop) { F.err = e.message; } }).finally(() => { if (F.shop === shop) { F.lecture = false; rendre(); } });
+  }
+  /** Le ticket d'un passage (28/11/2026, maquette 2 : sous la frise) : GET /fidelite/ticket, lu une fois par client et jour. */
+  function lireTicket(client, jour) {
+    const F = st.f, k = client + '|' + jour;
+    F.sel = { client, jour };
+    if (!F.tk[k] || F.tk[k].err) {
+      F.tk[k] = { lecture: true };
+      lire('/fidelite/ticket', { client, jour }).then(d => { F.tk[k] = { d }; }).catch(e => { F.tk[k] = { err: e.message }; }).finally(rendre);
+    }
+    rendre();
+  }
   function lireParticuliers(frais) {
+    lireFidelite(false);
     const P = st.p, q = P.q, f = P.filtre, cpt = P.compte; P.lecture = true; rendre();
     return lire('/dashboard/clients/particuliers', Object.assign({ q, filtre: f, compte: cpt }, frais ? { frais: 1 } : {}))
       .then(d => { if (P.q === q && P.filtre === f && P.compte === cpt) { P.d = d; P.err = null; } })
@@ -115,6 +136,7 @@
       .catch(e => { A.err = e.message; }).finally(() => { A.lecture = false; rendre(); });
   }
   function lireFiche(X, id) {
+    if (X === st.p && st.f.sel && st.f.sel.client !== id) { st.f.sel = null; }   // le ticket ouvert reste à son client
     X.sel = id; X.fiche = null; X.ficheErr = null; rendre();
     // Sur un écran étroit, la fiche est sous la liste : on y descend.
     if (window.innerWidth <= 1100) { const f = st.el.querySelector('.pcl-fiche'); if (f && f.scrollIntoView) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
@@ -129,7 +151,7 @@
     lire('/dashboard/clients/bureaux', { chemin: '/' + B.sel + chemin }).then(d => { B.det[k] = d; }).catch(e => { B.det[k] = { ok: false, motif: e.message }; }).finally(rendre);
   }
   function charger(frais) {
-    if (st.onglet === 'b2c') { return lireParticuliers(frais); }
+    if (st.onglet === 'b2c') { lireFidelite(frais); return lireParticuliers(frais); }
     if (st.onglet === 'b2b') { if (!st.b.d && !st.b.lecture) { lireBureaux(); } return lireEntreprises(frais); }
     if (st.onglet === 'bur') { st.b.det = {}; if (frais) { st.b.tour = null; } lireDev(); return lireBureaux(); }
     return lireAnalyse();
@@ -210,7 +232,7 @@
   function tete() {
     const n = (o, k) => o && o.d ? ` <span class="page-tabs__count">${nf(o.d[k])}</span>` : '';
     const ong = [['b2c', 'Particuliers', n(st.p, 'total')], ['b2b', 'Entreprises B2B', n(st.e, 'total')], ['bur', 'Bureaux', st.b.d && st.b.d.ok ? ` <span class="page-tabs__count">${st.b.d.data.bureaux.length}</span>` : ''], ['an', 'Analyse B2B', '']];
-    const act = st.b.w && st.onglet === 'bur' ? '' : st.onglet === 'b2c' ? `<button type="button" class="btn btn--primary" data-act="p-ajouter">${SVG(ICO.plus)}Ajouter un client</button>`
+    const act = st.b.w && st.onglet === 'bur' ? '' : st.onglet === 'b2c' ? `<button type="button" class="btn" data-act="n-ouvrir">Nettoyer la base</button><button type="button" class="btn btn--primary" data-act="p-ajouter">${SVG(ICO.plus)}Ajouter un client</button>`
       : st.onglet === 'b2b' ? `<button type="button" class="btn btn--primary" data-act="e-ajouter">${SVG(ICO.plus)}Ajouter une entreprise</button>`
       : st.onglet === 'bur' ? `<button type="button" class="btn btn--primary" data-act="w-ouvrir"${st.b.d && st.b.d.ok ? '' : ' disabled title="TF Buddy ne donne pas les bureaux au cockpit"'}>${SVG(ICO.plus)}Ajouter un bureau</button>` : '';
     // Le titre : le dashboard met déjà le sien (le magasin, « Clients ») ; le module ne garde que son action (26/11/2026).
@@ -226,10 +248,163 @@
     return c.enLigne ? `<span class="chip chip--ok">En ligne</span><span class="sub">connecté le ${fD(c.connexion)}</span>`
       : `<span class="chip chip--draft">Pas de compte</span>${c.email ? '<span class="sub">e-mail connu</span>' : ''}`;
   }
+  /** La part des particuliers qui ont un compte en ligne (le webshop), une jauge. */
+  function jaugeEnLigne(d) {
+    if (d.enLigne == null || !d.total) { return ''; }
+    const p = Math.round(100 * d.enLigne / d.total);
+    return `<div class="pcl-jauge"><div class="pcl-jauge-t">Compte en ligne <span class="pcl-jauge-v">${p} %</span></div>
+      <div class="pcl-jauge-b" role="progressbar" aria-label="Part des particuliers avec un compte en ligne" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}"><i style="width:${p}%"></i></div>
+      <div class="pcl-jauge-s">${nf(d.enLigne)} sur ${nf(d.total)} clients</div></div>`;
+  }
+  /* ── La fidélité (28/11/2026, Sam : « dans clients rajouter un indicateur de fidélité du client, rien si pas de fidélité ;
+   *    on clique, et dans le tiroir avec le détail, le spider ») ──────────────────────────────────────────────────────────
+   * Le profil de fréquence du client (Fidélité › Profils clients : Découverte … Fanbase, réglés au cockpit), lu sur ses
+   * tickets reconnus en caisse ; rien pour un client que la caisse n'a pas reconnu sur la mémoire (90 jours). */
+  function fidDe(id) {
+    const d = st.f.d;
+    if (!d || st.f.shop !== st.shop || !d.clients) { return null; }
+    const c = d.clients[id], p = c && (d.profils || []).find(x => String(x.id) === String(c.profil));
+    return p ? { c, p, d } : null;
+  }
+  const fidDepuis = j => j == null ? '' : j === 0 ? 'passé aujourd’hui' : j === 1 ? 'passé hier' : 'passé il y a ' + j + ' j';
+  /** L'indicateur de la liste : la pastille et le nom du profil, le dernier passage dessous ; un clic ouvre la fiche sur le radar. */
+  function fidelite(id) {
+    const x = fidDe(id);
+    if (!x) { return ''; }
+    return `<button type="button" class="pcl-fid" data-act="p-fid" data-id="${esc(id)}" title="${esc(x.p.nom + ' : ' + x.p.condition + ' — voir son radar')}"><i style="background:${esc(x.p.couleur)}" aria-hidden="true"></i>${esc(x.p.nom)}</button><span class="sub">${esc(fidDepuis(x.c.depuis))}</span>`;
+  }
+  /** Sa fidélité dans la fiche : le profil sur une ligne, quatre chiffres, la frise de ses passages et le radar
+   *  (récurrence ou type d'achat) face à la moyenne du magasin. */
+  function blocFidelite(id) {
+    const F = st.f;
+    if (!F.d || F.shop !== st.shop) { return F.lecture ? `<div class="pcl-bloc" id="pcl-fid"><h4>Fidélité</h4>${attente('Lecture des passages en caisse…')}</div>` : ''; }
+    const x = fidDe(id);
+    if (!x) { return ''; }
+    const { c, p, d } = x, M = d.moyenne || {}, R = window.DashFidelite;
+    const achat = F.vue === 'achat' && !!c.familles;
+    const serie = { c: p.couleur, lib: p.nom }, moy = 'Moyenne des ' + nf(d.scannes) + ' clients scannés';
+    const radar = !R ? '' : achat
+      ? R.radar([{ v: M.familles, c: 'var(--color-text-muted)', fond: 0.06, w: 1.2 }, { v: c.familles, c: p.couleur, fond: 0.16, w: 2.2 }], d.familles, 310, 80) + R.legende(serie, moy)
+      : R.radar([{ v: M.radar, c: 'var(--color-text-muted)', fond: 0.06, w: 1.2 }, { v: c.radar, c: p.couleur, fond: 0.16, w: 2.2 }], d.axes, 310) + R.legende(serie, moy);
+    const choix = c.familles ? seg('p-fid-vue', achat ? 'achat' : 'recurrence', [['recurrence', 'Récurrence'], ['achat', 'Type d’achat']]) : '';
+    const tk = Math.max(1, c.tk), k = (v, l, t) => `<div title="${esc(t)}"><div class="v">${v}</div><div class="k">${l}</div></div>`;
+    return `<div class="pcl-bloc pcl-fid-bloc" id="pcl-fid"><h4>Fidélité<span>reconnu en caisse sur ${nf(d.memoire)} jours</span></h4>
+      <div class="pcl-fid-tete"><span><span class="pcl-fid"><i style="background:${esc(p.couleur)}" aria-hidden="true"></i>${esc(p.nom)}</span> <small>${esc(p.condition)}</small></span><small>${esc(fidDepuis(c.depuis))}</small></div>
+      <div class="pcl-fid-k">${k(nf(c.rythme, 1), 'par mois', nf(c.passagesFenetre) + ' passages sur les ' + nf(d.fenetre) + ' derniers jours, ramenés à un mois')}${k(nf(c.passages), 'en ' + nf(d.memoire) + ' j', 'passages (jours avec un ticket) sur ' + nf(d.memoire) + ' jours')}
+        ${k(fE(c.eur / tk), 'panier', 'panier moyen sur ' + nf(c.tk) + ' ticket' + (c.tk > 1 ? 's' : ''))}${k(nf(Math.round(100 * c.cmd / tk)) + ' %', 'commande', 'part de ses tickets passés en commande')}</div>
+      ${friseFid(c, d, p, id)}
+      <div class="pcl-fid-radar" title="${achat ? 'La part de ses articles par famille, en % (80 au bord).' : '0 au centre, 100 au bord : fréquence, récence, ancienneté, panier, diversité et achats au comptoir.'}">${choix ? `<div class="pcl-fid-seg">${choix}</div>` : ''}${radar}</div>
+      ${st.aller ? '<button type="button" class="linklike" data-act="p-fid-historique" data-id="' + esc(id) + '">Son historique : Fidélité ›</button>' : ''}</div>`;
+  }
+  /** « Quand il vient » (28/11/2026, maquette A choisie par Sam : « la frise des 90 jours ») : un trait par jour de la
+   *  mémoire, plein le jour d'un passage, à la couleur de son profil ; les mois dessous ; le plus long creux en mots. */
+  const isoPlus = (iso, n) => { const t = new Date(iso + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  const ecartJ = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+  const fJM = iso => +iso.slice(8, 10) + ' ' + MOIS[+iso.slice(5, 7) - 1];
+  const JSEM = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], JSEML = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  const jourC = iso => JSEM[new Date(iso + 'T12:00:00Z').getUTCDay()] + ' ' + iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  function friseFid(c, d, p, id) {
+    if (!Array.isArray(c.jours) || !d.au) { return ''; }
+    const n = Math.max(7, +d.memoire || 90), debut = isoPlus(d.au, -(n - 1)), vu = {};
+    c.jours.forEach((j, i) => { vu[j] = Array.isArray(c.montants) ? c.montants[i] : null; });
+    const sel = st.f.sel && st.f.sel.client === id ? st.f.sel.jour : null;
+    const jours = Array.from({ length: n }, (_, i) => isoPlus(debut, i));
+    const traits = jours.map(j => { const we = (new Date(j + 'T12:00:00Z').getUTCDay() + 6) % 7 >= 5;
+      return j in vu ? `<i class="on${sel === j ? ' sel' : sel ? ' pale' : ''}" style="background:${esc(p.couleur)}" title="${esc(jourC(j) + (vu[j] != null ? ' · ' + fE(vu[j]) : ''))}"></i>` : `<i${we ? ' class="we"' : ''}></i>`; }).join('');
+    const mois = jours.map((j, i) => j.slice(8) === '01' && i < n - 8 ? `<span style="left:${(100 * i / n).toFixed(1)}%">${MC[+j.slice(5, 7) - 1]}</span>` : '').join('');
+    // Le plus long creux : entre deux passages, ou depuis le dernier (en cours).
+    const L = c.jours.filter(j => j >= debut && j <= d.au).sort();
+    let creux = { n: 0 };
+    L.forEach((j, i) => { if (i) { const e = ecartJ(L[i - 1], j); if (e > creux.n) { creux = { n: e, du: L[i - 1], au: j }; } } });
+    const enCours = L.length ? ecartJ(L[L.length - 1], d.au) : 0;
+    const dit = L.length <= 1 ? `<b>1 passage</b>${L.length ? ', le ' + esc(fJM(L[0])) : ''}`
+      : `<b>${nf(L.length)} passages</b> · ` + (enCours > creux.n ? `<b>aucun depuis ${nf(enCours)} jours</b>` : `le plus long creux : <b>${nf(creux.n)} jours</b>, du ${esc(creux.du.slice(0, 7) === creux.au.slice(0, 7) ? String(+creux.du.slice(8, 10)) : fJM(creux.du))} au ${esc(fJM(creux.au))}`);
+    // Un clic sur la frise ouvre le ticket du passage le plus proche (un trait ne fait que 3 px) ; Entrée, le dernier.
+    return `<div class="pcl-fid-quand"><div class="lab">Ses passages<span>${nf(n)} jours · un clic sur un trait : son ticket</span></div>
+      <div class="pcl-frise" id="pcl-frise" role="button" tabindex="0" data-act="p-fid-frise" data-id="${esc(id)}" data-n="${n}" data-debut="${esc(debut)}" aria-label="${esc(nf(L.length) + ' passages sur ' + n + ' jours : ouvrir le ticket du dernier passage')}">${traits}</div><div class="pcl-frise-m">${mois}<span class="auj">auj.</span></div>
+      ${sel ? ticketFid(id, sel, L) : ''}<p class="dit">${dit}</p></div>`;
+  }
+  const CANAUX_TK = { comptoir: 'Comptoir', commande: 'Commande', webshop: 'Webshop' };
+  /** Le ticket du passage choisi, sous la frise : le jour, le canal, l'heure et le n°, les lignes, la remise, le total ;
+   *  ‹ › le passage d'avant ou d'après, × ferme. Plusieurs tickets le même jour : l'un sous l'autre. */
+  function ticketFid(id, jour, L) {
+    const x = st.f.tk[id + '|' + jour] || { lecture: true }, i = L.indexOf(jour), av = L[i - 1], ap = L[i + 1];
+    const nav = `<div class="pcl-tk-nav">${av ? `<button type="button" class="linklike" data-act="p-fid-jour" data-id="${esc(id)}" data-v="${esc(av)}">‹ ${esc(jourC(av))}</button>` : '<span></span>'}${ap ? `<button type="button" class="linklike" data-act="p-fid-jour" data-id="${esc(id)}" data-v="${esc(ap)}">${esc(jourC(ap))} ›</button>` : '<span></span>'}</div>`;
+    const tete = `<div class="pcl-tk-h"><b>${esc(JSEML[new Date(jour + 'T12:00:00Z').getUTCDay()] + ' ' + fJM(jour))}</b><button type="button" class="x" data-act="p-fid-fermer" aria-label="Fermer le ticket">×</button></div>`;
+    let corps;
+    if (x.lecture) { corps = `<p class="pcl-tk-m">Lecture du ticket dans TF Buddy…</p>`; }
+    else if (x.err) { corps = `<p class="pcl-tk-m error">${esc(x.err)}</p>`; }
+    else {
+      corps = x.d.tickets.map(t => {
+        const lignes = t.lignes.length ? `<div class="pcl-tk-l">${t.lignes.map(l => `<span class="q">${nf(l.q, l.q % 1 ? 2 : 0)}×</span><span class="n">${esc(l.nom)}${l.portion ? ` <small>portion ${esc(l.portion)}</small>` : ''}</span><span class="t">${l.total != null ? fE(l.total) : l.pu != null ? fE(l.pu * l.q) : ''}</span>`).join('')}</div>`
+          : `<p class="pcl-tk-m">${t.lu ? 'Ticket sans article.' : 'Les articles de ce ticket ne se lisent pas dans TF Buddy pour l’instant.'}</p>`;
+        return `<div class="pcl-tk-un"><div class="pcl-tk-h2"><span class="pcl-tk-c">${esc(CANAUX_TK[t.canal] || 'Commande')}</span>${esc(t.heure)} · ticket n° ${esc(t.id)}</div>${lignes}
+          ${t.remise ? `<div class="pcl-tk-s"><span>dont remise</span><span>− ${fE(t.remise)}</span></div>` : ''}<div class="pcl-tk-s tot"><span>Total</span><span>${fE(t.montant)}</span></div></div>`;
+      }).join('');
+    }
+    return `<div class="pcl-tk" id="pcl-tk">${tete}${corps}${nav}</div>`;
+  }
+  /* ── Nettoyer la base (28/11/2026, panel/src/clients_nettoyage.php) ─────────────────────────────────────────── */
+  function ouvrirNettoyage() {
+    ouvrir('n-nettoyer', {}, { d: null, exclus: {}, prog: null, fin: null });
+    const m = st.mo;
+    lire('/dashboard/clients/nettoyage').then(d => { if (st.mo === m) { m.d = d; } }).catch(e => { if (st.mo === m) { m.err = e.message; } }).finally(rendre);
+  }
+  function fenNettoyage(m) {
+    const d = m.d;
+    if (!d) { return fenetre('Nettoyer la base', m.err ? '' : attente('Lecture des particuliers dans TF Buddy…'), '', true); }
+    const P = d.propositions, choisis = P.filter(x => !m.exclus[x.id]).length, enCours = m.prog && !m.fin;
+    const regle = `<p class="pcl-aide">Les prénoms et les noms écrits TOUT EN MAJUSCULES ou tout en minuscules passent en Nom Propre
+      (« JEAN-PIERRE » → « Jean-Pierre », « VAN DEN BERGHE » → « Van den Berghe ») ; les espaces en trop partent ; l’e-mail passe en minuscules.
+      Une casse déjà mêlée (« McDonald ») ne bouge pas, ni le téléphone, ni « ... » : un nom incomplet se complète à la main. Rien ne s’efface, et le nettoyage s’annule.</p>`;
+    const cellule = (x, cote) => esc(cote === 'apres' ? x.nomApres : x.nom) + (x.apres.email != null ? `<span class="sub">${esc(cote === 'apres' ? x.apres.email : x.avant.email)}</span>` : '');
+    const lignes = P.map(x => `<tr${m.exclus[x.id] ? ' class="pcl-n-off"' : ''}><td class="pcl-n-case"><input type="checkbox" data-n-id="${x.id}"${m.exclus[x.id] ? '' : ' checked'}${enCours || m.fin ? ' disabled' : ''} aria-label="Mettre en forme ${esc(x.nom)}"></td>
+      <td class="pcl-n-avant">${cellule(x, 'avant')}${x.incomplet ? ' <span class="tag-warn">nom incomplet</span>' : ''}</td><td class="pcl-n-fl" aria-hidden="true">→</td><td>${cellule(x, 'apres')}</td></tr>`).join('');
+    const dernier = d.dernier && d.dernier.restants > 0 && !m.fin ? `<p class="pcl-n-dernier">Dernier nettoyage le ${fD(String(d.dernier.le).slice(0, 10))} : ${nf(d.dernier.restants)} fiche${d.dernier.restants > 1 ? 's' : ''} mise${d.dernier.restants > 1 ? 's' : ''} en forme. <button type="button" class="linklike" data-act="n-annuler" data-v="${esc(d.dernier.lot)}"${enCours ? ' disabled' : ''}>Annuler ce nettoyage</button></p>` : '';
+    const prog = m.prog ? `<div class="pcl-n-prog"><div class="pcl-jauge-b"><i style="width:${m.prog.total ? Math.round(100 * m.prog.fait / m.prog.total) : 0}%"></i></div>
+      <div class="pcl-n-prog-t">${m.prog.annulation ? 'Annulation' : 'Mise en forme'} : ${nf(m.prog.fait)} / ${nf(m.prog.total)}${m.prog.echecs.length ? ` · ${nf(m.prog.echecs.length)} refusée${m.prog.echecs.length > 1 ? 's' : ''}` : ''}${m.prog.laisses ? ` · ${nf(m.prog.laisses)} laissée${m.prog.laisses > 1 ? 's' : ''} (modifiée${m.prog.laisses > 1 ? 's' : ''} depuis)` : ''}</div></div>` : '';
+    const fin = m.fin ? `<p class="pcl-ok">${esc(m.fin)}</p>${m.prog && m.prog.echecs.length ? `<ul class="pcl-n-echecs">${m.prog.echecs.slice(0, 12).map(e => `<li>${esc(e.nom || 'client n° ' + e.id)} : ${esc(e.motif)}</li>`).join('')}</ul>` : ''}
+      ${m.lot && !m.prog.annulation ? `<p class="pcl-n-dernier"><button type="button" class="linklike" data-act="n-annuler" data-v="${esc(m.lot)}">Annuler ce nettoyage</button> : les fiches reprennent leur forme d’avant.</p>` : ''}` : '';
+    const corps = !P.length ? `${regle}<p class="pcl-ok">Les ${nf(d.total)} fiches du magasin sont déjà en forme.</p>${dernier}`
+      : `${regle}<div class="pcl-n-tete"><span><b>${nf(P.length)}</b> fiche${P.length > 1 ? 's' : ''} sur ${nf(d.total)} à mettre en forme · ${nf(d.regles.noms)} nom${d.regles.noms > 1 ? 's' : ''} · ${nf(d.regles.emails)} e-mail${d.regles.emails > 1 ? 's' : ''}</span>
+          ${enCours || m.fin ? '' : `<button type="button" class="linklike" data-act="n-tous">${choisis === P.length ? 'Tout décocher' : 'Tout cocher'}</button>`}</div>
+        ${dernier}${prog}${fin}<div class="pcl-n-liste"><table class="ds-table pcl-n-table"><thead><tr><th></th><th>Avant</th><th></th><th>Après</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+    const pied = m.fin ? `<button type="button" class="btn btn--primary" data-act="fermer">Fermer</button>`
+      : `<button type="button" class="btn btn--ghost" data-act="fermer"${enCours ? ' disabled' : ''}>Annuler</button><button type="button" class="btn btn--primary${enCours ? ' is-busy' : ''}" data-act="n-appliquer"${enCours || !choisis ? ' disabled' : ''}>${enCours ? 'Mise en forme…' : `Mettre en forme ${nf(choisis)} fiche${choisis > 1 ? 's' : ''}`}</button>`;
+    return fenetre('Nettoyer la base', corps, P.length || m.fin ? pied : `<button type="button" class="btn btn--primary" data-act="fermer">Fermer</button>`, true);
+  }
+  /** Les fiches cochées, par lots de `lotMax` (25), l'un après l'autre : l'avancement se voit, un refus ne bloque pas le reste. */
+  function appliquerNettoyage() {
+    const m = st.mo, d = m.d, ids = d.propositions.filter(x => !m.exclus[x.id]).map(x => x.id), n = d.lotMax || 25;
+    if (!ids.length) { return; }
+    const noms = {}; d.propositions.forEach(x => { noms[x.id] = x.nom; });
+    m.prog = { fait: 0, total: ids.length, echecs: [], laisses: 0 }; m.err = null; m.lot = null; rendre();
+    const lot = i => {
+      if (i >= ids.length || st.mo !== m) { return Promise.resolve(); }
+      return envoyer('/dashboard/clients/nettoyage', { action: 'appliquer', ids: ids.slice(i, i + n), lot: m.lot || undefined }).then(r => {
+        m.lot = r.lot; m.prog.fait += r.faits.length + r.echecs.length + (r.ignores || 0); m.prog.echecs = m.prog.echecs.concat(r.echecs.map(e => Object.assign({ nom: noms[e.id] }, e))); rendre();
+        return lot(i + n);
+      });
+    };
+    lot(0).then(() => { const ok = m.prog.total - m.prog.echecs.length; m.fin = `${nf(ok)} fiche${ok > 1 ? 's' : ''} mise${ok > 1 ? 's' : ''} en forme dans TF Buddy.`; })
+      .catch(e => { m.err = e.message + ' — ce qui est déjà fait le reste, et s’annule.'; m.fin = `${nf(m.prog.fait)} fiche${m.prog.fait > 1 ? 's' : ''} traitée${m.prog.fait > 1 ? 's' : ''} avant l’arrêt.`; })
+      .finally(() => { rendre(); lireParticuliers(true); });
+  }
+  function annulerNettoyage(lotId) {
+    const m = st.mo; if (!m || !lotId) { return; }
+    const total = m.d && m.d.dernier && m.d.dernier.lot === lotId ? m.d.dernier.restants : (m.prog ? m.prog.total - m.prog.echecs.length : 0);
+    m.prog = { fait: 0, total, echecs: [], laisses: 0, annulation: true }; m.fin = null; m.err = null; rendre();
+    const tour = () => envoyer('/dashboard/clients/nettoyage', { action: 'annuler', lot: lotId }).then(r => {
+      m.prog.fait += r.annules + r.laisses; m.prog.laisses += r.laisses; m.prog.echecs = m.prog.echecs.concat(r.echecs); rendre();
+      return r.reste > 0 && st.mo === m ? tour() : null;
+    });
+    tour().then(() => { m.fin = `Nettoyage annulé : ${nf(m.prog.fait - m.prog.laisses)} fiche${m.prog.fait - m.prog.laisses > 1 ? 's' : ''} remise${m.prog.fait - m.prog.laisses > 1 ? 's' : ''} comme avant.`; m.lot = null; })
+      .catch(e => { m.err = e.message; m.fin = 'L’annulation s’est arrêtée.'; }).finally(() => { rendre(); lireParticuliers(true); });
+  }
   function vueParticuliers() {
     const P = st.p, d = P.d;
     const barre = `<div class="pcl-filtres"><input id="pcl-pq" type="search" placeholder="Nom, téléphone, e-mail" value="${esc(P.q)}" autocomplete="off">
-      <span class="pcl-grp">Avec ${seg('p-filtre', P.filtre, [['', 'Tous'], ['remise', 'Une remise' + (d ? ' · ' + nf(d.avecRemise) : '')]])}</span>
+      <span class="pcl-grp">Avec ${seg('p-filtre', P.filtre, [['', 'Tous'], ['remise', 'Une remise' + (d ? ' · ' + nf(d.avecRemise) : '')], ['incomplet', 'Nom incomplet' + (d && d.incomplets != null ? ' · ' + nf(d.incomplets) : '')]])}</span>
       <span class="pcl-grp">Compte en ligne ${seg('p-compte', P.compte, [['', 'Tous'], ['en_ligne', 'En ligne' + (d && d.enLigne != null ? ' · ' + nf(d.enLigne) : '')], ['sans_compte', 'Pas de compte' + (d && d.enLigne != null ? ' · ' + nf(d.total - d.enLigne) : '')]])}</span>
       <span class="pcl-sp"></span><button type="button" class="linklike" data-act="relire">relire</button></div>`;
     let corps;
@@ -237,14 +412,21 @@
     else if (!d) { corps = attente('Lecture des particuliers du magasin…'); }
     else if (!d.clients.length) { corps = `<div class="pcl-vide">${d.q ? 'Aucun particulier ne répond à « ' + esc(d.q) + ' ».' : 'Aucun particulier.'}</div>`; }
     else {
-      corps = `<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Compte en ligne</th><th class="num">Remise</th><th></th></tr></thead><tbody>
-        ${d.clients.map(c => `<tr class="pcl-ligne${P.sel === c.id ? ' is-sel' : ''}" data-act="p-sel" data-id="${c.id}"><td>${esc(c.nom)}<span class="sub">${[c.cp, c.ville].filter(Boolean).map(esc).join(' ') || (c.cree ? 'depuis ' + fD(c.cree) : '')}</span></td>
-          <td>${esc(c.tel) || '<span class="muted">—</span>'}</td><td>${compteEnLigne(c)}</td><td class="num">${c.remise ? nf(c.remise, 1).replace(',0', '') + ' %' : '<span class="muted">—</span>'}</td>
+      const F = st.f, thFid = `<th${F.err ? ` title="${esc('Fidélité illisible : ' + F.err)}"` : ''}>Fidélité${F.lecture && !F.d ? '<span class="sub">lecture…</span>' : F.err ? '<span class="sub">illisible</span>' : ''}</th>`;
+      corps = `<div class="table-scroll"><table class="ds-table pcl-table"><thead><tr><th>Client</th><th>Téléphone</th><th>Compte en ligne</th>${thFid}<th class="num">Remise</th><th></th></tr></thead><tbody>
+        ${d.clients.map(c => `<tr class="pcl-ligne${P.sel === c.id ? ' is-sel' : ''}" data-act="p-sel" data-id="${c.id}"><td>${esc(c.nom)}${c.incomplet ? ' <span class="tag-warn" title="La caisse a tapé « ... » à la place du prénom ou du nom : à compléter au comptoir">nom incomplet</span>' : ''}<span class="sub">${[c.cp, c.ville].filter(Boolean).map(esc).join(' ') || (c.cree ? 'depuis ' + fD(c.cree) : '')}</span></td>
+          <td>${esc(c.tel) || '<span class="muted">—</span>'}</td><td>${compteEnLigne(c)}</td><td>${fidelite(c.id)}</td><td class="num">${c.remise ? nf(c.remise, 1).replace(',0', '') + ' %' : '<span class="muted">—</span>'}</td>
           <td class="num"><button type="button" class="btn btn--sm" data-act="p-offre" data-id="${c.id}">Offre</button></td></tr>`).join('')}</tbody></table></div>
         <div class="pcl-pied">${d.trouves > d.clients.length ? nf(d.trouves) + ' trouvés, les ' + d.clients.length + ' premiers montrés : précisez la recherche.' : nf(d.trouves) + (d.q ? ' trouvé' + (d.trouves > 1 ? 's' : '') : ' — les derniers créés d’abord ; cherchez par le nom, le téléphone ou l’e-mail.')}</div>`;
     }
     // Le résumé (26/11/2026, §7.13) : le nombre de particuliers, une liste à lire — pas de « À corriger ».
-    const res = d ? resume({ aria: 'Résumé des particuliers', v: nf(d.total), q: 'particuliers dans TF Buddy', q2: `${d.enLigne != null ? nf(d.enLigne) + ' avec un compte en ligne · ' : ''}${nf(d.avecRemise)} avec une remise personnelle${d.lu ? ' · lus à ' + esc(d.lu) : ''}` }) : '';
+    // La jauge du compte en ligne et « À corriger » (28/11/2026, Sam : « rajouter une jauge avec le % de clients en ligne
+    // par rapport à tous les clients », « un bouton nettoyage de la base », les noms incomplets signalés, jamais effacés).
+    const res = d ? resume({ aria: 'Résumé des particuliers', v: nf(d.total), q: 'particuliers dans TF Buddy', q2: `${nf(d.avecRemise)} avec une remise personnelle${d.lu ? ' · lus à ' + esc(d.lu) : ''}`,
+      ctx: [jaugeEnLigne(d), d.incomplets != null ? `<p>${nf(d.incomplets)} nom${d.incomplets > 1 ? 's' : ''} incomplet${d.incomplets > 1 ? 's' : ''}<span>« ... » tapé à la caisse : à compléter au comptoir</span></p>` : ''],
+      L: [d.aMettreEnForme ? { sig: 'prize', txt: `${nf(d.aMettreEnForme)} fiche${d.aMettreEnForme > 1 ? 's' : ''} à mettre en forme`, attr: 'data-act="n-ouvrir"', titre: 'Nettoyer la base : les noms en MAJUSCULES passent en Nom Propre' } : null,
+        d.incomplets && P.filtre !== 'incomplet' ? { sig: 'prize', txt: `${nf(d.incomplets)} nom${d.incomplets > 1 ? 's' : ''} incomplet${d.incomplets > 1 ? 's' : ''}`, attr: 'data-act="p-filtre" data-v="incomplet"', titre: 'Voir les fiches à compléter' } : null].filter(Boolean),
+      ok: 'Les fiches sont en forme.' }) : '';
     return `<div class="pcl-2"><div>${res}<section class="card pcl-carte">${barre}${P.lecture && d ? '<div class="pcl-fil"></div>' : ''}${corps}</section></div>${ficheParticulier()}</div>`;
   }
   function ficheParticulier() {
@@ -255,14 +437,18 @@
     if (!F) { return `<aside class="card pcl-fiche">${attente('Lecture de la fiche…')}</aside>`; }
     const c = F.client, adr = [[c.street, c.street_number].filter(Boolean).join(' '), [c.zip, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
     const mien = +c.id_main_shop === +st.shop;
-    return `<aside class="card pcl-fiche"><div class="pcl-ft"><div class="pcl-fnom">${esc(c.nom)}</div><div class="pcl-fmeta">${c.create_timestamp ? 'client depuis ' + fD(String(c.create_timestamp).slice(0, 10)) : ''}${mien ? '' : ' · créé par un autre magasin'}</div></div>
-      <div class="pcl-kpis"><div><div class="v">${c.personal_discount_percent ? nf(c.personal_discount_percent, 1).replace(',0', '') + ' %' : '—'}</div><div class="k">Remise</div></div>
-        <div><div class="v">${c.can_deferral ? 'Oui' : 'Non'}</div><div class="k">Paiement différé</div></div><div><div class="v">${esc(c.city || '—')}</div><div class="k">Ville</div></div></div>
+    // La fiche serrée (28/11/2026, Sam : « compresser légèrement le drawer », maquette A de
+    // panel/docs/maquettes/clients-fidelite-fiche) : la remise et le paiement différé dans la ligne sous le nom (la ville
+    // est dans l'adresse), l'aide « Passer en entreprise » dans le titre du bouton ; le radar tient sur un écran 1080p.
+    const meta = [c.create_timestamp ? 'client depuis ' + fD(String(c.create_timestamp).slice(0, 10)) : '',
+      c.personal_discount_percent ? '<b>remise ' + nf(c.personal_discount_percent, 1).replace(',0', '') + ' %</b>' : 'sans remise',
+      c.can_deferral ? '<b>paiement différé</b>' : 'pas de paiement différé', mien ? '' : 'créé par un autre magasin'].filter(Boolean).join(' · ');
+    return `<aside class="card pcl-fiche pcl-fiche-defile pcl-serre"><div class="pcl-ft"><div class="pcl-fnom">${esc(c.nom)}</div><div class="pcl-fmeta">${meta}</div></div>
       <div class="pcl-bloc"><h4>Coordonnées</h4>${ligneF('Téléphone', c.phone ? `<a href="tel:${esc(String(c.phone).replace(/\s/g, ''))}">${esc(c.phone)}</a>` : '')}${ligneF('E-mail', c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : '')}${ligneF('Adresse', esc(adr))}${c.comment ? ligneF('Note', esc(c.comment)) : ''}
-        ${ligneF('Compte en ligne', c.connexion ? `<span class="chip chip--ok">En ligne</span> connecté le ${fD(c.connexion)}` : '<span class="chip chip--draft">Pas de compte</span>')}</div>
+        ${ligneF('Compte en ligne', c.connexion ? `<span class="chip chip--ok" title="Dernière connexion au webshop">En ligne</span> ${fD(c.connexion)}` : '<span class="chip chip--draft">Pas de compte</span>')}</div>
       <div class="pcl-bloc pcl-acts"><button type="button" class="btn btn--primary btn--sm" data-act="p-offre" data-id="${c.id}">Préparer une offre</button><button type="button" class="btn btn--sm" data-act="p-modifier">Modifier</button>
-        <button type="button" class="btn btn--sm" data-act="p-entreprise">Passer en entreprise</button>${mien ? '<button type="button" class="btn btn--sm btn--danger" data-act="p-supprimer">Supprimer</button>' : ''}</div>
-      <div class="pcl-bloc pcl-doux"><h4>Passer en entreprise</h4><div class="pcl-aide">Le numéro de TVA se vérifie dans TF Buddy puis dans VIES et remplit la société et l’adresse ; la fiche passe dans Entreprises B2B avec ses conditions de paiement et sa remise.</div></div></aside>`;
+        <button type="button" class="btn btn--sm" data-act="p-entreprise" title="Le numéro de TVA se vérifie dans TF Buddy puis dans VIES et remplit la société et l’adresse ; la fiche passe dans Entreprises B2B avec ses conditions de paiement et sa remise.">Passer en entreprise</button>${mien ? '<button type="button" class="btn btn--sm btn--danger" data-act="p-supprimer">Supprimer</button>' : ''}</div>
+      ${blocFidelite(c.id)}</aside>`;
   }
 
   /* ── Entreprises B2B ──────────────────────────────────────────────────────────────────────────────────────── */
@@ -833,6 +1019,7 @@
   function fenCourante() {
     const m = st.mo;
     if (!m) { return ''; }
+    if (m.type === 'n-nettoyer') { return fenNettoyage(m); }
     const pied = (lib, act, danger) => `<button type="button" class="btn btn--ghost" data-act="fermer">Annuler</button><button type="button" class="btn ${danger ? 'confirm__danger' : 'btn--primary'}${m.busy ? ' is-busy' : ''}" data-act="${act}"${m.busy ? ' disabled' : ''}>${lib}</button>`;
     const tvaBloc = `<div class="pcl-ligne-in plein">${champ('tax_number', 'Numéro de TVA', { requis: true, aide: 'BE0123456789' })}<button type="button" class="btn btn--sm" data-act="tva">Vérifier</button></div>
       ${m.tva ? `<p class="${m.tva.trouve ? 'pcl-ok' : 'error'} plein">${m.tva.trouve ? 'Trouvée' + (m.tva.source ? ' (' + esc(m.tva.source) + ')' : '') + (m.tva.existe ? ' · déjà cliente dans TF Buddy' + (m.tva.rattache ? ', déjà rattachée à ce magasin' : ' : elle sera rattachée à ce magasin') : '') : 'Introuvable : vérifiez le numéro.'}</p>` : ''}`;
@@ -932,14 +1119,18 @@
     const a = ev.target.closest('[data-act]');
     if (!a || !st.el.contains(a)) { return; }
     const act = a.dataset.act, id = a.dataset.id ? +a.dataset.id : null, v = a.dataset.v;
-    if (act === 'fermer-fond') { if (ev.target === a) { st.mo = null; rendre(); } return; }
+    if (act === 'fermer-fond') { if (ev.target === a && !(st.mo && st.mo.prog && !st.mo.fin)) { st.mo = null; rendre(); } return; }
     if (act === 'b-fermer-fond') { if (ev.target === a) { st.b.sel = null; st.b.pdf = null; rendre(); } return; }
     if (act === 'dev-fermer-fond') { if (ev.target === a) { st.b.devSel = null; st.b.devMsg = null; rendre(); } return; }
     if (a.tagName === 'TR' && ev.target.closest('button')) { return; }
     ev.preventDefault();
     const P = st.p, E = st.e, B = st.b, A = st.a, m = st.mo;
     switch (act) {
-      case 'fermer': st.mo = null; rendre(); break;
+      case 'fermer': if (st.mo && st.mo.prog && !st.mo.fin) { break; } st.mo = null; rendre(); break;
+      case 'n-ouvrir': ouvrirNettoyage(); break;
+      case 'n-tous': { const m = st.mo; if (!m || !m.d) { break; } const tous = m.d.propositions.every(x => !m.exclus[x.id]); m.exclus = {}; if (tous) { m.d.propositions.forEach(x => { m.exclus[x.id] = true; }); } rendre(); break; }
+      case 'n-appliquer': appliquerNettoyage(); break;
+      case 'n-annuler': annulerNettoyage(v); break;
       case 'onglet': st.onglet = v; memo('pcl-onglet:' + st.shop, v); st.mo = null; if (v === 'b2c' && !P.d) { lireParticuliers(); } else if (v === 'b2b' && !E.d) { charger(); } else if (v === 'bur') { if (!B.d) { lireBureaux(); } lireDev(); } /* les bureaux en développement se lisent même si Entreprises B2B a déjà lu les bureaux (26/11/2026) */ else if (v === 'an' && !A.d) { lireAnalyse(); } else { rendre(); } break;
       case 'aller-offres': if (st.aller) { st.aller('offres'); } break;
       case 'tfb-connecter': if (window.DashTfb) { window.DashTfb.ouvrir(st.shop, st.api, toutRelire); } break;
@@ -949,6 +1140,20 @@
       case 'p-filtre': P.filtre = v; lireParticuliers(); break;
       case 'p-compte': P.compte = v; lireParticuliers(); break;
       case 'p-sel': lireFiche(P, id); break;
+      // La fidélité (28/11/2026) : l'indicateur ouvre la fiche et y montre le radar ; le radar bascule ; l'historique complet.
+      case 'p-fid': if (P.sel !== id) { lireFiche(P, id).then(() => montrer('#pcl-fid')); } else { montrer('#pcl-fid'); } break;
+      case 'p-fid-vue': st.f.vue = v; rendre(); break;
+      // Le ticket d'un passage (28/11/2026) : la frise (le passage le plus proche du clic, à 4 jours près ; le même : ferme),
+      // ‹ › d'un passage à l'autre, ×.
+      case 'p-fid-frise': { const x = fidDe(id); if (!x) { break; }
+        const r = a.getBoundingClientRect(), n = +a.dataset.n, k = Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left) / r.width * n)));
+        const vise = isoPlus(a.dataset.debut, k), proche = x.c.jours.filter(j => Math.abs(ecartJ(j, vise)) <= 4).sort((u, w) => Math.abs(ecartJ(u, vise)) - Math.abs(ecartJ(w, vise)))[0];
+        if (!proche) { break; }
+        if (st.f.sel && st.f.sel.client === id && st.f.sel.jour === proche) { st.f.sel = null; rendre(); } else { lireTicket(id, proche); }
+        break; }
+      case 'p-fid-jour': lireTicket(id, v); break;
+      case 'p-fid-fermer': st.f.sel = null; rendre(); break;
+      case 'p-fid-historique': if (st.aller) { st.aller('fidelite', { fdClient: id }); } break;
       case 'p-offre': { const c = (P.fiche && P.fiche.id === id ? { id, nom: P.fiche.client.nom, ville: P.fiche.client.city } : (P.d.clients.find(x => x.id === id) || {})); offre(Object.assign({ b2b: false }, c, { id })); break; }
       case 'p-ajouter': ouvrir('p-form', { name: '', surname: '', phone: '', email: '', street: '', street_number: '', zip: '', city: '', comment: '' }); break;
       case 'p-modifier': { const c = P.fiche.client; ouvrir('p-form', vide({ name: c.name, surname: c.surname, phone: c.phone, email: c.email, street: c.street, street_number: c.street_number, zip: c.zip, city: c.city, comment: c.comment }), { id: P.sel }); break; }
@@ -1066,6 +1271,7 @@
   function majResume() { const r = st.el.querySelector('#pcl-ass-resume'); if (r && st.b.w) { r.outerHTML = resumeAssistant(); } }
   function saisie(ev) {
     const t = ev.target;
+    if (t.dataset && t.dataset.nId !== undefined) { if (ev.type === 'change' && st.mo && st.mo.exclus) { st.mo.exclus[t.dataset.nId] = !t.checked; rendre(); } return; }
     if (t.id === 'pcl-pq') { st.p.q = t.value; clearTimeout(tRech); tRech = setTimeout(() => lireParticuliers(), 300); return; }
     if (t.id === 'pcl-eq') { st.e.q = t.value; rendre(); return; }
     if (t.id === 'pcl-bq') { st.b.q = t.value; rendre(); return; }
@@ -1084,9 +1290,18 @@
     }
     if (st.mo) { st.mo.f[t.dataset.f] = val; }
   }
+  /** La frise au clavier (28/11/2026) : Entrée ou Espace ouvre le ticket du dernier passage, puis ‹ › s'y promènent. */
+  function clavierFrise(ev) {
+    const a = ev.target.closest && ev.target.closest('[data-act="p-fid-frise"]');
+    if (!a || (ev.key !== 'Enter' && ev.key !== ' ')) { return; }
+    const id = +a.dataset.id, x = fidDe(id);
+    if (!x || !x.c.jours.length) { return; }
+    ev.preventDefault(); lireTicket(id, x.c.jours[x.c.jours.length - 1]);
+  }
   document.addEventListener('keydown', ev => {
     if (ev.key !== 'Escape' || !st.el || !document.body.contains(st.el)) { return; }
-    if (st.mo) { st.mo = null; rendre(); } else if (st.onglet === 'bur' && st.b.devSel && !st.b.w) { st.b.devSel = null; st.b.devMsg = null; rendre(); } else if (st.onglet === 'bur' && st.b.sel && !st.b.w) { st.b.sel = null; st.b.pdf = null; rendre(); }
+    if (st.mo && st.mo.prog && !st.mo.fin) { return; }   // un nettoyage en cours ne se ferme pas d'un geste
+    if (st.mo) { st.mo = null; rendre(); } else if (st.onglet === 'b2c' && st.f.sel) { st.f.sel = null; rendre(); } else if (st.onglet === 'bur' && st.b.devSel && !st.b.w) { st.b.devSel = null; st.b.devMsg = null; rendre(); } else if (st.onglet === 'bur' && st.b.sel && !st.b.w) { st.b.sel = null; st.b.pdf = null; rendre(); }
   });
 
   window.DashClients = {
@@ -1096,14 +1311,15 @@
       if (!st.el || st.shop !== String(shop)) {
         const auj = new Date();
         Object.assign(st, { shop: String(shop), mo: null });
-        st.p = { q: '', filtre: '', d: null, err: null, lecture: false, sel: null, fiche: null, ficheErr: null };
+        st.p = { q: '', filtre: '', compte: '', d: null, err: null, lecture: false, sel: null, fiche: null, ficheErr: null };
+        st.f = { shop: null, d: null, err: null, lecture: false, vue: st.f.vue, sel: null, tk: {} };
         st.e = { d: null, err: null, lecture: false, q: '', score: '', ca: '', freq: '', incompl: false, sel: null, fiche: null, ficheErr: null };
         st.b = { d: null, err: null, lecture: false, q: '', statut: '', sel: null, ong: 'livraison', det: {}, options: null, w: null, pdf: null, dev: null, devErr: null, devSel: null, devMsg: null, devBusy: false, devTraitees: false };
         st.a = { annee: auj.getFullYear(), mois: auj.getMonth() + 1, d: null, err: null, lecture: false, metrique: 'ventes' };
         const on = o.onglet || memo('pcl-onglet:' + st.shop);
         st.onglet = ['b2c', 'b2b', 'bur', 'an'].includes(on) ? on : 'b2b';
         st.el = document.createElement('div'); st.el.className = 'pcl';
-        st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie);
+        st.el.addEventListener('click', geste); st.el.addEventListener('input', saisie); st.el.addEventListener('change', saisie); st.el.addEventListener('keydown', clavierFrise);
         rendre(); charger();
       } else { rendre(); }
       return st.el;
