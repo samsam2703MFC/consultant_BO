@@ -187,7 +187,7 @@ function ep_produits_parametrage_liste(): array
     @set_time_limit(120);
     $mags = vfMagasins(); $sids = array_keys($mags);
     $P = [];
-    $catalogue = PanelApi::get('/products');
+    $catalogue = PanelApi::toutes('/products');   // toutes les pages (28/11/2026 : la première seule s'arrêtait à 500)
     $source = 'magasins';
     foreach (is_array($catalogue) ? PanelApi::liste($catalogue) : [] as $x) {
         if (!is_numeric($x['id'] ?? null)) { continue; }

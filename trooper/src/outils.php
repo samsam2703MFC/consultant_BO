@@ -187,7 +187,7 @@ function tr_chemin_formation(string $chemin): string {
     return $chemin;
 }
 
-function tr_cockpit_api(string $methode, string $chemin, array $params = [], $corps = null, string $domaine = 'formation'): array {
+function tr_cockpit_api(string $methode, string $chemin, array $params = [], $corps = null, string $domaine = 'formation', int $delai = 60): array {
     $base = rtrim((string) (getenv('TROOPER_COCKPIT_URL') ?: 'http://127.0.0.1'), '/');
     if ($domaine === 'cockpit') {
         if ($methode !== 'GET') throw new InvalidArgumentException('les données du cockpit sont en lecture seule');
@@ -202,7 +202,7 @@ function tr_cockpit_api(string $methode, string $chemin, array $params = [], $co
     $h = ['Accept: application/json', 'Content-Type: application/json', 'User-Agent: trooper'];
     if ($secret !== '') { $exp = time() + 300; $h[] = 'Cookie: ' . TR_COOKIE_SIEGE . '=' . $exp . '.' . hash_hmac('sha256', (string) $exp, $secret); }
     $ch = curl_init($url);
-    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => 60, CURLOPT_FOLLOWLOCATION => false]);
+    curl_setopt_array($ch, tr_curl_vivant() + [CURLOPT_CUSTOMREQUEST => $methode, CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => $h, CURLOPT_TIMEOUT => $delai, CURLOPT_FOLLOWLOCATION => false]);
     if ($corps !== null && $methode !== 'GET') curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($corps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     $r = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($r === false) throw new RuntimeException('cockpit injoignable : ' . $err);
