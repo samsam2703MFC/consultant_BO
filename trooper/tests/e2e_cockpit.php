@@ -21,7 +21,7 @@ foreach (['authSecret' => json_encode($secret), 'authPasswordHash' => json_encod
 erpCleEcrire('anthropic_api_key', 'sk-ant-test-cle-factice-123456', true, 'Anthropic');
 putenv("FAUX_JOURNAL=$S/cockpit/faux.jsonl");
 $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", "$C/trooper/tests/faux_claude.php"], [1 => ['file', "$S/cockpit/faux.log", 'a'], 2 => ['file', "$S/cockpit/faux.log", 'a']], $p1);
-$env = ['TROOPER_COCKPIT_URL' => 'http://127.0.0.1:18953', 'TROOPER_ANTHROPIC_URL' => "http://127.0.0.1:$pf", 'TROOPER_DONNEES' => "$S/cockpit/donnees", 'PATH' => getenv('PATH')];
+$env = ['TROOPER_CONNEXION' => '1', 'TROOPER_COCKPIT_URL' => 'http://127.0.0.1:18953', 'TROOPER_ANTHROPIC_URL' => "http://127.0.0.1:$pf", 'TROOPER_DONNEES' => "$S/cockpit/donnees", 'PATH' => getenv('PATH')];
 $srv = proc_open([PHP_BINARY, '-S', "127.0.0.1:$ps", '-t', "$C/trooper/public/trooper"], [1 => ['file', "$S/cockpit/site.log", 'a'], 2 => ['file', "$S/cockpit/site.log", 'a']], $p2, "$C/trooper/public/trooper", $env);
 putenv("FAUX_COCKPIT_JOURNAL=$S/cockpit/cockpit.jsonl");
 $fck = proc_open([PHP_BINARY, '-S', '127.0.0.1:18953', "$C/trooper/tests/faux_cockpit.php"], [1 => ['file', "$S/cockpit/fck.log", 'a'], 2 => ['file', "$S/cockpit/fck.log", 'a']], $p3);
@@ -69,4 +69,11 @@ $aid = (int) (Db::row("SELECT id FROM troop_actions WHERE genre = 'formation' AN
 [$c] = $http('POST', 'questions.php', ['op' => 'confirmer', 'id' => $aid]);
 $r = $lc();
 ok('le PDG confirme : DELETE /formation/competences/12 envoyé', ($r[2]['methode'] ?? '') === 'DELETE' && ($r[2]['uri'] ?? '') === '/formation/api/cockpit/formation/competences/12' && (Db::row('SELECT statut FROM troop_actions WHERE id = ?', [$aid])['statut'] ?? '') === 'fait', json_encode($r[2] ?? null));
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, lis le marketing']);
+$r = $lc(); $d = end($r);
+ok('Marketing, lecture : GET /consulant_bo/api/cockpit/marketing/mesure?mois=…, en siège', ($d['methode'] ?? '') === 'GET' && ($d['uri'] ?? '') === '/consulant_bo/api/cockpit/marketing/mesure?mois=2026-11' && str_contains($d['cookie'] ?? '', '.'), json_encode($d));
+$n = count($lc());
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Troop, lance le cron marketing']);
+ok('Marketing : une route qui lance un travail (cron) est refusée, rien n\'est envoyé', count($lc()) === $n && str_contains($corps, 'lance un travail'), substr($corps, -400));
+ok('Marketing : pas d\'outil pour y écrire', !in_array('marketing_ecrire', array_column(json_decode((string) file("$S/cockpit/faux.jsonl")[0], true)['body']['tools'], 'name'), true));
 echo "\n$ok réussis, $ko échoués\n";
