@@ -402,3 +402,4 @@
 2026-11-28T17:53:43Z Trooper : crédit Anthropic estimé dans la roue (solde relevé dans la Console − dépenses : organisation avec une clé admin, sinon Troop)
 2026-11-28T18:02:26Z Trooper : outils côté serveur — tours en pause repris dans la même réponse, paires appel/résultat gardées (erreur « unexpected tool_use_id … code_execution_tool_result »)
 2026-11-28T18:24:46Z Trooper : état jamais vide (UTF-8 invalide remplacé), la page dit la vraie erreur au lieu de « hors ligne », diagnostic de la conversation au déploiement
+2026-11-28T18:37:47Z Trooper : l'ouverture ne réaffiche plus une ancienne erreur ; l'état ne transporte plus les caches internes (52 Ko → quelques Ko)

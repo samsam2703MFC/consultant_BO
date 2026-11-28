@@ -669,7 +669,8 @@
     await chargerEtat();
     const e = S.etat;
     if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre la roue en bas à droite, chef.'; }
-    else if (e && e.derniere && e.derniere.parole) { $('#bulle').textContent = e.derniere.parole; }
+    // La dernière réponse, mais pas une ancienne erreur (28/11/2026 : l'erreur d'avant la correction revenait à chaque ouverture).
+    else if (e && e.derniere && e.derniere.parole && e.derniere.statut !== 'erreur') { $('#bulle').textContent = e.derniere.parole; }
     else $('#bulle').textContent = 'Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?';
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}
