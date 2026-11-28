@@ -30,6 +30,7 @@ import type { ChangeOptions } from './CatalogueGammes'
 import LeafletWizard from './LeafletWizard'
 import { importBrochure } from './brochureImport'
 import { OrderFormCell, OrderFormMenu } from './OrderFormMenu'
+import { dashboardReach } from './dashboardReach'
 import { TEMPLATES } from '../../lib/brochure'
 import { SUPPORT_LABELS, SUPPORT_NOUNS, isLeaflet, leafletBlocked, leafletChecks, leafletDoc, supportOf } from './leaflet'
 import { Sheet as BrochureSheet, fontFaces, pageSize as brochurePageSize } from '../brochure/Pages'
@@ -289,6 +290,16 @@ function CatalogueList({ onOpen, onCharter, onBrandPages, onBrochure }: { onOpen
                         {STATUS_LABELS[cat.status]}
                         {cat.status === 'imprime' && cat.printQty ? ` · ${cat.printQty} ex.` : ''}
                       </span>
+                      {(() => {
+                        // Ce que voient les franchisés : un catalogue de la marque n'arrive à leur dashboard qu'en PDF prêt
+                        // ou imprimé, pour les boutiques cochées (28/11/2026).
+                        const reach = dashboardReach(cat, (id) => shopNames.get(id) ?? `#${id}`)
+                        return reach ? (
+                          <small className={`catv-reach${reach.sent ? '' : ' catv-reach--off'}`} title={reach.text}>
+                            {reach.short}
+                          </small>
+                        ) : null
+                      })()}
                     </td>
                     <td>
                       <OrderFormCell cat={cat} conditions={orderConditions.error ? [] : orderConditions.data} />
@@ -1812,6 +1823,10 @@ function EditorBody({ initial, shops, onBack, onCharter }: { initial: Catalogue;
                 ))}
               </span>
             </div>
+            {(() => {
+              const reach = dashboardReach(cat, (id) => shopNameMap.get(id) ?? `#${id}`)
+              return reach ? <p className={reach.sent ? 'catv-note' : 'catv-warn'}>{reach.text}</p> : null
+            })()}
             {cat.status === 'imprime' ? (
               <label className="catv-field">
                 <span>Exemplaires imprimés</span>
