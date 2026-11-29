@@ -25,22 +25,34 @@
     if (!r.ok) throw new Error(j.erreur || 'HTTP ' + r.status);
     return j;
   }
-  /* Le cockpit : le mot de passe du siège (le même que celui du cockpit). */
+  /* La connexion (29/11/2026) : les identifiants de l'ERP — franchisé (owner), consultant, siège (admin) ; le mot de passe
+     du siège du cockpit reste possible pour le PDG. */
   function connexion() {
-    if ($('#c-mdp')) return;
+    if ($('#c-tel') || $('#c-mdp')) return;
     humeur('vigilant');
-    page(`<h1>Bonjour chef</h1><p style="color:var(--color-text-muted)">Troop ouvre la mémoire de l'entreprise : le mot de passe du siège du cockpit, s'il te plaît.</p>
-      <form id="c-form"><div class="champ"><input type="password" id="c-mdp" autocomplete="current-password" placeholder="Mot de passe du siège" aria-label="Mot de passe du siège"></div>
-      <div class="btns"><button class="btn fonce" type="submit">Se connecter</button></div><p id="c-err" style="color:var(--alerte);font-size:13px"></p></form>`);
+    const types = [['owner', 'Franchisé'], ['consultant', 'Consultant'], ['admin', 'Siège']];
+    const choisi = localStorage.getItem('troop.realm') || 'owner';
+    page(`<h1>Bonjour</h1><p style="color:var(--color-text-muted)">Connecte-toi avec ton compte de l'ERP.</p>
+      <form id="c-form"><div class="champ" style="display:flex;gap:6px">${types.map(([k, n]) => `<label style="flex:1;display:flex;gap:6px;align-items:center;justify-content:center;border:1px solid var(--color-border-secondary);border-radius:10px;padding:8px;cursor:pointer"><input type="radio" name="c-realm" value="${k}" ${k === choisi ? 'checked' : ''}>${n}</label>`).join('')}</div>
+      <div class="champ"><input type="tel" id="c-tel" autocomplete="username" placeholder="Téléphone (+32…)" aria-label="Téléphone"></div>
+      <div class="champ"><input type="password" id="c-mdp" autocomplete="current-password" placeholder="Mot de passe de l'ERP" aria-label="Mot de passe"></div>
+      <div class="btns"><button class="btn fonce" type="submit">Se connecter</button></div><p id="c-err" style="color:var(--alerte);font-size:13px"></p>
+      <p style="font-size:12.5px;color:var(--color-text-muted)"><a href="#" id="c-siege">Mot de passe du siège du cockpit</a></p></form>`);
     $('#voile').onclick = null;
+    let siege = false;
+    $('#c-siege').onclick = e => { e.preventDefault(); siege = !siege; $('#c-tel').closest('.champ').hidden = siege; $('#c-form .champ').hidden = siege;
+      $('#c-mdp').placeholder = siege ? 'Mot de passe du siège' : 'Mot de passe de l\'ERP'; e.target.textContent = siege ? 'Compte de l\'ERP' : 'Mot de passe du siège du cockpit'; };
     $('#c-form').onsubmit = async (e) => {
       e.preventDefault();
-      const r = await fetch('api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify({ mot_de_passe: $('#c-mdp').value }) });
+      const realm = (document.querySelector('[name=c-realm]:checked') || {}).value || 'owner';
+      const corps = siege ? { mot_de_passe: $('#c-mdp').value } : { realm, telephone: $('#c-tel').value, mot_de_passe: $('#c-mdp').value };
+      const r = await fetch('api/connexion.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Trooper': '1' }, body: JSON.stringify(corps) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.connecte) { $('#c-err').textContent = j.erreur || 'Connexion refusée.'; humeur('non'); return; }
+      if (!siege) localStorage.setItem('troop.realm', realm);
       $('#voile').onclick = fermer; fermer(); humeur('salut'); demarrer();
     };
-    setTimeout(() => $('#c-mdp') && $('#c-mdp').focus(), 300);
+    setTimeout(() => $('#c-tel') && $('#c-tel').focus(), 300);
   }
   function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
 
@@ -145,6 +157,11 @@
                     elActif: !!(e.voix_el && e.voix_el.cle && e.voix_el.voix),
                     ecoute: (e.reglages['ecoute.moteur'] || 'scribe') === 'scribe' && e.voix_el && e.voix_el.cle && !S.scribeEnPanne ? 'scribe' : 'navigateur' });
       pastille(c.en_cours + c.attente);
+      // Qui parle (29/11/2026) : un consultant ou un franchisé n'a ni la Mémoire du PDG ni ses réglages.
+      const moi = e.moi || {}, pdg = !moi.profil || moi.profil === 'pdg';
+      document.body.classList.toggle('pas-pdg', !pdg);
+      $('#tab-memoire').hidden = !pdg;
+      if (!pdg) $('#etat span').textContent = moi.nom + (moi.magasins && moi.magasins.length ? ' · ' + moi.magasins.map(m => m.nom).slice(0, 2).join(', ') : '');
     } catch (x) {
       if (x.message === 'connexion') return;
       $('#etat span').textContent = navigator.onLine === false ? 'hors ligne' : 'serveur en panne'; $('#etat').classList.add('ko'); humeur('hors-ligne');
@@ -223,7 +240,7 @@
           else if (ev === 'fin') fin = d;
           else if (ev === 'question') qid = d.id;
           else if (ev === 'role') poste(d.role, d.bilan);
-          else if (ev === 'danse') danser(d.pct);
+          else if (ev === 'danse') danser(d.pct, d.cfg);
           else if (ev === 'equipe') { S.equipe = d.roles; $('#sous-bulle').innerHTML = carteEquipe(d.roles); }
           else if (ev === 'erreur') throw Object.assign(new Error(d.message), { code: d.code, serveur: true });
         }
@@ -285,9 +302,11 @@
     $('#puces').innerHTML = p.join('');
     let h = '';
     (q.actions || []).filter(a => a.statut === 'attente').forEach(a => { h += carteAction(a); });
+    h += graphiques(q);
     if (f.detail) h += `<details class="carte detail" open><summary>Le détail</summary>${md(f.detail)}</details>`;
     if (f.equipe) h = carteEquipe(f.equipe) + h;
     $('#sous-bulle').innerHTML = h;
+    if (window.TroopGraphique) TroopGraphique.brancher($('#sous-bulle'), q.actions);
   }
   // Le post Facebook tel que la Page le montrera (29/11/2026, Sam : « montre-moi ce que ça donne ») : en-tête de la
   // Page, texte, photo, barre J'aime · Commenter · Partager ; puis Publier / Refuser tant qu'il attend.
@@ -307,6 +326,8 @@
       ${autres ? `<small>Aussi sur : ${autres}</small>` : ''}${etat}`
       + (a.statut === 'attente' ? `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Publier sur Facebook</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div>` : '') + '</div>';
   }
+  // Les graphiques de la réponse (outil graphique, graphique.js).
+  function graphiques(q) { return window.TroopGraphique ? (q.actions || []).filter(a => a.genre === 'graphique').map(a => TroopGraphique.carte(a)).join('') : ''; }
   function carteAction(a) {
     if (a.genre === 'sms') return `<div class="carte detail" data-action="${a.id}"><b>SMS à confirmer</b><p style="margin:6px 0">${esc(a.titre)}</p><p style="margin:6px 0;white-space:pre-wrap;background:var(--color-surface-muted, #f4efe7);padding:10px;border-radius:10px">${esc(a.message)}</p><small>${esc(a.numero)} · ${a.message.length} caractères</small>`
       + `<div class="btns"><button class="btn fonce" data-op="confirmer" data-id="${a.id}">Confirmer et envoyer</button><button class="btn" data-op="refuser" data-id="${a.id}">Refuser</button></div></div>`;
@@ -440,9 +461,11 @@
       <p style="font:500 16px/1.5 var(--font-ui)">${esc(q.parole || '')}</p>
       <div class="btns"><button class="btn" data-redire="${q.id}">▶ Réécouter</button></div>
       ${(q.actions || []).filter(a => a.statut === 'attente').map(carteAction).join('')}
+      ${graphiques(q)}
       ${q.detail ? md(q.detail) : ''}
       ${(q.sources || []).length ? '<h2 class="sec">Sources</h2><div class="puces" style="justify-content:flex-start">' + q.sources.map(s => `<span class="puce src">${esc(s)}</span>`).join('') + '</div>' : ''}`);
     $('[data-redire]').onclick = () => { Voix.stop(); Voix.dire(q.parole || '', 'parle'); };
+    if (window.TroopGraphique) TroopGraphique.brancher(document.body, q.actions);
   }
 
   /* ---------------------------------------------------------------- Mémoire */
@@ -490,9 +513,19 @@
 
   /* ---------------------------------------------------------------- La roue */
   $('#roue').onclick = () => { reglages(); ouvrir('feuille-reglages'); };
+  // La roue d'un consultant ou d'un franchisé : qui il est, ses magasins, ce qu'il peut demander, se déconnecter.
+  function reglagesPersonne(e) {
+    const m = e.moi;
+    $('#reglages').innerHTML = `<div class="hd"><h1 id="reg-titre">${esc(m.nom)}</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="reg"><div class="t"><b>${esc(m.profil_nom)}</b><small>${(m.magasins || []).map(x => esc(x.nom)).join(', ') || 'aucun magasin'}</small></div></div>
+      <h2 class="sec">Ce que tu peux me demander</h2><div class="reg col"><small>${(m.fonctions || []).length ? esc(m.fonctions.join(', ').replace(/_/g, ' ')) : 'Rien pour le moment : demande au siège.'}</small></div>
+      <div class="btns"><button class="btn" id="r-sortir">Se déconnecter</button></div>`;
+    $('#r-sortir').onclick = async () => { await api('connexion.php', { op: 'deconnexion' }).catch(() => {}); location.reload(); };
+  }
   async function reglages() {
     S.etat = null; await chargerEtat();
     const e = S.etat;
+    if (e && e.moi && e.moi.profil && e.moi.profil !== 'pdg') return reglagesPersonne(e);
     if (!e) { $('#reglages').innerHTML = `<div class="hd"><h1 id="reg-titre">Réglages de Troop</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div><p class="vide">Troop n'arrive pas à lire son état : ${esc($('#etat').title || 'serveur injoignable')}.</p><p class="vide">Recharge la page dans un instant ; si ça dure, envoie une capture de cet écran.</p>`; return; }
     const r = e.reglages, auto = r['modele.auto'] === '1';
     const modeles = e.modeles.length ? e.modeles.slice(0, 4) : ['claude-fable-5-2', 'claude-opus-5-5'];
@@ -500,6 +533,8 @@
     const voix = Voix.voixFr();
     $('#reglages').innerHTML = `
       <div class="hd"><h1 id="reg-titre">Réglages de Troop</h1><button class="ferme" data-fermer aria-label="Fermer">✕</button></div>
+      <div class="reg"><div class="t"><b>Back office</b><small>Qui a accès à quoi, personnes, budgets, postes, humeurs, danses</small></div><a class="btn" href="admin/">Ouvrir</a></div>
+      ${e.moi && e.moi.session ? `<div class="reg"><div class="t"><b>${esc(e.moi.nom)}</b><small>connecté par l'ERP</small></div><button class="btn" id="r-sortir">Se déconnecter</button></div>` : ''}
       <h2 class="sec">Moteur</h2>
       <div class="reg"><div class="t"><b>Toujours le plus puissant</b><small>Bascule seul sur le meilleur modèle (liste relue chaque jour)</small></div><button class="bascule" role="switch" aria-checked="${auto}" id="r-auto" aria-label="Toujours le plus puissant"></button></div>
       ${modeles.map((m, i) => `<div class="reg"><div class="t"><b>${esc(nom(m))}</b><small>${esc(m)}</small></div>${m === e.modele ? '<span class="ok-vert">● Actif</span>' : i < 2 ? `<small>${auto ? 'Relais' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</small>` : auto ? '' : `<button class="btn" data-modele="${esc(m)}">Choisir</button>`}</div>`).join('')}
@@ -558,6 +593,7 @@
       <h2 class="sec">Application</h2>
       ${ligneInstaller()}`;
     const ecr = async (cle, val, msg) => { try { await api('reglages.php', { cle, val }); if (msg) toast(msg); await chargerEtat(); } catch (x) { toast(x.message); } };
+    const sortir = $('#r-sortir'); if (sortir) sortir.onclick = async () => { await api('connexion.php', { op: 'deconnexion' }).catch(() => {}); location.reload(); };
     $('#r-auto').onclick = async () => { await ecr('modele.auto', auto ? '0' : '1'); reglages(); };
     $$('[data-modele]').forEach(b => b.onclick = async () => { await ecr('modele.choisi', b.dataset.modele, 'Modèle choisi'); reglages(); });
     $('#r-modeles').onclick = async () => { try { await api('reglages.php?op=modeles'); toast('Liste relue'); reglages(); } catch (x) { toast(x.message); } };
@@ -748,7 +784,7 @@
     'controle-qualite': ['Contrôle qualité', 'MET-23'], 'recruteur': ['Recruteur', 'MET-24'], 'directeur-financier': ['Directeur financier', 'MET-25'],
     'community-manager': ['Community manager', 'MET-26'] };
   const BILANS = ['', 'tres-content', 'content', 'neutre', 'pas-content', 'pas-content-du-tout'];
-  const BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];
+  let BILANS_NOMS = ['', 'très content', 'content', 'neutre', 'pas content', 'pas content du tout'];   // le back office peut les renommer
   // La danse (29/11/2026, Sam : « si on dépasse les 100 %, un Trooper dansant », puis « 5 s en plein écran, puis
   // revenir à Troop ») : un clip du design (10 danses × 6 moments, SVG animés) en fond plein écran, 5 s, puis il
   // s'efface et Troop revient ; un toucher l'arrête. Le clip entier à la largeur de l'écran, son ciel prolongé au-dessus
@@ -758,10 +794,13 @@
   const DANSE_MS = 5000;
   const DANSE_FONDS = { 'D01-tres-tot': ['#E6DCF7', '#D2C4F0'], 'D02-tot': ['#FFEBB0', '#FFD98A'], 'D03-midi': ['#BEEAF0', '#9ADBE4'],
     'D04-apres-midi': ['#C8F0DA', '#A3E3BF'], 'D05-soir': ['#FFD6E8', '#FFB6D3'], 'D06-nuit': ['#2A2F6B', '#20255A'] };   // ciel, sol de chaque pack
-  function danser(pct) {
+  // Le back office règle la durée, les danses permises et le texte (danse_cfg, src/personnalisation.php).
+  function danser(pct, cfg) {
+    cfg = cfg || S.danseCfg || {};
+    const permises = (cfg.danses || []).filter(x => DANSES.includes(x));
     const h = new Date().getHours();
     const p = h >= 5 && h < 7 ? 'D01-tres-tot' : h >= 7 && h < 11 ? 'D02-tot' : h >= 11 && h < 14 ? 'D03-midi' : h >= 14 && h < 18 ? 'D04-apres-midi' : h >= 18 && h < 22 ? 'D05-soir' : 'D06-nuit';
-    const d = DANSES[Math.floor(Math.random() * DANSES.length)].split('_');
+    const liste = permises.length ? permises : DANSES, d = liste[Math.floor(Math.random() * liste.length)].split('_');
     let el = $('#danse');
     if (!el) {
       el = document.createElement('div'); el.id = 'danse'; el.setAttribute('role', 'img');
@@ -770,13 +809,13 @@
     // Le chiffre (Sam : « rajouter 100 % objectif ») : « 112 % » / « de l'objectif du jour » ; sans chiffre, « 100 % » / « objectif ».
     const n = Number.isFinite(+pct) && +pct > 0 ? Math.round(+pct) : null;
     el.querySelector('.danse-pct').textContent = `${n ?? 100} %`;
-    el.querySelector('.danse-obj').textContent = n ? "de l'objectif du jour" : 'objectif';
+    el.querySelector('.danse-obj').textContent = n ? (cfg.texte || "de l'objectif du jour") : 'objectif';
     el.setAttribute('aria-label', `Troop danse : ${n ?? 100} % de l'objectif du jour`);
     el.classList.toggle('nuit', p === 'D06-nuit');
     el.style.setProperty('--ciel', DANSE_FONDS[p][0]); el.style.setProperty('--sol', DANSE_FONDS[p][1]);
     el.querySelector('img').src = `danses/trooper_${p}_DNS-${d[0]}_${d[1]}.svg`;
     el.classList.remove('fin'); el.hidden = false;
-    clearTimeout(S.danseFin); S.danseFin = setTimeout(finDanse, DANSE_MS);
+    clearTimeout(S.danseFin); S.danseFin = setTimeout(finDanse, cfg.duree ? cfg.duree * 1000 : DANSE_MS);
   }
   function finDanse() {
     const el = $('#danse'); clearTimeout(S.danseFin);
@@ -809,7 +848,9 @@
       // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
       // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
       $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
-      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(j.objectif && j.objectif.pct); } }).catch(() => {});
+      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; if (j.danse) danser(j.objectif && j.objectif.pct, j.danse_cfg); }
+        if (j.danse_cfg) S.danseCfg = j.danse_cfg;
+        if (j.humeurs) BILANS_NOMS = ['', ...[1, 2, 3, 4, 5].map(n => j.humeurs[n] || BILANS_NOMS[n])]; }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}

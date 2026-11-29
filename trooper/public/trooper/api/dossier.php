@@ -1,6 +1,7 @@
 <?php
 // GET : le dossier de passation — les chapitres rédigés par Troop, et tout ce
 // que la base sait déjà (décisions, savoir-faire, idées, dépôts, API, caractère).
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $m = fn(string $g) => tr_tous('SELECT titre, contenu, maj FROM ai_tro_memoire WHERE archive = 0 AND genre = ? ORDER BY cree', [$g]);

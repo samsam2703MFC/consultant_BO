@@ -1,5 +1,6 @@
 <?php
 // GET : dépôts et registre des API.  POST {op: synchro|audit|dossier|api} : lancer une mission, compléter une API.
+define('TR_PDG_SEUL', 1);   // le siège seulement (29/11/2026 : Troop s'ouvre aux consultants et aux franchisés)
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();

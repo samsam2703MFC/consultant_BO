@@ -44,7 +44,7 @@ ok('mauvais mot de passe : refusé', $c === 401 && str_contains($j['erreur'], 'i
 ok('mot de passe du siège : connecté (cookie du cockpit)', $c === 200 && $j['connecte'] && $j['cockpit']);
 [$c, , $j] = $http('GET', 'etat.php');
 ok('etat : la clé vient d\'erp_cles, masquée ; modèle économe (Sonnet 5.5)', $c === 200 && $j['cle']['connectee'] && str_contains($j['cle']['source'], 'erp_cles') && !str_contains(json_encode($j), 'factice') && $j['modele'] === 'claude-sonnet-5-5', substr(json_encode($j), 0, 300));
-ok('tables ai_tro_ créées dans la base du cockpit', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'ai\\_tro\\_%'")['n'] === 13);
+ok('tables ai_tro_ créées dans la base du cockpit (15 : les 13 d\'avant, les personnes, les sessions)', (int) Db::row("SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema = 'atelierby_db' AND table_name LIKE 'ai\\_tro\\_%'")['n'] === 15);
 // La base de test garde les passages précédents : on compte ce que chaque action ajoute.
 $idees0 = (int) Db::row("SELECT COUNT(*) n FROM ai_tro_memoire WHERE genre = 'idee'")['n'];
 $ecrits0 = (int) Db::row("SELECT COUNT(*) n FROM ai_tro_actions WHERE genre = 'formation' AND statut = 'fait'")['n'];

@@ -57,6 +57,25 @@ const TR_TABLES = [
     // Le dossier du repreneur, chapitre par chapitre.
     "CREATE TABLE IF NOT EXISTS ai_tro_dossier (id INTEGER PRIMARY KEY AUTO_INCREMENT, chapitre VARCHAR(80) NOT NULL, titre VARCHAR(255) NOT NULL,
         contenu MEDIUMTEXT, ordre INTEGER NOT NULL DEFAULT 0, maj DATETIME)",
+    // Qui a accès à Troop (29/11/2026, Sam : « je l'ouvre à moi, aux franchisés et aux consultants ») : src/acces.php.
+    // Le téléphone est celui de la connexion à l'ERP ; aucun mot de passe n'est gardé.
+    "CREATE TABLE IF NOT EXISTS ai_tro_personnes (id INTEGER PRIMARY KEY AUTO_INCREMENT, nom VARCHAR(120) NOT NULL, telephone VARCHAR(20) NOT NULL,
+        profil VARCHAR(20) NOT NULL, realm VARCHAR(20) NOT NULL DEFAULT '', erp_id VARCHAR(40) NOT NULL DEFAULT '', magasins TEXT, fonctions_plus TEXT,
+        fonctions_moins TEXT, budget_jour VARCHAR(12), actif INTEGER NOT NULL DEFAULT 1, note VARCHAR(500) NOT NULL DEFAULT '',
+        derniere_connexion DATETIME, cree DATETIME, maj DATETIME)",
+    // Les sessions (src/session.php) : l'empreinte du secret du cookie, les jetons de l'ERP chiffrés.
+    "CREATE TABLE IF NOT EXISTS ai_tro_sessions (id INTEGER PRIMARY KEY AUTO_INCREMENT, personne_id INTEGER NOT NULL, empreinte VARCHAR(64) NOT NULL,
+        realm VARCHAR(20) NOT NULL, jeton TEXT, renouvellement TEXT, jeton_expire INTEGER NOT NULL DEFAULT 0, expire DATETIME, cree DATETIME, vu DATETIME)",
+];
+
+/** Les colonnes ajoutées après coup à des tables qui existent déjà (CREATE TABLE IF NOT EXISTS ne les ajoute pas). */
+const TR_COLONNES = [
+    // À qui est la conversation, la question, l'action, la mission, la note (0 : le PDG, comme avant l'ouverture).
+    ['ai_tro_conversations', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ai_tro_questions', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ai_tro_actions', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ai_tro_missions', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ai_tro_memoire', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 
 const TR_INDEX = [
@@ -72,6 +91,10 @@ const TR_INDEX = [
     "CREATE INDEX IF NOT EXISTS ai_tro_classes_depot ON ai_tro_classes (depot)",
     "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_api_nom ON ai_tro_api (nom)",
     "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_dossier_ch ON ai_tro_dossier (chapitre)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_personnes_tel ON ai_tro_personnes (telephone)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_sessions_p ON ai_tro_sessions (personne_id)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_conversations_p ON ai_tro_conversations (personne_id)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_questions_p ON ai_tro_questions (personne_id)",
 ];
 
 function tr_schema_a_jour(PDO $pdo): void {
@@ -85,6 +108,10 @@ function tr_schema_a_jour(PDO $pdo): void {
         if ($mysql) $sql .= ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
         else $sql = str_replace('AUTO_INCREMENT', 'AUTOINCREMENT', $sql);
         $pdo->exec($sql);
+    }
+    foreach (TR_COLONNES as [$t, $c, $def]) {
+        try { $pdo->query("SELECT $c FROM $t LIMIT 0"); continue; } catch (Throwable $e) { /* absente : on l'ajoute */ }
+        $pdo->exec("ALTER TABLE $t ADD COLUMN $c $def");
     }
     foreach (TR_INDEX as $sql) {
         try { $pdo->exec($sql); } catch (Throwable $e) { /* déjà là (MySQL sans IF NOT EXISTS) */ }

@@ -447,7 +447,7 @@ tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand'
 [$c, , $j] = $http('GET', 'accueil.php');
 ok('au-delà de 100 % de l\'objectif du jour : « on est à 112 % » et Troop danse', $c === 200 && $j['danse'] === true && str_contains($j['texte'], '112 %'), json_encode($j, JSON_UNESCAPED_UNICODE));
 [$c, $corps] = $http('POST', 'parler.php', ['texte' => 'Salut Troop']);
-ok('le PDG salue un jour à 112 % : la page reçoit « danse »', $c === 200 && str_contains($corps, "event: danse\ndata: {\"pct\":112}"), substr($corps, 0, 300));
+ok('le PDG salue un jour à 112 % : la page reçoit « danse »', $c === 200 && str_contains($corps, "event: danse\ndata: {\"pct\":112,\"cfg\":"), substr($corps, 0, 300));
 tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand' => time(), 'pct' => 87, 'ca' => 870.0, 'objectif' => 1000.0]));
 [$c, , $j] = $http('GET', 'accueil.php');
 ok('sous 100 % : pas de danse', $j['danse'] === false);
@@ -456,8 +456,8 @@ ok('les 60 danses du design (10 danses × 6 moments de la journée) sont livrée
 $js = file_get_contents(dirname(__DIR__) . '/public/trooper/app.js'); $css = file_get_contents(dirname(__DIR__) . '/public/trooper/app.css');
 ok('la danse : 5 s en plein écran, puis Troop revient', str_contains($js, 'const DANSE_MS = 5000;') && str_contains($js, 'function finDanse()')
     && str_contains($css, '#danse { position: fixed; inset: 0;') && count(array_filter(['D01-tres-tot', 'D02-tot', 'D03-midi', 'D04-apres-midi', 'D05-soir', 'D06-nuit'], fn($p) => str_contains($js, "'$p': ['#"))) === 6);
-ok('la danse montre le chiffre : « 112 % » de l\'objectif du jour (accueil et salutation le passent)', str_contains($js, "if (ev === 'danse') danser(d.pct);")
-    && str_contains($js, 'danser(j.objectif && j.objectif.pct)') && str_contains($js, "de l'objectif du jour") && str_contains($css, '#danse .danse-pct {'));
+ok('la danse montre le chiffre : « 112 % » de l\'objectif du jour (accueil et salutation le passent)', str_contains($js, "if (ev === 'danse') danser(d.pct, d.cfg);")
+    && str_contains($js, 'danser(j.objectif && j.objectif.pct, j.danse_cfg)') && str_contains($js, "de l'objectif du jour") && str_contains($css, '#danse .danse-pct {'));
 tr_reglage_ecrire('objectif.jour', null);
 
 echo "Les visuels au design system\n";

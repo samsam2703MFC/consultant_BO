@@ -14,6 +14,32 @@ defined('TROOPER') || exit;
 // et repart à chaque question.
 const TR_SORTIE_MAX = 15000;
 
+/** Les graphiques (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : le rendu est sur la page. */
+const TR_GRAPHIQUE_TYPES = ['barres', 'barres_empilees', 'courbe', 'aire', 'camembert'];
+
+/** Vérifie un graphique demandé par Claude et le rend propre (rien d'inventé : on ne complète pas, on refuse). */
+function tr_graphique_valider(array $in): array {
+    $type = (string) ($in['type'] ?? '');
+    if (!in_array($type, TR_GRAPHIQUE_TYPES, true)) throw new InvalidArgumentException('type : ' . implode(', ', TR_GRAPHIQUE_TYPES));
+    $et = array_values(array_map(static fn($e) => mb_substr(trim((string) $e), 0, 40), is_array($in['etiquettes'] ?? null) ? $in['etiquettes'] : []));
+    if (!$et || count($et) > 60) throw new InvalidArgumentException('etiquettes : de 1 à 60');
+    $se = [];
+    foreach (is_array($in['series'] ?? null) ? $in['series'] : [] as $s) {
+        if (!is_array($s)) continue;
+        $v = is_array($s['valeurs'] ?? null) ? array_values($s['valeurs']) : [];
+        if (count($v) !== count($et)) throw new InvalidArgumentException('chaque série a une valeur par étiquette (' . count($et) . ')');
+        foreach ($v as $x) if (!is_int($x) && !is_float($x) && !(is_string($x) && is_numeric($x))) throw new InvalidArgumentException('valeurs : des nombres');
+        $se[] = ['nom' => mb_substr(trim((string) ($s['nom'] ?? '')), 0, 60) ?: 'Série ' . (count($se) + 1), 'valeurs' => array_map(static fn($x) => round((float) $x, 4), $v)];
+    }
+    if (!$se || count($se) > 6) throw new InvalidArgumentException('series : de 1 à 6');
+    if ($type === 'camembert') {
+        if (count($se) !== 1 || count($et) > 6) throw new InvalidArgumentException('camembert : une seule série, 6 parts au plus (sinon des barres)');
+        foreach ($se[0]['valeurs'] as $x) if ($x < 0) throw new InvalidArgumentException('camembert : pas de part négative');
+    }
+    return ['type' => $type, 'titre' => mb_substr(trim((string) ($in['titre'] ?? '')), 0, 120), 'unite' => mb_substr(trim((string) ($in['unite'] ?? '')), 0, 20),
+        'etiquettes' => $et, 'series' => $se, 'source' => mb_substr(trim((string) ($in['source'] ?? '')), 0, 200)];
+}
+
 const TR_GENRES_MEMOIRE = ['idee', 'decision', 'fait', 'procedure', 'personne', 'risque', 'savoir_faire'];
 
 function tr_o(string $nom, string $desc, array $props, array $requis = []): array {
@@ -45,6 +71,7 @@ function tr_outils(string $role): array {
         ['genre' => ['type' => 'string', 'enum' => TR_GENRES_MEMOIRE], 'titre' => $s('titre court'), 'contenu' => $s('le détail, compréhensible par un inconnu : quoi, pourquoi, qui, quand'), 'tags' => $s('mots-clés séparés par des virgules')],
         ['genre', 'titre', 'contenu']);
     if (tr_cockpit()) $lecture = array_merge($lecture, tr_outils_formation($role === 'troop'), [tr_outil_cockpit(), tr_outil_marketing_module(), tr_outil_landing()]);
+    if (($o = tr_outil_erp_moi()) !== null) $lecture[] = $o;   // un consultant, un franchisé : ses magasins, par l'ERP
     if ($role === 'troop') {
         return array_merge($lecture, [
             $noter,
@@ -67,6 +94,12 @@ function tr_outils(string $role): array {
                 ['depot' => $s('dépôt'), 'titre' => $s('titre de la PR'), 'description' => $s('pourquoi et quoi'),
                  'fichiers' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['chemin' => ['type' => 'string'], 'contenu' => ['type' => 'string', 'description' => 'le fichier COMPLET après changement']], 'required' => ['chemin', 'contenu']]]],
                 ['depot', 'titre', 'description', 'fichiers']),
+            tr_o('graphique', "Montre un graphique à l'écran, sous ta réponse (barres, barres empilées, courbe, aire, camembert). Les chiffres viennent de ce que tu as LU (outils), jamais inventés. Une seule échelle ; 6 séries au plus ; 60 étiquettes au plus. Courbe/aire pour une évolution dans le temps ; barres pour comparer ; camembert seulement pour les parts d'un tout (6 parts au plus). À l'oral, dis la conclusion, pas les chiffres un par un.",
+                ['type' => ['type' => 'string', 'enum' => TR_GRAPHIQUE_TYPES], 'titre' => $s('titre court, ex. « CA par magasin, novembre »'),
+                 'unite' => $s('unité des valeurs : €, %, clients, h…'), 'etiquettes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'les étiquettes de l\'axe (dates, magasins…), dans l\'ordre'],
+                 'series' => ['type' => 'array', 'items' => ['type' => 'object', 'properties' => ['nom' => ['type' => 'string'], 'valeurs' => ['type' => 'array', 'items' => ['type' => 'number']]], 'required' => ['nom', 'valeurs']], 'description' => 'une à six séries, une valeur par étiquette'],
+                 'source' => $s('d\'où viennent les chiffres (outil, route, période)')],
+                ['type', 'titre', 'etiquettes', 'series']),
             tr_o('envoyer_sms', "Prépare un SMS (SMSAPI) : le PDG voit le numéro et le texte, et confirme sur l'écran ; seulement alors il part. Numéro international (+32…) ou belge (04…). Texte court, signé si besoin ; 918 caractères au plus.",
                 ['numero' => $s('numéro du destinataire'), 'message' => $s('le texte du SMS'), 'destinataire' => $s('à qui (nom, rôle), pour l\'écran du PDG')],
                 ['numero', 'message']),
@@ -226,6 +259,50 @@ function tr_cockpit_api(string $methode, string $chemin, array $params = [], $co
     return [$code, (string) $r];
 }
 
+/**
+ * Les magasins de la personne connectée, par l'ERP et avec SES droits (29/11/2026) : l'ERP ne lui rend que ce qu'il a le
+ * droit de voir. Les routes de son réalm, en lecture (swagger de l'ERP du 29/11/2026). Le PDG lit le cockpit (cockpit_lire).
+ */
+const TR_ERP_ROUTES = [
+    'owner' => ['/owner/shops', '/owner/network/dashboard/today', '/owner/network/sales/trend', '/owner/network/schedule/weekly', '/owner/network/tasks/ranking'],
+    'consultant' => ['/consultant/shops', '/consultant/shops/sales-kpis', '/consultant/shops/sales-kpis/quarterly', '/consultant/shops/monthly-sales',
+        '/consultant/shops/category-sales', '/consultant/shops/pnl-summary', '/consultant/shops/pnl/monthly', '/consultant/shops/material-complaints',
+        '/consultant/shops/{shopId}/pnl', '/consultant/shops/{shopId}/pnl/daily', '/consultant/shops/{shopId}/pnl/monthly', '/consultant/shops/{shopId}/margin-heatmap',
+        '/consultant/shops/{shopId}/targets', '/consultant/shops/{shopId}/targets/range', '/consultant/shops/{shopId}/tasks', '/consultant/shops/{shopId}/checklists',
+        '/consultant/shops/{shopId}/checklists/progress', '/consultant/shops/{shopId}/notes', '/consultant/targets', '/consultant/tasks', '/consultant/network/tasks',
+        '/consultant/network/tasks/ranking', '/consultant/metric-definitions', '/consultant/product-sectors', '/consultant/responsibility-areas', '/consultant/note-types'],
+];
+function tr_outil_erp_moi(): ?array {
+    $realm = (string) (($GLOBALS['TR_SESSION'] ?? [])['realm'] ?? '');
+    if (!isset(TR_ERP_ROUTES[$realm])) return null;
+    return tr_o('erp_mes_magasins', "Lit l'ERP pour la personne qui te parle, avec SES droits (ses magasins seulement), en lecture : " . implode(', ', TR_ERP_ROUTES[$realm])
+        . ". Remplace {shopId} par le numéro d'un de SES magasins. Paramètres de requête possibles selon la route (from, to, period, month, year…).",
+        ['chemin' => ['type' => 'string', 'description' => 'une des routes listées'], 'parametres' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']]], ['chemin']);
+}
+
+/** Exécute erp_mes_magasins : la route doit être de son réalm, le magasin un des siens (ce que le back office lui laisse). */
+function tr_erp_moi_lire(string $chemin, array $params): string {
+    $realm = (string) (($GLOBALS['TR_SESSION'] ?? [])['realm'] ?? '');
+    if (!isset(TR_ERP_ROUTES[$realm])) throw new InvalidArgumentException('pas de session ERP');
+    $chemin = '/' . ltrim(trim($chemin), '/');
+    $chemin = (string) preg_replace('#\?.*$#', '', $chemin);
+    $ok = false; $shop = null;
+    foreach (TR_ERP_ROUTES[$realm] as $r) {
+        $re = '#^' . str_replace('\{shopId\}', '(\d+)', preg_quote($r, '#')) . '$#';
+        if (preg_match($re, $chemin, $m)) { $ok = true; $shop = isset($m[1]) ? (int) $m[1] : null; break; }
+    }
+    if (!$ok) throw new InvalidArgumentException('route non permise : ' . implode(', ', TR_ERP_ROUTES[$realm]));
+    $mes = array_map(static fn($m) => (int) $m['id'], tr_moi()['magasins'] ?? []);
+    foreach (['shopId', 'shop_id', 'shop'] as $k) if (isset($params[$k]) && is_numeric($params[$k])) $shop ??= (int) $params[$k];
+    if ($shop !== null && !in_array($shop, $mes, true)) throw new InvalidArgumentException("le magasin #$shop n'est pas un des tiens");
+    $jeton = tr_erp_jeton_moi();
+    if ($jeton === '') throw new InvalidArgumentException('ta connexion à l\'ERP a expiré : reconnecte-toi');
+    $q = array_filter(array_map('strval', $params), static fn($v) => $v !== '' && mb_strlen($v) <= 60);
+    [$code, $b] = tr_erp_http('GET', $chemin . ($q ? '?' . http_build_query($q) : ''), null, $jeton);
+    if ($code !== 200) return "HTTP $code : " . mb_substr(json_encode($b, JSON_UNESCAPED_UNICODE), 0, 300);
+    return tr_couper(json_encode($b, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), TR_SORTIE_MAX);
+}
+
 /** Les outils côté Claude (recherche et lecture web), si permis. */
 function tr_outils_serveur(): array {
     if (tr_reglage('web') !== '1') return [];
@@ -254,6 +331,8 @@ function tr_outil_statut(string $nom, $in): array {
         'etat_missions' => ['concentre', 'Je regarde où en sont les missions'],
         'proposer_pull_request' => ['attend', 'Je prépare une pull request à valider'],
         'envoyer_sms' => ['attend', 'Je prépare un SMS à valider'],
+        'erp_mes_magasins' => ['cherche', 'Je regarde tes magasins : ' . ($d['chemin'] ?? '')],
+        'graphique' => ['idee', 'Je dessine le graphique : ' . ($d['titre'] ?? '')],
         'preparer_post_facebook' => ['idee', 'Je compose le post Facebook'],
         'design_system_visuels' => ['lit-code', 'Je relis le design system'],
         'social_lire' => ['lit-code', 'Je lis le module Social'],
@@ -275,10 +354,21 @@ function tr_outil_statut(string $nom, $in): array {
  */
 function tr_outil_executer(string $nom, $entree, array $ctx): array {
     $in = is_object($entree) ? json_decode(json_encode($entree), true) : [];
+    // Un outil hors des droits de la personne n'est jamais exécuté, même si Claude l'appelle (src/acces.php).
+    if (!tr_est_pdg() && !tr_outils_permis([['name' => $nom]])) return ['Cet outil ne t\'est pas ouvert : demande-le au siège.', true];
     $ent = fn(string $k, int $def = 0) => isset($in[$k]) ? (int) $in[$k] : $def;
     $txt = fn(string $k) => trim((string) ($in[$k] ?? ''));
     try {
         switch ($nom) {
+            case 'erp_mes_magasins':
+                return [tr_erp_moi_lire($txt('chemin'), is_array($in['parametres'] ?? null) ? $in['parametres'] : []), false];
+            case 'graphique': {
+                $g = tr_graphique_valider($in);
+                $id = tr_inserer('ai_tro_actions', ['question_id' => $ctx['question_id'] ?? null, 'mission_id' => $ctx['mission_id'] ?? null, 'genre' => 'graphique',
+                    'titre' => $g['titre'], 'params' => json_encode($g, JSON_UNESCAPED_UNICODE), 'statut' => 'fait', 'resultat' => 'affiché',
+                    'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+                return ["Graphique #$id affiché sous ta réponse (" . count($g['series']) . ' série(s), ' . count($g['etiquettes']) . ' points). Ne relis pas les chiffres à l\'oral : dis ce qu\'ils montrent.', false];
+            }
             case 'chercher_memoire': {
                 $mots = array_filter(preg_split('/\s+/u', mb_strtolower($txt('requete'))), fn($m) => mb_strlen($m) > 1);
                 $w = ['archive = 0']; $p = [];

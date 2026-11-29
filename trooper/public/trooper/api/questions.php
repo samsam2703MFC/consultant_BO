@@ -4,10 +4,19 @@
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
     $in = tr_entree();
+    // Chacun ses questions (29/11/2026) : un consultant ou un franchisé ne voit et ne confirme que les siennes ; le PDG,
+    // les siennes (personne 0 et les comptes PDG). Les missions sont au PDG.
+    $pdg = tr_est_pdg();
+    $miennes = $pdg ? "(personne_id = 0 OR personne_id IN (SELECT id FROM ai_tro_personnes WHERE profil = 'pdg'))" : 'personne_id = ' . (int) tr_moi()['id'];
+    $aMoi = static fn(int $qid): bool => $pdg || (int) tr_val('SELECT personne_id FROM ai_tro_questions WHERE id = ?', [$qid]) === (int) tr_moi()['id'];
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $id = (int) ($in['id'] ?? 0);
+        if (in_array((string) ($in['op'] ?? ''), ['refuser', 'confirmer'], true) && !$pdg) {
+            $qa = (int) tr_val('SELECT question_id FROM ai_tro_actions WHERE id = ?', [$id]);
+            if (!$qa || !$aMoi($qa)) tr_erreur('action introuvable', 404);
+        }
         switch ((string) ($in['op'] ?? '')) {
-            case 'arreter': tr_mission_arreter($id); break;
+            case 'arreter': if (!$pdg) tr_erreur('réservé au siège', 403); tr_mission_arreter($id); break;
             case 'refuser':
                 tr_q("UPDATE ai_tro_actions SET statut = 'refuse', maj = ? WHERE id = ? AND statut = 'attente'", [tr_maintenant(), $id]);
                 break;
@@ -48,10 +57,10 @@ tr_api(function () {
     // GET ?id=N : une question seule (la page la suit quand le flux de parler.php a été coupé).
     if (isset($_GET['id'])) {
         $q = tr_question((int) $_GET['id']);
-        if (!$q) tr_erreur('question introuvable', 404);
+        if (!$q || !$aMoi((int) $q['id'])) tr_erreur('question introuvable', 404);
         tr_json(['question' => $q]);
     }
-    tr_ordonnancer();
-    $q = array_map(fn($r) => tr_question((int) $r['id']), tr_tous('SELECT id FROM ai_tro_questions ORDER BY id DESC LIMIT 60'));
-    tr_json(['questions' => $q, 'missions' => tr_missions_liste(30)]);
+    if ($pdg) tr_ordonnancer();
+    $q = array_map(fn($r) => tr_question((int) $r['id']), tr_tous("SELECT id FROM ai_tro_questions WHERE $miennes ORDER BY id DESC LIMIT 60"));
+    tr_json(['questions' => $q, 'missions' => $pdg ? tr_missions_liste(30) : []]);
 });

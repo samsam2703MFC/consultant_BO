@@ -11,7 +11,7 @@
 declare(strict_types=1);
 defined('TROOPER') || define('TROOPER', 1);
 
-const TR_SCHEMA_VERSION = 3;
+const TR_SCHEMA_VERSION = 5;   // 5 : les personnes, l'accès et les sessions (29/11/2026)
 
 /**
  * Deux maisons pour le même code :
@@ -204,6 +204,11 @@ function tr_connexion_exigee(): bool {
 
 function tr_connecte(): bool {
     if (!tr_cockpit() || !tr_connexion_exigee()) return true;
+    return tr_siege_valide();
+}
+/** Le cookie du siège du cockpit (cockpit_s) est-il là et valide ? (Le PDG, quel que soit le réglage de connexion.) */
+function tr_siege_valide(): bool {
+    if (!tr_cockpit()) return false;
     $secret = (string) tr_reglage_cockpit('authSecret');
     $c = (string) ($_COOKIE[TR_COOKIE_SIEGE] ?? '');
     if ($secret === '' || $c === '' || !str_contains($c, '.')) return false;

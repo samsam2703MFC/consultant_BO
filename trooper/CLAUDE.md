@@ -218,6 +218,48 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   et Troop revient ; un toucher l'arrête. Dans le ciel, le chiffre (Sam : « rajouter 100 % objectif ») : « 112 % » en
   GC Vank, « de l'objectif du jour » en Gotham dessous (blanc la nuit) ; sans chiffre, « 100 % objectif »
   (`danser(pct)` / `finDanse()` dans `app.js`, `window.Troop.danser(112)` pour l'essayer). Hors cockpit, pas d'objectif, pas de danse.
+- **L'ouverture : qui a accès à quoi** (29/11/2026, Sam : « je l'ouvre à moi, accès complet, mais aussi aux franchisés
+  (commandes, consulter les KPI…) et aux consultants comme moi, mais plus fin » ; il choisit : connexion par les
+  identifiants de l'ERP, budget réglé au back office, périmètre des consultants réglé par personne) :
+  - `src/acces.php` : les FONCTIONS (`TR_FONCTIONS`, chacune ouvre des outils ; « sensibles » = affaires du siège), les
+    PROFILS (PDG : tout, toujours ; consultant ; franchisé — `TR_PROFILS_DEFAUT`, réglage `acces.profils`), les PERSONNES
+    (`ai_tro_personnes` : profil, magasins, fonctions en plus/en moins, budget, actif). `tr_moi()` : qui parle (le PDG,
+    personne 0, sans session). `tr_outils_permis` filtre les outils envoyés à Claude, et `tr_outil_executer` refuse un
+    outil hors droits même appelé. Budget : `budget.jour` reste celui du PDG (ses seules conversations) ; les autres ont
+    celui de leur profil ou le leur (0 € = Troop ne leur répond pas, c'est le défaut) ET celui de tout le réseau
+    (`budget.reseau`, 0 = fermé) — `tr_budget_refus`, vérifié avant chaque appel.
+  - `src/session.php` : connexion par l'ERP (TFBuddy, `tr_erp_base` : `TROOPER_ERP_URL`, sinon le réglage `erpAdmin` du
+    cockpit) : `POST /{realm}/auth/login` avec realm admin (siège), consultant, owner (franchisé). Aucun mot de passe
+    gardé ; les jetons de l'ERP chiffrés (sodium, clé `prive/trooper/cles/session.key`, hors base et hors web), renouvelés
+    par `/auth/refresh` ; cookie `troop_s` (numéro + secret, empreinte seule en base, `ai_tro_sessions`, 30 jours). Les
+    magasins d'un consultant ou d'un franchisé : `GET /consultant/shops` ou `/owner/shops` avec SON jeton. Les PDG :
+    téléphones du réglage `acces.pdg` ; **mise en route : le premier compte du siège qui se connecte devient le PDG**
+    (le back office le montre et le change). Un autre compte du siège : consultant par défaut.
+  - Cloisonnement : conversations, questions, actions, missions, mémoire ont `personne_id` (0 = le PDG). Un consultant ou
+    un franchisé : son propre prompt (`tr_systeme_personne` : « tu ne parles PAS au PDG », rien du siège), son contexte
+    (ni missions, ni actions, ni budget du siège ; il ne « consomme » pas les nouvelles du PDG), ses questions seulement
+    (`questions.php`), un état sans réglages ni bout de clé (`etat.php`), pas de chiffre du réseau ni de danse (accueil).
+    Pages au siège seul (`TR_PDG_SEUL`) : mémoire, dépôts, réglages, caractère, crédit, dossier, analyse, back office.
+    Son outil : `erp_mes_magasins` (GET sur les routes de son réalm, `TR_ERP_ROUTES`, avec son jeton ; un magasin qui
+    n'est pas dans ses magasins du back office est refusé).
+  - `acces.ouvert` (0 par défaut) : fermé, Troop répond comme avant (le PDG, sans connexion) ; ouvert, une connexion est
+    exigée pour tout le monde (ERP, ou cookie du siège du cockpit pour le PDG).
+  - Test : `php trooper/tests/acces.php` (faux ERP `tests/faux_erp.php`, faux Claude, vraies pages : 56 vérifications).
+- **Le back office** (29/11/2026, Sam : « un vrai back office complet et super paramétrable, avec les humeurs, les
+  danses… ») : `/trooper/admin/` (`public/trooper/admin/`, API `api/admin.php`), au PDG seul et TOUJOURS avec une vraie
+  connexion (ERP ou siège), même avant l'ouverture. Sections : Accès (ouverture, téléphones des PDG, matrice fonctions ×
+  profils, budget par profil), Personnes (tiroir : profil, magasins, fonctions Profil/Oui/Non, budget, actif, note),
+  Budget (PDG, audit, réseau, dépenses du jour), Postes (les six métiers : nom, ce qu'ils prennent, lisent, rendent
+  compte, échelle, mots-clés en plus, actif — `src/personnalisation.php`, `tr_roles()`, réglage `postes`), Humeurs (les
+  noms des cinq bilans, crier ou non, curseurs du caractère), Danses (actif, à l'ouverture, au salut, seuil, durée,
+  texte, danses permises — `tr_danse_cfg`, réglage `danse`), Activité (questions des consultants et franchisés). Lien
+  depuis la roue du PDG.
+- **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
+  (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
+  séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la
+  question, dessiné par `public/trooper/graphique.js` en SVG sous la réponse : palette validée (bleu Trooper, rubis,
+  aqua, ambre, violet, vert ; l'ambre sous 3:1, d'où légende, étiquettes et tableau toujours là), une seule échelle (0
+  inclus pour barres et aires, la courbe suit ses valeurs), bulle au survol, « Voir le tableau ».
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

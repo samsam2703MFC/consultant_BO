@@ -17,7 +17,7 @@ const TR_JETONS_MAX_CONVERSATION = 100_000;
 const TR_CONVERSATION_PAUSE = 7200;   // 2 h sans question : le cache de l'API a expiré, on repart d'une conversation neuve
 
 function tr_empreinte_outils(string $role): string {
-    return substr(sha1(json_encode([tr_outils($role), tr_outils_serveur()])), 0, 16);
+    return substr(sha1(json_encode([tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()))])), 0, 16);
 }
 
 /** La conversation du jour avec Troop (une nouvelle chaque jour, ou quand elle
@@ -25,23 +25,23 @@ function tr_empreinte_outils(string $role): string {
 function tr_conversation_courante(bool $nouvelle = false): array {
     $emp = tr_empreinte_outils('troop');
     if (!$nouvelle) {
-        $c = tr_un("SELECT * FROM ai_tro_conversations WHERE type = 'troop' AND close = 0 ORDER BY id DESC LIMIT 1");
+        $c = tr_un("SELECT * FROM ai_tro_conversations WHERE type = 'troop' AND close = 0 AND personne_id = ? ORDER BY id DESC LIMIT 1", [(int) tr_moi()['id']]);
         // Le modèle a changé : la réflexion d'un modèle ne se relit pas avec un autre (l'API la refuse) → conversation neuve.
         $dernierModele = $c ? (string) tr_val("SELECT modele FROM ai_tro_messages WHERE conversation_id = ? AND role = 'assistant' AND modele <> '' ORDER BY id DESC LIMIT 1", [(int) $c['id']]) : '';
         if ($c && substr((string) $c['cree'], 0, 10) === date('Y-m-d') && (int) $c['jetons'] < TR_JETONS_MAX_CONVERSATION && $c['outils_empreinte'] === $emp
             && strtotime((string) $c['maj']) > time() - TR_CONVERSATION_PAUSE && ($dernierModele === '' || str_starts_with($dernierModele, tr_modele()))) return $c;
         if ($c) tr_maj('ai_tro_conversations', (int) $c['id'], ['close' => 1]);
     } else {
-        tr_q("UPDATE ai_tro_conversations SET close = 1 WHERE type = 'troop' AND close = 0");
+        tr_q("UPDATE ai_tro_conversations SET close = 1 WHERE type = 'troop' AND close = 0 AND personne_id = ?", [(int) tr_moi()['id']]);
     }
     $id = tr_inserer('ai_tro_conversations', ['type' => 'troop', 'titre' => 'Conversation du ' . date('d.m.Y H:i'), 'systeme' => tr_systeme('troop'),
-        'outils_empreinte' => $emp, 'caractere_version' => tr_caractere_version(), 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        'outils_empreinte' => $emp, 'caractere_version' => tr_caractere_version(), 'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     return tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [$id]);
 }
 
 function tr_conversation_creer(string $type, string $systeme, string $role): array {
     $id = tr_inserer('ai_tro_conversations', ['type' => $type, 'titre' => '', 'systeme' => $systeme, 'outils_empreinte' => tr_empreinte_outils($role),
-        'caractere_version' => tr_caractere_version(), 'close' => 1, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        'caractere_version' => tr_caractere_version(), 'close' => 1, 'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     return tr_un('SELECT * FROM ai_tro_conversations WHERE id = ?', [$id]);
 }
 
@@ -194,7 +194,7 @@ function tr_messages_paires_serveur(array $msgs): array {
 }
 
 function tr_corps(array $conv, string $role, array $messages, ?string $effort = null): array {
-    $outils = array_merge(tr_outils($role), tr_outils_serveur());
+    $outils = tr_outils_permis(array_merge(tr_outils($role), tr_outils_serveur()));   // ce que la personne a le droit de faire
     return [
         'model' => tr_modele(),
         'max_tokens' => 16000,   // 64 000 jusqu'au 29/11/2026 : une réponse plafonne à ≈ 0,16 $ de sortie sur Sonnet 5.5
@@ -213,6 +213,20 @@ function tr_contexte(array $conv, string $texte = ''): string {
     tr_caractere_ajouts();
     $jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
+    // Un consultant ou un franchisé : son contexte à lui, rien du siège (ni missions, ni actions, ni budget, ni dépôts —
+    // et surtout, ses questions ne « consomment » pas les nouvelles destinées au PDG).
+    if (!tr_est_pdg()) {
+        $moi = tr_moi();
+        $prenom = trim((string) preg_replace('/\s.*$/u', '', (string) $moi['nom']));
+        if ($texte !== '' && tr_presentation_demandee($texte))
+            $l[] = "Il veut que tu présentes tes postes : à l'oral, nomme-les en une phrase chacun, sans [[role:…]].";
+        if ($texte !== '' && tr_est_salutation($texte)) $l[] = "Il te salue. Réponds : « Hello $prenom ! Comment puis-je t'aider ? »";
+        foreach (tr_tous("SELECT a.* FROM ai_tro_actions a JOIN ai_tro_questions q ON q.id = a.question_id WHERE q.personne_id = ? AND a.statut IN ('fait','refuse','erreur') AND a.signale = 0 AND a.genre <> 'graphique'", [(int) $moi['id']]) as $a) {
+            $l[] = "Action #{$a['id']} « {$a['titre']} » : " . ['fait' => 'confirmée et faite', 'refuse' => 'refusée', 'erreur' => 'échec'][$a['statut']];
+            tr_maj('ai_tro_actions', (int) $a['id'], ['signale' => 1]);
+        }
+        return implode("\n", $l);
+    }
     if (tr_budget_niveau() >= 1) { $j = tr_budget_jour();
         $l[] = sprintf('Budget du jour presque épuisé (≈ %s € dépensés sur %s €) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_euros($j['depense']), tr_euros($j['budget'])); }
     if ($texte !== '' && tr_presentation_demandee($texte))
@@ -267,7 +281,7 @@ function tr_boucle(array $conv, array $ctx, ?callable $emettre = null, int $max 
             continue;
         }
         // Le plafond du jour, avant chaque appel : un tour long ou une mission s'arrête là, même en cours.
-        if (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : tr_budget_niveau() >= 2) {
+        if (!empty($ctx['expres']) ? tr_expres_arret((int) $ctx['expres']) : (tr_budget_niveau() >= 2 || tr_budget_refus() !== '')) {
             $res['texte'] .= !empty($ctx['expres']) ? "\n[[quota]] Plafond de l'analyse complète atteint : je m'arrête là, avec ce que j'ai."
                 : "\n[[quota]] Plafond du jour atteint : je m'arrête là jusqu'à minuit.";
             $res['stop'] = 'budget';
@@ -362,11 +376,14 @@ function tr_executer_appels(array $appels, array $conv, array $ctx, callable $em
 
 /** Un tour de conversation avec le PDG (appelé par api/parler.php). */
 function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = false): array {
-    // Le plafond du jour atteint : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue).
-    if (tr_budget_niveau() >= 2) {
+    // Le plafond du jour atteint : pas d'appel à Claude jusqu'à minuit (le PDG peut le remonter dans la roue). Un
+    // consultant ou un franchisé : son plafond (0 € = pas encore ouvert) et celui du réseau, réglés au back office.
+    $refus = tr_est_pdg() ? '' : tr_budget_refus();
+    if ($refus !== '' || (tr_est_pdg() && tr_budget_niveau() >= 2)) {
         $j = tr_budget_jour();
-        $parole = sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_euros($j['depense']), tr_euros($j['budget']));
-        $qid = tr_inserer('ai_tro_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole, 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        $parole = $refus !== '' ? $refus : sprintf("Plafond du jour atteint : environ %s euros dépensés sur %s. Je me tais jusqu'à minuit, sauf si tu le remontes dans la roue.", tr_euros($j['depense']), tr_euros($j['budget']));
+        $qid = tr_inserer('ai_tro_questions', ['texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours', 'humeur' => 'quota', 'parole' => $parole,
+            'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
         if ($emettre) $emettre('question', ['id' => $qid]);
         $d = tr_decouper("[[quota]] $parole");
         tr_maj('ai_tro_questions', $qid, ['statut' => 'repondu', 'maj' => tr_maintenant()]);
@@ -374,11 +391,12 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
     }
     $conv = tr_conversation_courante($nouvelle);
     $qid = tr_inserer('ai_tro_questions', ['conversation_id' => (int) $conv['id'], 'texte' => mb_substr($texte, 0, 4000), 'statut' => 'en_cours',
-        'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
+        'humeur' => 'reflechit', 'personne_id' => (int) tr_moi()['id'], 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
     if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
     // Le PDG salue et l'objectif du jour est dépassé : Troop danse (« si on dépasse les 100 %, un Trooper dansant »).
-    if ($emettre && tr_est_salutation($texte) && ($oj = tr_objectif_jour()) !== null && $oj['pct'] >= 100) $emettre('danse', ['pct' => $oj['pct']]);
+    // Seuil, durée, danses et texte : le back office (tr_danse_cfg).
+    if ($emettre && tr_est_salutation($texte) && tr_danse_pour($oj = tr_objectif_jour(), 'salut')) $emettre('danse', ['pct' => $oj['pct'], 'cfg' => tr_danse_cfg()]);
     $equipe = tr_presentation_demandee($texte);   // « présente tes postes » : la fiche de l'équipe, tout de suite
     if ($emettre && $equipe) $emettre('equipe', ['roles' => tr_equipe()]);
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
@@ -424,6 +442,7 @@ function tr_question(int $id): ?array {
         $a['numero'] = (string) ($p['numero'] ?? '');
         $a['message'] = (string) ($p['message'] ?? '');
         if ($a['genre'] === 'facebook') $a['apercu'] = ['pages' => (array) ($p['pages'] ?? []), 'images' => (array) ($p['images'] ?? [])];
+        if ($a['genre'] === 'graphique') $a['graphique'] = $p;
         unset($a['params']);
     }
     return $q;

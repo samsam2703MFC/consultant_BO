@@ -2,6 +2,21 @@
 // GET : tout ce que la page doit savoir en s'ouvrant.
 require __DIR__ . '/_amorce.php';
 tr_api(function () {
+    // Un consultant ou un franchisé (29/11/2026) : ce que sa page doit savoir, rien du siège (ni réglages, ni compteurs,
+    // ni la fin des clés) ; sa dernière question à lui.
+    if (!tr_est_pdg()) {
+        $moi = tr_moi();
+        $r = array_filter(tr_reglages_publics(), static fn($k) => str_starts_with($k, 'voix.') && $k !== 'voix.elevenlabs_cle'
+            || in_array($k, ['langue', 'mains_libres', 'ecoute.moteur'], true), ARRAY_FILTER_USE_KEY);
+        [$cle] = tr_cle_anthropic();
+        tr_json(['reglages' => $r, 'cle' => ['connectee' => $cle !== '', 'source' => '', 'fin' => ''], 'modele' => tr_modele(), 'modeles' => [],
+            'effort' => tr_effort(), 'mots' => ['familles' => [], 'erreurs' => [], 'gardes' => 0, 'le' => ''], 'effort_auto' => true, 'caractere' => 0, 'parametres' => [],
+            'compteurs' => ['depots' => 0, 'api' => 0, 'memoire' => 0, 'en_cours' => 0, 'attente' => (int) tr_val("SELECT COUNT(*) FROM ai_tro_actions a JOIN ai_tro_questions q ON q.id = a.question_id WHERE a.statut = 'attente' AND q.personne_id = ?", [(int) $moi['id']])],
+            'jetons_github' => 0, 'sms' => ['cle' => false, 'source' => '', 'fin' => '', 'expediteur' => ''],
+            'voix_el' => (function () { [$c] = tr_cle_elevenlabs(); return ['cle' => $c !== '', 'source' => '', 'voix' => $c !== '' ? tr_el_voix_choisie() : '']; })(),
+            'derniere' => tr_question((int) tr_val('SELECT id FROM ai_tro_questions WHERE personne_id = ? ORDER BY id DESC LIMIT 1', [(int) $moi['id']])),
+            'moi' => tr_moi_public()]);
+    }
     // Les dépôts de l'entreprise se relient seuls : une synchronisation à la première ouverture (une seule fois).
     if (!getenv('TROOPER_SANS_SYNCHRO_AUTO') && !(int) tr_val('SELECT COUNT(*) FROM ai_tro_depots') && tr_reglage('depots.premiere_synchro', '') === '') {
         tr_reglage_ecrire('depots.premiere_synchro', tr_maintenant());
@@ -29,6 +44,7 @@ tr_api(function () {
         'jetons_github' => count(tr_jetons_github()),
         'sms' => (function () { [$c, $s] = tr_cle_sms(); return ['cle' => $c !== '', 'source' => $s, 'fin' => $c !== '' ? '••••' . substr($c, -4) : '', 'expediteur' => (string) tr_reglage('sms.expediteur', '')]; })(),
         'voix_el' => (function () { [$c, $s] = tr_cle_elevenlabs(); return ['cle' => $c !== '', 'source' => $s, 'voix' => $c !== '' ? tr_el_voix_choisie() : '']; })(),
-        'derniere' => tr_question((int) tr_val('SELECT id FROM ai_tro_questions ORDER BY id DESC LIMIT 1')),
+        'derniere' => tr_question((int) tr_val("SELECT id FROM ai_tro_questions WHERE personne_id = 0 OR personne_id IN (SELECT id FROM ai_tro_personnes WHERE profil = 'pdg') ORDER BY id DESC LIMIT 1")),
+        'moi' => tr_moi_public(),
     ]);
 });

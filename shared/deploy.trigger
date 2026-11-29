@@ -442,3 +442,4 @@
 2026-11-29T12:24:59Z Trooper : la danse montre le pourcentage de l'objectif du jour
 2026-11-29T14:03:29Z Trooper : rangement — tables troop_ → ai_tro_ (migration 007), vérifications de livraison dans trooper/
 2026-11-29T14:15:00Z Trooper : migration 007 tolère le renommage fait par Troop pendant la livraison
+2026-11-29T14:23:04Z Trooper : back office, accès par l'ERP (PDG, consultants, franchisés), graphiques
