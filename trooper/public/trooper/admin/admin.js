@@ -264,6 +264,14 @@
         <tfoot><tr><td><b>Réseau</b></td>${qs.map(x => `<td class="c">${J.pct(J.mesure(p.id, x.cle).pct)}</td>`).join('')}<td class="c"><b>${J.pct(m.score)}</b></td><td class="c">${J.hb(m.humeur)}</td></tr></tfoot></table></div></div>`;
     },
     tiroir(p, cle) { W.ouvrir(p, cle); },
+    // l'ordre des choses, en tête des trois onglets : 1. les questions → 2. le scoring → 3. l'humeur et le ton
+    chaine(p, ici) {
+      const g = J.g(p.id), m = g.mesure, qs = J.questions(p), n = so => qs.filter(x => x.sorte === so).length;
+      const et = (k, t, sous, o) => `<button class="maillon ${ici === k ? 'on' : ''}" data-onglet="${o}"><span>${k}</span><b>${t}</b><small>${sous}</small></button>`;
+      return `<div class="chaine">${et(1, 'Questions et contrôles', `${n('chiffre')} chiffre(s) · ${n('ouinon')} oui / non · ${n('rapport')} dans le rapport`, 'questions')}<span class="fleche">→</span>
+        ${et(2, 'Scoring', m && m.score !== null ? `${J.pct(m.score)} de l'objectif` : 'pas encore mesuré', 'scoring')}<span class="fleche">→</span>
+        ${et(3, 'Humeur et ton', m && m.humeur ? `H${m.humeur} · ${esc(S.humeurs.bilans[m.humeur])}` : '—', 'humeurs')}</div>`;
+    },
   };
 
   // --- « Tester la réponse » (29/11/2026, Sam : « rajouter un bouton : tester la réponse ») : la question du tableau est
@@ -598,7 +606,9 @@
 
   // --- la page d'un poste et ses onglets (29/11/2026, Sam : « pour les postes, une page par fonction, et les onglets pour
   // chaque fonction du poste »). Adresse : #poste:<id>/<onglet>.
-  const ONGLETS = [['resume', 'Résumé'], ['fiche', 'Fiche'], ['questions', 'Questions et contrôles'], ['humeurs', 'Ses 5 humeurs'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
+  // l'ordre (29/11/2026, Sam : « les humeurs dépendent d'un scoring, ce scoring vient d'un tableau (questions, contrôles et rapport) ») :
+  // les questions → le scoring → les humeurs ; puis la fiche, la formation, le rapport
+  const ONGLETS = [['resume', 'Résumé'], ['questions', '1. Questions et contrôles'], ['scoring', '2. Scoring'], ['humeurs', '3. Ses 5 humeurs'], ['fiche', 'Fiche'], ['formation', 'Formation'], ['rapport', 'Rapport'], ['historique', 'Historique']];
   const ONGLET = {
     resume(p, f, r, cs) {
       const tuile = (t, v, s) => `<div class="tuile"><small class="aide">${t}</small><div class="chiffre">${v}${s ? ` <small>${s}</small>` : ''}</div></div>`;
@@ -629,7 +639,7 @@
     humeurs(p, f) {
       const g = J.g(p.id), e = g.echelle, m = g.mesure, now = m && m.humeur, normal = J.humeurDe(e, 100);
       const num = (n, k) => `<input type="number" step="any" data-e="${n}.${k}" value="${e[n][k] === null ? '' : esc(e[n][k])}" placeholder="${k === 'de' ? 'sans bas' : 'sans haut'}" style="width:96px">`;
-      return `<div class="carte" data-echelle="${p.id}"><div class="ligne"><h2 style="margin:0">Son échelle : chaque humeur, de … à … % de l'objectif, et le ton qui va avec</h2><span class="esp"></span><span>Maintenant : ${J.resume(p.id)}</span></div>
+      return `${J.chaine(p, 3)}<div class="carte" data-echelle="${p.id}"><div class="ligne"><h2 style="margin:0">Son échelle : chaque humeur, de … à … % de l'objectif, et le ton qui va avec</h2><span class="esp"></span><span>Maintenant : ${J.resume(p.id)}</span></div>
         <p class="aide" style="margin:6px 0 8px">Le score pondéré de ses questions (onglet Questions et contrôles) tombe dans une ligne : c'est son humeur, son portrait et son ton (ses réponses, ses rapports). De ≤ score < à ; vide = sans borne. Le point haut d'une question vaut 115 %, son point bas 85 % ; le normal, 100 %, ${normal === 3 ? 'tombe en H3.' : `<span class="etiq rouge">tombe en H${normal}, pas en H3</span>.`}</p>
         <div class="defile"><table class="grille edit-tab humeurs-tab"><thead><tr><th style="width:84px"></th><th style="width:150px">Humeur</th><th style="width:110px">De (%)</th><th style="width:110px">À (%)</th><th>Le ton qui va avec</th><th>Ce qui le met dans cette humeur</th><th style="width:120px"></th></tr></thead><tbody>
         ${[1, 2, 3, 4, 5].map(n => { const k = 'humeur_' + n, mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr class="${now === n ? 'maintenant' : ''}" data-champ="${k}">
@@ -641,7 +651,31 @@
           <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}" title="Version d'origine">↺</button>` : ''}<button class="btn petit" data-ficheok="${k}" title="Enregistrer « ce qui le met dans cette humeur »">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div>
         <div class="ligne" style="margin-top:10px"><span class="aide" style="margin:0">« Enregistrer l'échelle » garde les « de », « à » et les tons ; chaque « Enregistrer » de ligne garde « ce qui le met dans cette humeur » (sa fiche).</span><span class="esp"></span><button class="btn fonce" data-echelle-ok>Enregistrer l'échelle</button></div></div>`;
     },
-    questions(p) { return J.tableau(p) + J.magasins(p); },
+    questions(p) { return J.chaine(p, 1) + J.tableau(p) + J.magasins(p); },
+    // le scoring, en tableau : de chaque question à la contribution, au score, puis à l'humeur et au ton
+    scoring(p) {
+      const g = J.g(p.id), m = g.mesure, e = g.echelle, qs = J.questions(p).filter(x => x.poids !== null);
+      const ps = qs.map(x => ({ x, me: J.mesure(p.id, x.cle) })), compte = ps.filter(({ x, me }) => x.poids > 0 && me && me.pct !== null && me.pct !== undefined);
+      const sp = compte.reduce((a, { x }) => a + x.poids, 0), sc = compte.reduce((a, { x, me }) => a + x.poids * me.pct, 0), score = sp ? Math.round(sc / sp * 10) / 10 : null, h = score !== null ? J.humeurDe(e, score) : null;
+      const rep = (x, me) => !me ? '<small class="aide">pas mesuré</small>' : x.sorte === 'ouinon' ? `✅ ${me.oui} · ❌ ${me.non}` : me.erreur && me.valeur === null ? '<span class="etiq rouge">❓</span>' : J.nb(me.valeur) + esc(J.u(x.item));
+      const ligne = ({ x, me }, i) => { const ok = x.poids > 0 && me && me.pct !== null && me.pct !== undefined;
+        return `<tr class="${ok ? '' : 'hors'}"><td class="n">${i + 1}</td><td><b>${esc(x.q)}</b></td><td><span class="sorte s-${x.sorte}">${J.SORTES[x.sorte][0]}</span></td><td class="c">${rep(x, me)}</td>
+          <td class="c">${me && me.pct !== null && me.pct !== undefined ? `<b>${J.pct(me.pct)}</b> ${J.hb(J.humeurDe(e, me.pct))}` : '—'}</td><td class="c"><b>${x.poids}</b></td><td class="c">${ok && sp ? Math.round(x.poids / sp * 100) + ' %' : '—'}</td>
+          <td class="c">${ok ? `${x.poids} × ${J.nb(me.pct)} = <b>${J.nb(Math.round(x.poids * me.pct * 10) / 10)}</b>` : `<small>${x.poids ? 'pas de réponse : hors du score' : 'poids 0 : hors du score'}</small>`}</td></tr>`; };
+      const nr = J.questions(p).length - qs.length;
+      return `${J.chaine(p, 2)}<div class="carte"><div class="ligne"><h2 style="margin:0">Le scoring : de chaque question au score du poste</h2><span class="esp"></span><button class="btn petit" data-jauge-mesurer>Mesurer maintenant</button></div>
+        <p class="aide" style="margin:4px 0 8px">Chaque réponse en % de l'objectif (son point haut = 115 %, son point bas = 85 %), multipliée par son poids ; la somme, divisée par la somme des poids, donne le score.${nr ? ` Les ${nr} question(s) « dans son rapport » n'y entrent pas : le poste y répond dans son rapport.` : ''}${m ? ` Mesuré ${quand(m.le)}.` : ''}</p>
+        ${ps.length ? `<div class="defile"><table class="grille q-tab scoring-tab"><thead><tr><th class="n">#</th><th>La question</th><th>Sorte</th><th class="c">Réponse</th><th class="c">% de l'objectif</th><th class="c">Poids</th><th class="c">Part du score</th><th class="c">Contribution (poids × %)</th></tr></thead>
+          <tbody>${ps.map(ligne).join('')}</tbody>
+          <tfoot><tr><td></td><td colspan="4"><b>Le score du poste</b><small>Σ contributions ÷ Σ poids = ${J.nb(Math.round(sc * 10) / 10)} ÷ ${sp}</small></td><td class="c"><b>${sp}</b></td><td class="c">100 %</td>
+            <td class="c"><b class="score">${score !== null ? J.pct(score) : '—'}</b> ${J.hb(h)}</td></tr></tfoot></table></div>` : '<p class="vide">Aucune question pondérée : ajoute-les dans « 1. Questions et contrôles ».</p>'}</div>
+        <div class="carte"><h2>Où tombe le score : son humeur et son ton</h2><p class="aide" style="margin:2px 0 8px">Son échelle (réglée dans « 3. Ses 5 humeurs ») : la ligne où tombe le score donne son humeur, son portrait et le ton de ses réponses et de ses rapports.</p>
+          <div class="defile"><table class="grille humeurs-tab"><thead><tr><th style="width:70px"></th><th style="width:170px">Humeur</th><th class="c" style="width:150px">Son score</th><th>Le ton qui va avec</th></tr></thead><tbody>
+          ${[1, 2, 3, 4, 5].map(n => `<tr class="${h === n ? 'maintenant' : ''}"><td><img src="${M.humeur(p, n)}" alt="" class="portrait-h" style="width:56px"></td><td>${J.hb(n)} <b>${esc(S.humeurs.bilans[n])}</b>${h === n ? `<br><span class="etiq vert">maintenant · ${J.pct(score)}</span>` : ''}</td>
+            <td class="c tr-cell ${h === n ? 'on h' + n : ''}">${J.borne(e[n])}</td><td>${esc(e[n].ton)}</td></tr>`).join('')}</tbody></table></div></div>
+        ${m && m.magasins && m.magasins.length ? `<div class="carte"><h2>Le scoring magasin par magasin</h2><div class="defile"><table class="grille" style="max-width:720px"><thead><tr><th>Magasin</th><th class="c">Score</th><th class="c">Humeur</th></tr></thead><tbody>
+          ${m.magasins.map(x => `<tr><td><b>${esc(x.magasin)}</b></td><td class="c">${J.pct(x.score)}</td><td class="c">${J.hb(x.humeur)} ${esc(S.humeurs.bilans[x.humeur])}</td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
+    },
     formation(p, f) {
       const C = S.fiche_champs;
       return `${f.propositions.length ? `<div class="carte" style="box-shadow:0 0 0 2px var(--rubis)"><h2>À valider (${f.propositions.length})</h2>${f.propositions.map(x => `<div class="prop" data-prop="${x.id}">

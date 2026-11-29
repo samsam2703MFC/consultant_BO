@@ -459,3 +459,4 @@
 2026-11-29T17:32:52Z Trooper : contrôles et rapport en un tableau de questions pondérées (points haut et bas, échelle et ton), bibliothèque d'API, assistant, ordres à Troop
 2026-11-29T17:24:49Z Production : envoi des proformas et réponses aux réclamations vers les boutiques (cron) ; API interne contrôlée par appareil, journal d'abord
 2026-11-29T17:43:48Z Trooper : la fiche d'un poste en tableau, et « Tester la réponse » sur chaque question
+2026-11-29T17:46:48Z Trooper : l'ordre des choses — 1. questions et contrôles, 2. le scoring (en tableau), 3. l'humeur et le ton
