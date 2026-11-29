@@ -67,8 +67,13 @@ function tr_fb_preparer(array $in, array $ctx): array {
     [$ids, $err] = tr_fb_pages((array) ($in['pages'] ?? []));
     if ($err !== null) return [$err, true];
     $image = $txt('image');
+    $logoDit = '';
     if ($txt('visuel') !== '') {   // le visuel composé au design system, vérifié puis rendu en PNG ici
-        try { [$png] = tr_visuel_rendre($txt('visuel')); $image = 'data:image/png;base64,' . base64_encode($png); }
+        // Le logo : celui du franchisé sur la Page d'UN magasin qui en a un ; sinon le logo officiel de la marque.
+        $logo = null;
+        if (count($ids) === 1 && $ids[0] !== 'marque') { try { $logo = tr_logo_franchise($ids[0]); } catch (Throwable $e) { $logo = null; } }
+        $logoDit = $logo !== null ? ' Logo : celui du franchisé.' : ' Logo : l\'officiel de la marque.';
+        try { [$png] = tr_visuel_rendre($txt('visuel'), $logo); $image = 'data:image/png;base64,' . base64_encode($png); }
         catch (InvalidArgumentException $e) { return [$e->getMessage(), true]; }
         catch (Throwable $e) { return ['visuel : ' . tr_sans_secret($e->getMessage()), true]; }
     }
@@ -81,7 +86,7 @@ function tr_fb_preparer(array $in, array $ctx): array {
         'params' => json_encode(['post' => (string) $d['post']['id'], 'titre' => (string) $d['post']['titre'], 'pages' => $d['apercu']['pages'] ?? [],
             'images' => $d['apercu']['images'] ?? []], JSON_UNESCAPED_UNICODE),
         'statut' => 'attente', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
-    return ["Post Facebook #$id prêt (brouillon dans le calendrier Social, sur $noms) : le PDG voit l'aperçu à l'écran. RIEN n'est publié. "
+    return ["Post Facebook #$id prêt (brouillon dans le calendrier Social, sur $noms) : le PDG voit l'aperçu à l'écran. RIEN n'est publié.$logoDit "
         . "Il le publie en touchant « Publier », ou en te le demandant en toutes lettres (« poste-le ») : alors seulement, publier_post_facebook.", false];
 }
 

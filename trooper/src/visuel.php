@@ -74,7 +74,7 @@ function tr_ds_texte(): string {
     foreach (TR_DS_POLICES as $p) $l[] = "- \"{$p[0]}\" : {$p[1]}";
     $l[] = "## Étiquettes du design system (forme, police, couleur du texte, fond, taille en px, rotation en °, position x/y en % du visuel)";
     foreach ($ds['etiquettes'] as $e) $l[] = "- $e";
-    $l[] = "## Logo (toujours, petit, en bas ou en haut, jamais déformé ; ratio 708×121) : <image href=\"logo-fonce\"/> sur fond clair, <image href=\"logo-clair\"/> sur fond foncé.";
+    $l[] = "## Logo OFFICIEL (toujours, petit, en bas ou en haut, jamais déformé ; ratio 708×121) : <image href=\"logo-fonce\"/> sur fond clair, <image href=\"logo-clair\"/> sur fond foncé. Sur la Page d'un magasin qui a son propre logo (Marketing → catalogue → boutique), le serveur met le logo du franchisé à sa place, dans la même case : laisse-lui une case assez haute (ratio inconnu, il est centré sans déformation).";
     $l[] = "## Illustrations du design system : <image href=\"ds-…\"/> par leur id (PNG, souvent détourées)";
     $par = [];
     foreach ($ds['illus'] as $id => $i) $par[$i['cat']][] = "$id ({$i['nom']})";
@@ -97,8 +97,9 @@ function tr_visuel_hote_admis(string $hote): bool {
 }
 
 /** Une image admise → data URI (PNG ou JPEG ; un WebP devient PNG). */
-function tr_visuel_image(string $href, array $ds): string {
-    if (isset($ds['logos'][$href])) $url = tr_ds_base() . $ds['logos'][$href]['src'];
+function tr_visuel_image(string $href, array $ds, ?string $logoFranchise = null): string {
+    if (isset($ds['logos'][$href]) && $logoFranchise !== null) $url = $logoFranchise;   // la Page d'un magasin qui a son logo
+    elseif (isset($ds['logos'][$href])) $url = tr_ds_base() . $ds['logos'][$href]['src'];
     elseif (isset($ds['illus'][$href])) $url = tr_ds_base() . $ds['illus'][$href]['src'];
     elseif (preg_match('#^https?://#i', $href)) {
         if (!tr_visuel_hote_admis((string) parse_url($href, PHP_URL_HOST))) throw new InvalidArgumentException("image refusée ($href) : seulement les logos et illustrations du design system, la médiathèque du Marketing et les photos du catalogue");
@@ -128,7 +129,7 @@ function tr_visuel_familles(string $v): array {
  * Vérifie le SVG contre le design system et le prépare au rendu (images en data:). Rend le SVG prêt ; lève
  * InvalidArgumentException avec la liste de ce qui n'est pas admis (Troop corrige et recommence).
  */
-function tr_visuel_verifier(string $svg): array {
+function tr_visuel_verifier(string $svg, ?string $logoFranchise = null): array {
     if (strlen($svg) > 400_000) throw new InvalidArgumentException('visuel trop lourd (400 Ko de SVG au plus)');
     if (preg_match('/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i', $svg)) throw new InvalidArgumentException('visuel refusé : DOCTYPE, entités et feuilles externes interdits');
     $ds = tr_ds();
@@ -178,7 +179,7 @@ function tr_visuel_verifier(string $svg): array {
         }
         if ($nom === 'image') {
             $href = trim($el->getAttribute('href') ?: $el->getAttributeNS($xlink, 'href'));
-            try { $data = tr_visuel_image($href, $ds); } catch (InvalidArgumentException $e) { $fautes[] = $e->getMessage(); continue; }
+            try { $data = tr_visuel_image($href, $ds, $logoFranchise); } catch (InvalidArgumentException $e) { $fautes[] = $e->getMessage(); continue; }
             $el->removeAttributeNS($xlink, 'href');
             $el->setAttribute('href', $data);
         }
@@ -188,8 +189,8 @@ function tr_visuel_verifier(string $svg): array {
 }
 
 /** Rend le visuel en PNG (×2) : rsvg-convert et les polices de la marque. Rend [png, largeur, hauteur]. */
-function tr_visuel_rendre(string $svg): array {
-    [$pret, [$l, $h]] = tr_visuel_verifier($svg);
+function tr_visuel_rendre(string $svg, ?string $logoFranchise = null): array {
+    [$pret, [$l, $h]] = tr_visuel_verifier($svg, $logoFranchise);
     $outil = trim((string) shell_exec('command -v rsvg-convert 2>/dev/null'));
     if ($outil === '') throw new RuntimeException('rendu des visuels indisponible : rsvg-convert absent du serveur (paquet librsvg2-bin)');
     $tmp = sys_get_temp_dir() . '/troop-visuel-' . bin2hex(random_bytes(6));
@@ -218,4 +219,32 @@ function tr_visuel_essai(): string {
     [$png, $l, $h] = tr_visuel_rendre($svg);
     return sprintf('visuels : design system lu (%d illustrations, %d couleurs, %d logos), rendu %d×%d en %.1f s (%d Ko)',
         count($ds['illus']), count($ds['palette']), count($ds['logos']), $l, $h, microtime(true) - $t, intdiv(strlen($png), 1024));
+}
+
+/**
+ * Le logo du franchisé (29/11/2026, Sam : « le logo de la marque doit être l'officiel, et en fallback s'il n'y a pas
+ * le logo du franchisé ») : celui que le Marketing garde pour la boutique (catalogue → boutique → logo, une image de
+ * la médiathèque ; GET /catalogue-charter/checks, `logoUrl`), relu une fois par jour. Null : pas de logo à elle, le
+ * visuel garde le logo officiel de la marque (DS_LOGOS).
+ */
+function tr_logo_franchise(string $shopId): ?string {
+    $c = json_decode((string) tr_reglage('logos.franchise', ''), true);
+    if (!is_array($c) || (int) ($c['quand'] ?? 0) < time() - 86400) {
+        $base = rtrim((string) (getenv('TROOPER_MARKETING_URL') ?: 'http://127.0.0.1/marketing/api/v1/marketing'), '/');
+        $j = tr_jeton_marketing();
+        [$code, $rep] = tr_get($base . '/catalogue-charter/checks', $j !== '' ? ['X-Marketing-Service: ' . $j] : []);
+        $d = json_decode($rep, true);
+        $shops = (array) ($d['data']['shops'] ?? $d['shops'] ?? []);
+        if ($code !== 200 || !$shops) return is_array($c) ? ($c['logos'][$shopId] ?? null) : null;
+        $logos = [];
+        foreach ($shops as $s) {
+            $url = trim((string) ($s['logoUrl'] ?? ''));
+            if ($url === '') continue;
+            foreach (array_filter([(string) ($s['erpShopId'] ?? ''), (string) ($s['id'] ?? '')]) as $k) $logos[$k] = $url;
+            $logos['nom:' . mb_strtolower(trim((string) ($s['name'] ?? '')))] = $url;
+        }
+        $c = ['quand' => time(), 'logos' => $logos];
+        tr_reglage_ecrire('logos.franchise', json_encode($c, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+    return $c['logos'][$shopId] ?? null;
 }

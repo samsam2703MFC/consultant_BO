@@ -169,6 +169,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   formats 1080×1350, 1080×1080, 1080×1920, 1200×630) et le rend en PNG ×2 (`rsvg-convert`, paquet `librsvg2-bin`
   installé par `deploy.sh`, polices de la marque dans `trooper/visuel/polices` par un `fonts.conf` à part). Le PNG part
   au module Social en `data:` (écrit sous ses uploads/). Essai à chaque déploiement : `worker.php visuel`.
+  **Le logo** (Sam : « le logo de la marque doit être l'officiel, et en fallback s'il n'y a pas le logo du
+  franchisé ») : le visuel pose le logo officiel (`logo-clair` / `logo-fonce`, DS_LOGOS) ; sur la Page d'UN magasin qui a
+  son logo dans le Marketing (catalogue → boutique, `GET /catalogue-charter/checks`, `logoUrl`, relu chaque jour,
+  `tr_logo_franchise`), le serveur met le logo du franchisé dans la même case.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

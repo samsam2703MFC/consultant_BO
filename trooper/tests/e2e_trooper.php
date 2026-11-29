@@ -31,6 +31,7 @@ putenv('TROOPER_SANS_SYNCHRO_AUTO=1');
 putenv('TROOPER_SOCIAL_URL=http://127.0.0.1:18935');
 putenv('TROOPER_SOCIAL_JETON=jeton-social-test');
 putenv('TROOPER_DS_URL=http://127.0.0.1:18935/');
+putenv('TROOPER_MARKETING_URL=http://127.0.0.1:18935');
 putenv("FAUX_SOCIAL_ETAT=$tmp/social.json");
 foreach (['ANTHROPIC_API_KEY', 'WSM_ANTHROPIC_API_KEY', 'GITHUB_TOKEN'] as $e) putenv($e);
 $faux = proc_open([PHP_BINARY, '-S', "127.0.0.1:$pf", __DIR__ . '/faux_claude.php'], [1 => ['file', "$tmp/faux.log", 'a'], 2 => ['file', "$tmp/faux.log", 'a']], $p1, null, null);
@@ -426,6 +427,12 @@ $dimV = $pngV !== '' ? getimagesizefromstring($pngV) : false;
 $apV = json_decode((string) tr_val("SELECT params FROM troop_actions WHERE genre = 'facebook' ORDER BY id DESC LIMIT 1"), true);
 ok('le visuel au design system est rendu en PNG ×2 (2160×2700) et part au module Social ; l\'aperçu montre l\'image publiée', !$ev && $dimV && $dimV[0] === 2160 && $dimV[1] === 2700
     && str_starts_with((string) ($apV['images'][0] ?? ''), 'https://social.test/uploads/'), $tv);
+$imgs = fn(): array => file_exists("$tmp/social.json.img") ? file("$tmp/social.json.img", FILE_IGNORE_NEW_LINES) : [];
+ok('sur la Page de Halle, qui a son logo : le logo du franchisé à la place du logo officiel', str_contains($tv, 'Logo : celui du franchisé') && in_array('/img/logo-halle.png', $imgs(), true)
+    && !in_array('/img/logo-white.png', $imgs(), true), $tv . ' | ' . implode(',', $imgs()));
+@unlink("$tmp/social.json.img");
+[$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'Fermé lundi', 'visuel' => $svgOk], ['question_id' => $qf]);
+ok('sur la page de la marque : le logo officiel', !$ev && str_contains($tv, "Logo : l'officiel de la marque") && in_array('/img/logo-white.png', $imgs(), true) && !in_array('/img/logo-halle.png', $imgs(), true), $tv);
 [$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace(['GC VANK', 'fill="#8D1D2C"'], ['Arial', 'fill="red"'], $svgOk)], []);
 ok('une police ou une couleur hors design system : refusé, et il dit quoi corriger', $ev && str_contains($tv, 'police hors design system : Arial') && str_contains($tv, 'couleur hors design system : red'), $tv);
 [$tv, $ev] = tr_outil_executer('preparer_post_facebook', (object) ['texte' => 'x', 'visuel' => str_replace('ds-p-croissant', 'https://example.com/photo.png', $svgOk)], []);

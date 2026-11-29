@@ -4,7 +4,15 @@
 // Le public du module : le catalogue du design system (extrait de tests/ds-catalogue.js) et ses images (PNG dessinés ici).
 $p = (string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 if ($p === '/ds-catalogue.js') { header('Content-Type: text/javascript'); readfile(__DIR__ . '/ds-catalogue.js'); exit; }
+// Le Marketing (même faux serveur) : les boutiques et leur logo (Halle en a un, Corbais non).
+if ($p === '/catalogue-charter/checks') {
+    header('Content-Type: application/json');
+    echo json_encode(['success' => true, 'data' => ['shops' => [['id' => 1, 'erpShopId' => 4, 'name' => 'Halle', 'logoUrl' => 'http://127.0.0.1:18935/img/logo-halle.png'],
+        ['id' => 2, 'erpShopId' => 6, 'name' => 'Corbais', 'logoUrl' => null]]]]);
+    exit;
+}
 if (preg_match('#^/img/[\w/.-]+\.png$#', $p)) {
+    file_put_contents((string) getenv('FAUX_SOCIAL_ETAT') . '.img', $p . "\n", FILE_APPEND);
     $im = imagecreatetruecolor(300, 120); imagefill($im, 0, 0, imagecolorallocate($im, 245, 239, 228));
     header('Content-Type: image/png'); imagepng($im); exit;
 }
