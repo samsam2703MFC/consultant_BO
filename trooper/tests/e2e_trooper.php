@@ -456,6 +456,8 @@ ok('les 60 danses du design (10 danses × 6 moments de la journée) sont livrée
 $js = file_get_contents(dirname(__DIR__) . '/public/trooper/app.js'); $css = file_get_contents(dirname(__DIR__) . '/public/trooper/app.css');
 ok('la danse : 5 s en plein écran, puis Troop revient', str_contains($js, 'const DANSE_MS = 5000;') && str_contains($js, 'function finDanse()')
     && str_contains($css, '#danse { position: fixed; inset: 0;') && count(array_filter(['D01-tres-tot', 'D02-tot', 'D03-midi', 'D04-apres-midi', 'D05-soir', 'D06-nuit'], fn($p) => str_contains($js, "'$p': ['#"))) === 6);
+ok('la danse montre le chiffre : « 112 % » de l\'objectif du jour (accueil et salutation le passent)', str_contains($js, "if (ev === 'danse') danser(d.pct);")
+    && str_contains($js, 'danser(j.objectif && j.objectif.pct)') && str_contains($js, "de l'objectif du jour") && str_contains($css, '#danse .danse-pct {'));
 tr_reglage_ecrire('objectif.jour', null);
 
 echo "Les visuels au design system\n";

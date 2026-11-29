@@ -253,9 +253,14 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 #danse { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--ciel, #BEEAF0);
   animation: danse-entree .3s ease-out; cursor: pointer; }
 #danse[hidden] { display: none; }
-#danse .ciel { flex: 3; }
+#danse .ciel { flex: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 20px 0; color: #1B1F4B; text-align: center; font-style: normal; }
+#danse.nuit .ciel { color: #fff; }
+#danse .danse-pct { font: 400 clamp(72px, 26vw, 140px)/1 var(--font-display); letter-spacing: .01em; animation: danse-pct .6s ease-out .15s both; }
+#danse .danse-obj { font: 500 18px/1.3 'Gotham', system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; }
+@keyframes danse-pct { from { opacity: 0; transform: scale(.6); } 70% { transform: scale(1.08); } to { opacity: 1; transform: none; } }
 #danse img { flex: none; width: 100%; max-height: 100%; object-fit: contain; display: block; }
 #danse .sol { flex: 1; background: var(--sol, #9ADBE4); }
 #danse.fin { opacity: 0; transition: opacity .4s ease-in; }
 @keyframes danse-entree { from { opacity: 0; transform: scale(1.04); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { #danse { animation: none; } #danse.fin { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #danse, #danse .danse-pct { animation: none; } #danse.fin { transition: none; } }
