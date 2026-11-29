@@ -238,3 +238,13 @@ textarea.zone { width: 100%; min-height: 90px; resize: vertical; margin-top: 8px
 #vue-troop:has(#onde.on) .robot .poste { animation: poste-parle .45s ease-in-out infinite alternate; transform-origin: 50% 85%; }
 @keyframes poste-parle { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-3px) rotate(1deg); } }
 @media (prefers-reduced-motion: reduce) { #vue-troop:has(#onde.on) .robot .poste { animation: none; } }
+
+/* L'équipe de Troop : un poste par ligne, son portrait, ce qu'il prend, ce dont il rend compte. */
+.equipe .eq-ligne { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--color-border, #E2DAD0); }
+.equipe .eq-ligne:first-of-type { border-top: 0; }
+.equipe .eq-ligne img { width: 72px; height: auto; flex: none; }
+.equipe .eq-ligne b { display: block; font-size: 14px; }
+.equipe .eq-ligne small { display: block; font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.equipe .eq-ligne small span { color: var(--color-text-muted); }
+#vue-troop.scene:has(#sous-bulle .equipe) .pile { margin-left: 12px; }
+#vue-troop.scene:has(#sous-bulle .equipe) .robot, #vue-troop.scene:has(#sous-bulle .equipe) .b.lui.actuel::after { visibility: hidden; }

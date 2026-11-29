@@ -215,6 +215,8 @@ function tr_contexte(array $conv, string $texte = ''): string {
     $l = ['Maintenant : ' . $jours[(int) date('w')] . ' ' . date('d.m.Y H:i') . ' (' . date_default_timezone_get() . ').'];
     if (tr_budget_niveau() >= 1) { $j = tr_budget_jour();
         $l[] = sprintf('Budget du jour presque épuisé (≈ %s € dépensés sur %s €) : réponds court, sans mission ni audit, et dis-le au PDG en une phrase.', tr_euros($j['depense']), tr_euros($j['budget'])); }
+    if ($texte !== '' && tr_presentation_demandee($texte))
+        $l[] = "Le PDG veut que tu présentes tes postes : à l'oral, nomme les six en une phrase chacun (ce qu'il fait, ce dont il rend compte), sans [[role:…]] ; l'écran montre déjà leurs fiches, pas besoin de [[ecran]].";
     if ($texte !== '' && tr_est_salutation($texte)) {
         $o = tr_objectif_jour();
         $l[] = 'Le PDG te salue. ' . ($o !== null ? "Le réseau est à {$o['pct']} % de l'objectif du jour ({$o['ca']} € réalisés sur {$o['objectif']} €). " : "Pas d'objectif du jour lisible : pas de chiffre. ")
@@ -375,6 +377,8 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         'humeur' => 'reflechit', 'cree' => tr_maintenant(), 'maj' => tr_maintenant()]);
     if ($emettre) $emettre('question', ['id' => $qid]);
     if ($emettre && ($rd = tr_role_devine($texte)) !== null) $emettre('role', ['role' => $rd, 'bilan' => 3]);   // le poste, tout de suite
+    $equipe = tr_presentation_demandee($texte);   // « présente tes postes » : la fiche de l'équipe, tout de suite
+    if ($emettre && $equipe) $emettre('equipe', ['roles' => tr_equipe()]);
     tr_message_ajouter((int) $conv['id'], 'user', [['type' => 'text', 'text' => $texte]]);
     tr_message_ajouter((int) $conv['id'], 'system', tr_contexte($conv, $texte));
     try {
@@ -387,6 +391,7 @@ function tr_parler(string $texte, ?callable $emettre = null, bool $nouvelle = fa
         throw $e;
     }
     $d = tr_decouper($r['texte']);
+    if ($equipe) { $d['equipe'] = tr_equipe(); $d['role'] = null; $d['portrait'] = null; }
     if (($r['stop'] ?? '') === 'refusal') { $d['humeur'] = 'gene'; if ($d['parole'] === '') $d['parole'] = 'Ça, je ne peux pas le traiter. Reformule autrement.'; }
     $mission = tr_val('SELECT id FROM troop_missions WHERE question_id = ? AND parent_id IS NULL ORDER BY id DESC LIMIT 1', [$qid]);
     $attente = (int) tr_val("SELECT COUNT(*) FROM troop_actions WHERE question_id = ? AND statut = 'attente'", [$qid]);

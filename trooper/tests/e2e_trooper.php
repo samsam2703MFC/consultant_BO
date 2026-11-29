@@ -437,6 +437,11 @@ ok('la page reçoit le poste tout de suite (événement « role »), avant la r�
     && strpos($corps, 'event: role') < strpos($corps, 'event: texte'), substr($corps, 0, 400));
 ok('une erreur de crédit Anthropic est dite en français, avec quoi faire', str_contains(tr_erreur_lisible('Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing'), 'Plus de crédit chez Anthropic'));
 
+[$c, $corps] = $http('POST', 'parler.php', ['texte' => 'présente-moi tous tes postes']);
+ok("« présente tous tes postes » : la fiche de l'équipe (6 postes, portrait, ce qu'ils font et rendent compte) arrive tout de suite, sans un poste seul",
+    $c === 200 && preg_match('/event: equipe\ndata: (\{.*\})/', $corps, $mq) === 1 && count(json_decode($mq[1], true)['roles'] ?? []) === 6
+    && !str_contains($corps, 'event: role') && str_contains($mq[1], 'Rend') === false && str_contains($mq[1], '"compte"'), substr($corps, 0, 300));
+
 echo "Les visuels au design system\n";
 $dsT = tr_outil_executer('design_system_visuels', (object) [], [])[0];
 ok('le design system lu à sa source (catalogue du module Social) : palette, polices, logos, illustrations', str_contains($dsT, '#8D1D2C Ruby') && str_contains($dsT, '"GC VANK"')
