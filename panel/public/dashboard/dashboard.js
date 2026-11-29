@@ -151,8 +151,8 @@
     if (S.vue === 'offres') { rendre(); if (force && window.DashOffres) { window.DashOffres.relire(); } return; }
     // Vendre › Analyse (15/11/2026) : le module lit lui-même (analyse.js) ; « ↻ Relire » relit tout, sans le cache partagé.
     if (S.vue === 'analyse') { rendre(); if (force && window.DashAnalyse) { window.DashAnalyse.relire(); } return; }
-    // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js) ; /meta pour le lien du calendrier des posts.
-    if (S.vue === 'marketing') { lireAux('meta', '/meta', false); rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
+    // Mon marketing (15/11/2026) : le module lit lui-même (marketing.js).
+    if (S.vue === 'marketing') { rendre(); if (force && window.DashMarketing) { window.DashMarketing.relire(); } return; }
     if (S.vue === 'social') { rendre(); if (force && window.DashReseaux) { window.DashReseaux.relire(); } return; }
     // Boîte mail (15/11/2026) : le module lit et écrit lui-même (boite.js) ; « ↻ Relire » relit la boîte.
     if (S.vue === 'boite') { rendre(); if (force && window.DashBoite) { window.DashBoite.relire(); } return; }
@@ -1007,26 +1007,6 @@
       m.ecart == null ? '' : (av ? 'ok' : 'ko'), '', J ? murSemaine(J) : '');
   }
 
-  /* Les non-conformités, en une cellule du mur : le nombre ouvert, et ce qui
-   * l'explique en une ligne. Le tiroir du bureau s'ouvre dessous. */
-  function murNC() {
-    const cle = cleNC(), D = S.aux[cle], f = ncFenetre();
-    const quand = f.jour ? 'hier' : (S.vue === 'semaine' ? 'cette semaine' : 'ce mois');
-    if (S.err[cle]) { return murC('Non-conformités', '—', esc(S.err[cle])); }
-    if (!D) { return murC('Non-conformités', '…', 'lecture du panel…'); }
-    if (D.indispo) { return murC('Non-conformités', '—', esc(D.motif || 'indisponible')); }
-    const L = ncLignes();
-    if (!L.length) {
-      return murC('Non-conformités', D.notees ? '0' : '—',
-        D.notees ? D.notees + ' tâche' + (D.notees > 1 ? 's' : '') + ' notée' + (D.notees > 1 ? 's' : '') + ' ' + quand + ', rien à reprendre'
-                 : 'aucun contrôle consigné ' + (f.jour ? 'ce jour-là' : 'sur cette période'),
-        D.notees ? 'ok' : '', 'ncdrop');
-    }
-    const ouverts = L.filter(x => x.etat.c !== 'ok').length;
-    return murC('Non-conformités', String(L.length),
-      `${esc(quand)} · ${ouverts ? `<span class="ko">${ouverts} à reprendre</span> · ` : ''}${D.notees} notée${D.notees > 1 ? 's' : ''}`,
-      ouverts ? 'wa' : 'ok', 'ncdrop');
-  }
 
   /* --- Commandes clients et livraisons --------------------------------------
    * Deux cellules du mur, une seule lecture. Zéro n'est pas une panne : quand
@@ -1043,51 +1023,7 @@
     return (c && c.arretee && c.retard > 2) ? 'copie arrêtée le ' + esc(fD(c.arretee.slice(0, 10))) : '';
   }
 
-  function murCommandes() {
-    const err = S.err['cmd|' + S.shop];
-    if (err) { return murC('Commandes clients', '—', esc(err)); }
-    const D = cmdEtat();
-    if (!D) { return murC('Commandes clients', '…', 'lecture des commandes…'); }
-    const C = D.commandes;
-    if (!C || C.indispo) { return murC('Commandes clients', '—', C ? esc(C.motif) : 'indisponible'); }
-    const gel = C.source === 'base' ? cmdGel(D) : '';
-    if (!C.enCours) {
-      return murC('Commandes clients', '0',
-        (C.derniere ? 'dernière le ' + esc(fD(C.derniere.slice(0, 10))) : 'aucune commande enregistrée')
-          + (gel ? ' · ' + gel
-            : (C.dormantes ? ' · ' + C.dormantes + ' fiche' + (C.dormantes > 1 ? 's' : '') + ' jamais clôturée' + (C.dormantes > 1 ? 's' : '') : '')),
-        gel ? 'wa' : '', 'cmddrop');
-    }
-    const bouts = [];
-    if (C.auj) { bouts.push(`<span class="ok">${C.auj} à retirer aujourd’hui</span>`); }
-    if (C.retard) { bouts.push(`<span class="ko">${C.retard} en retard</span>`); }
-    if (C.aVenir) { bouts.push(C.aVenir + ' à venir'); }
-    if (C.montant) { bouts.push(fE(C.montant)); }
-    return murC('Commandes clients', fN(C.enCours), bouts.join(' · '),
-      C.retard ? 'ko' : (C.auj ? 'ok' : ''), 'cmddrop');
-  }
 
-  function murLivraisons() {
-    const D = cmdEtat();
-    if (S.err['cmd|' + S.shop]) { return murC('Livraisons', '—', 'lecture impossible'); }
-    if (!D) { return murC('Livraisons', '…', 'lecture des livraisons…'); }
-    const L = D.livraisons;
-    if (!L || L.indispo) { return murC('Livraisons', '—', L ? esc(L.motif) : 'indisponible'); }
-    // Les livraisons n'ont aucune route côté panel : elles viennent toujours
-    // de la copie. Quand celle-ci est gelée, sa date passe devant le reste.
-    const gel = cmdGel(D);
-    if (!L.enRoute) {
-      return murC('Livraisons', '0',
-        gel || (L.derniere ? 'dernière reçue le ' + esc(fD(L.derniere.slice(0, 10))) : 'aucune commande fournisseur'),
-        gel ? 'wa' : '', 'cmddrop');
-    }
-    const p = L.prochaine ? L.prochaine.slice(0, 10) : null;
-    const tard = p && p < AUJ;
-    return murC('Livraisons', fN(L.enRoute),
-      (p ? (tard ? `<span class="ko">attendue le ${esc(fD(p))}</span>` : 'attendue le ' + esc(fD(p))) : 'sans date annoncée')
-        + ' · ' + (gel || (L.derniere ? 'dernière reçue le ' + esc(fD(L.derniere.slice(0, 10))) : '')),
-      tard ? 'ko' : 'wa', 'cmddrop');
-  }
 
   /** Le tiroir : les commandes à retirer d'abord, les livraisons ensuite. */
   function cmdTiroir() {
@@ -2349,13 +2285,6 @@
     S.rcMode = 'saisie'; try { localStorage.setItem('db.rcMode', 'saisie'); } catch (e) { /* stockage indisponible */ }
     S.invAct = null; S.invModale = null; invModaleRendre();
     S.vue = 'reclamation'; urlMaj(); charger(false);
-  }
-  function murInv() {
-    const I = invData(), cle = cleInv(), per = coPer();
-    if (!I) { return murC('Invendus', '…', S.err[cle] ? esc(S.err[cle]) : 'lecture de la poubelle…', '', 'invdrop'); }
-    if (!I.lu) { return murC('Invendus', '—', 'panel muet', '', 'invdrop'); }
-    if (!I.declare) { return murC('Invendus', '0', 'rien déclaré ' + (per ? 'sur ' + perLib() : ceJour()) + '<span class="dr"> · détail ▾</span>', '', 'invdrop'); }
-    return murC('Invendus', fK(I.cout), fN(I.pieces) + ' pièce' + (I.pieces > 1 ? 's' : '') + ' jetée' + (I.pieces > 1 ? 's' : '') + ' · ' + fK(I.caPerdu) + ' de valeur de vente' + `<span class="dr"> · ${S.invOuvert ? 'replier ▴' : 'détail ▾'}</span>`, 'ko', 'invdrop');
   }
   function murCanaux() {
     const C = canauxData(), cle = cleCanaux();
@@ -3998,8 +3927,6 @@
   // en caisse (`en_caisse`) ; inactive, c'est un brouillon. Le cockpit n'en garde rien.
   const PM_ETAT = { brouillon: ['Brouillon · inactive au panel', 'b'], en_caisse: ['En caisse', 'ok'],
     active: ['En caisse', 'ok'], a_venir: ['À venir', 'a'], terminee: ['Terminée', 'b'], inactive: ['Inactive au panel', 'b'] };
-  const PM_FILTRES = [['actives', 'Actives', e => e === 'active' || e === 'en_caisse'], ['a_venir', 'À venir', e => e === 'a_venir'],
-    ['brouillons', 'Brouillons', e => e === 'brouillon'], ['terminees', 'Terminées', e => e === 'terminee' || e === 'inactive'], ['toutes', 'Toutes', () => true]];
   // Le magasin est celui du dashboard (?shop=), lui seul (17/10/2026) : plus d'étape « Magasins ».
   // Les conditions du ticket (23/10/2026, les nouveaux paramètres du panel) : le canal, le seuil du ticket, la règle du
   // ticket (répétable, nombre maximal) — une étape à elles, avant la période. Le bon (24/10/2026) : une étape à lui,
@@ -4153,83 +4080,6 @@
     const cote = c => c && Object.assign({}, c, { cats: (c.cats || []).map(o => ({ id: o.id, nom: o.nom || nc.get(+o.id) || '' })),
       prods: (c.prods || []).map(o => ({ id: o.id, nom: o.nom || np.get(+o.id) || '' })), exclus: (c.exclus || []).map(o => ({ id: o.id, nom: o.nom || np.get(+o.id) || '' })) });
     return Object.assign({}, d, { x: cote(d.x), y: cote(d.y) });
-  }
-  /*
-   * Le tableau de la liste (23/10/2026, Sam : la proposition B, avec les deux colonnes Comptoir et Webshop de C) : une
-   * information par colonne. Dix colonnes par défaut ; « Colonnes » ajoute ou retire les autres, le choix est gardé
-   * dans ce navigateur. Les actions passent dans le menu « ⋯ » de la ligne.
-   * [clé, en-tête, classe, par défaut, bulle]
-   */
-  const PM_COLS = [['nom', 'Promotion', 'nm', true], ['origine', 'Origine', '', true], ['achete', 'Le client achète', '', true], ['recoit', 'Il reçoit', '', true],
-    ['comptoir', 'Comptoir', 'c', true, 'la promotion vaut en caisse au magasin'], ['webshop', 'Webshop', 'c', true, 'la promotion vaut sur les commandes en ligne (click & collect, livraison)'],
-    ['seuil', 'Seuil', 'r', true, 'montant minimal du ticket pour que la promotion se déclenche'], ['debut', 'Début', '', true], ['fin', 'Fin', '', true],
-    ['bon', 'Bon', 'c', true, 'déclenchée par un bon : la caisse ne l’applique qu’avec un de ses codes'],
-    ['statut', 'Statut', '', true], ['coef', 'Coef.', 'n', true, 'prix payé HT ÷ coût matière, le cas le plus serré'],
-    ['sorte', 'Sorte', '', false], ['creneaux', 'Créneaux', '', false], ['ticket', 'Par ticket', '', false], ['numero', 'N° au panel', 'r', false]];
-  const PM_ICO_DOTS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-  function pmColsVues() {
-    if (!S.pmCols) {
-      let v = null; try { v = JSON.parse(localStorage.getItem('db.pmCols') || 'null'); } catch (e) { v = null; }
-      S.pmCols = Array.isArray(v) ? v.filter(k => PM_COLS.some(c => c[0] === k)) : PM_COLS.filter(c => c[3]).map(c => c[0]);
-      if (!S.pmCols.includes('nom')) { S.pmCols.unshift('nom'); }
-    }
-    return S.pmCols;
-  }
-  function pmColsGarder() { try { localStorage.setItem('db.pmCols', JSON.stringify(S.pmCols)); } catch (e) { /* stockage indisponible */ } }
-  /** « 2 × Cookies », « 1 × ½ Tartes » : ce que le client achète. */
-  const pmAchete = x => Math.max(1, +x.q || 1) + ' × ' + (PM_PORTIONS[x.portion] ? PM_PORTIONS[x.portion].lib + ' ' : '') + esc(pmLib(x));
-  /** Ce qu'il reçoit : « le 3<sup>e</sup> à −50 % », « les 2 suivants offerts », « Café offert ». */
-  function pmRecoit(x, y) {
-    const xq = Math.max(1, +x.q || 1), yq = Math.max(1, +y.q || 1);
-    const gain = { FREE: yq > 1 ? 'offerts' : 'offert', FIXED_PRICE: 'à ' + fU(+y.valeur || 0), FIXED_AMOUNT_DISCOUNT: '−' + fU(+y.valeur || 0), PERCENTAGE_DISCOUNT: 'à −' + nf(+y.valeur || 0, 0) + ' %' }[y.type] || 'remisé';
-    if (pmMeme(x, y) && x.portion === y.portion) { return (yq > 1 ? 'les ' + yq + ' suivants ' : 'le ' + (xq + 1) + '<sup>e</sup> ') + gain; }
-    return (yq > 1 ? yq + ' × ' : '') + (PM_PORTIONS[y.portion] ? PM_PORTIONS[y.portion].lib + ' ' : '') + esc(pmLib(y)) + ' ' + gain;
-  }
-  /** Les valeurs d'une ligne, colonne par colonne (HTML), et ses actions. */
-  function pmValeurs(l) {
-    const P = S.aux[clePM()] || {}, min = (P.regles || {}).coefMin || 2, r = l.r || {}, d = l.d || null, mu = t => `<span class="mu">${t}</span>`;
-    let x = null, y = null;
-    if (l.sorte === 'xy') {
-      const D = d ? pmDepuis(d) : pmDuPanel(r);
-      x = pmEffectif(D.x); y = Object.assign(pmEffectif(D.y), { type: D.y.type, valeur: D.y.valeur });
-    }
-    const b = r.bundle || null;
-    // Sans restriction de canal au panel, la promotion vaut au comptoir comme au webshop.
-    const can = (d ? d.canaux : r.canaux) || null, ok = k => !can || can.includes(k);
-    const seuil = d ? d.seuil : r.seuil, rep = d ? d.repetable : r.repetable, max = d ? d.maxParTicket : r.maxParTicket;
-    const e = PM_ETAT[l.etat] || [l.etat, 'b'], num = d ? d.panelId : (l.src === 'panel' ? l.id : null);
-    const fin = l.au && !pmTjAu(l.au) ? esc(pmQuand(l.au)) : mu('sans fin');
-    const reste = l.au && (l.etat === 'active' || l.etat === 'en_caisse') ? Math.round((new Date(l.au.slice(0, 10) + 'T12:00:00') - new Date(AUJ + 'T12:00:00')) / 86400000) : null;
-    // Les actions : celles qui existaient sur la ligne, dans le menu.
-    const it = (attr, v, lib, cl) => `<button class="${cl || ''}" ${attr}="${esc(v)}">${lib}</button>`;
-    let actions = '';
-    if (l.src === 'mag') {
-      const dup = it('data-pmdup', 'mag:' + l.id, 'Dupliquer') + (d && d.bon ? it('data-pmbonvoir', l.id, 'Voir les codes du bon') : '');
-      if (l.etat === 'brouillon') { actions = it('data-pmedit', l.id, 'Reprendre') + dup + it('data-pmdel', l.id, 'Supprimer le brouillon', 'ko'); }
-      else if (l.etat === 'en_caisse') { actions = it('data-pmedit', l.id, 'Modifier') + dup; }
-      else { actions = dup; }
-    } else if (l.sorte === 'xy') { actions = it('data-pmdup', 'panel:' + l.id, 'Dupliquer en promotion du magasin'); }
-    // Le dashboard se lit (26/10/2026) : de ces actions, il ne garde que les codes du bon ; les autres sont au cockpit.
-    if (!EMBED_PM) { actions = d && d.bon ? it('data-pmbonvoir', l.id, 'Voir les codes du bon') : ''; }
-    return {
-      nom: `<b>${esc(l.nom)}</b>${d && d.bon ? ' <span class="pm-chip a" title="déclenchée par un bon">bon</span>' : ''}`,
-      bon: d && d.bon ? `<button class="pm-lien" data-pmbonvoir="${esc(l.id)}">codes</button>` : mu('—'),
-      origine: `<span class="pm-or ${l.src === 'mag' ? 'm' : 'r'}" title="${esc(l.qui)}">${l.src === 'mag' ? 'Magasin' : 'Marque'}</span>`,
-      achete: x ? pmAchete(x) : (b && b.items.length ? esc(b.items.join(' + ')) : mu('—')),
-      recoit: x ? pmRecoit(x, y) : (b && b.prix != null ? 'le lot à ' + fU(+b.prix) : mu('—')),
-      comptoir: ok('comptoir') ? '<span class="pm-oui">✓</span>' : mu('—'),
-      webshop: ok('webshop') ? '<span class="pm-oui">✓</span>' : mu('—'),
-      seuil: +seuil > 0 ? fU(+seuil) : mu('—'),
-      debut: l.du ? esc(pmQuand(l.du)) : mu('—'),
-      fin: reste != null && reste >= 0 && reste <= 7 ? `<span title="${reste === 0 ? 'dernier jour' : 'encore ' + reste + ' jour' + (reste > 1 ? 's' : '')}">${fin}</span>` : fin,
-      statut: `<span class="pm-chip ${e[1]}">${esc(e[0])}</span>`,
-      coef: pmCoefCellule(l, min),
-      sorte: l.sorte === 'bundle' ? 'Bundle' : 'X + Y',
-      creneaux: esc(d ? pmCreneauxTxt(d.creneaux) : (l.sorte === 'xy' || (r.creneaux || []).length ? pmCreneauxTxt(r.creneaux || []) : '—')),
-      ticket: rep ? (max ? esc(max) + ' fois max' : 'répétable') : '1 fois',
-      numero: num ? esc(num) : mu('—'),
-      actions,
-    };
   }
   /* La liste : les promotions de la marque et celles du magasin, toutes lues au panel, rangées par état. */
   function pmLignes() {
@@ -5075,14 +4925,6 @@
       .catch(e => { W.erreurs = [e.message]; })
       .finally(() => { W.envoi = false; rendre(); });
   }
-  function pmSupprimer(id) {
-    const l = ((S.aux[clePM()] || {}).demandes || []).find(o => o.id === id);
-    if (!l || !window.confirm('Supprimer le brouillon « ' + (l.nom || 'sans nom') + ' » ? Il est supprimé du panel.')) { return; }
-    fetch(API + '/exploitation/promos-magasin?shop=' + encodeURIComponent(S.shop) + '&id=' + encodeURIComponent(id), { method: 'DELETE', headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-      .then(r => r.json().catch(() => ({})).then(j => { if (!r.ok) { throw new Error(j.error || ('HTTP ' + r.status)); } }))
-      .then(() => { S.pmMsg = 'Supprimée du panel : « ' + esc(l.nom || 'sans nom') + ' ».'; lireAux(clePM(), cheminPM(), true); })
-      .catch(e => { S.pmMsg = 'Pas supprimée : ' + esc(e.message); rendre(); });
-  }
   /** Le produit choisi dans une liste de suggestions : son identifiant est au bout de l'étiquette (« · #123 »). */
   function pmProduitDe(v) { const m = /#(\d+)$/.exec(v || ''); const id = m ? +m[1] : 0; return (pmProduits() || []).find(p => +p.id === id) || null; }
   /** Dupliquer une promotion (« mag:<id> » du magasin, « panel:<id> » de la marque) : l'assistant s'ouvre sur la copie. */
@@ -5174,9 +5016,6 @@
   }
   function pmBrancher() {
     const on = (sel, ev, fn) => $.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => fn(el, e)));
-    on('[data-pmf-st]', 'click', el => { S.pmF = el.dataset.pmfSt; rendre(); });
-    on('[data-pmsorte]', 'change', el => { S.pmSorte = el.value; rendre(); });
-    on('[data-pmq]', 'input', el => { S.pmQ = el.value; rendre(); });
     on('[data-pmmsg]', 'click', () => { S.pmMsg = null; rendre(); });
     on('[data-pmnew]', 'click', () => pmOuvrir(pmNouvelle(), 1));
     // « + Nouveau bon » (24/10/2026) : l'assistant commence par le bon, puis enchaîne sur la promotion qu'il déclenche.
@@ -5188,39 +5027,10 @@
     on('[data-pmrelire]', 'click', () => pmRelire());
     on('[data-pmshop]', 'change', el => pmChoisirMagasin(el.value));
     on('[data-pmtableau]', 'click', () => pmSignaler('tableau'));
-    on('[data-pmedit]', 'click', el => {
-      const d = ((S.aux[clePM()] || {}).demandes || []).find(o => o.id === el.dataset.pmedit);
-      if (d) { pmOuvrir(pmDepuis(pmNommer(d)), PM_FIN); S.pmW.enCaisse = d.statut === 'en_caisse' ? (d.panelId || true) : null; if (d.bon) { pmBonCharger(S.pmW, d.id); } rendre(); }
-    });
-    on('[data-pmdup]', 'click', el => pmDupliquer(el.dataset.pmdup));
     on('[data-pmcoef]', 'click', el => pmCoefOuvrir(el.dataset.pmcoef));
     on('[data-pmcanm]', 'click', el => { S.pmCanM = el.dataset.pmcanm; rendre(); });
     on('[data-pmcanj]', 'click', el => { S.pmCanJ = +el.dataset.pmcanj; lireAux(clePMC(), cheminPMC(), false); rendre(); });
     if (S.pmC) { pmCoefRendre(); }
-    on('[data-pmdel]', 'click', el => { S.pmMenu = null; pmSupprimer(el.dataset.pmdel); });
-    on('[data-pmmenu]', 'click', (el, e) => { e.stopPropagation(); S.pmMenu = S.pmMenu === el.dataset.pmmenu ? null : el.dataset.pmmenu; S.pmColsOuv = false; rendre(); });
-    on('[data-pmcols]', 'click', (el, e) => { e.stopPropagation(); S.pmColsOuv = !S.pmColsOuv; S.pmMenu = null; rendre(); });
-    on('.pm-menu', 'click', (el, e) => e.stopPropagation());
-    on('[data-pmcol]', 'change', el => { const k = el.dataset.pmcol, v = pmColsVues();
-      S.pmCols = el.checked ? PM_COLS.map(c => c[0]).filter(c => c === k || v.includes(c)) : v.filter(c => c !== k); pmColsGarder(); rendre(); });
-    on('[data-pmcolsraz]', 'click', () => { S.pmCols = PM_COLS.filter(c => c[3]).map(c => c[0]); pmColsGarder(); rendre(); });
-    // Le menu « ⋯ » se cale sur son bouton, hors du cadre défilant du tableau (qui le couperait) ; au-dessus quand la
-    // place manque en bas.
-    const mn = $.querySelector('.pm-act .pm-menu');
-    if (mn) {
-      const rb = mn.previousElementSibling.getBoundingClientRect(), h = mn.offsetHeight;
-      mn.style.position = 'fixed'; mn.style.right = 'auto';
-      mn.style.left = Math.max(8, rb.right - mn.offsetWidth) + 'px';
-      mn.style.top = (rb.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, rb.top - 4 - h) : rb.bottom + 4) + 'px';
-    }
-    if ((S.pmMenu || S.pmColsOuv) && !S.pmMenuEcoute) {
-      // Un clic ailleurs, ou Échap, ferme le menu ouvert.
-      S.pmMenuEcoute = true;
-      const fermer = ev => { if (ev.type === 'keydown' && ev.key !== 'Escape') { return; }
-        document.removeEventListener('click', fermer); document.removeEventListener('keydown', fermer); window.removeEventListener('scroll', fermer, true); S.pmMenuEcoute = false;
-        if (S.pmMenu || S.pmColsOuv) { S.pmMenu = null; S.pmColsOuv = false; rendre(); } };
-      setTimeout(() => { document.addEventListener('click', fermer); document.addEventListener('keydown', fermer); window.addEventListener('scroll', fermer, true); }, 0);
-    }
     if (!S.pmW) { return; }
     const W = S.pmW, d = W.d;
     on('[data-pmfermer]', 'click', () => { if (window.confirm('Quitter sans enregistrer ?')) { S.pmW = null; if (EMBED_PM) { pmSignaler('tableau'); } rendre(); } });
@@ -8084,11 +7894,6 @@
     return `<nav class="page-tabs eqp-tabs db-eqp-tabs" aria-label="Mon équipe">${[['resp', 'Responsabilités'], ['planning', 'Planning'], ['primes', 'Primes']]
       .map(([k, l]) => `<button type="button" class="page-tabs__tab${k === 'primes' ? ' is-on' : ''}" data-eqponglet="${k}"${k === 'primes' ? ' aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
   }
-  /** Le calendrier des posts du magasin : l'espace boutique du Marketing (GET /meta → espaceBoutiqueUrl) ; '' : pas d'entrée. */
-  function postsUrl() {
-    const b = String((S.aux.meta || {}).espaceBoutiqueUrl || '');
-    return b ? b.replace(/\/?$/, '/') + 'calendrier?shop=' + encodeURIComponent(S.shop) : '';
-  }
   /** L'objectif du jour : le CA face à l'objectif du jour ; aujourd'hui, le trait marque la projection de fin de journée. */
   function railObjectif() {
     const cle = 'jourM|' + S.date, D = S.aux[cle];
@@ -8144,9 +7949,7 @@
     return `
       <div class="sidebar__head"><img class="sidebar__logo" src="../assets/img/logo.png" alt="L’Atelier By"><div class="sidebar__kicker">Dashboard magasin</div></div>
       <div class="db-rail-rep">${railObjectif()}${railGoogle()}</div>
-      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map(([g, L]) => `<div class="sidebar__group"><div class="sidebar__group-label">${g}</div>${L.filter(([v]) => v !== 'posts' || postsUrl()).map(([v, l, i]) => v === 'posts'
-        ? `<a class="sidebar__item" href="${esc(postsUrl())}" target="_blank" rel="noopener">${railIco(RAIL_ICO[i])}<span class="sidebar__item-label">${l}</span><span class="db-rail-ext" aria-hidden="true">↗</span></a>`
-        : `<button type="button" class="sidebar__item${railOn(v) ? ' is-active' : ''}" data-vue="${v}"${railOn(v) ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO[i])}<span class="sidebar__item-label">${l}</span>${v === 'offres' && S.ofN ? `<span class="sidebar__count">${S.ofN}</span>` : ''}${v === 'commandes' && S.cmdN ? `<span class="sidebar__count" title="À préparer aujourd’hui">${S.cmdN}</span>` : ''}${v === 'formation' && fcNouveaux() ? `<span class="sidebar__count">${fcNouveaux()} nouv.</span>` : ''}</button>`).join('')}</div>`).join('')}</div>${railCoffre()}`;
+      <div class="sidebar__groups"><div class="sidebar__group db-rail-boite${railIaOuvert() ? '' : ' db-rail-tu'}"><button type="button" class="sidebar__item${S.vue === 'boite' ? ' is-active' : ''}" data-vue="boite"${S.vue === 'boite' ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO.mail)}<span class="sidebar__item-label">Boîte mail</span>${S.bmN ? `<span class="sidebar__count">${S.bmN}</span>` : ''}</button>${railIaOuvert() ? '' : railTuto()}</div>${railIa()}${RAIL.map(([g, L]) => `<div class="sidebar__group"><div class="sidebar__group-label">${g}</div>${L.map(([v, l, i]) => `<button type="button" class="sidebar__item${railOn(v) ? ' is-active' : ''}" data-vue="${v}"${railOn(v) ? ' aria-current="page"' : ''}>${railIco(RAIL_ICO[i])}<span class="sidebar__item-label">${l}</span>${v === 'offres' && S.ofN ? `<span class="sidebar__count">${S.ofN}</span>` : ''}${v === 'commandes' && S.cmdN ? `<span class="sidebar__count" title="À préparer aujourd’hui">${S.cmdN}</span>` : ''}${v === 'formation' && fcNouveaux() ? `<span class="sidebar__count">${fcNouveaux()} nouv.</span>` : ''}</button>`).join('')}</div>`).join('')}</div>${railCoffre()}`;
   }
   /* --- Les paramètres (22/11/2026, Sam : « Mails et automatisations sont des paramètres : pour gagner de la place dans
    * le rail, une roue dans une icône carrée à gauche du Coffre-fort ; au clic, tous les paramètres dans une fenêtre type
@@ -8566,18 +8369,6 @@
     // Sur le rail, le détail de la valeur est le panneau de la vignette (15/11/2026) ; sans rail, le tiroir d'avant.
     if (!surRail) { h += rendValeur(); }
     if (S.vue === 'annee') { h += rendAnnee(); $.innerHTML = h; brancher(); return; }
-    if (S.vue === 'jour') {
-      if (S.err[kr]) { h += `<div class="db-err">Résultat : ${esc(S.err[kr])}</div>`; }
-      else if (d && !m) { h += `<div class="db-alerte">Ce magasin n’est pas dans la réponse de Résultat pour cette période.</div>`; }
-      h += rendJourA4(m, d, st, ks);
-      h += cqLoupe(false);
-      $.innerHTML = h;
-      brancher();
-      noteRestaurer(garde);
-      cqRestaurer(cqPos);
-      a4Viser();
-      return;
-    }
     // Semaine et Mois (16/11/2026, maquette A « quatre blocs ») : le chiffre, les jours, le résultat, les heures ; le reste
     // replié sous la page (qbPage). La note du jour, les tâches, le réseau, les leviers… s'y ouvrent à la demande.
     if (S.vue === 'semaine' || S.vue === 'mois') {
@@ -8593,29 +8384,9 @@
       cqRestaurer(cqPos);
       return;
     }
-    h += rendNC();
-    if (S.err[kr]) { h += `<div class="db-err">Résultat : ${esc(S.err[kr])}</div>`; }
-    // Le bandeau : la place du magasin dans le réseau, sans nommer les autres.
-    if (m) { h += rendBench(m, d); }
-    h += rendTaches();
-    h += rendCQ(false);
-    if (S.vue === 'mois') { h += rendLeviers(); }
-    // La barre du stock ne s'affiche plus en vues Semaine et Mois (10/10/2026) : elle reste dans Opérationnel.
-    h += `<div class="db-sec">Résultat — ${S.vue === 'jour' ? 'la journée' : (S.vue === 'semaine' ? 'la semaine' : 'le mois')}<small>${S.vue === 'jour' ? 'budget du jour, référence des mêmes jours, P&amp;L court' : 'objectif réparti par la pondération réseau, attendu à ce jour, P&amp;L'}</small></div>`;
-    if (!d && !S.err[kr]) { h += squelette(3); }
-    else if (d && !m) { h += `<div class="db-alerte">Ce magasin n’est pas dans la réponse de Résultat pour cette période.</div>`; }
-    else if (m) { h += rendPeriode(m, d); }
-    const autreJ = S.vue === 'jour' && S.jourH && S.jourH !== S.date;
-    h += `<div class="db-sec">Les heures — ${S.vue === 'jour' ? esc(fDL(dateH())) : 'ventes, matière, rémunération, marge nette'}<small>${S.vue === 'jour' ? 'heure par heure · cliquer un jour dans « le jour dans le mois » pour le lire' : 'moyenne par jour ouvert de la période, ou total'}</small>${autreJ ? `<button class="db-btn" data-jh="">↩ revenir au ${esc(fD(S.date))}</button>` : ''}</div>`;
-    if (S.err[ks]) { h += `<div class="db-err">Heures : ${esc(S.err[ks])}${(S.relances[ks] || 0) < 3 ? " — nouvelle lecture dans quelques secondes" : ""}</div>`; }
-    if (st && st.produits && st.produits.aSuivre) { h += `<div class="db-alerte">Tickets lus sur ${st.produits.jours.length} jour(s) sur ${st.produits.total} — la lecture continue, la page se complète toute seule.</div>`; }
-    if (!st && !S.err[ks]) { h += squelette(4); }
-    else if (st) { h += rendHeures(st); }
-    h += cqLoupe(false);
-    $.innerHTML = h;
-    brancher();
-    noteRestaurer(garde);
-    cqRestaurer(cqPos);
+    // Toutes les vues sont servies plus haut (29/11/2026 : la fin d'avant, Semaine et Mois d'avant « quatre blocs »,
+    // n'était plus atteinte). Une vue inconnue retombe sur l'Opérationnel.
+    S.vue = 'ops'; urlMaj(); charger(false);
   }
   /** Les six leviers du mois, une lecture pour tout le réseau (la même que Résultat › Mois au cockpit). */
   function cleLev() { return 'lev|' + S.date.slice(0, 7); }
@@ -8676,21 +8447,8 @@
       ${ligne(ht ? '= Résultat hors TVA' : '= Résultat', m.net == null ? esc(m.motifNet || 'non calculable') : '', m.net == null ? '—' : fS(m.net), fP(m.netPct), feuRes(m.netPct), barre(m.netPct), true, m.net != null && m.motifNet ? esc(m.motifNet) : '')}
     </div>`;
   }
-  function cascadeVieille(m) {
-    const ov = m.overhead == null ? null : m.overhead;
-    return `<div class="db-casc">
-      <div><div class="k">Chiffre d’affaires</div><div class="v">${fK(m.ca != null ? m.ca : m.realise)}</div><div class="s">${m.tickets != null ? [fN(m.tickets) + ' clients', panTxt(panDe(m))].filter(Boolean).join(' · ') : ''}</div></div>
-      <div><div class="k">− Coût matière</div><div class="v">${fK(m.coutMatiere)}</div><div class="s">${fP(m.coutMatierePct)} · food cost${m.coutMatiereSource && m.coutMatiereSource !== 'panel' ? ' · ' + esc(m.coutMatiereSource) : ''}</div></div>
-      <div><div class="k">= Marge brute</div><div class="v">${fK(m.margeBrute)}</div><div class="s">${fP(m.margeBrutePct != null ? m.margeBrutePct : (m.ca ? 100 * m.margeBrute / m.ca : null))}</div></div>
-      <div><div class="k">− Personnel</div><div class="v">${fK(m.labour)}</div><div class="s">${fP(m.labourPct)}${m.labourSource ? ' · ' + esc(m.labourSource) : ''}</div></div>
-      <div><div class="k">− Frais généraux</div><div class="v">${fK(ov)}</div><div class="s">${fP(m.overheadPct)}${m.overheadSource ? ' · ' + esc(m.overheadSource) : ''}</div></div>
-      <div><div class="k">= Résultat net</div><div class="v ${coul(m.net)}">${m.net == null ? '—' : fSK(m.net)}</div><div class="s">${m.net == null ? esc(m.motifNet || 'non calculable') : fP(m.netPct) + ' des ventes'}${m.net != null && m.motifNet ? ' · ' + esc(m.motifNet) : ''}</div></div>
-    </div>`;
-  }
 
-  /* Résultat › Jour, déplié pour le magasin : chaque carte de la journée,
-   * rendue à part. La vue Jour en une page (rendJourA4) les range chacune
-   * dans la liste déroulante de sa ligne. */
+  /* Résultat › Jour, déplié pour le magasin : chaque carte de la journée, rendue à part (Opérationnel, le téléphone). */
   /* « À compléter pour des chiffres justes » (10/10/2026) : sous les ventes par catégorie, ce qui manque dans
    * la caisse et le panel pour que la ventilation tombe juste — les lignes de caisse sans produit (à rattacher
    * à un produit), les remises sur ticket entier, et les produits vendus sans coût de recette (à chiffrer). */
@@ -8839,289 +8597,8 @@
     return P;
   }
 
-  /* --- La vue Jour en une page ---------------------------------------------
-   * Maquette A, retenue le 03/10/2026 : seize sections en quatre chapitres,
-   * une ligne chacune — la pastille du verdict, le titre, la valeur, la phrase
-   * qui la justifie, un mini-graphique — et la carte complète de la section
-   * dans une liste déroulante sous sa ligne. Des titres, pas des questions
-   * (demande du 03/10/2026). Une seule section ouverte à la fois : repliée,
-   * la journée tient dans une page A4. */
-  const A4_CHAP = [
-    ['ouv', 'Ouverture et contrôles', 'hier, les tâches, les photos, le stock'],
-    ['chiffre', 'Le chiffre du jour', 'les ventes, l’objectif, le résultat, le réseau'],
-    ['detail', 'Le détail des ventes', 'les canaux, les catégories, les offres, la poubelle'],
-    ['journee', 'La journée', 'les heures, l’équipe, le mois, la note'],
-  ];
-  const A4_VD = { ko: 'à reprendre', att: 'à surveiller', ok: 'en ordre', or: 'en ordre', neutre: 'pour information' };
-  /** La couleur d'un taux de marge brute, sur l'échelle des catégories. */
-  const a4Marge = t => { let c = MARGES[0].c; for (const p of MARGES) { if (t >= p.s) { c = p.c; } } return c === 'or' ? '#B0792A' : c; };
-  const a4Barres = (vals, coul, haut) => { const H = haut || 22, mx = Math.max(1e-9, ...vals.map(v => Math.abs(v || 0))); return `<span class="a4-mv" style="height:${H}px">${vals.map((v, i) => `<i style="height:${Math.max(2, H * Math.abs(v || 0) / mx).toFixed(1)}px;background:${coul(v, i)}"></i>`).join('')}</span>`; };
-  const a4Pile = segs => `<span class="a4-pile">${segs.filter(x => x[0] > 0).map(([p, c, t]) => `<i style="width:${Math.min(100, p).toFixed(1)}%;background:${c}"${t ? ` title="${esc(t)}"` : ''}></i>`).join('')}</span>`;
-  const a4Cases = (cls, titres) => `<span class="a4-cases">${cls.map((c, i) => `<i class="${c}"${titres ? ` title="${esc(titres[i])}"` : ''}></i>`).join('')}</span>`;
-  const a4Jauge = (pct, repere) => `<span class="a4-jauge"><i style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></i>${repere != null ? `<b style="left:${Math.max(0, Math.min(100, repere)).toFixed(1)}%"></b>` : ''}</span>`;
-  function a4Points(vals, moi) {
-    const v = vals.filter(x => x != null && isFinite(x));
-    if (v.length < 2 || moi == null) { return ''; }
-    const mn = Math.min(...v), e = Math.max(...v) - mn, pos = x => e > 0 ? 4 + 92 * (x - mn) / e : 50;
-    let vu = false;
-    return `<span class="a4-pts">${v.map(x => { const me = !vu && x === moi; if (me) { vu = true; } return `<i class="${me ? 'moi' : ''}" style="left:${pos(x).toFixed(1)}%"></i>`; }).join('')}</span>`;
-  }
-  const a4Puce = (cls, t) => `<span class="a4-puce ${cls || ''}">${t}</span>`;
-  const a4Lect = (cle, txt) => ({ v: '…', s: S.err[cle] ? esc(S.err[cle]) : txt, vd: 'neutre', mini: '' });
+  /** « 3 jours », « 1 jour » : un nombre et son mot, accordé. */
   const pl = (n, mot, motPl) => n + ' ' + (n > 1 ? (motPl || mot + 's') : mot);
-
-  /** Les seize lignes : le résumé de chaque section et sa carte complète. */
-  function a4Lignes(m, d, st, P, ks) {
-    const L = [];
-    const ajoute = (k, ch, t, x, corps) => L.push(Object.assign({ k, ch, t, corps: corps || '' }, x));
-    const kr = cleRes();
-    const attente = n => S.err[kr] ? `<div class="db-err">Résultat : ${esc(S.err[kr])}</div>` : squelette(n || 2);
-    const resume = f => !m ? { v: d ? '—' : '…', s: d ? 'ce magasin n’est pas dans la réponse de Résultat' : (S.err[kr] ? esc(S.err[kr]) : 'lecture du résultat…'), vd: 'neutre', mini: '' } : f();
-    const LH = st && Array.isArray(st.heures) ? st.heures.filter(x => x.ca > 0 || x.poste > 0) : [];
-
-    /* 1. Ouverture et contrôles */
-    ajoute('nc', 'ouv', 'Non-conformités d’hier', (() => {
-      const cle = cleNC(), D = S.aux[cle];
-      if (!D) { return a4Lect(cle, 'lecture d’hier…'); }
-      if (D.indispo) { return { v: '—', s: 'les avis des contrôles ne sont pas lisibles', vd: 'neutre', mini: '' }; }
-      const N = ncLignes(), hier = esc(fDL(veille()));
-      if (!N.length) {
-        return { v: D.notees ? 'Aucune' : '—', s: hier + (D.notees ? ' · ' + pl(D.notees, 'tâche') + ' ' + (D.notees > 1 ? 'notées' : 'notée') + ', rien à reprendre' : ' · aucune tâche notée'),
-          vd: D.notees ? 'ok' : 'neutre', mini: D.notees ? a4Puce('ok', D.notees + ' notée' + (D.notees > 1 ? 's' : '') + ' · 0 à reprendre') : '' };
-      }
-      const ouv = N.filter(x => x.etat.c !== 'ok').length;
-      return { v: String(N.length), s: hier + ' · ' + (ouv ? `<b class="ko">${ouv} à reprendre</b>` : 'toutes reprises') + ' · ' + D.notees + ' notée' + (D.notees > 1 ? 's' : ''),
-        vd: ouv ? 'ko' : 'ok', mini: a4Cases(N.map(x => x.etat.c === 'ok' ? 'ok' : 'ko'), N.map(x => x.tache || '')) };
-    })(), rendNC());
-
-    ajoute('taches', 'ouv', 'Tâches du jour', (() => {
-      const cle = 'taches|' + S.date, D = S.aux[cle];
-      if (!D) { return a4Lect(cle, 'lecture du panel…'); }
-      const T = tachesJour(D);
-      if (!T.length) { return { v: '—', s: D.indispo ? 'panel injoignable' : 'aucune tâche pour ce magasin ce jour', vd: 'neutre', mini: '' }; }
-      const faite = tacheFaite;
-      const bloq = t => t.statut === 'nonRendue' && (t.obligatoire != null ? !!t.obligatoire : /^CO-/i.test(String(t.checklist || '')));
-      const ctl = t => t.statut === 'aControler' || t.statut === 'aValider';
-      const nS = T.filter(tacheSansPhoto).length;
-      const nF = T.filter(faite).length, nB = T.filter(bloq).length, nC = T.filter(ctl).length, nA = T.length - nF - nB - nS;
-      const dern = T.filter(t => t.faitLe).sort((a, b) => String(b.faitLe).localeCompare(String(a.faitLe)))[0];
-      const rg = t => faite(t) ? (ctl(t) ? 3 : 4) : (bloq(t) ? 0 : (tacheSansPhoto(t) ? 1 : 2));
-      const O = T.slice().sort((a, b) => rg(a) - rg(b));
-      return { v: nF + ' / ' + T.length,
-        s: [nB ? `<b class="ko">${pl(nB, 'bloquante')} pas ${nB > 1 ? 'rendues' : 'rendue'}</b>` : '', nS ? `<b class="wa">${nS} cochée${nS > 1 ? 's' : ''} sans photo</b>` : '', nA > 0 ? nA + ' autre' + (nA > 1 ? 's' : '') + ' pas ' + (nA > 1 ? 'rendues' : 'rendue') : '', nC ? nC + ' à contrôler' : '',
-          dern ? 'dernière rendue à ' + esc(String(dern.faitLe).slice(11, 16)) + (dern.faitePar ? ' par ' + esc(dern.faitePar) : '') : ''].filter(Boolean).join(' · ') || 'toutes rendues',
-        vd: nB ? 'ko' : (nA || nS ? 'att' : 'ok'), mini: a4Cases(O.map(t => faite(t) ? (ctl(t) ? 'ctl' : 'ok') : (bloq(t) ? 'ko' : (tacheSansPhoto(t) ? 'mu' : 'att'))), O.map(t => (t.tache || '') + (tacheSansPhoto(t) ? ' · cochée sans photo' : ''))) };
-    })(), rendTaches());
-
-    ajoute('photos', 'ouv', 'Contrôles en photo', (() => {
-      const Q = cqListe();
-      if (Q === null) { return a4Lect('taches|' + S.date, 'lecture des photos…'); }
-      if (!Q.length) { return { v: '—', s: 'aucun contrôle en photo ce jour', vd: 'neutre', mini: '' }; }
-      const n = c => Q.filter(x => x.e.c === c).length;
-      const rendues = Q.length - n('ko') - n('mu'), notees = Q.filter(x => x.note != null);
-      const moy = notees.length ? notees.reduce((a, x) => a + x.note, 0) / notees.length : null;
-      return { v: n('ok') + ' / ' + rendues,
-        s: [(n('ok') > 1 ? 'conformes' : 'conforme') + ' sur ' + pl(rendues, 'rendue'), n('nc') ? `<b class="ko">${pl(n('nc'), 'écart')}</b>` : '', n('ctl') ? n('ctl') + ' à contrôler' : '', n('mu') ? `<b class="wa">${n('mu')} cochée${n('mu') > 1 ? 's' : ''} sans photo</b>` : '', n('ko') ? n('ko') + ' pas ' + (n('ko') > 1 ? 'rendues' : 'rendue') : '', moy != null ? 'moyenne ' + nf(moy, 1) + ' / 5' : ''].filter(Boolean).join(' · '),
-        vd: n('nc') ? 'ko' : (n('ctl') || n('ko') || n('mu') ? 'att' : 'ok'),
-        mini: a4Cases(Q.map(x => ({ ok: 'ok', nc: 'ko', ctl: 'ctl', ko: 'vide', mu: 'mu' })[x.e.c] || 'mu'), Q.map(x => cqNom(x))) };
-    })(), rendCQ(false));
-
-    ajoute('stock', 'ouv', 'Stock', (() => {
-      const E = stockEtat();
-      if (!E) { return a4Lect('stock|' + S.shop, 'lecture de l’inventaire…'); }
-      if (E.indispo) { return { v: '—', s: esc(E.motif), vd: 'neutre', mini: '' }; }
-      if (!E.n) { return { v: '—', s: 'pas d’inventaire dans le panel', vd: 'neutre', mini: '' }; }
-      return { v: E.alertes ? String(E.alertes) : (E.vieux ? E.jours + ' jours' : 'À jour'),
-        s: (E.alertes ? `<b class="ko">${E.alertes > 1 ? 'références' : 'référence'} sous le minimum</b>${E.ruptures ? ' · ' + E.ruptures + ' à zéro' : ''} · ` : (E.vieux ? 'inventaire non recompté · ' : '')) + stockSous(E),
-        vd: E.alertes ? 'ko' : (E.vieux ? 'att' : 'ok'),
-        mini: a4Puce(E.alertes ? 'ko' : (E.vieux ? 'att' : 'ok'), E.alertes ? E.alertes + ' en alerte' : (E.dernier ? 'compté le ' + fD(E.dernier.slice(0, 10)) : 'au complet')) };
-    })(), rendStock());
-
-    /* 2. Le chiffre du jour */
-    const TT = S.aux['tend|' + S.shop + '|' + S.date], TJ = TT && Array.isArray(TT.jours) ? TT.jours : [];
-    ajoute('ventes', 'chiffre', 'Ventes du jour', resume(() => {
-      // Aujourd'hui, l'écart se mesure face à J−7 arrêté à la même heure (08/10/2026) ; un jour passé, face au dernier même jour entier.
-      const J7 = d && d.estAujourdhui && m.j7 && m.j7.moment && m.j7.ca ? m.j7 : null;
-      const der = TJ.length ? TJ[TJ.length - 1] : null, dp = J7 ? 100 * (m.ca - J7.ca) / J7.ca : (der && der.ca ? 100 * (m.ca - der.ca) / der.ca : null);
-      const face = J7 ? `face au ${esc(fD(J7.date))} à ${esc(J7.moment)}` : (der ? `face au ${esc(fD(der.date))}` : '');
-      const mx = Math.max(0, ...LH.map(x => x.ca));
-      return { v: fK(m.ca),
-        s: [fN(m.tickets) + ' clients' + j7Delta(m), panTxt(panDe(m)), dp != null ? `<span class="${dp >= 0 ? 'ok' : 'ko'}">${dp >= 0 ? '+ ' : '− '}${fP(Math.abs(dp))}</span> ${face}` : '',
-          m.projection != null && m.projectionPart != null && m.projectionPart < 100 ? 'projection ' + fK(m.projection) : ''].filter(Boolean).join(' · '),
-        vd: 'neutre', mini: LH.length ? a4Barres(LH.map(x => x.ca), v => v === mx ? 'var(--color-primary)' : '#cfa3a9') : '' };
-    }), m ? P.tuiles : attente(1));
-
-    ajoute('objectif', 'chiffre', 'Objectif du jour', resume(() => {
-      if (!m.objectifJour) { return { v: '—', s: 'pas d’objectif du jour', vd: 'neutre', mini: '' }; }
-      const att = 100 * m.ca / m.objectifJour, ec = m.ca - m.objectifJour;
-      const R = S.aux['record|' + S.shop + '|' + S.date];
-      const attendu = m.projectionPart != null ? m.projectionPart : 100;
-      return { v: fP(att),
-        s: 'objectif ' + fK(m.objectifJour) + ' · ' + (ec >= 0 ? 'dépassé de <b>' + fK(ec) + '</b>' : 'il manque <b>' + fK(-ec) + '</b>' + (attendu < 100 ? ' · ' + fP(attendu) + ' de la journée écoulée' : ''))
-          + (R && R.meilleur ? ' · record des ' + esc(R.nom || 'jour') + 's : ' + fK(R.meilleur.ca) + ' le ' + esc(fD(R.meilleur.date)) : ''),
-        vd: ec >= 0 ? 'or' : (att >= attendu * 0.95 ? 'ok' : 'att'), mini: a4Jauge(att / 1.2, 100 / 1.2) };
-    }), (m ? P.objectif || '' : attente(1)) + objectifsCarte(false));
-
-    const se = (d && d.seuils) || {};
-    ajoute('resultat', 'chiffre', 'Résultat net', resume(() => {
-      if (m.net == null) { return { v: '—', s: esc(m.motifNet || 'P&L incomplet'), vd: 'neutre', mini: '' }; }
-      const trop = (v, s) => v != null && s != null && v > s;
-      return { v: fSK(m.net),
-        s: [fP(m.netPct) + ' des ventes', 'matière ' + (trop(m.coutMatierePct, se.food) ? `<b class="wa">${fP(m.coutMatierePct)}</b> pour un seuil de ${fP(se.food)}` : fP(m.coutMatierePct)),
-          'main-d’œuvre ' + (trop(m.labourPct, se.labour) ? `<b class="wa">${fP(m.labourPct)}</b>` : fP(m.labourPct)), 'frais ' + (trop(m.overheadPct, se.overhead) ? `<b class="wa">${fP(m.overheadPct)}</b>` : fP(m.overheadPct)),
-          m.invendus ? 'poubelle ' + fK(m.invendus) : ''].filter(Boolean).join(' · '),
-        vd: m.netPct >= 15 ? 'ok' : (m.netPct >= 5 ? 'att' : 'ko'),
-        mini: a4Pile([[m.coutMatierePct || 0, '#e5c9a0', 'matière'], [m.invendusPct || 0, '#8a5a2b', 'poubelle'], [m.labourPct || 0, '#B0792A', 'main-d’œuvre'], [m.overheadPct || 0, '#A32014', 'frais généraux'], [Math.max(0, m.netPct || 0), '#3f7a52', 'résultat']]) };
-    }), m ? P.pnl : attente(2));
-
-    ajoute('reseau', 'chiffre', 'Place dans le réseau', resume(() => {
-      const R = (d.magasins || []).filter(x => x.ouvert !== false);
-      if (R.length < 2) { return { v: '—', s: 'un seul magasin ouvert', vd: 'neutre', mini: '' }; }
-      const rang = k => { const v = valsRang(R, k, m); return m[k] == null || !v.length ? null : v.findIndex(x => x <= m[k]) + 1; };
-      const ord = n => n === 1 ? '1er' : n + 'e';
-      const rCa = rang('ca');
-      const premiers = [['clients', 'tickets'], [panDe(m).base === 'comptoir' ? 'panier hors pro' : 'panier', kPan(m)], ['marge brute', 'margeBrutePct'], ['résultat net', 'netPct']].filter(([, k]) => rang(k) === 1).map(([l]) => l);
-      const tete = R.map(x => x.ca).filter(x => x != null).sort((a, b) => b - a)[0];
-      return { v: rCa ? ord(rCa) + ' / ' + R.length : '—',
-        s: 'en chiffre d’affaires sur ' + R.length + ' magasins ouverts' + (premiers.length ? ' · <b>1er en ' + premiers.join(', ') + '</b>' : '') + (rCa > 1 ? ' · le 1er vend ' + fK(tete) : '') + ' · anonyme',
-        vd: rCa === 1 ? 'or' : 'neutre', mini: a4Points(R.map(x => x.ca), m.ca) };
-    }), m && d ? rendBench(m, d) : attente(1));
-
-    /* 3. Le détail des ventes */
-    ajoute('canaux', 'detail', 'Commandes et canaux', (() => {
-      const C = canauxData(), cle = cleCanaux();
-      if (!C) { return a4Lect(cle, 'lecture des commandes…'); }
-      if (C.indispo) { return { v: '—', s: 'panel muet', vd: 'neutre', mini: '' }; }
-      const J = C.jour, cc = J.cc || { n: 0, ca: 0 }, lv = J.liv || { n: 0, ca: 0 }, tot = (J.comptoir || 0) + (cc.ca || 0) + (lv.ca || 0);
-      const pc = tot ? 100 * (J.comptoir || 0) / tot : null;
-      return { v: pc != null ? nf(pc, 0) + ' % comptoir' : '—',
-        s: [cc.n ? 'click & collect ' + fK(cc.ca) + ' (' + cc.n + ')' : 'pas de click & collect', lv.n ? 'livraison ' + fK(lv.ca) + ' (' + lv.n + ')' : '', m && m.caPro ? 'clients pro ' + fK(m.caPro) : '',
-          C.aPreparer ? `<b class="wa">${C.aPreparer} à préparer</b>` : '', C.demain && C.demain.n ? 'demain : ' + pl(C.demain.n, 'commande') + ' (' + fK(C.demain.ca) + ')' : ''].filter(Boolean).join(' · '),
-        vd: C.aPreparer ? 'att' : 'neutre', mini: tot ? a4Pile([[pc, '#B8B2A8', 'comptoir'], [100 * (cc.ca || 0) / tot, '#1f5f8b', 'click & collect'], [100 * (lv.ca || 0) / tot, '#0f3b5c', 'livraison']]) : '' };
-    })(), m ? P.split : attente(1));
-
-    ajoute('categories', 'detail', 'Ventes par catégorie', (() => {
-      if (!st) { return a4Lect(ks, 'lecture des tickets…'); }
-      const G = {};
-      (st.categories || []).filter(c => c.v > 0).forEach(c => {
-        const g = String(c.groupe || c.nom || 'Autres').split(' · ')[0];
-        const x = G[g] || (G[g] = { nom: g, v: 0, vc: 0, m: 0, c: 0, inc: true });
-        // La marge sur la part chiffrée de chaque catégorie (10/10/2026) ; « inc » quand aucune ne l'est.
-        x.v += c.v; if (c.c != null && c.m != null) { x.inc = false; x.m += c.m; x.c += c.c; x.vc += c.vChiffre != null ? c.vChiffre : c.v; }
-      });
-      const Gs = Object.values(G).sort((a, b) => b.v - a.v), tot = Gs.reduce((a, x) => a + x.v, 0);
-      if (!Gs.length || !tot) { return { v: '—', s: 'pas de ventilation par catégorie pour ce jour', vd: 'neutre', mini: '' }; }
-      const C = Gs.filter(x => !x.inc && x.c), mb = C.reduce((a, x) => a + x.m, 0), caC = C.reduce((a, x) => a + x.vc, 0);
-      const pc = x => nf(100 * x.v / tot, 0) + ' %';
-      return { v: esc(Gs[0].nom),
-        s: pc(Gs[0]) + ' du CA' + (Gs[1] ? ' · puis ' + esc(Gs[1].nom.toLowerCase()) + ' ' + pc(Gs[1]) : '') + (Gs[2] ? ' et ' + esc(Gs[2].nom.toLowerCase()) + ' ' + pc(Gs[2]) : '') + (caC ? ' · marge brute ' + nf(100 * mb / caC, 0) + ' %' : ''),
-        vd: 'neutre', mini: a4Pile(Gs.map(x => [100 * x.v / tot, x.inc || !x.c || !x.vc ? '#B9B2A8' : a4Marge(100 * x.m / x.vc), x.nom])) };
-    })(), m ? P.categories : attente(3));
-
-    ajoute('offres', 'detail', 'Promotions et bundles', (() => {
-      const O = offresData(), cle = cleOffres(), PR = promoListe();
-      if (!O) { return a4Lect(cle, 'lecture des tickets…'); }
-      const K = O.kpi || {};
-      const jc = PR.length ? pl(PR.length, 'promotion') + ' de jour creux en cours' : '';
-      if (!O.offres.length) {
-        return { v: PR.length ? String(PR.length) : 'Aucune', s: [jc, 'pas de bundle vendu' + (PR.length ? '' : ', pas de promotion posée dans le cockpit')].filter(Boolean).join(' · '),
-          vd: 'neutre', mini: a4Puce('', PR.length ? 'jours creux' : 'rien en cours') };
-      }
-      const nV = O.offres.filter(o => (o.auj || {}).ca > 0 || (o.auj || {}).pieces > 0).length;
-      return { v: fK(K.caJour),
-        s: [pl(nV, 'offre') + ' ' + (nV > 1 ? 'vendues' : 'vendue') + ' ' + ceJour() + ' sur ' + O.offres.length, pl(K.bundles || 0, 'bundle') + ', ' + pl(K.promos || 0, 'promo'), K.aAjuster ? `<b class="wa">${K.aAjuster} à ajuster</b>` : '', jc].filter(Boolean).join(' · '),
-        vd: K.aAjuster ? 'att' : 'ok', mini: a4Puce(K.aAjuster ? 'att' : 'ok', O.offres.length + ' en cours') };
-    })(), offresCarte() + promosCarte(false));
-
-    ajoute('invendus', 'detail', 'Invendus et poubelle', (() => {
-      const I = invData(), cle = cleInv();
-      if (!I) { return a4Lect(cle, 'lecture de la poubelle…'); }
-      if (!I.lu) { return { v: '—', s: 'le panel ne rend pas la poubelle', vd: 'neutre', mini: '' }; }
-      if (!I.declare) {
-        return { v: '0 €', s: 'rien déclaré au panel ' + ceJour() + (S.date === AUJ ? ' · à encoder avant la fermeture' : '') + ' · le coût de ce qui est jeté se retranche du résultat', vd: 'att', mini: a4Puce('att', 'pas déclaré') };
-      }
-      const pc = m && m.ca ? 100 * I.cout / m.ca : null;
-      const vd = pc == null ? 'att' : (pc > 5 ? 'ko' : (pc > 2 ? 'att' : 'ok'));
-      return { v: fK(I.cout), s: [fN(I.pieces) + ' pièce' + (I.pieces > 1 ? 's jetées' : ' jetée'), fK(I.caPerdu) + ' de valeur de vente', pc != null ? fP(pc) + ' du CA' : ''].filter(Boolean).join(' · '),
-        vd, mini: a4Puce(vd === 'ok' ? '' : vd, fN(I.pieces) + ' pièce' + (I.pieces > 1 ? 's' : '') + ' jetée' + (I.pieces > 1 ? 's' : '')) };
-    })(), invCarte(false));
-
-    /* 4. La journée */
-    const autreJ = !!S.jourH && S.jourH !== S.date;
-    const corpsHeures = (autreJ ? `<div class="db-a4-ret">Les heures du ${esc(fDL(dateH()))}<button class="db-btn" data-jh="">↩ revenir au ${esc(fD(S.date))}</button></div>` : '')
-      + (S.err[ks] ? `<div class="db-err">Heures : ${esc(S.err[ks])}${(S.relances[ks] || 0) < 3 ? ' — nouvelle lecture dans quelques secondes' : ''}</div>` : '')
-      + (st && st.produits && st.produits.aSuivre ? `<div class="db-alerte">Tickets lus sur ${st.produits.jours.length} jour(s) sur ${st.produits.total} — la lecture continue, la page se complète toute seule.</div>` : '')
-      + (!st ? (S.err[ks] ? '' : squelette(4)) : rendHeures(st));
-    ajoute('heures', 'journee', 'Les heures', (() => {
-      if (!st) { return a4Lect(ks, 'lecture des heures…'); }
-      const V = (st.heures || []).filter(x => x.ca > 0);
-      if (!V.length || !st.meilleure) { return { v: '—', s: 'pas d’heure vendue ' + (autreJ ? 'le ' + esc(fD(dateH())) : 'ce jour'), vd: 'neutre', mini: '' }; }
-      const t = st.totaux || {}, b = st.meilleure, p = st.pire;
-      return { v: b.h + ' – ' + (b.h + 1) + ' h',
-        s: (autreJ ? '<b>lu le ' + esc(fD(dateH())) + '</b> · ' : '') + fSK(b.res) + ' de marge nette' + (p && p.h !== b.h ? ' · la moins bonne : ' + p.h + ' – ' + (p.h + 1) + ' h (' + fSK(p.res) + ')' : '') + ' · ' + fSK(t.res) + ' sur la journée',
-        vd: t.resPct == null ? 'neutre' : (t.resPct >= 20 ? 'ok' : (t.resPct >= 0 ? 'att' : 'ko')),
-        mini: a4Barres(V.map(x => x.res), v => v < 0 ? '#A32014' : (v === b.res ? '#1f5e2e' : '#8fbf9a')) };
-    })(), corpsHeures);
-
-    ajoute('equipe', 'journee', 'Qui est en poste', resume(() => {
-      const seuil = (d.seuils && d.seuils.labour) || 17, planT = Array.isArray(m.planning) ? m.planning : [], plan = planT.filter(p => !p.absence), nAbs = planT.length - plan.length;
-      if (m.labourPct == null && !plan.length) { return { v: '—', s: 'pas de planning dans le panel', vd: 'neutre', mini: '' }; }
-      const rouges = LH.filter(x => x.trav > x.ca * seuil / 100).map(x => x.h + ' h');
-      return { v: m.labourPct != null ? fP(m.labourPct) : '—',
-        s: ['du CA en coût du personnel, seuil ' + seuil + ' %', pl(plan.length, 'personne') + (m.planningHeures != null ? ', ' + nf(m.planningHeures, 1) + ' h' : '') + (nAbs ? ' (+' + nAbs + ' absente' + (nAbs > 1 ? 's' : '') + ')' : ''), rouges.length ? 'au-dessus du seuil : ' + rouges.join(', ') : 'aucune heure au-dessus du seuil'].join(' · '),
-        vd: m.labourPct == null ? 'neutre' : (m.labourPct <= seuil ? 'ok' : (m.labourPct <= seuil * 1.3 ? 'att' : 'ko')),
-        mini: LH.length ? a4Cases(LH.map(x => !x.ca ? 'mu' : (x.trav > x.ca * seuil / 100 ? 'ko' : 'okc')), LH.map(x => x.h + ' h · ' + (x.ca ? fP(100 * x.trav / x.ca) : '—'))) : '' };
-    }), m ? P.poste : attente(1));
-
-    ajoute('mois', 'journee', 'Le jour dans le mois', resume(() => {
-      const J = Array.isArray(m.serie) ? m.serie.filter(x => x.ouvert && x.netPct != null) : [];
-      const moi = J.find(x => x.date === S.date);
-      if (!moi) { return { v: '—', s: 'pas de marge nette pour ce jour', vd: 'neutre', mini: '' }; }
-      const rang = J.slice().sort((a, b) => b.netPct - a.netPct).findIndex(x => x.date === S.date) + 1;
-      const cumN = J.reduce((a, x) => a + (x.net || 0), 0), cumC = J.reduce((a, x) => a + (x.ca || 0), 0);
-      return { v: J.length < 2 ? '1er jour' : (rang === 1 ? 'Le meilleur' : rang + 'e sur ' + J.length),
-        s: fP(moi.netPct) + ' de marge nette · ' + (J.length < 2 ? 'premier jour ouvert du mois' : (rang === 1 ? 'meilleur' : rang + 'e') + ' des ' + J.length + ' jours ouverts du mois') + ' · ' + fK(cumN) + ' cumulés sur ' + fK(cumC) + ' de ventes',
-        vd: moi.netPct >= 40 ? 'or' : (moi.netPct >= 10 ? 'ok' : (moi.netPct >= 0 ? 'att' : 'ko')),
-        mini: a4Barres(J.map(x => x.netPct), (v, i) => J[i].date === S.date ? (v >= 40 ? '#B0792A' : 'var(--color-text)') : (v < 0 ? '#A32014' : '#9cc5a6')) };
-    }), m ? P.mois : attente(1));
-
-    ajoute('note', 'journee', 'Note du jour', (() => {
-      const cle = cleNote(), N = S.aux[cle];
-      if (!N) { return a4Lect(cle, 'lecture…'); }
-      const nt = N.note ? N.note.texte : '', n1 = N.n1 && Array.isArray(N.n1.notes) ? N.n1.notes.length : 0;
-      return { v: nt ? 'Écrite' : 'Pas de note',
-        s: nt ? esc(nt.length > 110 ? nt.slice(0, 110) + '…' : nt) + (N.note.par ? ' · ' + esc(N.note.par) : '')
-          : 'ce qui explique la journée, relu l’an prochain la même semaine' + (n1 ? ' · ' + pl(n1, 'note') + ' la même semaine l’an dernier' : ''),
-        vd: nt ? 'ok' : 'att', mini: a4Puce(nt ? 'ok' : 'att', nt ? '✎ écrite' : '✎ à écrire') };
-    })(), noteCarte(false));
-    return L;
-  }
-
-  function rendJourA4(m, d, st, ks) {
-    const P = m && d ? jourPieces(m, d, st) : {};
-    const L = a4Lignes(m, d, st, P, ks);
-    if (S.a4 && !L.some(x => x.k === S.a4)) { S.a4 = null; }
-    const n = v => L.filter(x => x.vd === v).length;
-    const puce = (cls, k, t) => k ? `<span class="a4-puce ${cls}"><i class="a4-vd ${cls}"></i>${k} ${t}</span>` : '';
-    let h = `<div class="db-a4c"><b>${L.length} sections</b>${puce('ko', n('ko'), 'à reprendre')}${puce('att', n('att'), 'à surveiller')}${puce('ok', n('ok') + n('or'), 'en ordre')}${puce('', n('neutre'), 'pour information')}<span class="sp"></span><span>un clic sur une ligne ouvre la section · un second clic la replie</span></div>`;
-    A4_CHAP.forEach(([c, t, s], i) => {
-      h += `<div class="db-a4h"><span class="n">${i + 1}</span><span class="t">${t}</span><small>${s}</small></div><div class="db-a4">`;
-      L.filter(x => x.ch === c).forEach(x => {
-        const on = S.a4 === x.k;
-        h += `<div class="db-a4l${on ? ' on' : ''}" data-a4="${x.k}" role="button" tabindex="0" aria-expanded="${on}"><i class="a4-vd ${x.vd}" title="${A4_VD[x.vd]}"></i><span class="t">${x.t}</span><span class="v ${x.vd}">${x.v}</span><span class="s">${x.s}</span><span class="mi">${x.mini || ''}</span><span class="fl">▾</span></div>`;
-        if (on) { h += `<div class="db-a4d">${x.corps || '<div class="db-note" style="padding:4px 4px 12px">Rien de plus à montrer pour ce jour.</div>'}</div>`; }
-      });
-      h += '</div>';
-    });
-    return h;
-  }
-  /** Après un clic : la ligne ouverte reste sous les yeux, même si celle qui se referme était au-dessus. */
-  function a4Viser() {
-    if (!S.a4Vise) { return; }
-    S.a4Vise = false;
-    const r = $.querySelector('.db-a4l.on');
-    if (r) { const b = r.getBoundingClientRect(); if (b.top < 0 || b.top > window.innerHeight - 120) { r.scrollIntoView({ block: 'start' }); } }
-  }
 
   /* Treemap « squarified » des catégories : surface = CA, couleur = écart à la référence. */
   /** Les échelles de couleur, une seule par mesure et sur les jetons d'état (Sam, 26/11/2026 : « uniformiser les échelles de
@@ -9938,50 +9415,6 @@
   function hDe(t) { const p = String(t || '0:0').split(':'); return (+p[0] || 0) + (+p[1] || 0) / 60; }
 
   /* Résultat › Semaine, Mois — le magasin déplié. */
-  /**
-   * La semaine ou le mois du magasin — comme le drop de Résultat dans le
-   * cockpit : huit chiffres (dont la projection de fin de période, le reste à
-   * faire par jour et le record), le calendrier coloré par l'atteinte de
-   * l'objectif de CHAQUE jour, puis le P&L et — au mois — le profil des jours.
-   * Les heures ont leur propre section juste en dessous.
-   */
-  function rendPeriode(m, d) {
-    const sem = S.vue === 'semaine';
-    const sansO = m.objectif == null;
-    const jours = Array.isArray(m.jours) ? m.jours : [];
-    const passes = jours.filter(j => j.passe && j.ca);
-    const restants = jours.filter(j => !j.passe && !j.ferme && !j.aujourdhui);
-    const nJ = Math.max(1, passes.length);
-    const proj = sansO || !m.attendu ? null : m.realise / m.attendu * m.objectif;
-    const record = passes.length ? passes.reduce((a, b) => b.ca > a.ca ? b : a) : null;
-    const pc = (a, b) => b ? 100 * a / b : 0;
-    const srcO = m.objectifSource === 'budget' ? 'budget validé' : (m.objectifSource === 'theorique' ? 'CA théorique de l’étude' : esc(m.objectifSource || ''));
-    let h = `<div class="db-tuiles huit">
-      ${tuile(sem ? 'CA de la semaine' : 'CA du mois', fK(m.realise), sansO ? 'pas de budget pour cette période' : 'objectif ' + fK(m.objectif) + ' (' + srcO + ') · attendu ' + fK(m.attendu))}
-      ${tuile('Atteinte', sansO ? '—' : fP(100 * m.realise / m.attendu), sansO ? '' : 'à ce jour · ' + fSK(m.ecart) + ' · ' + fN(Math.abs(m.clientsManquants)) + ' clients ' + (m.clientsManquants > 0 ? 'manquants' : 'd’avance'), sansO ? '' : (m.ecart < 0 ? 'vif' : 'bon'))}
-      ${tuile('Projection', proj == null ? '—' : fK(proj), proj == null ? '' : 'au rythme actuel · ' + fSK(proj - m.objectif) + ' vs objectif', proj == null ? '' : (proj < m.objectif ? 'vif' : 'bon'))}
-      ${tuile('Reste à faire', sansO ? '—' : fK(m.reste), sansO ? '' : (restants.length ? restants.length + ' jour' + (restants.length > 1 ? 's' : '') + ' · ' + fK(m.reste / restants.length) + ' par jour' : (sem ? 'semaine close' : 'mois clos')))}
-      ${tuile('Par jour ouvert', fE(m.realise / nJ), [fN(m.tickets / nJ) + ' clients', panTxt(panDe(m)).replace(' €', '\u00a0€')].filter(Boolean).join(' · '))}
-      ${tuile('Marge brute', m.margeBrutePct != null ? fP(m.margeBrutePct) : '—', fK(m.margeBrute || 0) + ' · matière ' + fP(m.coutMatierePct) + ' (seuil ' + fP((d.seuils || {}).food || 40) + ')')}
-      ${tuile('Résultat net', m.net == null ? '—' : fSK(m.net), m.net == null ? esc(m.motifNet || '') : fP(m.netPct) + ' des ventes', m.net == null ? '' : (m.net >= 0 ? 'bon' : 'vif'))}
-      ${tuile('Record', record ? fE(record.ca) : '—', record ? record.court + ' · ' + fN(record.tickets) + ' clients' + (record.objectif ? ' · ' + (pc(record.ca, record.objectif) >= 100 ? '+' : '') + Math.round(pc(record.ca, record.objectif) - 100) + ' % vs objectif' : '') : '', 'or')}
-    </div>`;
-    h += splitCarte(m);
-    h += offresCarte();
-    h += invCarte(false);
-    // Le calendrier (maquette A du 10/10/2026) : le bouton choisit TOUT — le chiffre en grand, la
-    // couleur, la jauge vers l'objectif, le titre et la légende. Le CA se juge face à l'objectif CA
-    // du jour, les clients face à l'objectif clients (objectif CA ÷ panier moyen de la période).
-    // La journée en cours n'est pas jugée (hachurée) ; un jour futur montre son objectif.
-    h += periodeCalendrier(m);
-    // Le P&L, et au mois le profil des jours à côté — deux cartes de même hauteur.
-    const pl = `<div class="db-card"><div class="ct"><span class="db-lab">Le P&amp;L ${sem ? 'de la semaine' : 'du mois'}</span></div>${cascade(m, d)}</div>`;
-    const prof = sem ? '' : periodeProfil(m);
-    h += prof ? `<div class="db-g2" style="grid-template-columns:1fr 1fr;margin-bottom:12px">${pl}${prof}</div>` : pl;
-    if (S.vue === 'mois') { h += rendRentab(); }
-    if (S.vue === 'semaine') { h += rendSemaines(); }
-    return h;
-  }
 
   /* --- Semaine et Mois en quatre blocs (16/11/2026, maquette A choisie par Sam : docs/maquettes/semaine-mois/) ---------
    * « Plus lisible, moins de données » : le chiffre (une jauge et quatre tuiles), les jours, le résultat, les heures et
@@ -12161,12 +11594,7 @@
     $.querySelectorAll('[data-ncgrp]').forEach(b => b.addEventListener('click', () => {
       const n = b.dataset.ncgrp; S.ncGrav[n] = !S.ncGrav[n]; rendre(); }));
     // Un jour cliqué dans « le jour dans le mois » se lit dans « les heures » : la vue en lignes ouvre celles-ci.
-    $.querySelectorAll('[data-jh]').forEach(el => el.addEventListener('click', () => { S.jourH = el.dataset.jh || null; S.heure = null; if (S.a4 === 'mois' && S.jourH) { S.a4 = 'heures'; S.a4Vise = true; } charger(false); }));
-    $.querySelectorAll('[data-a4]').forEach(b => {
-      const basculer = () => { S.a4 = S.a4 === b.dataset.a4 ? null : b.dataset.a4; S.a4Vise = true; rendre(); };
-      b.addEventListener('click', basculer);
-      b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); basculer(); } });
-    });
+    $.querySelectorAll('[data-jh]').forEach(el => el.addEventListener('click', () => { S.jourH = el.dataset.jh || null; S.heure = null; charger(false); }));
     $.querySelectorAll('[data-cmddrop]').forEach(b => b.addEventListener('click', () => { S.cmdOuvert = !S.cmdOuvert; rendre(); }));
     $.querySelectorAll('[data-rgdrop]').forEach(b => b.addEventListener('click', () => { S.rgOuvert = !S.rgOuvert; rendre(); }));
     $.querySelectorAll('[data-ctlret]').forEach(b => b.addEventListener('click', () => { S.vue = 'taches'; S.tjAllerRet = true; S.heure = null; S.jourH = null; urlMaj(); charger(false); }));
