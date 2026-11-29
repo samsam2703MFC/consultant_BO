@@ -453,6 +453,9 @@ tr_reglage_ecrire('objectif.jour', json_encode(['date' => date('Y-m-d'), 'quand'
 ok('sous 100 % : pas de danse', $j['danse'] === false);
 $danses = glob(dirname(__DIR__) . '/public/trooper/danses/trooper_D0*_DNS-*.svg');
 ok('les 60 danses du design (10 danses × 6 moments de la journée) sont livrées', count($danses) === 60);
+$js = file_get_contents(dirname(__DIR__) . '/public/trooper/app.js'); $css = file_get_contents(dirname(__DIR__) . '/public/trooper/app.css');
+ok('la danse : 5 s en plein écran, puis Troop revient', str_contains($js, 'const DANSE_MS = 5000;') && str_contains($js, 'function finDanse()')
+    && str_contains($css, '#danse { position: fixed; inset: 0;') && count(array_filter(['D01-tres-tot', 'D02-tot', 'D03-midi', 'D04-apres-midi', 'D05-soir', 'D06-nuit'], fn($p) => str_contains($js, "'$p': ['#"))) === 6);
 tr_reglage_ecrire('objectif.jour', null);
 
 echo "Les visuels au design system\n";

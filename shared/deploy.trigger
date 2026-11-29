@@ -438,3 +438,4 @@
 2026-11-29T11:23:20Z Trooper : le poste deviné dès la question, erreurs de l'API en français
 2026-11-29T11:27:21Z Trooper : « présente tes postes » montre la fiche de l'équipe
 2026-11-29T12:09:44Z Trooper : au-delà de 100 % de l'objectif du jour, Troop danse
+2026-11-29T12:13:48Z Trooper : la danse passe 5 s en plein écran, puis Troop revient

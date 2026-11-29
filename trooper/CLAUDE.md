@@ -204,8 +204,10 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   l'objectif du jour (`tr_objectif_jour`), Troop danse à l'ouverture (`accueil.php` renvoie `danse`) et quand le PDG le
   salue (événement SSE `danse`). Les clips sont ceux du design (`danses/`, 10 danses × 6 moments, SVG animés) : le pack
   suit l'heure (D01 5–7 h, D02 7–11 h, D03 11–14 h, D04 14–18 h, D05 18–22 h, D06 22–5 h), la danse est tirée au
-  hasard, 20 s puis le robot revient (`danser()` dans `app.js`, `window.Troop.danser()` pour l'essayer). Hors cockpit,
-  pas d'objectif, pas de danse.
+  hasard. Elle passe **5 s en plein écran** (Sam : « 5 s en plein écran en fond, puis revenir à Troop ») : le clip
+  entier à la largeur de l'écran, son ciel prolongé au-dessus et son sol en dessous (`DANSE_FONDS`), puis il s'efface
+  et Troop revient ; un toucher l'arrête (`danser()` / `finDanse()` dans `app.js`, `window.Troop.danser()` pour
+  l'essayer). Hors cockpit, pas d'objectif, pas de danse.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web
