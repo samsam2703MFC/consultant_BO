@@ -248,6 +248,25 @@ function amKpis(int $sid, string $du, string $au): ?array
         'panier' => round((float) ($c['avg_basket'] ?? 0), 2), 'articlesParTicket' => round((float) ($c['products_per_ticket'] ?? 0), 2)] : null;
 }
 
+/**
+ * La carte de fidélité du magasin (29/11/2026, audit du dashboard : l'assistant recevait, écrit en dur, « aucun : la carte
+ * fidélité n'est activée chez aucun client », démenti par Fidélité › Cartes) : les inscrits et les actifs du mois, lus
+ * comme la ligne du magasin dans Fidélité › Cartes › Le réseau (les statistiques de fidélité de TF Buddy, fcLire,
+ * marketing/src/fidelite_cartes.php). null si la lecture échoue : l'assistant ne dit alors rien des cartes.
+ */
+function amCarteFidelite(int $sid): ?array
+{
+    if (!function_exists('fcLire') || !function_exists('fcPeriode')) { return null; }
+    [$du, $au] = fcPeriode('mois');
+    try { [$st] = fcLire('/shops/' . $sid . '/loyalty/statistics?' . http_build_query(['from' => $du, 'to' => $au])); }
+    catch (Throwable $e) { return null; }
+    $p = is_array($st) ? ($st['participants'] ?? null) : null;
+    if (!is_array($p) || !isset($p['unique_customers'])) { return null; }
+    return ['inscrits' => (int) $p['unique_customers'], 'actifsCeMois' => (int) ($p['active_in_period'] ?? 0),
+        'periode' => $du . ' → ' . $au,
+        'source' => 'Fidélité › Cartes : les statistiques de fidélité du magasin dans TF Buddy (particuliers et entreprises)'];
+}
+
 /** La fiche de faits d'un magasin, gardée 10 minutes : une conversation ne relit pas l'ERP à chaque question. */
 function amFaits(int $sid): array
 {
@@ -333,9 +352,9 @@ function amFaits(int $sid): array
     if (function_exists('fpMagasin')) {
         try {
             $m2 = fpMagasin($sid, true, false);
-            $f['fidelite'] = ['clientsScannes' => $m2['scannes'], 'ticketsRattaches' => $m2['identifies'] . ' sur ' . $m2['tickets'] . ' (' . $m2['memoire'] . ' jours)',
-                'membresCarteActive' => 'aucun : la carte fidélité n’est activée chez aucun client',
-                'profils' => array_map(static fn ($p) => ['profil' => $p['nom'], 'condition' => $p['condition'], 'clients' => $p['clients'], 'part' => $p['part'] . ' %', 'panier' => $p['panier']], $m2['profils'])];
+            $f['fidelite'] = ['clientsScannes' => $m2['scannes'], 'ticketsRattaches' => $m2['identifies'] . ' sur ' . $m2['tickets'] . ' (' . $m2['memoire'] . ' jours)']
+                + (($carte = amCarteFidelite($sid)) !== null ? ['carteFidelite' => $carte] : [])
+                + ['profils' => array_map(static fn ($p) => ['profil' => $p['nom'], 'condition' => $p['condition'], 'clients' => $p['clients'], 'part' => $p['part'] . ' %', 'panier' => $p['panier']], $m2['profils'])];
         } catch (Throwable $e) { $m2 = null; $f['fidelite'] = 'illisible : ' . $e->getMessage(); }
     }
     // Les mesures des objectifs 2026 (18/11/2026) : food cost, personnel, clients scannés, menus, articles, panier —
