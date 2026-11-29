@@ -47,7 +47,8 @@ bas si besoin ; le but est d'arriver à 37 % en moyenne pondérée partout ; raj
 | Fichier | Ce que c'est |
 |---|---|
 | `marges-avant.png` | la page des jauges telle qu'elle est |
-| `marges-apres.png` | sous les jauges, « Les marges brutes » : le food cost pondéré par le CA et par le volume, l'objectif (37 % de food cost, soit 63 % de marge), ce qu'il faut gagner sur le coût, chaque magasin ; le tableau par tranche de marge (négative, 0–10, 10–20, 20–30, puis par 10 jusqu'à 70 et plus), produits, CA HT, volume, marge pondérée par le CA et par le volume, à gagner pour 37 % ; une tranche s'ouvre sur ses produits |
+| `marges-apres-graphique.png` | **la version graphique** (« fais un tableau plus graphique avec des colonnes de couleurs ») : une colonne par tranche, sa hauteur = la part du CA, un trait = la part du volume (même axe : des parts du total), la couleur = la place face à l'objectif (trois rouges sous l'objectif, du plus loin au plus proche ; gris autour de 63 % ; bleu au-dessus — rouge ↔ bleu plutôt que rouge ↔ vert, lisible pour les daltoniens ; palette vérifiée avec le validateur du skill dataviz), et sous chaque tranche ce qu'il faut gagner ; le tableau reste derrière « Voir le tableau » |
+| `marges-apres.png` | la première version, en tableau : sous les jauges, « Les marges brutes » : le food cost pondéré par le CA et par le volume, l'objectif (37 % de food cost, soit 63 % de marge), ce qu'il faut gagner sur le coût, chaque magasin ; le tableau par tranche de marge (négative, 0–10, 10–20, 20–30, puis par 10 jusqu'à 70 et plus), produits, CA HT, volume, marge pondérée par le CA et par le volume, à gagner pour 37 % ; une tranche s'ouvre sur ses produits |
 
 **Données réelles** (lecture seule, 29/11/2026) : les ventes par produit des 8 dernières semaines des 4 magasins, les seuls
 produits au coût complet (`margin_status` COMPLETE, coût et vente HT positifs), sans les formules : 295 produits,
