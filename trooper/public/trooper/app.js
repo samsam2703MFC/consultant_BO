@@ -553,7 +553,7 @@
     $('#r-modeles').onclick = async () => { try { await api('reglages.php?op=modeles'); toast('Liste relue'); reglages(); } catch (x) { toast(x.message); } };
     $$('[data-effort]').forEach(b => b.onclick = async () => { await ecr('effort', b.dataset.effort, 'Effort du travail : ' + b.textContent); reglages(); });
     $('#r-effort-auto').onclick = async () => { await ecr('effort.auto', e.effort_auto ? '0' : '1', e.effort_auto ? 'Extra pour tout' : 'Effort automatique'); reglages(); };
-    $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?', 'parle').then(() => { S.parle = false; }); };
+    $('#r-ecouter').onclick = () => { Voix.debloquer(); Voix.stop(); S.parle = true; humeur('salut'); Voix.dire('Hello ! Comment puis-je t\'aider ?', 'parle').then(() => { S.parle = false; }); };
     $('#r-voix').onchange = (ev) => ecr('voix.nom', ev.target.value, 'Voix changée');
     $$('[data-elmod]').forEach(b => b.onclick = async () => { await ecr('voix.elevenlabs_modele', b.dataset.elmod, 'Voix ElevenLabs : ' + b.textContent); reglages(); });
     $$('[data-ecoute]').forEach(b => b.onclick = async () => { S.scribeEnPanne = false; await ecr('ecoute.moteur', b.dataset.ecoute, 'Dictée : ' + b.textContent); reglages(); });
@@ -761,8 +761,10 @@
     const e = S.etat;
     if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre la roue en bas à droite, chef.'; }
     else {
-      // L'ouverture (29/11/2026, le PDG : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? »).
-      $('#bulle').textContent = 'Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?';
+      // L'ouverture (29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui. Comment
+      // puis-je t'aider ? ») : la phrase sans chiffre tout de suite, puis avec le chiffre du jour dès que le cockpit répond.
+      $('#bulle').textContent = 'Hello ! Comment puis-je t\'aider ?';
+      api('accueil.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) $('#bulle').textContent = j.texte; }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}

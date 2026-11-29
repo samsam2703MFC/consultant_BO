@@ -56,11 +56,13 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Règles dictées après la version 1** (`TR_CARACTERE_AJOUTS`, `src/caractere.php`) : écrites une fois dans
   `troop_regles` (auteur « pdg », nouvelle version du caractère), puis retouchables comme les autres ; une entrée
   « retirer » (7e champ) passe une règle existante en « retirée », une fois (marque `….retrait`).
-- **Salut chef, ton Iago** (29/11/2026, Sam : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On
-  construit quoi aujourd'hui ? On retire tous les sapeurs et compagnie. On garde un ton cynique type Iago (dans
-  Aladdin) ») : règles `salut_chef` (cette phrase quand le PDG salue ; le contexte la rappelle) et `ton_iago` ; les
-  règles de sapeur (`salutation`, `salutation_toujours`, 28/11) sont retirées, `api/salut.php` et la salutation
-  préparée en tâche de fond (`worker.php salut`) n'existent plus ; l'ouverture dit la phrase de toujours.
+- **Le salut de l'assistant, ton Iago** (29/11/2026, Sam : « on retire tous les sapeurs et compagnie. On garde un ton
+  cynique type Iago (dans Aladdin) », puis « il est l'assistant, donc il devrait lui dire : Hello, on est à xxx % de
+  l'objectif aujourd'hui. Comment puis-je t'aider ? ») : règles `salut_assistant` et `ton_iago` ; retirées : les
+  règles de sapeur (`salutation`, `salutation_toujours`) et `salut_chef`. Le chiffre : `tr_objectif_jour` (la journée
+  du jour de `/exploitation/periode` du cockpit : CA réalisé ÷ objectif du jour, gardé 5 min dans `objectif.jour` ;
+  null sans objectif ou hors cockpit — jamais inventé) ; `tr_phrase_accueil` ; `api/accueil.php` pour l'ouverture de
+  la page ; le contexte le donne quand le PDG salue. `api/salut.php` et `worker.php salut` n'existent plus.
 - **Les SMS par SMSAPI** (28/11/2026, Sam : « rajoute la possibilité d'envoyer des SMS via SMSAPI ») : `src/sms.php`.
   L'outil `envoyer_sms` PRÉPARE un SMS (`troop_actions`, genre `sms`) ; il ne part qu'après la confirmation du PDG à
   l'écran (`questions.php`, op confirmer). Jeton : roue → Clé API → SMSAPI (réglage secret `sms.smsapi_cle`), sinon

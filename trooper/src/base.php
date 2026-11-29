@@ -144,7 +144,7 @@ function tr_reglage_ecrire(string $cle, ?string $val, bool $secret = false): voi
 
 /** Les réglages tels que la page les voit : un secret devient « réglé » ou rien. */
 /** Les réglages internes (caches, listes) que la page n'affiche pas : l'état passait à 52 Ko avec les mots de Scribe. */
-const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste', 'ds.cache', 'logos.franchise'];
+const TR_REGLAGES_INTERNES = ['ecoute.mots_auto', 'ecoute.mots_auto_compte', 'credit.cache', 'modele.liste', 'ds.cache', 'logos.franchise', 'objectif.jour'];
 
 function tr_reglages_publics(): array {
     $out = TR_REGLAGES_DEFAUT;

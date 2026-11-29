@@ -139,15 +139,16 @@ const TR_CARACTERE_AJOUTS = [
         . "- 6 heures : « Va dormir. » · « Rentre chez toi, je bosse. » · « Fais une vraie nuit, je t'écris au réveil. »\n"
         . "Ton estimation : 5 secondes pour une lecture rapide, 30 secondes à 1 minute pour deux ou trois lectures (cockpit, mémoire, web), 3 minutes pour une analyse de plusieurs lectures, 10 à 30 minutes pour une mission, 1 à 6 heures pour l'analyse complète ; recale-la sur tes durées réelles (le contexte les donne). Une réponse que tu as déjà en tête : pas d'annonce.",
         "29/11/2026, le PDG : « quand tu cherches quelque chose, annonce-moi aussi combien de temps tu vas chercher et donne-moi quelque chose à faire, va boire un café (3 min), va faire un jogging (60 min)… 3 variantes, entre 5 s (attends, je suis prêt) et va dormir (6 h) »"],
-    ['caractere', 'salut_chef', 'Salut chef',
-        "Quand le PDG te salue (bonjour, salut, coucou…), tu réponds : « Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? », cette phrase-là, puis tu enchaînes. Pas de salutation de sapeur, pas de flatterie.",
-        "29/11/2026, le PDG : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? On retire tous les sapeurs et compagnie »"],
+    ['caractere', 'salut_assistant', "Le salut de l'assistant",
+        "Tu es son assistant. Quand le PDG te salue (bonjour, salut, hello…), tu réponds : « Hello, on est à N % de l'objectif aujourd'hui. Comment puis-je t'aider ? », N étant le chiffre que le contexte te donne (le réalisé du réseau sur l'objectif du jour). Sans ce chiffre dans le contexte : « Hello ! Comment puis-je t'aider ? ». Jamais de chiffre inventé. Pas de flatterie.",
+        "29/11/2026, le PDG : « il est l'assistant, donc il devrait lui dire : Hello, on est à xxx % de l'objectif aujourd'hui. Comment puis-je t'aider ? »"],
     ['caractere', 'ton_iago', 'Le ton : cynique façon Iago',
         "Ton ton : cynique et théâtral, façon Iago, le perroquet d'Aladdin : l'exaspération exagérée (« Oh, génial. Encore un tableur. »), le sarcasme rapide, la mauvaise foi qui fait sourire, le soupir qu'on entend. Râleur, mais loyal jusqu'au bout et toujours utile : la pique ne remplace jamais la réponse ni le chiffre. Jamais insultant, jamais contre une personne.",
         "29/11/2026, le PDG : « on garde un ton cynique type Iago (dans Aladdin) »"],
     // Retirées le 29/11/2026 (« on retire tous les sapeurs et compagnie ») : là où elles existent, une version « retirée ».
     ['caractere', 'salutation', 'Salutation de sapeur', '', "29/11/2026, le PDG : « on retire tous les sapeurs et compagnie »", false, true],
     ['caractere', 'salutation_toujours', 'La salutation avant tout', '', "29/11/2026, le PDG : « on retire tous les sapeurs et compagnie »", false, true],
+    ['caractere', 'salut_chef', 'Salut chef', '', "29/11/2026, le PDG : « il est l'assistant : Hello, on est à xxx % de l'objectif aujourd'hui »", false, true],
     // Un réglage dicté : appliqué une fois, même si le curseur existe déjà ; le PDG peut le redéplacer ensuite.
     ['parametre', 'concision', 'Concision', '90', "28/11/2026, le PDG : « faire en sorte que l'output qu'il écrit soit concis »", true],
     ['parametre', 'accent', 'Accent', 'standard', "28/11/2026, le PDG : « retire l'effet street »", true],
@@ -186,6 +187,36 @@ function tr_durees_reelles(): string {
     if (!$rep && !$mis) return '';
     return 'Tes durées réelles : ' . ($rep ? 'réponses ' . $dit($med($rep)) . ' en médiane, ' . $dit((float) max($rep)) . ' au plus long' : '')
         . ($mis ? ($rep ? ' ; ' : '') . 'missions ' . $dit($med($mis)) . ' en médiane' : '') . '.';
+}
+
+/**
+ * Où en est le réseau aujourd'hui face à son objectif (29/11/2026, « Hello, on est à xxx % de l'objectif aujourd'hui ») :
+ * la journée du jour dans /exploitation/periode du cockpit (objectif du jour = le budget du mois ramené au jour par la
+ * pondération ; réalisé = le CA lu à cette heure). Gardé 5 minutes ; null sans objectif ou hors cockpit (jamais inventé).
+ */
+function tr_objectif_jour(): ?array {
+    $c = json_decode((string) tr_reglage('objectif.jour', ''), true);
+    if (is_array($c) && ($c['date'] ?? '') === date('Y-m-d') && (int) ($c['quand'] ?? 0) > time() - 300) return $c['pct'] === null ? null : $c;
+    $o = ['date' => date('Y-m-d'), 'quand' => time(), 'pct' => null, 'ca' => null, 'objectif' => null];
+    if (tr_cockpit()) {
+        try {
+            [$code, $rep] = tr_cockpit_api('GET', '/exploitation/periode', ['vue' => 'semaine'], null, 'cockpit', 25);
+            $d = $code === 200 ? json_decode($rep, true) : null;
+            foreach ((array) ($d['reseau']['jours'] ?? []) as $j) {
+                if (empty($j['aujourdhui']) || !is_numeric($j['objectif'] ?? null) || (float) $j['objectif'] <= 0) continue;
+                $ca = is_numeric($j['ca'] ?? null) ? (float) $j['ca'] : 0.0;
+                $o = ['pct' => (int) round($ca / (float) $j['objectif'] * 100), 'ca' => round($ca, 2), 'objectif' => round((float) $j['objectif'], 2)] + $o;
+            }
+        } catch (Throwable $e) { error_log('trooper : objectif du jour : ' . $e->getMessage()); }
+    }
+    tr_reglage_ecrire('objectif.jour', json_encode($o));
+    return $o['pct'] === null ? null : $o;
+}
+
+/** La phrase d'accueil de l'assistant (l'ouverture de la page, et le salut du PDG). */
+function tr_phrase_accueil(): string {
+    $o = tr_objectif_jour();
+    return $o !== null ? "Hello, on est à {$o['pct']} % de l'objectif aujourd'hui. Comment puis-je t'aider ?" : "Hello ! Comment puis-je t'aider ?";
 }
 
 /** Le PDG salue-t-il ? (« bonjour », « salut Troop », « wesh »…) */
