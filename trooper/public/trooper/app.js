@@ -761,10 +761,8 @@
     const e = S.etat;
     if (e && !e.cle.connectee) { humeur('fache'); $('#bulle').textContent = 'Il me manque la clé Anthropic. Ouvre la roue en bas à droite, chef.'; }
     else {
-      // L'ouverture : une salutation de sapeur toujours nouvelle, préparée d'avance (28/11/2026, « il ne doit pas oublier la
-      // phrase de sapeur »). La première fois, ou sans réseau, la phrase de toujours ; la dernière réponse est dans Questions.
+      // L'ouverture (29/11/2026, le PDG : « pour me parler : Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd'hui ? »).
       $('#bulle').textContent = 'Salut chef ! Moteurs chauds, antennes branchées. On construit quoi aujourd\'hui ?';
-      api('salut.php').then(j => { if (j.texte && !S.occupe && !S.qCourante) { $('#bulle').textContent = j.texte; humeur('salut'); } }).catch(() => {});
     }
     if (e && !e.derniere && e.cle.connectee) humeur('bienvenue');
     try { surveillerMissions(await api('questions.php')); } catch (x) {}

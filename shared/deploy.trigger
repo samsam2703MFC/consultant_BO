@@ -432,3 +432,4 @@
 2026-11-29T10:45:55Z Trooper : il lit tout le module Social (social_lire)
 2026-11-29T10:51:19Z Trooper : les rôles (6 postes × 5 humeurs) selon la question, la matrice de qui fait quoi et rend compte de quoi
 2026-11-29T10:57:46Z Trooper : les personnages des postes (second jeu du design) à la place du robot
+2026-11-29T11:02:56Z Trooper : « Salut chef ! Moteurs chauds… », ton cynique façon Iago, plus de sapeur
