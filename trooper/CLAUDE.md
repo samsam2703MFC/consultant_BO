@@ -333,6 +333,26 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
   Test : `php trooper/tests/controles_auto.php`.
 - **Le back office au bureau** (Sam : « optimisé pour un ordinateur : toute la largeur, et un rail ») : un rail fixe à
   gauche (Qui, Les postes, Troop, Suivi), le contenu sur toute la largeur, grilles larges ; sur un téléphone, une bande.
+- **Une page par poste, des onglets pour chaque partie du poste** (29/11/2026, Sam : « pour les postes, une page par
+  fonction et les onglets pour chaque fonction du poste ») : le rail du back office a une entrée par poste (portrait, nom,
+  pastille des propositions à valider) ; sa page (`#poste:<id>/<onglet>`, `pagePoste` d'`admin/admin.js`) a les onglets
+  Résumé (chiffres, son rôle, ses 5 humeurs, derniers rapports), Fiche, Ses 5 humeurs, Formation (à valider, Former
+  maintenant, leçons), Rapport, Contrôles, Historique. « Tous les postes » et « Tous les rapports » restent les vues
+  d'ensemble ; le tiroir « Fiche et formation » n'existe plus. Les morceaux communs : `M` d'`admin.js`.
+- **Tout en tableaux au back office** (Sam : « points de contrôle et rapport doivent être en tableaux », puis « les rapports
+  du cockpit dans un tableau, les KPI qu'il prend et les demandes à l'API qu'il génère, pour tous les postes ») :
+  - les points de contrôle (# | le point | où le vérifier) et le modèle du rapport (en-tête, # | section | ce qu'il y
+    met et où il le lit, graphique) sont des tableaux qu'on modifie ligne par ligne (+ / ✕) ; ils sont relus et
+    réécrits dans le MÊME texte de la fiche (`T` d'`admin.js` : « - question → source », « 1. Section : contenu ») —
+    rien ne change pour le serveur ni pour le sous-agent ; l'aller-retour des six fiches d'origine est exact ;
+  - le rapport du cockpit d'un poste : un tableau des 22 blocs (pris, levier, les KPI qu'il prend, seuil, source lue
+    par le cockpit — `TR_BLOCS_KPI`, `src/rapports_cockpit.php`) ; pour tous les postes, la matrice blocs × postes de
+    « Tous les rapports » (cocher, Enregistrer) ;
+  - les appels à l'API que génère le rapport d'un poste (`tr_rapport_appels`, dans `tr_rapports_bo` → `appels`) :
+    l'aperçu `POST /api/cockpit/rapports/apercu` (son corps : blocs, période, A-1 ; jamais d'e-mail), `GET
+    /rapports/run/{id}`, les routes de ses contrôles automatiques, celles que citent ses points de contrôle et son modèle
+    (cockpit, ou `/social` pour le community manager) ; un tableau par poste et celui de tous les postes ;
+  - les contrôles automatiques et les derniers rapports sont aussi en tableaux.
 - **La danse, mieux** (Sam : « j'ai 100 % et il ne danse pas » — le serveur disait oui, la page ne regardait qu'à
   l'ouverture et pas quand une question était en cours) : à l'ouverture toujours, et la page revérifie toutes les
   5 minutes : il danse dès que l'objectif est atteint, une fois par jour (`localStorage` `troop.danse`).

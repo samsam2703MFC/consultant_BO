@@ -33,6 +33,68 @@ const TR_RAPPORT_BLOCS = [
     'recruteur'             => ['labour-caetp', 'xp-classement'],
 ];
 
+/** Ce que chaque bloc du cockpit donne au poste (29/11/2026, Sam : « les rapports du cockpit dans un tableau, et les KPI
+ *  qu'il prend, pour tous les postes ») : le levier, les KPI, le seuil (référentiel des KPI du cockpit, con_kpi_def,
+ *  Paramètres ; défaut entre parenthèses) et la source que le cockpit lit — consultant/src/rapports.php, rapBloc. */
+const TR_BLOCS_KPI = [
+    'trafic-ca'          => ['trafic', 'CA de la période, cumul du mois, A-1, écart, objectif du mois, reste à faire, projection', 'objectif du mois du magasin', 'ventes du panel (période et fenêtre de comparaison), objectifs du mois'],
+    'trafic-clients'     => ['trafic', 'Clients par jour, écart à la moyenne du réseau', 'écart trafic-clients (−10 %)', 'KPI du mois du panel'],
+    'trafic-passage'     => ['trafic', 'Passage clients par jour : magasin, réseau, comparaison', '—', 'ventes du panel, fenêtre de comparaison'],
+    'trafic-nvn1'        => ['trafic', 'CA N face à N-1, écart en %', 'écart nvn1 (−5 %)', 'réseau du panel (semaine)'],
+    'recurrence-panier'  => ['récurrence', 'Ticket moyen, articles par ticket, écart au réseau', 'écart panier (−5 %)', 'KPI du mois du panel'],
+    'recurrence-avis'    => ['récurrence', 'Note Google, nombre d\'avis, avis 5★ manquants pour la cible', 'note Google cible (4,5)', 'réputation Google'],
+    'xp-ticket'          => ['expérience', 'Ticket moyen : magasin, réseau, comparaison', '—', 'ventes du panel, fenêtre de comparaison'],
+    'xp-bilan'           => ['expérience', 'Tâches de la période : rendues, notées, sans photo, par tâche', '—', 'tâches et contrôles photo'],
+    'xp-taches'          => ['expérience', 'Tâches notées sous le seuil, avec leur fiche photo', 'note des tâches (3 / 5)', 'tâches et contrôles photo'],
+    'xp-classement'      => ['expérience', 'Taux d\'exécution des tâches, classement du réseau', 'taux des tâches (80 %)', 'classement des tâches'],
+    'food-cost'          => ['food cost', 'Food cost du mois en %', 'cible food cost du réseau', 'heatmap de marge du panel'],
+    'food-stock'         => ['food cost', 'Stocks négatifs (articles, quantités)', 'stock < 0', 'stocks'],
+    'labour-caetp'       => ['labour cost', 'CA par ETP du mois, ETP planifiés', 'CA / ETP (13 000 €)', 'réseau du panel (mois), plannings'],
+    'overhead-jours'     => ['overhead', 'Jours à résultat net négatif', 'jours rouges (3)', 'rentabilité par jour'],
+    'rentab-heatmap'     => ['overhead', 'Résultat net par jour et par magasin', '—', 'rentabilité par jour'],
+    'kpi-derives'        => ['transverse', 'KPI personnalisés (formules du catalogue)', 'seuils du catalogue', 'catalogue des KPI'],
+    'kpi-table'          => ['transverse', 'Indicateurs encodés, par magasin', 'seuils de la table KPI', 'table KPI'],
+    'kpi-tuiles'         => ['transverse', 'Les KPI marqués « au rapport », en grand', 'seuils de la table KPI', 'table KPI'],
+    'crois-combos'       => ['récurrence', 'Croisements A × B : valeur, target, écart', 'target du combo', 'croisements (con_combo)'],
+    'kpi-heatmap'        => ['transverse', 'KPI quotidiens sur 7 jours, magasin par magasin', 'échelle du KPI', 'table KPI, tâches du jour'],
+    'royalties-retard'   => ['transverse', 'Redevances en retard : montant, jours de retard', 'échéance dépassée', 'facturation des magasins'],
+    'centrale-commandes' => ['transverse', 'Commandes fournisseurs à passer, montants estimés', 'besoins courants', 'centrale d\'achat'],
+];
+
+/**
+ * Les appels à l'API que génère le rapport d'un poste : l'aperçu du cockpit et sa lecture, les routes de ses contrôles
+ * automatiques, celles que citent ses points de contrôle et son modèle (lues par le sous-agent). Pour le back office.
+ */
+function tr_rapport_appels(string $role, string $frequence): array {
+    $blocs = tr_rapport_blocs($role);
+    $periode = ['jour' => 'hier', 'semaine' => 'semaine-passee', 'mois' => 'mois-passe'][$frequence] ?? 'semaine-passee';
+    $out = [];
+    if ($blocs) {
+        $out[] = ['quand' => 'chaque rapport', 'methode' => 'POST', 'route' => '/api/cockpit/rapports/apercu',
+            'corps' => json_encode(['blocs' => $blocs, 'periode' => $periode, 'comparaison' => 'A-1'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'pourquoi' => 'le rapport du cockpit, calculé par le cockpit (un aperçu : jamais d\'e-mail)'];
+        $out[] = ['quand' => 'chaque rapport', 'methode' => 'GET', 'route' => '/api/cockpit/rapports/run/{id}', 'corps' => '',
+            'pourquoi' => 'lire son HTML, remis en tableaux pour le poste'];
+    }
+    foreach (tr_tous("SELECT question, source, chemin, heure, actif FROM ai_tro_controles WHERE poste = ? ORDER BY id", [$role]) as $c) {
+        $out[] = ['quand' => ($c['heure'] !== '' && $c['heure'] !== null ? 'chaque jour à ' . $c['heure'] : 'avec le rapport') . ((int) $c['actif'] ? '' : ' (inactif)'),
+            'methode' => 'GET', 'route' => ($c['source'] === 'social' ? '/social' : '/api/cockpit') . $c['chemin'], 'corps' => '', 'pourquoi' => 'contrôle : ' . $c['question']];
+    }
+    $f = tr_fiche($role)['champs'] ?? []; $vus = [];
+    $base = $role === 'community-manager' ? '/social' : '/api/cockpit';   // ses routes : le module Social (social_lire), sinon le cockpit
+    foreach (['controles' => 'point de contrôle', 'rapport' => 'section du rapport'] as $k => $nom) {
+        foreach (preg_split('/\R/u', (string) ($f[$k] ?? '')) as $ligne) {
+            if (!preg_match_all('#(?<![\w/])(/[a-z][\w\-/]*(?:\?[\w=&<>%\-{}.]*)?)#u', $ligne, $m)) continue;
+            $quoi = trim(preg_replace('/\s*→.*$|^\s*(?:[-•*]|\d+[.)])\s*/u', '', $ligne) ?? '');
+            foreach ($m[1] as $r) {
+                if (isset($vus[$r])) continue; $vus[$r] = 1;
+                $out[] = ['quand' => 'chaque rapport (le sous-agent)', 'methode' => 'GET', 'route' => $base . rtrim($r, '.,;'), 'corps' => '', 'pourquoi' => $nom . ' : ' . mb_substr($quoi, 0, 120)];
+            }
+        }
+    }
+    return $out;
+}
+
 /** Les blocs d'un poste tels que réglés. */
 function tr_rapport_blocs(string $role): array {
     $r = json_decode((string) tr_reglage('rapports.blocs', '{}'), true) ?: [];

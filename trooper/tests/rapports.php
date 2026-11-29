@@ -79,6 +79,11 @@ $attendre(fn() => !(int) tr_val("SELECT COUNT(*) FROM ai_tro_missions WHERE stat
 $bo = tr_rapports_bo();
 ok('le back office voit chaque poste : rythme, prochain créneau, derniers rapports', isset($bo['community-manager']['prochain']) && count($bo['community-manager']['derniers']) === 1
     && $bo['assistant-direction']['frequence'] === 'jour');
+$ap = $bo['directeur-financier']['appels'] ?? []; $ac = $bo['community-manager']['appels'] ?? [];
+ok('les appels à l\'API de chaque rapport : l\'aperçu du cockpit (ses blocs, sans e-mail), sa lecture, les routes de ses contrôles et de ses sections', ($ap[0]['methode'] ?? '') === 'POST'
+    && ($ap[0]['route'] ?? '') === '/api/cockpit/rapports/apercu' && str_contains($ap[0]['corps'], '"trafic-nvn1"') && !str_contains($ap[0]['corps'], 'envoyer')
+    && in_array('/api/cockpit/rapports/run/{id}', array_column($ap, 'route'), true) && in_array('/api/cockpit/ventes/reseau?vue=semaine', array_column($ap, 'route'), true)
+    && in_array('/social/google', array_column($ac, 'route'), true) && count(TR_BLOCS_KPI) === count(TR_BLOCS_COCKPIT) && !array_diff_key(TR_BLOCS_COCKPIT, TR_BLOCS_KPI), json_encode(array_column($ap, 'route')));
 ok('l\'horloge du serveur : worker.php rapports répond', str_starts_with(tr_tache('rapports'), 'rapports :'));
 
 echo "Tous les rapports\n";
