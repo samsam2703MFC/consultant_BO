@@ -372,6 +372,57 @@ final class CatalogueIntegrationController
         ));
     }
 
+    /** `GET …/shops/{shopId}/order-form` : le bon de la boutique, hors de tout catalogue — titre, langues, produits (v1.26). */
+    public function shopOrderForm(Request $request): array
+    {
+        return $this->withShop($request, function (array $shop) use ($request): array {
+            if ($request->query !== []) {
+                return Envelope::error('VALIDATION_FAILED', 'Paramètres invalides.', 422, [['field' => (string) array_key_first($request->query), 'message' => 'Paramètre inconnu.']]);
+            }
+
+            return Envelope::ok($this->orderForms->shopForm($shop));
+        });
+    }
+
+    /** `PUT …/shops/{shopId}/order-form` `{title, langs, products}` : idempotent ; un produit hors de SON webshop : 422. */
+    public function saveShopOrderForm(Request $request): array
+    {
+        return $this->withShop($request, fn (array $shop): array => CatalogueController::guard(
+            fn (): array => Envelope::ok($this->orderForms->saveShopForm($shop, $request->body))
+        ));
+    }
+
+    /** `GET …/shops/{shopId}/order-form/document?lang=` : le bon de la boutique composé (l'aperçu ; lecture gardée 15 min). */
+    public function shopOrderFormDocument(Request $request): array
+    {
+        return $this->withShop($request, function (array $shop) use ($request): array {
+            $lang = self::langQuery($request);
+            if (is_array($lang)) {
+                return $lang;
+            }
+
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->orderForms->forShop($shop, $lang)));
+        });
+    }
+
+    /** `POST …/shops/{shopId}/order-form/print-links` `{lang}` : le lien signé (48 h) de la page d'impression du bon. */
+    public function shopOrderFormPrintLink(Request $request): array
+    {
+        return $this->withShop($request, function (array $shop) use ($request): array {
+            $lang = $request->body['lang'] ?? 'fr';
+            $unknown = array_diff(array_keys($request->body), ['lang']);
+            if ($unknown !== [] || !in_array($lang, CatalogueService::LANGS, true)) {
+                return Envelope::error('VALIDATION_FAILED', 'Corps invalide.', 422, [['field' => $unknown !== [] ? (string) reset($unknown) : 'lang', 'message' => $unknown !== [] ? 'Champ inconnu.' : 'fr ou nl.']]);
+            }
+            $token = $this->service->printToken(0, $lang, null, $shop['id']);
+            if ($token === null) {
+                return Envelope::error('DEPENDENCY_UNAVAILABLE', 'MAR_SESSION_SECRET n’est pas renseigné : le lien d’impression ne peut pas être signé.', 503);
+            }
+
+            return Envelope::ok(['url' => CatalogueService::publicPage('t', $token['token']), 'token' => $token['token'], 'expiresAt' => $token['expiresAt']], [], 201);
+        });
+    }
+
     /** `GET …/catalogues/{id}/order-form?lang=` · `GET …/brand-catalogues/{id}/order-form?lang=` : le bon de SA version. */
     public function orderForm(Request $request): array
     {
@@ -392,6 +443,20 @@ final class CatalogueIntegrationController
     public function printOrderForm(Request $request): array
     {
         $read = $this->service->readPrintToken((string) $request->param('token'));
+        // Le bon de la boutique (v1.26) : un lien sans catalogue (0) mais avec sa boutique ; relu dans TF Buddy.
+        if ($read !== null && $read['id'] === 0 && $read['shop'] !== null) {
+            $shop = $this->service->shops([$read['shop']])[0] ?? null;
+            $lang = self::langQuery($request);
+            if ($shop === null) {
+                return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);
+            }
+            if (is_array($lang)) {
+                return $lang;
+            }
+            $lang = isset($request->query['lang']) ? $lang : $read['lang'];
+
+            return CatalogueController::guard(fn (): array => Envelope::ok($this->service->fresh(fn (): array => $this->orderForms->forShop($shop, $lang))));
+        }
         $row = $read !== null ? $this->service->find($read['id']) : null;
         if ($row === null) {
             return Envelope::error('RESOURCE_NOT_FOUND', 'Lien d’impression inconnu ou expiré.', 404);

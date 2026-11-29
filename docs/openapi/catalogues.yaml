@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Marketing — catalogues produits
-  version: 1.25.0
+  version: 1.26.0
   description: |
     Les catalogues produits du Marketing (prix du webshop, gammes) : un imprimé A5 (A4 en option)
     de **8 à 16 pages, toujours par 2** (`pageCount` : 8, 10, 12, 14 ou 16). Quatre pages viennent de la Charte des catalogues de la
@@ -195,6 +195,21 @@ info:
     deux par page, comme pour les autres mises en page (capacité 1 et 2 dans `layouts`). La place libre (`filler`,
     `fillerMediaId`) d'une page `deux_images` qui n'a qu'un produit prend la seconde moitié : la photo d'ambiance ; une
     page `une_image` sans produit, toute la page. Aucun autre champ ne change.
+
+    v1.26 (29 novembre 2026, Sam : « pour le bon de commande, une entrée dans le rail : le franchisé choisit lui-même une
+    ou deux langues, quels produits (du webshop), et toutes les données variables (heure de retrait…) ; avec le logo de la
+    boutique, code QR vers son webshop obligatoire ») :
+    - `OrderConditions` gagne, avant `updatedAt` : `pickupSlots` (`[{date, from, to}]`, 10 au plus, triés ; heures
+      HH:MM), `contact` (`{phone, email}` pour commander) et `webshopUrl` (le QR du bon ; vide : celui de la charte).
+      Imprimés quand ils sont réglés : « Retrait : jeu 24/12 de 7:00 à 16:00 · … », « Pour commander : … » ; les jours
+      de retrait sont à cocher par le client (`conditions.slots` du bon).
+    - Le bon de la boutique, hors de tout catalogue : `GET` / `PUT …/shops/{shopId}/order-form` (`{title, langs,
+      products}` : les produits de SON webshop, 300 au plus ; un produit qu'elle ne vend pas : 422 `products[i]`),
+      `GET …/order-form/document?lang=` (le bon composé, comme celui d'un catalogue : ses prix, ses promotions, son logo,
+      son QR ; sans numéros de pages) et `POST …/order-form/print-links {lang}` (lien signé 48 h ; la page publique le
+      relit dans TF Buddy).
+    - Un bon sans QR le dit : avertissement `ORDER_FORM_NO_QR` (le QR vers le webshop est obligatoire) ; un bon de la
+      boutique sans produit : `ORDER_FORM_NO_PRODUCT`.
     Une valeur hors liste : 422 nommé (`presentations.<g>.position`, `….photos[i].source`…). Au document, `design` gagne
     `position`, `textPlace`, `ink` (#RRGGBB), `drawing` / `drawingUrl` (le dessin de la gamme), `photos[i].kind`
     (`photo` · `illustration`, l'adresse du dessin dans `url`) et `background.kind` ; avertissement
@@ -1147,6 +1162,69 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /api/v1/integration/marketing/shops/{shopId}/order-form:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de la boutique, hors de tout catalogue (v1.26) — titre, langues, produits de son webshop
+      security: [{ serviceToken: [] }]
+      responses:
+        '200': { description: 'data = ShopOrderForm (configured false : rien de réglé)', content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderForm' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    put:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Enregistrer le bon de la boutique (idempotent ; un produit hors de son webshop 422 products[i])
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                title: { type: string, maxLength: 120, description: 'Une ligne ; vide : « Bon de commande ».' }
+                langs: { type: array, minItems: 1, items: { type: string, enum: [fr, nl] } }
+                products: { type: array, maxItems: 300, items: { type: integer }, description: 'Produits de son webshop, dans l’ordre ; doublons ignorés.' }
+      responses:
+        '200': { description: 'data = ShopOrderForm', content: { application/json: { schema: { $ref: '#/components/schemas/ShopOrderForm' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/document:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    get:
+      tags: [Catalogues (boutique, entre portails), Bon de commande]
+      summary: Le bon de la boutique composé (aperçu ; lecture de TF Buddy gardée 15 min)
+      security: [{ serviceToken: [] }]
+      parameters:
+        - { name: lang, in: query, schema: { type: string, enum: [fr, nl], default: fr } }
+      responses:
+        '200': { $ref: '#/components/responses/OrderForm' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /api/v1/integration/marketing/shops/{shopId}/order-form/print-links:
+    parameters: [{ $ref: '#/components/parameters/shopId' }]
+    post:
+      tags: [Catalogues (boutique, entre portails), Bon de commande, Impression]
+      summary: Le lien signé (48 h) de la page d'impression du bon de la boutique (`catalogue/?t=…&bon=fr,nl`)
+      security: [{ serviceToken: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { lang: { type: string, enum: [fr, nl], default: fr } } }
+      responses:
+        '201': { description: 'data = {url, token, expiresAt}' }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /api/v1/integration/marketing/shops/{shopId}/catalogues/{id}/order-form:
     parameters: [{ $ref: '#/components/parameters/shopId' }, { $ref: '#/components/parameters/id' }]
     get:
@@ -1332,6 +1410,19 @@ components:
         pickup: { type: boolean, default: true }
         delivery: { type: object, properties: { enabled: { type: boolean }, radiusKm: { type: [integer, 'null'], minimum: 1, maximum: 200 }, feeCents: { type: [integer, 'null'], minimum: 0 } } }
         note: { type: object, properties: { fr: { type: string, maxLength: 160 }, nl: { type: string, maxLength: 160 } }, description: 'Une ligne ; NL vide : le français.' }
+        pickupSlots: { type: array, maxItems: 10, description: 'v1.26 — les jours de retrait, triés ; à cocher sur le bon.', items: { type: object, required: [date, from, to], properties: { date: { type: string, format: date }, from: { type: string, pattern: '^\d{1,2}:\d{2}$' }, to: { type: string, pattern: '^\d{1,2}:\d{2}$', description: 'Après from.' } } } }
+        contact: { type: object, description: 'v1.26 — pour commander ; imprimé dans les conditions.', properties: { phone: { type: string, maxLength: 40 }, email: { type: string, format: email, maxLength: 160 } } }
+        webshopUrl: { type: string, maxLength: 300, description: 'v1.26 — http(s) ; le QR du bon y mène (vide : le webshop de la charte).' }
+    ShopOrderForm:
+      type: object
+      description: 'v1.26 — le bon de la boutique, hors de tout catalogue. Clés dans cet ordre.'
+      properties:
+        shopId: { type: integer }
+        configured: { type: boolean }
+        title: { type: string }
+        langs: { type: array, items: { type: string, enum: [fr, nl] } }
+        products: { type: array, items: { type: integer } }
+        updatedAt: { type: [string, 'null'], format: date-time }
     OrderConditions:
       allOf:
         - $ref: '#/components/schemas/OrderConditionsWrite'
@@ -1361,7 +1452,7 @@ components:
         offers: { type: array, items: { type: object, properties: { id: { type: string }, type: { type: string }, name: { type: string }, badge: { type: string }, deal: { type: [string, 'null'] }, contents: { type: string }, period: { type: [string, 'null'] }, priceCents: { type: [integer, 'null'] }, oldPriceCents: { type: [integer, 'null'] }, currency: { type: string }, pages: { type: array, items: { type: integer } } } } }
         counts: { type: object, properties: { products: { type: integer }, offers: { type: integer }, catalogueLeadHours: { type: [integer, 'null'], description: 'Le plus long délai du catalogue, en heures.' } } }
         pages: { type: array, items: { type: integer } }
-        conditions: { type: object, properties: { configured: { type: boolean }, title: { type: string }, by: { type: [string, 'null'] }, lines: { type: array, items: { type: string } }, depositPct: { type: [integer, 'null'] }, pickup: { type: boolean }, delivery: { type: boolean }, updatedAt: { type: [string, 'null'] } } }
+        conditions: { type: object, properties: { configured: { type: boolean }, title: { type: string }, by: { type: [string, 'null'] }, lines: { type: array, items: { type: string } }, depositPct: { type: [integer, 'null'] }, pickup: { type: boolean }, delivery: { type: boolean }, updatedAt: { type: [string, 'null'] }, slots: { type: array, description: 'v1.26 — jours de retrait à cocher : {date, from, to, label, hours}', items: { type: object } } } }
         labels: { type: object, additionalProperties: { type: string } }
         warnings: { type: array, items: { type: object } }
     EnvelopeOk:

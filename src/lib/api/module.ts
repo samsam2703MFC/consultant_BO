@@ -3947,7 +3947,11 @@ export interface OrderForm {
   counts: { products: number; offers: number; catalogueLeadHours: number | null }
   pages: number[]
   /** Le cadre « Conditions de la boutique » ; `configured: false` : vide, à remplir à la main. */
-  conditions: { configured: boolean; title: string; by: string | null; lines: string[]; depositPct: number | null; pickup: boolean; delivery: boolean; updatedAt: string | null }
+  conditions: {
+    configured: boolean; title: string; by: string | null; lines: string[]; depositPct: number | null; pickup: boolean; delivery: boolean; updatedAt: string | null
+    /** Les jours de retrait que le client coche (v1.26) : « mer 24/12 », « de 7:00 à 16:00 ». */
+    slots?: Array<{ date: string; from: string; to: string; label: string; hours: string }>
+  }
   /** Les libellés fixes du bon, dans sa langue (composés par l'API). */
   labels: Record<string, string>
   warnings: Array<{ code: string; message: string }>
@@ -3963,6 +3967,10 @@ export interface OrderConditions {
   pickup: boolean
   delivery: { enabled: boolean; radiusKm: number | null; feeCents: number | null }
   note: { fr: string; nl: string }
+  /** v1.26 : les jours de retrait et leurs heures, le contact pour commander, le webshop du QR (vide : celui de la charte). */
+  pickupSlots?: Array<{ date: string; from: string; to: string }>
+  contact?: { phone: string; email: string }
+  webshopUrl?: string
   updatedAt: string | null
 }
 
