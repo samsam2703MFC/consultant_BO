@@ -970,7 +970,7 @@
     $('#bande-postes').innerHTML = `<button data-s="postes" class="bp tous ${section === 'postes' ? 'on' : ''}">Tous les postes${tout ? ` <span class="pastille">${tout}</span>` : ''}</button>`
       + S.postes.map(p => { const m = J.g(p.id).mesure, h = m && m.humeur;
         return `<button data-s="poste:${esc(p.id)}" class="bp ${p.actif ? '' : 'off'} ${posteId() === p.id ? 'on' : ''}" title="${esc(p.nom)}${h ? ' · ' + esc(S.humeurs.bilans[h]) : ''}">
-          <span class="bp-img"><img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt="">${h ? J.hb(h) : ''}</span><span><b>${esc(p.nom)}</b><small>${h ? J.pct(m.score) : p.actif ? 'à mesurer' : 'inactif'}</small></span>
+          <img src="${h ? M.humeur(p, h) : '../' + esc(p.portrait)}" alt=""><b>${esc(p.nom)}</b><span class="doux ${h ? 'h' + h : ''}">${h ? `H${h} · ${J.pct(m.score)}` : p.actif ? 'à mesurer' : 'inactif'}</span>
           ${att(p.id) ? `<span class="pastille">${att(p.id)}</span>` : ''}</button>`; }).join('');
     { const on = $('#bande-postes .bp.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
     $('#menu [data-s="postes"]').textContent = 'Tous les postes' + (tout ? ` (${tout})` : '');
