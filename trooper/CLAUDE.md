@@ -260,9 +260,35 @@ Lire aussi le `CLAUDE.md` de la racine et `shared/CLAUDE.md`.
 - **Les graphiques** (29/11/2026, Sam : « est-ce que Troop est capable de rendre des graphiques ? ») : outil `graphique`
   (barres, barres empilées, courbe, aire, camembert ; `tr_graphique_valider` : une valeur par étiquette, des nombres, 6
   séries et 60 étiquettes au plus, camembert à une série et 6 parts) ; rangé en action `graphique` (faite) avec la
-  question, dessiné par `public/trooper/graphique.js` en SVG sous la réponse : palette validée (bleu Trooper, rubis,
-  aqua, ambre, violet, vert ; l'ambre sous 3:1, d'où légende, étiquettes et tableau toujours là), une seule échelle (0
+  question, dessiné par `public/trooper/graphique.js` en SVG sous la réponse : au design system (voir plus bas), une seule échelle (0
   inclus pour barres et aires, la courbe suit ses valeurs), bulle au survol, « Voir le tableau ».
+- **La fiche des postes, leurs 5 humeurs, leur formation continue** (29/11/2026, Sam : « pour chaque poste, les specs de
+  ce poste et comment, en formation continue, améliorer le prompt, sa vision et sa connaissance du sujet », puis « chaque
+  poste a ses 5 humeurs ») : `src/formation_postes.php`, table `ai_tro_savoir`.
+  - La FICHE (`TR_FICHE_CHAMPS`) : mission, responsabilités, KPI et seuils, sources, méthode, règles, vision, limites, ton,
+    et ses 5 HUMEURS (`humeur_1` … `humeur_5` : ce qui le met dans chacune ; son bilan [[bilan:hN]] et son portrait
+    suivent). Version 0 dans le code (`TR_FICHES`, `TR_FICHE_HUMEURS`) ; chaque changement validé est une ligne de
+    `ai_tro_savoir` (genre `fiche`), l'ancienne passe « remplacée » : historique, retour à une version, version d'origine.
+  - Les LEÇONS (genre `lecon`) : une idée chacune ; elles priment sur la fiche. « Partagée » : aussi pour les consultants
+    et franchisés (sinon au siège).
+  - La FORMATION CONTINUE, tout PROPOSÉ puis validé par le PDG (back office → Postes → « Fiche et formation ») : Troop
+    propose une leçon quand le PDG le corrige (outil `proposer_lecon`, fonction `former_postes`, au siège) ; le PDG écrit
+    lui-même (validé d'office) ; « Former maintenant » (`tr_poste_reviser`) : Claude relit fiche, leçons et 25 dernières
+    réponses du poste (`ai_tro_questions.role`) et propose 3 champs et 5 leçons au plus (conversation `formation`, sur
+    le budget du PDG, refusée à 70 % du plafond). Réglage `formation.auto_valider` : les leçons de Troop s'appliquent
+    sans attendre.
+  - Dans le PROMPT : une question pour un poste (deviné, `tr_role_devine`) emporte sa fiche et ses leçons dans le contexte
+    (`tr_fiche_texte`, 4 000 caractères au plus) ; l'outil commun `fiche_poste` la donne sinon (`TR_OUTILS_COMMUNS`).
+    Un consultant ou un franchisé n'en reçoit que `TR_FICHE_PARTAGEE` (ni vision, ni sources du siège) et les leçons
+    partagées. Test : `php trooper/tests/postes_formation.php`.
+- **Les graphiques au design system, fins** (29/11/2026, Sam : « les graphiques gardés via le design system », « le plus
+  fin possible », « par exemple le trafic du magasin de Halle sur les 5 dernières semaines ») : les couleurs de
+  `docs/DESIGN_SYSTEM.md` — chaque série peut avoir un rôle (`realise` --chart-real #B03048, `precedent` --chart-prev
+  #EBD3D8 en barres / --muted en courbe pointillée, `objectif` --chart-goal #1B6FA8 pointillé, `reseau` --muted) ; sinon
+  les couleurs d'identification dans l'ordre #B03048, #1B6FA8, #1E8E3E, #6B4FBB, #D6286F (validé ; jamais les couleurs
+  d'état) ; 5 séries au plus ; encres --ink / --muted, filets --line. Traits de 1,5 px, points de 2,5 px, barres de
+  12 px au plus aux bouts de 2 px, texte de 9,5 px ; un nombre par barre seulement pour une série seule. Le trafic d'un
+  magasin : `/ventes/semaines?shop=<id>&vue=semaine&n=5` (tickets, et `n1` l'an passé), dit dans `TR_COCKPIT_ROUTES`.
 - **La qualité dans les routes connues** : `/autocontrole/controles`, `/autocontrole/grilles`, `/autocontrole/produits/<id>`,
   `/controles/qualite`, `/ia/controles/auto` (lecture, `cockpit_lire`).
 - **Paires d'outils serveur entre deux tours** (28/11/2026, diagnostic du serveur) : le code lancé par la recherche web

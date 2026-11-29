@@ -107,3 +107,7 @@ table.grille { width: 100%; border-collapse: collapse; font-size: 13px; }
   .humeurs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .postes { grid-template-columns: 1fr; }
 }
+
+/* Les 5 humeurs d'un poste (29/11/2026, « chaque poste a ses 5 humeurs ») : la bande des portraits sur sa carte. */
+.cinq { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.cinq img { width: 100%; height: auto; border-radius: 6px; background: #faf8f5; }

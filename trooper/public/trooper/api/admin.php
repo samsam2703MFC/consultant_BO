@@ -49,6 +49,24 @@ tr_api(function () {
                     break;
                 }
                 case 'poste': tr_poste_ecrire((string) ($in['id'] ?? ''), $in); break;
+                // La fiche et la formation continue des postes (src/formation_postes.php).
+                case 'fiche': tr_savoir_ajouter((string) ($in['poste'] ?? ''), 'fiche', (string) ($in['champ'] ?? ''), (string) ($in['texte'] ?? ''), 'écrit au back office', 'pdg', null, true); break;
+                case 'fiche_origine': tr_fiche_origine((string) ($in['poste'] ?? ''), (string) ($in['champ'] ?? '')); break;
+                case 'lecon': tr_savoir_ajouter((string) ($in['poste'] ?? ''), 'lecon', '', (string) ($in['texte'] ?? ''), (string) ($in['raison'] ?? 'écrit au back office'), 'pdg', null, true, !empty($in['partage'])); break;
+                case 'savoir_valider': tr_savoir_valider((int) ($in['id'] ?? 0), isset($in['texte']) ? (string) $in['texte'] : null); break;
+                case 'savoir_refuser': tr_savoir_statut((int) ($in['id'] ?? 0), 'refuse'); break;
+                case 'savoir_retirer': tr_savoir_statut((int) ($in['id'] ?? 0), 'retire'); break;
+                case 'savoir_partage': tr_q('UPDATE ai_tro_savoir SET partage = ?, maj = ? WHERE id = ?', [!empty($in['partage']) ? 1 : 0, tr_maintenant(), (int) ($in['id'] ?? 0)]); break;
+                case 'savoir_revenir': tr_savoir_revenir((int) ($in['id'] ?? 0)); break;
+                case 'formation_auto': tr_reglage_ecrire('formation.auto_valider', !empty($in['auto']) ? '1' : '0'); break;
+                case 'reviser': {
+                    set_time_limit(300);
+                    try { $n = tr_poste_reviser((string) ($in['poste'] ?? '')); }
+                    catch (TrRefusApi $e) { tr_erreur(tr_erreur_lisible($e->getMessage()), 502); }
+                    catch (RuntimeException $e) { tr_erreur(tr_sans_secret($e->getMessage()), 502); }
+                    $GLOBALS['TR_REVISION'] = $n;
+                    break;
+                }
                 case 'humeurs': tr_humeurs_ecrire($in); break;
                 case 'danse': tr_danse_ecrire(array_intersect_key($in, TR_DANSE_DEFAUT)); break;
                 case 'parametre': {
@@ -68,6 +86,11 @@ tr_api(function () {
         'moi' => tr_moi_public(),
         'acces' => tr_acces_etat() + ['pdg_telephones' => tr_pdg_telephones()],
         'postes' => tr_postes_bo(),
+        'formation' => tr_postes_formation(),
+        'fiche_champs' => TR_FICHE_CHAMPS,
+        'fiche_partagee' => TR_FICHE_PARTAGEE,
+        'formation_auto' => tr_formation_auto(),
+        'revision' => $GLOBALS['TR_REVISION'] ?? null,
         'humeurs' => tr_humeurs(),
         'danse' => tr_danse_cfg(),
         'danses' => TR_DANSES,

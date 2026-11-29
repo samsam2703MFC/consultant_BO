@@ -2,11 +2,20 @@
 // Claude appelle l'outil `graphique` (src/outils.php, tr_graphique_valider) ; l'action `graphique` arrive avec la question
 // et se dessine ici, en SVG. Méthode : une seule échelle ; couleurs dans un ordre fixe (palette validée : bleu Trooper,
 // rubis, aqua, ambre, violet, vert — l'ambre est sous 3:1, d'où la légende, les étiquettes et le tableau toujours là) ;
-// traits fins (2 px), bouts arrondis de 4 px, 2 px de blanc entre les barres ; grille discrète ; une bulle au survol.
+// le plus fin possible (Sam, 29/11/2026) : traits de 1,5 px, points de 2,5 px, barres de 12 px au plus aux bouts arrondis de 2 px,
+// 2 px de blanc entre elles, texte de 9,5 px, grille en filet ; une bulle au survol.
 (function () {
   'use strict';
-  const COULEURS = ['#3D5AFE', '#B8323F', '#00A383', '#E29A00', '#7A4FD0', '#1E8A3C'];
-  const L = 340, H = 210, M = { h: 14, d: 10, b: 30, g: 44 };
+  // Le design system de L'Atelier By (docs/DESIGN_SYSTEM.md §3 ; Sam : « les graphiques gardés via le design system ») :
+  // les séries prennent les couleurs d'identification, dans cet ordre (validé : CVD et vision normale, contraste 3:1) —
+  // --chart-real, --chart-goal, Google, Newsletter, Instagram ; jamais les couleurs d'état (vert, or, rouge d'arrêt).
+  const COULEURS = ['#B03048', '#1B6FA8', '#1E8E3E', '#6B4FBB', '#D6286F'];
+  // Une série qui a un rôle prend la couleur de son rôle : réalisé, période précédente (barres) / réseau (courbes), objectif.
+  const ROLES = { realise: '#B03048', precedent: '#EBD3D8', objectif: '#1B6FA8', reseau: '#7a736a' };
+  const PRECEDENT_LIGNE = '#7a736a';   // la période précédente en courbe : --muted (le rose pâle ne se lit pas en trait)
+  const couleur = (g, j, ligne) => { const r = (g.series[j] || {}).role; if (r === 'precedent' && ligne) return PRECEDENT_LIGNE; return ROLES[r] || COULEURS[j % COULEURS.length]; };
+  const tirets = (g, j) => ['objectif', 'precedent', 'reseau'].includes((g.series[j] || {}).role) ? ' stroke-dasharray="5 4"' : '';
+  const L = 340, H = 190, M = { h: 12, d: 8, b: 26, g: 40 };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const nf = new Intl.NumberFormat('fr-BE', { maximumFractionDigits: 2 });
   const court = new Intl.NumberFormat('fr-BE', { notation: 'compact', maximumFractionDigits: 1 });
@@ -28,7 +37,8 @@
   function legende(g) {
     if (g.series.length < 2 && g.type !== 'camembert') return '';
     const noms = g.type === 'camembert' ? g.etiquettes : g.series.map(s => s.nom);
-    return '<div class="gr-leg">' + noms.map((n, i) => `<span><i style="background:${COULEURS[i % 6]}"></i>${esc(n)}</span>`).join('') + '</div>';
+    const forme = g.type === 'courbe' ? 'trait' : 'case';
+    return `<div class="gr-leg ${forme}">` + noms.map((n, i) => `<span><i style="background:${g.type === 'camembert' ? COULEURS[i % COULEURS.length] : couleur(g, i, g.type === 'courbe')}"></i>${esc(n)}</span>`).join('') + '</div>';
   }
 
   function tableau(g) {
@@ -56,7 +66,7 @@
     const bande = (L - M.g - M.d) / n, x = i => M.g + bande * (i + 0.5);
     const { s: fond, y } = cadre(g, ech, x, bande);
     let s = fond, cibles = '';
-    const larg = Math.max(3, Math.min(28, (bande * 0.72) / (empile ? 1 : k) - 2));
+    const larg = Math.max(3, Math.min(12, (bande * 0.6) / (empile ? 1 : k) - 2));
     g.etiquettes.forEach((e, i) => {
       let haut = 0, bas = 0;
       g.series.forEach((se, j) => {
@@ -65,16 +75,17 @@
         let y1, y2;
         if (empile) { if (v >= 0) { y1 = y(haut + v); y2 = y(haut); haut += v; } else { y1 = y(bas); y2 = y(bas + v); bas += v; } }
         else { y1 = y(Math.max(0, v)); y2 = y(Math.min(0, v)); }
-        const h = Math.max(0.5, y2 - y1 - (empile ? 2 : 0)), r = Math.min(4, larg / 2, h);
+        const h = Math.max(0.5, y2 - y1 - (empile ? 2 : 0)), r = Math.min(2, larg / 2, h);
         // Bout arrondi côté valeur, pied droit sur la ligne de base.
         const d = v >= 0 ? `M${x0},${y1 + h}V${y1 + r}q0,-${r} ${r},-${r}h${larg - 2 * r}q${r},0 ${r},${r}V${y1 + h}Z`
           : `M${x0},${y1}V${y1 + h - r}q0,${r} ${r},${r}h${larg - 2 * r}q${r},0 ${r},-${r}V${y1}Z`;
-        s += `<path d="${d}" fill="${COULEURS[j % 6]}"/>`;
+        s += `<path d="${d}" fill="${couleur(g, j, false)}"/>`;
       });
       cibles += `<rect x="${x(i) - bande / 2}" y="${M.h}" width="${bande}" height="${H - M.h - M.b}" fill="transparent" data-i="${i}"/>`;
     });
-    // Une étiquette par barre seulement s'il y en a peu (jamais un nombre sur chaque point).
-    if (n * k <= 8) g.etiquettes.forEach((e, i) => {
+    // Une étiquette par barre seulement pour une seule série (ou le total d'une pile) et peu de barres : jamais deux
+    // nombres côte à côte qui se chevauchent ; la bulle et le tableau donnent le reste.
+    if ((k === 1 || empile) && n <= 8) g.etiquettes.forEach((e, i) => {
       const t = empile ? totaux[i] : null;
       g.series.forEach((se, j) => {
         if (empile && j < k - 1) return;
@@ -93,9 +104,10 @@
     let s = fond;
     g.series.forEach((se, j) => {
       const pts = se.valeurs.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
-      if (aire && g.series.length === 1) s += `<path d="M${x(0)},${y(Math.max(ech.a, 0))}L${pts.join('L')}L${x(n - 1)},${y(Math.max(ech.a, 0))}Z" fill="${COULEURS[j]}" opacity=".16"/>`;
-      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${COULEURS[j % 6]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-      if (n <= 14) se.valeurs.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${COULEURS[j % 6]}" stroke="#fff" stroke-width="2"/>`; });
+      const c = couleur(g, j, true);
+      if (aire && g.series.length === 1) s += `<path d="M${x(0)},${y(Math.max(ech.a, 0))}L${pts.join('L')}L${x(n - 1)},${y(Math.max(ech.a, 0))}Z" fill="${c}" opacity=".16"/>`;
+      s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${c}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"${tirets(g, j)}/>`;
+      if (n <= 14 && !tirets(g, j)) se.valeurs.forEach((v, i) => { s += `<circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${c}" stroke="#fff" stroke-width="1.5"/>`; });
       // Le nom au bout de la ligne quand il y a peu de séries (étiquette directe).
       if (g.series.length > 1 && g.series.length <= 4) s += `<text x="${x(n - 1) - 2}" y="${y(se.valeurs[n - 1]) - 8}" class="gr-val" text-anchor="end">${esc(se.nom.slice(0, 14))}</text>`;
     });
@@ -106,12 +118,12 @@
   }
 
   function camembert(g) {
-    const v = g.series[0].valeurs, t = v.reduce((a, b) => a + b, 0) || 1, cx = L / 2, cy = (H - 10) / 2 + 4, R = 78, r = 48;
+    const v = g.series[0].valeurs, t = v.reduce((a, b) => a + b, 0) || 1, cx = L / 2, cy = (H - 10) / 2 + 4, R = 70, r = 54;
     let a = -Math.PI / 2, s = '';
     v.forEach((x, i) => {
       const b = a + 2 * Math.PI * x / t, grand = b - a > Math.PI ? 1 : 0;
       const p = (ang, rr) => `${(cx + rr * Math.cos(ang)).toFixed(2)},${(cy + rr * Math.sin(ang)).toFixed(2)}`;
-      if (x > 0) s += `<path d="M${p(a, R)}A${R},${R} 0 ${grand} 1 ${p(b, R)}L${p(b, r)}A${r},${r} 0 ${grand} 0 ${p(a, r)}Z" fill="${COULEURS[i % 6]}" stroke="#fff" stroke-width="2" data-i="${i}"/>`;
+      if (x > 0) s += `<path d="M${p(a, R)}A${R},${R} 0 ${grand} 1 ${p(b, R)}L${p(b, r)}A${r},${r} 0 ${grand} 0 ${p(a, r)}Z" fill="${COULEURS[i % COULEURS.length]}" stroke="#fff" stroke-width="2" data-i="${i}"/>`;
       if (x / t >= 0.06) { const m = (a + b) / 2; s += `<text x="${cx + (R + 16) * Math.cos(m)}" y="${cy + (R + 16) * Math.sin(m) + 4}" class="gr-val" text-anchor="middle">${Math.round(100 * x / t)} %</text>`; }
       a = b;
     });
@@ -140,7 +152,7 @@
         const i = +c.dataset.i;
         const lignes = g.type === 'camembert'
           ? `<b>${esc(g.etiquettes[i])}</b>${val(g.series[0].valeurs[i], g.unite)} · ${Math.round(100 * g.series[0].valeurs[i] / (g.series[0].valeurs.reduce((x, y) => x + y, 0) || 1))} %`
-          : `<b>${esc(g.etiquettes[i])}</b>` + g.series.map((s, j) => `<span><i style="background:${COULEURS[j % 6]}"></i>${esc(s.nom)} : ${val(s.valeurs[i], g.unite)}</span>`).join('');
+          : `<b>${esc(g.etiquettes[i])}</b>` + g.series.map((s, j) => `<span><i style="background:${couleur(g, j, g.type === 'courbe')}"></i>${esc(s.nom)} : ${val(s.valeurs[i], g.unite)}</span>`).join('');
         tip.innerHTML = lignes; tip.hidden = false;
         const z = el.querySelector('.gr-zone').getBoundingClientRect(), p = e.touches ? e.touches[0] : e;
         tip.style.left = Math.min(z.width - 150, Math.max(0, p.clientX - z.left + 10)) + 'px';

@@ -66,6 +66,11 @@ const TR_TABLES = [
     // Les sessions (src/session.php) : l'empreinte du secret du cookie, les jetons de l'ERP chiffrés.
     "CREATE TABLE IF NOT EXISTS ai_tro_sessions (id INTEGER PRIMARY KEY AUTO_INCREMENT, personne_id INTEGER NOT NULL, empreinte VARCHAR(64) NOT NULL,
         realm VARCHAR(20) NOT NULL, jeton TEXT, renouvellement TEXT, jeton_expire INTEGER NOT NULL DEFAULT 0, expire DATETIME, cree DATETIME, vu DATETIME)",
+    // La fiche et la formation continue des postes (src/formation_postes.php) : chaque champ de fiche et chaque leçon,
+    // proposés puis validés par le PDG ; l'historique reste (remplacé, retiré, refusé).
+    "CREATE TABLE IF NOT EXISTS ai_tro_savoir (id INTEGER PRIMARY KEY AUTO_INCREMENT, poste VARCHAR(40) NOT NULL, genre VARCHAR(10) NOT NULL,
+        champ VARCHAR(30) NOT NULL DEFAULT '', texte TEXT NOT NULL, raison VARCHAR(500) NOT NULL DEFAULT '', source VARCHAR(20) NOT NULL DEFAULT 'pdg',
+        statut VARCHAR(12) NOT NULL DEFAULT 'propose', partage INTEGER NOT NULL DEFAULT 0, question_id INTEGER, cree DATETIME, maj DATETIME)",
 ];
 
 /** Les colonnes ajoutées après coup à des tables qui existent déjà (CREATE TABLE IF NOT EXISTS ne les ajoute pas). */
@@ -76,6 +81,8 @@ const TR_COLONNES = [
     ['ai_tro_actions', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
     ['ai_tro_missions', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
     ['ai_tro_memoire', 'personne_id', 'INTEGER NOT NULL DEFAULT 0'],
+    // Le poste qui a répondu (formation continue : ses dernières réponses relues).
+    ['ai_tro_questions', 'role', "VARCHAR(40) NOT NULL DEFAULT ''"],
 ];
 
 const TR_INDEX = [
@@ -93,6 +100,7 @@ const TR_INDEX = [
     "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_dossier_ch ON ai_tro_dossier (chapitre)",
     "CREATE UNIQUE INDEX IF NOT EXISTS ai_tro_personnes_tel ON ai_tro_personnes (telephone)",
     "CREATE INDEX IF NOT EXISTS ai_tro_sessions_p ON ai_tro_sessions (personne_id)",
+    "CREATE INDEX IF NOT EXISTS ai_tro_savoir_p ON ai_tro_savoir (poste, statut)",
     "CREATE INDEX IF NOT EXISTS ai_tro_conversations_p ON ai_tro_conversations (personne_id)",
     "CREATE INDEX IF NOT EXISTS ai_tro_questions_p ON ai_tro_questions (personne_id)",
 ];
