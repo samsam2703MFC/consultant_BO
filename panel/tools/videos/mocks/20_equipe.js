@@ -70,7 +70,7 @@ const hh = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 6
 const bruit = (s, k = 0) => { let h = 2166136261 ^ k; for (const c of s) { h = Math.imul(h ^ c.charCodeAt(0), 16777619); } return ((h >>> 0) % 2001) / 1000 - 1; };
 
 /* ── l'état ── */
-const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false }, prochainId: 90001,
+const S = { fiches: {}, evals: {}, services: {}, ca: {}, absences: [], prochainAbs: 1, statuts: {}, options: { assistant: false, taches: false, matrice: false, recopie: false, coupes: false }, coupes: { partie: 3, coupure: 1, amplitude: 12 }, prochainId: 90001,
   postes: Object.fromEntries(EQUIPE.map(e => [e.id, e.postes.slice()])), matrice: null,
   roulements: { 201: 'B', 202: 'A', 203: 'A', 204: 'D', 205: 'C', 206: 'D', 207: 'C', 208: 'B', 209: 'C', 210: 'A' } };
 const COMPTOIR_IDS = new Set([201, 204, 205, 206, 208, 210]);
@@ -244,6 +244,7 @@ const OPTIONS_LISTE = [
   { cle: 'taches', nom: 'Tâches dans les temps morts', dit: 'Les checklists sans heure fixe posées dans les creux habituels du comptoir, à quelqu’un du comptoir présent : une étape de l’assistant et une ligne au jour.' },
   { cle: 'matrice', nom: 'Matrice A B C D et shift maker', dit: 'Quatre roulements sur deux semaines, la lettre de chacun dans sa fiche, les créneaux matin et après-midi, et le shift maker (test).' },
   { cle: 'recopie', nom: 'Recopier la semaine précédente', dit: 'Dans « Préparer la semaine » : la semaine d’avant reportée de sept jours, aperçu puis création.' },
+  { cle: 'coupes', nom: 'Horaires coupés', dit: 'L’assistant peut couper un service en deux dans un temps mort habituel : la personne garde son début et sa fin, le milieu est retiré. Deux services au panel.' },
 ];
 
 /* Les absences (27/11/2026, panel/src/equipe_absences.php) : payée, le service reste au planning ; non payée, il en
@@ -346,8 +347,9 @@ module.exports = function (m, p, q, c) {
   if (p.startsWith('/dashboard/equipe/personne')) { const id = +(m === 'GET' ? q.get('id') : c.id); const r = fiche(m, p, id, c); if (r !== undefined) { return r; } }
   if (p === '/dashboard/equipe/options') {
     if (m === 'POST') { Object.entries(c.options || {}).forEach(([k, v]) => { if (k in S.options) { S.options[k] = !!v; } }); return { ok: true, options: Object.assign({}, S.options) }; }
-    return { shop: 4, options: Object.assign({}, S.options), liste: OPTIONS_LISTE.map(o => Object.assign({}, o, { on: S.options[o.cle] })) };
+    return { shop: 4, options: Object.assign({}, S.options), liste: OPTIONS_LISTE.map(o => Object.assign({}, o, { on: S.options[o.cle] })), coupes: Object.assign({}, S.coupes) };
   }
+  if (p === '/dashboard/equipe/coupes' && m === 'POST') { S.coupes = { partie: +c.partie, coupure: +c.coupure, amplitude: +c.amplitude }; return { ok: true, coupes: Object.assign({}, S.coupes) }; }
   if (p === '/dashboard/equipe/planning' && m === 'GET') {
     const du = q.get('du') || AUJ, n = Math.max(1, Math.min(31, +(q.get('jours') || 7)));
     return planning(du, n);

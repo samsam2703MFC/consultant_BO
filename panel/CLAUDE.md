@@ -24,6 +24,7 @@ Lire d'abord le `CLAUDE.md` de la racine (règles des quatre domaines, clés, mi
   **Le chiffre de l'assistant** (`src/equipe_chiffre.php`, 29/11/2026) : dans l'assistant de la semaine, le CA d'un jour à venir est le même jour N-1
   (364 jours plus tôt) × le coefficient des 8 dernières semaines (« N-1 +6 % »), d'où la fourchette de budget (cible → palier rouge) ; l'étape 1 le montre en
   tableau, sans badge (variante A) ; les grosses commandes N-1 (250 € et plus) pour info ; les propositions coupent d'abord dans les temps morts. Sans N-1, le budget du mois.
+  **Les horaires coupés** (option `coupes`, 29/11/2026, « libre pour les franchisés ») : chaque magasin l'allume et règle ses seuils ; l'assistant peut couper un service en deux sur un creux habituel.
   **Les absences** (`src/equipe_absences.php`, 27/11/2026, module principal) : sous contrat de travail, une absence payée (maladie, congé payé,
   circonstance) **garde son service au panel** (son coût reste partout, Résultat compris) et sort de la présence ; le remplaçant aux mêmes heures
   est un vrai service (son coût s'ajoute) ou un extérieur connu du cockpit ; seule l'absence non payée retire le service du panel.

@@ -1,5 +1,5 @@
 {
- "genere": "2026-11-29T07:22:21Z",
+ "genere": "2026-11-29T07:40:09Z",
  "source": "panel/tools/dashboard-api-index.py — lu dans panel/public/dashboard/*.js, shared/public/api/index.php, */src/*.php, shared/src/acces.php",
  "base": "/api/cockpit",
  "accesMagasin": [
@@ -1575,8 +1575,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1847",
-    "equipe.js:1863"
+    "equipe.js:1890",
+    "equipe.js:1906"
    ],
    "magasin": true,
    "routes": [
@@ -1586,7 +1586,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1607,7 +1607,28 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
+     "resume": ""
+    }
+   ]
+  },
+  {
+   "chemin": "/dashboard/equipe/coupes",
+   "methodes": [
+    "GET"
+   ],
+   "fichiers": [
+    "equipe.js:315"
+   ],
+   "magasin": true,
+   "routes": [
+    {
+     "methodes": [
+      "GET"
+     ],
+     "chemin": "/dashboard/equipe…",
+     "handler": "eqpRoute",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1618,8 +1639,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1315",
-    "equipe.js:1351"
+    "equipe.js:1358",
+    "equipe.js:1394"
    ],
    "magasin": true,
    "routes": [
@@ -1629,7 +1650,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1640,7 +1661,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:309",
+    "equipe.js:323",
     "equipe.js:91"
    ],
    "magasin": true,
@@ -1651,7 +1672,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1662,8 +1683,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1389",
-    "equipe.js:1431"
+    "equipe.js:1432",
+    "equipe.js:1474"
    ],
    "magasin": true,
    "routes": [
@@ -1673,7 +1694,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1684,7 +1705,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1441"
+    "equipe.js:1484"
    ],
    "magasin": true,
    "routes": [
@@ -1694,7 +1715,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1705,7 +1726,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1396"
+    "equipe.js:1439"
    ],
    "magasin": true,
    "routes": [
@@ -1715,7 +1736,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1726,7 +1747,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1397"
+    "equipe.js:1440"
    ],
    "magasin": true,
    "routes": [
@@ -1736,7 +1757,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1747,7 +1768,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1730",
+    "equipe.js:1773",
     "equipe.js:83"
    ],
    "magasin": true,
@@ -1758,7 +1779,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1769,7 +1790,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:326"
+    "equipe.js:340"
    ],
    "magasin": true,
    "routes": [
@@ -1779,7 +1800,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1800,7 +1821,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1811,7 +1832,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1358"
+    "equipe.js:1401"
    ],
    "magasin": true,
    "routes": [
@@ -1821,7 +1842,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1832,7 +1853,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:904"
+    "equipe.js:918"
    ],
    "magasin": true,
    "routes": [
@@ -1842,7 +1863,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1853,7 +1874,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1150"
+    "equipe.js:1193"
    ],
    "magasin": true,
    "routes": [
@@ -1863,7 +1884,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1874,8 +1895,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1247",
-    "equipe.js:905"
+    "equipe.js:1290",
+    "equipe.js:919"
    ],
    "magasin": true,
    "routes": [
@@ -1885,7 +1906,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1896,8 +1917,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1246",
-    "equipe.js:902"
+    "equipe.js:1289",
+    "equipe.js:916"
    ],
    "magasin": true,
    "routes": [
@@ -1907,7 +1928,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1918,7 +1939,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:737"
+    "equipe.js:751"
    ],
    "magasin": true,
    "routes": [
@@ -1928,7 +1949,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1939,8 +1960,8 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1227",
-    "equipe.js:906"
+    "equipe.js:1270",
+    "equipe.js:920"
    ],
    "magasin": true,
    "routes": [
@@ -1950,7 +1971,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1961,7 +1982,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:880"
+    "equipe.js:894"
    ],
    "magasin": true,
    "routes": [
@@ -1971,7 +1992,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]
@@ -1982,7 +2003,7 @@
     "GET"
    ],
    "fichiers": [
-    "equipe.js:1871"
+    "equipe.js:1914"
    ],
    "magasin": true,
    "routes": [
@@ -1992,7 +2013,7 @@
      ],
      "chemin": "/dashboard/equipe…",
      "handler": "eqpRoute",
-     "source": "panel/src/equipe.php:136",
+     "source": "panel/src/equipe.php:179",
      "resume": ""
     }
    ]

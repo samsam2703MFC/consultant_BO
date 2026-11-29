@@ -88,7 +88,7 @@
   /** Les options du magasin (23/11/2026, « ces modules doivent être dans une option, pas dans le module principal ») :
    *  éteintes par défaut ; la matrice ne se lit que si son option est allumée. */
   function lireOptions() {
-    return lire('/dashboard/equipe/options').then(r => { st.O = r.liste || []; st.opts = Object.assign({ assistant: false, taches: false, matrice: false, recopie: false }, r.options || {}); if (st.opts.matrice) { lireMatrice(); } else { st.M = null; } })
+    return lire('/dashboard/equipe/options').then(r => { st.O = r.liste || []; st.opts = Object.assign({ assistant: false, taches: false, matrice: false, recopie: false, coupes: false }, r.options || {}); st.coupes = r.coupes || null; if (st.opts.matrice) { lireMatrice(); } else { st.M = null; } })
       .catch(() => { st.O = null; }).finally(rendre);
   }
   /** Le planning affiché : le jour, le mois, sinon la semaine. */
@@ -300,8 +300,22 @@
   function rendOptions() {
     if (!st.optMod || !st.O) { return ''; }
     return `<div class="eqp-voile" data-eqp-fermer-opt="1"><div class="eqp-mod eqp-opts card" role="dialog" aria-modal="true" aria-label="Options de Mon équipe" data-eqp-garde="1"><h3>Options de Mon équipe</h3><p class="qui">Le module principal : les responsabilités, le planning (jour, semaine, mois), la fenêtre d’un service, l’impression. Le reste s’allume ici, pour ce magasin ; éteint, il ne se montre pas.</p>
-      ${st.O.map(o => `<div class="eqp-opt-l"><div><b>${esc(o.nom)}</b><span>${esc(o.dit)}</span></div><button type="button" class="eqp-switch${st.opts[o.cle] ? ' on' : ''}" role="switch" aria-checked="${!!st.opts[o.cle]}" aria-label="${esc(o.nom)}" data-eqp-opt="${esc(o.cle)}"${st.optOccupe ? ' disabled' : ''}><i></i></button></div>`).join('')}
+      ${st.O.map(o => `<div class="eqp-opt-l"><div><b>${esc(o.nom)}</b><span>${esc(o.dit)}</span>${o.cle === 'coupes' && st.opts.coupes ? coupesReglages() : ''}</div><button type="button" class="eqp-switch${st.opts[o.cle] ? ' on' : ''}" role="switch" aria-checked="${!!st.opts[o.cle]}" aria-label="${esc(o.nom)}" data-eqp-opt="${esc(o.cle)}"${st.optOccupe ? ' disabled' : ''}><i></i></button></div>`).join('')}
       ${st.optErr ? `<p class="error" role="alert">${esc(st.optErr)}</p>` : ''}<div class="eqp-actions" style="justify-content:flex-end"><button type="button" class="btn btn--sm" data-eqp-options-fermer="1">Fermer</button></div></div></div>`;
+  }
+  /** Les seuils des horaires coupés (29/11/2026, « libre pour les franchisés ») : le magasin les règle, à la demi-heure. */
+  const COUPES_BORNES = { partie: [2, 6], coupure: [0.5, 4], amplitude: [8, 14] };
+  const coupesDe = () => Object.assign({ partie: 3, coupure: 1, amplitude: 12 }, st.coupes || {});
+  function coupesReglages() {
+    const C = coupesDe(), sel = (k, lib) => { const [a, b] = COUPES_BORNES[k], o = []; for (let v = a; v <= b + 1e-9; v += 0.5) { o.push(`<option value="${v}"${v === C[k] ? ' selected' : ''}>${fHn(v)} h</option>`); } return `<label>${lib}<select data-eqp-coupe="${k}"${st.optOccupe ? ' disabled' : ''}>${o.join('')}</select></label>`; };
+    return `<p class="eqp-opt-cp">${sel('partie', 'Chaque partie, au moins')}${sel('coupure', 'Coupure, au moins')}${sel('amplitude', 'Amplitude de la journée, au plus')}</p>`;
+  }
+  function reglerCoupes(k, v) {
+    st.optOccupe = true; st.optErr = null; rendre();
+    envoyer('POST', '/dashboard/equipe/coupes', Object.assign(coupesDe(), { [k]: v }))
+      .then(r => { st.coupes = r.coupes || st.coupes; if (st.as) { st.as.sig = ''; } })
+      .catch(e => { st.optErr = 'Rien n’est enregistré : ' + e.message + '.'; })
+      .finally(() => { st.optOccupe = false; rendre(); });
   }
   function basculerOption(k) {
     if (st.optOccupe) { return; }
@@ -949,8 +963,13 @@
   const asRetenus = A => asBase(A).filter(p => (A.etats[p.employe] || 'c') === 'c');
   /** Les propositions cochées appliquées : chaque service raccourci ou retiré. */
   function asAppliquer(L, props, coches) {
-    const ch = new Map(); (props || []).forEach((x, i) => { if (coches.has(i)) { ch.set(x.k, x); } });
-    return L.map(p => { const x = ch.get(p.k); return x ? Object.assign({}, p, x.suppr ? { a: p.de } : { de: x.de1, a: x.a1 }) : p; }).filter(p => p.a > p.de);
+    // Dans l'ordre des propositions : une proposition peut viser une partie qu'une coupure précédente a créée.
+    return (props || []).reduce((R, x, i) => !coches.has(i) ? R : R.flatMap(p => {
+      if (p.k !== x.k) { return [p]; }
+      // Un horaire coupé : deux services, le début et la fin ; ils ne se recoupent plus.
+      if (x.coupe) { return [Object.assign({}, p, { k: p.k + '·1', a: x.c1, coupe: true }), Object.assign({}, p, { k: p.k + '·2', de: x.c2, coupe: true })]; }
+      return [Object.assign({}, p, x.suppr ? { a: p.de } : { de: x.de1, a: x.a1 })];
+    }).filter(p => p.a > p.de), L);
   }
   /** Un jour du planning lu, avec les services de l'assistant en plus. */
   const asJour = (J, L) => Object.assign({}, J, { services: [...(J.services || []), ...L.filter(p => p.date === J.date).map(p => ({ id: 'as' + p.k, employe: p.employe, de: hh(p.de), a: hh(p.a) }))] });
@@ -968,9 +987,13 @@
    * une heure au moins, jamais sous la durée minimale). Chaque proposition est calculée avec les précédentes appliquées :
    * en décocher une ne découvre jamais une section. Les temps morts d'abord (29/11/2026, Sam : « vérification avec les
    * temps morts ») : `creux` {date: [[de, a]…]} (minutes, les creux habituels du jour) ; un candidat dont les heures
-   * retirées tombent le plus dans un creux passe avant, puis le plus d'euros ; pour raccourcir, le côté le plus en creux.
+   * retirées tombent le plus dans un creux passe avant ; à temps mort égal, la plus ciblée (la part de ses heures retirées
+   * qui est en creux), puis le plus d'euros ; pour raccourcir, le côté le plus en creux.
+   * Les horaires coupés (option, `coupes` {partie, coupure, amplitude} en heures, ou null) : garder le début et la fin d'un
+   * service, retirer le milieu sur un creux habituel (élargi au quart d'heure, puis jusqu'à la coupure minimale) tenu par
+   * d'autres, chaque partie d'au moins `partie` heures, la journée de la personne d'au plus `amplitude` heures.
    */
-  function asPropositions(P, L0, creux) {
+  function asPropositions(P, L0, creux, coupes) {
     const eq = equipeDe(P), sec = new Map(); groupes(P, eq).forEach(([g, Ls]) => Ls.forEach(e => sec.set(e.id, g)));
     const D = DUREES(P), cible = P.budget.cible, props = [];
     const zones = (date, a, b) => ((creux || {})[date] || []).filter(([x, y]) => Math.min(b, y) > Math.max(a, x)).map(([x, y]) => [Math.max(a, x), Math.min(b, y)]);
@@ -1008,7 +1031,27 @@
               else { const q = qui(p.de, deb); c = { k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, de1: deb, a1: p.a, dh: gD / 60, mort: mD, t: `${pr} : commencer à ${hh(deb)} au lieu de ${hh(p.de)} (${jc})`, d: (q.length ? `${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu} de ${hh(p.de)} à ${hh(deb)}` : `${lieu} n’ouvre pas avant ${hh(deb)}`) + `. Reste ${fH((p.a - deb) / 60)}.` + mortTxt(p.date, p.de, deb) }; }
             }
           }
-          if (c) { c.euros = c.dh * taux; if (!best || c.mort > best.mort || (c.mort === best.mort && c.euros > best.euros)) { best = c; } }
+          const cands = c ? [c] : [];
+          if (coupes && !p.coupe) {
+            const svP = C.sv.filter(s => s.employe === p.employe), ampl = Math.max(...svP.map(s => s.a)) - Math.min(...svP.map(s => s.de));
+            const g0 = p.de + coupes.partie * 60, g1 = p.a - coupes.partie * 60, cmin = coupes.coupure * 60;
+            if (ampl <= coupes.amplitude * 60) {
+              for (const [x, y] of ((creux || {})[p.date] || [])) {
+                let c1 = Math.max(g0, Math.floor(x / 15) * 15), c2 = Math.min(g1, Math.ceil(y / 15) * 15);
+                if (c2 <= c1) { continue; }
+                while (c2 - c1 < cmin) { if (c2 + 15 <= g1 && couvert(c2)) { c2 += 15; } else if (c1 - 15 >= g0 && couvert(c1 - 15)) { c1 -= 15; } else { break; } }
+                if (c2 - c1 < cmin) { continue; }
+                let tenu = true; for (t = c1; t < c2; t += 15) { if (!couvert(t)) { tenu = false; break; } }
+                if (!tenu) { continue; }
+                const q = qui(c1, c2), z = zones(p.date, c1, c2).map(([u, v]) => hh(u) + '–' + hh(v)).join(', ');
+                cands.push({ k: p.k, employe: p.employe, date: p.date, de: p.de, a: p.a, coupe: true, c1, c2, dh: (c2 - c1) / 60, mort: mortDe(p.date, c1, c2),
+                  t: `${jc} : horaire coupé pour ${pr} — ${hh(p.de)}–${hh(c1)} puis ${hh(c2)}–${hh(p.a)}`,
+                  d: `Au lieu de ${hh(p.de)}–${hh(p.a)}. La coupure (${hh(c1)}–${hh(c2)}) couvre le temps mort habituel ${z}${q.length ? ` ; ${q.join(', ')} ${q.length > 1 ? 'tiennent' : 'tient'} ${lieu}` : ''}. Deux services au panel, de ${fHq((c1 - p.de) / 60)} et ${fHq((p.a - c2) / 60)}.` });
+              }
+            }
+          }
+          // Le plus de temps mort retiré ; à temps mort égal, la plus ciblée (la part des heures retirées en temps mort) ; puis le plus d'euros.
+          for (const x of cands) { x.euros = x.dh * taux; x.cible = x.mort / (x.dh * 60); if (!best || x.mort > best.mort || (x.mort === best.mort && (x.cible > best.cible + 1e-9 || (Math.abs(x.cible - best.cible) < 1e-9 && x.euros > best.euros)))) { best = x; } }
         }
         if (best) { break; }
       }
@@ -1119,7 +1162,7 @@
   function asQuatre(A, P) {
     P = asPlanning(A, P);
     const L = asAppliquer(asRetenus(A), A.props, A.coches), B = asBilan(P, L), eq = equipeDe(P);
-    const longs = L.filter(p => horsDuree(P, p.de, p.a));
+    const longs = L.filter(p => { const h = horsDuree(P, p.de, p.a); return h && !(p.coupe && h === 'court'); });   // une partie d'horaire coupé n'est pas « trop courte »
     const abs = Object.keys(A.etats).filter(k => A.etats[k] === 'a').map(k => (eq.get(+k) || {}).nom).filter(Boolean), rev = Object.keys(A.etats).filter(k => A.etats[k] === 'r').map(k => (eq.get(+k) || {}).nom).filter(Boolean);
     const lignes = B.CJ.map((C, i) => { const cpt = C.lin.find(l => l.comptoir), vides = C.lin.filter(l => !l.comptoir && l.vide && C.sv.length);
       return `<tr><td>${esc(court(P.jours[i].date))}</td><td class="num">${C.presents}</td><td class="num">${fH(C.h)}</td><td>${C.pct != null && C.h ? marq(P, C.pct) : '—'}</td><td>${cpt && cpt.trous.length ? cpt.trous.map(([a, b]) => `<span class="tag-warn">${hc(a)}–${hc(b)}</span>`).join(' ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td><td>${vides.length ? vides.map(l => `<span class="tag-warn">${esc(l.nom)}</span>`).join(' ') : (C.sv.length ? '<span class="eqp-as-ok">✓</span>' : '—')}</td></tr>`; }).join('');
@@ -1136,7 +1179,7 @@
   function asAller(n) {
     const A = st.as; if (!A || A.occupe) { return; }
     const P = st.PS && st.PS.du === A.du ? st.PS : null; if (!P) { return; }
-    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanning(A, P), asRetenus(A), A.N ? Object.fromEntries(A.N.jours.map(x => [x.date, x.creux || []])) : null); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
+    if (n >= 3) { const sig = A.base + '|' + JSON.stringify(A.etats); if (sig !== A.sig || !A.props) { A.props = asPropositions(asPlanning(A, P), asRetenus(A), A.N ? Object.fromEntries(A.N.jours.map(x => [x.date, x.creux || []])) : null, st.opts.coupes ? coupesDe() : null); A.coches = new Set(A.props.map((_, i) => i)); A.sig = sig; } }
     A.etape = n; A.max = Math.max(A.max, n); A.err = null; rendre();
   }
   function asCreer() {
@@ -1965,6 +2008,7 @@
     on('[data-eqp-options-fermer]', 'click', () => { st.optMod = false; rendre(); });
     on('[data-eqp-fermer-opt]', 'click', e => { if (e.target === e.currentTarget && !st.optOccupe) { st.optMod = false; rendre(); } });
     on('[data-eqp-opt]', 'click', e => basculerOption(e.currentTarget.dataset.eqpOpt));
+    on('[data-eqp-coupe]', 'change', e => reglerCoupes(e.target.dataset.eqpCoupe, +e.target.value));
     on('[data-eqp-as-tache]', 'click', e => { const c = e.currentTarget.dataset.eqpAsTache, O = st.as.tOff; if (O.has(c)) { O.delete(c); } else { O.add(c); } rendre(); });
     on('[data-eqp-assistant]', 'click', e => { const d = e.currentTarget.closest('details'); if (d) { d.open = false; } ouvrirAssistant(); });
     on('[data-eqp-as-fermer]', 'click', () => { if (st.as && st.as.occupe) { return; } if (st.as && st.as.etape > 1 && !window.confirm('Fermer l’assistant ? Ce qui est préparé est perdu ; rien n’a été écrit au panel.')) { return; } st.as = null; rendre(); });
