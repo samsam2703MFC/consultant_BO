@@ -240,7 +240,7 @@
         const pc = me && me.pct !== null && me.pct !== undefined ? `<b>${J.pct(me.pct)}</b> ${J.hb(J.humeurDe(g.echelle, me.pct))}` : '—';
         return `<tr><td class="n">${i + 1}</td><td><b>${esc(x.q)}</b></td><td><span class="sorte s-${x.sorte}">${J.SORTES[x.sorte][0]}</span></td><td>${dem}</td><td class="c">${obj}</td>
           <td class="c">${x.poids === null ? '<small>—</small>' : `<b>${x.poids}</b><small>${total ? Math.round(x.poids / total * 100) : 0} % du score</small>`}</td><td class="c">${rep}</td><td class="c">${pc}</td><td>${alerte}</td>
-          <td class="actions"><button class="btn petit" data-q-edit="${esc(x.cle)}">Modifier</button></td></tr>`;
+          <td class="actions">${x.sorte !== 'rapport' ? `<button class="btn petit" data-q-test="${esc(x.cle)}">Tester la réponse</button>` : ''}<button class="btn petit" data-q-edit="${esc(x.cle)}">Modifier</button></td></tr>`;
       };
       const differe = JSON.stringify(g.lignes.map(({ valeurs, ...x }) => x)) !== JSON.stringify(g.defaut);
       return `<div class="carte"><div class="ligne"><h2 style="margin:0">Ses questions : ses contrôles et son rapport</h2><span class="esp"></span><span>Score : ${J.resume(p.id)}</span></div>
@@ -265,6 +265,33 @@
     },
     tiroir(p, cle) { W.ouvrir(p, cle); },
   };
+
+  // --- « Tester la réponse » (29/11/2026, Sam : « rajouter un bouton : tester la réponse ») : la question du tableau est
+  // posée tout de suite à l'API, rien n'est enregistré ; la réponse s'affiche sous sa ligne (% de l'objectif, humeur, magasins)
+  async function testerQuestion(p, cle, b) {
+    const [t, id] = cle.split(':'), g = J.g(p.id), e = g.echelle, tr = b.closest('tr');
+    document.querySelectorAll('.q-essai').forEach(x => x.remove());
+    b.disabled = true; const avant = b.textContent; b.textContent = 'Test…';
+    let html = '';
+    try {
+      if (t === 'j') {
+        const j = g.lignes.find(x => x.id === id), r = await api({ op: 'jauge_essai', poste: p.id, jauge: { ...j, valeurs: undefined } }); S = r;
+        const m = r.jauge_essai.mesure, u = J.u(j);
+        html = m.erreur && m.valeur === null ? `<span class="etiq rouge">❓ ${esc(m.erreur)}</span>`
+          : `Réponse : <b>${J.nb(m.valeur)}${esc(u)}</b> → <b>${J.pct(m.pct)}</b> de l'objectif → ${J.hb(J.humeurDe(e, m.pct))} ${esc(S.humeurs.bilans[J.humeurDe(e, m.pct)])}`
+            + (m.magasins.length ? `<table class="grille"><thead><tr><th>Magasin</th><th class="c">Réponse</th><th class="c">% de l'objectif</th><th class="c">Humeur</th></tr></thead><tbody>${m.magasins.map(x => `<tr><td>${esc(x.magasin)}</td><td class="c">${J.nb(x.valeur)}${esc(u)}</td><td class="c">${J.pct(x.pct)}</td><td class="c">${J.hb(J.humeurDe(e, x.pct))}</td></tr>`).join('')}</tbody></table>` : '');
+      } else {
+        const pd = g.ctrl[+id] || { haut: 100, bas: 80 }, r = await api({ op: 'controle_tester', id: +id }); S = r;
+        const l = (r.controle_test || {}).lignes || [], rep = l.filter(x => x.oui === true || x.oui === false), part = rep.length ? Math.round(rep.filter(x => x.oui).length / rep.length * 1000) / 10 : null;
+        const pc = part === null ? null : J.pctDe(part, pd);
+        html = (part === null ? '<span class="etiq rouge">❓ aucune réponse lisible</span>' : `Réponse : <b>${rep.filter(x => x.oui).length} oui sur ${rep.length}</b> (${J.pct(part)}) → <b>${J.pct(pc)}</b> de l'objectif → ${J.hb(J.humeurDe(e, pc))} ${esc(S.humeurs.bilans[J.humeurDe(e, pc)])}`)
+          + (l.length ? `<table class="grille"><thead><tr><th>Magasin</th><th class="c">Chiffre lu</th><th class="c">Oui ?</th><th class="c">% de l'objectif</th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(x.magasin)}</td><td class="c">${esc(x.erreur || (x.valeur === null ? '—' : String(x.valeur)))}</td>
+              <td class="c">${x.oui === null ? '❓' : x.oui ? '✅ oui' : '❌ non'}</td><td class="c">${x.oui === null ? '—' : J.pct(J.pctDe(x.oui ? 100 : 0, pd))}</td></tr>`).join('')}</tbody></table>` : '');
+      }
+    } catch (err) { if (err.message !== 'connexion') html = `<span class="etiq rouge">${esc(err.message)}</span>`; }
+    b.disabled = false; b.textContent = avant;
+    tr.insertAdjacentHTML('afterend', `<tr class="q-essai"><td></td><td colspan="11"><div class="ligne"><b>Testé maintenant</b><small class="aide" style="display:inline;margin:0">rien n'est enregistré, aucune alerte ne part</small><span class="esp"></span><button class="btn petit" data-q-essai-fermer>Fermer</button></div>${html}</td></tr>`);
+  }
 
   // --- l'assistant d'une question : ses étapes suivent sa sorte ; l'essai (op jauge_essai) n'enregistre rien
   const W = {
@@ -584,13 +611,18 @@
           <div class="carte"><h2>Ses 5 humeurs</h2><div class="cinq grand">${[1, 2, 3, 4, 5].map(n => `<button class="humeur-mini" data-onglet="humeurs" title="${esc(f.fiche['humeur_' + n] || '')}"><img src="${M.humeur(p, n)}" alt=""><small>H${n} · ${esc(S.humeurs.bilans[n])}</small></button>`).join('')}</div>
             <h2 style="margin-top:16px">Ses derniers rapports</h2>${M.derniers(p, 3)}</div></div>`;
     },
+    // la fiche en tableau (29/11/2026, Sam : « faire un tableau ») : une ligne par champ — le champ, son texte, qui le voit,
+    // son état, ses gestes. Le rapport, ses questions et ses humeurs ont leurs onglets.
     fiche(p, f) {
-      const C = S.fiche_champs;
-      return `<p class="aide">Elle part dans le prompt dès qu'une question est pour ce poste. Les champs marqués « siège » ne sont jamais donnés aux consultants ni aux franchisés. Le rapport et ses points de contrôle sont dans l'onglet Rapport, les humeurs dans le leur.</p>
-        <div class="fiche-grille">${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k); return `<div class="carte champ-fiche" data-champ="${k}">
-          <div class="ligne"><b>${esc(nom)}</b>${S.fiche_partagee.includes(k) ? '' : ' <span class="etiq">siège</span>'}${mod ? ' <span class="etiq vert">modifié</span>' : ''}<span class="esp"></span>
-          ${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit" data-ficheok="${k}">Enregistrer</button></div>
-          <textarea style="min-height:${Math.min(260, 60 + 18 * ((f.fiche[k] || '').split('\n').length))}px;margin-top:6px">${esc(f.fiche[k] || '')}</textarea></div>`; }).join('')}</div>`;
+      const C = S.fiche_champs, lignes = txt => Math.max(2, String(txt).split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 110)), 0));
+      return `<div class="carte"><h2>Sa fiche</h2><p class="aide" style="margin:2px 0 8px">Elle part dans le prompt dès qu'une question est pour ce poste. « Siège » : jamais donnée aux consultants ni aux franchisés. Son rapport est dans l'onglet Rapport, ses points de contrôle dans Questions et contrôles, ses humeurs dans Ses 5 humeurs.</p>
+        <div class="defile"><table class="grille edit-tab fiche-tab"><thead><tr><th style="width:210px">Champ</th><th>Ce que dit la fiche</th><th style="width:100px" class="c">Qui le voit</th><th style="width:90px" class="c">État</th><th style="width:190px"></th></tr></thead><tbody>
+        ${Object.entries(C).filter(([k]) => !k.startsWith('humeur_') && k !== 'rapport' && k !== 'controles').map(([k, nom]) => { const mod = M.modifie(p.id, k), txt = f.fiche[k] || ''; return `<tr data-champ="${k}">
+          <td><b>${esc(nom)}</b></td>
+          <td><textarea data-fiche-t rows="${lignes(txt)}">${esc(txt)}</textarea></td>
+          <td class="c">${S.fiche_partagee.includes(k) ? '<small style="display:inline">tous</small>' : '<span class="etiq">siège</span>'}</td>
+          <td class="c">${mod ? '<span class="etiq vert">modifié</span>' : '<small style="display:inline">d\'origine</small>'}</td>
+          <td class="actions">${mod ? `<button class="btn petit" data-origine="${k}">Version d'origine</button>` : ''}<button class="btn petit fonce" data-ficheok="${k}">Enregistrer</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
     },
     // ses 5 humeurs (29/11/2026, Sam : « H1 de 90 à 95 : dans un tableau, c'est deux variables, avec le ton qui va avec ») :
     // l'échelle du poste en % de l'objectif — de, à, le ton — et ce qui le met dans chaque humeur ; celle de maintenant marquée
@@ -806,6 +838,8 @@
     const pp = S.postes.find(x => x.id === id), c0 = x => x.closest('[data-echelle]');
     if ('qNew' in b.dataset) { J.tiroir(pp, ''); return; }
     if (b.dataset.qEdit) { J.tiroir(pp, b.dataset.qEdit); return; }
+    if (b.dataset.qTest) { testerQuestion(pp, b.dataset.qTest, b); return; }
+    if ('qEssaiFermer' in b.dataset) { b.closest('.q-essai').remove(); return; }
     if ('echelleOk' in b.dataset) { const e = {}; c0(b).querySelectorAll('[data-e]').forEach(x => { const [n, k] = x.dataset.e.split('.'); (e[n] ||= {})[k] = x.value; }); enregistrer({ op: 'echelle', poste: id, echelle: e }, 'Échelle enregistrée : son humeur et son ton la suivent.'); return; }
     if ('jaugeMesurer' in b.dataset) { b.disabled = true; enregistrer({ op: 'jauge_mesurer', poste: id }, 'Mesuré.'); return; }
     if ('jaugeOrigine' in b.dataset) { if (confirm('Revenir aux questions « chiffre » d\'origine de ce poste ?')) enregistrer({ op: 'jauge_origine', poste: id }, 'Questions d\'origine reprises.'); return; }
